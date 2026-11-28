@@ -22,16 +22,17 @@ import java.util.zip.GZIPInputStream;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.gtnewhorizon.structurelib.StructureLibAPI;
-import com.gtnewhorizon.structurelib.structure.IStructureElement.PlaceResult;
+import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.IStructureWalker;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
-import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalBlockProtection;
 import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
@@ -47,6 +48,9 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.structure.error.PositionedStructureError;
+import gregtech.api.structure.error.StructureError;
+import gregtech.api.structure.error.StructureErrorRegistry;
 
 /** Sparse, controller-relative block lists exported by tools/ore-center/compile.cjs. */
 public final class CenterStructure {
@@ -87,6 +91,48 @@ public final class CenterStructure {
     private long moduleRevision;
     private boolean attachClaims = true;
     private int survivalCursor, survivalTier = -1, survivalMask;
+    private ForgeDirection survivalFacing = ForgeDirection.UNKNOWN;
+    private World survivalWorld;
+    private int survivalX, survivalY, survivalZ;
+    private final CenterNativeSurvival survival = new CenterNativeSurvival();
+    private Geometry geometry;
+    private SavedFormation geometryIdentity;
+    private SavedFormation witnessIdentity;
+    private final Map<String, Witness> failures = new HashMap<>();
+
+    private static final class Witness {
+
+        final int index;
+        final PositionedStructureError error;
+
+        Witness(int index, PositionedStructureError error) {
+            this.index = index;
+            this.error = error;
+        }
+    }
+
+    void appendStructureErrors(List<StructureError> errors) {
+        boolean described = false;
+        if (towerTier >= 0 && tower.hasKnownDamage())
+            described = appendFailure(towerShape(towerTier, serviceFront), errors);
+        int required = reviewSectors | (lastFormation == null ? 0 : lastFormation.sectors);
+        for (int sector = 0; sector < 6 && errors.size() < 8; sector++)
+            if ((required & 1 << sector) != 0 && sectors[sector].hasKnownDamage())
+                described |= appendFailure(shape("sector-" + sector), errors);
+        boolean unloaded = tower.getStatus() == Status.UNLOADED;
+        for (int sector = 0; sector < 6; sector++)
+            if ((required & 1 << sector) != 0 && sectors[sector].getStatus() == Status.UNLOADED) unloaded = true;
+        if (unloaded) errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
+        if (!described && !unloaded) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+    }
+
+    private boolean appendFailure(Shape shape, List<StructureError> errors) {
+        Witness witness = failures.get(shape.name);
+        if (witness == null) return false;
+        errors.add(witness.error);
+        return true;
+    }
+
     private boolean serviceFront;
     private SavedFormation savedFormation, lastFormation, portIdentity;
     // Unlike lastFormation, these obligations survive revocation of a damaged optional piece.
@@ -125,6 +171,57 @@ public final class CenterStructure {
                 && y == frame.y
                 && z == frame.z;
         }
+    }
+
+    static final class Geometry {
+
+        final float centerX, centerY, centerZ;
+        final int radius;
+
+        Geometry(float centerX, float centerY, float centerZ, int radius) {
+            this.centerX = centerX;
+            this.centerY = centerY;
+            this.centerZ = centerZ;
+            this.radius = radius;
+        }
+    }
+
+    Geometry geometry(IGregTechTileEntity te) {
+        Frame frame = new Frame(te);
+        int tier = tier(te), mask = sectorMask(te);
+        if (geometry != null && geometryIdentity.matches(frame)
+            && geometryIdentity.tier == tier
+            && geometryIdentity.sectors == mask
+            && geometryIdentity.service == serviceFront) return geometry;
+        geometryIdentity = new SavedFormation(
+            frame.facing,
+            frame.world.provider.dimensionId,
+            frame.x,
+            frame.y,
+            frame.z,
+            tier,
+            serviceFront,
+            mask,
+            0);
+        if (tier < 0 || mask == 0) return geometry = new Geometry(frame.x + 0.5f, frame.y + 0.5f, frame.z + 0.5f, 0);
+        int minX = 0, maxX = 0, minY = 0, maxY = 0, minZ = 0, maxZ = 0;
+        for (Shape piece : formedPieces(tier, mask, serviceFront)) {
+            minX = Math.min(minX, piece.minX);
+            maxX = Math.max(maxX, piece.maxX);
+            minY = Math.min(minY, piece.minY - 2);
+            maxY = Math.max(maxY, piece.maxY - 2);
+            minZ = Math.min(minZ, piece.minZ + 19);
+            maxZ = Math.max(maxZ, piece.maxZ + 19);
+        }
+        float dx = (minX + maxX) / 2f, dz = (minZ + maxZ) / 2f;
+        float wx = frame.x + (float) CriticalStructureAlignment.rotateX(dx, dz, frame.facing);
+        float wz = frame.z + (float) CriticalStructureAlignment.rotateZ(dx, dz, frame.facing);
+        double sx = (maxX - minX + 1) / 2d, sy = (maxY - minY + 1) / 2d, sz = (maxZ - minZ + 1) / 2d;
+        return geometry = new Geometry(
+            wx + 0.5f,
+            frame.y + (minY + maxY) / 2f + 0.5f,
+            wz + 0.5f,
+            (int) Math.ceil(Math.sqrt(sx * sx + sy * sy + sz * sz)));
     }
 
     public CenterStructure() {
@@ -314,13 +411,6 @@ public final class CenterStructure {
         return java.util.Arrays.binarySearch(ports, base.lookup(shape.x[i], 2, shape.z[i])) >= 0;
     }
 
-    private static boolean substitutedPort(Shape shape, int i, Frame frame, int wx, int wy, int wz) {
-        return shape.tower && frame.world.getBlock(wx, wy, wz) == GregTechAPI.sBlockMachines
-            && portCasing(shape, i)
-            && frame.world.getTileEntity(wx, wy, wz) instanceof IGregTechTileEntity gt
-            && MTEMineralIntegrationCenter.acceptsPort(gt.getMetaTileEntity());
-    }
-
     void showPreviewPorts(IGregTechTileEntity te, int tier) {
         Frame frame = new Frame(te);
         ItemStack[] examples = { ItemList.Hatch_Input_LV.get(1), ItemList.Hatch_Output_LV.get(1),
@@ -366,11 +456,25 @@ public final class CenterStructure {
     }
 
     private void scanStructure(IGregTechTileEntity te, Frame frame, CenterClaims claims) {
+        if (witnessIdentity == null || !witnessIdentity.matches(frame)) {
+            failures.clear();
+            witnessIdentity = new SavedFormation(
+                frame.facing,
+                frame.world.provider.dimensionId,
+                frame.x,
+                frame.y,
+                frame.z,
+                -1,
+                false,
+                0,
+                0);
+        }
         if (attachClaims || te.getFrontFacing() != facing) claims.track(frame, this);
         if (attachClaims) {
             attachClaims = false;
         }
         if (te.getFrontFacing() != facing) {
+            failures.clear();
             facing = te.getFrontFacing();
             towerTier = -1;
             tower.reset();
@@ -381,6 +485,7 @@ public final class CenterStructure {
         int found = detectTier(frame);
         boolean service = found >= 0 && hasServiceFront(frame);
         if (found != towerTier || service != serviceFront) {
+            failures.clear();
             towerTier = found;
             serviceFront = service;
             tower.reset();
@@ -760,13 +865,13 @@ public final class CenterStructure {
         }
     }
 
-    private static boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z,
-        int rotation, boolean module, int elapsed) {
+    private boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z, int rotation,
+        boolean module, int elapsed) {
         return monitor.tickSamples(shape.count(), elapsed, i -> sample(shape, i, frame, x, y, z, rotation, module));
     }
 
-    private static boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z,
-        int rotation, boolean module, int elapsed, int maxChecks) {
+    private boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z, int rotation,
+        boolean module, int elapsed, int maxChecks) {
         return monitor
             .tickSamples(shape.count(), elapsed, maxChecks, i -> sample(shape, i, frame, x, y, z, rotation, module));
     }
@@ -779,14 +884,21 @@ public final class CenterStructure {
         return dir == 1 ? x : dir == 2 ? -z : dir == 3 ? -x : z;
     }
 
-    private static Sample sample(Shape shape, int i, Frame frame, int x, int y, int z, int rotation, boolean module) {
+    private Sample sample(Shape shape, int i, Frame frame, int x, int y, int z, int rotation, boolean module) {
         int rx = x + rotateX(shape.x[i], shape.z[i], rotation);
         int rz = z + rotateZ(shape.x[i], shape.z[i], rotation) + 19;
         int xx = frame.x(rx, rz), yy = frame.y + y + shape.y[i] - 2 - (module ? 64 : 0), zz = frame.z(rx, rz);
         if (yy < 0 || yy >= frame.world.getHeight()) return Sample.BROKEN;
         if (!frame.loaded(xx, zz)) return Sample.UNLOADED;
         Block actual = frame.world.getBlock(xx, yy, zz);
-        if (actual == shape.block(i) && frame.world.getBlockMetadata(xx, yy, zz) == shape.metadata(i))
+        if (!module && shape.nativePiece()
+            .rule(i)
+            .check(null, frame.world, xx, yy, zz)) {
+            Witness previous = failures.get(shape.name);
+            if (previous != null && previous.index == i) failures.remove(shape.name);
+            return Sample.MATCH;
+        }
+        if (module && actual == shape.block(i) && frame.world.getBlockMetadata(xx, yy, zz) == shape.metadata(i))
             return Sample.MATCH;
         if (!module && shape.tower && actual == GregTechAPI.sBlockMachines && portCasing(shape, i)) {
             TileEntity tile = frame.world.getTileEntity(xx, yy, zz);
@@ -796,6 +908,17 @@ public final class CenterStructure {
                 if (meta == null && frame.awaitingPorts) return Sample.UNLOADED;
             } else if (tile == null && frame.awaitingPorts) return Sample.UNLOADED;
         }
+        if (!module && !failures.containsKey(shape.name)) failures.put(
+            shape.name,
+            new Witness(
+                i,
+                new PositionedStructureError(
+                    xx,
+                    yy,
+                    zz,
+                    shape.nativePiece()
+                        .rule(i)
+                        .getDescription(null))));
         return Sample.BROKEN;
     }
 
@@ -1124,20 +1247,29 @@ public final class CenterStructure {
     }
 
     public boolean construct(IGregTechTileEntity te, int tier, int mask, boolean hintsOnly) {
+        return construct(te, tier, mask, hintsOnly, new ItemStack(Blocks.stone));
+    }
+
+    boolean construct(IGregTechTileEntity te, int tier, int mask, boolean hintsOnly, ItemStack trigger) {
         if (tier < 0 || tier > 3 || mask < 1 || mask > 63) return false;
+        if (!(te.getMetaTileEntity() instanceof MTEMineralIntegrationCenter)) return false;
         Frame frame = new Frame(te);
         List<Shape> blueprints = pieces(tier, mask);
         if (hintsOnly) {
             if (!frame.world.isRemote) return false;
-            for (Shape piece : blueprints) projectPiece(frame, piece);
+            for (Shape piece : blueprints) nativeBuild(te, piece, true, trigger);
             return true;
         }
         if (frame.world.isRemote) return false;
         for (Shape piece : blueprints) if (!canConstruct(frame, piece)) return false;
-        for (Shape piece : blueprints) buildPiece(frame, piece);
+        boolean built = true;
+        for (Shape piece : blueprints) if (!nativeBuild(te, piece, false, trigger)) {
+            built = false;
+            break;
+        }
         tower.requestFastSweep();
         for (CriticalStructureMonitor sector : sectors) sector.requestFastSweep();
-        return true;
+        return built;
     }
 
     private static final CenterModule[][] DEBUG_MODULES = {
@@ -1200,16 +1332,13 @@ public final class CenterStructure {
                     int z = frame.z(layout.x[cursor], layout.z[cursor] + 19);
                     int y = frame.y + layout.y[cursor] - 2;
                     if (!frame.loaded(x, z)) return finish("gtsr.wand.debug.build_unloaded");
-                    Block block = layout.block(cursor);
-                    int meta = layout.metadata(cursor);
-                    if (block == null || y < 0 || y >= frame.world.getHeight())
-                        return finish("gtsr.wand.debug.build_blocked");
-                    if (frame.world.getBlock(x, y, z) == block && frame.world.getBlockMetadata(x, y, z) == meta
-                        || substitutedPort(layout, cursor, frame, x, y, z)) continue;
-                    if (!frame.world.canMineBlock(player, x, y, z) || frame.world.getTileEntity(x, y, z) != null
-                        || CriticalBlockProtection.protects(frame.world, x, y, z)
-                        || !frame.world.setBlock(x, y, z, block, meta, 2))
-                        return finish("gtsr.wand.debug.build_blocked");
+                    var element = layout.nativePiece()
+                        .rule(cursor);
+                    if (y < 0 || y >= frame.world.getHeight()) return finish("gtsr.wand.debug.build_blocked");
+                    if (element.check(null, frame.world, x, y, z)) continue;
+                    if (!frame.world.canMineBlock(player, x, y, z)
+                        || !element.placeBlock(null, frame.world, x, y, z, null)
+                        || !element.check(null, frame.world, x, y, z)) return finish("gtsr.wand.debug.build_blocked");
                 }
                 if (cursor < layout.count()) return null;
                 cursor = 0;
@@ -1267,8 +1396,12 @@ public final class CenterStructure {
     }
 
     private static List<Shape> pieces(int tier, int mask) {
+        return formedPieces(tier, mask, true);
+    }
+
+    private static List<Shape> formedPieces(int tier, int mask, boolean service) {
         List<Shape> result = new ArrayList<>(7);
-        result.add(towerShape(tier, true));
+        result.add(towerShape(tier, service));
         if (mask == 63) result.add(shape("outer-full"));
         else for (int i = 0; i < 6; i++) if ((mask & 1 << i) != 0) result.add(shape("outer-" + i));
         return result;
@@ -1380,89 +1513,84 @@ public final class CenterStructure {
 
     public int survivalConstruct(IGregTechTileEntity te, int tier, int mask, int budget,
         ISurvivalBuildEnvironment env) {
+        return survivalConstruct(te, tier, mask, budget, env, new ItemStack(Blocks.stone));
+    }
+
+    int survivalConstruct(IGregTechTileEntity te, int tier, int mask, int budget, ISurvivalBuildEnvironment env,
+        ItemStack trigger) {
         if (te.getWorld().isRemote || tier < 0 || tier > 3 || mask < 1 || mask > 63 || budget <= 0) return 0;
         Frame frame = new Frame(te);
-        int placed = 0, index = 0, scanned = 0;
-        if (survivalTier != tier || survivalMask != mask) survivalCursor = 0;
+        if (!(te.getMetaTileEntity() instanceof MTEMineralIntegrationCenter machine)) return 0;
+        if (survivalTier != tier || survivalMask != mask
+            || survivalFacing != frame.facing
+            || survivalWorld != frame.world
+            || survivalX != frame.x
+            || survivalY != frame.y
+            || survivalZ != frame.z) survivalCursor = 0;
         survivalTier = tier;
         survivalMask = mask;
-        for (Shape piece : pieces(tier, mask)) for (int i = 0; i < piece.count(); i++, index++) {
-            if (index < survivalCursor) continue;
-            if (++scanned > 1024 || placed >= budget) {
-                survivalCursor = index;
-                return placed;
+        survivalFacing = frame.facing;
+        survivalWorld = frame.world;
+        survivalX = frame.x;
+        survivalY = frame.y;
+        survivalZ = frame.z;
+        int placed = 0, offset = 0, remaining = CenterNativeSurvival.MAX_VISITS;
+        for (Shape shape : pieces(tier, mask)) {
+            CenterNativeStructure.Piece piece = shape.nativePiece();
+            if (survivalCursor >= offset + piece.count()) {
+                offset += piece.count();
+                continue;
             }
-            int xx = frame.x(piece.x[i], piece.z[i] + 19), yy = frame.y + piece.y[i] - 2,
-                zz = frame.z(piece.x[i], piece.z[i] + 19);
-            if (!frame.loaded(xx, zz)) {
-                survivalCursor = index;
-                return placed;
-            }
-            if (frame.world.getBlock(xx, yy, zz) == piece.block(i)
-                && frame.world.getBlockMetadata(xx, yy, zz) == piece.metadata(i)) continue;
-            if (substitutedPort(piece, i, frame, xx, yy, zz)) continue;
-            if (piece.block(i) == null || yy < 0
-                || yy >= frame.world.getHeight()
-                || CriticalBlockProtection.protects(frame.world, xx, yy, zz)) {
-                survivalCursor = index;
-                return placed;
-            }
-            PlaceResult result = StructureUtility.survivalPlaceBlock(
-                piece.block(i),
-                piece.metadata(i),
-                frame.world,
-                xx,
-                yy,
-                zz,
-                env.getSource(),
-                env.getActor());
-            if (result == PlaceResult.REJECT || result == PlaceResult.STOP) {
-                survivalCursor = index;
-                return placed;
-            }
-            if (result == PlaceResult.ACCEPT || result == PlaceResult.ACCEPT_STOP) placed++;
+            CenterNativeSurvival.Result result = survival
+                .build(machine, trigger, piece, Math.max(0, survivalCursor - offset), remaining, budget - placed, env);
+            placed += result.placed;
+            remaining -= result.visited;
+            survivalCursor = offset + result.nextOrdinal;
+            if (!result.finished || remaining <= 0
+                || placed >= budget
+                || result.reason == CenterNativeSurvival.StopReason.ACCEPT_STOP) return placed;
+            offset += piece.count();
         }
         survivalCursor = 0;
         return placed == 0 ? -1 : placed;
     }
 
     private static boolean canConstruct(Frame frame, Shape shape) {
-        for (int i = 0; i < shape.count(); i++) {
-            int rx = shape.x[i], rz = shape.z[i] + 19;
-            int wx = frame.x(rx, rz), wy = frame.y + shape.y[i] - 2, wz = frame.z(rx, rz);
-            if (shape.block(i) == null || wy < 0 || wy >= frame.world.getHeight() || !frame.loaded(wx, wz))
-                return false;
-            if (substitutedPort(shape, i, frame, wx, wy, wz)) continue;
-            if (frame.world.getTileEntity(wx, wy, wz) != null) return false;
-            if (CriticalBlockProtection.protects(frame.world, wx, wy, wz)) return false;
-        }
-        return true;
+        CenterNativeStructure.Piece piece = shape.nativePiece();
+        boolean[] safe = { true };
+        CenterNativeStructure.INSTANCE.iterate(
+            piece.name,
+            frame.world,
+            ExtendedFacing.of(frame.facing),
+            frame.x,
+            frame.y,
+            frame.z,
+            piece.baseA,
+            piece.baseB,
+            piece.baseC,
+            new IStructureWalker<MTEMineralIntegrationCenter>() {
+
+                @Override
+                public boolean visit(IStructureElement<MTEMineralIntegrationCenter> element, World world, int x, int y,
+                    int z, int a, int b, int c) {
+                    safe[0] = CenterNativeStructure.loaded(world, x, y, z) && (element.check(null, world, x, y, z)
+                        || world.getTileEntity(x, y, z) == null && !CriticalBlockProtection.protects(world, x, y, z));
+                    return safe[0];
+                }
+
+                @Override
+                public boolean blockNotLoaded(IStructureElement<MTEMineralIntegrationCenter> element, World world,
+                    int x, int y, int z, int a, int b, int c) {
+                    safe[0] = false;
+                    return false;
+                }
+            });
+        return safe[0];
     }
 
-    private static void projectPiece(Frame frame, Shape shape) {
-        for (int i = 0; i < shape.count(); i++) {
-            Block block = shape.block(i);
-            if (block == null) continue;
-            int rx = shape.x[i], rz = shape.z[i] + 19;
-            int x = frame.x(rx, rz), y = frame.y + shape.y[i] - 2, z = frame.z(rx, rz);
-            if (y < 0 || y >= frame.world.getHeight() || !frame.loaded(x, z)) continue;
-            int meta = shape.metadata(i);
-            if (frame.world.getBlock(x, y, z) == block && frame.world.getBlockMetadata(x, y, z) == meta) continue;
-            if (!substitutedPort(shape, i, frame, x, y, z))
-                StructureLibAPI.hintParticle(frame.world, x, y, z, block, meta);
-        }
-    }
-
-    private static void buildPiece(Frame frame, Shape shape) {
-        for (int i = 0; i < shape.count(); i++) {
-            int rx = shape.x[i], rz = shape.z[i] + 19;
-            int wx = frame.x(rx, rz), wy = frame.y + shape.y[i] - 2, wz = frame.z(rx, rz);
-            if (shape.block(i) == null || !frame.loaded(wx, wz)) continue;
-            boolean matches = frame.world.getBlock(wx, wy, wz) == shape.block(i)
-                && frame.world.getBlockMetadata(wx, wy, wz) == shape.metadata(i);
-            if (matches || substitutedPort(shape, i, frame, wx, wy, wz)) continue;
-            frame.world.setBlock(wx, wy, wz, shape.block(i), shape.metadata(i), 2);
-        }
+    private static boolean nativeBuild(IGregTechTileEntity te, Shape shape, boolean hintsOnly, ItemStack trigger) {
+        return ((MTEMineralIntegrationCenter) te.getMetaTileEntity())
+            .buildNativePiece(shape.nativePiece(), hintsOnly, trigger);
     }
 
     private static Shape shape(String key) {
@@ -1476,6 +1604,25 @@ public final class CenterStructure {
         if (cached != null) return cached;
         InputStream resource = CenterStructure.class.getResourceAsStream("/assets/gtsr/orecenter/" + key + ".gz");
         if (resource == null) return null;
+        Shape result = readShape(key, resource);
+        SHAPES.put(key, result);
+        return result;
+    }
+
+    /** Called after all mod registrations, before a world can tick. No unresolved palette enters SHAPES. */
+    public static void validatePhysicalLayouts() {
+        for (int tier = 0; tier < 4; tier++) {
+            towerShape(tier, false).nativePiece();
+            towerShape(tier, true).nativePiece();
+        }
+        for (int sector = 0; sector < 6; sector++) {
+            shape("sector-" + sector).nativePiece();
+            shape("outer-" + sector).nativePiece();
+        }
+        shape("outer-full").nativePiece();
+    }
+
+    static Shape readShape(String key, InputStream resource) {
         // Buffer decoded bytes as well as compressed input. The primitive reads below are only one or two bytes wide.
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(resource, 8192)))) {
             int colors = in.readUnsignedShort(), count = in.readInt();
@@ -1486,8 +1633,12 @@ public final class CenterStructure {
                 byte[] name = new byte[in.readUnsignedByte()];
                 in.readFully(name);
                 String[] id = new String(name, java.nio.charset.StandardCharsets.UTF_8).split(":", 2);
+                if (id.length != 2 || id[0].isEmpty() || id[1].isEmpty())
+                    throw new IOException("Invalid palette identifier");
                 blocks[i] = GameRegistry.findBlock(id[0], id[1]);
                 metas[i] = in.readByte();
+                if (blocks[i] == null) throw new IOException("Unregistered required block " + id[0] + ":" + id[1]);
+                if (Byte.toUnsignedInt(metas[i]) > 15) throw new IOException("Invalid block metadata");
             }
             boolean tower = key.startsWith("tower-");
             int shell = -1;
@@ -1503,6 +1654,7 @@ public final class CenterStructure {
                 if (shell < 0) throw new IOException("Missing main tower casing");
             }
             Shape result = new Shape(
+                key,
                 tower,
                 key.startsWith(SERVICE_TOWER),
                 shell,
@@ -1517,12 +1669,20 @@ public final class CenterStructure {
                 result.y[i] = in.readByte();
                 result.z[i] = in.readShort();
                 result.ids[i] = in.readByte();
+                if (result.x[i] < -128 || result.x[i] > 128
+                    || result.z[i] < -128
+                    || result.z[i] > 128
+                    || result.y[i] < 0
+                    || Byte.toUnsignedInt(result.ids[i]) >= colors) throw new IOException("Invalid voxel " + i);
                 result.minX = Math.min(result.minX, result.x[i]);
                 result.maxX = Math.max(result.maxX, result.x[i]);
+                result.minY = Math.min(result.minY, result.y[i]);
+                result.maxY = Math.max(result.maxY, result.y[i]);
                 result.minZ = Math.min(result.minZ, result.z[i]);
                 result.maxZ = Math.max(result.maxZ, result.z[i]);
             }
-            SHAPES.put(key, result);
+            if (in.read() != -1) throw new IOException("Trailing layout data");
+            result.prepareLookup();
             return result;
         } catch (IOException e) {
             throw new IllegalStateException("Invalid ore center layout " + key, e);
@@ -1565,9 +1725,12 @@ public final class CenterStructure {
 
     static final class Shape {
 
+        final String name;
         final boolean tower, service;
         final int shell;
-        int minX, maxX, minZ, maxZ;
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        private CenterNativeStructure.Piece nativePiece;
         final Block[] blocks;
         final byte[] metas;
         final short[] x, z;
@@ -1575,8 +1738,9 @@ public final class CenterStructure {
         private long[] lookup;
         private int[] columns;
 
-        Shape(boolean tower, boolean service, int shell, Block[] blocks, byte[] metas, short[] x, byte[] y, short[] z,
-            byte[] ids) {
+        Shape(String name, boolean tower, boolean service, int shell, Block[] blocks, byte[] metas, short[] x, byte[] y,
+            short[] z, byte[] ids) {
+            this.name = name;
             this.tower = tower;
             this.service = service;
             this.shell = shell;
@@ -1586,6 +1750,11 @@ public final class CenterStructure {
             this.y = y;
             this.z = z;
             this.ids = ids;
+        }
+
+        CenterNativeStructure.Piece nativePiece() {
+            if (nativePiece == null) nativePiece = CenterNativeStructure.INSTANCE.piece(name);
+            return nativePiece;
         }
 
         int count() {
@@ -1614,8 +1783,11 @@ public final class CenterStructure {
         void prepareLookup() {
             if (lookup != null) return;
             long[] values = new long[count()];
-            for (int i = 0; i < values.length; i++) values[i] = ((long) cell(x[i], y[i], z[i]) << 16) | i;
+            for (int i = 0; i < values.length; i++)
+                values[i] = ((long) cell(x[i], y[i], z[i]) << 32) | (i & 0xFFFFFFFFL);
             java.util.Arrays.sort(values);
+            for (int i = 1; i < values.length; i++) if (values[i] >>> 32 == values[i - 1] >>> 32)
+                throw new IllegalStateException("Duplicate voxel in ore center layout " + name);
             lookup = values;
         }
 
@@ -1626,8 +1798,8 @@ public final class CenterStructure {
             while (lo <= hi) {
                 int mid = (lo + hi) >>> 1;
                 long entry = lookup[mid];
-                int found = (int) (entry >>> 16);
-                if (found == key) return (int) (entry & 0xFFFF);
+                int found = (int) (entry >>> 32);
+                if (found == key) return (int) entry;
                 if (found < key) lo = mid + 1;
                 else hi = mid - 1;
             }

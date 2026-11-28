@@ -23,6 +23,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.joml.Vector3f;
+
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -31,7 +33,6 @@ import com.gtnewhorizon.structurelib.alignment.enumerable.Flip;
 import com.gtnewhorizon.structurelib.alignment.enumerable.Rotation;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
-import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
@@ -46,6 +47,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.INEIPreviewModifier;
 import gregtech.api.interfaces.ITexture;
@@ -63,13 +67,14 @@ import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
-import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.FluidEjectionHelper;
 import gregtech.api.util.GTUtility.ItemId;
 import gregtech.api.util.ItemEjectionHelper;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
+import gregtech.client.GTSoundLoop;
+import io.netty.buffer.ByteBuf;
 
 /**
  * The controller owns inventory, payment, progress and all rolled output. Module buildings display its configuration.
@@ -80,16 +85,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     /** Source-level release switch for the controller, module items, recipes and development fixtures. */
     public static final boolean REGISTRATION_ENABLED = true;
 
-    private static final IStructureDefinition<MTEMineralIntegrationCenter> PREVIEW = StructureDefinition
-        .<MTEMineralIntegrationCenter>builder()
-        .addChannel(CenterStructure.SECTOR_CHANNEL, 1, 6)
-        .build();
     private static final CenterModule[] MODULES = CenterModule.values();
     private static final SteamGrade[] STEAMS = SteamGrade.values();
     private static int budgetTick = Integer.MIN_VALUE;
     private static long workInTick;
     private final CenterStructure structure = new CenterStructure();
     private final MachineVisualState visual = new MachineVisualState();
+    private final Vector3f structureCenter = new Vector3f();
+    private int approximateStructureRadius;
+    private boolean receivedStructureGeometry;
 
     private static final class Visual {
 
@@ -169,12 +173,83 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public IStructureDefinition<MTEMineralIntegrationCenter> getStructureDefinition() {
-        return PREVIEW;
+        return CenterNativeStructure.INSTANCE;
     }
 
     @Override
     protected IAlignmentLimits getInitialAlignmentLimits() {
-        return (direction, rotation, flip) -> direction.offsetY == 0 && rotation.isNotRotated() && flip == Flip.NONE;
+        return (direction, rotation, flip) -> direction != ForgeDirection.UNKNOWN && direction.offsetY == 0
+            && rotation.isNotRotated()
+            && flip == Flip.NONE;
+    }
+
+    @Override
+    public void setExtendedFacing(ExtendedFacing facing) {
+        if (facing == null || !getAlignmentLimits().isNewExtendedFacingValid(facing)) return;
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        // GT's alignment setter requires a bound base for its notifications. Keep its default until then.
+        if (base == null) return;
+        ForgeDirection direction = facing.getDirection();
+        // onFacingChange re-enters this setter. Compare the actual base, including the initial DOWN state.
+        if (base.getFrontFacing() != direction) base.setFrontFacing(direction);
+        if (base.getFrontFacing() == direction) super.setExtendedFacing(facing);
+    }
+
+    private void updateStructureGeometry() {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base == null) {
+            structureCenter.set(0, 0, 0);
+            approximateStructureRadius = 0;
+        } else if (!base.isClientSide()) {
+            CenterStructure.Geometry geometry = structure.geometry(base);
+            structureCenter.set(geometry.centerX, geometry.centerY, geometry.centerZ);
+            approximateStructureRadius = geometry.radius;
+        } else if (!receivedStructureGeometry) {
+            structureCenter.set(base.getXCoord() + 0.5f, base.getYCoord() + 0.5f, base.getZCoord() + 0.5f);
+            approximateStructureRadius = 0;
+        }
+    }
+
+    @Override
+    public Vector3f getCenter() {
+        updateStructureGeometry();
+        return structureCenter;
+    }
+
+    @Override
+    public int getApproximateRadius() {
+        updateStructureGeometry();
+        return approximateStructureRadius;
+    }
+
+    @Override
+    public void writeToStream(ByteBuf buffer) {
+        super.writeToStream(buffer);
+        updateStructureGeometry();
+        buffer.writeFloat(structureCenter.x);
+        buffer.writeFloat(structureCenter.y);
+        buffer.writeFloat(structureCenter.z);
+        buffer.writeInt(approximateStructureRadius);
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public void readFromStream(ByteBuf buffer) {
+        super.readFromStream(buffer);
+        int oldRadius = approximateStructureRadius;
+        structureCenter.set(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+        approximateStructureRadius = buffer.readInt();
+        receivedStructureGeometry = true;
+        if (oldRadius != approximateStructureRadius) restartActivitySound();
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    protected GTSoundLoop createSoundLoop(SoundResource activitySound) {
+        GTSoundLoop loop = super.createSoundLoop(activitySound);
+        // Enhanced's default implementation reads its private walker radius; this machine checks incrementally.
+        loop.setVolume(Math.max(1f, getApproximateRadius() / 16f * getSoundRadiusMultiplier()));
+        return loop;
     }
 
     @Override
@@ -186,14 +261,26 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public void construct(ItemStack stack, boolean hintsOnly) {
-        structure.construct(getBaseMetaTileEntity(), selectedTier(stack) - 1, selectedSectors(stack), hintsOnly);
+        structure.construct(getBaseMetaTileEntity(), selectedTier(stack) - 1, selectedSectors(stack), hintsOnly, stack);
+    }
+
+    private boolean nativeBuildFailed;
+
+    void rejectNativePlacement() {
+        nativeBuildFailed = true;
+    }
+
+    boolean buildNativePiece(CenterNativeStructure.Piece piece, boolean hintsOnly, ItemStack trigger) {
+        nativeBuildFailed = false;
+        return buildPiece(piece.name, trigger, hintsOnly, piece.baseA, piece.baseB, piece.baseC) && !nativeBuildFailed;
     }
 
     private World previewConstructionWorld;
 
     @Override
     public void onPreviewConstruct(ItemStack stack) {
-        previewConstructionWorld = getBaseMetaTileEntity().getWorld();
+        World world = getBaseMetaTileEntity().getWorld();
+        previewConstructionWorld = gregtech.api.GregTechAPI.isDummyWorld(world) ? world : null;
     }
 
     @Override
@@ -201,8 +288,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         // The native NEI completion callback places the selected structure and preview ports together.
         if (previewConstructionWorld != null && previewConstructionWorld == getBaseMetaTileEntity().getWorld())
             return 0;
-        return structure
-            .survivalConstruct(getBaseMetaTileEntity(), selectedTier(stack) - 1, selectedSectors(stack), budget, env);
+        return structure.survivalConstruct(
+            getBaseMetaTileEntity(),
+            selectedTier(stack) - 1,
+            selectedSectors(stack),
+            budget,
+            env,
+            stack);
     }
 
     static int selectedTier(ItemStack stack) {
@@ -218,6 +310,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public void onPreviewStructureComplete(ItemStack stack) {
+        if (!gregtech.api.GregTechAPI.isDummyWorld(getBaseMetaTileEntity().getWorld())) return;
         previewConstructionWorld = null;
         textureTier = selectedTier(stack) - 1;
         construct(stack, false);
@@ -238,7 +331,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (structure.sectorMask(te) == 0) {
             if (structure.isCheckingFormation(te)) GtsrStructureRecovery.markUnknown(this);
             else GtsrStructureRecovery.confirmedDamage(this);
-            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            structure.appendStructureErrors(errors);
             return;
         }
         checkHasInputBus(errors);
@@ -252,6 +345,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     @Override
     protected void onStructureCheckFinished(IGregTechTileEntity te) {
         super.onStructureCheckFinished(te);
+        float oldX = structureCenter.x, oldY = structureCenter.y, oldZ = structureCenter.z;
+        int oldRadius = approximateStructureRadius;
+        updateStructureGeometry();
+        // Enhanced already requests the full stream on success; also publish a changed conservative failed range.
+        if (!mMachine && (oldRadius != approximateStructureRadius || oldX != structureCenter.x
+            || oldY != structureCenter.y
+            || oldZ != structureCenter.z)) te.issueTileUpdate();
         if (mMachine && ShutDownReasonRegistry.STRUCTURE_INCOMPLETE.getKey()
             .equals(
                 te.getLastShutDownReason()

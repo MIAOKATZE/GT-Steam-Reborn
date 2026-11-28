@@ -371,6 +371,8 @@ public class CommonProxy {
      * 如果之前注册失败，可以在此处进行最后的补救尝试。
      */
     public void loadComplete(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {
+        if (com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter.REGISTRATION_ENABLED)
+            com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.validatePhysicalLayouts();
         // P12（L8）：装配进维一次性诊断行的内容段供给器 + 打一行 [GTSR][diag] boot 汇总
         // （降级三态/owner 快照/开关/roster/贴图）。纯观测：任何异常只 WARN，不影响加载链。
         try {

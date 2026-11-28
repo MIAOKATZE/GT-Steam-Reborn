@@ -39,6 +39,7 @@ dependencies {
 
     // GT5U rendering signatures use JOML; GTNH supplies it at runtime.
     compileOnly("org.joml:joml:1.10.8")
+    testCompileOnly("org.joml:joml:1.10.8")
 
     // Dependencies aligned with GTNH 2.9.2 正式版基线
     api("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") { transitive = false }

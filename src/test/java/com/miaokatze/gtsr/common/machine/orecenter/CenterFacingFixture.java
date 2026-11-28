@@ -37,7 +37,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Shape;
 import gregtech.api.GregTechAPI;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 
-/** Explicit diagnostic of unchanged production code, using the existing detached contract bootstrap. */
+/** Four-direction native projector and alignment regression, using the existing detached contract bootstrap. */
 final class CenterFacingFixture {
 
     private static final ForgeDirection[] DIRECTIONS = { ForgeDirection.NORTH, ForgeDirection.EAST,
@@ -45,6 +45,7 @@ final class CenterFacingFixture {
     private static int failures;
 
     static void run() throws Exception {
+        failures = 0;
         Map<String, Object> report = new LinkedHashMap<>();
         List<Map<String, Object>> rows = new ArrayList<>();
         Object originalProxy = field(StructureLib.class, "proxy").get(null);
@@ -91,7 +92,7 @@ final class CenterFacingFixture {
             .filter(r -> "BLOCKED".equals(r.get("status")))
             .count();
         report.put("status", blocked > 0 ? "BLOCKED" : failures > 0 ? "FAIL" : "PASS");
-        report.put("productionChanged", false);
+        report.put("mode", "native-structure-regression");
         report.put(
             "productionSource",
             CenterStructure.class.getProtectionDomain()

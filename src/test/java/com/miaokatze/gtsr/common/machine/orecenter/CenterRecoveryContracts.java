@@ -94,6 +94,11 @@ public final class CenterRecoveryContracts {
             CenterFacingFixture.run();
             return;
         }
+        CenterNativeMetadataContracts.run();
+        CenterNativeSurvivalFixture.run();
+        CenterNativeStructureFixture.run();
+        CenterBindingFixture.run();
+        CenterFacingFixture.run();
         CenterVirtualModuleFixture.run();
         sparseFootprints();
         optionalPortRecovery();
@@ -217,6 +222,9 @@ public final class CenterRecoveryContracts {
                 if (w.captureChunkQueries) w.queriedChunks.add(key);
                 return !w.missing.contains(key);
             });
+        set(w, "chunkProvider", w.chunks);
+        set(w, "worldAccesses", new java.util.ArrayList<>());
+        set(w, "playerEntities", new java.util.ArrayList<>());
         return w;
     }
 
@@ -507,11 +515,12 @@ public final class CenterRecoveryContracts {
             boolean.class);
         sample.setAccessible(true);
         check(
-            sample.invoke(null, body, at, new Frame(te), 0, 0, 0, 0, false) == CriticalStructureMonitor.Sample.UNLOADED,
+            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
+                == CriticalStructureMonitor.Sample.UNLOADED,
             "pending native GT port is unknown during native startup");
         ((gregtech.api.metatileentity.implementations.MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = -1;
         check(
-            sample.invoke(null, body, at, new Frame(te), 0, 0, 0, 0, false) == CriticalStructureMonitor.Sample.BROKEN,
+            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false) == CriticalStructureMonitor.Sample.BROKEN,
             "pending GT port has no independent timer after native startup expires");
         ((gregtech.api.metatileentity.implementations.MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = 2400;
         set(loaded, "scanCursor", 0);

@@ -438,9 +438,9 @@ mapOf(
         if (name == "verifyRecoveryRuntimeMixins") args("build/recovery-runtime-contract", "runtime")
         if (name == "verifyCenterRecovery") {
             providers.gradleProperty("gtnhContractJava").orNull?.let { setExecutable(it) }
+            systemProperty("gtsr.centerFacingReport", layout.buildDirectory.file("reports/center-facing/report.json").get().asFile.absolutePath)
             if (providers.gradleProperty("centerFacingOnly").orNull == "true") {
                 args("--facing-only")
-                systemProperty("gtsr.centerFacingReport", layout.buildDirectory.file("reports/center-facing/report.json").get().asFile.absolutePath)
             }
         }
         maxHeapSize = "256m"
