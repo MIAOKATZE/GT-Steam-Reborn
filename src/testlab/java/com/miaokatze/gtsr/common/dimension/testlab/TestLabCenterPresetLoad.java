@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +29,8 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
@@ -101,6 +104,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     private ChunkCoordIntPair unusedChunk;
     private int reloadStarted, formationRecoveredIn = -1;
     private int profileBatches;
+    private long profileCameraSequence, profileCameraModified = -1;
 
     private boolean profileFrames() {
         return actor != null && Boolean.getBoolean(CenterGraphTcpFixture.PREFIX + "profileFrames");
@@ -169,7 +173,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
 
     @Override
     public TestLabReport.Result tick(WorldServer world, int tick) {
-        if (actor != null && phase == 3) updateCamera(world);
+        if (actor != null && (phase == 3 || profileFrames() && (phase == 6 || phase == 7))) updateCamera(world);
         if (phase == 0) {
             if (!prepare(world)) return null;
             place(world);
@@ -185,6 +189,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                     int step = z - 48;
                     world.setBlock(x, y + 86, step, Blocks.stone);
                     actor.playerNetServerHandler.setPlayerLocation(x + .5, y + 87, step + .5, 180, 48);
+                    CenterGraphTcpFixture.write(frames, "frame-profile-layout.json", profileLayout());
                     CenterGraphTcpFixture.write(frames, "frame-profile-ready.json", Collections.emptyMap());
                     phase = 6;
                     return null;
@@ -192,7 +197,6 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                 stock(workload, tick);
                 phase = 3;
             } else if (phase == 6) {
-                updateCamera(world);
                 if (Files.isRegularFile(frames.resolve("frame-profile-start.json"))) {
                     stock(0, tick);
                     phase = 7;
@@ -329,6 +333,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     }
 
     private void updateCamera(WorldServer world) {
+        if (profileFrames() && applyProfileCamera(world)) return;
         if (Files.isRegularFile(frames.resolve("preset-camera-home.json"))) {
             if (cameraRaised) actor.playerNetServerHandler.setPlayerLocation(x + .5, y, z - 2.5, 0, 0);
             cameraRaised = false;
@@ -340,6 +345,83 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             world.setBlock(x, y + 61, z + 6, Blocks.stone);
             actor.playerNetServerHandler.setPlayerLocation(x + .5, y + 62, z + 6.5, 0, 17);
             cameraRaised = true;
+        }
+    }
+
+    private Map<String, Object> profileLayout() {
+        List<Map<String, Object>> installed = new ArrayList<>();
+        int[] actualTypes = center.installedModuleTypes(), actualGrades = center.installedModuleGrades();
+        for (int slot = 0; slot < MODULES.length; slot++) if (MODULES[slot] != null) {
+            CenterFixtureGeometry.verifyVirtualModule(controller, slot, MODULES[slot], 3);
+            require(
+                actualTypes[slot] == MODULES[slot].ordinal() && actualGrades[slot] == 3,
+                "Profile installed package differs from native installation at slot " + slot);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("slotZeroBased", slot);
+            item.put("module", MODULES[slot].name());
+            item.put("grade", 3);
+            installed.add(item);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("runId", System.getProperty(CenterGraphTcpFixture.PREFIX + "run"));
+        result.put("totalSlots", MODULES.length);
+        result.put("installedModuleCount", installed.size());
+        result.put("installed", installed);
+        result.put("installation", "real III package input via installModuleFromBus; empty input verified");
+        result.put("moduleMotion", "fixed transforms; no module animation implementation");
+        return result;
+    }
+
+    /** The profile's bounded camera commands reuse its owned actor and disposable world. */
+    static double[] profileCamera(String view) {
+        int x = CenterGraphTcpFixture.X, y = CenterGraphTcpFixture.Y, z = CenterGraphTcpFixture.Z;
+        return switch (view) {
+            case "modules" -> new double[] { x + 46 + .5, y + 35, z - 60 + .5, 0, 22 };
+            case "remote" -> new double[] { x + 192 + .5, y + 35, z - 30 + .5, 90, 5 };
+            case "away" -> new double[] { x + 1024 + .5, y + 87, z - 48 + .5, 180, 0 };
+            default -> throw new IllegalArgumentException("Unknown profile camera " + view);
+        };
+    }
+
+    private boolean applyProfileCamera(WorldServer world) {
+        Path command = frames.resolve("frame-profile-camera.json");
+        if (!Files.isRegularFile(command)) return false;
+        try {
+            long modified = Files.getLastModifiedTime(command)
+                .toMillis();
+            if (modified == profileCameraModified) return true;
+            JsonObject request = new JsonParser().parse(new String(Files.readAllBytes(command), StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            String run = System.getProperty(CenterGraphTcpFixture.PREFIX + "run");
+            require(
+                run.equals(
+                    request.get("runId")
+                        .getAsString()),
+                "Camera command belongs to another profile run");
+            long sequence = request.get("sequence")
+                .getAsLong();
+            require(sequence > profileCameraSequence, "Replayed profile camera command");
+            String view = request.get("view")
+                .getAsString();
+            double[] target = profileCamera(view);
+            world.setBlock(
+                (int) Math.floor(target[0]),
+                (int) Math.floor(target[1]) - 1,
+                (int) Math.floor(target[2]),
+                Blocks.stone);
+            actor.playerNetServerHandler
+                .setPlayerLocation(target[0], target[1], target[2], (float) target[3], (float) target[4]);
+            profileCameraSequence = sequence;
+            profileCameraModified = modified;
+            Map<String, Object> receipt = new LinkedHashMap<>();
+            receipt.put("runId", run);
+            receipt.put("sequence", sequence);
+            receipt.put("view", view);
+            receipt.put("position", Arrays.asList(target[0], target[1], target[2]));
+            CenterGraphTcpFixture.write(frames, "frame-profile-camera-ack.json", receipt);
+            return true;
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Cannot read owned profile camera command", failure);
         }
     }
 

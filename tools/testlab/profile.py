@@ -1,5 +1,6 @@
 """GTSR fixture budgets and native gallery selection."""
 from pathlib import Path
+import json
 import re
 CONFIG = ('config/gtsr/gtsr.cfg', 'testlab', 'enabled', 1048577)
 CLIENT_RUNNER = 'tools/testlab/client_qa/run.py'
@@ -17,7 +18,13 @@ def extra_changes(root, client, physical):
 
 
 def physical_case(args):
-    return args.lane == 'server' and not args.case.startswith(('ui', 'status'))
+    if args.lane == 'server':
+        return not args.case.startswith(('ui', 'status'))
+    plan = getattr(args, 'client_plan', None)
+    if args.lane == 'client' and plan:
+        document = json.loads(Path(plan).read_text(encoding='utf-8-sig'))
+        return isinstance(document, dict) and document.get('scriptOnly') == 'gtsr-critical-visual-profile-v1'
+    return False
 
 
 def validate_server(root, physical, preparing, blockers):

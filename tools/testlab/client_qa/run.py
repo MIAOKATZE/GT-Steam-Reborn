@@ -33,6 +33,12 @@ def main():
         if isinstance(declared,dict) and declared.get("scriptOnly") in ("gtsr-native-tooltip-table-v1", "gtsr-native-tooltip-charts-v2", "gtsr-center-tooltip-v1", "core-tooltip-interaction-v1"):
             a.language=declared.get("language","zh_CN")
             native_tooltip=True
+        if isinstance(declared,dict) and declared.get("scriptOnly")=="gtsr-critical-visual-profile-v1":
+            render=declared.get("render",{})
+            a.width=int(render.get("width",2560));a.height=int(render.get("height",1334))
+            a.render_distance=int(render.get("distance",12))
+            if not (640<=a.width<=3840 and 480<=a.height<=2160 and 8<=a.render_distance<=16):
+                raise ValueError('Critical visual profile viewport or distance outside explicit bounds')
     if os.name!='nt' or not a.hidden_desktop:raise RuntimeError('Private Windows desktop is mandatory; foreground fallback is forbidden')
     import sys
     sys.path.insert(0,str(ROOT.parent/'tools/testlab'))

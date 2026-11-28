@@ -451,7 +451,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         boolean ready = false;
         if (machine instanceof MTEMineralIntegrationCenter) {
             MTEMineralIntegrationCenter center = (MTEMineralIntegrationCenter) machine;
-            ready = ((Integer) field(fixture, "phase")) == 3 && center.batchProgress() >= 8;
+            ready = ((TestLabIntegrationCenterMachine) fixture).prepareRestartCheckpoint(tick);
+            if (ready) {
+                evidence.put("centerCheckpoint", ((TestLabIntegrationCenterMachine) fixture).checkpointDebug());
+                evidence.put("centerCheckpointElapsed", center.batchProgress());
+                evidence.put("centerCheckpointDuration", center.maxProgresstime());
+                evidence.put("centerCheckpointStillProcessing", center.batchProgress() < center.maxProgresstime());
+            }
         } else if (machine instanceof MTECriticalMachine) {
             var state = ((MTECriticalMachine) machine).getCriticalState();
             ready = "RUN".equals(String.valueOf(field(fixture, "phase"))) && state.getBatchProgress() >= 8
@@ -598,7 +604,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 saveTickets.invoke(null, world);
                 journal.setBoolean("legacyTicketInjected", true);
             }
-            journal.setTag("state", selectedState(machine));
+            NBTTagCompound savedState = selectedState(machine);
+            if ("center".equals(key)) require(
+                savedState.getInteger("CenterElapsed") >= 8
+                    && savedState.getInteger("CenterElapsed") < savedState.getInteger("CenterDuration"),
+                "Center completed before the actual world-save checkpoint: "
+                    + ((TestLabIntegrationCenterMachine) fixture).checkpointDebug());
+            journal.setTag("state", savedState);
             journal.setBoolean("allowed", controller.isAllowedToWork());
             journal.setLong("preparedSinkFluid", preparedSinkFluid);
             journal.setLong("preparedSinkEu", preparedSinkEu);
@@ -1064,7 +1076,9 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             + " startup="
             + (machine == null ? "none" : machine.getmStartUpCheck())
             + " prepared="
-            + prepared;
+            + prepared
+            + (fixture instanceof TestLabIntegrationCenterMachine centerFixture ? " " + centerFixture.checkpointDebug()
+                : "");
     }
 
     private static void require(boolean condition, String detail) {

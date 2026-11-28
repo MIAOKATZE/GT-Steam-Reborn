@@ -69,7 +69,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private NBTTagCompound checkpoint;
     private ChunkCoordIntPair controllerChunk;
     private ForgeChunkManager.Ticket controllerTicket;
-    private boolean reloadedController;
+    private boolean reloadedController, outputsBlocked;
+    private int batchRequestedAt = -1, nativeRecipeTicks, nativeOutputKinds;
 
     @Override
     public String id() {
@@ -112,6 +113,11 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
         require(recipe != null && recipe.getOutputChance(0) == 10000, "Missing deterministic GT copper product");
         product = recipe.mOutputs[0].copy();
         expected = ORE_COUNT * product.stackSize;
+        nativeRecipeTicks = recipe.mDuration;
+        nativeOutputKinds = 0;
+        for (int i = 0; i < recipe.mOutputs.length; i++)
+            if (recipe.mOutputs[i] != null && recipe.mOutputs[i].stackSize > 0 && recipe.getOutputChance(i) > 0)
+                nativeOutputKinds++;
     }
 
     @Override
@@ -243,13 +249,16 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 center.saveNBTData(legacy);
                 legacy.setBoolean("CenterDebugItems", true);
                 center.loadNBTData(legacy);
-                for (int i = 0; i < output.getSizeInventory(); i++)
-                    output.setInventorySlotContents(i, new ItemStack(Blocks.cobblestone, 64));
+                // Admit the real paid batch before exercising blocked-output recovery.
+                for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
+                outputsBlocked = false;
                 input.setInventorySlotContents(0, ore.copy());
                 initialSequence = center.batchSequence();
+                batchRequestedAt = elapsedTicks;
                 controller.enableWorking();
                 phase = 3;
-            } else if (phase == 3 && center.batchSequence() > initialSequence && center.batchProgress() >= 8) {
+            } else if (phase == 3 && paidBatchCheckpointReady(elapsedTicks)) {
+                blockOutputsForCheckpoint();
                 require(input.getStackInSlot(0) == null, "Paid copper remains in real input bus");
                 require(quantity(output, product) == 0, "Outputs appeared before recipe completion");
                 checkpoint = new NBTTagCompound();
@@ -474,6 +483,85 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
         hatchTexturesByTier.put(tier, casing);
     }
 
+    /** The ordinary fixture and restart wrapper share the same paid, strictly in-flight boundary. */
+    boolean prepareRestartCheckpoint(int elapsedTicks) {
+        if (!paidBatchCheckpointReady(elapsedTicks)) return false;
+        blockOutputsForCheckpoint();
+        return true;
+    }
+
+    private boolean paidBatchCheckpointReady(int elapsedTicks) {
+        if (phase != 3 || center == null) return false;
+        if (center.batchSequence() > initialSequence) {
+            require(center.batchSequence() == initialSequence + 1, "Unexpected extra paid batch: " + checkpointDebug());
+            int duration = center.maxProgresstime(), progress = center.batchProgress();
+            require(
+                duration > 8,
+                "Native batch is too short for the unfinished >=8tick checkpoint: " + checkpointDebug());
+            require(
+                progress < duration,
+                "Batch completed before an unfinished recovery checkpoint: " + checkpointDebug());
+            return progress >= 8;
+        }
+        require(
+            batchRequestedAt >= 0 && elapsedTicks - batchRequestedAt < 400,
+            "No naturally paid batch within 400ticks: " + checkpointDebug());
+        return false;
+    }
+
+    private void blockOutputsForCheckpoint() {
+        if (outputsBlocked) return;
+        require(
+            center.batchSequence() == initialSequence + 1 && center.batchProgress() >= 8
+                && center.batchProgress() < center.maxProgresstime(),
+            "Cannot block outputs outside a paid live batch: " + checkpointDebug());
+        require(input.getStackInSlot(0) == null, "Native package/ore debit was not completed: " + checkpointDebug());
+        require(
+            quantity(output, product) == 0,
+            "Actual products arrived before the recovery checkpoint: " + checkpointDebug());
+        for (int i = 0; i < output.getSizeInventory(); i++)
+            output.setInventorySlotContents(i, new ItemStack(Blocks.cobblestone, 64));
+        outputsBlocked = true;
+    }
+
+    String checkpointDebug() {
+        if (center == null) return "center=not-created";
+        int slots = output == null ? 0 : output.getSizeInventory(), free = 0;
+        if (output != null) for (int i = 0; i < slots; i++) if (output.getStackInSlot(i) == null) free++;
+        NBTTagCompound status = center.operationStatus();
+        return "fixturePhase=" + phase
+            + " sequence="
+            + center.batchSequence()
+            + "/"
+            + initialSequence
+            + " progress="
+            + center.batchProgress()
+            + "/"
+            + center.maxProgresstime()
+            + " nativeRecipeTicks="
+            + nativeRecipeTicks
+            + " batchMode="
+            + center.isBatchModeEnabled()
+            + " input="
+            + (input == null ? "none" : input.getStackInSlot(0))
+            + " outputCapacitySlots="
+            + slots
+            + " outputFreeSlots="
+            + free
+            + " nativeOutputKinds="
+            + nativeOutputKinds
+            + " outputPrimary="
+            + (output == null || product == null ? 0 : quantity(output, product))
+            + " checkingFormation="
+            + status.getBoolean("CheckingFormation")
+            + " formed="
+            + status.getBoolean("Formed")
+            + " sectors="
+            + status.getInteger("Sectors")
+            + " steam="
+            + (steam == null ? "none" : steam.getFluid());
+    }
+
     private boolean failedStructure() {
         return ShutDownReasonRegistry.STRUCTURE_INCOMPLETE.getKey()
             .equals(
@@ -541,6 +629,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             + cursor
             + " progress="
             + (center == null ? 0 : center.batchProgress())
+            + " checkpoint="
+            + checkpointDebug()
             + " output="
             + outputCount
             + " condensate="
