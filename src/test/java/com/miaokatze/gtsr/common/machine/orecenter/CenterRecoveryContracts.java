@@ -90,6 +90,10 @@ public final class CenterRecoveryContracts {
             "gtSource",
             gregtech.api.metatileentity.implementations.MTEMultiBlockBase.class.getResource("MTEMultiBlockBase.class")
                 .toString());
+        if (args.length == 1 && "--facing-only".equals(args[0])) {
+            CenterFacingFixture.run();
+            return;
+        }
         CenterVirtualModuleFixture.run();
         sparseFootprints();
         optionalPortRecovery();
