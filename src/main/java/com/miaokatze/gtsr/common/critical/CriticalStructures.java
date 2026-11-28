@@ -498,22 +498,10 @@ public final class CriticalStructures {
     }
 
     static IStructureElement<MTECriticalMachine> loomHatchElement(Block shell) {
-        return buildHatchAdder(MTECriticalMachine.class)
-            .anyOf(
-                MTECriticalMachine.CriticalHatchElement.DataAccess,
-                MTECriticalMachine.CriticalHatchElement.BulkCatalyst,
-                HatchElement.InputBus,
-                HatchElement.OutputBus,
-                HatchElement.InputHatch,
-                HatchElement.OutputHatch,
-                HatchElement.Energy,
-                HatchElement.MultiAmpEnergy,
-                HatchElement.ExoticEnergy,
-                HatchElement.Dynamo,
-                HatchElement.ExoticDynamo)
-            .casingIndex(CriticalControllerTextures.casingIndex())
-            .hint(1)
-            .buildAndChain(shell, 0);
+        // Preserve the former sparse precheck's supported-hatch gate inside the one native walk.
+        return ofChain(
+            com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(shell, 0),
+            new PaidHatchElement(true, false));
     }
 
     /** Native hatch matching/catalogue, with the paid construction boundary retained. */

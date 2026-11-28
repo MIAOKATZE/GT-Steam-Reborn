@@ -4,15 +4,22 @@
 package com.miaokatze.gtsr.common.machine.orecenter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import appeng.api.storage.data.IAEItemStack;
 import appeng.util.item.AEItemStack;
+import gregtech.api.GregTechAPI;
+import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.IOutputBus;
+import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBusCompressed;
+import gregtech.api.util.FluidEjectionHelper;
 import gregtech.api.util.GTUtility;
 import gregtech.common.inventory.AEInventory;
 
@@ -56,6 +63,32 @@ final class CenterBatchOutput {
     }
 
     private CenterBatchOutput() {}
+
+    /**
+     * Startup simulation only. Public GT transactions stage private state; deliberately never commit to the prototype.
+     */
+    static void warmUp(ItemStack sample) {
+        try {
+            ClassLoader loader = CenterBatchOutput.class.getClassLoader();
+            Class.forName(CompressedFill.class.getName(), true, loader);
+            Class.forName(Fill.class.getName(), true, loader);
+        } catch (ClassNotFoundException impossible) {
+            throw new IllegalStateException("Missing local output types", impossible);
+        }
+        AEItemStack.create(sample.copy());
+        ItemStack registered = ItemList.Hatch_Output_LV.get(1);
+        if (!(GregTechAPI.METATILEENTITIES[registered.getItemDamage()] instanceof MTEHatchOutput hatch))
+            throw new IllegalStateException("Missing registered native output hatch");
+        FluidStack before = hatch.getFluid() == null ? null
+            : hatch.getFluid()
+                .copy();
+        FluidEjectionHelper simulation = new FluidEjectionHelper(Collections.singletonList(hatch), true);
+        if (simulation.ejectFluids(Collections.singletonList(new FluidStack(FluidRegistry.WATER, 1)), 1) != 1)
+            throw new IllegalStateException("Native output warm-up rejected registered water");
+        FluidStack after = hatch.getFluid();
+        if (before == null ? after != null : after == null || !before.isFluidStackIdentical(after))
+            throw new IllegalStateException("Output simulation changed the registered prototype");
+    }
 
     static Runnable emptyBusses(List<IOutputBus> busses, List<ItemStack> outputs) {
         if (busses.isEmpty()) return null;

@@ -14,6 +14,8 @@ import java.util.Random;
 import java.util.regex.Pattern;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -21,7 +23,10 @@ import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.recipe.RecipeMap;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.GTUtility.ItemId;
@@ -30,15 +35,16 @@ public final class CenterPlanner {
 
     private static final int BASE_WORK = 4096, MAX_LOTS = 4096;
     static final int MAX_CANDIDATES = 32;
-    static final int MAX_OUTPUTS = 2048, MAX_ROOTS = 4_000_000, MAX_BATCH_ROOTS = 64_000_000;
+    static final int MAX_OUTPUTS = 2048, MAX_ROOTS = 4_000_000, MAX_BATCH_ROOTS = 100_000_000;
     private static final int MAX_BATCH_WORK = Integer.MAX_VALUE - 1;
-    private static final double BATCH_TICKS = 128;
+    private static final double BATCH_TICKS = 200;
     private static final int[] STEAM = { 4000, 24000, 112000, 384000 }, WIDTH = { 24, 48, 64, 128 },
         VOLTAGE = { 32, 128, 512, 2048 }, CONTROL_EU = { 0, 32, 128, 512 };
     static final int[] HEAT = { 0, 0, 2700, 4500 };
     private static final double[] MACHINE_SPEED = { 1, 2.5, 5, 10 }, GRADE_STEAM = { 1, 1.45, 2.1 };
     private static final int[] LOGISTICS_PARALLEL = { 240, 1440, 11520 };
     private static final CenterModule[] MODULES = CenterModule.values();
+    private static volatile long startupWarmupNanos = -1;
     private static final Pattern RAW = Pattern.compile("(?:ore|rawOre|variantOre)[A-Z0-9].*");
     private static final Pattern FEED = Pattern
         .compile("(?:ore|rawOre|variantOre|crushed|dustImpure|dustPure)[A-Z0-9].*");
@@ -52,15 +58,16 @@ public final class CenterPlanner {
         public final boolean batched;
         public final double weightedTicks;
         public final List<ChainTime> chains;
+        final NBTTagList chainTimes;
         final int[] boostFluids;
         final int usedModules;
         public final long steam, energy, processingSteam, maintenanceSteam, processingEnergy, maintenanceEnergy;
 
         private Batch(Session plan, int ticks, long processingSteam, long maintenanceSteam, long processingEnergy,
             long maintenanceEnergy) {
-            this.consumed = new ArrayList<>(plan.consumed.values());
-            this.outputs = new ArrayList<>(plan.outputs.values());
-            this.bonuses = new ArrayList<>(plan.bonuses.values());
+            this.consumed = new ArrayList<>(plan.consumed.size());
+            this.outputs = new ArrayList<>(plan.outputs.size());
+            this.bonuses = new ArrayList<>(plan.bonuses.size());
             this.boostFluids = new int[BOOSTS.length];
             this.chargedRounds = plan.chargedRounds();
             if (!plan.ignoreFluids) for (int i = 0; i < boostFluids.length; i++)
@@ -81,8 +88,7 @@ public final class CenterPlanner {
             this.batchModifier = plan.batchRounds;
             this.weightedTicks = plan.weightedTicks / plan.rootPaid / plan.machineSpeed();
             this.chains = new ArrayList<>();
-            for (Origin origin : plan.origins.values())
-                if (origin.roots > 0) chains.add(new ChainTime(origin, plan.machineSpeed()));
+            this.chainTimes = new NBTTagList();
             this.processingSteam = processingSteam;
             this.maintenanceSteam = maintenanceSteam;
             this.processingEnergy = processingEnergy;
@@ -356,6 +362,57 @@ public final class CenterPlanner {
         }
     }
 
+    /** Startup-only warm-up using one registered ore, private inventory copies and the ordinary native query path. */
+    public static long warmUpRegisteredQueries() {
+        startupWarmupNanos = -1;
+        long start = System.nanoTime();
+        ItemStack copper = GTOreDictUnificator.get(OrePrefixes.ore, Materials.Copper, 1);
+        if (copper == null || copper.getItem() == null) {
+            throw new IllegalStateException("Center warm-up requires registered copper ore");
+        }
+        FluidStack water = Materials.Water.getFluid(1_000_000);
+        if (water == null || water.getFluid() == null) {
+            throw new IllegalStateException("Center warm-up requires registered water");
+        }
+        CenterGraph graph = CenterPresets.get("regular-MPMC")
+            .graph("Startup warm-up");
+        int[][] counts = new int[MODULES.length][3];
+        for (CenterModule module : MODULES)
+            if (module.kind == 1 || module == CenterModule.LOGISTICS) counts[module.ordinal()][2] = 1;
+        Session session = new Session(
+            Collections.singletonList(graph),
+            new ItemStack[] { copper },
+            new FluidStack[] { water },
+            counts,
+            3,
+            6,
+            Integer.MAX_VALUE,
+            Long.MAX_VALUE,
+            4500,
+            0,
+            false,
+            false,
+            1,
+            1,
+            new RouteCache(),
+            0);
+        for (int slice = 0; slice < 64; slice++) {
+            if (!session.advanceUntil(64, Long.MAX_VALUE)) continue;
+            if (session.batch() == null || session.nativeRecipeQueries() == 0) {
+                throw new IllegalStateException("Center warm-up did not resolve the registered copper recipe");
+            }
+            MTEMineralIntegrationCenter.warmUpLocalTypes(copper);
+            CenterBatchOutput.warmUp(copper);
+            startupWarmupNanos = System.nanoTime() - start;
+            return startupWarmupNanos;
+        }
+        throw new IllegalStateException("Center warm-up exceeded its bounded preparation allowance");
+    }
+
+    public static long startupWarmupNanos() {
+        return startupWarmupNanos;
+    }
+
     public static Batch plan(List<CenterGraph> graphs, ItemStack[] items, FluidStack[] fluids, int[] grades, int tier,
         int sectors, long voltage, long availableEUt, int heat, long seed) {
         Session planner = start(graphs, items, fluids, grades, tier, sectors, voltage, availableEUt, heat, seed);
@@ -437,7 +494,10 @@ public final class CenterPlanner {
         private final Map<Long, WorkGraph> routeGraphs = new HashMap<>();
         private final Map<CenterGraph.Node, NodeStocks> nodeStocks = new IdentityHashMap<>();
         private final CenterRecipeMemo recipeMemo = new CenterRecipeMemo();
-        private final RouteCache routeCache;
+        private RouteCache routeCache;
+        private final List<CenterGraph> configured;
+        private final FluidStack[] fluidSnapshot;
+        private final long routingRevision;
         private final Map<ItemId, Origin> origins = new LinkedHashMap<>();
         private final List<FluidStack> available = new ArrayList<>();
         private final List<ItemStack> inputs = new ArrayList<>();
@@ -460,6 +520,11 @@ public final class CenterPlanner {
         private boolean finished, failed, workLimitReached, boostConfigured;
         private Batch result;
         private PendingRoute pendingRoute;
+        private int preparePhase, prepareCursor, finishPhase;
+        private boolean prepared;
+        private Batch finishing;
+        private Iterator<ItemStack> finishItems;
+        private Iterator<Origin> finishOrigins;
 
         Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
             int sectors, long voltage, long maxEUt, int heat, long seed) {
@@ -519,36 +584,62 @@ public final class CenterPlanner {
             this.maxEUt = maxEUt;
             this.heat = heat;
             this.rootLimit = Math.max(1, Math.min(MAX_BATCH_ROOTS, rootLimit));
-            this.batchRounds = Math.max(1, Math.min(128, batchRounds));
+            this.batchRounds = Math.max(1, Math.min(200, batchRounds));
             this.ignoreFluids = ignoreFluids;
             this.ignoreEnergy = ignoreEnergy;
             this.random = new Random(seed);
-            this.counts = counts;
-            for (CenterModule module : MODULES) {
+            this.counts = new int[counts.length][];
+            for (int i = 0; i < counts.length; i++) this.counts[i] = counts[i].clone();
+            this.configured = new ArrayList<>(configured);
+            this.routingRevision = routingRevision;
+            routeCache = cache;
+            // Capture independent inventory values now; expensive derived preparation is sliced below.
+            fluidSnapshot = new FluidStack[fluids.length];
+            for (int i = 0; i < fluids.length; i++) if (fluids[i] != null) fluidSnapshot[i] = fluids[i].copy();
+            for (ItemStack stack : items) if (stack != null && stack.stackSize > 0) inputs.add(stack.copy());
+        }
+
+        /** One existing module, fluid or graph per work unit, in the original preparation order. */
+        private void prepareSessionUnit() {
+            if (preparePhase == 0) {
+                CenterModule module = MODULES[prepareCursor];
                 int id = module.ordinal();
                 for (int g = 0; g < 3; g++) if (counts[id][g] > 0 && module.acceptsGrade(g + 1, tier)) best[id] = g + 1;
                 if (best[id] > 0) weight[id] = .10;
+                if (++prepareCursor == MODULES.length) {
+                    prepareCursor = 0;
+                    preparePhase++;
+                }
+                return;
             }
-            for (FluidStack fluid : fluids)
-                if (fluid != null && fluid.amount > 0) mergeFluid(available, fluid, fluid.amount);
-            List<CenterGraph> sorted = new ArrayList<>(configured);
-            sorted.sort(
-                Comparator.comparingInt((CenterGraph g) -> g.priority)
-                    .reversed());
-            for (CenterGraph graph : sorted) {
+            if (preparePhase == 1) {
+                if (prepareCursor < fluidSnapshot.length) {
+                    FluidStack fluid = fluidSnapshot[prepareCursor++];
+                    if (fluid != null && fluid.amount > 0) mergeFluid(available, fluid, fluid.amount);
+                    return;
+                }
+                configured.sort(
+                    Comparator.comparingInt((CenterGraph g) -> g.priority)
+                        .reversed());
+                prepareCursor = 0;
+                preparePhase++;
+                return;
+            }
+            if (prepareCursor < configured.size()) {
+                CenterGraph graph = configured.get(prepareCursor++);
                 if (!graph.enabled || !graph.runnable()
                     || graph.nodes.stream()
                         .anyMatch(n -> !n.process.installed(best)))
-                    continue;
-                graphs.add(new WorkGraph(graph));
+                    return;
+                WorkGraph work = new WorkGraph(graph);
+                graphs.add(work);
                 for (CenterGraph.Node node : graph.nodes) weight[node.process.module.ordinal()] = .20;
+                // Duplicate IDs disable cross-batch routing just as in legacy fixtures.
+                if (routeGraphs.put(graph.id, work) != null) routeCache = null;
+                return;
             }
-            boolean uniqueIds = true;
-            for (WorkGraph graph : graphs) if (routeGraphs.put(graph.graph.id, graph) != null) uniqueIds = false;
-            // Old fixtures/configuration may reuse an ID; their queue binding must remain unambiguous.
-            routeCache = uniqueIds ? cache : null;
             if (routeCache != null) routeCache.bind(graphs, best, tier, sectors, routingRevision);
-            for (ItemStack stack : items) if (stack != null && stack.stackSize > 0) inputs.add(stack.copy());
+            prepared = true;
         }
 
         private void prepare(ItemStack stack, boolean reserveOthers) {
@@ -738,19 +829,34 @@ public final class CenterPlanner {
         }
 
         public boolean advance(int queryBudget, long timeBudgetNanos) {
+            long start = System.nanoTime();
+            long duration = Math.max(0, timeBudgetNanos);
+            long deadline = duration == Long.MAX_VALUE || start > Long.MAX_VALUE - duration ? Long.MAX_VALUE
+                : start + duration;
+            return advanceUntil(queryBudget, deadline);
+        }
+
+        /** Includes preparation and finalization in the controller's existing absolute deadline. */
+        public boolean advanceUntil(int queryBudget, long deadlineNanos) {
             if (finished) return true;
             // No recipe revision is exposed by GT. A different tick always returns to the native index.
             recipeMemo.clear();
-            long start = System.nanoTime();
             int used = 0;
+            while (!prepared) {
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                prepareSessionUnit();
+                used++;
+            }
             if (!boostConfigured) {
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
                 int affordableRounds = configureBoosts();
                 boostConfigured = true;
                 admissionLimit = (int) Math.min(rootLimit, (long) parallelLimit() * affordableRounds);
                 workLimit = MAX_BATCH_WORK;
+                used++;
             }
             while (!failed && inputIndex < inputs.size()) {
-                if (used >= queryBudget || used > 0 && System.nanoTime() - start >= timeBudgetNanos) return false;
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
                 ItemStack stack = inputs.get(inputIndex);
                 if (prepareRoute(stack)) {
                     inputIndex++;
@@ -759,7 +865,7 @@ public final class CenterPlanner {
                 used++;
             }
             while (!failed && deferredIndex < deferredInputs.size() && proposedRoots < admissionLimit) {
-                if (used >= queryBudget || used > 0 && System.nanoTime() - start >= timeBudgetNanos) return false;
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
                 ItemStack stack = deferredInputs.get(deferredIndex);
                 if (prepareRoute(stack)) {
                     prepare(stack, false);
@@ -772,7 +878,7 @@ public final class CenterPlanner {
                 return true;
             }
             while (graphIndex < graphs.size() && !failed) {
-                if (used >= queryBudget || used > 0 && System.nanoTime() - start >= timeBudgetNanos) return false;
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
                 WorkGraph work = graphs.get(graphIndex);
                 if (nodeIndex == work.graph.nodes.size()) {
                     graphIndex++;
@@ -804,15 +910,70 @@ public final class CenterPlanner {
                 graphIndex = nodeIndex = 0;
                 return false;
             }
-            finished = true;
-            if (!failed && rootPaid >= (queueMode ? parallelLimit() : 1)) {
+            if (failed || rootPaid < (queueMode ? parallelLimit() : 1)) {
+                finished = true;
+                return true;
+            }
+            if (finishing == null) {
+                // Never append conclude to a slice which exhausted its processing allowance.
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
                 try {
-                    result = conclude();
+                    finishing = conclude();
                 } catch (ArithmeticException overflow) {
                     workLimitReached = true;
                 }
+                used++;
+                if (finishing == null) {
+                    finished = true;
+                    return true;
+                }
+                finishItems = consumed.values()
+                    .iterator();
+                finishOrigins = origins.values()
+                    .iterator();
+            }
+            while (!finished) {
+                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                finishBatchUnit();
+                used++;
             }
             return true;
+        }
+
+        private static boolean expired(long deadlineNanos) {
+            return deadlineNanos != Long.MAX_VALUE && System.nanoTime() - deadlineNanos >= 0;
+        }
+
+        /** Materialize the existing ordered result without re-running recipes or advancing the random stream. */
+        private void finishBatchUnit() {
+            if (finishPhase < 3) {
+                if (finishItems.hasNext()) {
+                    (finishPhase == 0 ? finishing.consumed : finishPhase == 1 ? finishing.outputs : finishing.bonuses)
+                        .add(finishItems.next());
+                    return;
+                }
+                finishPhase++;
+                if (finishPhase < 3) finishItems = (finishPhase == 1 ? outputs : bonuses).values()
+                    .iterator();
+                return;
+            }
+            if (finishOrigins.hasNext()) {
+                Origin origin = finishOrigins.next();
+                if (origin.roots > 0) {
+                    ChainTime chain = new ChainTime(origin, machineSpeed());
+                    finishing.chains.add(chain);
+                    NBTTagCompound row = new NBTTagCompound();
+                    row.setLong("GraphId", chain.graphId);
+                    row.setString("Name", chain.name);
+                    row.setInteger("Roots", chain.roots);
+                    row.setDouble("Ticks", chain.ticks);
+                    finishing.chainTimes.appendTag(row);
+                }
+                return;
+            }
+            result = finishing;
+            finishing = null;
+            finished = true;
         }
 
         private void process(WorkGraph work, CenterGraph.Node node, Lot lot) {
@@ -1032,7 +1193,7 @@ public final class CenterPlanner {
                 capacityRetry = capacity;
                 return null;
             }
-            int ticks = Math.max(1, (int) Math.ceil(window));
+            int ticks = Math.max(batched ? 1 : 10, (int) Math.ceil(window));
             double idleEU = 0, hold = 0;
             for (CenterModule module : MODULES) {
                 int i = module.ordinal();

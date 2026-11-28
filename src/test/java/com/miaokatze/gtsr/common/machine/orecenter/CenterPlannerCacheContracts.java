@@ -39,7 +39,9 @@ final class CenterPlannerCacheContracts {
         routesAndInvalidation();
         entrySlicesAndLateRecipes();
         nodeStockReferences();
+        deadlineAndSlicedFinalization();
         exactNativeQueries();
+        nativeSharedCacheOrder();
         chemicalAndCircuitQueries();
         nativeCandidateBoundary();
         dynamicBackendFallback();
@@ -129,6 +131,7 @@ final class CenterPlannerCacheContracts {
     private static CenterPlanner.Batch complete(CenterPlanner.Session session, int budget) {
         int slices = 0;
         while (!session.advance(budget, Long.MAX_VALUE)) {
+            check(session.batch() == null, "unfinished slices never publish partial batch or chain NBT");
             if (++slices > 10000) throw new AssertionError("Cache fixture exceeded bounded slices");
         }
         return session.batch();
@@ -157,11 +160,30 @@ final class CenterPlannerCacheContracts {
             check(a.amount == b.amount && a.isFluidEqual(b), message + " fluids");
         }
         check(left.chains.size() == right.chains.size(), message + " origins");
+        chainNbt(left, message + " left chain NBT");
+        chainNbt(right, message + " right chain NBT");
+        check(left.chainTimes.equals(right.chainTimes), message + " sliced chain NBT retains ordered values");
         for (int i = 0; i < left.chains.size(); i++) check(
             left.chains.get(i).graphId == right.chains.get(i).graphId
                 && left.chains.get(i).roots == right.chains.get(i).roots
                 && left.chains.get(i).ticks == right.chains.get(i).ticks,
             message + " origin chain");
+    }
+
+    private static void chainNbt(CenterPlanner.Batch batch, String message) {
+        check(batch.chainTimes.tagCount() == batch.chains.size(), message + " has one row per retained origin");
+        for (int i = 0; i < batch.chains.size(); i++) {
+            CenterPlanner.ChainTime chain = batch.chains.get(i);
+            NBTTagCompound row = batch.chainTimes.getCompoundTagAt(i);
+            check(
+                row.func_150296_c()
+                    .size() == 4 && row.getLong("GraphId") == chain.graphId
+                    && row.getString("Name")
+                        .equals(chain.name)
+                    && row.getInteger("Roots") == chain.roots
+                    && row.getDouble("Ticks") == chain.ticks,
+                message + " retains exactly GraphId/Name/Roots/Ticks in source order");
+        }
     }
 
     private static void equalItems(List<ItemStack> left, List<ItemStack> right, String message) {
@@ -338,6 +360,70 @@ final class CenterPlannerCacheContracts {
             reduced.roots == 1 && reduced.consumedFluids.get(0).amount == 1,
             "shared node references observe auxiliary/fluid depletion before the next origin");
         check(stock[2].stackSize == 1 && fluids[0].amount == 1, "planner copies do not debit caller inventory");
+    }
+
+    private static void deadlineAndSlicedFinalization() throws Exception {
+        Item first = item(true), second = item(true), output = item(false);
+        for (Item input : Arrays.asList(first, second)) {
+            GTRecipe recipe = recipe(
+                CenterProcess.CRUSHER.recipes(),
+                new ItemStack[] { stack(input, 1) },
+                new FluidStack[0],
+                output,
+                2,
+                0,
+                false);
+            recipe.mOutputChances = new int[] { 5000 };
+        }
+        List<CenterGraph> graphs = Collections
+            .singletonList(graph(42, new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { -1 })));
+        ItemStack[] inventory = { stack(first, 32), stack(second, 31) };
+        CenterPlanner.Batch expected = plan(graphs, inventory, new FluidStack[0], 3, null, 0);
+        CenterPlanner.Session sliced = session(graphs, inventory, new FluidStack[0], 3, null, 0);
+        inventory[0].stackSize = 99;
+        check(
+            !sliced.advanceUntil(64, System.nanoTime() - 1) && sliced.parallelLimit() == 0
+                && sliced.nativeRecipeQueries() == 0
+                && sliced.routeChecks() == 0,
+            "an already-expired controller deadline cannot start preparation or a native query");
+        check(!sliced.advance(64, 0), "zero relative budget does not force a first work unit");
+        int slices = 0;
+        while (sliced.nativeRecipeQueries() < 2) {
+            check(!sliced.advanceUntil(1, Long.MAX_VALUE), "single-unit preparation and processing remain resumable");
+            if (++slices > 10000) throw new AssertionError("Deadline fixture exceeded bounded slices");
+        }
+        check(
+            !sliced.advanceUntil(1, Long.MAX_VALUE) && sliced.batch() == null,
+            "conclude cannot append result materialization beyond its one-unit allowance");
+        long queries = sliced.nativeRecipeQueries();
+        check(
+            !sliced.advanceUntil(64, System.nanoTime() - 1) && sliced.batch() == null,
+            "expired finalization retains a private partial result");
+        equivalent(expected, complete(sliced, 1), "sliced preparation, input snapshot and finalization");
+        check(sliced.nativeRecipeQueries() == queries, "finalization never replays native queries");
+    }
+
+    private static void nativeSharedCacheOrder() throws Exception {
+        RecipeMap<?> map = map();
+        Item input = item(false), firstOutput = item(false), secondOutput = item(false);
+        ItemStack[] stock = { stack(input, 1) };
+        GTRecipe first = recipe(map, stock, new FluidStack[0], firstOutput, 8, 0, false);
+        GTRecipe second = recipe(map, stock, new FluidStack[0], secondOutput, 8, 0, false);
+        CenterRecipeMemo memo = new CenterRecipeMemo();
+        GTRecipe previous = memo.find(map, stock, new FluidStack[0], 32, 0);
+        GTRecipe next = previous == first ? second : first;
+        check(
+            map.findRecipeQuery()
+                .items(stock)
+                .voltage(32)
+                .cachedRecipe(next)
+                .caching(true)
+                .find() == next,
+            "another native consumer can populate the shared first-choice cache");
+        memo.clear();
+        check(
+            memo.find(map, stock, new FluidStack[0], 32, 0) == next,
+            "a new slice observes shared-cache first order even with caching(false)");
     }
 
     private static void exactNativeQueries() throws Exception {

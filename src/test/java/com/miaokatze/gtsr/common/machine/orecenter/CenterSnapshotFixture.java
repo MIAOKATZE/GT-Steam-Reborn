@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.miaokatze.gtsr.common.machine.orecenter;
+
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
+
+import gregtech.api.metatileentity.implementations.MTEHatch;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
+
+/** Real production save/load, including the native NBT array ownership that originally broke same-instance fixtures. */
+final class CenterSnapshotFixture {
+
+    static void run() throws Exception {
+        linearFluidReservation();
+        liveFluidViews();
+        MTEMineralIntegrationCenter machine = center(world());
+        int[] modules = (int[]) get(machine, "modules"), grades = (int[]) get(machine, "grades");
+        modules[1] = CenterModule.CRUSHER.ordinal();
+        modules[3] = CenterModule.LOGISTICS.ordinal();
+        grades[1] = 1;
+        grades[3] = 2;
+        NBTTagCompound saved = new NBTTagCompound();
+        machine.saveNBTData(saved);
+        check(
+            saved.getIntArray("CenterModules") != modules && saved.getIntArray("CenterGrades") != grades,
+            "save returns independent module arrays using actual native NBT ownership");
+        grades[1] = 3;
+        check(saved.getIntArray("CenterGrades")[1] == 1, "later controller mutations do not change a saved snapshot");
+        machine.loadNBTData(saved);
+        check(
+            grades[1] == 1 && grades[3] == 2 && modules[3] == CenterModule.LOGISTICS.ordinal(),
+            "same controller restores nonzero module grades without a fixture deep-copy workaround");
+        check(saved.getIntArray("CenterGrades")[1] == 1, "loading does not clear the supplied snapshot");
+        NBTTagCompound aliased = new NBTTagCompound();
+        aliased.setIntArray("CenterModules", modules);
+        aliased.setIntArray("CenterGrades", grades);
+        machine.loadNBTData(aliased);
+        check(
+            grades[1] == 1 && grades[3] == 2,
+            "legacy caller-owned aliases are read before clearing controller state");
+
+        CenterPlanner.Session session = new CenterPlanner.Session(
+            Collections.emptyList(),
+            new ItemStack[0],
+            new FluidStack[0],
+            new int[CenterModule.values().length][3],
+            0,
+            1,
+            32,
+            0,
+            0,
+            123);
+        set(machine, "planning", session);
+        Method advance = MTEMineralIntegrationCenter.class.getDeclaredMethod("advancePreparation", long.class);
+        Method mirror = MTEMineralIntegrationCenter.class.getDeclaredMethod("mirrorProgress");
+        advance.setAccessible(true);
+        mirror.setAccessible(true);
+        for (long tick = 1; tick <= 10; tick++) {
+            advance.invoke(machine, tick);
+            advance.invoke(machine, tick);
+            check(
+                (Integer) get(machine, "preparationElapsed") == tick,
+                "waiting recipe advances once per active server tick");
+        }
+        mirror.invoke(machine);
+        check(
+            machine.mMaxProgresstime == 10 && machine.mProgresstime == 9,
+            "native waiting recipe progress stays below completion while a plan is unfinished");
+        NBTTagCompound unpaid = new NBTTagCompound();
+        machine.saveNBTData(unpaid);
+        check(
+            unpaid.getInteger("CenterDuration") == 0 && unpaid.getTagList("CenterItemOutputs", 10)
+                .tagCount() == 0,
+            "waiting progress is not saved as a paid batch or imaginary product");
+        machine.loadNBTData(unpaid);
+        check(
+            get(machine, "planning") == null && (Integer) get(machine, "preparationElapsed") == 0,
+            "unpaid preparation is safely recomputed after reload");
+        result.put(
+            "snapshotAndPreparation",
+            "independent module arrays; same-instance restore; transient waiting recipe progress");
+    }
+
+    private static void linearFluidReservation() throws Exception {
+        Class<?> slot = Class.forName(MTEMineralIntegrationCenter.class.getName() + "$FluidSlot");
+        var constructor = slot.getDeclaredConstructor(MTEHatch.class);
+        constructor.setAccessible(true);
+        Method reserve = MTEMineralIntegrationCenter.class
+            .getDeclaredMethod("reserveFrom", List.class, FluidStack.class, Map.class, int.class);
+        reserve.setAccessible(true);
+        List<Object> slots = new ArrayList<>();
+        List<CountingInput> tanks = new ArrayList<>();
+        for (int i = 0; i < 32; i++) {
+            CountingInput tank = new CountingInput();
+            var tile = new gregtech.api.metatileentity.BaseMetaTileEntity();
+            tile.setWorldObj(world());
+            tank.setBaseMetaTileEntity(tile);
+            tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
+            tanks.add(tank);
+            slots.add(constructor.newInstance(tank));
+        }
+        Map<Object, Integer> debits = new IdentityHashMap<>();
+        int cursor = 0;
+        for (int i = 0; i < 32; i++) {
+            cursor = (Integer) reserve.invoke(null, slots, new FluidStack(FluidRegistry.WATER, 1000), debits, cursor);
+            check(cursor >= 0, "split same-fluid requirements reserve all actual stock");
+        }
+        check(
+            debits.size() == 32 && debits.values()
+                .stream()
+                .allMatch(amount -> amount == 1000),
+            "continued reservations preserve exact per-tank debits");
+        check(
+            tanks.stream()
+                .mapToInt(tank -> tank.reads)
+                .sum() <= 64,
+            "split fluid bills read tanks linearly instead of restarting at tank zero");
+        FluidStack tagged = new FluidStack(FluidRegistry.WATER, 1);
+        tagged.tag = new NBTTagCompound();
+        tagged.tag.setString("variant", "different");
+        check(
+            (Integer) reserve.invoke(null, slots, tagged, debits, 0) == -1,
+            "reservation still rejects different fluid tags");
+        check(
+            tanks.stream()
+                .allMatch(tank -> tank.mFluid.amount == 1000),
+            "reservations do not debit physical tanks before the atomic commit");
+    }
+
+    private static final class CountingInput extends MTEHatchInput {
+
+        int reads;
+
+        CountingInput() {
+            super("center_reservation_contract", 1, new String[0], null);
+        }
+
+        @Override
+        public FluidStack getFluid() {
+            reads++;
+            return super.getFluid();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void liveFluidViews() throws Exception {
+        var world = world();
+        MTEMineralIntegrationCenter machine = center(world);
+        CountingInput tank = new CountingInput();
+        var tile = new gregtech.api.metatileentity.BaseMetaTileEntity();
+        tile.setWorldObj(world);
+        tank.setBaseMetaTileEntity(tile);
+        tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
+        ((List<MTEHatchInput>) get(machine, "mInputHatches")).add(tank);
+        Method slots = MTEMineralIntegrationCenter.class.getDeclaredMethod("fluidSlots");
+        slots.setAccessible(true);
+        List<?> first = (List<?>) slots.invoke(machine);
+        check(
+            first == slots.invoke(machine),
+            "stable fluid ports reuse wrappers without snapshotting fluid quantities");
+        Object slot = first.get(0);
+        Method read = slot.getClass()
+            .getDeclaredMethod("get");
+        read.setAccessible(true);
+        tank.mFluid = new FluidStack(FluidRegistry.WATER, 123);
+        check(((FluidStack) read.invoke(slot)).amount == 123, "cached wrapper reads current native stock after refill");
+        tank.setBaseMetaTileEntity(null);
+        check(read.invoke(slot) == null, "cached wrapper cannot expose fluid from an invalid native hatch");
+        tank.setBaseMetaTileEntity(tile);
+        NBTTagCompound saved = new NBTTagCompound();
+        machine.saveNBTData(saved);
+        machine.loadNBTData(saved);
+        check(get(machine, "inputFluidSlots") == null, "NBT restore drops all live port wrappers");
+    }
+}

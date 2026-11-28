@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Frame;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Shape;
@@ -32,6 +33,8 @@ public final class CenterClaims extends WorldSavedData {
     private final Map<Owner, Claim> owners = new HashMap<>();
     private final Map<Long, List<Claim>> chunks = new HashMap<>();
     private final Map<Owner, WeakReference<CenterStructure>> centers = new HashMap<>();
+    private final Map<Owner, WeakReference<CriticalMachineState>> criticals = new HashMap<>();
+    private final Map<Owner, Object> criticalLayouts = new HashMap<>();
     private final Map<Long, List<Owner>> centerChunks = new HashMap<>();
     private final Map<Owner, long[]> centerFootprints = new HashMap<>();
     private final Map<String, List<Claim>> legacyControllers = new HashMap<>();
@@ -70,7 +73,9 @@ public final class CenterClaims extends WorldSavedData {
                 waiters.remove();
                 continue;
             }
-            if (waiting != center || scanNanos >= 2_000_000L) return false;
+            if (waiting != center
+                || scanNanos >= com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.INITIAL_SCAN_NANOS)
+                return false;
             waiters.remove();
             return true;
         }
@@ -125,6 +130,8 @@ public final class CenterClaims extends WorldSavedData {
         }
         data.waitingScans.clear();
         data.centers.clear();
+        data.criticals.clear();
+        data.criticalLayouts.clear();
         data.centerChunks.clear();
         data.centerFootprints.clear();
         data.writePositions.clear();
@@ -203,8 +210,40 @@ public final class CenterClaims extends WorldSavedData {
             .add(owner);
     }
 
+    /** Share the existing chunk candidate index; layouts and listeners remain runtime-only. */
+    public static void trackCritical(CriticalMachineState state) {
+        World world = state.getWorldObj();
+        if (world == null || world.isRemote || state.getHost() == null) return;
+        CenterClaims data = get(world);
+        Owner owner = new Owner(state.xCoord, state.yCoord, state.zCoord, state.getStructureFacing(), -2);
+        Object layout = state.getStructureFootprint();
+        WeakReference<CriticalMachineState> old = data.criticals.get(owner);
+        if (old != null && old.get() == state && data.criticalLayouts.get(owner) == layout) return;
+        detachCritical(state);
+        data.criticals.put(owner, new WeakReference<>(state));
+        data.criticalLayouts.put(owner, layout);
+        long[] touched = state.getStructureFootprint()
+            .stream()
+            .mapToLong(c -> chunk(c.chunkXPos, c.chunkZPos))
+            .toArray();
+        data.centerFootprints.put(owner, touched);
+        for (long key : touched) data.centerChunks.computeIfAbsent(key, k -> new ArrayList<>())
+            .add(owner);
+    }
+
+    public static void detachCritical(CriticalMachineState state) {
+        CenterClaims data = WORLDS.get(state.getWorldObj());
+        if (data == null) return;
+        List<Owner> detached = new ArrayList<>();
+        data.criticals.forEach(
+            (owner, reference) -> { if (reference.get() == null || reference.get() == state) detached.add(owner); });
+        for (Owner owner : detached) data.untrack(owner);
+    }
+
     private void untrack(Owner owner) {
         centers.remove(owner);
+        criticals.remove(owner);
+        criticalLayouts.remove(owner);
         long[] footprint = centerFootprints.remove(owner);
         if (footprint == null) return;
         for (long key : footprint) {
@@ -233,6 +272,13 @@ public final class CenterClaims extends WorldSavedData {
         List<Owner> candidates = data.centerChunks.get(chunk(x >> 4, z >> 4));
         if (candidates == null) return;
         for (Owner at : new ArrayList<>(candidates)) {
+            if (at.slot == -2) {
+                WeakReference<CriticalMachineState> reference = data.criticals.get(at);
+                CriticalMachineState critical = reference == null ? null : reference.get();
+                if (critical == null) data.untrack(at);
+                else critical.structureDependencyChanged(x, y, z);
+                continue;
+            }
             WeakReference<CenterStructure> reference = data.centers.get(at);
             CenterStructure center = reference == null ? null : reference.get();
             if (center == null) {
@@ -254,6 +300,54 @@ public final class CenterClaims extends WorldSavedData {
                 localX,
                 y - at.y + 2,
                 localZ);
+        }
+    }
+
+    /** TE insertion/removal and GT identity changes have no guaranteed block/metadata write. */
+    public static void tileChanged(World world, int x, int y, int z) {
+        if (world == null || world.isRemote) return;
+        CenterClaims data = WORLDS.get(world);
+        if (data == null) return;
+        List<Owner> candidates = data.centerChunks.get(chunk(x >> 4, z >> 4));
+        if (candidates == null) return;
+        for (Owner at : new ArrayList<>(candidates)) {
+            if (at.slot == -2) {
+                WeakReference<CriticalMachineState> reference = data.criticals.get(at);
+                CriticalMachineState state = reference == null ? null : reference.get();
+                if (state != null) state.structureDependencyChanged(x, y, z);
+            } else {
+                WeakReference<CenterStructure> reference = data.centers.get(at);
+                CenterStructure center = reference == null ? null : reference.get();
+                if (center == null) {
+                    data.untrack(at);
+                    continue;
+                }
+                int dx = x - at.x, dz = z - at.z;
+                center.dependencyChanged(
+                    (int) CriticalStructureAlignment.unrotateX(dx, dz, at.facing),
+                    y - at.y + 2,
+                    (int) CriticalStructureAlignment.unrotateZ(dx, dz, at.facing) - 19);
+            }
+        }
+    }
+
+    /** Forge chunk transitions invalidate only subscribers of that chunk, without requesting it. */
+    public static void chunkChanged(World world, int x, int z) {
+        if (world == null || world.isRemote) return;
+        CenterClaims data = WORLDS.get(world);
+        if (data == null) return;
+        List<Owner> candidates = data.centerChunks.get(chunk(x, z));
+        if (candidates == null) return;
+        for (Owner at : new ArrayList<>(candidates)) {
+            if (at.slot == -2) {
+                WeakReference<CriticalMachineState> reference = data.criticals.get(at);
+                CriticalMachineState state = reference == null ? null : reference.get();
+                if (state != null) state.structureChunkChanged();
+            } else {
+                WeakReference<CenterStructure> reference = data.centers.get(at);
+                CenterStructure center = reference == null ? null : reference.get();
+                if (center != null) center.chunkChanged();
+            }
         }
     }
 

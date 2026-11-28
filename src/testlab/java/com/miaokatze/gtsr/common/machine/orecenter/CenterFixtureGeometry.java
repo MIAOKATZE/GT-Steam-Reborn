@@ -60,6 +60,15 @@ public final class CenterFixtureGeometry {
     }
 
     public static List<ItemStack> presetFeed(CenterGraph graph, int count, long voltage) {
+        return presetFeed(graph, count, voltage, true);
+    }
+
+    /** Cold native run: use only the entry index, without matching or executing a recipe beforehand. */
+    public static List<ItemStack> coldPresetFeed(CenterGraph graph, int count, long voltage) {
+        return presetFeed(graph, count, voltage, false);
+    }
+
+    private static List<ItemStack> presetFeed(CenterGraph graph, int count, long voltage, boolean matchRecipe) {
         Map<ItemId, ItemStack> ores = new LinkedHashMap<>();
         Map<ItemId, ItemStack> variants = new LinkedHashMap<>();
         Set<ItemId> visited = new HashSet<>();
@@ -81,12 +90,16 @@ public final class CenterFixtureGeometry {
                 String[] tags = CenterGraph.tags(ore);
                 if (!graph.matches(ore, tags)) continue;
                 CenterProcess process = graph.nodes.get(graph.entry(ore, tags)).process;
-                if (CenterPlanner.findRecipe(
-                    process.recipes(),
-                    new ItemStack[] { ore },
-                    new net.minecraftforge.fluids.FluidStack[0],
-                    CenterPlanner.recipeVoltage(process, 3, voltage),
-                    CenterPlanner.HEAT[3]) == null) continue;
+                if (matchRecipe
+                    ? CenterPlanner.findRecipe(
+                        process.recipes(),
+                        new ItemStack[] { ore },
+                        new net.minecraftforge.fluids.FluidStack[0],
+                        CenterPlanner.recipeVoltage(process, 3, voltage),
+                        CenterPlanner.HEAT[3]) == null
+                    : process.recipes() == null || !process.recipes()
+                        .containsInput(ore))
+                    continue;
                 if (materials.add(material)) {
                     ores.put(key, ore.copy());
                     if (ores.size() == count) return new ArrayList<>(ores.values());
@@ -98,6 +111,31 @@ public final class CenterFixtureGeometry {
             if (ores.size() == count) return new ArrayList<>(ores.values());
         }
         throw new IllegalStateException("Only " + ores.size() + " registered ores match the native preset entrance");
+    }
+
+    /** Configure the production width from paid module grades and fluids, with no graph or recipe queries. */
+    public static int saturationParallel(CenterModule[] modules, long voltage, long inputEu) {
+        int[][] counts = new int[CenterModule.values().length][3];
+        for (CenterModule module : modules) if (module != null) counts[module.ordinal()][2]++;
+        CenterPlanner.Session plan = new CenterPlanner.Session(
+            java.util.Collections.emptyList(),
+            new ItemStack[0],
+            new FluidStack[] { new FluidStack(CenterPlanner.boostFluid(0), 1000000),
+                new FluidStack(CenterPlanner.boostFluid(1), 1000000) },
+            counts,
+            3,
+            6,
+            voltage,
+            inputEu,
+            CenterPlanner.HEAT[3],
+            0L);
+        while (!plan.advance(64, Long.MAX_VALUE)) {
+            if (plan.nativeRecipeQueries() != 0)
+                throw new IllegalStateException("Width configuration queried native recipes");
+        }
+        if (plan.nativeRecipeQueries() != 0)
+            throw new IllegalStateException("Width configuration queried native recipes");
+        return plan.parallelLimit();
     }
 
     public static String oreMaterial(ItemStack ore) {
@@ -126,40 +164,50 @@ public final class CenterFixtureGeometry {
         }
     }
 
-    /** Use equal lots of all 256 ores and bracket the native work cap without any warehouse limit. */
+    /** Preparation JVM only: let the production planner determine capacity before sizing real hatches. */
     public static SaturationLoad calibrateSaturation(CenterGraph graph, List<ItemStack> ores, CenterModule[] modules,
         long voltage, long inputEu) {
         int[][] grades = new int[CenterModule.values().length][3];
         for (CenterModule module : modules) if (module != null) grades[module.ordinal()][2]++;
-        FluidStack[] supply = { new FluidStack(FluidRegistry.WATER, 2_000_000_000),
-            new FluidStack(FluidRegistry.WATER, 2_000_000_000), new FluidStack(FluidRegistry.WATER, 2_000_000_000),
-            new FluidStack(FluidRegistry.WATER, 2_000_000_000), new FluidStack(FluidRegistry.WATER, 2_000_000_000),
-            new FluidStack(CenterPlanner.boostFluid(0), 650_000_000),
-            new FluidStack(CenterPlanner.boostFluid(1), 550_000_000) };
-        int lo = 0, hi = CenterPlanner.MAX_BATCH_ROOTS / ores.size();
-        while (lo + 1 < hi) {
-            int quantity = (lo + hi) / 2;
-            CenterPlanner.Session attempt = saturationPlan(graph, ores, grades, supply, voltage, inputEu, quantity);
-            if (attempt.batch() != null && attempt.batch().roots == quantity * ores.size()) lo = quantity;
-            else if (attempt.smallerRootLimit() > 0) hi = quantity;
-            else throw new IllegalStateException(
-                "Unexpected saturation calibration limit at " + quantity
-                    + " ores/material, work="
-                    + attempt.executions()
-                    + "/"
-                    + attempt.workLimit());
+        List<FluidStack> supply = new ArrayList<>();
+        // Detached preparation stock only. The scored JVM receives physical hatches sized from its receipt.
+        for (int i = 0; i < 256; i++) supply.add(new FluidStack(FluidRegistry.WATER, 2_000_000_000));
+        supply.add(new FluidStack(CenterPlanner.boostFluid(0), 1_000_000));
+        supply.add(new FluidStack(CenterPlanner.boostFluid(1), 1_000_000));
+        int quantity = CenterPlanner.MAX_BATCH_ROOTS / ores.size();
+        int limit = CenterPlanner.MAX_BATCH_ROOTS;
+        while (true) {
+            CenterPlanner.Session plan = saturationPlan(
+                graph,
+                ores,
+                grades,
+                supply.toArray(new FluidStack[0]),
+                voltage,
+                inputEu,
+                quantity,
+                limit);
+            if (plan.batch() != null) {
+                Map<ItemId, Long> consumed = new LinkedHashMap<>();
+                for (ItemStack item : plan.batch().consumed)
+                    consumed.merge(CenterPlanner.itemKey(item), (long) item.stackSize, Long::sum);
+                List<String> rejected = new ArrayList<>();
+                for (ItemStack ore : ores) if (consumed.getOrDefault(CenterPlanner.itemKey(ore), 0L) <= 0)
+                    rejected.add(oreMaterial(ore) + " (" + ore + ")");
+                if (!rejected.isEmpty()) throw new IllegalStateException(
+                    "Preparation did not actually accept all " + ores.size()
+                        + " native ore identities; rejected="
+                        + rejected);
+                return new SaturationLoad(plan, quantity, 0);
+            }
+            int smaller = plan.smallerRootLimit();
+            if (smaller <= 0 || smaller >= limit)
+                throw new IllegalStateException("Native preparation failed at root limit " + limit);
+            limit = smaller;
         }
-        // Native bus order changes the random-roll order. Leave enough room for those independent rolls.
-        int quantity = (int) (lo * .995);
-        CenterPlanner.Session plan = saturationPlan(graph, ores, grades, supply, voltage, inputEu, quantity);
-        if (plan.batch() == null || plan.batch().roots != quantity * ores.size()
-            || plan.executions() < plan.workLimit() * .98)
-            throw new IllegalStateException("Balanced saturation calibration failed at " + quantity + " ores/material");
-        return new SaturationLoad(plan, quantity, hi);
     }
 
     private static CenterPlanner.Session saturationPlan(CenterGraph graph, List<ItemStack> ores, int[][] grades,
-        FluidStack[] supply, long voltage, long inputEu, int quantity) {
+        FluidStack[] supply, long voltage, long inputEu, int quantity, int rootLimit) {
         ItemStack[] stock = new ItemStack[ores.size()];
         for (int i = 0; i < stock.length; i++) {
             stock[i] = ores.get(i)
@@ -179,8 +227,8 @@ public final class CenterFixtureGeometry {
             246813579L,
             false,
             false,
-            CenterPlanner.MAX_BATCH_ROOTS,
-            128);
+            rootLimit,
+            200);
         while (!plan.advance(64, Long.MAX_VALUE)) {
             // Calibration completes before the timed run.
         }

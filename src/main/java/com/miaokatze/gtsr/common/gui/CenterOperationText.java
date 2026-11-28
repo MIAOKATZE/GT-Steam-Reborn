@@ -46,9 +46,12 @@ final class CenterOperationText {
                     EnumChatFormatting.GOLD + tierName,
                     white + sectors)
                 : local("overview", tierName, sectors, state.getInteger("Installed"), state.getInteger("Graphs"));
-            case 1 -> nativeGui
-                ? yellow + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
-                : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
+            case 1 -> state.getBoolean("Preprocessing")
+                ? yellow + local("preparing", white + state.getInteger("Elapsed"), duration)
+                : nativeGui
+                    ? yellow
+                        + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
+                    : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
             case 2 -> yellow + local(
                 "steam",
                 white + rate(steamUnits, duration),

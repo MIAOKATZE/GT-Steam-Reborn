@@ -12,6 +12,7 @@ public final class CenterTickTiming {
         BASE,
         STRUCTURE,
         PLANNING,
+        COMMIT,
         OUTPUT,
         TOTAL
     }

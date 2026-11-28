@@ -106,6 +106,9 @@ public final class CenterRecoveryContracts {
         CenterRecoveryReadinessFixture.run();
         controller();
         CenterRecoveryTransactionFixture.run();
+        CenterSnapshotFixture.run();
+        CenterStructureDependencyFixture.run();
+        CenterReadinessEvidenceFixture.run();
         monitor();
         fullCadence();
         result.put("checks", checks);
@@ -452,9 +455,15 @@ public final class CenterRecoveryContracts {
             new String[0],
             null);
         meta.setBaseMetaTileEntity(port);
+        // This detached setup bypasses the production BaseMetaTileEntity lifecycle Mixin.
+        CenterClaims.tileChanged(world, x, y, z);
+        for (int tick = 0; tick < 1500 && !loaded.isExecutionReady(te); tick++) {
+            world.now++;
+            loaded.tick(te);
+        }
         check(
             loaded.isExecutionReady(te),
-            "materialized optional native port releases the readiness gate without a whole tower sweep");
+            "materialized optional native port event releases readiness after bounded dependency verification");
         check(
             (Integer) get(loaded, "portIndexCursor") == 0,
             "persisted optional-port readiness never performs a steady full-tower index scan");
@@ -520,8 +529,9 @@ public final class CenterRecoveryContracts {
             "pending native GT port is unknown during native startup");
         ((gregtech.api.metatileentity.implementations.MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = -1;
         check(
-            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false) == CriticalStructureMonitor.Sample.BROKEN,
-            "pending GT port has no independent timer after native startup expires");
+            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
+                == CriticalStructureMonitor.Sample.UNLOADED,
+            "expired heat grace does not turn a missing native interface into physical damage");
         ((gregtech.api.metatileentity.implementations.MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = 2400;
         set(loaded, "scanCursor", 0);
         ((CriticalStructureMonitor) get(loaded, "tower")).requestFastSweep();
@@ -541,6 +551,8 @@ public final class CenterRecoveryContracts {
         resaved.load(duringRecovery);
         check(get(resaved, "lastFormation") != null, "pending-port snapshot survives a second reload");
         w.cells.put(key(x, y, z), new Cell(body.block(at), body.metadata(at)));
+        // SparseWorld bypasses Chunk#setBlock; deliver the successful material-replacement dependency event.
+        loaded.changed(f, body.x[at], body.y[at], body.z[at]);
         for (int t = 0; t < 1000 && loaded.tier(te) < 0; t++) {
             w.now++;
             loaded.tick(te);
@@ -562,7 +574,7 @@ public final class CenterRecoveryContracts {
         partial.tick(te);
         check(!partial.moduleBroken(0, CenterModule.SPEED, 1), "long unloaded snapshot not damaged");
         check(w.unloadedReads == 0, "recovery never reads unloaded blocks");
-        // Forge material update without a player Place/Break event is caught only by the fallback sweep.
+        // Chunk mutation notifications cover non-player writes; stable structures do not run a fallback full sweep.
         CenterStructure delayed = ready(te);
         set(delayed, "formedSectors", 1);
         set(delayed, "serviceFront", true);
@@ -579,15 +591,22 @@ public final class CenterRecoveryContracts {
             "steady scan fixture completed its initial round");
         int damageIndex = body.count() - 1, dx = f.x(body.x[damageIndex], body.z[damageIndex] + 19),
             dy = f.y + body.y[damageIndex] - 2, dz = f.z(body.x[damageIndex], body.z[damageIndex] + 19);
-        w.cells.put(key(dx, dy, dz), new Cell(Blocks.air, 0));
-        int delay = 0;
-        while (delay < 7000 && delayed.tier(te) >= 0) {
+        CriticalStructureMonitor delayedMonitor = (CriticalStructureMonitor) get(delayed, "tower");
+        long stableRounds = delayedMonitor.getCompletedRounds();
+        for (int tick = 0; tick < 6500; tick++) {
             w.now++;
             delayed.tick(te);
-            delay++;
         }
-        check(delayed.tier(te) < 0, "background sweep eventually catches an unevented change");
-        result.put("lastVoxelUneventedDamageDetectionTicks", delay);
+        check(
+            delayedMonitor.getCompletedRounds() == stableRounds,
+            "6500 stable ticks never schedule a redundant geometry round");
+        w.cells.put(key(dx, dy, dz), new Cell(Blocks.air, 0));
+        // SparseWorld bypasses Chunk, so explicitly deliver its successful-write production callback.
+        delayed.changed(f, body.x[damageIndex], body.y[damageIndex], body.z[damageIndex]);
+        check(
+            delayed.tier(te) < 0 && delayedMonitor.hasKnownDamage(),
+            "successful-write dependency event immediately confirms actual tower damage");
+        result.put("lastVoxelEventDamageDetectionTicks", 0);
         CenterStructure evented = ready(te);
         set(evented, "serviceFront", true);
         evented.changed(body.x[damageIndex], body.y[damageIndex], body.z[damageIndex]);
@@ -610,16 +629,29 @@ public final class CenterRecoveryContracts {
         check(
             m.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !m.hasKnownDamage(),
             "unknown chunk revokes execution without damage");
+        m.dependencyChanged();
         for (int t = 0; t < 100 && !m.tick(12000, i -> true); t++)
             check(m.getLastChecks() <= 1024, "initial slice bounded");
         check(m.getStatus() == CriticalStructureMonitor.Status.VALID, "full sweep recovers");
         CriticalStructureMonitor reload = new CriticalStructureMonitor();
         reload.restoreValidation(12000);
         while (reload.isFastSweep()) reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
+        reload.pauseUnloaded();
         reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.UNLOADED);
         check(
             reload.isFastSweep() && !reload.hasKnownDamage(),
-            "steady unknown immediately switches to fast recovery without inventing damage");
+            "availability loss starts one bounded unknown round without inventing damage");
+        while (reload.isFastSweep()) reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.UNLOADED);
+        check(
+            reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !reload.isFastSweep(),
+            "finished unknown round waits without another automatic geometry scan");
+        for (int tick = 0; tick < 6500; tick++) {
+            reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
+            check(
+                reload.getLastChecks() == 0 && reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED,
+                "availability without a dependency event cannot silently authorize a cached unknown shape");
+        }
+        reload.dependencyChanged();
         int recoveryCalls = 0;
         while (reload.getStatus() != CriticalStructureMonitor.Status.VALID && recoveryCalls++ < 50) {
             reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
@@ -635,20 +667,30 @@ public final class CenterRecoveryContracts {
         check(
             mixed.hasKnownDamage() && mixed.getStatus() == CriticalStructureMonitor.Status.BROKEN,
             "an early unknown cell cannot hide a later loaded mismatch");
-        CriticalStructureMonitor debt = new CriticalStructureMonitor();
-        debt.restoreValidation(24000);
-        while (debt.isFastSweep()) debt.tickSamples(24000, i -> CriticalStructureMonitor.Sample.MATCH);
-        debt.tickSamples(24000, 64, i -> CriticalStructureMonitor.Sample.MATCH);
-        long earned = ((Number) getUnchecked(debt, "credit")).longValue();
-        check(earned >= 6000, "checks above the slice cap retain their earned credit");
-        debt.tickSamples(Integer.MAX_VALUE, 64, i -> CriticalStructureMonitor.Sample.MATCH);
-        check(debt.getLastChecks() <= 1024, "huge shapes remain bounded without credit overflow");
+        CriticalStructureMonitor huge = new CriticalStructureMonitor();
+        huge.tickSamples(Integer.MAX_VALUE, 64, i -> CriticalStructureMonitor.Sample.MATCH);
+        check(huge.getLastChecks() <= 1024, "huge initial shapes remain bounded");
         long rounds = m.getCompletedRounds();
         for (int t = 0; t < 6000; t++) {
             check(m.tick(12000, i -> true), "steady verdict preserved");
-            check(m.getLastChecks() <= 128, "steady checks bounded");
+            check(m.getLastChecks() == 0, "stable verdict performs no automatic samples");
         }
-        check(m.getCompletedRounds() == rounds + 1, "6000 tick steady full round");
+        check(m.getCompletedRounds() == rounds, "6000 stable ticks do not schedule a redundant round");
+        m.dependencyChanged();
+        check(!m.hasKnownDamage() && m.isFastSweep(), "dependency event is pending rather than invented damage");
+        int[] calls = { 0 };
+        m.tickSamples(12000, i -> {
+            calls[0]++;
+            m.dependencyChanged();
+            return CriticalStructureMonitor.Sample.MATCH;
+        });
+        check(
+            calls[0] == 1 && m.getCompletedRounds() == rounds,
+            "mutation during a scan discards its obsolete revision");
+        while (m.isFastSweep()) m.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
+        check(
+            m.getStatus() == CriticalStructureMonitor.Status.VALID,
+            "fresh bounded round restores an event-invalidated shape");
         m.invalidate();
         m.pauseUnloaded();
         check(m.hasKnownDamage(), "known damage survives unloaded transition");
@@ -697,7 +739,7 @@ public final class CenterRecoveryContracts {
             fast++;
         }
         check(tower.getCompletedRounds() > rounds, "full center fast tower sweep completes");
-        // Finish startup work in all 43 monitors before measuring an entire steady tower round.
+        // Finish startup work before crossing the old steady-sweep interval.
         for (int t = 0; t < 4000; t++) {
             boolean pending = tower.isFastSweep();
             for (CriticalStructureMonitor wing : sectors) pending |= wing.isFastSweep();
@@ -706,23 +748,21 @@ public final class CenterRecoveryContracts {
             s.tick(te);
         }
         rounds = tower.getCompletedRounds();
-        for (int t = 0; t < 7000 && tower.getCompletedRounds() == rounds; t++) {
+        for (int t = 0; t < 7000; t++) {
             w.now++;
             s.tick(te);
         }
-        rounds = tower.getCompletedRounds();
-        int steady = 0;
-        while (steady < 12000 && tower.getCompletedRounds() == rounds) {
+        check(tower.getCompletedRounds() == rounds, "full center does not automatically rescan a stable tower");
+        s.nativeStructureCheck(te);
+        int forced = 0;
+        while (forced < 4000 && tower.getCompletedRounds() == rounds) {
             w.now++;
             s.tick(te);
-            steady++;
+            forced++;
         }
-        check(tower.getCompletedRounds() > rounds, "full center steady tower sweep completes");
-        check(
-            steady <= 6002,
-            "36-module center retains the 6000-tick native monitor cadence within multiplex boundary");
+        check(tower.getCompletedRounds() > rounds, "explicit native check schedules a real bounded tower sweep");
         result.put("full36ModuleFastTowerSweepTicks", fast);
-        result.put("full36ModuleSteadyTowerSweepTicks", steady);
+        result.put("full36ModuleForcedTowerSweepTicks", forced);
         result.put("full36ModuleWorldPositions", w.nonAir());
         Set<Long> occupiedChunks = new HashSet<>();
         for (String k : w.cells.keySet()) {
@@ -869,6 +909,7 @@ public final class CenterRecoveryContracts {
         IChunkProvider chunks;
         long now;
         int writes, failAt, unloadedReads, mutateThenFailAt, throwAt, corruptAt;
+        int blockReads, tileReads;
         boolean refuseRollback, notifyClaims;
         Runnable callback;
         int callbackAt, chunkChecks;
@@ -912,6 +953,7 @@ public final class CenterRecoveryContracts {
 
         @Override
         public Block getBlock(int x, int y, int z) {
+            blockReads++;
             read(x, z);
             Cell c = cells.get(key(x, y, z));
             return c == null ? Blocks.air : c.block();
@@ -926,6 +968,7 @@ public final class CenterRecoveryContracts {
 
         @Override
         public TileEntity getTileEntity(int x, int y, int z) {
+            tileReads++;
             read(x, z);
             return tiles.get(key(x, y, z));
         }

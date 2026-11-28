@@ -16,6 +16,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+
 import com.miaokatze.gtsr.common.debug.MachineDebugRegistry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
@@ -205,7 +212,7 @@ public final class TestLabContracts {
         require(resolutions[0] == 1, "only explicit enable should resolve support");
     }
 
-    private static void catalogSelection() {
+    private static void catalogSelection() throws IOException {
         boolean centerEnabled = MTEMineralIntegrationCenter.REGISTRATION_ENABLED;
         List<TestLabTask> tasks = TestLabCatalog.tasks();
         long recoveryCases = tasks.stream()
@@ -214,8 +221,16 @@ public final class TestLabContracts {
                     .startsWith("recovery."))
             .count();
         require(recoveryCases == 12, "four restart representatives require prepare/resume/cleanup cases");
+        long preparationCases = tasks.stream()
+            .filter(
+                task -> task.id()
+                    .equals(TestLabCenterSaturation.PREPARE_ID))
+            .count();
         require(
-            tasks.size() - recoveryCases == (centerEnabled ? 115 : 109),
+            preparationCases == (centerEnabled ? 1 : 0),
+            "exactly one explicit saturation sizing case follows registration");
+        require(
+            tasks.size() - recoveryCases - preparationCases == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {
@@ -245,7 +260,8 @@ public final class TestLabContracts {
             TestLabIntegrationCenterMachine.ID,
             TestLabIntegrationCenterEntityPressure.ID,
             TestLabCenterPresetLoad.ID,
-            TestLabCenterSaturation.ID)) {
+            TestLabCenterSaturation.ID,
+            TestLabCenterSaturation.PREPARE_ID)) {
             require(TestLabCatalog.isExplicitRegression(id) == centerEnabled, "unexpected ore-center case: " + id);
             require(
                 new TestLabSupport().cases()
@@ -316,6 +332,64 @@ public final class TestLabContracts {
             !task.id()
                 .contains("followup_"),
             "implicit performance followup");
+        saturationPreparationContracts(tasks, performance, centerEnabled);
+    }
+
+    private static void saturationPreparationContracts(List<TestLabTask> tasks, List<TestLabTask> performance,
+        boolean centerEnabled) throws IOException {
+        if (!centerEnabled) return;
+        TestLabTask prepare = tasks.stream()
+            .filter(
+                task -> task.id()
+                    .equals(TestLabCenterSaturation.PREPARE_ID))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("explicit saturation preparation missing"));
+        require(!TestLabMetadata.defaultIncluded(prepare), "sizing must not enter the default machine suite");
+        require(
+            !TestLabMetadata.performanceRepresentative(prepare),
+            "sizing must not count as a scored performance representative");
+        require(
+            !TestLabMetadata.describe(prepare)
+                .defaultSuite(),
+            "unified preparation metadata selected by default");
+        require(
+            performance.stream()
+                .noneMatch(
+                    task -> task.id()
+                        .equals(prepare.id())),
+            "unscored sizing must not enter the implicit performance plan");
+        require(
+            prepare.displayName()
+                .contains("Unscored"),
+            "preparation display must identify its unscored scope");
+
+        // Inspect the compiled report classification without creating a world or performing preparation recipes.
+        ClassNode type = new ClassNode();
+        try (InputStream in = TestLabCenterSaturation.class.getResourceAsStream("TestLabCenterSaturation.class")) {
+            require(in != null, "missing saturation class for preparation receipt contract");
+            new ClassReader(in).accept(type, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        MethodNode tick = type.methods.stream()
+            .filter(method -> method.name.equals("tick"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("missing saturation tick report"));
+        require(
+            hasReceiptLiteral(tick, "scope", "PREPARATION_ONLY"),
+            "preparation PASS must explicitly classify only resource sizing");
+        require(
+            hasReceiptLiteral(tick, "performanceScored", Boolean.FALSE),
+            "preparation receipt must explicitly deny a scored performance PASS");
+    }
+
+    private static boolean hasReceiptLiteral(MethodNode method, String key, Object expected) {
+        for (AbstractInsnNode instruction : method.instructions.toArray()) {
+            if (!(instruction instanceof LdcInsnNode constant) || !key.equals(constant.cst)) continue;
+            AbstractInsnNode value = instruction.getNext();
+            while (value != null && value.getOpcode() < 0) value = value.getNext();
+            if (value instanceof LdcInsnNode literal && expected.equals(literal.cst)) return true;
+            if (Boolean.FALSE.equals(expected) && value != null && value.getOpcode() == Opcodes.ICONST_0) return true;
+        }
+        return false;
     }
 
     private static void worldHooks() {

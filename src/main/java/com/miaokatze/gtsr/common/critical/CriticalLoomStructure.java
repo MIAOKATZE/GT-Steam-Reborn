@@ -140,7 +140,7 @@ public final class CriticalLoomStructure {
         CriticalMachineState local = host.getCriticalState();
         if (CriticalGeometry.isV2(local) && tile.getFrontFacing() != local.getControllerFacing(host.isKindSelector()))
             return false;
-        for (CriticalGeometry.Voxel voxel : voxels(local)) if (!matchesVoxel(local, voxel)) return false;
+        // The native definition validates these same materials/controllers and registers hatches in one walk.
         int top = CriticalGeometry.isV2(local) ? top(local) : CriticalLayoutDefinition.V1_LOOM_TOP;
         if (!definition(host).check(
             host,

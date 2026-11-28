@@ -436,6 +436,12 @@ mapOf(
                 "com.miaokatze.gtsr.client.nei.NEIGroupingContracts\$NbtAccessTransformer")
         }
         if (name == "verifyRecoveryRuntimeMixins") args("build/recovery-runtime-contract", "runtime")
+        if (name == "verifyRecoveryMixins" || name == "verifyRecoveryRuntimeMixins") {
+            // Apply production SRG refmaps to the actual Forge-patched MCP classes used by these offline contracts.
+            val mappings = tasks.named<com.gtnewhorizons.retrofuturagradle.mcp.GenSrgMappingsTask>("generateForgeSrgMappings")
+            systemProperty("mixin.env.remapRefMap", "true")
+            systemProperty("mixin.env.refMapRemappingFile", mappings.get().srgToMcp.get().asFile.absolutePath)
+        }
         if (name == "verifyCenterRecovery") {
             providers.gradleProperty("gtnhContractJava").orNull?.let { setExecutable(it) }
             systemProperty("gtsr.centerFacingReport", layout.buildDirectory.file("reports/center-facing/report.json").get().asFile.absolutePath)

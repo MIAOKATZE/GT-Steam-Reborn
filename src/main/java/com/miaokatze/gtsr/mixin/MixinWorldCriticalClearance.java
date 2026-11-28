@@ -16,7 +16,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtsr.common.critical.CriticalBlockProtection;
 import com.miaokatze.gtsr.common.critical.CriticalRuntime;
-import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
 
 /** Tracks natural and player block changes only while a sparse first-start scan is pending. */
 @Mixin(World.class)
@@ -47,7 +46,6 @@ public abstract class MixinWorldCriticalClearance {
         CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValue()) {
             CriticalRuntime.changedDuringClearance((World) (Object) this, x, y, z);
-            CenterClaims.changed((World) (Object) this, x, y, z);
         }
     }
 
@@ -55,7 +53,6 @@ public abstract class MixinWorldCriticalClearance {
     private void gtsr$metadata(int x, int y, int z, int metadata, int flags, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValue()) {
             CriticalRuntime.changedDuringClearance((World) (Object) this, x, y, z);
-            CenterClaims.changed((World) (Object) this, x, y, z);
         }
     }
 }

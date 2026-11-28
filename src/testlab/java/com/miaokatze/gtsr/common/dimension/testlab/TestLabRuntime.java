@@ -351,7 +351,8 @@ public final class TestLabRuntime {
     }
 
     public static int originX(String id) {
-        if (TestLabCenterPresetLoad.ID.equals(id) || TestLabCenterSaturation.ID.equals(id)) return 2048;
+        if (TestLabCenterPresetLoad.ID.equals(id) || TestLabCenterSaturation.ID.equals(id)
+            || TestLabCenterSaturation.PREPARE_ID.equals(id)) return 2048;
         return 128 + slot(id) % 4 * 256;
     }
 

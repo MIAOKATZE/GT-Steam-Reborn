@@ -69,6 +69,18 @@ public final class CriticalRuntime {
             CriticalBlockProtection.unloadClientWorld(event.world);
         }
 
+        @cpw.mods.fml.common.eventhandler.SubscribeEvent
+        public void onStructureChunkLoad(net.minecraftforge.event.world.ChunkEvent.Load event) {
+            com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
+                .chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
+        }
+
+        @cpw.mods.fml.common.eventhandler.SubscribeEvent
+        public void onStructureChunkUnload(net.minecraftforge.event.world.ChunkEvent.Unload event) {
+            com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
+                .chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
+        }
+
         @cpw.mods.fml.common.eventhandler.SubscribeEvent(
             priority = cpw.mods.fml.common.eventhandler.EventPriority.LOWEST)
         public void onExplosion(net.minecraftforge.event.world.ExplosionEvent.Detonate event) {
@@ -169,8 +181,7 @@ public final class CriticalRuntime {
                     com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
                         .changed(event.world, event.x, event.y, event.z);
                 changedDuringClearance(event.world, event.x, event.y, event.z);
-                CriticalWorldData.get(event.world)
-                    .invalidateAt(event.world, event.x, event.y, event.z);
+                // Chunk mutation hooks invalidate exact dependencies after successful writes.
             }
         }
     }

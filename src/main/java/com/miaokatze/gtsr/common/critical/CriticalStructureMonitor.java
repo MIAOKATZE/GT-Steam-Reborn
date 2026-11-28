@@ -22,12 +22,11 @@ public final class CriticalStructureMonitor {
         UNLOADED
     }
 
-    public static final int ROUND_TICKS = 6000;
     public static final int MAX_CHECKS_PER_TICK = 128;
     public static final int MAX_INITIAL_CHECKS_PER_TICK = 1024;
-    public static final long INITIAL_SCAN_NANOS = 2_000_000L;
+    public static final long INITIAL_SCAN_NANOS = 350_000L;
     private int cursor, count, lastChecks;
-    private long credit;
+    private long revision;
     private boolean valid, roundClean = true;
     private boolean knownBroken;
     private boolean roundUnloaded;
@@ -37,7 +36,7 @@ public final class CriticalStructureMonitor {
 
     public void reset() {
         cursor = count = lastChecks = 0;
-        credit = 0;
+        revision++;
         valid = false;
         roundClean = true;
         knownBroken = false;
@@ -56,7 +55,7 @@ public final class CriticalStructureMonitor {
         status = valid ? Status.VALID : Status.PENDING;
     }
 
-    /** Resume a previously verified shape and immediately begin its background recheck. */
+    /** Resume a previously verified shape and immediately begin its bounded reload recheck. */
     public void restoreValidation(int total) {
         primeConstruction(total);
         requestFastSweep();
@@ -64,16 +63,24 @@ public final class CriticalStructureMonitor {
 
     /** Revokes the cached result without restarting the sweep at its first voxel. */
     public void invalidate() {
+        if (!initialSweep) requestFastSweep();
         valid = false;
         roundClean = false;
         knownBroken = true;
         status = Status.BROKEN;
     }
 
+    /** Dependency changes are inconclusive until sampled; never invent damage from an event alone. */
+    public void dependencyChanged() {
+        requestFastSweep();
+        valid = false;
+        status = knownBroken ? Status.BROKEN : Status.PENDING;
+    }
+
     /** A diagnostic sweep keeps the current verdict until a real mismatch or a complete round replaces it. */
     public void requestFastSweep() {
         cursor = lastChecks = 0;
-        credit = 0;
+        revision++;
         roundClean = true;
         roundUnloaded = false;
         initialSweep = true;
@@ -87,7 +94,7 @@ public final class CriticalStructureMonitor {
     public void pauseUnloaded() {
         if (status != Status.UNLOADED) {
             cursor = 0;
-            credit = 0;
+            revision++;
             roundClean = true;
             roundUnloaded = false;
         }
@@ -106,7 +113,7 @@ public final class CriticalStructureMonitor {
         return tickSamples(total, elapsedTicks, Integer.MAX_VALUE, samples);
     }
 
-    /** Multiplexed structures may share one per-tick sampling limit without discarding earned checks. */
+    /** Multiplexed structures share a per-tick sampling limit; stable structures incur no sampling debt. */
     public boolean tickSamples(int total, int elapsedTicks, int maxChecks, IntFunction<Sample> samples) {
         lastChecks = 0;
         if (total <= 0) {
@@ -117,22 +124,16 @@ public final class CriticalStructureMonitor {
             reset();
             count = total;
         }
+        // Stable verdicts are invalidated by indexed world/native lifecycle events, not a periodic full sweep.
+        if (!initialSweep) return valid;
         status = knownBroken ? Status.BROKEN : roundUnloaded ? Status.UNLOADED : valid ? Status.VALID : Status.PENDING;
-        // Recovery starts on the first ready tick. Only ongoing background checks use the long cadence.
-        int budget;
-        long deadline = 0L;
-        if (initialSweep) {
-            budget = Math.min(MAX_INITIAL_CHECKS_PER_TICK, Math.max(0, maxChecks));
-            deadline = System.nanoTime() + INITIAL_SCAN_NANOS;
-        } else {
-            // At most one round of debt survives a delayed caller; arithmetic also supports huge shapes.
-            credit = Math
-                .min((long) count * ROUND_TICKS, credit + (long) count * Math.min(64, Math.max(1, elapsedTicks)));
-            budget = (int) Math.min(Math.min(MAX_CHECKS_PER_TICK, Math.max(0, maxChecks)), credit / ROUND_TICKS);
-            credit -= (long) budget * ROUND_TICKS;
-        }
+        int budget = Math.min(MAX_INITIAL_CHECKS_PER_TICK, Math.max(0, maxChecks));
+        long deadline = System.nanoTime() + INITIAL_SCAN_NANOS;
+        long scanningRevision = revision;
         for (int i = 0; i < budget && cursor < count; i++) {
             Sample sample = samples.apply(cursor);
+            // A callback can mutate a dependency while sampling. Never publish its obsolete round.
+            if (scanningRevision != revision) return false;
             cursor++;
             lastChecks++;
             if (sample == Sample.UNLOADED) {
@@ -151,9 +152,9 @@ public final class CriticalStructureMonitor {
             status = knownBroken ? Status.BROKEN : roundUnloaded ? Status.UNLOADED : Status.VALID;
             roundClean = true;
             cursor = 0;
-            credit = 0;
             completedRounds++;
-            initialSweep = roundUnloaded;
+            // Completed unknown rounds wait for availability events rather than repeatedly scanning geometry.
+            initialSweep = false;
             roundUnloaded = false;
         }
         return valid;

@@ -90,6 +90,15 @@ public final class CenterStructure {
     private final long[] lastScan = new long[7];
     private long moduleRevision;
     private boolean attachClaims = true;
+    private boolean geometryDirty = true, hatchesDirty = true;
+    private long portIdentityTick = Long.MIN_VALUE;
+    private long lastProofTick = Long.MIN_VALUE;
+    private final Map<Integer, PortIdentity> boundPorts = new HashMap<>();
+    private long readinessRevision;
+    private long portEvidenceRevision = -1, footprintEvidenceRevision = -1;
+    private World portEvidenceWorld, footprintEvidenceWorld;
+    private SavedFormation portEvidenceIdentity, footprintEvidenceIdentity;
+    private boolean portsAvailable, footprintAvailable;
     private int survivalCursor, survivalTier = -1, survivalMask;
     private ForgeDirection survivalFacing = ForgeDirection.UNKNOWN;
     private World survivalWorld;
@@ -108,6 +117,30 @@ public final class CenterStructure {
         Witness(int index, PositionedStructureError error) {
             this.index = index;
             this.error = error;
+        }
+    }
+
+    private static final class PortIdentity {
+
+        final TileEntity tile;
+        final Object meta;
+        final ForgeDirection facing;
+        final boolean invalid, validMeta;
+
+        PortIdentity(TileEntity tile) {
+            this.tile = tile;
+            meta = tile instanceof IGregTechTileEntity gt ? gt.getMetaTileEntity() : null;
+            facing = tile instanceof IGregTechTileEntity gt ? gt.getFrontFacing() : ForgeDirection.UNKNOWN;
+            invalid = tile != null && tile.isInvalid();
+            validMeta = meta instanceof MTEHatch hatch && hatch.isValid();
+        }
+
+        boolean matches(TileEntity current) {
+            return current == tile && (current == null || current.isInvalid() == invalid)
+                && (current instanceof IGregTechTileEntity gt
+                    ? gt.getMetaTileEntity() == meta && gt.getFrontFacing() == facing
+                        && (meta instanceof MTEHatch hatch && hatch.isValid()) == validMeta
+                    : meta == null);
         }
     }
 
@@ -170,6 +203,13 @@ public final class CenterStructure {
                 && x == frame.x
                 && y == frame.y
                 && z == frame.z;
+        }
+
+        boolean matches(IGregTechTileEntity te) {
+            return facing == te.getFrontFacing() && dimension == te.getWorld().provider.dimensionId
+                && x == te.getXCoord()
+                && y == te.getYCoord()
+                && z == te.getZCoord();
         }
     }
 
@@ -258,18 +298,78 @@ public final class CenterStructure {
 
     /** Chunk IO cannot advance a paid batch, even while its last verified shape remains cached. */
     boolean isExecutionReady(IGregTechTileEntity te) {
+        if (portIdentity != null && !portIdentity.matches(te)
+            || portEvidenceWorld != null && portEvidenceWorld != te.getWorld()) {
+            chunkChanged();
+            return false;
+        }
         if (tier(te) < 0 || formedSectors == 0) return false;
-        Frame frame = new Frame(te);
-        if (!portIndexReady || !knownPortsReady(frame)) return false;
-        if (!footprintLoaded(towerShape(towerTier, serviceFront), frame, 0, 0, 0)) return false;
+        if (!portIndexReady) return false;
         int expectedSectors = formedSectors | (lastFormation == null ? 0 : lastFormation.sectors);
         for (int i = 0; i < sectors.length; i++)
             if ((reviewSectors & 1 << i) != 0 && sectors[i].hasKnownDamage()) return false;
         for (int i = 0; i < sectors.length; i++) if ((expectedSectors & 1 << i) != 0) {
-            if (sectors[i].getStatus() == Status.PENDING || sectors[i].getStatus() == Status.UNLOADED
-                || !footprintLoaded(shape("sector-" + i), frame, 0, 0, 0)) return false;
+            if (sectors[i].getStatus() == Status.PENDING || sectors[i].getStatus() == Status.UNLOADED) return false;
         }
-        return true;
+        return cachedPortsReady(te) && cachedFootprintReady(te, expectedSectors);
+    }
+
+    private boolean evidenceMatches(IGregTechTileEntity te, World world, SavedFormation identity) {
+        return world == te.getWorld() && identity != null
+            && identity.matches(te)
+            && identity.tier == towerTier
+            && identity.service == serviceFront;
+    }
+
+    private SavedFormation evidenceIdentity(IGregTechTileEntity te, int sectors) {
+        return new SavedFormation(
+            te.getFrontFacing(),
+            te.getWorld().provider.dimensionId,
+            te.getXCoord(),
+            te.getYCoord(),
+            te.getZCoord(),
+            towerTier,
+            serviceFront,
+            sectors,
+            0);
+    }
+
+    private void invalidateReadiness() {
+        readinessRevision++;
+    }
+
+    private boolean cachedPortsReady(IGregTechTileEntity te) {
+        if (portEvidenceRevision == readinessRevision && evidenceMatches(te, portEvidenceWorld, portEvidenceIdentity))
+            return portsAvailable;
+        return probePorts(te, false);
+    }
+
+    private boolean probePorts(IGregTechTileEntity te, boolean checkIdentity) {
+        long revision = readinessRevision;
+        boolean available = knownPortsReady(new Frame(te), checkIdentity);
+        if (revision != readinessRevision) return false;
+        portsAvailable = available;
+        portEvidenceWorld = te.getWorld();
+        portEvidenceIdentity = evidenceIdentity(te, 0);
+        portEvidenceRevision = revision;
+        return available;
+    }
+
+    private boolean cachedFootprintReady(IGregTechTileEntity te, int expectedSectors) {
+        if (footprintEvidenceRevision == readinessRevision
+            && evidenceMatches(te, footprintEvidenceWorld, footprintEvidenceIdentity)
+            && footprintEvidenceIdentity.sectors == expectedSectors) return footprintAvailable;
+        long revision = readinessRevision;
+        Frame frame = new Frame(te);
+        boolean available = footprintLoaded(towerShape(towerTier, serviceFront), frame, 0, 0, 0);
+        for (int i = 0; i < sectors.length && available; i++)
+            if ((expectedSectors & 1 << i) != 0) available = footprintLoaded(shape("sector-" + i), frame, 0, 0, 0);
+        if (revision != readinessRevision) return false;
+        footprintAvailable = available;
+        footprintEvidenceWorld = te.getWorld();
+        footprintEvidenceIdentity = evidenceIdentity(te, expectedSectors);
+        footprintEvidenceRevision = revision;
+        return available;
     }
 
     /** A cached verdict may protect paid work, but cannot authorize a fresh debit before its full recheck. */
@@ -313,23 +413,70 @@ public final class CenterStructure {
     }
 
     void clearRuntimeReferences() {
+        chunkChanged();
+        portEvidenceWorld = footprintEvidenceWorld = null;
+        portEvidenceIdentity = footprintEvidenceIdentity = null;
         footprints.clear();
         footprintWorld = null;
         footprintFacing = ForgeDirection.UNKNOWN;
         attachClaims = true;
+        geometryDirty = hatchesDirty = true;
+        boundPorts.clear();
+        portIdentityTick = Long.MIN_VALUE;
+    }
+
+    /** Native GT force checks remain a real diagnostic request, without restarting an in-flight slice. */
+    void nativeStructureCheck(IGregTechTileEntity te) {
+        invalidateReadiness();
+        hatchesDirty = true;
+        if (!geometryDirty && tower.getStatus() == Status.UNLOADED) return;
+        // Formation edges call native GT immediately after this exact tick's full proof.
+        if (!geometryDirty && lastProofTick == te.getWorld()
+            .getTotalWorldTime()) return;
+        geometryDirty = true;
+        if (!tower.isFastSweep()) tower.requestFastSweep();
+        int required = formedSectors | reviewSectors | (lastFormation == null ? 0 : lastFormation.sectors);
+        for (int i = 0; i < sectors.length; i++)
+            if ((required & 1 << i) != 0 && !sectors[i].isFastSweep()) sectors[i].requestFastSweep();
+    }
+
+    /** Only known port identities are polled every 20 ticks for third-party in-place MTE changes. */
+    boolean hatchesNeedBinding(IGregTechTileEntity te) {
+        if (hatchesDirty || te == null) return true;
+        long now = te.getWorld()
+            .getTotalWorldTime();
+        if (portIdentityTick != Long.MIN_VALUE && now - portIdentityTick < 20) return false;
+        portIdentityTick = now;
+        // The same pass refreshes port availability evidence used by this tick's execution/debit checks.
+        probePorts(te, true);
+        return hatchesDirty;
     }
 
     void collectHatches(IGregTechTileEntity te, ObjIntConsumer<IGregTechTileEntity> accept) {
         if (towerTier < 0 || facing != te.getFrontFacing()) return;
+        invalidateReadiness();
         int casingTexture = MTEClusterUnitBase.tierCasingTextureId(towerTier);
         Frame frame = new Frame(te);
+        boundPorts.clear();
         collectHatches(frame, towerShape(towerTier, serviceFront), hatch -> {
             int dx = hatch.getXCoord() - frame.x, dz = hatch.getZCoord() - frame.z;
             int x = (int) CriticalStructureAlignment.unrotateX(dx, dz, frame.facing);
             int z = (int) CriticalStructureAlignment.unrotateZ(dx, dz, frame.facing) - 19;
-            knownPorts.add(Shape.cell(x, hatch.getYCoord() - frame.y + 2, z));
+            int cell = Shape.cell(x, hatch.getYCoord() - frame.y + 2, z);
+            knownPorts.add(cell);
+            boundPorts.put(cell, new PortIdentity((TileEntity) hatch));
             accept.accept(hatch, casingTexture);
         });
+        // Remember absent/delayed interfaces as well: an unchanged null is not a fresh event every 20 ticks.
+        for (int cell : knownPorts) if (!boundPorts.containsKey(cell)) {
+            int x = ((cell >>> 17) & 511) - 128, y = cell & 255, z = ((cell >>> 8) & 511) - 128;
+            int wx = frame.x(x, z + 19), wz = frame.z(x, z + 19);
+            TileEntity current = frame.loaded(wx, wz) ? frame.world.getTileEntity(wx, frame.y + y - 2, wz) : null;
+            boundPorts.put(cell, new PortIdentity(current));
+        }
+        hatchesDirty = false;
+        portIdentityTick = te.getWorld()
+            .getTotalWorldTime();
     }
 
     private static void collectHatches(Frame frame, Shape tower, Consumer<IGregTechTileEntity> accept) {
@@ -444,9 +591,14 @@ public final class CenterStructure {
         CenterClaims claims = CenterClaims.get(world);
         if (!claims.allowsScan(this, world.getTotalWorldTime())) return;
         long started = System.nanoTime();
+        long completed = completedScans();
         try {
             migrateLegacy(te, claims);
             scanStructure(te, new Frame(te), claims);
+            if (completed != completedScans()) {
+                lastProofTick = world.getTotalWorldTime();
+                invalidateReadiness();
+            }
             if (tower.hasKnownDamage() && te.getMetaTileEntity() instanceof MTEMultiBlockBase machine)
                 GtsrStructureRecovery.confirmedDamage(machine);
         } finally {
@@ -455,7 +607,17 @@ public final class CenterStructure {
         }
     }
 
+    private long completedScans() {
+        long completed = tower.getCompletedRounds();
+        for (CriticalStructureMonitor sector : sectors) completed += sector.getCompletedRounds();
+        return completed;
+    }
+
     private void scanStructure(IGregTechTileEntity te, Frame frame, CenterClaims claims) {
+        boolean pending = tower.isFastSweep();
+        for (CriticalStructureMonitor sector : sectors) pending |= sector.isFastSweep();
+        if (!geometryDirty && !pending && !attachClaims && te.getFrontFacing() == facing) return;
+        geometryDirty = false;
         if (witnessIdentity == null || !witnessIdentity.matches(frame)) {
             failures.clear();
             witnessIdentity = new SavedFormation(
@@ -485,6 +647,8 @@ public final class CenterStructure {
         int found = detectTier(frame);
         boolean service = found >= 0 && hasServiceFront(frame);
         if (found != towerTier || service != serviceFront) {
+            invalidateReadiness();
+            hatchesDirty = true;
             failures.clear();
             towerTier = found;
             serviceFront = service;
@@ -497,7 +661,8 @@ public final class CenterStructure {
         }
         restoreFormation(frame, found, service);
         if (towerTier < 0) return;
-        frame.awaitingPorts = recovering(te);
+        frame.awaitingPorts = recovering(te) || tower.getStatus() == Status.PENDING
+            || tower.getStatus() == Status.UNLOADED;
         bindPortIdentity(frame);
         if (!portIndexReady) {
             indexPorts(frame);
@@ -543,7 +708,11 @@ public final class CenterStructure {
                     revokeSector(i);
                     // An absent, never-formed optional wing needs no ongoing full sweep.
                     if ((reviewSectors & 1 << i) == 0
-                        && (lastFormation == null || (lastFormation.sectors & 1 << i) == 0)) continue;
+                        && (lastFormation == null || (lastFormation.sectors & 1 << i) == 0)) {
+                        // The existing marker rejection is conclusive for a never-formed optional wing.
+                        if (sectors[i].isFastSweep()) sectors[i].tickSamples(1, ignored -> Sample.BROKEN);
+                        continue;
+                    }
                 }
                 boolean fast = sectors[i].isFastSweep();
                 if (scan(
@@ -634,6 +803,7 @@ public final class CenterStructure {
         if (portIdentity != null && portIdentity.matches(frame)
             && portIdentity.tier == towerTier
             && portIdentity.service == serviceFront) return;
+        invalidateReadiness();
         knownPorts.clear();
         portIndexReady = portIndexUnknown = false;
         portIndexCursor = 0;
@@ -670,6 +840,7 @@ public final class CenterStructure {
             if ((checks & 31) == 0 && System.nanoTime() >= deadline) return;
         }
         if (portIndexCursor < total) return;
+        invalidateReadiness();
         portIndexReady = !portIndexUnknown;
         if (portIndexUnknown) {
             portIndexCursor = 0;
@@ -683,12 +854,12 @@ public final class CenterStructure {
             portIndexUnknown = true;
             return;
         }
-        if (frame.world.getBlock(wx, frame.y + y - 2, wz) == GregTechAPI.sBlockMachines)
-            knownPorts.add(Shape.cell(x, y, z));
+        if (frame.world.getBlock(wx, frame.y + y - 2, wz) == GregTechAPI.sBlockMachines
+            && knownPorts.add(Shape.cell(x, y, z))) invalidateReadiness();
     }
 
     /** Cached formation may run a background sweep, but every remembered native port must already exist. */
-    private boolean knownPortsReady(Frame frame) {
+    private boolean knownPortsReady(Frame frame, boolean checkIdentity) {
         Shape body = towerShape(towerTier, serviceFront);
         body.prepareLookup();
         java.util.Iterator<Integer> ports = knownPorts.iterator();
@@ -699,6 +870,8 @@ public final class CenterStructure {
             boolean extra = !body.service && y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
             if (!extra && (index < 0 || !portCasing(body, index))) {
                 ports.remove();
+                invalidateReadiness();
+                geometryDirty = true;
                 portIndexReady = false;
                 portIndexCursor = 0;
                 return false;
@@ -710,6 +883,8 @@ public final class CenterStructure {
                 if (extra || actual == body.block(index)
                     && frame.world.getBlockMetadata(wx, wy, wz) == body.metadata(index)) {
                     ports.remove();
+                    invalidateReadiness();
+                    hatchesDirty = true;
                     continue;
                 }
                 tower.invalidate();
@@ -717,17 +892,18 @@ public final class CenterStructure {
                 return false;
             }
             TileEntity tile = frame.world.getTileEntity(wx, wy, wz);
+            PortIdentity previous = boundPorts.get(cell);
+            if (checkIdentity && (previous == null || !previous.matches(tile))) {
+                dependencyChanged(x, y, z);
+                return false;
+            }
             var meta = tile instanceof IGregTechTileEntity gt ? gt.getMetaTileEntity() : null;
             if (meta != null && !MTEMineralIntegrationCenter.acceptsPort(meta)) {
                 tower.invalidate();
                 confirmDamage(frame);
                 return false;
             }
-            if (tile == null || tile.isInvalid() || meta == null) {
-                if (!frame.awaitingPorts) {
-                    tower.invalidate();
-                    confirmDamage(frame);
-                }
+            if (tile == null || tile.isInvalid() || !(meta instanceof MTEHatch hatch) || !hatch.isValid()) {
                 return false;
             }
         }
@@ -905,8 +1081,8 @@ public final class CenterStructure {
             if (tile instanceof IGregTechTileEntity gt) {
                 var meta = gt.getMetaTileEntity();
                 if (MTEMineralIntegrationCenter.acceptsPort(meta)) return Sample.MATCH;
-                if (meta == null && frame.awaitingPorts) return Sample.UNLOADED;
-            } else if (tile == null && frame.awaitingPorts) return Sample.UNLOADED;
+                if (meta == null) return Sample.UNLOADED;
+            } else if (tile == null) return Sample.UNLOADED;
         }
         if (!module && !failures.containsKey(shape.name)) failures.put(
             shape.name,
@@ -1058,6 +1234,7 @@ public final class CenterStructure {
     }
 
     void changed(Frame frame, int x, int y, int z) {
+        dependencyChanged(x, y, z);
         if (frame != null && towerTier >= 0) {
             Shape body = towerShape(towerTier, serviceFront);
             body.prepareLookup();
@@ -1094,6 +1271,44 @@ public final class CenterStructure {
             revokeSector(i);
             return;
         }
+    }
+
+    /** An event revokes evidence only at a real dependency; sampling decides MATCH/BROKEN/UNLOADED. */
+    void dependencyChanged(int x, int y, int z) {
+        boolean body = y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
+        if (!body && x >= -22 && x <= 22 && z >= -22 && z <= 22 && y >= 0 && y <= 64) {
+            for (int tier = 0; tier <= 3 && !body; tier++) for (boolean service : new boolean[] { false, true }) {
+                Shape shape = towerShape(tier, service);
+                shape.prepareLookup();
+                if (shape.lookup(x, y, z) >= 0) {
+                    body = true;
+                    break;
+                }
+            }
+        }
+        if (body) {
+            invalidateReadiness();
+            lastProofTick = Long.MIN_VALUE;
+            geometryDirty = hatchesDirty = true;
+            tower.dependencyChanged();
+        }
+        for (int i = 0; i < sectors.length; i++) {
+            Shape shape = shape("sector-" + i);
+            shape.prepareLookup();
+            if (shape.lookup(x, y, z) < 0) continue;
+            invalidateReadiness();
+            lastProofTick = Long.MIN_VALUE;
+            geometryDirty = true;
+            sectors[i].dependencyChanged();
+        }
+    }
+
+    void chunkChanged() {
+        invalidateReadiness();
+        lastProofTick = Long.MIN_VALUE;
+        geometryDirty = hatchesDirty = true;
+        tower.dependencyChanged();
+        for (CriticalStructureMonitor sector : sectors) sector.dependencyChanged();
     }
 
     private static void confirmDamage(Frame frame) {
@@ -1193,6 +1408,13 @@ public final class CenterStructure {
     }
 
     public void load(NBTTagCompound tag) {
+        invalidateReadiness();
+        portEvidenceWorld = footprintEvidenceWorld = null;
+        portEvidenceIdentity = footprintEvidenceIdentity = null;
+        lastProofTick = Long.MIN_VALUE;
+        geometryDirty = hatchesDirty = true;
+        boundPorts.clear();
+        portIdentityTick = Long.MIN_VALUE;
         NBTTagCompound app = tag.getCompoundTag("oreCenterStructure");
         ForgeDirection savedFacing = ForgeDirection.getOrientation(app.getInteger("Facing"));
         int savedTier = app.getInteger("Tier"), savedSectors = app.getInteger("Sectors");
@@ -1269,6 +1491,7 @@ public final class CenterStructure {
         }
         tower.requestFastSweep();
         for (CriticalStructureMonitor sector : sectors) sector.requestFastSweep();
+        invalidateReadiness();
         return built;
     }
 

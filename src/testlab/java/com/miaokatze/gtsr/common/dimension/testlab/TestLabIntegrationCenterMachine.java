@@ -249,6 +249,11 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 center.saveNBTData(legacy);
                 legacy.setBoolean("CenterDebugItems", true);
                 center.loadNBTData(legacy);
+                require(
+                    legacy.getIntArray("CenterGrades")[1] == 1 && legacy.getIntArray("CenterGrades")[3] == 1,
+                    "Same-instance NBT restore mutated the saved module grade snapshot");
+                CenterFixtureGeometry.verifyVirtualModule(controller, 1, CenterModule.CRUSHER, 1);
+                CenterFixtureGeometry.verifyVirtualModule(controller, 3, CenterModule.LOGISTICS, 1);
                 // Admit the real paid batch before exercising blocked-output recovery.
                 for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
                 outputsBlocked = false;

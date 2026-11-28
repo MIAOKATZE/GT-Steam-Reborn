@@ -131,11 +131,18 @@ final class CenterRecoveryReadinessFixture {
             frame.x(wing.x[wing.count() - 1], wing.z[wing.count() - 1] + 19) >> 4,
             frame.z(wing.x[wing.count() - 1], wing.z[wing.count() - 1] + 19) >> 4);
         world.missing.add(remoteChunk);
+        CenterClaims.chunkChanged(world, (int) (remoteChunk >> 32), (int) remoteChunk);
         check(
             !structure.isExecutionReady(te) && !structure.isNewBatchReady(te),
             "current chunk readiness gates both paid execution and new debit");
         world.missing.clear();
-        check(structure.isNewBatchReady(te), "a readiness query does not discard completed verification");
+        CenterClaims.chunkChanged(world, (int) (remoteChunk >> 32), (int) remoteChunk);
+        check(!structure.isNewBatchReady(te), "chunk reload requires fresh dependency proof before a new debit");
+        for (int tick = 0; tick < 4000 && !structure.isNewBatchReady(te); tick++) {
+            world.now++;
+            structure.tick(te);
+        }
+        check(structure.isNewBatchReady(te), "chunk availability event permits a fresh bounded verification");
         // A block far beyond the marker is changed while the controller is offline.
         int damaged = wing.count() - 1;
         int x = frame.x(wing.x[damaged], wing.z[damaged] + 19);

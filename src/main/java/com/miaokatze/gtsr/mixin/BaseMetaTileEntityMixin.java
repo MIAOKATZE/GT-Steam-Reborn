@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalHistory;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalIdentity;
 
@@ -51,6 +52,38 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
     @Inject(method = { "readFromNBT", "func_145839_a" }, at = @At("RETURN"), remap = false, require = 1)
     private void gtsr$loadTerminalIdentity(NBTTagCompound tag, CallbackInfo ci) {
         gtsr$terminalIdentity.read(tag);
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Inject(method = "onMachineBlockUpdate", at = @At("RETURN"), require = 1)
+    private void gtsr$structureNativeUpdate(CallbackInfo ci) {
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Inject(method = { "validate", "invalidate", "onUnload" }, at = @At("RETURN"), require = 1)
+    private void gtsr$structureAvailabilityChanged(CallbackInfo ci) {
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Inject(method = "setMetaTileEntity", at = @At("RETURN"), require = 1)
+    private void gtsr$structureMetaChanged(IMetaTileEntity meta, CallbackInfo ci) {
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Inject(method = "setFrontFacing", at = @At("RETURN"), require = 1)
+    private void gtsr$structureFacingChanged(ForgeDirection facing, CallbackInfo ci) {
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Inject(method = "setInitialValuesAsNBT", at = @At("RETURN"), require = 1)
+    private void gtsr$structureNbtRestored(NBTTagCompound tag, short id, CallbackInfo ci) {
+        gtsr$notifyStructureIdentity();
+    }
+
+    @Unique
+    private void gtsr$notifyStructureIdentity() {
+        BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;
+        CenterClaims.tileChanged(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
     }
 
     @Inject(method = "onRightclick", at = @At("RETURN"), remap = false)

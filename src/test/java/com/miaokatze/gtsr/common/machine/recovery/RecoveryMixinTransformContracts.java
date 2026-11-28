@@ -47,7 +47,7 @@ public final class RecoveryMixinTransformContracts {
                     .toURL());
         String config = "{\"required\":true,\"minVersion\":\"0.8.5-GTNH\",\"target\":\"@env(DEFAULT)\",\"compatibilityLevel\":\"JAVA_8\","
             + "\"package\":\"com.miaokatze.gtsr.mixin\",\"refmap\":\"mixins.gtsr.refmap.json\","
-            + "\"mixins\":[\"StructureCheckerMixin\",\"MTEMultiBlockRedstoneLifecycleMixin\",\"MTEMultiBlockRecoveryMixin\",\"MTEEnhancedRecoveryMixin\",\"MixinGtsrChunkLoadingPolicy\"]}";
+            + "\"mixins\":[\"StructureCheckerMixin\",\"MTEMultiBlockRedstoneLifecycleMixin\",\"MTEMultiBlockRecoveryMixin\",\"MTEEnhancedRecoveryMixin\",\"MixinGtsrChunkLoadingPolicy\",\"ChunkStructureDependenciesMixin\",\"BaseMetaTileEntityMixin\",\"MixinWorldCriticalClearance\"]}";
         Files.write(output.resolve("mixins.gtsr.recovery-contract.json"), config.getBytes(StandardCharsets.UTF_8));
         Launch.classLoader = new LaunchClassLoader(urls.toArray(new URL[0]));
         Launch.blackboard = new HashMap<>();
@@ -97,7 +97,9 @@ public final class RecoveryMixinTransformContracts {
         }
         for (String name : new String[] { "gregtech.api.metatileentity.implementations.MTEMultiBlockBase",
             "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
-            "gregtech.api.objects.GTChunkManager", "gregtech.api.structure.StructureChecker" }) {
+            "gregtech.api.objects.GTChunkManager", "gregtech.api.structure.StructureChecker",
+            "net.minecraft.world.chunk.Chunk", "gregtech.api.metatileentity.BaseMetaTileEntity",
+            "net.minecraft.world.World" }) {
             byte[] original = Launch.classLoader.getClassBytes(name);
             if (original == null) throw new AssertionError("Missing actual target " + name);
             byte[] transformed = transformer.transform(name, name, original);
@@ -108,6 +110,43 @@ public final class RecoveryMixinTransformContracts {
                 .filter(method -> method.name.contains("gtsr$"))
                 .count();
             if (handlers == 0) throw new AssertionError("Missing actual handlers " + name);
+            if (name.equals("net.minecraft.world.chunk.Chunk")) {
+                for (String selector : new String[] { "func_150807_a", "setBlockMetadata", "func_150812_a",
+                    "removeTileEntity" }) {
+                    var method = node.methods.stream()
+                        .filter(m -> m.name.equals(selector))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Missing actual Chunk mutation " + selector));
+                    if (Arrays.stream(method.instructions.toArray())
+                        .noneMatch(
+                            i -> i instanceof MethodInsnNode && ((MethodInsnNode) i).name.contains("gtsr$structure")))
+                        throw new AssertionError("Chunk mutation is not hooked: " + selector);
+                }
+                for (var method : node.methods) if (method.name.contains("gtsr$structure")) {
+                    long shifts = Arrays.stream(method.instructions.toArray())
+                        .filter(i -> i.getOpcode() == Opcodes.ISHL)
+                        .count();
+                    long additions = Arrays.stream(method.instructions.toArray())
+                        .filter(i -> i.getOpcode() == Opcodes.IADD)
+                        .count();
+                    if (shifts < 2 || additions < 2)
+                        throw new AssertionError("Chunk handler lost local-to-world X/Z translation " + method.name);
+                }
+            }
+            if (name.equals("gregtech.api.metatileentity.BaseMetaTileEntity")) {
+                for (String selector : new String[] { "setMetaTileEntity", "setFrontFacing", "setInitialValuesAsNBT",
+                    "onMachineBlockUpdate", "readFromNBT", "validate", "invalidate", "onUnload" }) {
+                    var method = node.methods.stream()
+                        .filter(m -> m.name.equals(selector))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Missing actual GT lifecycle " + selector));
+                    if (Arrays.stream(method.instructions.toArray())
+                        .noneMatch(
+                            i -> i instanceof MethodInsnNode && (((MethodInsnNode) i).name.contains("gtsr$structure")
+                                || ((MethodInsnNode) i).name.contains("gtsr$loadTerminalIdentity"))))
+                        throw new AssertionError("GT identity lifecycle is not hooked: " + selector);
+                }
+            }
             if (name.endsWith(".MTEEnhancedMultiBlockBase")) {
                 ClassNode before = new ClassNode();
                 new ClassReader(original).accept(before, 0);
@@ -178,7 +217,7 @@ public final class RecoveryMixinTransformContracts {
             Files.write(output.resolve(name.substring(name.lastIndexOf('.') + 1) + ".class"), transformed);
             System.out.println("PASS transformed " + name + " handlers=" + handlers);
         }
-        System.out
-            .println("PASS recovery mixin targets=4 with both checkPiece overloads; no Minecraft process or world IO");
+        System.out.println(
+            "PASS recovery/dependency mixin targets=7, Chunk coordinates and GT identity hooks; no Minecraft process or world IO");
     }
 }

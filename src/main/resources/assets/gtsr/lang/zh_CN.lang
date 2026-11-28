@@ -5397,7 +5397,7 @@ gtsr.ore_center.graph.calc.row.1=批次蒸汽
 gtsr.ore_center.graph.calc.row.2=批次耗电
 gtsr.ore_center.graph.calc.row.3=进线功率
 gtsr.ore_center.graph.calc.row.4=基础 P / 已用 / 空闲
-gtsr.ore_center.graph.calc.formula.0=标准短配方合批固定128t；少料不缩时；普通或t≥128时取max(1,ceil(t))
+gtsr.ore_center.graph.calc.formula.0=未合批机器耗时=max(10,ceil(t))；标准短配方合批默认200t，容量仍按原理论t计算
 gtsr.ore_center.graph.calc.formula.1=批次蒸汽 = 加工等效汽 + 维持等效汽，再按汽种密度折算
 gtsr.ore_center.graph.calc.formula.2=加工电量为原生总 EU 的 10%；维持电量按实际时间单列
 gtsr.ore_center.graph.calc.formula.3=进线功率必须覆盖本次每tick需求；不足不开批，不延长周期
@@ -5524,6 +5524,7 @@ gtsr.ore_center.status.native.unformed=未成型
 gtsr.ore_center.status.native.rechecking=正在恢复结构识别
 gtsr.ore_center.status.native.ports=缺少仓室
 gtsr.ore_center.status.native.modules=模块 %s · 图谱 %s
+gtsr.ore_center.status.preparing=预处理等待配方 · %s/%s t
 gtsr.ore_center.graph.assembly.role.process=为图谱提供对应工序
 gtsr.ore_center.graph.assembly.role.speed=缩短整批处理时间
 gtsr.ore_center.graph.assembly.role.parallel=提高整批并行上限
@@ -5582,7 +5583,7 @@ gtsr.ore_center.graph.calc.row.13=实际批剂数
 gtsr.ore_center.graph.calc.row.14=加工模式
 gtsr.ore_center.graph.calc.formula.12=短配方capacity=min(64m,floor(P×目标时间/t))；普通或长配方容量=P
 gtsr.ore_center.graph.calc.formula.13=ceil(实际投入原矿/P)；每剂原价×实际剂数，液不足不开批
-gtsr.ore_center.graph.calc.formula.14=短配方标准B128固定128t；自定义目标=min(128,B×max(1,t))
+gtsr.ore_center.graph.calc.formula.14=短配方标准B200窗口200t；自定义目标=min(200,B×max(1,t))，不以10t校准值计算容量
 gtsr.ore_center.graph.calc.batched=固定合批 B=%s
 gtsr.ore_center.graph.calc.ordinary=普通加工
 gtsr.ore_center.graph.terminal.trial_retry=正在按合批容量缩小试算来料…

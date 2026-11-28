@@ -195,6 +195,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("worstStructureTicks", worst(s -> s.stage[structure]));
         result.put("worstPlanningTicks", worst(s -> s.stage[planning]));
         result.put("worstControllerTicks", worst(s -> s.stage[Stage.TOTAL.ordinal()]));
+        result.put("allControllerTicksOver1ms", overOneMillisecond(rows));
         for (int i = 0; i < activeCount; i++) {
             if (planningByMachine[i] == 0) throw new IllegalStateException("No planner ticks sampled for center " + i);
             machines.get(i)
@@ -210,8 +211,50 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         return result;
     }
 
+    /** Snapshot a complete business window after the server END event has recorded its last delivery tick. */
+    Map<String, Object> snapshotWindow(long firstWorldTick, long lastWorldTick) {
+        List<Sample> selected = new ArrayList<>();
+        for (Sample row : rows)
+            if (row.worldTick >= firstWorldTick && row.worldTick <= lastWorldTick) selected.add(row);
+        if (selected.isEmpty()) throw new IllegalStateException("No controller samples in business window");
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("firstWorldTick", firstWorldTick);
+        result.put("lastWorldTick", lastWorldTick);
+        result.put("elapsedTicks", selected.size());
+        result.put("epochMillisStart", selected.get(0).epochMillis);
+        result.put("epochMillisEnd", selected.get(selected.size() - 1).epochMillis);
+        for (Stage part : STAGES) {
+            int index = part.ordinal();
+            String key = part.name()
+                .toLowerCase(Locale.ROOT);
+            result.put(key + "NanosPerTick", distribution(selected, s -> s.stage[index], 1_000_000));
+            result.put(
+                key + "Calls",
+                selected.stream()
+                    .mapToLong(s -> s.calls[index])
+                    .sum());
+            List<Map<String, Object>> over = new ArrayList<>();
+            for (Sample sample : selected) if (sample.stage[index] > 1_000_000) over.add(sample.fields());
+            result.put(key + "AllTicksOver1ms", over);
+        }
+        result.put("allControllerTicksOver1ms", overOneMillisecond(selected));
+        result.put("planningIncludesCommit", true);
+        result.put("commitStage", "COMMIT is nested within PLANNING; stage values must not be added together");
+        return result;
+    }
+
+    private static List<Map<String, Object>> overOneMillisecond(List<Sample> selected) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Sample sample : selected) if (sample.stage[Stage.TOTAL.ordinal()] > 1_000_000) result.add(sample.fields());
+        return result;
+    }
+
     private Map<String, Object> distribution(ToLongFunction<Sample> measure, long budget) {
-        long[] values = rows.stream()
+        return distribution(rows, measure, budget);
+    }
+
+    private Map<String, Object> distribution(List<Sample> selected, ToLongFunction<Sample> measure, long budget) {
+        long[] values = selected.stream()
             .mapToLong(measure)
             .sorted()
             .toArray();

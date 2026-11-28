@@ -960,6 +960,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     /** Server-thread only. This method never requests a chunk or reads an unloaded position. */
     void tickStructureMonitor() {
         if (worldObj == null || worldObj.isRemote || state != 2 && !(state == 4 && damageHighlightScanPending)) return;
+        com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.trackCritical(this);
         boolean footprintLoaded = areStructureChunksLoaded();
         if (!footprintLoaded && structureValid) structureMonitor.pauseUnloaded();
         List<CriticalGeometry.Voxel> geometry = allVoxels();
@@ -992,8 +993,9 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         int x = wx(voxel), y = wy(voxel), z = wz(voxel);
         if (!worldObj.getChunkProvider()
             .chunkExists(x >> 4, z >> 4)) return true;
-        if (!com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery.isRecovering(gtMachine())) return false;
         if (worldObj.getBlock(x, y, z) != gregtech.api.GregTechAPI.sBlockMachines) return false;
+        if (!CriticalStructures.isHatchPosition(this, voxel) && !CriticalStructures.isController(voxel)
+            && !CriticalStructures.isOptionalWorkPort(voxel)) return false;
         TileEntity tile = worldObj.getTileEntity(x, y, z);
         return tile == null || tile instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity gt
             && gt.getMetaTileEntity() == null;
@@ -1001,9 +1003,32 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     public boolean areLoomNativeTilesPending() {
         if (worldObj == null) return true;
-        for (CriticalGeometry.Voxel voxel : CriticalLoomStructure.voxels(this))
-            if (isNativeTilePending(voxel)) return true;
+        for (CriticalGeometry.Voxel voxel : CriticalCompiledLayout.forState(this)
+            .hatchPorts()) if (isNativeTilePending(voxel)) return true;
+        for (CriticalGeometry.Voxel voxel : CriticalCompiledLayout.forState(this)
+            .voxels(CriticalCompiledLayout.Role.CONTROLLER)) if (isNativeTilePending(voxel)) return true;
         return false;
+    }
+
+    /** Precise dependency lookup, shared by block, metadata and TE lifecycle notifications. */
+    public void structureDependencyChanged(int x, int y, int z) {
+        if (worldObj == null || worldObj.isRemote) return;
+        long position = CriticalGeometry.Voxel.positionKey(localBlockX(x, z), y - getOriginY(), localBlockZ(x, z));
+        Set<CriticalCompiledLayout.Role> roles = CriticalCompiledLayout.forState(this)
+            .roles(position);
+        if (geometryCache == null) allVoxels();
+        if (roles.isEmpty() && !protectionIndices.containsKey(position)) return;
+        structureMonitor.dependencyChanged();
+        structureValid = false;
+        removalVerified = false;
+        if (gtMachine() != null) gtMachine().invalidateLoomValidation(
+            roles.contains(CriticalCompiledLayout.Role.LOOM) || roles.contains(CriticalCompiledLayout.Role.CONTROLLER));
+    }
+
+    public void structureChunkChanged() {
+        structureMonitor.dependencyChanged();
+        structureValid = false;
+        if (gtMachine() != null) gtMachine().invalidateLoomValidation(true);
     }
 
     private void revokeGeometryValidation() {
@@ -1839,6 +1864,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public void onChunkUnload() {
+        com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.detachCritical(this);
         invalidateStructure();
         // Follow GT drillers: Forge persists/unloads tickets, then GT clears owners on server stop.
         // Releasing here runs after Forge's HIGHEST world-unload handler has removed its ticket map.
@@ -1850,6 +1876,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public void invalidate() {
+        com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.detachCritical(this);
         invalidateStructure();
         clearPendingClearance();
         CriticalRenderAnchors.remove(this);
@@ -2422,6 +2449,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         constructionLightBudget = 16;
         blockBudgetStarted = 0;
         if (worldObj == null || worldObj.isRemote) return;
+        com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.trackCritical(this);
         if (!placementInvalidationsReconciled) reconcilePlacementInvalidations();
         updateSolarPowerDemand();
         boolean loomLoaded = areLoomChunksLoaded();

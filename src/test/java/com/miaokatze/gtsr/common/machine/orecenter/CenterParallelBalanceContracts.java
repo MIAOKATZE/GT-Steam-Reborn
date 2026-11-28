@@ -52,6 +52,7 @@ public final class CenterParallelBalanceContracts {
         processAliases();
         mixedCategoryBills();
         constantRoundTime();
+        ordinaryDurationFloor();
         fairAdmission();
         weightedOrigins();
         mergedOrigins();
@@ -262,8 +263,8 @@ public final class CenterParallelBalanceContracts {
             CenterGraph graph = graph(node(process, CenterGraph.BUS));
             for (int grade = 1; grade <= 3; grade++) {
                 double expectedTime = duration * (double) timePercent[p] / (100 * gradeSpeed[p][grade - 1]) / 10;
-                int expectedCapacity = expectedTime < 128 ? (int) Math.floor(5120 * 128 / expectedTime) : 5120;
-                int expectedTicks = (int) Math.ceil(Math.max(128, expectedTime));
+                int expectedCapacity = expectedTime < 200 ? (int) Math.floor(5120 * 200 / expectedTime) : 5120;
+                int expectedTicks = (int) Math.ceil(Math.max(200, expectedTime));
                 CenterPlanner.Batch result = require(
                     session(
                         Collections.singletonList(graph),
@@ -271,7 +272,7 @@ public final class CenterParallelBalanceContracts {
                         modules(graph, grade),
                         3,
                         1,
-                        128,
+                        200,
                         false,
                         Long.MAX_VALUE,
                         recipeFluids(process, 10000000)).batch(),
@@ -292,11 +293,11 @@ public final class CenterParallelBalanceContracts {
                         + grade);
                 if (grade == 3) {
                     double oldTime = duration * .5 / 48 / 10;
-                    int oldCapacity = (int) Math.floor(5120 * 128 / oldTime);
+                    int oldCapacity = (int) Math.floor(5120 * 200 / oldTime);
                     double peakRatio = (double) result.roots / oldCapacity;
                     check(
                         peakRatio >= .95 && peakRatio <= 1.05,
-                        "grade III actual 128t full-load throughput stays within five percent of old 0.5/48: "
+                        "grade III actual 200t full-load throughput stays within five percent of old 0.5/48: "
                             + process);
                 }
             }
@@ -348,7 +349,8 @@ public final class CenterParallelBalanceContracts {
             CenterPlanner.Batch result = batch(graph, new ItemStack[] { stack(raw, 10) }, grade, 3);
             double expectedTime = new double[] { 94, 13, 1.8583333333333334 }[grade - 1];
             check(
-                Math.abs(result.weightedTicks - expectedTime) < 1e-12 && result.ticks == (int) Math.ceil(expectedTime)
+                Math.abs(result.weightedTicks - expectedTime) < 1e-12
+                    && result.ticks == Math.max(10, (int) Math.ceil(expectedTime))
                     && result.outputs.size() == 1
                     && result.outputs.get(0).stackSize == 20,
                 "mixed chain retains original roots and sums each category's own grade time: " + grade);
@@ -505,13 +507,36 @@ public final class CenterParallelBalanceContracts {
             "steam bill counts all crusher, hammer and sifter executions at fifty-percent native energy");
     }
 
+    private static void ordinaryDurationFloor() throws Exception {
+        Item output = item("duration_floor_product", false);
+        CenterGraph graph = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
+        for (int nativeTicks : new int[] { 1, 10, 99, 100, 101 }) {
+            Item ore = item("duration_floor_" + nativeTicks, true);
+            recipe(CenterProcess.CRUSHER, ore, nativeTicks, 2, stack(output, 1));
+            double theoretical = nativeTicks * .1;
+            for (int roots : new int[] { 1, 239, 240 }) {
+                CenterPlanner.Batch result = batch(graph, new ItemStack[] { stack(ore, roots) }, 1, 0);
+                check(
+                    result.ticks == (nativeTicks <= 100 ? 10 : 11)
+                        && Math.abs(result.weightedTicks - theoretical) < 1e-12
+                        && result.parallel == 240
+                        && result.roots == roots
+                        && result.chargedRounds == 1
+                        && !result.batched,
+                    "ordinary ten-tick floor preserves fractional chain work and admission: " + nativeTicks
+                        + "/"
+                        + roots);
+            }
+        }
+    }
+
     private static void fixedTargetBatching() throws Exception {
         Item output = item("batch_product", false);
         CenterGraph graph = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
-        for (int time : new int[] { 10, 100, 128, 200 }) {
+        for (int time : new int[] { 10, 100, 199, 200, 201 }) {
             Item ore = item("batch_time_" + time, true);
             recipe(CenterProcess.CRUSHER, ore, time * 10, 2, stack(output, 1));
-            int capacity = time < 128 ? 240 * 128 / time : 240;
+            int capacity = time < 200 ? 240 * 200 / time : 240;
             long maintenance = -1;
             for (int count : new int[] { 1, capacity / 2, capacity, capacity + 1 }) {
                 CenterPlanner.Batch result = require(
@@ -521,7 +546,7 @@ public final class CenterParallelBalanceContracts {
                         modules(graph, 1),
                         0,
                         1,
-                        128,
+                        200,
                         false,
                         Long.MAX_VALUE).batch(),
                     "fixed target batch at unrounded t=" + time);
@@ -529,7 +554,7 @@ public final class CenterParallelBalanceContracts {
                     result.parallel == 240 && result.capacity == capacity && result.roots == Math.min(count, capacity),
                     "target capacity changes admission while physical P remains 240 at t=" + time);
                 check(
-                    result.ticks == Math.max(128, time) && result.batched == (time < 128)
+                    result.ticks == Math.max(200, time) && result.batched == (time < 200)
                         && result.weightedTicks == time,
                     "one, half and full target capacity share the fixed duration at t=" + time);
                 if (maintenance >= 0) check(
@@ -573,13 +598,13 @@ public final class CenterParallelBalanceContracts {
         for (ItemStack[] inputs : new ItemStack[][] { { stack(shortOre, 720), stack(longOre, 80) },
             { stack(longOre, 80), stack(shortOre, 720) } }) {
             CenterPlanner.Batch mixed = require(
-                session(Collections.singletonList(graph), inputs, modules(graph, 1), 0, 1, 128, false, Long.MAX_VALUE)
+                session(Collections.singletonList(graph), inputs, modules(graph, 1), 0, 1, 200, false, Long.MAX_VALUE)
                     .batch(),
                 "global weighted mixed batch");
             check(
                 mixed.roots == 800 && mixed.parallel == 240
-                    && mixed.capacity == 8084
-                    && mixed.ticks == 128
+                    && mixed.capacity == 12631
+                    && mixed.ticks == 200
                     && Math.abs(mixed.weightedTicks - 3.8) < 1e-12
                     && mixed.chargedRounds == 4,
                 "90/10 global raw weighting defines one target without ordered per-round duration");
@@ -595,7 +620,7 @@ public final class CenterParallelBalanceContracts {
         Item ore = item("batch_subtick", true), output = item("batch_subtick_product", false);
         recipe(CenterProcess.CRUSHER, ore, 15, 2, stack(output, 1));
         CenterGraph graph = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
-        int capacity = 1280 * 1920;
+        int capacity = 2000 * 1920;
         for (int count : new int[] { 1, capacity / 2, capacity, capacity + 1 }) {
             CenterPlanner.Batch result = require(
                 session(
@@ -604,7 +629,7 @@ public final class CenterParallelBalanceContracts {
                     modules(graph, 2),
                     2,
                     1,
-                    128,
+                    200,
                     false,
                     Long.MAX_VALUE).batch(),
                 "subtick fixed target batch");
@@ -612,9 +637,9 @@ public final class CenterParallelBalanceContracts {
                 result.weightedTicks == .1 && result.parallel == 1920
                     && result.capacity == capacity
                     && result.roots == Math.min(count, capacity)
-                    && result.ticks == 128
+                    && result.ticks == 200
                     && result.batched,
-                "unrounded tenth-tick work retains 1280P capacity and a 128 tick target");
+                "unrounded tenth-tick work retains 2000P capacity and a 200 tick target");
         }
         CenterPlanner.Batch full = require(
             session(
@@ -623,17 +648,17 @@ public final class CenterParallelBalanceContracts {
                 modules(graph, 2),
                 2,
                 1,
-                128,
+                200,
                 false,
                 Long.MAX_VALUE).batch(),
             "full subtick batch");
         check(
-            full.chargedRounds == 1280 && full.processingSteam == 28800000,
-            "subtick batch charges 1280 actual native batches rather than enlarging P");
+            full.chargedRounds == 2000 && full.processingSteam == 45000000,
+            "subtick batch charges 2000 actual native batches rather than enlarging P");
         CenterPlanner.Batch ordinary = batch(graph, new ItemStack[] { stack(ore, capacity) }, 2, 2);
         check(
-            ordinary.ticks == 1 && ordinary.weightedTicks == .1 && ordinary.roots == 1920 && !ordinary.batched,
-            "ordinary subtick execution rounds only duration and admits physical P");
+            ordinary.ticks == 10 && ordinary.weightedTicks == .1 && ordinary.roots == 1920 && !ordinary.batched,
+            "ordinary subtick execution floors machine duration at ten without changing theoretical time or P");
         CenterPlanner.Batch smallModifier = require(
             session(
                 Collections.singletonList(graph),
@@ -697,14 +722,14 @@ public final class CenterParallelBalanceContracts {
                 modules(graph, 1),
                 1,
                 1,
-                128,
+                200,
                 false,
                 Long.MAX_VALUE).batch(),
             "full fixed-target electric batch");
         check(
-            shortBatch.parallel == 960 && shortBatch.capacity == 12288
+            shortBatch.parallel == 960 && shortBatch.capacity == 19200
                 && shortBatch.roots == 12288
-                && shortBatch.ticks == 128
+                && shortBatch.ticks == 200
                 && shortBatch.chargedRounds == 13,
             "short electric recipes use one fixed target and retain physical P");
         check(
@@ -824,14 +849,16 @@ public final class CenterParallelBalanceContracts {
                 two.processingSteam == 15875 && paid.processingSteam == 15834 && tail.processingSteam == 42,
                 "boosted batch sums unrounded native work and rounds only its final ledger");
             check(
-                two.maintenanceSteam == paid.maintenanceSteam + tail.maintenanceSteam,
-                "modifier two maintenance covers its four-tick fixed target");
+                paid.ticks == 10 && tail.ticks == 10
+                    && paid.maintenanceSteam == tail.maintenanceSteam
+                    && two.maintenanceSteam < paid.maintenanceSteam,
+                "batched four-tick maintenance is separate from the ordinary ten-tick machine floor");
             Item tenthTick = item("paid_subtick", true);
             recipe(CenterProcess.CRUSHER, tenthTick, 15, 2, stack(output, 1));
             int[][] subtickModules = modules(graph, 2);
             subtickModules[CenterModule.PARALLEL.ordinal()][0] = 1;
-            int physicalP = 2763, targetCapacity = physicalP * 1280;
-            for (int doses : new int[] { 1, 2, 3, 1280 }) {
+            int physicalP = 2763, targetCapacity = physicalP * 2000;
+            for (int doses : new int[] { 1, 2, 3, 2000 }) {
                 CenterPlanner.Batch affordable = require(
                     session(
                         Collections.singletonList(graph),
@@ -839,7 +866,7 @@ public final class CenterParallelBalanceContracts {
                         subtickModules,
                         2,
                         1,
-                        128,
+                        200,
                         false,
                         Long.MAX_VALUE,
                         new FluidStack(acid, doses * 4)).batch(),
@@ -849,7 +876,7 @@ public final class CenterParallelBalanceContracts {
                         && affordable.roots == physicalP * doses
                         && affordable.chargedRounds == doses
                         && affordable.boostFluids[1] == doses * 4
-                        && affordable.ticks == 128,
+                        && affordable.ticks == 200,
                     "actual dose count limits admitted roots without inflating physical P: " + doses);
             }
         } finally {
@@ -917,8 +944,8 @@ public final class CenterParallelBalanceContracts {
         CenterGraph graph = graph(node(CenterProcess.EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch tiny = batch(graph, new ItemStack[] { stack(ore, 1) }, 1, 1);
         check(
-            tiny.ticks == 1 && tiny.processingEnergy == 1 && tiny.processingSteam == 1,
-            "positive fractional processing costs and durations round up to positive integers");
+            tiny.ticks == 10 && tiny.processingEnergy == 1 && tiny.processingSteam == 1,
+            "fractional processing costs round up while ordinary machine duration is at least ten ticks");
         Item overflow = item("overflow", true), enormous = item("overflow_product", false);
         recipe(CenterProcess.CRUSHER, overflow, 40, 2, stack(enormous, Integer.MAX_VALUE));
         CenterGraph crusher = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
@@ -949,16 +976,19 @@ public final class CenterParallelBalanceContracts {
                 modules(crusher, 3),
                 3,
                 1,
-                128,
+                200,
                 false,
                 Long.MAX_VALUE).batch(),
             "global capacity ceiling");
         check(
-            bounded.parallel == 5120 && bounded.capacity == 64000000
-                && bounded.roots == 64000000
-                && bounded.chargedRounds == 12500
-                && bounded.ticks == 128,
-            "subtick capacity clips to 64 million without enlarging P or truncating actual batch count");
+            bounded.parallel == 5120 && bounded.capacity == 100000000
+                && bounded.roots == 100000000
+                && bounded.chargedRounds == 19532
+                && bounded.ticks == 200,
+            "subtick capacity clips to 100 million without enlarging P or truncating actual batch count");
+        check(
+            (long) bounded.roots * 128 == 64_000_000L * bounded.ticks,
+            "the larger batch ceiling preserves the old 64-million/128-tick capped throughput");
         check(
             bounded.energy >= 0 && bounded.steam > 0,
             "maximum admitted capacity keeps final bills nonnegative and within long range");

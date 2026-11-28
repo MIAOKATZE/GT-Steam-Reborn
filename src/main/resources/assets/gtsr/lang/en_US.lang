@@ -5401,7 +5401,7 @@ gtsr.ore_center.graph.calc.row.1=Batch steam
 gtsr.ore_center.graph.calc.row.2=Batch energy
 gtsr.ore_center.graph.calc.row.3=Input power
 gtsr.ore_center.graph.calc.row.4=Base P / used / idle
-gtsr.ore_center.graph.calc.formula.0=Short recipes batch for 128t even when underfilled; otherwise max(1,ceil(t))
+gtsr.ore_center.graph.calc.formula.0=Unbatched machine time=max(10,ceil(t)); standard short batch window=200t, using raw t for capacity
 gtsr.ore_center.graph.calc.formula.1=Batch steam = processing + maintenance, converted by steam density
 gtsr.ore_center.graph.calc.formula.2=Processing costs 10% of native total EU; maintenance is charged separately
 gtsr.ore_center.graph.calc.formula.3=Input must cover the fixed-period demand; insufficient power prevents starting
@@ -5528,6 +5528,7 @@ gtsr.ore_center.status.native.unformed=Incomplete
 gtsr.ore_center.status.native.rechecking=Checking structure
 gtsr.ore_center.status.native.ports=Missing ports
 gtsr.ore_center.status.native.modules=Modules %s · Graphs %s
+gtsr.ore_center.status.preparing=Preparation recipe · %s/%s t
 gtsr.ore_center.graph.assembly.role.process=Enables its processing modes
 gtsr.ore_center.graph.assembly.role.speed=Shortens batch processing time
 gtsr.ore_center.graph.assembly.role.parallel=Increases batch parallel capacity
@@ -5586,7 +5587,7 @@ gtsr.ore_center.graph.calc.row.13=Actual charged batches
 gtsr.ore_center.graph.calc.row.14=Processing mode
 gtsr.ore_center.graph.calc.formula.12=Short recipe capacity=min(64m,floor(P*target/t)); ordinary/long recipes use P
 gtsr.ore_center.graph.calc.formula.13=ceil(actual roots/P); charge actual batches at the original dose price
-gtsr.ore_center.graph.calc.formula.14=Short B128 recipes use 128t; custom target=min(128,B*max(1,t))
+gtsr.ore_center.graph.calc.formula.14=Short B200 window=200t; custom target=min(200,B*max(1,t)); capacity never uses the 10t floor
 gtsr.ore_center.graph.calc.batched=Fixed-window batching B=%s
 gtsr.ore_center.graph.calc.ordinary=Ordinary processing
 gtsr.ore_center.graph.terminal.trial_retry=Retrying a smaller load within the batch capacity...

@@ -10,6 +10,7 @@
     "MixinWorldCriticalTime",
     "MixinWorldProviderCriticalNight",
     "MixinWorldCriticalClearance",
+    "ChunkStructureDependenciesMixin",
     "MixinBlockCriticalProtection",
     "BlockMachinesCriticalProtectionMixin",
     "MixinEntityCriticalProtection",

@@ -397,7 +397,9 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         CriticalMachineState current = getCriticalState();
         boolean loomLoaded = current.areLoomChunksLoaded();
-        boolean loomValid = isLoomStructureValid();
+        // Keep explicit/native GT checks authoritative, including their hatch registration transaction.
+        boolean loomValid = current.getState() == 2 && !current.isStructureValidated() ? isLoomStructureValid()
+            : forceLoomStructureCheck();
         boolean physicalPending = current.getState() != 0 && !current.areStructureChunksLoaded();
         boolean targetPending = current.getState() == 2 && !current.isStructureValidated();
         boolean nativePending = current.areLoomNativeTilesPending();
@@ -582,11 +584,40 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (owner != this) return owner.isLoomStructureValid();
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile == null) return false;
-        long now = tile.getWorld()
-            .getTotalWorldTime();
-        if (loomValidationTick == Long.MIN_VALUE || loomValidationPending || now - loomValidationTick >= 100)
-            return forceLoomStructureCheck();
+        if (loomValidationTick == Long.MIN_VALUE) return forceLoomStructureCheck();
+        if (loomValidationPending) {
+            long now = tile.getWorld()
+                .getTotalWorldTime();
+            if (now - loomValidationTick >= 20) {
+                loomValidationTick = now;
+                CriticalMachineState current = getCriticalState();
+                // Probe only known port/chunk availability while waiting; never repeat an unknown full scan.
+                if (current.areLoomChunksLoaded() && !current.areLoomNativeTilesPending())
+                    return forceLoomStructureCheck();
+            }
+            return false;
+        }
         return loomStructureValid;
+    }
+
+    /** Indexed dependency events revoke cached evidence; ordinary stable ticks perform no loom geometry scan. */
+    public void invalidateLoomValidation(boolean geometry) {
+        MTECriticalMachine owner = loomValidationOwner();
+        if (owner != this) {
+            owner.invalidateLoomValidation(geometry);
+            return;
+        }
+        hatchesDirty = true;
+        if (geometry) {
+            loomValidationTick = Long.MIN_VALUE;
+            loomGeometryValid = loomStructureValid = false;
+        }
+    }
+
+    @Override
+    public void onMachineBlockUpdate() {
+        super.onMachineBlockUpdate();
+        invalidateLoomValidation(true);
     }
 
     public boolean forceLoomStructureCheck() {
@@ -594,15 +625,15 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (owner != this) return owner.forceLoomStructureCheck();
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile == null) return false;
-        if (!getCriticalState().areLoomChunksLoaded()) {
+        loomValidationTick = tile.getWorld()
+            .getTotalWorldTime();
+        if (!getCriticalState().areLoomChunksLoaded() || getCriticalState().areLoomNativeTilesPending()) {
             GtsrStructureRecovery.markUnknown(this);
             loomValidationPending = true;
             loomGeometryValid = loomStructureValid = false;
             return false;
         }
         loomValidationPending = false;
-        loomValidationTick = tile.getWorld()
-            .getTotalWorldTime();
         clearHatches();
         loomGeometryValid = com.miaokatze.gtsr.common.critical.CriticalLoomStructure.validateGeometry(this);
         loomValidationPending = !loomGeometryValid && getCriticalState().areLoomNativeTilesPending();
