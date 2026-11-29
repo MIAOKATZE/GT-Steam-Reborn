@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PipelessVent;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
@@ -432,10 +431,6 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                             .build(),
                         buildHatchAdder(MTESiemensMartinFurnace.class)
                             .atLeast(SiemensMartinHatchElement.PressureSteamInput)
-                            .casingIndex(casingIndex)
-                            .hint(1)
-                            .build(),
-                        buildHatchAdder(MTESiemensMartinFurnace.class).anyOf(PipelessVent)
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),

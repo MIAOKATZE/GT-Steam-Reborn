@@ -643,7 +643,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        if (requiresOutputHatch() && !PipelessSteamSupport.hasGeneralOutput(this)) {
+        if (requiresOutputHatch() && mOutputHatches.isEmpty()) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

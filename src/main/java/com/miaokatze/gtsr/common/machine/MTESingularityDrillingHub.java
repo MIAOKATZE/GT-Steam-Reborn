@@ -12,7 +12,7 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteam
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
+import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -323,7 +323,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),
-                        buildHatchAdder(MTESingularityDrillingHub.class).atLeast(FluidOutputHatch)
+                        buildHatchAdder(MTESingularityDrillingHub.class).atLeast(OutputHatch)
                             .hatchItemFilterAnd(
                                 t -> stack -> !(ItemMachines.getMetaTileEntity(stack) instanceof MTESteamCoolingHatch))
                             .casingIndex(casingIndex)
@@ -397,7 +397,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        if (!PipelessSteamSupport.hasGeneralOutput(this)) {
+        if (this.mOutputHatches.isEmpty()) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

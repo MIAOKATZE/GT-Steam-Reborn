@@ -282,7 +282,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
             }
         },
 
-        SteamOutputHatch("GTSR.HatchElement.SteamOutputHatch", PipelessSteamSupport::addFluidOutput,
+        SteamOutputHatch("GTSR.HatchElement.SteamOutputHatch", MTESingularityMachineBase::addOutputHatchToMachineList,
             MTEHatchOutput.class) {
 
             @Override
@@ -305,8 +305,6 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
 
         @Override
         public boolean matchesHatch(IMetaTileEntity tile) {
-            if (this == SteamOutputHatch && PipelessSteamSupport.isVentType(tile))
-                return PipelessSteamSupport.isVentPort(tile);
             return PipelessSteamSupport.matches(tile, mteClasses());
         }
 

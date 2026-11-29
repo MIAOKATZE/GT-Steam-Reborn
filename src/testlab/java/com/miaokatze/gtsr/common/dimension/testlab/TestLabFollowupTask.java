@@ -3,14 +3,11 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -22,7 +19,6 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.api.enums.GTSRHatchElement;
@@ -34,20 +30,15 @@ import com.miaokatze.gtsr.common.machine.MTEGearSteamCompressor;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
-import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.mojang.authlib.GameProfile;
 
-import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
-import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
-import gregtech.api.util.FluidEjectionHelper;
-import gregtech.api.util.GTModHandler;
 
 /** Explicit bounded live-game probes. These do not claim formed-machine recipe or crash-atomicity coverage. */
 public final class TestLabFollowupTask implements TestLabTask {
@@ -200,12 +191,10 @@ public final class TestLabFollowupTask implements TestLabTask {
             "paid_pair_is_not_recreated_by_live_reload");
     }
 
+    @SuppressWarnings({ "rawtypes", "unchecked" })
     private void gtnl(WorldServer world) throws Exception {
         boolean enabled = GTNLMixinSelection.pipelessEnabled();
-        boolean installed = Loader.isModLoaded("sciencenotleisure");
         evidence.put("pipelessEnabled", enabled);
-        evidence.put("gtnlInstalled", installed);
-        if (installed) checkCenterPipeless(world, enabled);
         if (!enabled) {
             check(PipelessSteamSupport.count(new Object()) == 0, "disabled_or_absent_count_is_zero");
             check(
@@ -214,8 +203,15 @@ public final class TestLabFollowupTask implements TestLabTask {
                 "disabled_or_absent_has_no_optional_candidates");
             return;
         }
-        int wireless = 22576;
-        int originalCount = owned.size();
+        int wireless = -1;
+        for (int i = 0; i < GregTechAPI.METATILEENTITIES.length; i++)
+            if (GregTechAPI.METATILEENTITIES[i] instanceof MTEHatch hatch && hatch.mTier == 0
+                && PipelessSteamSupport.hatchClass()
+                    .isInstance(hatch)) {
+                        wireless = i;
+                        break;
+                    }
+        check(wireless >= 0, "actual_tier_zero_gtnl_registry_entry");
         MetaTileEntityID[] ids = { MetaTileEntityID.GEAR_STEAM_COMPRESSOR, MetaTileEntityID.KINETIC_PROCESSING_ARRAY,
             MetaTileEntityID.SIEMENS_MARTIN_FURNACE, MetaTileEntityID.AMMONIA_PLANT,
             MetaTileEntityID.CLUSTER_CONTROLLER, MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR,
@@ -226,16 +222,27 @@ public final class TestLabFollowupTask implements TestLabTask {
             MetaTileEntityID.CRUST_STEAM_BORER, MetaTileEntityID.STEAM_FLUID_DRILL,
             MetaTileEntityID.SINGULARITY_DRILLING_HUB };
         for (MetaTileEntityID id : ids) {
-            IGregTechTileEntity tile = place(world, id.ID);
+            IGregTechTileEntity tile = place(world, id.ID), source = place(world, wireless);
             Object machine = tile.getMetaTileEntity();
-            check(bindLegacySource(machine, place(world, wireless)) && PipelessSteamSupport.count(machine) == 1,
-                "source_registration_" + id.name());
-            check(bindLegacySource(machine, place(world, 22578)) && PipelessSteamSupport.count(machine) == 2,
-                "advanced_source_registration_" + id.name());
+            boolean accepted;
+            if (machine instanceof MTESingularityMachineBase singularity)
+                accepted = singularity.addSteamInputToMachineList(source, 0);
+            else if (machine instanceof MTEGTSRMultiBlockBase base)
+                accepted = base.addInputHatchToMachineList(source, 0);
+            else if (machine instanceof com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray)
+                accepted = (Boolean) invoke(
+                    machine,
+                    "addPressureSteamToMachineList",
+                    new Class<?>[] { IGregTechTileEntity.class, int.class },
+                    source,
+                    0);
+            else accepted = GTSRHatchElement.SteamInputHatch.adder()
+                .apply((MTEMultiBlockBase) machine, source, (short) 0);
+            check(accepted && PipelessSteamSupport.count(machine) == 1, "source_registration_" + id.name());
         }
-        MTEGearSteamCompressor gear = (MTEGearSteamCompressor) owned.get(originalCount)
+        MTEGearSteamCompressor gear = (MTEGearSteamCompressor) owned.get(0)
             .getMetaTileEntity();
-        MTEHatch source = (MTEHatch) owned.get(originalCount + 1)
+        MTEHatch source = (MTEHatch) owned.get(1)
             .getMetaTileEntity();
         source.fill(ForgeDirection.UNKNOWN, FluidRegistry.getFluidStack("steam", 200), true);
         IGregTechTileEntity pressureTile = place(world, MetaTileEntityID.PRESSURE_STEAM_HATCH.ID);
@@ -252,113 +259,13 @@ public final class TestLabFollowupTask implements TestLabTask {
                 && pressure.getFluidAmount() == 0
                 && source.drain(Integer.MAX_VALUE, false).amount == 50,
             "native_pressure_paid_first_optional_only_remaining");
-        Object other = owned.get(originalCount + 3)
+        Object other = owned.get(2)
             .getMetaTileEntity();
         ((IAdditionalSteamSourceHolder) gear).gtsr$getAdditionalSteamSources()
             .clear();
-        check(PipelessSteamSupport.count(other) == 2, "each_controller_has_its_own_source_collection");
+        check(PipelessSteamSupport.count(other) == 1, "each_controller_has_its_own_source_collection");
         gear.clearHatches();
         check(PipelessSteamSupport.count(gear) == 0, "native_hatch_lifecycle_clears_optional_sources");
-    }
-
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private boolean bindLegacySource(Object machine, IGregTechTileEntity source) throws Exception {
-        if (machine instanceof MTESingularityMachineBase singularity)
-            return singularity.addSteamInputToMachineList(source, 0);
-        if (machine instanceof MTEGTSRMultiBlockBase base) return base.addInputHatchToMachineList(source, 0);
-        if (machine instanceof com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray)
-            return (Boolean) invoke(
-                machine,
-                "addPressureSteamToMachineList",
-                new Class<?>[] { IGregTechTileEntity.class, int.class },
-                source,
-                0);
-        return GTSRHatchElement.SteamInputHatch.adder().apply((MTEMultiBlockBase) machine, source, (short) 0);
-    }
-
-    private static Field centerField(String name) throws Exception {
-        Field field = MTEMineralIntegrationCenter.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
-    private void checkCenterPipeless(WorldServer world, boolean enabled) throws Exception {
-        IGregTechTileEntity tile = place(world, MetaTileEntityID.ORE_INTEGRATION_CENTER.ID);
-        MTEMineralIntegrationCenter center = (MTEMineralIntegrationCenter) tile.getMetaTileEntity();
-        Class<?>[] mt = { gregtech.api.interfaces.metatileentity.IMetaTileEntity.class };
-        for (int tier = 0; tier <= 1; tier++) {
-            IGregTechTileEntity sourceTile = place(world, 22576 + tier * 2);
-            IGregTechTileEntity ventTile = place(world, 22577 + tier * 2);
-            MTEHatch source = (MTEHatch) sourceTile.getMetaTileEntity();
-            MTEHatchOutput vent = (MTEHatchOutput) ventTile.getMetaTileEntity();
-            check((Boolean) invoke(center, "acceptsPort", mt, source) == enabled && source.mTier == tier,
-                "center_supply_formation_rule_" + tier);
-            check((Boolean) invoke(center, "acceptsPort", mt, vent) == enabled && vent.mTier == tier,
-                "center_vent_formation_rule_" + tier);
-            check(GTSRHatchElement.FluidOutputHatch.matchesHatch(vent) == enabled,
-                "legacy_vent_formation_rule_" + tier);
-            if (enabled) checkNetworkRoundTrip(center, tile, sourceTile, source, ventTile, vent, tier);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void checkNetworkRoundTrip(MTEMineralIntegrationCenter center, IGregTechTileEntity tile,
-        IGregTechTileEntity sourceTile, MTEHatch source, IGregTechTileEntity ventTile, MTEHatchOutput vent,
-        int tier) throws Exception {
-        Class<?> network = Class.forName("com.science.gtnl.common.steam.SteamWirelessNetworkManager");
-        var balance = network.getMethod("getUserSteam", UUID.class);
-        var setBalance = network.getMethod("setUserSteam", UUID.class, BigInteger.class);
-        Map<UUID, BigInteger> accounts = (Map<UUID, BigInteger>) network.getField("GLOBAL_STEAM").get(null);
-        UUID owner = UUID.randomUUID();
-        check(!accounts.containsKey(owner), "fresh_network_owner_" + tier);
-        var sources = (List<MTEHatch>) centerField("pipelessSupplies").get(center);
-        var vents = (List<MTEHatchOutput>) centerField("pipelessVents").get(center);
-        try {
-            sourceTile.setOwnerUuid(owner);
-            ventTile.setOwnerUuid(owner);
-            setBalance.invoke(null, owner, BigInteger.valueOf(100));
-            source.onFirstTick(sourceTile);
-            check(source.getFluidAmount() == 100 && BigInteger.ZERO.equals(balance.invoke(null, owner)),
-                "native_network_refills_local_supply_" + tier);
-            sources.add(source);
-            vents.add(vent);
-            check(center.getOutputHatches().isEmpty(), "vent_does_not_replace_general_fluid_output_" + tier);
-            centerField("steamTotal").setLong(center, 110);
-            centerField("totalTicks").setInt(center, 2);
-            centerField("elapsed").setInt(center, 0);
-            Class<?>[] tick = { IGregTechTileEntity.class };
-            invoke(center, "payTick", tick, tile);
-            check(source.getFluidAmount() == 45 && centerField("elapsed").getInt(center) == 1
-                && BigInteger.ZERO.equals(balance.invoke(null, owner)), "center_pays_local_tank_once_" + tier);
-            invoke(center, "payTick", tick, tile);
-            check(source.getFluidAmount() == 45 && centerField("elapsed").getInt(center) == 1,
-                "center_pauses_without_partial_payment_" + tier);
-            setBalance.invoke(null, owner, BigInteger.valueOf(20));
-            source.onPreTick(sourceTile, 0);
-            invoke(center, "payTick", tick, tile);
-            check(source.getFluidAmount() == 10 && centerField("elapsed").getInt(center) == 2,
-                "center_resumes_after_native_refill_" + tier);
-
-            FluidStack exhaust = FluidRegistry.getFluidStack("steam", 30);
-            FluidStack water = GTModHandler.getDistilledWater(13);
-            FluidStack dense = FluidRegistry.getFluidStack("densesupercriticalsteam", 17);
-            var ejection = new FluidEjectionHelper(center.getOutputHatches(new FluidStack[] { exhaust, water, dense }), true);
-            check(ejection.ejectStack(water) == 0 && water.amount == 13
-                && ejection.ejectStack(dense) == 0 && dense.amount == 17
-                && ejection.ejectStack(exhaust) == 30,
-                "native_ejection_filters_non_steam_" + tier);
-            ejection.commit();
-            check(vent.getFluidAmount() == 30, "native_transaction_fills_actual_vent_" + tier);
-            vent.onFirstTick(ventTile);
-            check(vent.getFluidAmount() == 0 && BigInteger.valueOf(30).equals(balance.invoke(null, owner)),
-                "native_vent_deposits_exact_network_credit_" + tier);
-        } finally {
-            sources.clear();
-            vents.clear();
-            source.setFillableStack(null);
-            vent.setFillableStack(null);
-            accounts.remove(owner);
-        }
     }
 
     @Override

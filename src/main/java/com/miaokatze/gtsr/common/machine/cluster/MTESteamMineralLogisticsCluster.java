@@ -1471,7 +1471,7 @@ public class MTESteamMineralLogisticsCluster extends MTEGTSRMultiBlockBase<MTESt
         List<MTEHatch> hatches = new ArrayList<>(mInputHatches.size() + pressureSteamHatches.size());
         hatches.addAll(mInputHatches);
         hatches.addAll(pressureSteamHatches);
-        PipelessSteamSupport.addPaidSources(this, hatches);
+        hatches.addAll(gtsr$getAdditionalSteamSources());
         return hatches;
     }
 

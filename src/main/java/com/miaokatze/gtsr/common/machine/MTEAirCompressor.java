@@ -11,7 +11,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
+import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -229,7 +229,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                             .hint(1)
                             .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
-                        buildHatchAdder(MTEAirCompressor.class).atLeast(FluidOutputHatch)
+                        buildHatchAdder(MTEAirCompressor.class).atLeast(OutputHatch)
                             .hatchItemFilterAnd(
                                 t -> stack -> !(ItemMachines.getMetaTileEntity(stack) instanceof MTESteamCoolingHatch))
                             .casingIndex(bronzeCasingIndex)
@@ -341,7 +341,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
             mSetTier = -1;
             return;
         }
-        if (!PipelessSteamSupport.hasGeneralOutput(this)) {
+        if (mOutputHatches.isEmpty()) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             mSetTier = -1;
             return;

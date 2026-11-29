@@ -18,7 +18,6 @@ import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
-import gregtech.api.interfaces.IOutputHatch;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatch;
@@ -60,11 +59,6 @@ public abstract class MTEGTSRMultiBlockBase<T extends MTEGTSRMultiBlockBase<T>> 
 
     /** GTSR 进度显示基础设施：子类机器构造时用 registerEntry(...) 注册词条，GUI 终端统一渲染 */
     protected final GTSRProgressBar progressBar = new GTSRProgressBar();
-
-    @Override
-    public List<IOutputHatch> getOutputHatches() {
-        return PipelessSteamSupport.restrictVentOutputs(super.getOutputHatches());
-    }
 
     protected MTEGTSRMultiBlockBase(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);

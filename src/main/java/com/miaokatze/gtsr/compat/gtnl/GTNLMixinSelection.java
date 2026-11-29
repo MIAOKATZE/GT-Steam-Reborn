@@ -28,21 +28,20 @@ public final class GTNLMixinSelection {
         boolean enabled = mixin.endsWith("SteamMultiMachineBaseGTNLMixin") ? ENHANCEMENT : PIPELESS;
         if (!enabled) return false;
         if (!supported()) throw new IllegalStateException(
-            "GTSR GTNL compatibility requires a compatible GTNL steam API");
+            "GTSR GTNL compatibility requires the GTNH 2.9.0 / GTNL dev-290 @223c7c12769d steam API");
         return true;
     }
 
     public static boolean pipelessEnabled() {
         if (!PRESENT || !PIPELESS) return false;
         if (!Supported.API) throw new IllegalStateException(
-            "GTSR pipeless compatibility requires the GTNL steam API and both pipeless hatch classes");
+            "GTSR GTNL compatibility requires the GTNH 2.9.0 / GTNL dev-290 @223c7c12769d steam API");
         return true;
     }
 
     private static final class Supported {
 
-        private static final boolean API = supported()
-            && resource("com/science/gtnl/common/machine/hatch/WirelessSteamDynamoHatch.class");
+        private static final boolean API = supported();
     }
 
     private static boolean resource(String name) {

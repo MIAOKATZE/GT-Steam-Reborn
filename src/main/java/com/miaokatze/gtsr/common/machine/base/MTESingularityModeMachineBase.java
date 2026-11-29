@@ -21,7 +21,6 @@ import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.LongItemSource;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputBusME;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
-import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
@@ -30,7 +29,6 @@ import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
-import gregtech.api.interfaces.IOutputHatch;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
@@ -47,11 +45,6 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
     protected int mSingularityCheckCooldown = 0;
     /** GTSR 进度显示基础设施：子类机器构造时用 registerEntry(...) 注册词条，GUI 终端统一渲染 */
     protected final GTSRProgressBar progressBar = new GTSRProgressBar();
-
-    @Override
-    public List<IOutputHatch> getOutputHatches() {
-        return PipelessSteamSupport.restrictVentOutputs(super.getOutputHatches());
-    }
 
     protected MTESingularityModeMachineBase(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);

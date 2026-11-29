@@ -103,12 +103,12 @@ public final class GtnlPaymentContract {
             GTNLSteamPayment.pay(fuels, Long.MAX_VALUE, true, boundary) == null,
             "unrepresentable request fails safely");
         equal(0, boundary.realCalls, "overflow cannot issue a negative or truncated real drain");
-        nativePipeless(ordinary, hot, dense);
+        nativePipeless(ordinary, hot);
         System.out.println(
             "PASS production GTNL payment: native conversion, sample exploit, simulation, lock and cooling receipts");
     }
 
-    private static void nativePipeless(Fluid ordinary, Fluid hot, Fluid dense) throws Exception {
+    private static void nativePipeless(Fluid ordinary, Fluid hot) throws Exception {
         Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
         sun.misc.Unsafe allocator = (sun.misc.Unsafe) field.get(null);
@@ -157,27 +157,17 @@ public final class GtnlPaymentContract {
 
         MTEHatch higherTier = tank(allocator, nativeType, hot, 1000, 1);
         require(
-            PipelessSteamSupport.add(controller, higherTier.getBaseMetaTileEntity(), 0),
-            "registered advanced hatch joins the same source collection");
+            !PipelessSteamSupport.add(controller, higherTier.getBaseMetaTileEntity(), 0),
+            "higher-tier wireless hatch is outside pipeless contract");
         require(
-            PipelessSteamSupport
+            !PipelessSteamSupport
                 .matches(higherTier, java.util.Collections.singletonList(PipelessSteamSupport.hatchClass())),
-            "candidate matching includes the advanced hatch");
-        MTEHatch unknownTier = tank(allocator, nativeType, hot, 1000, 2);
-        require(
-            !PipelessSteamSupport.add(controller, unknownTier.getBaseMetaTileEntity(), 0),
-            "unregistered tiers remain out of scope");
+            "candidate matching also rejects higher tiers");
         MTEHatch ordinaryInput = tank(allocator, MTEHatchInput.class, ordinary, 1000, 0);
         require(
             !PipelessSteamSupport.add(controller, ordinaryInput.getBaseMetaTileEntity(), 0),
             "ordinary input hatch is not registered as an extra wireless source");
-        equal(2, PipelessSteamSupport.count(controller), "rejected hatches do not change required-source count");
-        higherTier.setFillableStack(new FluidStack(dense, 1000));
-        equal(0, PipelessSteamSupport.available(controller, new FluidStack(dense, 1)),
-            "wireless dense supercritical steam stays outside the payment contract");
-        equal(0, PipelessSteamSupport.drain(controller, new FluidStack(dense, 1), 1000, false),
-            "unsupported fuel is never drained");
-        equal(1000, higherTier.getFluidAmount(), "unsupported fuel stays in the native tank");
+        equal(1, PipelessSteamSupport.count(controller), "rejected hatches do not change required-source count");
 
         Sources large = new Sources();
         MTEHatch first = tank(allocator, nativeType, hot, Integer.MAX_VALUE, 0);

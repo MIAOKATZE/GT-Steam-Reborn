@@ -15,7 +15,6 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
-import gregtech.api.enums.HatchElement;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
@@ -115,35 +114,6 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
         @Override
         public long count(MTEMultiBlockBase t) {
             return t.mOutputHatches.size();
-        }
-    },
-
-    FluidOutputHatch(HatchElement.OutputHatch.getDescriptionLangKey(), PipelessSteamSupport::addFluidOutput,
-        () -> ImmutableList.of(MTEHatchOutput.class)) {
-
-        @Override
-        public boolean matchesHatch(IMetaTileEntity hatch) {
-            return hatch instanceof MTEHatchOutput
-                && (!PipelessSteamSupport.isVentType(hatch) || PipelessSteamSupport.isVentPort(hatch));
-        }
-
-        @Override
-        public long count(MTEMultiBlockBase t) {
-            return t.mOutputHatches.size();
-        }
-    },
-
-    PipelessVent("gtsr.hatch_element.pipeless_vent", PipelessSteamSupport::addVent,
-        PipelessSteamSupport::ventClasses) {
-
-        @Override
-        public boolean matchesHatch(IMetaTileEntity hatch) {
-            return PipelessSteamSupport.isVentPort(hatch);
-        }
-
-        @Override
-        public long count(MTEMultiBlockBase t) {
-            return t.mOutputHatches.stream().filter(PipelessSteamSupport::isVentPort).count();
         }
     },
 

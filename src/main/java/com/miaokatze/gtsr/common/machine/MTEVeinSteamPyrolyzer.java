@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PipelessVent;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
@@ -258,10 +257,6 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 .addElement(
                     'B',
                     ofChain(
-                        buildHatchAdder(MTEVeinSteamPyrolyzer.class).anyOf(PipelessVent)
-                            .casingIndex(bronzeCasingIndex)
-                            .hint(1)
-                            .build(),
                         buildHatchAdder(MTEVeinSteamPyrolyzer.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
                             .hint(1)
