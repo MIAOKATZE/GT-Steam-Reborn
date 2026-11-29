@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.machine;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
+import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
+
+import gregtech.api.GregTechAPI;
+import gregtech.api.enums.GTValues;
+import gregtech.api.interfaces.IOutputBus;
+import gregtech.api.interfaces.ITexture;
+import gregtech.api.logic.ProcessingLogic;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.recipe.check.CheckRecipeResult;
+import gregtech.api.util.GTModHandler;
+import gregtech.api.util.GTRecipe;
+import gregtech.api.util.OverclockCalculator;
+import gregtech.api.util.ParallelHelper;
+import gregtech.common.blocks.BlockCasings1;
+import gregtech.common.blocks.BlockCasings2;
+import gregtech.common.blocks.BlockCasings4;
+
+/** Exercises the production processing logic and native GT helpers without starting a world. */
+public final class KineticArrayContracts {
+
+    private static Item input;
+    private static Item product;
+    private static GTRecipe recipe;
+    private static int checks;
+
+    private KineticArrayContracts() {}
+
+    public static void main(String[] args) throws Exception {
+        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
+        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
+        enter.setAccessible(true);
+        if (!(Boolean) enter.invoke(null, KineticArrayContracts.class.getName(), args)) return;
+        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
+        setup.setAccessible(true);
+        setup.invoke(null);
+        // Constructors register all casing items; only their native metadata-to-texture methods are needed here.
+        GregTechAPI.sBlockCasings1 = allocate(BlockCasings1.class);
+        GregTechAPI.sBlockCasings2 = allocate(BlockCasings2.class);
+        GregTechAPI.sBlockCasings4 = allocate(BlockCasings4.class);
+        GTModHandler.sSuperHeatedSteamFluidIDs.add(FluidRegistry.getFluid("ic2superheatedsteam").getID());
+        Method item = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
+        item.setAccessible(true);
+        input = (Item) item.invoke(null, "gtsr_kinetic_contract:input");
+        product = (Item) item.invoke(null, "gtsr_kinetic_contract:product");
+        recipe = GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(input, 1))
+            .itemOutputs(new ItemStack(product, 1))
+            .duration(120)
+            .eut(24)
+            .addTo(RecipeMaps.maceratorRecipes)
+            .iterator()
+            .next();
+        oldBudgetBaseline();
+        materialBudgets();
+        admissionLimits();
+        materialSyncAndLegacyNbt();
+        System.out.println("PASS kinetic array: " + checks + " checks; GT=.277; game_started=false");
+    }
+
+    private static void oldBudgetBaseline() throws Exception {
+        ItemStack stock = new ItemStack(input, 4);
+        OverclockCalculator calculator = OverclockCalculator.ofNoOverclock(recipe).setEUtDiscount(.6);
+        ParallelHelper old = new ParallelHelper().setRecipe(recipe)
+            .setMachine(new Machine(1), false, false)
+            .setItemInputs(stock)
+            .setAvailableEUt(32)
+            .setMaxParallel(8)
+            .setEUtModifier(1)
+            .setConsumption(true)
+            .setOutputCalculation(true)
+            .setCalculator(calculator)
+            .build();
+        check(old.getResult().wasSuccessful() && old.getCurrentParallel() == 1, "old native budget admits one");
+        check(stock.stackSize == 3 && old.getItemOutputs()[0].stackSize == 1, "old native input/output one");
+    }
+
+    private static void materialBudgets() throws Exception {
+        int[] parallels = { 2, 3, 4 }, ticks = { 60, 48, 40 }, steam = { 116, 58, 29 };
+        for (int tier = 1; tier <= 3; tier++) {
+            Machine machine = new Machine(tier);
+            ItemStack stock = new ItemStack(input, 8);
+            ProcessingLogic logic = machine.logic(stock);
+            check(logic.process().wasSuccessful(), "material " + tier + " starts");
+            check(logic.getCurrentParallels() == parallels[tier - 1], "material native parallel " + tier);
+            check(stock.stackSize == 8 - parallels[tier - 1], "material native actual consumption " + tier);
+            check(logic.getOutputItems()[0].stackSize == parallels[tier - 1], "material native actual output " + tier);
+            check(logic.getCalculatedEut() == 29, "native discounted EU ceil applies to total " + tier);
+            check(logic.getDuration() == ticks[tier - 1], "no overclock; native material speed " + tier);
+            check(machine.steamCostForEUt(logic.getCalculatedEut()) == steam[tier - 1], "steam uses actual EU " + tier);
+            check(machine.steam.getFluid().amount == 10000, "preview neither consumes nor duplicates steam " + tier);
+        }
+        // A generous single supply must admit the physical cap independently of the discount.
+        Machine largeSupply = new Machine(1);
+        largeSupply.power = 128;
+        largeSupply.maxParallel = 4;
+        ItemStack four = new ItemStack(input, 4);
+        ProcessingLogic logic = largeSupply.logic(four);
+        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 4, "ample single supply admits four");
+        check(four.stackSize == 0 && logic.getOutputItems()[0].stackSize == 4, "four actual inputs and outputs");
+        check(logic.getCalculatedEut() == 58, "four native discounted recipes cost 58 EU/t");
+    }
+
+    private static void admissionLimits() throws Exception {
+        Machine panel = new Machine(1);
+        panel.setAlwaysMaxParallel(false);
+        panel.setPowerPanelMaxParallel(1);
+        ItemStack stock = new ItemStack(input, 4);
+        ProcessingLogic logic = panel.logic(stock);
+        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "native panel cap one");
+        check(stock.stackSize == 3 && logic.getOutputItems()[0].stackSize == 1, "panel actual input/output one");
+
+        Machine single = new Machine(1);
+        logic = single.logic(new ItemStack(input, 1));
+        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "single input is limiting");
+
+        Machine limitedOutput = new Machine(1);
+        limitedOutput.output.mInventory[0] = new ItemStack(product, 63);
+        stock = new ItemStack(input, 4);
+        logic = limitedOutput.logic(stock);
+        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "native output protection cap one");
+        check(stock.stackSize == 3 && logic.getOutputItems()[0].stackSize == 1, "output cap consumes one");
+        check(limitedOutput.output.mInventory[0].stackSize == 63, "preview leaves output inventory untouched");
+
+        Machine noSteam = new Machine(1);
+        noSteam.steam.amount(115);
+        stock = new ItemStack(input, 4);
+        logic = noSteam.logic(stock);
+        CheckRecipeResult result = logic.process();
+        check(!result.wasSuccessful() && stock.stackSize == 4, "one litre short of discounted steam rejects before input");
+        check(noSteam.steam.getFluid().amount == 115, "failed preview preserves steam");
+
+        Machine fullCooling = new Machine(1);
+        Cooling cooling = new Cooling();
+        list(fullCooling, "mPressureCoolingHatches").add(cooling);
+        stock = new ItemStack(input, 4);
+        logic = fullCooling.logic(stock);
+        check(!logic.process().wasSuccessful() && stock.stackSize == 4, "full cooling rejects before input");
+        check(fullCooling.steam.getFluid().amount == 10000, "full cooling preserves steam");
+    }
+
+    private static void materialSyncAndLegacyNbt() throws Exception {
+        Method texture = MTEKineticProcessingArray.class.getDeclaredMethod("getCasingTextureIndex");
+        texture.setAccessible(true);
+        int[] expected = { 16, 50, 48 };
+        for (int tier = 1; tier <= 3; tier++) {
+            Machine server = new Machine(tier);
+            server.mCasingTier = 12;
+            set(server, "mTextureMaterialTier", tier);
+            byte data = server.getUpdateData();
+            check((data & 0x80) == 0, "material update stays inside GT seven bits " + tier);
+            Machine client = new Machine(1);
+            client.onValueUpdate(data);
+            check(client.mMaterialTier == tier, "native packet material roundtrip " + tier);
+            check(((Integer) get(client, "mSyncedCasingTier")) == 12, "packet preserves voltage " + tier);
+            check(((Integer) texture.invoke(client)) == expected[tier - 1], "native casing texture metadata " + tier);
+
+            NBTTagCompound legacy = new NBTTagCompound();
+            legacy.setInteger("mMaterialTier", tier);
+            legacy.setInteger("mCasingTier", 1);
+            Machine restored = new Machine(1);
+            restored.loadNBTData(legacy);
+            check(restored.mMaterialTier == tier && restored.mPipeTier == tier && restored.mGearTier == tier,
+                "legacy NBT restores shared material " + tier);
+            check(((Integer) texture.invoke(restored)) == 16, "unvalidated reload uses steel fallback " + tier);
+        }
+        Machine empty = new Machine(1);
+        empty.loadNBTData(new NBTTagCompound());
+        check(empty.mMaterialTier == -1 && ((Integer) texture.invoke(empty)) == 16, "old missing material uses steel");
+    }
+
+    private static <T> T allocate(Class<T> type) throws Exception {
+        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+        Field field = unsafe.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        return type.cast(unsafe.getMethod("allocateInstance", Class.class).invoke(field.get(null), type));
+    }
+
+    private static Object get(Object owner, String name) throws Exception {
+        Field field = MTEKineticProcessingArray.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(owner);
+    }
+
+    private static void set(Object owner, String name, Object value) throws Exception {
+        Field field = MTEKineticProcessingArray.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(owner, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> list(Object owner, String name) throws Exception {
+        return (List<Object>) get(owner, name);
+    }
+
+    private static void check(boolean condition, String label) {
+        if (!condition) throw new AssertionError(label);
+        checks++;
+    }
+
+    private static final class Machine extends MTEKineticProcessingArray {
+
+        private long power = 32;
+        private final Steam steam = new Steam();
+        private final MTEHatchOutputBus output = new MTEHatchOutputBus("kinetic_output", 0, 1, new String[0], null);
+
+        private Machine(int tier) throws Exception {
+            super("kinetic_contract");
+            BaseMetaTileEntity tile = new BaseMetaTileEntity();
+            Field facing = BaseMetaTileEntity.class.getDeclaredField("mFacing");
+            facing.setAccessible(true);
+            facing.set(tile, ForgeDirection.NORTH);
+            setBaseMetaTileEntity(tile);
+            setMaterialTier(tier);
+            fixAllIssues();
+            mCasingTier = mGlassTier = mMachineTier = 1;
+            maxParallel = 8;
+            set(this, "internalMachineStack", new ItemStack(input, 1));
+            list(this, "mPressureSteamInputs").add(steam);
+        }
+
+        private ProcessingLogic logic(ItemStack stock) {
+            ProcessingLogic logic = createProcessingLogic();
+            setProcessingLogicPower(logic);
+            return logic.setRecipeMap(RecipeMaps.maceratorRecipes)
+                .setMachine(this)
+                .setVoidProtection(true, true)
+                .setInputItems(stock);
+        }
+
+        @Override
+        public long getMaxInputPower() {
+            return power;
+        }
+
+        @Override
+        public List<IOutputBus> getOutputBusses() {
+            return Collections.<IOutputBus>singletonList(output);
+        }
+
+        @Override
+        public boolean canDumpItemToME(List<gregtech.api.util.GTUtility.ItemId> outputs) {
+            return false;
+        }
+    }
+
+    private static final class Steam extends MTEHatchPressureSteamInput {
+
+        private Steam() {
+            super("kinetic_steam", 1, new String[0], null);
+            amount(10000);
+        }
+
+        private void amount(int amount) {
+            mFluid = FluidRegistry.getFluidStack("ic2superheatedsteam", amount);
+        }
+    }
+
+    private static final class Cooling extends MTEPressureSteamCoolingHatch {
+
+        private Cooling() {
+            super("kinetic_cooling", 8, new String[0], (ITexture[][][]) null);
+            mFluid = FluidRegistry.getFluidStack("steam", getCapacity());
+        }
+
+        @Override
+        public boolean isValid() {
+            return true;
+        }
+    }
+}

@@ -38,6 +38,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.apache.commons.lang3.tuple.Pair;
+
 import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
@@ -120,6 +122,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private static final int DEPTH_OFF_SET = 4;
     private static final long BOOST_DURATION_TICKS = 1200L * 20L;
     private static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
+    private static final List<Pair<Block, Integer>> SHELL_CHOICES = RebuiltMachineMaterials.shellChoices();
     private static IStructureDefinition<MTEKineticProcessingArray> STRUCTURE_DEFINITION;
 
     private int mCasingAmount = 0;
@@ -128,6 +131,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public int mPipeTier = -1;
     public int mGearTier = -1;
     private int mSyncedCasingTier = -1;
+    // Render only a material accepted by the latest structure check (or received from the server).
+    private int mTextureMaterialTier = -1;
 
     private ItemStack internalMachineStack = null;
     private RecipeMap<?> recipeMap = null;
@@ -300,7 +305,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                         "material",
                         ofBlocksTiered(
                             RebuiltMachineMaterials::shellTier,
-                            RebuiltMachineMaterials.shellChoices(),
+                            SHELL_CHOICES,
                             -1,
                             (t, tier) -> t.setMaterialTier(tier),
                             t -> t.mMaterialTier))));
@@ -314,7 +319,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                         "material",
                         ofBlocksTiered(
                             RebuiltMachineMaterials::shellTier,
-                            RebuiltMachineMaterials.shellChoices(),
+                            SHELL_CHOICES,
                             -1,
                             (t, tier) -> t.setMaterialTier(tier),
                             t -> t.mMaterialTier)))
@@ -474,6 +479,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         mPipeTier = -1;
         mGearTier = -1;
         mSyncedCasingTier = -1;
+        mTextureMaterialTier = -1;
         mGlassTier = -1;
         mPressureSteamInputs.clear();
         mPressureCoolingHatches.clear();
@@ -504,6 +510,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             return;
         }
 
+        mTextureMaterialTier = mMaterialTier;
         updateAllHatchTextures();
     }
 
@@ -774,6 +781,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isServerSide()) {
             updateBoostDisplay();
+            if (mMaxProgresstime <= 0) mParallelCount = 0;
         }
         machineVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
     }
@@ -819,6 +827,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     @Nonnull
     @Override
     public CheckRecipeResult checkProcessing() {
+        mParallelCount = 0;
         checkInternalMachine();
         if (internalMachineStack == null) {
             updateBoostDisplay();
@@ -831,8 +840,6 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         double rate = getSteamConsumptionRate();
         mSteamRate = rate;
         mSteamPerAmp = (long) (rate * effectiveV);
-        mParallelCount = maxParallel;
-
         CheckRecipeResult result = super.checkProcessing();
 
         if (result.wasSuccessful()) {
@@ -910,7 +917,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
                 return super.createParallelHelper(recipe).setAvailableEUt(getMaxInputPower());
             }
-        }.setMaxParallelSupplier(this::getTrueParallel);
+        }.setMaxParallelSupplier(this::getTrueParallel)
+            .setEuModifierSupplier(this::getEUtDiscount);
     }
 
     @Override
@@ -1067,6 +1075,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         super.loadNBTData(aNBT);
         mCasingTier = aNBT.getInteger("mCasingTier");
         setMaterialTier(aNBT.hasKey("mMaterialTier") ? aNBT.getInteger("mMaterialTier") : -1);
+        mTextureMaterialTier = -1;
         mSyncedCasingTier = aNBT.getInteger("mSyncedCasingTier");
         mMachineTier = aNBT.getInteger("mMachineTier");
         boostModeUntil = aNBT.getLong("boostModeUntil");
@@ -1111,7 +1120,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
         // Crafting Input Bus/Buffer/Proxy (ME) 等 DualInputHatch 仓室：GT5U 父类 addInputBusToMachineList
         // 在结构检测时将它们重定向到 mDualInputHatches（supportsCraftingMEBuffer 默认 true），纹理被设为
-        // 与其它真实仓口共用固定钢机身纹理；内部等级块不改变仓口外观。
+        // 与其它真实仓口共用本次成型材料的机身纹理；内部电压柜不改变仓口外观。
         // 注意：IDualInputHatch 是接口（extends IMetaTileEntity），不满足 GTUtility.validMTEList 的
         // <E extends MetaTileEntity> 泛型约束，故用普通遍历 + null 检查；接口已声明 updateTexture(int)。
         for (IDualInputHatch dualHatch : mDualInputHatches) {
@@ -1165,6 +1174,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private int getCasingTextureIndex() {
+        if (mTextureMaterialTier >= 1 && mTextureMaterialTier <= 3) {
+            var casing = SHELL_CHOICES.get(mTextureMaterialTier - 1);
+            return GTUtility.getCasingTextureIndex(casing.getLeft(), casing.getRight());
+        }
         return SOLID_STEEL_CASING_INDEX;
     }
 
@@ -1202,12 +1215,20 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     @Override
     public void onValueUpdate(byte aValue) {
-        mSyncedCasingTier = aValue;
+        int voltageTier = aValue & 0x0F;
+        mSyncedCasingTier = voltageTier >= 1 && voltageTier <= 12 ? voltageTier : -1;
+        mCasingTier = mSyncedCasingTier;
+        int materialTier = (aValue >>> 4) & 0x03;
+        mTextureMaterialTier = materialTier >= 1 ? materialTier : -1;
+        setMaterialTier(mTextureMaterialTier);
     }
 
     @Override
     public byte getUpdateData() {
-        return (byte) mCasingTier;
+        int voltageTier = mCasingTier >= 1 && mCasingTier <= 12 ? mCasingTier : 0;
+        int materialTier = mTextureMaterialTier >= 1 && mTextureMaterialTier <= 3 ? mTextureMaterialTier : 0;
+        // GT reserves the top bit; the voltage cabinet and shell material use six of the seven available bits.
+        return (byte) (voltageTier | materialTier << 4);
     }
 
     @Override

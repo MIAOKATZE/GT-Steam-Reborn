@@ -73,6 +73,7 @@ final class TestLabMachineTask implements TestLabTask {
     private TestLabHeavySteamTurbineProbe heavyTurbineProbe;
     private boolean verifyTurbineReload;
     private TestLabTurbineReload turbineReload;
+    private TestLabKineticArrayProbe kineticArrayProbe;
 
     TestLabMachineTask(MetaTileEntityID id, int variant) {
         this(id, id, variant);
@@ -339,10 +340,17 @@ final class TestLabMachineTask implements TestLabTask {
             }
             inputItemCount = countInputItems();
             startedProcessing = elapsedTicks;
+            if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY)
+                kineticArrayProbe = new TestLabKineticArrayProbe(
+                    (com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray) multi,
+                    controller,
+                    ports,
+                    recipe);
             controller.enableWorking();
             phase = 2;
             return null;
         }
+        if (kineticArrayProbe != null) return kineticArrayProbe.tick(elapsedTicks);
         if (elapsedTicks - startedProcessing < 5) return null;
         if (verifyTurbineReload) {
             if (turbineReload == null) turbineReload = new TestLabTurbineReload(controller, ports);
@@ -677,6 +685,7 @@ final class TestLabMachineTask implements TestLabTask {
                         throw new IllegalStateException("Recipe inputs exceed bus capacity");
                     ItemStack copy = input.copy();
                     copy.stackSize = Math.max(1, copy.stackSize);
+                    if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY) copy.stackSize *= 4;
                     inventory.setInventorySlotContents(slot++, copy);
                 }
             }
