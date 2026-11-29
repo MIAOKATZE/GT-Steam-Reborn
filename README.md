@@ -8,13 +8,13 @@
   <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
-  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0" src="https://img.shields.io/badge/GTNH-2.9.0-orange.svg"></a>
+  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.2" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.2-orange.svg"></a>
   <img alt="GTSR latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Steam-Reborn?label=GTSR&amp;color=green">
 </p>
 
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
-| GTNH | 2.9.0 |
+| GTNH | 2.9.0–2.9.2 |
 | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | [见对应版本的 Release / See the corresponding release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases) |
 
 从源码构建时，使用依赖声明指定版本的 Core dev 包；该坐标未发布时，用 `-PmiaokatzeCoreRepository=<本地依赖目录>` 指向含该 dev 包与 POM 的 Maven 布局目录。
@@ -51,19 +51,21 @@ In the inventory, hover a supported controller and press the configured key (**V
 
 | GTNH         | GTSR 版本范围 / Version range | 下载 / Download |
 | ------------ | -------------- | :--------------: |
-| 2.9.0 正式版 / final | 2.1.0 ~ + | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
+| 2.9.0–2.9.2 正式版 / final | 以对应发行说明为准 / See release notes | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.46 | [v2.0.46](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.0.46) |
 
 客户端和服务端均安装运行 JAR 与相应前置，替换旧包。 / Install the runtime JAR and required dependencies on both client and server.
 
 ## GTNL / SNL 可选兼容 / Optional compatibility
 
-面向 GTNL `0.2.7-rc2.1`，两个选项均默认关闭，修改后需要重启游戏或服务器。在 `config/gtsr/gtsr.cfg` 的 `general` 类别中按需启用：
+两项兼容默认关闭，修改后需重启游戏或服务器。在 `config/gtsr/gtsr.cfg` 的 `general` 类别中按需启用。
 
 | 配置 / Configuration | 作用 / Effect |
 | --- | --- |
 | `B:gtnlEnhancement=false` | 为 GTNL 蒸汽机启用 GTSR 过热加速与冷却仓；在 GTNL 原有处理倍率上再叠加 4 倍速度、4 倍每 tick 耗汽。 |
-| `B:gtnlPipelessSteam=false` | 允许 GTSR 耗汽机器接入 GTNL 无管蒸汽仓（tier 0），保留各机原有汽种、原料、耗汽和发电规则。 |
+| `B:gtnlPipelessSteam=false` | 允许支持的 GTSR 机器选装无管蒸汽仓和无管喷流仓，保留各机的汽种与耗汽规则。 |
+
+新增支持 GTNL 无管喷流仓与无管喷流排气口。矿处中心可选两档供汽仓，旧机的喷流排气口使用原有 GT 流体输出位。
 
 增强只由真实、足额的过热汽支付触发；普通汽和残留过热汽混供不会凭样本获得加速。冷却按实扣体积结算：过热汽 1 L 回收普通汽 1 L，普通汽每 160 L 回收蒸馏水 1 L；未输出余量保留。无管仓沿用自身网络补汽机制，机器只从其本地罐扣汽。
 
@@ -100,6 +102,14 @@ Both options are disabled by default and require a restart. The enhancement pres
 v2.1.18 的动力加工阵列与巨型蒸汽轮机机组采用新结构，旧布局不能直接成型，请按当前结构投影改建；重型蒸汽轮机为独立、不可叠加的新机组。
 
 The v2.1.18 Kinetic Processing Array and Mega Steam Turbine Array require rebuilding to the current structure projection. The Heavy Steam Turbine is a separate, non-stacking generator.
+
+### 矿物加工集成中心 / Mineral Processing Integration Center
+
+<p align="center"><img width="760" src="README/renders/mineral-integration-center.png" alt="矿物加工集成中心六扇区结构 / Six-sector Mineral Processing Integration Center"></p>
+
+用可配置的图谱串联加工模块，按批处理混合矿石。成型后可接 GT 原生 ME 仓室，模块包的建筑外观随安装显示。上图为钨钢级六扇区的离线结构渲染。
+
+Configure processing routes for mixed ores, then run them in batches. The center supports native GT ME hatches and displays the installed module buildings. The render shows the six-sector tungstensteel layout.
 
 ### Storage Hub Machines / 存储枢纽机器
 
