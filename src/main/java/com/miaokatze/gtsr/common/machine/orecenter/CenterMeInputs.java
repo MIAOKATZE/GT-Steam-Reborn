@@ -11,17 +11,22 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
+import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.me.GridAccessException;
+import appeng.me.helpers.AENetworkProxy;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -61,9 +66,13 @@ final class CenterMeInputs {
                     .isActive())
                 continue;
             try {
-                IMEMonitor<IAEItemStack> network = bus.getProxy()
+                var proxy = bus.getProxy();
+                IMEMonitor<IAEItemStack> network = proxy
                     .getStorage()
                     .getItemInventory();
+                IGregTechTileEntity owner = bus.getBaseMetaTileEntity();
+                if (!(owner instanceof IActionHost host)) continue;
+                MachineSource actionSource = new MachineSource(host);
                 Map<ItemId, ItemSource> types = networks.get(network);
                 if (types == null) {
                     types = new LinkedHashMap<>();
@@ -72,9 +81,11 @@ final class CenterMeInputs {
                 for (int index = 0; index < MTEHatchInputBusME.SLOT_COUNT; index++) {
                     ItemStack config = bus.getSlotConfig(index);
                     if (config == null) continue;
-                    ItemSource source = new ItemSource(bus, index, network, config);
-                    ItemId identity = ItemId.createNoCopy(source.identity);
+                    // GT returns a private copy. Keep it for identity checks and create a template only for accepted slots.
+                    config.stackSize = 1;
+                    ItemId identity = ItemId.createNoCopy(config);
                     if (!types.containsKey(identity)) {
+                        ItemSource source = new ItemSource(bus, index, network, config, owner, actionSource);
                         types.put(identity, source);
                         result.add(source);
                     }
@@ -127,63 +138,70 @@ final class CenterMeInputs {
         final MTEHatchInputBusME bus;
         final int index;
         final IMEMonitor<IAEItemStack> network;
-        final ItemStack prototype;
         private final ItemStack identity;
         private final IGregTechTileEntity owner;
         private final MachineSource actionSource;
         private final IAEItemStack requestTemplate;
 
-        private ItemSource(MTEHatchInputBusME bus, int index, IMEMonitor<IAEItemStack> network, ItemStack config) {
+        private ItemSource(MTEHatchInputBusME bus, int index, IMEMonitor<IAEItemStack> network, ItemStack identity,
+            IGregTechTileEntity owner, MachineSource actionSource) {
             this.bus = bus;
             this.index = index;
             this.network = network;
-            prototype = config.copy();
-            prototype.stackSize = 1;
-            identity = prototype.copy();
+            this.identity = identity;
             // Same immutable-definition sharing as native MTEHatchInputBusME.Slot.createAEStack.
             requestTemplate = AEItemStack.create(identity);
-            owner = bus.getBaseMetaTileEntity();
-            actionSource = new MachineSource((IActionHost) owner);
+            this.owner = owner;
+            this.actionSource = actionSource;
         }
 
-        boolean valid() {
+        private IGrid liveGrid() throws GridAccessException {
             if (bus.getBaseMetaTileEntity() != owner || owner.getMetaTileEntity() != bus
                 || !bus.isValid()
                 || !owner.isAllowedToWork()
-                || !bus.isAllowedToWork()
-                || !bus.getProxy()
-                    .isActive())
-                return false;
+                || !bus.isAllowedToWork()) return null;
+            // GT can return cached activity inside a native recipe window. Keep the explicit live check.
+            AENetworkProxy proxy = bus.getProxy();
+            if (!proxy.isActive()) return null;
             ItemStack current = bus.getSlotConfig(index);
             if (current == null || !identity.isItemEqual(current)
-                || !ItemStack.areItemStackTagsEqual(identity, current)) return false;
-            try {
-                return bus.getProxy()
-                    .getStorage()
-                    .getItemInventory() == network;
-            } catch (GridAccessException unavailable) {
-                return false;
-            }
+                || !ItemStack.areItemStackTagsEqual(identity, current)) return null;
+            IGrid grid = proxy.getGrid();
+            IStorageGrid storage = grid.getCache(IStorageGrid.class);
+            return storage != null && storage.getItemInventory() == network ? grid : null;
         }
 
         ItemStack get() {
-            if (!valid()) return null;
-            IAEItemStack request = requestTemplate.copy()
-                .setStackSize(Integer.MAX_VALUE);
-            IAEItemStack available = network.extractItems(request, Actionable.SIMULATE, actionSource);
+            IAEItemStack available = simulate(Integer.MAX_VALUE);
             return available == null || available.getStackSize() <= 0 ? null : available.getItemStack();
         }
 
-        int take(int amount) {
-            if (amount <= 0 || !valid()) return 0;
-            IAEItemStack request = requestTemplate.copy()
-                .setStackSize(amount);
+        boolean has(ItemStack expected, int amount) {
+            if (expected == null || amount <= 0) return false;
+            IAEItemStack available = simulate(amount);
+            return available != null && available.getStackSize() >= amount && available.isSameType(expected);
+        }
+
+        private IAEItemStack simulate(int amount) {
             try {
+                if (liveGrid() == null) return null;
+                return network.extractItems(requestTemplate.copy().setStackSize(amount), Actionable.SIMULATE, actionSource);
+            } catch (GridAccessException unavailable) {
+                return null;
+            }
+        }
+
+        int take(int amount) {
+            if (amount <= 0) return 0;
+            try {
+                IGrid grid = liveGrid();
+                if (grid == null) return 0;
+                IEnergyGrid energy = grid.getCache(IEnergyGrid.class);
+                if (energy == null) return 0;
                 IAEItemStack taken = Platform.poweredExtraction(
-                    bus.getProxy()
-                        .getEnergy(),
+                    energy,
                     network,
-                    request,
+                    requestTemplate.copy().setStackSize(amount),
                     actionSource);
                 return taken == null ? 0 : (int) Math.min(Integer.MAX_VALUE, Math.max(0, taken.getStackSize()));
             } catch (GridAccessException unavailable) {
@@ -234,6 +252,11 @@ final class CenterMeInputs {
 
         long amount(long cap) {
             return cap <= 0 || !valid() ? 0 : GTSRHatchFluidAccess.probeFluidAmountAcross(source, identity, cap);
+        }
+
+        long amount(Fluid fluid, FluidStack exact, long cap) {
+            if (identity.getFluid() != fluid || exact != null && !identity.isFluidEqual(exact)) return 0;
+            return amount(cap);
         }
 
         long take(long amount) {

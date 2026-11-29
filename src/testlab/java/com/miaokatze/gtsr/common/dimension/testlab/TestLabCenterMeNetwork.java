@@ -11,6 +11,7 @@ import java.util.Map;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.Fluid;
@@ -21,6 +22,7 @@ import appeng.api.config.Actionable;
 import appeng.api.definitions.ITileDefinition;
 import appeng.api.exceptions.ExistingConnectionException;
 import appeng.api.networking.IGridConnection;
+import appeng.api.networking.energy.IAEPowerStorage;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.storage.IMEInventoryHandler;
@@ -39,10 +41,36 @@ final class TestLabCenterMeNetwork {
 
     private final Grid input, output;
     private final List<IGridConnection> connections = new ArrayList<>();
+    private final boolean finiteInputPower;
     private boolean connected;
+    private long connectedAt;
 
     TestLabCenterMeNetwork(WorldServer world, int x, int y, int z, int outputItems, int outputFluids) {
-        input = new Grid(world, x, y, z, 5, 3, false);
+        this(world, x, y, z, outputItems, outputFluids, false);
+    }
+
+    TestLabCenterMeNetwork(WorldServer world, int x, int y, int z, int outputItems, int outputFluids,
+        boolean finiteInputPower) {
+        this(world, x, y, z, outputItems, outputFluids, finiteInputPower, finiteInputPower);
+    }
+
+    static TestLabCenterMeNetwork restartInput(WorldServer world, int x, int y, int z) {
+        return new TestLabCenterMeNetwork(world, x, y, z, 0, 0, false, true);
+    }
+
+    private TestLabCenterMeNetwork(WorldServer world, int x, int y, int z, int outputItems, int outputFluids,
+        boolean finiteInputPower, boolean oneKilobyteInput) {
+        this.finiteInputPower = finiteInputPower;
+        input = new Grid(
+            world,
+            x,
+            y,
+            z,
+            oneKilobyteInput ? 1 : 5,
+            oneKilobyteInput ? 0 : 3,
+            false,
+            finiteInputPower,
+            oneKilobyteInput);
         output = new Grid(
             world,
             x + 16,
@@ -50,7 +78,9 @@ final class TestLabCenterMeNetwork {
             z,
             Math.max(1, (outputItems + 64 + 62) / 63),
             Math.max(1, (outputFluids + 62) / 63),
-            true);
+            true,
+            false,
+            false);
     }
 
     void input(IGridProxyable host) {
@@ -65,7 +95,19 @@ final class TestLabCenterMeNetwork {
         if (!connected) {
             connect(input);
             connect(output);
+            connectedAt = input.controller.getWorldObj().getTotalWorldTime();
             connected = true;
+        }
+        if (finiteInputPower) {
+            long age = input.controller.getWorldObj().getTotalWorldTime() - connectedAt;
+            if (age <= 1) return false;
+            IAEPowerStorage buffer = (IAEPowerStorage) input.controller;
+            if (age == 2) buffer.injectAEPower(6000, Actionable.MODULATE);
+            if (age > 120 && (!input.ready() || !output.ready())) {
+                throw new IllegalStateException("Finite ME fixture unavailable: buffer=" + buffer.getAECurrentPower()
+                    + ", networkPowered=" + input.proxy.isPowered() + ", input=" + input.ready()
+                    + ", output=" + output.ready());
+            }
         }
         if (!input.ready() || !output.ready()) return false;
         require(
@@ -131,6 +173,17 @@ final class TestLabCenterMeNetwork {
 
     Map<String, Long> inputItems() {
         return items(input.items());
+    }
+
+    NBTTagCompound inputCellWitness() {
+        TileEntity drive = input.drives.get(0);
+        ItemStack cell = ((IInventory) drive).getStackInSlot(0);
+        NBTTagCompound witness = new NBTTagCompound();
+        witness.setInteger("x", drive.xCoord);
+        witness.setInteger("y", drive.yCoord);
+        witness.setInteger("z", drive.zCoord);
+        witness.setTag("cell", cell.writeToNBT(new NBTTagCompound()));
+        return witness;
     }
 
     Map<String, Long> outputItems() {
@@ -254,25 +307,21 @@ final class TestLabCenterMeNetwork {
         final List<TileEntity> drives = new ArrayList<>();
         final List<AENetworkProxy> proxies = new ArrayList<>();
 
-        Grid(WorldServer world, int x, int y, int z, int itemCells, int fluidCells, boolean multiFluid) {
+        Grid(WorldServer world, int x, int y, int z, int itemCells, int fluidCells, boolean multiFluid,
+            boolean finitePower, boolean oneKilobyte) {
+            var blocks = AEApi.instance().definitions().blocks();
             controller = place(
                 world,
                 x,
                 y,
                 z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .creativeEnergyController());
+                finitePower ? blocks.controller() : blocks.creativeEnergyController());
             proxy = ((IGridProxyable) controller).getProxy();
             List<ItemStack> cells = new ArrayList<>();
-            for (int i = 0; i < itemCells; i++) cells.add(
-                AEApi.instance()
-                    .definitions()
-                    .items()
-                    .cellUniverse()
-                    .maybeStack(1)
-                    .get());
+            var items = AEApi.instance().definitions().items();
+            // The Universe disk draws more idle power than a standard controller can store.
+            var itemCell = oneKilobyte ? items.cell1k() : items.cellUniverse();
+            for (int i = 0; i < itemCells; i++) cells.add(itemCell.maybeStack(1).get());
             for (int i = 0; i < fluidCells; i++) cells.add(fluidCell(multiFluid));
             for (int i = 0; i < cells.size(); i++) {
                 if (i % 10 == 0) {

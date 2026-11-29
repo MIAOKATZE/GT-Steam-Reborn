@@ -1386,12 +1386,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (fluid == null || !grade.isAcceptedBy(ClusterTier.get(tier))) continue;
             long needed = tickCeiling(batch.steam, batch.ticks * (long) grade.getDivisor());
             if (needed > Integer.MAX_VALUE) continue;
-            int first = (int) needed;
-            int remaining = first;
+            int remaining = (int) needed;
             for (FluidSlot slot : sources) {
-                FluidStack available = slot.get();
-                if (available != null && available.getFluid() == fluid)
-                    remaining -= (int) Math.min(remaining, Math.max(0, slot.amount() - reserved(ingredients, slot)));
+                long alreadyReserved = reserved(ingredients, slot);
+                long available = slot.available(fluid, null, alreadyReserved + remaining);
+                remaining -= (int) Math.max(0, available - alreadyReserved);
                 if (remaining <= 0) return i;
             }
         }
@@ -1605,19 +1604,18 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 } else if (phase == 1) {
                     if (cursor < tanks.size()) {
                         FluidSlot slot = tanks.get(cursor++);
-                        FluidStack fluid = slot.get();
-                        if (fluid != null && fluid.amount > 0) {
-                            FluidStack snapshot = fluid.copy();
-                            long amount = slot.amount();
+                        FluidStock reading = slot.snapshot();
+                        if (reading != null) {
+                            FluidStack snapshot = reading.identity;
                             fluidSnapshots.add(snapshot);
-                            fluidAmounts.add(amount);
+                            fluidAmounts.add(reading.amount);
                             FluidId key = FluidId.create(snapshot);
                             List<FluidStock> group = fluids.get(key);
                             if (group == null) {
                                 group = new ArrayList<>();
                                 fluids.put(key, group);
                             }
-                            group.add(new FluidStock(slot, amount));
+                            group.add(reading);
                             fluidIdentity.put(slot, snapshot);
                         }
                     } else phase++;
@@ -1674,19 +1672,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean validate() {
             for (var debit : debits.entrySet()) {
                 Slot slot = debit.getKey();
-                ItemStack live = slot.get(), expected = itemIdentity.get(slot);
-                if (slot.te.getMetaTileEntity() != slot.owner || !(slot.owner instanceof MTEHatch hatch)
-                    || !hatch.isValid()
-                    || live == null
-                    || live.stackSize < debit.getValue()
-                    || !live.isItemEqual(expected)
-                    || !ItemStack.areItemStackTagsEqual(live, expected)) return false;
+                if (!slot.has(itemIdentity.get(slot), debit.getValue())) return false;
             }
             for (var debit : ingredients.entrySet()) {
-                FluidStack live = debit.getKey()
-                    .get();
-                if (live == null || debit.getKey()
-                    .amount() < debit.getValue() || !live.isFluidEqual(fluidIdentity.get(debit.getKey()))) return false;
+                FluidStack expected = fluidIdentity.get(debit.getKey());
+                long amount = debit.getValue();
+                if (debit.getKey().available(expected.getFluid(), expected, amount) < amount) return false;
             }
             return true;
         }
@@ -1695,10 +1686,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private static final class FluidStock {
 
         final FluidSlot slot;
+        final FluidStack identity;
         final long amount;
 
-        FluidStock(FluidSlot slot, long amount) {
+        FluidStock(FluidSlot slot, FluidStack identity, long amount) {
             this.slot = slot;
+            this.identity = identity;
             this.amount = amount;
         }
     }
@@ -1766,6 +1759,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
         ItemStack get() {
             return te.getStackInSlot(index);
+        }
+
+        boolean has(ItemStack expected, int quantity) {
+            if (te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid()) return false;
+            ItemStack live = get();
+            return live != null && live.stackSize >= quantity && live.isItemEqual(expected)
+                && ItemStack.areItemStackTagsEqual(live, expected);
         }
 
         boolean takePackage(ItemStack expected) {
@@ -1843,6 +1843,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
 
         @Override
+        boolean has(ItemStack expected, int quantity) {
+            return source.has(expected, quantity);
+        }
+
+        @Override
         boolean takePackage(ItemStack expected) {
             ItemStack current = source.get();
             // ME filter indices overlap physical circuit/manual indices outside the native recipe window.
@@ -1871,9 +1876,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             return tank.isValid() ? tank.getFluid() : null;
         }
 
-        long amount() {
+        FluidStock snapshot() {
             FluidStack live = get();
-            return live == null ? 0 : live.amount;
+            return live == null || live.amount <= 0 ? null : new FluidStock(this, live.copy(), live.amount);
+        }
+
+        long available(Fluid fluid, FluidStack exact, long cap) {
+            FluidStack live = get();
+            if (live == null || live.getFluid() != fluid || exact != null && !live.isFluidEqual(exact)) return 0;
+            return Math.min(cap, Math.max(0, live.amount));
         }
 
         long takeLong(long count) {
@@ -1892,6 +1903,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private static final class MeFluidSlot extends FluidSlot {
 
+        // Bound recipe views by the existing snapshot size, independently of the network's total stock.
+        private static final long SNAPSHOT_LIMIT = (long) Integer.MAX_VALUE * CenterPlanner.MAX_OUTPUTS;
         private final CenterMeInputs.FluidSource source;
 
         MeFluidSlot(CenterMeInputs.FluidSource source) {
@@ -1900,15 +1913,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
 
         @Override
-        long amount() {
-            // Bound copies by an existing batch limit, never by the entire storage network's long inventory.
-            return source.amount((long) Integer.MAX_VALUE * CenterPlanner.MAX_OUTPUTS);
+        FluidStock snapshot() {
+            long amount = source.amount(SNAPSHOT_LIMIT);
+            return amount <= 0 ? null : new FluidStock(this, stackView(amount), amount);
+        }
+
+        @Override
+        long available(Fluid fluid, FluidStack exact, long cap) {
+            return source.amount(fluid, exact, Math.min(cap, SNAPSHOT_LIMIT));
         }
 
         @Override
         FluidStack get() {
-            long available = amount();
-            if (available <= 0) return null;
+            long available = source.amount(SNAPSHOT_LIMIT);
+            return available <= 0 ? null : stackView(available);
+        }
+
+        private FluidStack stackView(long available) {
             FluidStack stack = source.prototype.copy();
             stack.amount = (int) Math.min(Integer.MAX_VALUE, available);
             return stack;

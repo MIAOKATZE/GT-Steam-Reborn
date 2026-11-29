@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -234,6 +236,12 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 selectedState(machine).equals(journal.getCompoundTag("state")),
                 "Actual new GT tile lost saved progress/heat/pending outputs");
             readSavedPorts(loadBoundaryOnly);
+            if (journal.hasKey("centerMeCell", 10)) {
+                NBTTagCompound drive = journal.getCompoundTag("centerMeCell");
+                retain(drive.getInteger("x") >> 4, drive.getInteger("z") >> 4);
+                verifyCenterMeCell(drive);
+                evidence.put("nativeMeCellReadFromWorld", true);
+            }
             if (!loadBoundaryOnly) requireDeferredUnloaded();
             evidence.put("differentJvm", true);
             evidence.put("newTileReadFromWorld", true);
@@ -353,8 +361,20 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             if ("center".equals(key)) {
                 IGregTechTileEntity output = tile(journal.getCompoundTag("output"));
                 for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
+                if (journal.hasKey("centerSteamSupply", 10)) {
+                    IGregTechTileEntity steamPort = tile(journal.getCompoundTag("centerSteamPort"));
+                    MTEHatchInput hatch = (MTEHatchInput) steamPort.getMetaTileEntity();
+                    FluidStack supply = FluidStack.loadFluidStackFromNBT(journal.getCompoundTag("centerSteamSupply"));
+                    require(
+                        hatch.getFluid() == null && supply != null
+                            && hatch.fill(ForgeDirection.UNKNOWN, supply, true) == supply.amount,
+                        "Could not return the test-owned future steam after recovery");
+                    evidence.put("withheldFutureSteamReturned", supply.amount);
+                }
                 // Only the real buses/tanks are replenished. Saved controller state is never loaded by this probe.
                 for (IGregTechTileEntity port : ports) if (port.getMetaTileEntity() instanceof MTEHatchInput) {
+                    if (journal.hasKey("centerSteamPort", 10)
+                        && position(port).equals(journal.getCompoundTag("centerSteamPort"))) continue;
                     FluidStack fluid = ((MTEHatchInput) port.getMetaTileEntity()).getFluid();
                     if (fluid != null) TestLabSupply.add(world, port, fluid);
                 }
@@ -408,6 +428,10 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 require(tick - since < 1800, "Saved paid batch/real dynamo did not resume");
                 return null;
             }
+            if (journal.hasKey("centerMeCell", 10)) {
+                verifyCenterMeCell(journal.getCompoundTag("centerMeCell"));
+                evidence.put("noRepeatNativeMeDebit", true);
+            }
             evidence.put("realOutputAfterRecovery", true);
             // Break an actual required world block only after the intact recovery has delivered.
             NBTTagCompound broken = machine instanceof MTECriticalMachine ? requiredLoomDamageBlock()
@@ -437,7 +461,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private TestLabReport.Result prepare(int tick) throws Exception {
         if (fixture == null) {
             fixture = switch (key) {
-                case "center" -> new TestLabIntegrationCenterMachine();
+                case "center" -> new TestLabIntegrationCenterMachine(true);
                 case "heavy" -> new TestLabMachineTask(MetaTileEntityID.HEAVY_STEAM_TURBINE, 3);
                 case "mega" -> new TestLabMachineTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 1);
                 case "critical_turbine" -> new TestLabCriticalTask("turbine");
@@ -488,6 +512,17 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             require(
                 ((IGregTechTileEntity) field(fixture, "input")).getStackInSlot(0) == null,
                 "Restart checkpoint was not paid through the actual input bus");
+            journal.setTag("centerMeCell", ((TestLabIntegrationCenterMachine) fixture).restartMeCellWitness());
+            evidence.put("centerPaidViaNativeMe", true);
+            // Pause the already paid batch through a real empty hatch until the host completes the world save.
+            MTEHatchInput steam = (MTEHatchInput) field(fixture, "steam");
+            FluidStack futureSteam = steam.getFillableStack();
+            require(futureSteam != null && futureSteam.amount > 0, "Missing test-owned future steam");
+            IGregTechTileEntity steamPort = steam.getBaseMetaTileEntity();
+            journal.setTag("centerSteamPort", position(steamPort));
+            journal.setTag("centerSteamSupply", futureSteam.writeToNBT(new NBTTagCompound()));
+            steam.setFillableStack(null);
+            steamPort.markDirty();
             for (String name : new String[] { "input", "output", "ordinaryInput", "steam", "cooling" }) {
                 Object entry = field(fixture, name);
                 ports.add(
@@ -610,6 +645,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     && savedState.getInteger("CenterElapsed") < savedState.getInteger("CenterDuration"),
                 "Center completed before the actual world-save checkpoint: "
                     + ((TestLabIntegrationCenterMachine) fixture).checkpointDebug());
+            if (journal.hasKey("centerMeCell", 10)) verifyCenterMeCell(journal.getCompoundTag("centerMeCell"));
             journal.setTag("state", savedState);
             journal.setBoolean("allowed", controller.isAllowedToWork());
             journal.setLong("preparedSinkFluid", preparedSinkFluid);
@@ -805,6 +841,15 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         }
     }
 
+    private void verifyCenterMeCell(NBTTagCompound drive) {
+        TileEntity entity = world.getTileEntity(drive.getInteger("x"), drive.getInteger("y"), drive.getInteger("z"));
+        require(entity instanceof IInventory, "Native ME drive was not loaded from its saved world chunk");
+        ItemStack cell = ((IInventory) entity).getStackInSlot(0);
+        require(
+            cell != null && cell.writeToNBT(new NBTTagCompound()).equals(drive.getCompoundTag("cell")),
+            "Native ME cell changed after the paid batch was saved");
+    }
+
     /** Choose an actual non-air cell from the fixture's live native structure geometry, never an invented block. */
     private NBTTagCompound selectDeferredBlock() throws Exception {
         // Prefer a body-only chunk, so unrelated hatch natural ticks cannot affect the delayed stock readback.
@@ -886,6 +931,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             "CenterDuration",
             "CenterSteam",
             "CenterCoolingSteam",
+            "CenterWorkingSteamCredit",
+            "CenterAdmissionFault",
             "CenterEnergy",
             "CenterBoostFluids",
             "CenterBatchModules",

@@ -211,7 +211,7 @@ public final class GTSRHatchFluidAccess {
     public static long probeFluidAmountAcross(List<? extends MTEHatch> hatches, FluidStack identity, long amount) {
         if (hatches == null || identity == null || amount <= 0) return 0;
         long remaining = amount;
-        for (MTEHatch hatch : distinctSources(hatches, identity, amount)) {
+        for (MTEHatch hatch : longRequestSources(hatches, identity, amount)) {
             remaining -= hatch instanceof MTEHatchInputME me ? probeMeFluidAmount(me, identity, remaining)
                 : probeOrdinaryFluidAmount(hatch, identity, remaining);
             if (remaining == 0) break;
@@ -223,7 +223,7 @@ public final class GTSRHatchFluidAccess {
     public static long depleteFluidAcross(List<? extends MTEHatch> hatches, FluidStack identity, long amount) {
         if (hatches == null || identity == null || amount <= 0) return 0;
         long remaining = amount;
-        for (MTEHatch hatch : distinctSources(hatches, identity, amount)) {
+        for (MTEHatch hatch : longRequestSources(hatches, identity, amount)) {
             if (hatch instanceof MTEHatchInputME me) {
                 if (me.getClass() == MTEHatchCriticalInputME.class) {
                     remaining -= accessCriticalFluid((MTEHatchCriticalInputME) me, identity, remaining, true);
@@ -258,6 +258,18 @@ public final class GTSRHatchFluidAccess {
             if (remaining == 0) break;
         }
         return amount - remaining;
+    }
+
+    private static List<? extends MTEHatch> longRequestSources(List<? extends MTEHatch> hatches, FluidStack identity,
+        long amount) {
+        if (hatches.size() == 1) {
+            MTEHatch hatch = hatches.get(0);
+            if (hatch != null && hatch.getClass() == MTEHatchInputME.class && hatch.isValid()) {
+                // The only source wins regardless of its simulated amount. The caller still checks native stock.
+                return Collections.singletonList(hatch);
+            }
+        }
+        return distinctSources(hatches, identity, amount);
     }
 
     private static MTEHatchCraftingInputME nativeOwner(IDualInputHatch dual) {

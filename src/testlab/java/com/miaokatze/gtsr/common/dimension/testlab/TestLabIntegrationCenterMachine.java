@@ -6,11 +6,13 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -46,6 +48,7 @@ import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
+import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 
 /** Natural world ticks with real tower/wings, virtual paid packages and ordinary GT hatches. */
 final class TestLabIntegrationCenterMachine implements TestLabTask {
@@ -53,6 +56,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     static final String ID = "ore_integration_center.machine";
     private static final int ORE_COUNT = 8, STEAM_FILL = 4096;
 
+    private final boolean useMeForRestart;
     private final List<int[]> positions = new ArrayList<>();
     private final Map<Integer, Integer> hatchTexturesByTier = new LinkedHashMap<>();
     private List<IGregTechTileEntity> hatches;
@@ -71,8 +75,18 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private ForgeChunkManager.Ticket controllerTicket;
     private boolean reloadedController, outputsBlocked;
     private int batchRequestedAt = -1, nativeRecipeTicks, nativeOutputKinds;
+    private int restartMeBoundAt;
     private TestLabCenterMePackageChecks mePackageChecks;
+    private TestLabCenterMeNetwork restartMeNetwork;
     private Map<String, Object> completedReport;
+
+    TestLabIntegrationCenterMachine() {
+        this(false);
+    }
+
+    TestLabIntegrationCenterMachine(boolean useMeForRestart) {
+        this.useMeForRestart = useMeForRestart;
+    }
 
     @Override
     public String id() {
@@ -256,14 +270,34 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                     "Same-instance NBT restore mutated the saved module grade snapshot");
                 CenterFixtureGeometry.verifyVirtualModule(controller, 1, CenterModule.CRUSHER, 1);
                 CenterFixtureGeometry.verifyVirtualModule(controller, 3, CenterModule.LOGISTICS, 1);
-                // Admit the real paid batch before exercising blocked-output recovery.
-                for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
-                outputsBlocked = false;
-                input.setInventorySlotContents(0, ore.copy());
-                initialSequence = center.batchSequence();
-                batchRequestedAt = elapsedTicks;
-                controller.enableWorking();
-                phase = 3;
+                if (useMeForRestart) {
+                    require(world.setBlockToAir(x + 5, y, z), "Could not replace the owned empty test input bus");
+                    input = place(world, 5, ItemList.Hatch_Input_Bus_ME);
+                    input.enableWorking();
+                    MTEHatchInputBusME bus = (MTEHatchInputBusME) input.getMetaTileEntity();
+                    bus.setConnectsToAllSides(false);
+                    bus.setSlotConfig(0, ore);
+                    restartMeNetwork = TestLabCenterMeNetwork.restartInput(world, x - 96, y, z + 112);
+                    restartMeNetwork.input(bus);
+                    restartMeBoundAt = elapsedTicks;
+                    phase = 17;
+                } else {
+                    input.setInventorySlotContents(0, ore.copy());
+                    requestBatch(elapsedTicks);
+                }
+            } else if (phase == 17 && restartMeNetwork.ready() && elapsedTicks - restartMeBoundAt >= 60
+                && center.mMachine
+                && center.mInputBusses.contains(input.getMetaTileEntity())
+                && !center.operationStatus().getBoolean("CheckingFormation")) {
+                restartMeNetwork.supplyItem(ore, ORE_COUNT);
+                ItemStack sentinel = new ItemStack(Items.stick);
+                restartMeNetwork.supplyItem(sentinel, 1);
+                Map<String, Long> stock = restartMeNetwork.inputItems();
+                require(
+                    stock.size() == 2 && stock.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == ORE_COUNT
+                        && stock.getOrDefault(TestLabCenterSaturation.key(sentinel), 0L) == 1L,
+                    "The finite native restart cell did not receive the ore and sentinel");
+                requestBatch(elapsedTicks);
             } else if (phase == 3 && paidBatchCheckpointReady(elapsedTicks)) {
                 blockOutputsForCheckpoint();
                 require(input.getStackInSlot(0) == null, "Paid copper remains in real input bus");
@@ -498,11 +532,30 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
         hatchTexturesByTier.put(tier, casing);
     }
 
+    private void requestBatch(int elapsedTicks) {
+        for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
+        outputsBlocked = false;
+        initialSequence = center.batchSequence();
+        batchRequestedAt = elapsedTicks;
+        controller.enableWorking();
+        phase = 3;
+    }
+
     /** The ordinary fixture and restart wrapper share the same paid, strictly in-flight boundary. */
     boolean prepareRestartCheckpoint(int elapsedTicks) {
         if (!paidBatchCheckpointReady(elapsedTicks)) return false;
         blockOutputsForCheckpoint();
         return true;
+    }
+
+    NBTTagCompound restartMeCellWitness() {
+        require(restartMeNetwork != null, "Native ME restart network missing");
+        restartMeNetwork.verifyInputCells();
+        require(
+            restartMeNetwork.inputItems()
+                .equals(Collections.singletonMap(TestLabCenterSaturation.key(new ItemStack(Items.stick)), 1L)),
+            "The paid native ME batch did not consume exactly eight ores and leave the sentinel");
+        return restartMeNetwork.inputCellWitness();
     }
 
     private boolean paidBatchCheckpointReady(int elapsedTicks) {
@@ -518,9 +571,9 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 "Batch completed before an unfinished recovery checkpoint: " + checkpointDebug());
             return progress >= 8;
         }
-        require(
-            batchRequestedAt >= 0 && elapsedTicks - batchRequestedAt < 400,
-            "No naturally paid batch within 400ticks: " + checkpointDebug());
+        if (batchRequestedAt < 0 || elapsedTicks - batchRequestedAt >= 400) {
+            throw new IllegalStateException("No naturally paid batch within 400ticks: " + checkpointDebug());
+        }
         return false;
     }
 
@@ -573,8 +626,23 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             + status.getBoolean("Formed")
             + " sectors="
             + status.getInteger("Sectors")
+            + " working="
+            + controller.isAllowedToWork()
+            + " workStage="
+            + center.workStage()
+            + " shutdown="
+            + controller.getLastShutDownReason().getKey()
+            + (restartMeNetwork == null ? "" : " ME=" + meCheckpointDebug())
             + " steam="
             + (steam == null ? "none" : steam.getFluid());
+    }
+
+    private String meCheckpointDebug() {
+        MTEHatchInputBusME bus = (MTEHatchInputBusME) input.getMetaTileEntity();
+        boolean allowed = bus.isAllowedToWork();
+        return "bound=" + center.mInputBusses.contains(bus) + ",working=" + input.isAllowedToWork()
+            + ",gridActive=" + bus.getProxy().isActive() + ",allowed=" + allowed + ",configured="
+            + bus.getSlotConfig(0) + ",stocks=" + (allowed ? restartMeNetwork.inputItems() : "inactive");
     }
 
     private boolean failedStructure() {
@@ -634,6 +702,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     @Override
     public void stop(WorldServer world) {
         if (mePackageChecks != null) mePackageChecks.stop();
+        if (restartMeNetwork != null) restartMeNetwork.stop();
         if (controller != null) controller.disableWorking();
         if (steam != null) steam.setFillableStack(null);
     }
