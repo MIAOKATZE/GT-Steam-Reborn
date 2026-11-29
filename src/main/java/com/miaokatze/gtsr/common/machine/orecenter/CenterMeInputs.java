@@ -168,7 +168,7 @@ final class CenterMeInputs {
         private final IAEItemStack requestTemplate;
         private boolean singleFilter;
 
-        private ItemSource(MTEHatchInputBusME bus, int index, IMEMonitor<IAEItemStack> network, ItemStack identity,
+        ItemSource(MTEHatchInputBusME bus, int index, IMEMonitor<IAEItemStack> network, ItemStack identity,
             IGregTechTileEntity owner, MachineSource actionSource) {
             this.bus = bus;
             this.index = index;
@@ -308,7 +308,7 @@ final class CenterMeInputs {
         private final List<MTEHatch> source;
         private final LongFluidSource longSource;
 
-        private FluidSource(MTEHatchInputME hatch, int index, IMEMonitor<IAEFluidStack> network, FluidStack config,
+        FluidSource(MTEHatchInputME hatch, int index, IMEMonitor<IAEFluidStack> network, FluidStack config,
             LongFluidSource longSource) {
             this.hatch = hatch;
             this.index = index;
