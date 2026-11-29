@@ -157,17 +157,17 @@ public final class GtnlPaymentContract {
 
         MTEHatch higherTier = tank(allocator, nativeType, hot, 1000, 1);
         require(
-            !PipelessSteamSupport.add(controller, higherTier.getBaseMetaTileEntity(), 0),
-            "higher-tier wireless hatch is outside pipeless contract");
+            PipelessSteamSupport.add(controller, higherTier.getBaseMetaTileEntity(), 0),
+            "advanced wireless hatch is accepted");
         require(
-            !PipelessSteamSupport
+            PipelessSteamSupport
                 .matches(higherTier, java.util.Collections.singletonList(PipelessSteamSupport.hatchClass())),
-            "candidate matching also rejects higher tiers");
+            "candidate matching accepts the advanced wireless hatch");
         MTEHatch ordinaryInput = tank(allocator, MTEHatchInput.class, ordinary, 1000, 0);
         require(
             !PipelessSteamSupport.add(controller, ordinaryInput.getBaseMetaTileEntity(), 0),
             "ordinary input hatch is not registered as an extra wireless source");
-        equal(1, PipelessSteamSupport.count(controller), "rejected hatches do not change required-source count");
+        equal(2, PipelessSteamSupport.count(controller), "ordinary hatches do not enter the wireless source count");
 
         Sources large = new Sources();
         MTEHatch first = tank(allocator, nativeType, hot, Integer.MAX_VALUE, 0);

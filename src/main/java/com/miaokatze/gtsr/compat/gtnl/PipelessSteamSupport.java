@@ -50,10 +50,8 @@ public final class PipelessSteamSupport {
     }
 
     public static boolean add(Object controller, IGregTechTileEntity tile, int casing) {
-        if (!GTNLMixinSelection.pipelessEnabled()) return false;
         if (!(controller instanceof IAdditionalSteamSourceHolder holder) || tile == null) return false;
-        if (!(tile.getMetaTileEntity() instanceof MTEHatch hatch) || !hatchClass().isInstance(hatch)
-            || hatch.mTier != 0) return false;
+        if (!(tile.getMetaTileEntity() instanceof MTEHatch hatch) || !isSupplyHatch(hatch)) return false;
         hatch.updateTexture(casing);
         if (!holder.gtsr$getAdditionalSteamSources()
             .contains(hatch))
@@ -62,10 +60,18 @@ public final class PipelessSteamSupport {
         return true;
     }
 
+    public static boolean isSupplyHatch(MTEHatch hatch) {
+        return GTNLMixinSelection.pipelessEnabled() && supportedTier(hatch) && hatchClass().isInstance(hatch);
+    }
+
+    private static boolean supportedTier(MTEHatch hatch) {
+        return hatch.mTier == 0 || hatch.mTier == 1;
+    }
+
     public static boolean matches(IMetaTileEntity tile, List<? extends Class<? extends IMetaTileEntity>> classes) {
         if (!GTNLMixinSelection.pipelessEnabled()) return classes.stream()
             .anyMatch(type -> type.isInstance(tile));
-        if (hatchClass().isInstance(tile) && ((MTEHatch) tile).mTier != 0) return false;
+        if (hatchClass().isInstance(tile) && !supportedTier((MTEHatch) tile)) return false;
         return classes.stream()
             .anyMatch(type -> type.isInstance(tile));
     }

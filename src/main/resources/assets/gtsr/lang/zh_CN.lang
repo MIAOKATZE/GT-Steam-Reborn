@@ -5190,6 +5190,7 @@ gtsr.ore_center.structure.tier=主信道 1–4 依次为青铜、钢、钛、钨
 gtsr.ore_center.structure.sectors=子信道 ore_center_sectors 选择 1–6 个扇区。未设置时显示一扇。
 gtsr.ore_center.structure.required_ports=任意中枢机械外壳和仓位格栅可换成流体输入仓、流体输出仓、物品输入总线或物品输出总线。
 gtsr.ore_center.structure.optional_ports=优先使用蒸汽仓类。蒸汽冷却仓回收蒸馏水。耗电工序接能源仓。各类仓室无独立数量上限。
+gtsr.ore_center.structure.pipeless_supply=可选 GTNL 无管蒸汽仓和无管喷流仓供汽。
 item.ore_integration_module.shell-1.name=钢模块箱壳 I 级
 item.ore_integration_module.crusher-1.name=粉碎机拓展模块包 I 级
 item.ore_integration_module.washer-1.name=洗矿机拓展模块包 I 级
