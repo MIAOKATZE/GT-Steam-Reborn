@@ -125,6 +125,76 @@ class RestartDriverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'working warm'):
                 driver.verify_saved_checkpoint('unused', 'heavy')
 
+    def test_large_center_requires_real_bounded_item_and_fluid_paid_chunks(self):
+        maximum = 2**31 - 1
+        journal = dict(stage='SAVED', case='center_long', allowed=1, expectedItems=maximum + 19,
+                       expectedFluids=maximum + 23, sequence=3, product=dict(id=44, Damage=2),
+                       fluid=dict(FluidName='water'),
+                       state=dict(CenterDuration=256, CenterElapsed=256, CenterSequence=3,
+                                  CenterItemOutputs=[dict(id=44, Damage=2, CenterQuantity=maximum),
+                                                     dict(id=44, Damage=2, CenterQuantity=19)],
+                                  CenterFluidOutputs=[dict(FluidName='water', Amount=maximum),
+                                                      dict(FluidName='water', Amount=23)]))
+        journal['longFixture'] = dict(expectedItemTotals=[dict(id=44, Damage=2, CenterQuantity=maximum + 19)],
+                                     expectedFluidTotals=[dict(FluidName='water', CenterQuantity=maximum + 23)])
+        with patch.object(driver, 'journal_header', return_value=journal):
+            proof = driver.verify_saved_checkpoint('unused', 'center_long')
+            self.assertEqual(proof['outstandingPaidItems'], maximum + 19)
+            self.assertEqual(proof['outstandingPaidFluids'], maximum + 23)
+            journal['state']['CenterFluidOutputs'][1]['Amount'] = 22
+            with self.assertRaisesRegex(ValueError, 'exact item and fluid'):
+                driver.verify_saved_checkpoint('unused', 'center_long')
+            journal['state']['CenterFluidOutputs'][1]['Amount'] = 23
+            journal['state']['CenterElapsed'] = 255
+            with self.assertRaisesRegex(ValueError, 'awaiting delivery'):
+                driver.verify_saved_checkpoint('unused', 'center_long')
+            journal['state']['CenterElapsed'] = 256
+            journal['state']['CenterItemOutputs'] = [dict(id=44, Damage=2, CenterQuantity=maximum + 19)]
+            with self.assertRaisesRegex(ValueError, 'exact item and fluid'):
+                driver.verify_saved_checkpoint('unused', 'center_long')
+
+    def test_large_native_restart_requires_full_receipts_and_long_exactly_once_observation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, receipt = self.receipt(temp, 'PASS')
+            case = 'recovery.resume.center_long'
+            path = Path(receipt['nativeReport']['path'])
+            native = json.loads(path.read_text())
+            native.update(requested=case, plannedTasks=[case])
+            native['results'][0]['id'] = case
+            checks = native['results'][0]['details']
+            checks.update(recoveryProofMode='DEFERRED_NATIVE_CHUNK', recoveryFrozenTicks=80,
+                          realStructureChunkWithheldTicks=60, externalTicketDidNotPreloadDelayedChunk=True,
+                          largePaidPendingReadFromWorld=True, largeNativeMeCellsReadFromWorld=True,
+                          largeExactlyOnceAfterRestart=True, largeNoRepeatDebit=True,
+                          ownedNativeMeNodesDisposedBeforeRemoval=True,
+                          largeCellNbtMatchesMonitor=True, largeNoDuplicateTicks=200,
+                          largeExpectedItems=2**31 + 19, largeActualItems=2**31 + 19,
+                          largeExpectedFluids=2**31 + 23, largeActualFluids=2**31 + 23,
+                          largeExpectedItemTotals={'primary': 2**31 + 19, 'secondary': 17},
+                          largeActualItemTotals={'primary': 2**31 + 19, 'secondary': 17},
+                          largeExpectedFluidTotals={'mercury': 2**31 + 23},
+                          largeActualFluidTotals={'mercury': 2**31 + 23})
+            receipt['case'] = case
+
+            def verify():
+                raw = json.dumps(native).encode()
+                path.write_bytes(raw)
+                receipt['nativeReport']['sha256'] = hashlib.sha256(raw).hexdigest()
+                return driver.verify_native(receipt, case, 'PASS')
+
+            verify()
+            checks['ownedNativeMeNodesDisposedBeforeRemoval'] = False
+            with self.assertRaisesRegex(ValueError, 'ownedNativeMeNodesDisposedBeforeRemoval'):
+                verify()
+            checks['ownedNativeMeNodesDisposedBeforeRemoval'] = True
+            checks['largeNoDuplicateTicks'] = 199
+            with self.assertRaisesRegex(ValueError, '200 natural ticks'):
+                verify()
+            checks['largeNoDuplicateTicks'] = 200
+            checks['largeActualItemTotals']['secondary'] = 0
+            with self.assertRaisesRegex(ValueError, 'complete native output identity'):
+                verify()
+
     def test_prepared_is_accepted_only_as_explicit_blocked_checkpoint(self):
         with tempfile.TemporaryDirectory() as temp:
             case, receipt = self.receipt(temp)

@@ -20,6 +20,7 @@ final class TestLabMetadata {
                 TestLabRecipeConflicts.ID,
                 TestLabIntegrationCenter.PLANNER,
                 TestLabIntegrationCenterMachine.ID,
+                TestLabCenterLongOutput.ID,
                 "heavy_steam_turbine_reload",
                 "mega_steam_turbine_array_reload",
                 "cluster_unit_furnace_output_split",
@@ -58,6 +59,7 @@ final class TestLabMetadata {
             || task instanceof TestLabIntegrationCenterEntityPressure
             || task instanceof TestLabCenterPresetLoad
             || task instanceof TestLabCenterSaturation
+            || task instanceof TestLabCenterLongOutput
                 ? "ore-integration-center"
                 : task instanceof TestLabAmmoniaNaturalTask ? "ammonia-natural"
                     : task instanceof TestLabFollowupTask ? "followup"

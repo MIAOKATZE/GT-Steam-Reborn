@@ -43,6 +43,7 @@ final class TestLabCenterMeNetwork {
     private final List<IGridConnection> connections = new ArrayList<>();
     private final boolean finiteInputPower;
     private boolean connected;
+    private boolean disposed;
     private long connectedAt;
 
     TestLabCenterMeNetwork(WorldServer world, int x, int y, int z, int outputItems, int outputFluids) {
@@ -92,6 +93,7 @@ final class TestLabCenterMeNetwork {
     }
 
     boolean ready() {
+        require(!disposed, "Disposed owned ME fixture must not be reconnected");
         if (!connected) {
             connect(input);
             connect(output);
@@ -175,6 +177,10 @@ final class TestLabCenterMeNetwork {
         return items(input.items());
     }
 
+    Map<String, Long> inputFluids() {
+        return fluids(input.fluids());
+    }
+
     NBTTagCompound inputCellWitness() {
         TileEntity drive = input.drives.get(0);
         ItemStack cell = ((IInventory) drive).getStackInSlot(0);
@@ -192,6 +198,59 @@ final class TestLabCenterMeNetwork {
 
     Map<String, Long> outputFluids() {
         return fluids(output.fluids());
+    }
+
+    /** Fill actual finite output disks, retaining rejected amounts as the native capacity witness. */
+    Map<String, Long> blockOutput(ItemStack item, Fluid fluid) {
+        // Universe cells are finite but each holds nearly Long.MAX_VALUE / 2 items. The two native
+        // output disks therefore need the complete long offer, with the rejected remainder as proof.
+        long offered = Long.MAX_VALUE;
+        IAEItemStack rejectedItem = output.items().injectItems(
+            AEItemStack.create(item).setStackSize(offered), Actionable.MODULATE,
+            new MachineSource((IActionHost) output.controller));
+        IAEFluidStack rejectedFluid = output.fluids().injectItems(
+            AEFluidStack.create(new FluidStack(fluid, 1)).setStackSize(offered), Actionable.MODULATE,
+            new MachineSource((IActionHost) output.controller));
+        require(rejectedItem != null && rejectedItem.getStackSize() > 0 && rejectedFluid != null
+            && rejectedFluid.getStackSize() > 0, "Output cells must reject a finite excess");
+        long acceptedItems = offered - rejectedItem.getStackSize();
+        long acceptedFluids = offered - rejectedFluid.getStackSize();
+        require(acceptedItems > 0 && acceptedFluids > 0, "Finite native output disks accepted no fixture blockers");
+        require(outputItems().getOrDefault(TestLabCenterSaturation.key(item), 0L) == acceptedItems
+            && outputFluids().getOrDefault(fluid.getName(), 0L) == acceptedFluids,
+            "Native monitor quantities differ from accepted blocker supply");
+        Map<String, Long> accepted = new LinkedHashMap<>();
+        accepted.put("offeredItems", offered);
+        accepted.put("offeredFluids", offered);
+        accepted.put("rejectedItems", rejectedItem.getStackSize());
+        accepted.put("rejectedFluids", rejectedFluid.getStackSize());
+        accepted.put("items", acceptedItems);
+        accepted.put("fluids", acceptedFluids);
+        verifyOutputCells();
+        return accepted;
+    }
+
+    /** Remove fixture blockers through real monitors; pending provider caches flush on subsequent natural ticks. */
+    void collectOutputStock() {
+        collect(outputItems(), outputFluids());
+    }
+
+    NBTTagCompound locationWitness() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("input", input.locationWitness());
+        tag.setTag("output", output.locationWitness());
+        return tag;
+    }
+
+    static TestLabCenterMeNetwork restore(WorldServer world, NBTTagCompound tag) {
+        return new TestLabCenterMeNetwork(new Grid(world, tag.getCompoundTag("input")),
+            new Grid(world, tag.getCompoundTag("output")));
+    }
+
+    private TestLabCenterMeNetwork(Grid input, Grid output) {
+        this.input = input;
+        this.output = output;
+        finiteInputPower = false;
     }
 
     Map<String, Long> removeUnusedInput() {
@@ -264,6 +323,24 @@ final class TestLabCenterMeNetwork {
         connections.clear();
     }
 
+    /**
+     * Permanent retirement before removing fixture blocks. GT's reset can detach an MTE's base tile before AE's
+     * world-unload callback reaches its GridNode; native proxy invalidation must run while every host is still valid.
+     * Ordinary stop deliberately keeps its established edge-only behavior for saturation and prepared saves.
+     */
+    void dispose() {
+        if (disposed) return;
+        stop();
+        java.util.Set<AENetworkProxy> retired = java.util.Collections
+            .newSetFromMap(new java.util.IdentityHashMap<>());
+        // Include registered GT port proxies and owned native drive proxies before retiring the two controllers.
+        for (AENetworkProxy proxy : input.proxies) if (retired.add(proxy)) proxy.invalidate();
+        for (AENetworkProxy proxy : output.proxies) if (retired.add(proxy)) proxy.invalidate();
+        if (retired.add(input.proxy)) input.proxy.invalidate();
+        if (retired.add(output.proxy)) output.proxy.invalidate();
+        disposed = true;
+    }
+
     private static Map<String, Long> items(IMEMonitor<IAEItemStack> inventory) {
         Map<String, Long> result = new LinkedHashMap<>();
         for (IAEItemStack stored : inventory.getStorageList()) if (stored.getStackSize() > 0)
@@ -306,6 +383,36 @@ final class TestLabCenterMeNetwork {
         final AENetworkProxy proxy;
         final List<TileEntity> drives = new ArrayList<>();
         final List<AENetworkProxy> proxies = new ArrayList<>();
+
+        Grid(WorldServer world, NBTTagCompound tag) {
+            controller = world.getTileEntity(tag.getInteger("x"), tag.getInteger("y"), tag.getInteger("z"));
+            require(controller instanceof IGridProxyable, "Saved native AE controller is missing");
+            proxy = ((IGridProxyable) controller).getProxy();
+            net.minecraft.nbt.NBTTagList locations = tag.getTagList("drives", 10);
+            for (int i = 0; i < locations.tagCount(); i++) {
+                NBTTagCompound p = locations.getCompoundTagAt(i);
+                TileEntity drive = world.getTileEntity(p.getInteger("x"), p.getInteger("y"), p.getInteger("z"));
+                require(drive instanceof IGridProxyable && drive instanceof IInventory, "Saved native AE drive missing");
+                drives.add(drive);
+                proxies.add(((IGridProxyable) drive).getProxy());
+            }
+        }
+
+        NBTTagCompound locationWitness() {
+            NBTTagCompound tag = position(controller);
+            net.minecraft.nbt.NBTTagList list = new net.minecraft.nbt.NBTTagList();
+            for (TileEntity drive : drives) list.appendTag(position(drive));
+            tag.setTag("drives", list);
+            return tag;
+        }
+
+        private static NBTTagCompound position(TileEntity tile) {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setInteger("x", tile.xCoord);
+            tag.setInteger("y", tile.yCoord);
+            tag.setInteger("z", tile.zCoord);
+            return tag;
+        }
 
         Grid(WorldServer world, int x, int y, int z, int itemCells, int fluidCells, boolean multiFluid,
             boolean finitePower, boolean oneKilobyte) {

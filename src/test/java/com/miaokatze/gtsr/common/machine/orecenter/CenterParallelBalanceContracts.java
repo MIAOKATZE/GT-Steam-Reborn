@@ -67,6 +67,7 @@ public final class CenterParallelBalanceContracts {
         numericBoundaries();
         tickRemainderBoundaries();
         CenterPlannerCacheContracts.run(fixtureItem);
+        CenterLongQuantityContracts.run(fixtureItem);
         System.out.println("PASS center parallel balance: " + checks + " checks; game_started=false");
     }
 
@@ -960,9 +961,12 @@ public final class CenterParallelBalanceContracts {
             false,
             Long.MAX_VALUE).batch();
         check(
-            (overflowSafe == null || overflowSafe.roots == 1 && overflowSafe.outputs.size() == 1
-                && overflowSafe.outputs.get(0).stackSize == Integer.MAX_VALUE) && caller.stackSize == Integer.MAX_VALUE,
-            "native output overflow safely rejects or shrinks without wrapping or mutating inventory");
+            overflowSafe != null && overflowSafe.outputs.size() == overflowSafe.roots
+                && overflowSafe.outputs.stream().allMatch(s -> s.stackSize == Integer.MAX_VALUE)
+                && overflowSafe.outputs.stream().mapToLong(s -> s.stackSize).sum()
+                    == (long) overflowSafe.roots * Integer.MAX_VALUE
+                && caller.stackSize == Integer.MAX_VALUE,
+            "native long output keeps all admitted production without wrapping or mutating inventory");
         CenterPlanner.Batch hugeInput = batch(graph, new ItemStack[] { stack(ore, Integer.MAX_VALUE) }, 1, 3);
         check(
             hugeInput.roots == 5120 && hugeInput.energy > 0 && hugeInput.steam > 0,

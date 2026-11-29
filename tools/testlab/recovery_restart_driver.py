@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / 'tools/testlab'))
 import host
-KEYS = ('center', 'heavy', 'mega', 'critical_turbine')
+KEYS = ('center', 'heavy', 'mega', 'critical_turbine', 'center_long')
 MAX_JOURNAL_BYTES = 64 * 1024 * 1024
 
 
@@ -141,10 +141,10 @@ def verify_saved_checkpoint(path, case):
     proof = dict(case=case, savedWorldTick=journal.get('savedWorldTick'), savedState=state,
                  savedPortStocks=journal.get('ports', []),
                  preparedExternalSink=dict(fluid=journal.get('preparedSinkFluid', 0), eu=journal.get('preparedSinkEu', 0)))
-    if case == 'center':
+    if case in ('center', 'center_long'):
         duration, elapsed = state.get('CenterDuration', 0), state.get('CenterElapsed', 0)
         pending = state.get('CenterItemOutputs', [])
-        expected = journal.get('expected', 0)
+        expected = journal.get('expectedItems' if case == 'center_long' else 'expected', 0)
         product = journal.get('product', {})
         if product.get('id') is None:
             raise ValueError('Saved center checkpoint has no principal product identity')
@@ -157,6 +157,44 @@ def verify_saved_checkpoint(path, case):
         proof.update(paidCheckpoint=True, progress=elapsed, duration=duration, outstandingPaidItems=quantity,
                      principalProduct=product, rolledPendingItemKinds=len(pending),
                      paidStage='AWAITING_DELIVERY' if elapsed == duration else 'PROCESSING')
+        if case == 'center_long':
+            matching_items = [item for item in pending if item.get('id') == product['id']
+                              and item.get('Damage', 0) == product.get('Damage', 0)
+                              and item.get('tag') == product.get('tag')]
+            fluid = journal.get('fluid', {})
+            fluid_name = fluid.get('FluidName')
+            matching_fluids = [entry for entry in state.get('CenterFluidOutputs', [])
+                               if entry.get('FluidName') == fluid_name and entry.get('Tag') == fluid.get('Tag')]
+            item_chunks = [item.get('CenterQuantity', item.get('Count', 0)) for item in matching_items]
+            fluid_chunks = [entry.get('Amount', 0) for entry in matching_fluids]
+            fluid_quantity = sum(fluid_chunks)
+            expected_fluid = journal.get('expectedFluids', 0)
+            if (not fluid_name or expected <= 2**31 - 1 or expected_fluid <= 2**31 - 1
+                    or sum(item_chunks) != expected or fluid_quantity != expected_fluid
+                    or any(not 0 < chunk <= 2**31 - 1 for chunk in item_chunks + fluid_chunks)):
+                raise ValueError('Final large center save requires exact item and fluid paid totals above int range')
+            if elapsed != duration:
+                raise ValueError('Large center checkpoint must be genuinely awaiting delivery')
+            def totals(entries, fluid=False, aggregated=False):
+                result = {}
+                for entry in entries:
+                    identity = ([entry.get('FluidName'), entry.get('Tag')] if fluid else
+                                [entry.get('id'), entry.get('Damage', 0), entry.get('tag')])
+                    key = json.dumps(identity, sort_keys=True, separators=(',', ':'))
+                    amount = entry.get('CenterQuantity' if aggregated or not fluid else 'Amount', 0)
+                    if amount <= 0 or not aggregated and amount > 2**31 - 1:
+                        raise ValueError('Invalid bounded native paid output chunk')
+                    result[key] = result.get(key, 0) + amount
+                return result
+            fixture = journal.get('longFixture', {})
+            for is_fluid, expected_name, pending_name in ((False, 'expectedItemTotals', 'CenterItemOutputs'),
+                                                          (True, 'expectedFluidTotals', 'CenterFluidOutputs')):
+                wanted = totals(fixture.get(expected_name, []), fluid=is_fluid, aggregated=True)
+                if not wanted or wanted != totals(state.get(pending_name, []), fluid=is_fluid):
+                    raise ValueError('Large center save lost or changed one of the complete paid output identities')
+            proof.update(largePaidItemFluidCheckpoint=True, outstandingPaidFluids=fluid_quantity,
+                         principalFluid=fluid, nativeItemChunks=len(pending),
+                         nativeFluidChunks=len(state.get('CenterFluidOutputs', [])))
     elif case == 'critical_turbine':
         paid = state.get('criticalPaidJournal', {}).get('criticalEnergyRuntime', {})
         if paid.get('funded') != 1 or not 0 < paid.get('progress', 0) <= 400:
@@ -244,6 +282,23 @@ def verify_native(receipt, case, expected):
                     or not checks.get('criticalLoadedNativeMirror') or not checks.get('criticalPausedNativeMirror')
                     or checks.get('criticalPausedNativeTimer', -1) <= checks.get('criticalLoadedNativeTimer', 0)):
                 raise ValueError('Critical natural paused-display boundary proof missing')
+        if case == 'recovery.resume.center_long':
+            for name in ('largePaidPendingReadFromWorld', 'largeNativeMeCellsReadFromWorld',
+                         'largeExactlyOnceAfterRestart', 'largeNoRepeatDebit', 'largeCellNbtMatchesMonitor',
+                         'ownedNativeMeNodesDisposedBeforeRemoval'):
+                if checks.get(name) is not True:
+                    raise ValueError('Large center restart proof missing ' + name)
+            for suffix in ('Items', 'Fluids'):
+                expected_quantity = checks.get('largeExpected' + suffix, 0)
+                if (expected_quantity <= 2**31 - 1
+                        or checks.get('largeActual' + suffix) != expected_quantity):
+                    raise ValueError('Large center restart did not deliver the exact long ' + suffix.lower())
+            if checks.get('largeNoDuplicateTicks', 0) < 200:
+                raise ValueError('Large center restart requires 200 natural ticks proving no repeat output')
+            for suffix in ('ItemTotals', 'FluidTotals'):
+                wanted = checks.get('largeExpected' + suffix)
+                if not wanted or wanted != checks.get('largeActual' + suffix):
+                    raise ValueError('Large center restart lost a complete native output identity: ' + suffix)
     verify_host_cleanup(receipt)
     return native, entry
 
@@ -287,7 +342,7 @@ def main(argv=None):
     phases = ('prepare', 'resume') if args.phase == 'both' else (args.phase,)
     plan = {'status': 'PLANNED', 'case': args.case, 'evidence': str(evidence),
             'commands': [command('catalog')] + [cmd for phase in phases for cmd in (command('doctor', phase), command('run', phase, True))],
-            'scope': 'Heavy: actual new-JVM native load boundary and first recheck; center/mega/critical: actual 60-tick deferred chunk. Singularity/TCDS and other machines NOT_RUN',
+            'scope': 'Heavy: actual new-JVM native load boundary and first recheck; center/center_long/mega/critical: actual 60-tick deferred chunk. center_long additionally requires exact >int item/fluid finite ME receipts and 200 no-repeat ticks. Singularity/TCDS and other machines NOT_RUN',
             'preparedIsPass': False, 'sameWorldRequired': True}
     if not args.execute:
         print(json.dumps(plan, ensure_ascii=False, indent=2))

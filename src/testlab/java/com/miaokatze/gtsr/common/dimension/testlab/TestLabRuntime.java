@@ -353,6 +353,8 @@ public final class TestLabRuntime {
     public static int originX(String id) {
         if (TestLabCenterPresetLoad.ID.equals(id) || TestLabCenterSaturation.ID.equals(id)
             || TestLabCenterSaturation.PREPARE_ID.equals(id) || TestLabCenterSaturation.COLD_ID.equals(id)) return 2048;
+        if (TestLabCenterLongOutput.ID.equals(id)) return 2560;
+        if (id.startsWith(TestLabRecoveryRestart.PREFIX) && id.endsWith(".center_long")) return 3072;
         return 128 + slot(id) % 4 * 256;
     }
 
@@ -446,6 +448,8 @@ public final class TestLabRuntime {
         ensureAnchor();
         try {
             if (rerun == null || "all".equals(rerun)) TestLabFixtures.reset(world);
+            else if (TestLabCenterLongOutput.ID.equals(rerun)) TestLabFixtures
+                .reset(world, originX(rerun), originZ(rerun), TestLabCenterLongOutput.FIXTURE_CHUNK_WIDTH * 16, true);
             else TestLabFixtures.reset(world, originX(rerun), originZ(rerun));
         } catch (RuntimeException failure) {
             releaseAnchor();

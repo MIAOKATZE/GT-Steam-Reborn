@@ -220,7 +220,7 @@ public final class TestLabContracts {
                 task -> task.id()
                     .startsWith("recovery."))
             .count();
-        require(recoveryCases == 12, "four restart representatives require prepare/resume/cleanup cases");
+        require(recoveryCases == 15, "five restart representatives require prepare/resume/cleanup cases");
         long preparationCases = tasks.stream()
             .filter(
                 task -> task.id()
@@ -231,8 +231,10 @@ public final class TestLabContracts {
             "exactly one explicit saturation sizing case follows registration");
         long coldCases = tasks.stream().filter(task -> TestLabCenterSaturation.COLD_ID.equals(task.id())).count();
         require(coldCases == (centerEnabled ? 1 : 0), "cold saturation reproduction follows registration");
+        long longOutputCases = tasks.stream().filter(task -> TestLabCenterLongOutput.ID.equals(task.id())).count();
+        require(longOutputCases == (centerEnabled ? 1 : 0), "long output case follows registration");
         require(
-            tasks.size() - recoveryCases - preparationCases - coldCases == (centerEnabled ? 115 : 109),
+            tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {
@@ -260,6 +262,7 @@ public final class TestLabContracts {
             TestLabIntegrationCenter.PLANNER,
             TestLabIntegrationCenter.PRESSURE,
             TestLabIntegrationCenterMachine.ID,
+            TestLabCenterLongOutput.ID,
             TestLabIntegrationCenterEntityPressure.ID,
             TestLabCenterPresetLoad.ID,
             TestLabCenterSaturation.ID,

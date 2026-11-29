@@ -30,6 +30,8 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.mojang.authlib.GameProfile;
 
+import appeng.me.helpers.AENetworkProxy;
+import appeng.me.helpers.IGridProxyable;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -51,6 +53,7 @@ public final class TestLabFixtures {
     private static ChunkCoordIntPair resetChunkPosition;
     private static Chunk resetChunk;
     private static boolean resetTicketForced;
+    private static boolean resetRetireNativeAeProxies;
     private static int resetCleared, resetVerified;
     private static Integer dimension;
     private static Journal journal;
@@ -247,15 +250,28 @@ public final class TestLabFixtures {
     }
 
     public static void reset(WorldServer world, int originX, int originZ) {
+        reset(world, originX, originZ, 256);
+    }
+
+    /** Restore exactly the registered footprint, including explicit larger native machine stations. */
+    public static void reset(WorldServer world, int originX, int originZ, int widthBlocks) {
+        reset(world, originX, originZ, widthBlocks, false);
+    }
+
+    /** Opt-in AE fixture retirement runs at each authorized removal, after any cold first-tick callbacks. */
+    public static void reset(WorldServer world, int originX, int originZ, int widthBlocks,
+        boolean retireNativeAeProxies) {
+        if (widthBlocks <= 0 || widthBlocks > 1024) throw new IllegalArgumentException("Invalid fixture reset width");
         attach(world);
         clearResetQueues();
+        resetRetireNativeAeProxies = retireNativeAeProxies;
         for (long p : journal.hosts) {
             int x = (int) (p >> 38), z = (int) (p << 26 >> 38);
-            if (x >= originX && x < originX + 256 && z >= originZ && z < originZ + 256) enqueueResetHost(p);
+            if (x >= originX && x < originX + widthBlocks && z >= originZ && z < originZ + widthBlocks) enqueueResetHost(p);
         }
         for (long p : PLACED) {
             int x = (int) (p >> 38), z = (int) (p << 26 >> 38);
-            if (x >= originX && x < originX + 256 && z >= originZ && z < originZ + 256) {
+            if (x >= originX && x < originX + widthBlocks && z >= originZ && z < originZ + widthBlocks) {
                 enqueueResetPosition(p);
             }
         }
@@ -269,6 +285,7 @@ public final class TestLabFixtures {
         VERIFY_CLEAR.clear();
         RESET_GROUPS.clear();
         RESET_HOSTS.clear();
+        resetRetireNativeAeProxies = false;
     }
 
     public static void cancelReset() {
@@ -330,6 +347,19 @@ public final class TestLabFixtures {
             if (tile instanceof IGregTechTileEntity) {
                 IGregTechTileEntity gt = (IGregTechTileEntity) tile;
                 gt.disableWorking();
+            }
+            if (resetRetireNativeAeProxies) {
+                Object host = tile instanceof IGregTechTileEntity
+                    ? ((IGregTechTileEntity) tile).getMetaTileEntity() : tile;
+                if (host instanceof IGridProxyable gridHost) {
+                    AENetworkProxy proxy = gridHost.getProxy();
+                    if (proxy != null) {
+                        proxy.invalidate();
+                        if (proxy.getNode() != null)
+                            throw new IllegalStateException("Owned AE node survived native retirement at "
+                                + x + "," + y + "," + z);
+                    }
+                }
             }
             world.removeTileEntity(x, y, z);
             net.minecraft.block.Block canonical = canonicalBlock(y);

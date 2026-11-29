@@ -29,6 +29,7 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipeConstants;
+import gregtech.api.util.GTUtility.FluidId;
 import gregtech.api.util.GTUtility.ItemId;
 
 public final class CenterPlanner {
@@ -61,6 +62,8 @@ public final class CenterPlanner {
         final NBTTagList chainTimes;
         final int[] boostFluids;
         final int usedModules;
+        final int distinctOutputs;
+        final long requiredItemSlots;
         public final long steam, energy, processingSteam, maintenanceSteam, processingEnergy, maintenanceEnergy;
 
         private Batch(Session plan, int ticks, long processingSteam, long maintenanceSteam, long processingEnergy,
@@ -68,6 +71,8 @@ public final class CenterPlanner {
             this.consumed = new ArrayList<>(plan.consumed.size());
             this.outputs = new ArrayList<>(plan.outputs.size());
             this.bonuses = new ArrayList<>(plan.bonuses.size());
+            this.distinctOutputs = plan.outputs.size();
+            this.requiredItemSlots = plan.requiredItemSlots;
             this.boostFluids = new int[BOOSTS.length];
             this.chargedRounds = plan.chargedRounds();
             if (!plan.ignoreFluids) for (int i = 0; i < boostFluids.length; i++)
@@ -79,7 +84,7 @@ public final class CenterPlanner {
                 if (plan.gain[i] > 0) used |= 1 << (CenterModule.SPEED.ordinal() + i);
             this.usedModules = used;
             this.consumedFluids = plan.consumedFluids;
-            this.outputFluids = plan.outputFluids;
+            this.outputFluids = new ArrayList<>(plan.outputFluidChunks);
             this.ticks = ticks;
             this.roots = plan.rootPaid;
             this.parallel = plan.parallelLimit();
@@ -156,10 +161,14 @@ public final class CenterPlanner {
         final ItemStack stack;
         final boolean incoming, primary, seekingEntry;
         final Origin origin;
+        long quantity;
+        GTRecipe recipe;
         double path;
 
-        Lot(ItemStack stack, boolean incoming, boolean primary, boolean seekingEntry, Origin origin, double path) {
+        Lot(ItemStack stack, long quantity, boolean incoming, boolean primary, boolean seekingEntry, Origin origin,
+            double path) {
             this.stack = stack;
+            this.quantity = quantity;
             this.incoming = incoming;
             this.primary = primary;
             this.seekingEntry = seekingEntry;
@@ -187,15 +196,20 @@ public final class CenterPlanner {
         private final Map<LotKey, Lot> incoming = new HashMap<>(), main = new HashMap<>(), side = new HashMap<>();
 
         void add(ItemStack item, boolean feed, boolean primary, boolean seekingEntry, Origin origin, double path) {
+            add(item, item.stackSize, feed, primary, seekingEntry, origin, path);
+        }
+
+        void add(ItemStack item, long quantity, boolean feed, boolean primary, boolean seekingEntry, Origin origin,
+            double path) {
             Map<LotKey, Lot> index = feed ? incoming : primary ? main : side;
             LotKey key = new LotKey(item, origin);
             Lot prior = index.get(key);
             if (prior == null) {
-                Lot lot = new Lot(item, feed, primary, seekingEntry, origin, path);
+                Lot lot = new Lot(item, quantity, feed, primary, seekingEntry, origin, path);
                 lots.add(lot);
                 index.put(key, lot);
             } else {
-                prior.stack.stackSize = Math.addExact(prior.stack.stackSize, item.stackSize);
+                prior.quantity = Math.addExact(prior.quantity, quantity);
                 prior.path = Math.max(prior.path, path);
             }
         }
@@ -204,6 +218,32 @@ public final class CenterPlanner {
             Lot lot = lots.get(cursor++);
             (lot.incoming ? incoming : lot.primary ? main : side).remove(new LotKey(lot.stack, lot.origin));
             return lot;
+        }
+
+        void repeat() {
+            cursor--;
+        }
+    }
+
+    private static final class ItemQuantity {
+
+        final ItemStack stack;
+        long quantity;
+
+        ItemQuantity(ItemStack stack) {
+            this.stack = stack.copy();
+            this.stack.stackSize = 1;
+        }
+    }
+
+    private static final class FluidQuantity {
+
+        final FluidStack stack;
+        long quantity;
+
+        FluidQuantity(FluidStack stack) {
+            this.stack = stack.copy();
+            this.stack.amount = 1;
         }
     }
 
@@ -529,9 +569,10 @@ public final class CenterPlanner {
     public static final class Session {
 
         private final List<WorkGraph> graphs = new ArrayList<>();
-        private final Map<ItemId, ItemStack> consumed = new LinkedHashMap<>(), outputs = new LinkedHashMap<>();
-        private final Map<ItemId, ItemStack> bonuses = new LinkedHashMap<>();
-        private final List<FluidStack> consumedFluids = new ArrayList<>(), outputFluids = new ArrayList<>();
+        private final Map<ItemId, ItemStack> consumed = new LinkedHashMap<>();
+        private final Map<ItemId, ItemQuantity> outputs = new LinkedHashMap<>(), bonuses = new LinkedHashMap<>();
+        private final List<FluidStack> consumedFluids = new ArrayList<>();
+        private final Map<FluidId, FluidQuantity> outputFluids = new LinkedHashMap<>();
         private final Map<ItemId, ItemStack> auxiliary = new LinkedHashMap<>();
         private final Map<ItemId, FeedRoute> feedRoutes = new HashMap<>();
         private final Map<Long, WorkGraph> routeGraphs = new HashMap<>();
@@ -558,6 +599,8 @@ public final class CenterPlanner {
         private boolean batched;
         private boolean queueMode;
         private int executions, rootPaid, proposedRoots;
+        private int outputItemChunks, outputFluidChunks, bonusChunks;
+        private long requiredItemSlots;
         private int routeChecks, stockViewEntries;
         private double weightedTicks, workSteam, recipeEU, steamMultiplier = 1, euMultiplier = 1;
         private boolean finished, failed, workLimitReached, boostConfigured;
@@ -567,6 +610,11 @@ public final class CenterPlanner {
         private boolean prepared;
         private Batch finishing;
         private Iterator<ItemStack> finishItems;
+        private Iterator<ItemQuantity> finishQuantities;
+        private Iterator<FluidQuantity> finishFluids;
+        private ItemQuantity finishItem;
+        private FluidQuantity finishFluid;
+        private long finishRemaining;
         private Iterator<Origin> finishOrigins;
         private double finishedSpeed;
         long billNanos, listNanos, chainNanos;
@@ -954,7 +1002,7 @@ public final class CenterPlanner {
                     continue;
                 }
                 Lot lot = lots.next();
-                if (lot.stack.stackSize > 0) {
+                if (lot.quantity > 0) {
                     try {
                         process(work, work.graph.nodes.get(nodeIndex), lot);
                     } catch (ArithmeticException overflow) {
@@ -1002,19 +1050,48 @@ public final class CenterPlanner {
                 finishItems = consumed.values().iterator();
                 finishOrigins = origins.values().iterator();
             }
-            if (finishPhase < 3) {
+            if (finishPhase < 4) {
                 long start = timed ? System.nanoTime() : 0;
                 try {
-                    while (finishPhase < 3) {
-                        List<ItemStack> destination = finishPhase == 0 ? finishing.consumed
-                            : finishPhase == 1 ? finishing.outputs : finishing.bonuses;
-                        while (finishItems.hasNext()) {
+                    while (finishPhase < 4) {
+                        if (finishPhase == 0) {
+                            while (finishItems.hasNext()) {
+                                if (exhausted(queryBudget, deadlineNanos, used)) return false;
+                                finishing.consumed.add(finishItems.next());
+                                used++;
+                            }
+                        } else if (finishPhase < 3) {
+                            List<ItemStack> destination = finishPhase == 1 ? finishing.outputs : finishing.bonuses;
+                            while (finishRemaining > 0 || finishQuantities.hasNext()) {
+                                if (exhausted(queryBudget, deadlineNanos, used)) return false;
+                                if (finishRemaining == 0) {
+                                    finishItem = finishQuantities.next();
+                                    finishRemaining = finishItem.quantity;
+                                }
+                                ItemStack chunk = finishRemaining <= Integer.MAX_VALUE ? finishItem.stack
+                                    : finishItem.stack.copy();
+                                chunk.stackSize = (int) Math.min(Integer.MAX_VALUE, finishRemaining);
+                                destination.add(chunk);
+                                finishRemaining -= chunk.stackSize;
+                                used++;
+                            }
+                        } else while (finishRemaining > 0 || finishFluids.hasNext()) {
                             if (exhausted(queryBudget, deadlineNanos, used)) return false;
-                            destination.add(finishItems.next());
+                            if (finishRemaining == 0) {
+                                finishFluid = finishFluids.next();
+                                finishRemaining = finishFluid.quantity;
+                            }
+                            FluidStack chunk = finishRemaining <= Integer.MAX_VALUE ? finishFluid.stack
+                                : finishFluid.stack.copy();
+                            chunk.amount = (int) Math.min(Integer.MAX_VALUE, finishRemaining);
+                            finishing.outputFluids.add(chunk);
+                            finishRemaining -= chunk.amount;
                             used++;
                         }
                         finishPhase++;
-                        if (finishPhase < 3) finishItems = (finishPhase == 1 ? outputs : bonuses).values().iterator();
+                        if (finishPhase < 3) finishQuantities = (finishPhase == 1 ? outputs : bonuses).values()
+                            .iterator();
+                        else if (finishPhase == 3) finishFluids = outputFluids.values().iterator();
                     }
                 } finally {
                     if (timed) listNanos = System.nanoTime() - start;
@@ -1063,7 +1140,10 @@ public final class CenterPlanner {
             NodeStocks stocks = nodeStocks.get(node);
             var candidates = new ArrayList<ItemStack>();
             var matchedAuxiliary = new ArrayList<ItemStack>();
-            candidates.add(lot.stack.copy());
+            ItemStack nativeLot = lot.stack.copy();
+            int nativeQuantity = (int) Math.min(Integer.MAX_VALUE, lot.quantity);
+            nativeLot.stackSize = nativeQuantity;
+            candidates.add(nativeLot);
             if (node.process.auxiliarySlots() > 0) {
                 for (ItemStack stack : stocks.items) if (stack.stackSize > 0) {
                     candidates.add(stack.copy());
@@ -1073,14 +1153,16 @@ public final class CenterPlanner {
             if (stocks.circuit != null) candidates.add(stocks.circuit.copy());
             ItemStack[] itemStocks = candidates.toArray(new ItemStack[0]);
             FluidStack[] fluidStocks = stocks.fluidInputs(CenterRecipeMemo.ordinaryLookup(map));
-            GTRecipe recipe = recipeMemo.find(map, itemStocks, fluidStocks, recipeVoltage, heat);
+            GTRecipe recipe = lot.recipe == null ? recipeMemo.find(map, itemStocks, fluidStocks, recipeVoltage, heat)
+                : lot.recipe;
+            if (recipe != null && !usableRecipe(recipe, heat)) recipe = null;
             if (stocks.reuseFluidInputs && recipeMemo.requiresDetachedInputs()) stocks.detachFluidInputs();
             if (ignoreFluids && recipe == null)
                 recipe = findWithoutFluidStock(map, node, itemStocks, recipeVoltage, heat);
             int times = 0;
             if (recipe != null) {
                 int remainingWork = workLimit - executions;
-                int limit = Math.min(lot.stack.stackSize, remainingWork + 1);
+                int limit = Math.min(nativeQuantity, remainingWork + 1);
                 if (ignoreFluids) fluidStocks = virtualFluids(recipe, limit);
                 int lo;
                 if (recipe.mInputs.length == 1 && recipe.mFluidInputs.length <= 1) {
@@ -1100,23 +1182,29 @@ public final class CenterPlanner {
                     return;
                 }
                 if (lo > 0 && recipe.isRecipeInputEqual(true, false, lo, fluidStocks, itemStocks)
-                    && itemStocks[0].stackSize < lot.stack.stackSize) times = lo;
+                    && itemStocks[0].stackSize < nativeQuantity) times = lo;
             }
             if (times == 0) {
                 if (lot.seekingEntry && nodeIndex + 1 < work.input.size()) work.input.get(nodeIndex + 1)
-                    .add(lot.stack, true, false, true, lot.origin, lot.path);
-                else if (!lot.incoming) send(lot.stack, false);
+                    .add(lot.stack, lot.quantity, true, false, true, lot.origin, lot.path);
+                else if (!lot.incoming) send(lot.stack, lot.quantity, false);
                 else {
-                    proposedRoots -= lot.stack.stackSize;
+                    proposedRoots -= Math.toIntExact(lot.quantity);
                     lot.origin.rejected = true;
                 }
                 return;
             }
-            int paid = lot.stack.stackSize - itemStocks[0].stackSize;
+            int paid = nativeQuantity - itemStocks[0].stackSize;
             if (lot.incoming) {
                 merge(consumed, lot.stack, paid);
                 payRoots(lot.origin, paid);
-                proposedRoots -= lot.stack.stackSize - paid;
+                proposedRoots -= Math.toIntExact(lot.quantity - paid);
+            } else if (lot.quantity > nativeQuantity) {
+                // Keep a recipe-input remainder together with the unsliced quantity. Each native call
+                // sees a legal stack, and successful continuations still spend the existing work budget.
+                lot.quantity -= paid;
+                lot.recipe = recipe;
+                work.input.get(nodeIndex).repeat();
             } else if (itemStocks[0].stackSize > 0) send(itemStocks[0], false);
             for (int i = 0; i < matchedAuxiliary.size(); i++) {
                 ItemStack original = matchedAuxiliary.get(i);
@@ -1157,43 +1245,111 @@ public final class CenterPlanner {
                 int target = node.target(slot, original);
                 boolean primary = slot == 0 && lot.primary && node.process.mineralYield;
                 produce(work, target, original, (long) ordinary * original.stackSize, primary, lot.origin, path);
+                if (failed) return;
                 if (extra > 0) {
-                    int added = Math.multiplyExact(extra, original.stackSize);
-                    if (bonuses.size() < MAX_OUTPUTS) merge(bonuses, original, added);
+                    long added = (long) extra * original.stackSize;
+                    addBonus(original, added);
+                    if (failed) return;
                     produce(work, target, original, added, false, lot.origin, path);
+                    if (failed) return;
                 }
             }
             for (int i = 0; i < recipe.mFluidOutputs.length; i++) {
                 FluidStack f = recipe.mFluidOutputs[i];
                 if (f != null && f.amount > 0) {
-                    int amount = Math.multiplyExact(f.amount, sample(times, recipe.getFluidOutputChance(i) / 10000.0));
-                    if (amount > 0) mergeFluid(outputFluids, f, amount);
+                    long amount = (long) f.amount * sample(times, recipe.getFluidOutputChance(i) / 10000.0);
+                    if (amount > 0) addOutputFluid(f, amount);
+                    if (failed) return;
                 }
             }
-            if (outputs.size() + outputFluids.size() > MAX_OUTPUTS) failed = workLimitReached = true;
         }
 
         private void produce(WorkGraph graph, int target, ItemStack stack, long quantity, boolean primary,
             Origin origin, double path) {
             if (quantity <= 0) return;
-            ItemStack out = stack.copy();
-            out.stackSize = Math.toIntExact(quantity);
-            if (target < 0) send(out, primary);
+            if (target < 0) send(stack, quantity, primary);
             else {
                 LotQueue queue = graph.input.get(target);
-                queue.add(out, false, primary, false, origin, path);
+                queue.add(stack.copy(), quantity, false, primary, false, origin, path);
                 if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
             }
         }
 
         private void send(ItemStack stack, boolean eligible) {
-            int quantity = stack.stackSize;
+            send(stack, stack.stackSize, eligible);
+        }
+
+        private void send(ItemStack stack, long quantity, boolean eligible) {
+            if (quantity <= 0) return;
+            if (chunks(quantity) > MAX_OUTPUTS) {
+                failed = workLimitReached = true;
+                return;
+            }
             if (eligible && gain[2] > 0) {
-                int extra = sample(quantity, gain[2] / 100);
-                if (extra > 0 && bonuses.size() < MAX_OUTPUTS) merge(bonuses, stack, extra);
+                long extra = sample(quantity, gain[2] / 100);
+                if (extra > 0) addBonus(stack, extra);
+                if (failed) return;
                 quantity = Math.addExact(quantity, extra);
             }
-            merge(outputs, stack, quantity);
+            ItemQuantity output = outputs.computeIfAbsent(itemKey(stack), key -> new ItemQuantity(stack));
+            int stackLimit = Math.max(1, Math.min(64, stack.getMaxStackSize()));
+            long before = output.quantity;
+            output.quantity = Math.addExact(before, quantity);
+            outputItemChunks = Math
+                .addExact(outputItemChunks, Math.toIntExact(chunks(output.quantity) - chunks(before)));
+            requiredItemSlots = Math
+                .addExact(requiredItemSlots, slots(output.quantity, stackLimit) - slots(before, stackLimit));
+            checkOutputBudget();
+        }
+
+        private void addBonus(ItemStack stack, long quantity) {
+            if (quantity <= 0) return;
+            ItemQuantity bonus = bonuses.computeIfAbsent(itemKey(stack), key -> new ItemQuantity(stack));
+            long before = bonus.quantity;
+            bonus.quantity = Math.addExact(before, quantity);
+            bonusChunks = Math.addExact(bonusChunks, Math.toIntExact(chunks(bonus.quantity) - chunks(before)));
+            checkOutputBudget();
+        }
+
+        private void addOutputFluid(FluidStack stack, long quantity) {
+            if (quantity <= 0) return;
+            FluidId key = FluidId.createNoCopy(stack.getFluid(), null, stack.tag);
+            FluidQuantity output = outputFluids.get(key);
+            if (output == null) {
+                output = new FluidQuantity(stack);
+                outputFluids.put(FluidId.createNoCopy(output.stack.getFluid(), null, output.stack.tag), output);
+            }
+            long before = output.quantity;
+            output.quantity = Math.addExact(before, quantity);
+            outputFluidChunks = Math
+                .addExact(outputFluidChunks, Math.toIntExact(chunks(output.quantity) - chunks(before)));
+            checkOutputBudget();
+        }
+
+        private void checkOutputBudget() {
+            if ((long) outputItemChunks + outputFluidChunks > MAX_OUTPUTS || bonusChunks > MAX_OUTPUTS)
+                failed = workLimitReached = true;
+        }
+
+        private static long slots(long quantity, int limit) {
+            return quantity / limit + (quantity % limit == 0 ? 0 : 1);
+        }
+
+        private static long chunks(long quantity) {
+            return slots(quantity, Integer.MAX_VALUE);
+        }
+
+        private long sample(long n, double p) {
+            if (n <= Integer.MAX_VALUE) return sample((int) n, p);
+            if (p <= 0) return 0;
+            if (p >= 1) return n;
+            long sampled = 0;
+            while (n > 0) {
+                int part = (int) Math.min(Integer.MAX_VALUE, n);
+                sampled = Math.addExact(sampled, sample(part, p));
+                n -= part;
+            }
+            return sampled;
         }
 
         private int sample(int n, double p) {

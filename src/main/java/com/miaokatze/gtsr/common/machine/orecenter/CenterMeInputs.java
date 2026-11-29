@@ -247,11 +247,15 @@ final class CenterMeInputs {
             if (amount <= 0 || !canUseNativeSlot()) return takeDirect(amount);
             // The public result cannot report which of several shadow deductions reached ME. With one filter,
             // the only raw write in the window is the one whose amount the native bus checks before returning.
-            ItemStack available = nativeStock();
-            if (available == null || available.stackSize < amount) return 0;
+            try {
+                if (liveGrid() == null) return 0;
+            } catch (GridAccessException unavailable) {
+                return 0;
+            }
             boolean requested = false;
             boolean success;
             try {
+                // The native window refreshes its configured slot before exposing the stock.
                 bus.startRecipeProcessing();
                 ItemStack stock = bus.getStackInSlot(index);
                 if (sameItem(stock, identity) && stock.stackSize >= amount && exactLiveSlot(stock)) {

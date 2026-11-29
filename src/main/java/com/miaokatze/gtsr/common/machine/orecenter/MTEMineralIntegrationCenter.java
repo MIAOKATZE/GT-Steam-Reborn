@@ -637,6 +637,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (debugBuild != null || totalTicks > 0 || (structure.sectorMask(te) & 1 << (slot / 6)) == 0) {
             return "The center must be formed and between batches.";
         }
+        if (pendingItems.size() >= CenterPlanner.MAX_OUTPUTS) return "The shared output is full.";
         if (grades[slot] > 0) {
             CenterModule module = MODULES[modules[slot]];
             if (!structure.remove(te, slot, module, grades[slot])) return "Module removal could not be verified.";
@@ -1422,12 +1423,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             .setMaxParallel(1)
             .build()
             .getMaxParallel();
-        long requiredSlots = 0, distinctSlots = 0;
+        long requiredSlots = batch.requiredItemSlots, distinctSlots = 0;
         double availableSlots = 0;
-        for (ItemStack item : batch.outputs) {
-            int limit = Math.max(1, Math.min(64, item.getMaxStackSize()));
-            requiredSlots += ((long) item.stackSize + limit - 1) / limit;
-        }
         for (MTEHatchOutputBus bus : mOutputBusses) if (bus.isValid()) {
             if (bus instanceof MTEHatchOutputBusCompressed packed) {
                 var inventory = packed.getAEInventory();
@@ -1444,7 +1441,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         for (FluidStack fluid : batch.outputFluids) requiredFluid += fluid.amount;
         for (MTEHatchOutput hatch : mOutputHatches) if (hatch.isValid()) availableFluid += hatch.getCapacity();
         double itemFraction = requiredSlots == 0 ? 1
-            : Math.min(availableSlots / requiredSlots, (double) distinctSlots / batch.outputs.size());
+            : Math.min(availableSlots / requiredSlots, (double) distinctSlots / batch.distinctOutputs);
         double fluidFraction = requiredFluid == 0 ? 1 : (double) availableFluid / requiredFluid;
         return Math.min(itemFraction, fluidFraction);
     }

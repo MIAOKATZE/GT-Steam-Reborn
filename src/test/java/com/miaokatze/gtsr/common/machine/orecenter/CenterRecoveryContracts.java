@@ -126,6 +126,7 @@ public final class CenterRecoveryContracts {
         aeObjects.put(new cpw.mods.fml.common.DummyModContainer(aeMetadata), appeng.core.AppEng.instance());
         set(get(cpw.mods.fml.common.Loader.instance(), "modController"), "modObjectList", aeObjects);
         CenterOutputStagingFixture.run();
+        CenterLongOutputRecoveryFixture.run();
         CenterAdmissionStagingFixture.run();
         monitor();
         fullCadence();
