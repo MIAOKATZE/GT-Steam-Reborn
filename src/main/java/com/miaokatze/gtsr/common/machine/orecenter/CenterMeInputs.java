@@ -11,10 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.LongFluidSource;
+import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
@@ -33,12 +36,13 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.util.GTUtility.FluidId;
 import gregtech.api.util.GTUtility.ItemId;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.MTEHatchInputME;
 
-/** Center-only native stocking views. No recipe window, fake stack or native transaction is retained. */
+/** Center stocking views. Native recipe windows are confined to the synchronous payment call. */
 final class CenterMeInputs {
 
     private CenterMeInputs() {}
@@ -78,9 +82,12 @@ final class CenterMeInputs {
                     types = new LinkedHashMap<>();
                     networks.put(network, types);
                 }
+                int configured = 0;
+                ItemSource only = null;
                 for (int index = 0; index < MTEHatchInputBusME.SLOT_COUNT; index++) {
                     ItemStack config = bus.getSlotConfig(index);
                     if (config == null) continue;
+                    configured++;
                     // GT returns a private copy. Keep it for identity checks and create a template only for accepted slots.
                     config.stackSize = 1;
                     ItemId identity = ItemId.createNoCopy(config);
@@ -88,8 +95,10 @@ final class CenterMeInputs {
                         ItemSource source = new ItemSource(bus, index, network, config, owner, actionSource);
                         types.put(identity, source);
                         result.add(source);
+                        only = source;
                     }
                 }
+                if (configured == 1 && only != null) only.singleFilter = true;
             } catch (GridAccessException unavailable) {
                 // An offline native stocking bus offers no input evidence.
             }
@@ -97,11 +106,15 @@ final class CenterMeInputs {
         return result;
     }
 
+    static boolean supportsFluid(MTEHatchInput hatch) {
+        return hatch.getClass() == MTEHatchInputME.class || hatch.getClass() == MTEHatchCriticalInputME.class;
+    }
+
     static List<FluidSource> fluids(List<MTEHatchInput> hatches) {
         List<FluidSource> result = new ArrayList<>();
         Map<Object, Map<FluidId, FluidSource>> networks = new IdentityHashMap<>();
         for (MTEHatchInput candidate : hatches) {
-            if (candidate == null || candidate.getClass() != MTEHatchInputME.class) continue;
+            if (candidate == null || !supportsFluid(candidate)) continue;
             MTEHatchInputME hatch = (MTEHatchInputME) candidate;
             if (!hatch.isValid() || !hatch.isAllowedToWork()
                 || !hatch.getProxy()
@@ -119,9 +132,12 @@ final class CenterMeInputs {
                 for (int index = 0; index < MTEHatchInputME.SLOT_COUNT; index++) {
                     FluidStack config = hatch.getSlotConfig(index);
                     if (config == null) continue;
-                    FluidSource source = new FluidSource(hatch, index, network, config);
-                    FluidId identity = FluidId.create(source.identity);
+                    FluidId identity = FluidId.create(config);
                     if (!types.containsKey(identity)) {
+                        LongFluidSource longSource = hatch instanceof MTEHatchCriticalInputME critical
+                            ? critical.getLongInputSource(index) : null;
+                        if (hatch instanceof MTEHatchCriticalInputME && longSource == null) continue;
+                        FluidSource source = new FluidSource(hatch, index, network, config, longSource);
                         types.put(identity, source);
                         result.add(source);
                     }
@@ -142,6 +158,7 @@ final class CenterMeInputs {
         private final IGregTechTileEntity owner;
         private final MachineSource actionSource;
         private final IAEItemStack requestTemplate;
+        private boolean singleFilter;
 
         private ItemSource(MTEHatchInputBusME bus, int index, IMEMonitor<IAEItemStack> network, ItemStack identity,
             IGregTechTileEntity owner, MachineSource actionSource) {
@@ -172,12 +189,20 @@ final class CenterMeInputs {
         }
 
         ItemStack get() {
+            if (canUseNativeSlot()) {
+                ItemStack stock = nativeStock();
+                return stock == null ? null : stock.copy();
+            }
             IAEItemStack available = simulate(Integer.MAX_VALUE);
             return available == null || available.getStackSize() <= 0 ? null : available.getItemStack();
         }
 
         boolean has(ItemStack expected, int amount) {
             if (expected == null || amount <= 0) return false;
+            if (canUseNativeSlot()) {
+                ItemStack stock = nativeStock();
+                return sameItem(stock, expected) && stock.stackSize >= amount;
+            }
             IAEItemStack available = simulate(amount);
             return available != null && available.getStackSize() >= amount && available.isSameType(expected);
         }
@@ -191,7 +216,57 @@ final class CenterMeInputs {
             }
         }
 
-        int take(int amount) {
+        private boolean canUseNativeSlot() {
+            if (!singleFilter) return false;
+            for (int slot = 0; slot < MTEHatchInputBusME.SLOT_COUNT; slot++) {
+                if (slot != index && bus.getSlotConfig(slot) != null) return false;
+            }
+            return true;
+        }
+
+        private ItemStack nativeStock() {
+            try {
+                if (liveGrid() == null) return null;
+                bus.updateInformationSlot(index);
+                ItemStack stock = bus.getFirstValidStack();
+                return sameItem(stock, identity) ? stock : null;
+            } catch (GridAccessException unavailable) {
+                return null;
+            }
+        }
+
+        int take(int amount, MTEMultiBlockBase host) {
+            if (amount <= 0 || !canUseNativeSlot()) return takeDirect(amount);
+            // The public result cannot report which of several shadow deductions reached ME. With one filter,
+            // the only raw write in the window is the one whose amount the native bus checks before returning.
+            ItemStack available = nativeStock();
+            if (available == null || available.stackSize < amount) return 0;
+            boolean requested = false;
+            boolean success;
+            try {
+                bus.startRecipeProcessing();
+                ItemStack stock = bus.getStackInSlot(index);
+                if (sameItem(stock, identity) && stock.stackSize >= amount && exactLiveSlot(stock)) {
+                    stock.stackSize -= amount;
+                    requested = true;
+                }
+            } finally {
+                var result = bus.endRecipeProcessing(host);
+                success = result != null && result.wasSuccessful();
+            }
+            // An unsuccessful native result does not distinguish zero payment from a partial actual debit.
+            return requested ? (success ? amount : -1) : 0;
+        }
+
+        private boolean exactLiveSlot(ItemStack stock) {
+            try {
+                return liveGrid() != null && bus.getStackInSlot(index) == stock && canUseNativeSlot();
+            } catch (GridAccessException unavailable) {
+                return false;
+            }
+        }
+
+        int takeDirect(int amount) {
             if (amount <= 0) return 0;
             try {
                 IGrid grid = liveGrid();
@@ -210,6 +285,10 @@ final class CenterMeInputs {
         }
     }
 
+    private static boolean sameItem(ItemStack a, ItemStack b) {
+        return a != null && b != null && a.isItemEqual(b) && ItemStack.areItemStackTagsEqual(a, b);
+    }
+
     static final class FluidSource {
 
         final MTEHatchInputME hatch;
@@ -219,8 +298,10 @@ final class CenterMeInputs {
         private final FluidStack identity;
         private final IGregTechTileEntity owner;
         private final List<MTEHatch> source;
+        private final LongFluidSource longSource;
 
-        private FluidSource(MTEHatchInputME hatch, int index, IMEMonitor<IAEFluidStack> network, FluidStack config) {
+        private FluidSource(MTEHatchInputME hatch, int index, IMEMonitor<IAEFluidStack> network, FluidStack config,
+            LongFluidSource longSource) {
             this.hatch = hatch;
             this.index = index;
             this.network = network;
@@ -229,6 +310,7 @@ final class CenterMeInputs {
             identity = prototype.copy();
             owner = hatch.getBaseMetaTileEntity();
             source = Collections.singletonList(hatch);
+            this.longSource = longSource;
         }
 
         boolean valid() {
@@ -251,7 +333,11 @@ final class CenterMeInputs {
         }
 
         long amount(long cap) {
-            return cap <= 0 || !valid() ? 0 : GTSRHatchFluidAccess.probeFluidAmountAcross(source, identity, cap);
+            if (cap <= 0 || !valid()) return 0;
+            if (longSource != null) return Math.min(cap, longSource.available());
+            int nativeAmount = drain((int) Math.min(cap, Integer.MAX_VALUE), false);
+            return cap <= Integer.MAX_VALUE || nativeAmount < Integer.MAX_VALUE ? nativeAmount
+                : GTSRHatchFluidAccess.probeFluidAmountAcross(source, identity, cap);
         }
 
         long amount(Fluid fluid, FluidStack exact, long cap) {
@@ -260,7 +346,15 @@ final class CenterMeInputs {
         }
 
         long take(long amount) {
-            return amount <= 0 || !valid() ? 0 : GTSRHatchFluidAccess.depleteFluidAcross(source, identity, amount);
+            if (amount <= 0 || !valid()) return 0;
+            if (longSource != null) return longSource.extract(amount, true);
+            return amount <= Integer.MAX_VALUE ? drain((int) amount, true)
+                : GTSRHatchFluidAccess.depleteFluidAcross(source, identity, amount);
+        }
+
+        private int drain(int amount, boolean commit) {
+            FluidStack taken = hatch.drain(ForgeDirection.UNKNOWN, new FluidStack(identity, amount), commit);
+            return taken != null && taken.isFluidEqual(identity) ? Math.min(amount, Math.max(taken.amount, 0)) : 0;
         }
     }
 }

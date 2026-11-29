@@ -145,6 +145,7 @@ final class TestLabCenterMePackageChecks {
         result.put("finiteCellNbtMatchesMonitor", true);
         try {
             result.put("nativeMeteredDebit", meteredDebit(meSlots));
+            result.put("nativeMultiSlotReceiptBoundary", nativeMultiSlotReceiptBoundary());
         } catch (GridAccessException failure) {
             throw new IllegalStateException("Finite native ME grid became unavailable", failure);
         }
@@ -152,6 +153,62 @@ final class TestLabCenterMePackageChecks {
             "boundary",
             "production itemSlots/MeSlot.takePackage and real ME payment only; no ME module installation, structure or player-permission acceptance");
         return result;
+    }
+
+    private Map<String, Object> nativeMultiSlotReceiptBoundary() throws GridAccessException {
+        network.supplyItem(packages[0], 1);
+        network.supplyItem(packages[1], 1);
+        var monitor = bus.getProxy().getStorage().getItemInventory();
+        var listener = new IMEMonitorHandlerReceiver<IAEItemStack>() {
+            private boolean replaced;
+
+            @Override
+            public boolean isValid(Object token) { return token == this; }
+
+            @Override
+            public void postChange(IBaseMonitor<IAEItemStack> inventory, Iterable<IAEItemStack> changes,
+                BaseActionSource source) {
+                if (replaced || !(source instanceof MachineSource machine)
+                    || machine.via != bus.getBaseMetaTileEntity()) return;
+                for (IAEItemStack delta : changes) if (delta.getStackSize() < 0) {
+                    replaced = true;
+                    // Reapplying the same filter replaces the native slot object, even with identical item and NBT.
+                    bus.setSlotConfig(filters[1], packages[1]);
+                    break;
+                }
+            }
+
+            @Override
+            public void onListUpdate() {}
+        };
+        monitor.addListener(listener, listener);
+        boolean nativeSuccess;
+        try {
+            bus.startRecipeProcessing();
+            try {
+                ItemStack first = bus.getStackInSlot(filters[0]), second = bus.getStackInSlot(filters[1]);
+                require(ItemStack.areItemStacksEqual(first, packages[0])
+                    && ItemStack.areItemStacksEqual(second, packages[1]), "Bad initial native shadows");
+                first.stackSize--;
+                second.stackSize--;
+            } finally {
+                nativeSuccess = bus.endRecipeProcessing(center).wasSuccessful();
+            }
+            Map<String, Long> remaining = network.inputItems();
+            require(
+                nativeSuccess && remaining.equals(java.util.Collections.singletonMap(key(packages[1]), 1L)),
+                "Native multi-slot probe did not reproduce success with an uncharged second slot");
+            network.verifyInputCells();
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("nativeSuccess", nativeSuccess);
+            result.put("sameIdentityFilterReapplied", true);
+            result.put("unpaidSecondSlotStillInStorage", true);
+            return result;
+        } finally {
+            monitor.removeListener(listener);
+            bus.setSlotConfig(filters[1], packages[1]);
+            network.removeUnusedInput();
+        }
     }
 
     private Map<String, Object> meteredDebit(List<Object> slots) throws ReflectiveOperationException, GridAccessException {

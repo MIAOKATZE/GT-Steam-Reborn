@@ -77,7 +77,6 @@ import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.client.GTSoundLoop;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
-import gregtech.common.tileentities.machines.MTEHatchInputME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 import io.netty.buffer.ByteBuf;
@@ -425,7 +424,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         Class<?> type = meta.getClass();
         return type == MTEHatchInput.class || type == MTEHatchInputBus.class
             || type == MTEHatchInputBusME.class
-            || type == MTEHatchInputME.class
+            || meta instanceof MTEHatchInput input && CenterMeInputs.supportsFluid(input)
             || type == MTEHatchOutputBusME.class
             || type == MTEHatchOutputME.class
             || type == MTEHatchInputBusCompressed.class
@@ -1272,7 +1271,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 } else taken = debit.getKey()
                     .take(debit.getValue());
                 if (taken != debit.getValue()) {
-                    paymentFault(te, payment, appliedItems, appliedFluids, taken, "item");
+                    paymentFault(te, payment, appliedItems, appliedFluids, taken,
+                        taken < 0 ? "item:native_window" : "item");
                     return false;
                 }
                 appliedItems++;
@@ -1830,10 +1830,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private static final class MeSlot extends Slot {
 
+        private final MTEMineralIntegrationCenter host;
         private final CenterMeInputs.ItemSource source;
 
-        MeSlot(CenterMeInputs.ItemSource source) {
+        MeSlot(MTEMineralIntegrationCenter host, CenterMeInputs.ItemSource source) {
             super(source.bus.getBaseMetaTileEntity(), source.index);
+            this.host = host;
             this.source = source;
         }
 
@@ -1855,12 +1857,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 && current.stackSize >= 1
                 && current.isItemEqual(expected)
                 && ItemStack.areItemStackTagsEqual(current, expected)
-                && source.take(1) == 1;
+                && source.takeDirect(1) == 1;
         }
 
         @Override
         int take(int count) {
-            return source.take(count);
+            return source.take(count, host);
         }
     }
 
@@ -1963,20 +1965,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             IGregTechTileEntity te = bus.getBaseMetaTileEntity();
             for (int i = 0; i < te.getSizeInventory(); i++) if (bus.isValidSlot(i)) next.add(new Slot(te, i));
         }
-        for (CenterMeInputs.ItemSource source : CenterMeInputs.items(mInputBusses)) next.add(new MeSlot(source));
+        for (CenterMeInputs.ItemSource source : CenterMeInputs.items(mInputBusses)) next.add(new MeSlot(this, source));
         return next;
     }
 
     private List<FluidSlot> fluidSlots() {
         boolean me = false;
-        for (MTEHatchInput hatch : mInputHatches) if (hatch.getClass() == MTEHatchInputME.class) {
+        for (MTEHatchInput hatch : mInputHatches) if (CenterMeInputs.supportsFluid(hatch)) {
             me = true;
             break;
         }
         if (!me && inputFluidSlots != null && inputFluidSlotCount == mInputHatches.size()) return inputFluidSlots;
         List<FluidSlot> next = new ArrayList<>();
         for (MTEHatchInput hatch : mInputHatches)
-            if (hatch.isValid() && hatch.getClass() != MTEHatchInputME.class) next.add(new FluidSlot(hatch));
+            if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) next.add(new FluidSlot(hatch));
         for (CenterMeInputs.FluidSource source : CenterMeInputs.fluids(mInputHatches))
             next.add(new MeFluidSlot(source));
         inputFluidSlotCount = mInputHatches.size();

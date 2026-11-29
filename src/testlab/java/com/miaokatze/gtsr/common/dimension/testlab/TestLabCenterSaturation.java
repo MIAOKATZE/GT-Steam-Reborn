@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry.SaturationLoad;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -75,7 +76,8 @@ final class TestLabCenterSaturation implements TestLabTask {
     private MTEHatchInput steam;
     private MTEHatchInputBusCompressed bootstrapInput;
     private IGregTechTileEntity bootstrapFluid, bootstrapOutput, bootstrapFluidOutput;
-    private MTEHatchInputME ingredients;
+    private MTEHatchCriticalInputME ingredients;
+    private MTEHatchInputME nativeFluidProbe;
     private MTEHatchOutputBusME output;
     private MTEHatchOutputME fluidOutput;
     private TestLabCenterMeNetwork network;
@@ -228,6 +230,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             phaseSince = tick;
         } else if (phase == 3 && tick - phaseSince >= 60) {
             if (!network.ready() || !center.mMachine) return null;
+            verifyNativeFluidDebit();
             require(
                 output.getProvider()
                     .getCacheCapacity() >= requiredItemOutputCache
@@ -349,7 +352,7 @@ final class TestLabCenterSaturation implements TestLabTask {
         inputs.add((MTEHatchInputBusME) firstInput.getMetaTileEntity());
         for (int i = 1; i < 16; i++)
             inputs.add((MTEHatchInputBusME) placePort(world, ItemList.Hatch_Input_Bus_ME.get(1)).getMetaTileEntity());
-        ingredients = (MTEHatchInputME) replacePort(world, bootstrapFluid, ItemList.Hatch_Input_ME.get(1))
+        ingredients = (MTEHatchCriticalInputME) replacePort(world, bootstrapFluid, GTSRItemList.CriticalInputHatchME.get(1))
             .getMetaTileEntity();
         output = (MTEHatchOutputBusME) replacePort(world, bootstrapOutput, ItemList.Hatch_Output_Bus_ME.get(1))
             .getMetaTileEntity();
@@ -366,16 +369,22 @@ final class TestLabCenterSaturation implements TestLabTask {
             network.input(bus);
         }
         require(
-            placed == VARIETIES && ingredients.getClass() == MTEHatchInputME.class
+            placed == VARIETIES && ingredients.getClass() == MTEHatchCriticalInputME.class
                 && output.getClass() == MTEHatchOutputBusME.class
                 && fluidOutput.getClass() == MTEHatchOutputME.class,
-            "ME saturation requires the exact native storage input and output classes");
+            "ME saturation requires native item and output ports and the exact critical long fluid input");
         ingredients.getBaseMetaTileEntity()
             .enableWorking();
         ingredients.setConnectsToAllSides(false);
         ingredients.setSlotConfig(0, new FluidStack(FluidRegistry.WATER, 1));
         ingredients.setSlotConfig(1, new FluidStack(speedType, 1));
         ingredients.setSlotConfig(2, new FluidStack(parallelType, 1));
+        nativeFluidProbe = (MTEHatchInputME) TestLabFixtures.machine(world, x - 128, y, z - 96,
+            ItemList.Hatch_Input_ME.get(1).getItemDamage()).getMetaTileEntity();
+        nativeFluidProbe.getBaseMetaTileEntity().enableWorking();
+        nativeFluidProbe.setConnectsToAllSides(false);
+        nativeFluidProbe.setSlotConfig(0, new FluidStack(FluidRegistry.WATER, 1));
+        network.input(nativeFluidProbe);
         output.setConnectsToAllSides(false);
         fluidOutput.setConnectsToAllSides(false);
         // Native inventory setters notify each provider; the cells expand the hatch cache, not the resource supply.
@@ -406,6 +415,33 @@ final class TestLabCenterSaturation implements TestLabTask {
         network.output(output);
         network.output(fluidOutput);
         require(port == 24 && port <= 64, "ME saturation must use 24 total machine hatches within the 64-hatch cap");
+    }
+
+    private void verifyNativeFluidDebit() {
+        require(nativeFluidProbe.getClass() == MTEHatchInputME.class, "Expected exact native probe hatch");
+        network.supplyFluid(FluidRegistry.WATER, 2350);
+        try {
+            String packageName = MTEMineralIntegrationCenter.class.getPackage().getName();
+            Class<?> access = Class.forName(packageName + ".CenterMeInputs");
+            var discover = access.getDeclaredMethod("fluids", List.class);
+            discover.setAccessible(true);
+            List<?> sources = (List<?>) discover.invoke(null, Collections.singletonList(nativeFluidProbe));
+            require(sources.size() == 1, "Expected one exact native water source");
+            Object source = sources.get(0);
+            var amount = source.getClass().getDeclaredMethod("amount", long.class);
+            var take = source.getClass().getDeclaredMethod("take", long.class);
+            amount.setAccessible(true);
+            take.setAccessible(true);
+            require((long) amount.invoke(source, 2351L) == 2350
+                && (long) amount.invoke(source, 2000L) == 2000, "Native fluid quote lost actual stock or request bound");
+            require((long) take.invoke(source, 1050L) == 1050
+                && (long) amount.invoke(source, 2351L) == 1300, "Native partial take did not reach the actual ME cell");
+            require((long) take.invoke(source, 1300L) == 1300
+                && (long) amount.invoke(source, 2351L) == 0, "Native fluid probe left a residual supply");
+            network.verifyInputCells();
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot observe the production native fluid source", failure);
+        }
     }
 
     private IGregTechTileEntity replacePort(WorldServer world, IGregTechTileEntity previous, ItemStack stack) {
@@ -736,7 +772,8 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("physicalHatches", port);
         details.put("maximumMachineHatches", 64);
         details.put("inputClass", MTEHatchInputBusME.class.getName());
-        details.put("inputFluidClass", MTEHatchInputME.class.getName());
+        details.put("inputFluidClass", ingredients.getClass().getName());
+        details.put("nativeSmallFluidBoundary", "native ME hatch drained 1050 + 1300 L through the production source before timing");
         details.put("outputClass", MTEHatchOutputBusME.class.getName());
         details.put("outputFluidClass", MTEHatchOutputME.class.getName());
         details.put("waterMeTargetL", supplyTargets.get(FluidRegistry.WATER));
