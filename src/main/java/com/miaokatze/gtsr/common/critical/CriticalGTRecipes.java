@@ -100,24 +100,18 @@ public final class CriticalGTRecipes {
                 recipe.mDuration,
                 CriticalStellarPolicy.MAX_PARALLEL);
             if (powerParallel <= 0) continue;
-            ParallelHelper limit = helper(
-                recipe,
-                copies(items),
-                copies(fluids),
-                powerParallel,
-                Long.MAX_VALUE,
-                false,
-                false);
-            int low = 0, high = limit.getCurrentParallel();
-            while (low < high) {
-                int middle = low + (high - low + 1) / 2;
-                if (fits(state, recipe, middle)) low = middle;
-                else high = middle - 1;
-            }
-            if (low == 0) continue;
+            int plannedParallel = outputLimitedParallel(state, recipe, items, fluids, powerParallel, Long.MAX_VALUE);
+            if (plannedParallel == 0) continue;
             ItemStack[] remainingItems = copies(items);
             FluidStack[] remainingFluids = copies(fluids);
-            ParallelHelper execution = helper(recipe, remainingItems, remainingFluids, low, Long.MAX_VALUE, true, true);
+            ParallelHelper execution = helper(
+                recipe,
+                remainingItems,
+                remainingFluids,
+                plannedParallel,
+                Long.MAX_VALUE,
+                true,
+                true);
             int parallel = execution.getCurrentParallel();
             if (parallel <= 0) continue;
             return new RecipeMatch(
@@ -305,25 +299,18 @@ public final class CriticalGTRecipes {
         if (!recipe.mEnabled || recipe.mFakeRecipe || recipe.mEUt < 0 || recipe.mEUt > voltage || power < 0)
             return null;
         long undiscountedPower = power > Long.MAX_VALUE / 100L ? Long.MAX_VALUE : power * 100L;
-        ParallelHelper limit = helper(
-            recipe,
-            copies(items),
-            copies(fluids),
-            maxParallel,
-            undiscountedPower,
-            false,
-            false);
-        int maximum = limit.getCurrentParallel();
-        int low = 0, high = maximum;
-        while (low < high) {
-            int middle = low + (int) (((long) high - low + 1L) / 2L);
-            if (fits(state, recipe, middle)) low = middle;
-            else high = middle - 1;
-        }
-        if (low == 0) return null;
+        int plannedParallel = outputLimitedParallel(state, recipe, items, fluids, maxParallel, undiscountedPower);
+        if (plannedParallel == 0) return null;
         ItemStack[] remainingItems = copies(items);
         FluidStack[] remainingFluids = copies(fluids);
-        ParallelHelper execution = helper(recipe, remainingItems, remainingFluids, low, undiscountedPower, true, true);
+        ParallelHelper execution = helper(
+            recipe,
+            remainingItems,
+            remainingFluids,
+            plannedParallel,
+            undiscountedPower,
+            true,
+            true);
         int actual = execution.getCurrentParallel();
         if (actual <= 0) return null;
         long rawEu = (long) recipe.mEUt * actual;
@@ -337,6 +324,18 @@ public final class CriticalGTRecipes {
             400,
             eut,
             0);
+    }
+
+    private static int outputLimitedParallel(CriticalMachineState state, GTRecipe recipe, ItemStack[] items,
+        FluidStack[] fluids, int maxParallel, long power) {
+        ParallelHelper limit = helper(recipe, copies(items), copies(fluids), maxParallel, power, false, false);
+        int low = 0, high = limit.getCurrentParallel();
+        while (low < high) {
+            int middle = low + (int) (((long) high - low + 1L) / 2L);
+            if (fits(state, recipe, middle)) low = middle;
+            else high = middle - 1;
+        }
+        return low;
     }
 
     private static ParallelHelper helper(GTRecipe recipe, ItemStack[] items, FluidStack[] fluids, int maximum,

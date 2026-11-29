@@ -2038,23 +2038,29 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public boolean isStandardHatch(CriticalGeometry.Voxel v) {
-        if (!CriticalStructures.isHatchPosition(this, v)) return false;
+        return findStandardHatch(v) != null;
+    }
+
+    /** Returns the attached hatch at a valid, loaded port, or null if no eligible hatch is present. */
+    public TileEntity findStandardHatch(CriticalGeometry.Voxel v) {
+        if (!CriticalStructures.isHatchPosition(this, v)) return null;
         boolean oldRow = "v2_optional_work_port".equals(v.model);
-        if (v2LayoutRevision >= 33 && (oldRow || CriticalLayoutDefinition.isTerraceWorkPort(v))) return false;
-        if (CriticalLayoutDefinition.isSupplyHullWorkPort(v) && !ownsHullSupport(v)) return false;
-        if (CriticalLayoutDefinition.isTerraceWorkPort(v) && !ownsTerraceSupport(v)) return false;
+        if (v2LayoutRevision >= 33 && (oldRow || CriticalLayoutDefinition.isTerraceWorkPort(v))) return null;
+        if (CriticalLayoutDefinition.isSupplyHullWorkPort(v) && !ownsHullSupport(v)) return null;
+        if (CriticalLayoutDefinition.isTerraceWorkPort(v) && !ownsTerraceSupport(v)) return null;
         if (worldObj == null || !worldObj.getChunkProvider()
-            .chunkExists(wx(v) >> 4, wz(v) >> 4)) return false;
+            .chunkExists(wx(v) >> 4, wz(v) >> 4)) return null;
         if (oldRow && usesSupplyHullUpgrade()) {
             allVoxels();
-            if (jobFingerprint != modelFingerprint || !ownsTask()) return false;
+            if (jobFingerprint != modelFingerprint || !ownsTask()) return null;
             Integer support = protectionIndices.get(CriticalGeometry.Voxel.positionKey(v.x, v.y - 1, v.z));
             if (support == null || !placed.get(support)
                 || supplyPaidRetired.get(support)
-                || !matchesMaterial(allVoxels().get(support))) return false;
+                || !matchesMaterial(allVoxels().get(support))) return null;
         }
         TileEntity tile = worldObj.getTileEntity(wx(v), wy(v), wz(v));
-        return CriticalLoomStructure.isLoomVoxel(v) ? isLoomHatchHost(tile) : isStandardHatchHost(tile);
+        boolean supported = CriticalLoomStructure.isLoomVoxel(v) ? isLoomHatchHost(tile) : isStandardHatchHost(tile);
+        return supported ? tile : null;
     }
 
     public static boolean isStandardHatchHost(TileEntity tile) {

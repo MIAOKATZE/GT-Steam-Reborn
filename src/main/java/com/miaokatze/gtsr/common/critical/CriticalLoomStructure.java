@@ -19,6 +19,7 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -49,6 +50,17 @@ public final class CriticalLoomStructure {
     private static int top(CriticalMachineState state) {
         return CriticalCompiledLayout.forState(state)
             .loomTop();
+    }
+
+    static Vec3Impl controllerOffset(CriticalMachineState state, boolean selector) {
+        if (!CriticalGeometry.isV2(state)) return new Vec3Impl(
+            CriticalLayoutDefinition.V1_LOOM_CONTROLLER_A,
+            CriticalLayoutDefinition.V1_LOOM_TOP,
+            CriticalLayoutDefinition.V1_LOOM_CONTROLLER_C);
+        return new Vec3Impl(
+            CriticalStructureAlignment.controllerA(selector),
+            top(state) - state.getControllerY(),
+            CriticalStructureAlignment.controllerC(selector));
     }
 
     public static List<CriticalGeometry.Voxel> hatchPorts() {
@@ -141,8 +153,8 @@ public final class CriticalLoomStructure {
         if (CriticalGeometry.isV2(local) && tile.getFrontFacing() != local.getControllerFacing(host.isKindSelector()))
             return false;
         // The native definition validates these same materials/controllers and registers hatches in one walk.
-        int top = CriticalGeometry.isV2(local) ? top(local) : CriticalLayoutDefinition.V1_LOOM_TOP;
-        if (!definition(host).check(
+        Vec3Impl offset = controllerOffset(local, host.isKindSelector());
+        return definition(host).check(
             host,
             PIECE,
             world,
@@ -150,13 +162,10 @@ public final class CriticalLoomStructure {
             tile.getXCoord(),
             tile.getYCoord(),
             tile.getZCoord(),
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerA(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_A,
-            top - local.getControllerY(),
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerC(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_C,
-            false)) return false;
-        return true;
+            offset.get0(),
+            offset.get1(),
+            offset.get2(),
+            false);
     }
 
     public static boolean validateInterfaces(MTECriticalMachine host) {
@@ -167,33 +176,17 @@ public final class CriticalLoomStructure {
     public static void construct(MTECriticalMachine host, ItemStack trigger, boolean hintsOnly) {
         IGregTechTileEntity tile = host.getBaseMetaTileEntity();
         if (tile == null) return;
-        CriticalMachineState local = host.getCriticalState();
-        host.buildCriticalPiece(
-            PIECE,
-            trigger,
-            hintsOnly,
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerA(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_A,
-            CriticalGeometry.isV2(local) ? top(local) - local.getControllerY() : CriticalLayoutDefinition.V1_LOOM_TOP,
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerC(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_C);
+        Vec3Impl offset = controllerOffset(host.getCriticalState(), host.isKindSelector());
+        host.buildCriticalPiece(PIECE, trigger, hintsOnly, offset.get0(), offset.get1(), offset.get2());
     }
 
     public static int survivalConstruct(MTECriticalMachine host, ItemStack trigger, int budget,
         ISurvivalBuildEnvironment env) {
         IGregTechTileEntity tile = host.getBaseMetaTileEntity();
         if (tile == null) return -1;
-        CriticalMachineState local = host.getCriticalState();
-        return host.survivalBuildCriticalPiece(
-            PIECE,
-            trigger,
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerA(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_A,
-            CriticalGeometry.isV2(local) ? top(local) - local.getControllerY() : CriticalLayoutDefinition.V1_LOOM_TOP,
-            CriticalGeometry.isV2(local) ? CriticalStructureAlignment.controllerC(host.isKindSelector())
-                : CriticalLayoutDefinition.V1_LOOM_CONTROLLER_C,
-            budget,
-            env);
+        Vec3Impl offset = controllerOffset(host.getCriticalState(), host.isKindSelector());
+        return host
+            .survivalBuildCriticalPiece(PIECE, trigger, offset.get0(), offset.get1(), offset.get2(), budget, env);
     }
 
     /** Native elements remain visible to StructureLib-aware construction tools. */

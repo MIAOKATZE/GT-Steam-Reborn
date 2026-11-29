@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -34,6 +35,15 @@ import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.gtnewhorizon.structurelib.structure.IStructureElement.PlaceResult;
+import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
+import com.gtnewhorizon.structurelib.util.Vec3Impl;
+import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
+
+import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
 
 /** Actual physical writes, collision, ownership, funding checkpoints and teardown with a sparse World. */
 public final class CriticalPhysicalConstructionContract {
@@ -49,6 +59,16 @@ public final class CriticalPhysicalConstructionContract {
         int attempts;
         boolean reject;
         @Override public T put(String key, T value) { attempts++; return reject ? get(key) : super.put(key, value); }
+    }
+
+    private static final class TileReads extends HashMap<String, TileEntity> {
+        int reads;
+
+        @Override
+        public TileEntity get(Object key) {
+            reads++;
+            return super.get(key);
+        }
     }
 
     private static final class Player extends EntityPlayerMP {
@@ -102,6 +122,75 @@ public final class CriticalPhysicalConstructionContract {
         check(state.areStructureChunksLoaded(), "Restoring actual chunk availability restores the original loading gate");
     }
 
+    private static void singularityLocator() throws Exception {
+        SparseWorld world = world();
+        IStructureElementCheckOnly<?> locator = GTSRStructureUtility.singularityLocator();
+        int x = 5, y = 64, z = -4;
+        String cell = key(x, y, z);
+        Block original = BlocksGTSR.runawaySingularity;
+        Block singularity = new Block(Material.rock) {};
+        Block obstacle = new Block(Material.rock) {};
+        try {
+            BlocksGTSR.runawaySingularity = singularity;
+            check(locator.check(null, world, x, y, z), "Empty singularity cell is valid before operation");
+            world.blocks.put(cell, singularity);
+            check(locator.check(null, world, x, y, z), "Running singularity keeps the cell valid");
+            world.blocks.put(cell, obstacle);
+            check(!locator.check(null, world, x, y, z), "A foreign block cannot fill the singularity cell");
+            check(!locator.spawnHint(null, world, x, y, z, null)
+                && !locator.placeBlock(null, world, x, y, z, null)
+                && locator.survivalPlaceBlock(null, world, x, y, z, null, null) == PlaceResult.REJECT_CONTINUE
+                && world.blocks.get(cell) == obstacle, "Native check-only element never replaces a block or draws a hint");
+        } finally {
+            BlocksGTSR.runawaySingularity = original;
+        }
+    }
+
+    private static void loomOffsetsAndHatchLookup() throws Exception {
+        SparseWorld world = world();
+        CriticalMachineState legacy = new CriticalMachineState();
+        legacy.readFromNBT(new NBTTagCompound());
+        Vec3Impl oldOffset = new Vec3Impl(7, 35, 1);
+        check(oldOffset.equals(CriticalLoomStructure.controllerOffset(legacy, true))
+            && oldOffset.equals(CriticalLoomStructure.controllerOffset(legacy, false)),
+            "Legacy loom uses the original controller origin");
+        for (ForgeDirection direction : new ForgeDirection[] {
+            ForgeDirection.NORTH, ForgeDirection.EAST, ForgeDirection.SOUTH, ForgeDirection.WEST }) {
+            CriticalMachineState modern = state(world, 33, direction);
+            int maxY = CriticalLoomStructure.voxels(modern).stream().mapToInt(voxel -> voxel.y).max()
+                .orElseThrow(() -> new AssertionError("Current loom layout must contain physical cells"));
+            check(new Vec3Impl(55, maxY - 4, 47).equals(CriticalLoomStructure.controllerOffset(modern, true)),
+                "Modern selector origin follows the authored loom, facing " + direction);
+            check(new Vec3Impl(56, maxY - 4, 76).equals(CriticalLoomStructure.controllerOffset(modern, false)),
+                "Modern main-counterpart origin follows the authored loom, facing " + direction);
+        }
+
+        CriticalMachineState modern = state(world, 33, ForgeDirection.NORTH);
+        CriticalGeometry.Voxel port = CriticalLoomStructure.voxels(modern).stream()
+            .filter(voxel -> CriticalStructures.isHatchPosition(modern, voxel)).findFirst()
+            .orElseThrow(() -> new AssertionError("Current loom layout must contain a hatch port"));
+        String cell = key(modern.blockWorldX(port), modern.blockWorldY(port.y), modern.blockWorldZ(port));
+        TileReads tiles = new TileReads();
+        world.tiles = tiles;
+        BaseMetaTileEntity hatch = (BaseMetaTileEntity) unsafe.allocateInstance(BaseMetaTileEntity.class);
+        MTEHatchInput meta = (MTEHatchInput) unsafe.allocateInstance(MTEHatchInput.class);
+        meta.setBaseMetaTileEntity(hatch);
+        hatch.setMetaTileEntity(meta);
+        tiles.put(cell, hatch);
+        check(modern.findStandardHatch(port) == hatch && tiles.reads == 1,
+            "Port validation returns the same native hatch after one tile read");
+        check(modern.isStandardHatch(port), "Legacy boolean eligibility accepts the same native hatch");
+
+        BaseMetaTileEntity pending = (BaseMetaTileEntity) unsafe.allocateInstance(BaseMetaTileEntity.class);
+        tiles.put(cell, pending);
+        check(modern.findStandardHatch(port) == null && !modern.isStandardHatch(port),
+            "A replacement tile without a native hatch meta cannot qualify");
+        int readsBeforeUnload = tiles.reads;
+        world.loaded = false;
+        check(modern.findStandardHatch(port) == null && tiles.reads == readsBeforeUnload,
+            "An unloaded hatch position is rejected without reading its tile");
+    }
+
     private static void sourceOrigins(String[] args) throws Exception {
         if (args.length == 0) return;
         for (Class<?> type : new Class<?>[] { CriticalMachineState.class, CriticalConstructionLedger.class,
@@ -121,6 +210,8 @@ public final class CriticalPhysicalConstructionContract {
         register.setAccessible(true); register.invoke(Item.itemRegistry, 31120, "gtsr:physical_contract_shell", SHELL);
         register.invoke(Item.itemRegistry, 31121, "gtsr:physical_contract_controller", CONTROLLER);
         materials();
+        singularityLocator();
+        loomOffsetsAndHatchLookup();
         SparseWorld world = world();
         java.lang.reflect.Field provider = World.class.getDeclaredField("provider"); provider.setAccessible(true);
         provider.set(world, unsafe.allocateInstance(WorldProviderSurface.class));

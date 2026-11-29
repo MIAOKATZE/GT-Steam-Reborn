@@ -30,6 +30,7 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.recipe.RecipeMap;
@@ -433,12 +434,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         hatchDiscoveryTick = now;
         hatchDiscoveryJournalState = current.getState();
         java.util.Map<Long, TileEntity> next = new java.util.LinkedHashMap<>();
-        for (CriticalGeometry.Voxel port : current.getResourceHatchPorts()) {
-            int x = current.blockWorldX(port), y = current.blockWorldY(port.y), z = current.blockWorldZ(port);
-            TileEntity tile = current.worldObj.getChunkProvider()
-                .chunkExists(x >> 4, z >> 4) ? current.worldObj.getTileEntity(x, y, z) : null;
-            next.put(port.positionKey(), current.isStandardHatch(port) ? tile : null);
-        }
+        for (CriticalGeometry.Voxel port : current.getResourceHatchPorts())
+            next.put(port.positionKey(), current.findStandardHatch(port));
         boolean changed = next.size() != portSnapshot.size();
         for (java.util.Map.Entry<Long, TileEntity> entry : next.entrySet())
             if (!portSnapshot.containsKey(entry.getKey()) || portSnapshot.get(entry.getKey()) != entry.getValue())
@@ -988,7 +985,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     }
 
     /**
-     * GT205's aggregate helper ignores individual decreaseStoredEnergyUnits return values. Debit each
+     * GT's aggregate helper ignores individual decreaseStoredEnergyUnits return values. Debit each
      * explicit tile directly and acknowledge only a successful native decrease. No speculative rollback.
      */
     public com.miaokatze.gtsr.common.critical.CriticalEnergyDebit debitCriticalEnergy(long amount) {
@@ -1005,6 +1002,20 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
                 remaining -= fromBuffer;
                 energySpentThisTick += fromBuffer;
             }
+            com.miaokatze.gtsr.common.critical.CriticalEnergyDebit hatches = debitNativeHatchEnergy(remaining);
+            return new com.miaokatze.gtsr.common.critical.CriticalEnergyDebit(
+                amount,
+                confirmed + hatches.confirmed,
+                hatches.uncertain);
+        } catch (RuntimeException failure) {
+            return new com.miaokatze.gtsr.common.critical.CriticalEnergyDebit(amount, confirmed, true);
+        }
+    }
+
+    private com.miaokatze.gtsr.common.critical.CriticalEnergyDebit debitNativeHatchEnergy(long amount) {
+        long remaining = amount;
+        long confirmed = 0;
+        try {
             java.util.Set<MTEHatch> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
             for (MTEHatch hatch : getExoticAndNormalEnergyHatchList()) {
                 if (remaining == 0) break;
@@ -1075,16 +1086,17 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     private void chargeBattery() {
         if (state.getKind() != CriticalMachineKind.BATTERY || !state.isEnabled() || !state.isStructureValidated())
             return;
-        long free = Math.max(0L, maxEUStore() - getBaseMetaTileEntity().getStoredEU());
+        if (!(getBaseMetaTileEntity() instanceof BaseMetaTileEntity) || !isValid()) return;
+        long free = Math.max(0L, maxEUStore() - getEUVar());
         long budget = Math.max(
             0L,
             state.getTier()
                 .recipeVoltage() * 16L - energySpentThisTick);
         long charge = Math.min(free, Math.min(availableHatchEnergyThisTick(), budget));
-        if (charge > 0 && drainNativeHatchEnergy(charge)) {
-            energySpentThisTick += charge;
-            getBaseMetaTileEntity().increaseStoredEnergyUnits(charge, false);
-        }
+        if (charge == 0) return;
+        com.miaokatze.gtsr.common.critical.CriticalEnergyDebit receipt = debitNativeHatchEnergy(charge);
+        // The controller owns this native buffer. Credit only confirmed withdrawals, including a paid prefix.
+        if (receipt.confirmed > 0) setEUVar(getEUVar() + receipt.confirmed);
     }
 
     public long emitCriticalEnergy(long amount) {
@@ -1095,52 +1107,34 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (kind != CriticalMachineKind.BATTERY && kind != CriticalMachineKind.TURBINE
             && kind != CriticalMachineKind.SUN
             && kind != CriticalMachineKind.ACCELERATOR) return accepted;
+        if (!(getBaseMetaTileEntity() instanceof BaseMetaTileEntity) || !isValid()) return accepted;
         long voltage = state.getTier()
             .recipeVoltage();
         long left = Math
-            .min(getBaseMetaTileEntity().getStoredEU(), Math.max(0L, voltage * 16L - energyEmittedThisTick)),
-            emitted = 0;
+            .min(getBaseMetaTileEntity().getStoredEU(), Math.max(0L, voltage * 16L - energyEmittedThisTick));
         int ampBudget = Math.max(0, 16 - dynamoPacketsSpentThisTick);
-        java.util.ArrayList<MTEHatchDynamo> original = new java.util.ArrayList<>(mDynamoHatches);
-        java.util.List<MTEHatch> originalExotic = new java.util.ArrayList<>(mExoticDynamoHatches);
-        java.util.List<MTEHatch> outputs = new java.util.ArrayList<>(original);
-        outputs.addAll(originalExotic);
+        java.util.List<MTEHatch> outputs = new java.util.ArrayList<>(mDynamoHatches);
+        outputs.addAll(mExoticDynamoHatches);
         java.util.Set<MTEHatch> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        try {
-            // GT .265's shared output helper still has an int accumulator. Send at most one native
-            // voltage packet per call, while preserving each hatch's own per-tick amp budget.
-            for (MTEHatch hatch : outputs) {
-                if (!seen.add(hatch) || !hatch.isValid() || hatch.maxEUOutput() > Integer.MAX_VALUE) continue;
-                long nativeAmps = Math
-                    .min(ampBudget, Math.max(0L, hatch.maxAmperesOut() - dynamoPacketsSpent.getOrDefault(hatch, 0)));
-                mDynamoHatches.clear();
-                mExoticDynamoHatches.clear();
-                if (hatch instanceof MTEHatchDynamo dynamo) mDynamoHatches.add(dynamo);
-                else mExoticDynamoHatches.add(hatch);
-                for (long amp = 0; amp < nativeAmps && left > 0; amp++) {
-                    long hatchFree = Math.max(
-                        0L,
-                        hatch.maxEUStore() - hatch.getBaseMetaTileEntity()
-                            .getStoredEU());
-                    long packet = Math.min(left, Math.min(hatch.maxEUOutput(), hatchFree));
-                    if (packet <= 0 || !addEnergyOutputMultipleDynamos(packet, true)) break;
-                    emitted += packet;
-                    dynamoPacketsSpent.put(hatch, dynamoPacketsSpent.getOrDefault(hatch, 0) + 1);
-                    dynamoPacketsSpentThisTick++;
-                    left -= packet;
-                    ampBudget--;
-                }
-                if (ampBudget == 0 || left == 0) break;
+        // The GT aggregate ignores the destination's result. Keep the established packet limits
+        // and settle each accepted port operation against the controller's own GT buffer.
+        for (MTEHatch hatch : outputs) {
+            if (!seen.add(hatch) || !hatch.isValid() || hatch.maxEUOutput() > Integer.MAX_VALUE) continue;
+            long nativeAmps = Math
+                .min(ampBudget, Math.max(0L, hatch.maxAmperesOut() - dynamoPacketsSpent.getOrDefault(hatch, 0)));
+            IGregTechTileEntity target = hatch.getBaseMetaTileEntity();
+            for (long amp = 0; amp < nativeAmps && left > 0; amp++) {
+                long hatchFree = Math.max(0L, hatch.maxEUStore() - target.getStoredEU());
+                long packet = Math.min(left, Math.min(hatch.maxEUOutput(), hatchFree));
+                if (packet <= 0 || !target.increaseStoredEnergyUnits(packet, false)) break;
+                setEUVar(getEUVar() - packet);
+                energyEmittedThisTick += packet;
+                dynamoPacketsSpent.put(hatch, dynamoPacketsSpent.getOrDefault(hatch, 0) + 1);
+                dynamoPacketsSpentThisTick++;
+                left -= packet;
+                ampBudget--;
             }
-        } finally {
-            mDynamoHatches.clear();
-            mDynamoHatches.addAll(original);
-            mExoticDynamoHatches.clear();
-            mExoticDynamoHatches.addAll(originalExotic);
-        }
-        if (emitted > 0) {
-            getBaseMetaTileEntity().decreaseStoredEnergyUnits(emitted, false);
-            energyEmittedThisTick += emitted;
+            if (ampBudget == 0 || left == 0) break;
         }
         return accepted;
     }

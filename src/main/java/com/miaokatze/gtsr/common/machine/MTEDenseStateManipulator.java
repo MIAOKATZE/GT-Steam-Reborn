@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -21,7 +22,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -29,14 +29,12 @@ import net.minecraftforge.fluids.FluidTankInfo;
 
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
-import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
-import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.gui.MTEDenseStateManipulatorGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -314,19 +312,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
     private static IStructureDefinition<MTEDenseStateManipulator> createStructureDefinition() {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 6);
-        // 失控节点定位位（导出为泥土）：接受失控奇点方块或空气（砖高炉式容错：运行期间此处生成奇点，结构判定仍有效）。
-        // noPlacement()：构建/全息投影不放置奇点方块——该位保持空气，奇点仅由机器运行时惰性生成
-        IStructureElementCheckOnly<MTEDenseStateManipulator> singularityLocator = new IStructureElementCheckOnly<MTEDenseStateManipulator>() {
-
-            @Override
-            public boolean check(MTEDenseStateManipulator t, World world, int x, int y, int z) {
-                // 结构判定：接受失控奇点方块或空气（砖高炉式容错：运行期间此处生成奇点，结构判定仍有效）；
-                // CheckOnly 不放置：构建/全息投影保持空气，奇点仅由机器运行时惰性生成
-                Block block = world.getBlock(x, y, z);
-                return block == BlocksGTSR.runawaySingularity || block.isAir(world, x, y, z);
-            }
-        };
-
         return StructureDefinition.<MTEDenseStateManipulator>builder()
             .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
             .addElement('A', ofBlock(getTier2GlassBlock(), 3))
@@ -357,7 +342,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                         .hint(2)
                         .build(),
                     onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6))))
-            .addElement('F', singularityLocator)
+            .addElement('F', singularityLocator())
             .addElement('-', isAir())
             .build();
     }

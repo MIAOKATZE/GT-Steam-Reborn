@@ -163,8 +163,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         mCasingCount = 0;
-        if (!chunksLoaded()) GtsrStructureRecovery.markUnknown(this);
-        if (!legalFacing() || !chunksLoaded()
+        boolean footprintLoaded = chunksLoaded();
+        if (!footprintLoaded) GtsrStructureRecovery.markUnknown(this);
+        if (!legalFacing() || !footprintLoaded
             || !checkPiece("main", OFFSET_X, OFFSET_Y, OFFSET_Z, errors)
             || mCasingCount < MIN_CASINGS
             || (mEnergyHatches.isEmpty() && mExoticEnergyHatches.isEmpty())

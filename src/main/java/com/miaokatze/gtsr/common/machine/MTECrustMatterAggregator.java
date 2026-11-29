@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -43,14 +44,12 @@ import net.minecraftforge.fluids.FluidTankInfo;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
-import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.gui.OreEntryInfo;
-import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
 import com.miaokatze.gtsr.common.gui.MTECrustMatterAggregatorGui;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
@@ -441,17 +440,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     private static IStructureDefinition<MTECrustMatterAggregator> createStructureDefinition() {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
-        // 失控奇点定位位（导出为泥土）：接受失控奇点方块或空气（砖高炉式容错：运行期间此处生成奇点，结构判定仍有效）。
-        // CheckOnly 不放置：构建/全息投影保持空气，奇点仅由机器运行时惰性生成
-        IStructureElementCheckOnly<MTECrustMatterAggregator> singularityLocator = new IStructureElementCheckOnly<MTECrustMatterAggregator>() {
-
-            @Override
-            public boolean check(MTECrustMatterAggregator t, World world, int x, int y, int z) {
-                Block block = world.getBlock(x, y, z);
-                return block == BlocksGTSR.runawaySingularity || block.isAir(world, x, y, z);
-            }
-        };
-
         return StructureDefinition.<MTECrustMatterAggregator>builder()
             .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
             // A = 仓室优先，真实固体钢机械外壳回退；可选流体/物品输入，输出总线必需。
@@ -485,7 +473,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 'E',
                 ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
             // F = 失控奇点定位位（CheckOnly：接受奇点方块或空气，构建/投影不放置）
-            .addElement('F', singularityLocator)
+            .addElement('F', singularityLocator())
             // G/H = 纯空气位（粒子喷口，导出为泥土/草方块但结构上按空气处理）
             .addElement('G', isAir())
             .addElement('H', isAir())

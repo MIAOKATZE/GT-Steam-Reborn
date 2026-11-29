@@ -3,10 +3,23 @@
 
 package com.miaokatze.gtsr.common.structure;
 
+import net.minecraft.block.Block;
+
+import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
+import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+
 /** Shared structure catalog and mechanical-casing policy for non-critical machines. */
 public final class GTSRStructureUtility {
 
     private GTSRStructureUtility() {}
+
+    /** The machine spawns its singularity at runtime; hints and builders leave this cell alone. */
+    public static <T> IStructureElementCheckOnly<T> singularityLocator() {
+        return (machine, world, x, y, z) -> {
+            Block block = world.getBlock(x, y, z);
+            return block == BlocksGTSR.runawaySingularity || block.isAir(world, x, y, z);
+        };
+    }
 
     /** Only replaceable mechanical-casing positions belong in {@code shellPositions}. */
     public static int minimumCasings(int shellPositions) {

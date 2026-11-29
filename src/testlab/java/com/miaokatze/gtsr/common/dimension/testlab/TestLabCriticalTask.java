@@ -65,8 +65,11 @@ public final class TestLabCriticalTask implements TestLabTask {
         TRACK,
         CONSTRUCT,
         PREPARE,
+        RECHECK,
         RUN
     }
+
+    private static final int PORT_RECHECK_TIMEOUT_TICKS = 2400;
 
     private final String key;
     private final CriticalMachineKind kind;
@@ -213,9 +216,21 @@ public final class TestLabCriticalTask implements TestLabTask {
             case PREPARE:
                 TestLabReport.Result prepared = prepare(world);
                 if (prepared != null) return prepared;
+                phase = Phase.RECHECK;
+                phaseStarted = elapsedTicks;
+                return null;
+            case RECHECK:
+                // Placing real ports invalidates the whole-machine proof, independently of the loom check.
+                if (state.hasKnownStructureDamage()) return result(TestLabReport.Status.FAIL, "装仓后确认结构损坏");
+                if (!state.isStructureValidated()) {
+                    if (elapsedTicks - phaseStarted >= PORT_RECHECK_TIMEOUT_TICKS)
+                        return result(TestLabReport.Status.FAIL, "装仓后整机结构复核超时");
+                    return null;
+                }
+                if (!state.setEnabled(player, true)) return result(TestLabReport.Status.FAIL, "结构复核后未能启用生产");
+                production += " structureRecheckTicks=" + (elapsedTicks - phaseStarted);
                 phase = Phase.RUN;
                 phaseStarted = elapsedTicks;
-                state.setEnabled(player, true);
                 return null;
             case RUN:
                 if (!state.isStructureValidated()) return result(TestLabReport.Status.FAIL, "生产期真实结构失效");
@@ -654,7 +669,9 @@ public final class TestLabCriticalTask implements TestLabTask {
         state.setEnabled(player, false);
         long remaining = amount(fluidInput.getTankInfo(ForgeDirection.UNKNOWN), sourceFluid);
         long output = amount(fluidOutput.getTankInfo(ForgeDirection.UNKNOWN), targetFluid);
-        if (suppliedFluid - remaining != consumedFluid || output != expectedFluid) return result(
+        long actualConsumed = suppliedFluid - remaining;
+        production += " actualConsumed=" + actualConsumed + " actualOutput=" + output;
+        if (actualConsumed != consumedFluid || output != expectedFluid) return result(
             TestLabReport.Status.FAIL,
             "真实流体差额不符 remaining=" + remaining + " output=" + output + "; " + production);
         if (kind == CriticalMachineKind.TURBINE) {

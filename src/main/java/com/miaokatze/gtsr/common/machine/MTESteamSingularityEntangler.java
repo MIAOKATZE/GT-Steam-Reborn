@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -21,13 +22,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-import net.minecraft.world.World;
 
 import org.apache.commons.lang3.tuple.Pair;
 
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
-import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
@@ -35,7 +34,6 @@ import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
-import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.event.GTSRSingularityOverlimitEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityStructCollapseEvent;
 import com.miaokatze.gtsr.common.gui.MTESteamSingularityEntanglerGui;
@@ -240,19 +238,6 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
         frameTiers.add(Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID));
         List<Pair<Block, Integer>> glassTiers = new ArrayList<>();
         glassTiers.add(Pair.of(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()));
-        // 特殊定位块（导出为泥土）：接受失控奇点方块或空气（砖高炉式容错：机器运行期间此处生成奇点，结构判定仍有效）。
-        // noPlacement()：构建/全息投影不放置奇点方块——该位保持空气，奇点仅由机器运行时惰性生成
-        IStructureElementCheckOnly<MTESteamSingularityEntangler> singularityLocator = new IStructureElementCheckOnly<MTESteamSingularityEntangler>() {
-
-            @Override
-            public boolean check(MTESteamSingularityEntangler t, World world, int x, int y, int z) {
-                // 结构判定：接受失控奇点方块或空气（砖高炉式容错：运行期间此处生成奇点，结构判定仍有效）；
-                // CheckOnly 不放置：构建/全息投影保持空气，奇点仅由机器运行时惰性生成
-                Block block = world.getBlock(x, y, z);
-                return block == BlocksGTSR.runawaySingularity || block.isAir(world, x, y, z);
-            }
-        };
-
         return StructureDefinition.<MTESteamSingularityEntangler>builder()
             .addShape(
                 STRUCTURE_PIECE_MAIN,
@@ -586,7 +571,7 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
                     -1,
                     (t, tier) -> t.mCasingTierD = tier,
                     t -> t.mCasingTierD))
-            .addElement('E', singularityLocator)
+            .addElement('E', singularityLocator())
             .addElement('-', isAir())
             .build();
     }

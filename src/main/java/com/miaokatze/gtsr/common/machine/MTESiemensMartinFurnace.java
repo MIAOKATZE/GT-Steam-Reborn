@@ -585,28 +585,9 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
             return IndependentSteamSupport.drain(this, mInputHatches, mPressureSteamInputs, steam, amount) == amount;
         }
         if (amount <= 0) return true;
+        if (!hasEnoughSuperheatedSteam(amount)) return false;
         Fluid superheated = FluidRegistry.getFluid("ic2superheatedsteam");
         if (superheated == null) return false;
-        FluidStack want = new FluidStack(superheated, amount);
-
-        // 阶段一：模拟遍历，累计所有 hatch 中可用 ic2superheatedsteam 总量
-        int totalAvailable = 0;
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
-            FluidStack drained = hatch.drain(amount, false);
-            if (drained != null && drained.amount > 0
-                && drained.getFluid() != null
-                && "ic2superheatedsteam".equals(
-                    drained.getFluid()
-                        .getName())) {
-                totalAvailable += drained.amount;
-            }
-        }
-        // v1.10.6：ME 输入仓/普通输入仓（mInputHatches）超热蒸汽探测
-        for (MTEHatch hatch : GTUtility.validMTEList(mInputHatches)) {
-            FluidStack sim = GTSRHatchFluidAccess.probeFluidAmount(hatch, want);
-            if (sim != null) totalAvailable += sim.amount;
-        }
-        if (totalAvailable < amount) return false;
 
         // v1.10.8：实扣顺序调整——ME 仓先扣（易变源，网络量可能被其他机器抽走）、压力仓殿后（本地罐稳定），
         // 降低 TOCTOU 下"压力仓已扣但 ME 不足"的整 tick 蒸汽浪费。
@@ -626,8 +607,10 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                         .getName()))
                 continue;
             int take = Math.min(remaining, drained.amount);
-            hatch.drain(take, true);
-            remaining -= take;
+            FluidStack paid = hatch.drain(take, true);
+            if (paid != null && paid.amount > 0 && paid.getFluid() == superheated) {
+                remaining -= Math.min(take, paid.amount);
+            }
         }
         return remaining <= 0;
     }
