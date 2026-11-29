@@ -7,6 +7,7 @@ import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContract
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.init.Blocks;
@@ -29,10 +30,12 @@ final class CenterRecoveryTransactionFixture {
     static void run() throws Exception {
         energyAcrossTwoHatchesAndReload();
         workingSteamCreditAndReload();
+        fluidOutputAdmission();
         jointItemFluidOutput();
         result.put(
             "nativeBatchTransactions",
-            "two real energy hatches, 10EU/3tick exact debit, shortage/NBT recovery, joint item+fluid atomic output and exactly-once retry");
+            "two real energy hatches, 10EU/3tick exact debit, shortage/NBT recovery, two-fluid and locked-hatch admission, "
+                + "joint item+fluid atomic output and exactly-once retry");
     }
 
     private static void workingSteamCreditAndReload() throws Exception {
@@ -137,6 +140,50 @@ final class CenterRecoveryTransactionFixture {
             a.getStoredEU() == 0 && b.getStoredEU() == 0 && (Integer) get(loaded, "elapsed") == 3,
             "last tick pays the 4EU remainder, completing exactly the original 10EU bill");
         CenterClaims.unload(world);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void fluidOutputAdmission() throws Exception {
+        SparseWorld world = world();
+        try {
+            MTEMineralIntegrationCenter machine = center(world);
+            MTEHatchOutput tank = new MTEHatchOutput("admission_output_tank", 1, new String[0], null);
+            bind(tank, world);
+            List<MTEHatchOutput> hatches = (List<MTEHatchOutput>) get(machine, "mOutputHatches");
+            hatches.add(tank);
+            FluidStack water = new FluidStack(FluidRegistry.WATER, 1000);
+            FluidStack lava = new FluidStack(FluidRegistry.LAVA, 500);
+            List<FluidStack> mixed = Arrays.asList(water, lava);
+            Method stage = method("stageFluidOutputs", List.class);
+            check(water.amount + lava.amount < tank.getCapacity(), "the mixed batch fits the old capacity estimate");
+            check(stage.invoke(machine, mixed) == null && tank.getFillableStack() == null,
+                "one empty native tank rejects two different fluids without inserting either");
+
+            tank.lockFluid(true);
+            tank.setLockedFluid(FluidRegistry.WATER);
+            check(stage.invoke(machine, Collections.singletonList(lava)) == null && tank.getFillableStack() == null,
+                "an empty locked tank rejects a different fluid");
+            check(stage.invoke(machine, Collections.singletonList(water)) != null && tank.getFillableStack() == null,
+                "a matching fluid can be staged without filling an empty locked tank");
+            check(tank.isFluidLocked() && tank.getLockedFluid() == FluidRegistry.WATER,
+                "simulation leaves the native lock unchanged");
+
+            MTEHatchOutput second = new MTEHatchOutput("admission_output_tank_b", 1, new String[0], null);
+            bind(second, world);
+            hatches.add(second);
+            check(stage.invoke(machine, mixed) != null && tank.getFillableStack() == null
+                && second.getFillableStack() == null && water.amount == 1000 && lava.amount == 500,
+                "two compatible native tanks stage the whole mixed batch without applying it or changing its bill");
+
+            List<FluidStack> pending = (List<FluidStack>) get(machine, "pendingFluids");
+            pending.addAll(mixed);
+            method("ejectBatch", IGregTechTileEntity.class).invoke(machine, machine.getBaseMetaTileEntity());
+            check(pending.isEmpty() && water.isFluidEqual(tank.getFluid()) && tank.getFluidAmount() == 1000
+                && lava.isFluidEqual(second.getFluid()) && second.getFluidAmount() == 500,
+                "delivery uses the same native routing and commits both fluid identities and amounts exactly");
+        } finally {
+            CenterClaims.unload(world);
+        }
     }
 
     @SuppressWarnings("unchecked")

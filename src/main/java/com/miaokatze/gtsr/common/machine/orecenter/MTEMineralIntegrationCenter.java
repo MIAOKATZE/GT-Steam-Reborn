@@ -1178,7 +1178,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             try {
                 if (commit(te, batch, tier)) nextProbe = tick + 1;
                 else if (admission != null && admission.outputBlocked) {
-                    // Native ME backpressure is temporary. Retain only our unpaid data, never its output transaction.
+                    // Retain the unpaid plan while waiting for output space, never the native output transaction.
                     planning = completedPlan;
                 } else admission = null;
             } finally {
@@ -1313,14 +1313,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         long validationTime = CenterTickTiming.begin();
         if (admission != null) admission.outputBlocked = false;
         if (!structure.isNewBatchReady(te) || batch.consumed.isEmpty()) return false;
-        double capacity = outputCapacityRatio(batch);
+        boolean meOutput = hasMeOutput();
+        double capacity = outputCapacityRatio(batch, meOutput);
         if (capacity < 1) {
-            if (admission != null && hasMeOutput()) admission.outputBlocked = true;
-            if (batch.roots > 1 && !hasMeOutput()) planningRootLimit = Math.max(1, (int) (batch.roots * capacity));
+            if (admission != null && meOutput) admission.outputBlocked = true;
+            if (batch.roots > 1 && !meOutput) planningRootLimit = Math.max(1, (int) (batch.roots * capacity));
             return false;
         }
         Admission payment = admission;
         if (payment == null || payment.batch != batch || !payment.ready() || !payment.validate()) return false;
+        // Total tank capacity only bounds the batch size. Native staging also checks fluid identity and locks.
+        if (!meOutput && !batch.outputFluids.isEmpty() && stageFluidOutputs(batch.outputFluids) == null) {
+            payment.outputBlocked = true;
+            return false;
+        }
         Map<Slot, Integer> debits = payment.debits;
         Map<FluidSlot, Long> ingredients = payment.ingredients;
         int accepted = 0;
@@ -1416,8 +1422,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     /** Reject batches too large even for empty native ports before taking any supplies. */
-    private double outputCapacityRatio(CenterPlanner.Batch batch) {
-        if (hasMeOutput()) return new VoidProtectionHelper().setMachine(this, true, true)
+    private double outputCapacityRatio(CenterPlanner.Batch batch, boolean meOutput) {
+        if (meOutput) return new VoidProtectionHelper().setMachine(this, true, true)
             .setItemOutputs(batch.outputs.toArray(new ItemStack[0]))
             .setFluidOutputs(batch.outputFluids.toArray(new FluidStack[0]))
             .setMaxParallel(1)
@@ -1566,6 +1572,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
+    private FluidEjectionHelper stageFluidOutputs(List<FluidStack> outputs) {
+        FluidEjectionHelper transaction = new FluidEjectionHelper(getOutputHatches(outputs.toArray(new FluidStack[0])),
+            true);
+        return transaction.ejectFluids(outputs, 1) == 1 ? transaction : null;
+    }
+
     private void ejectBatch(IGregTechTileEntity te) {
         long planningTime = CenterTickTiming.begin();
         Runnable itemOutput = null;
@@ -1580,8 +1592,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
         }
         if (!pendingFluids.isEmpty()) {
-            fluidOutput = new FluidEjectionHelper(getOutputHatches(pendingFluids.toArray(new FluidStack[0])), true);
-            if (fluidOutput.ejectFluids(pendingFluids, 1) != 1) return;
+            fluidOutput = stageFluidOutputs(pendingFluids);
+            if (fluidOutput == null) return;
         }
         CenterTickTiming.end(te, CenterTickTiming.Stage.OUTPUT_PLANNING, planningTime);
         long applicationTime = CenterTickTiming.begin();

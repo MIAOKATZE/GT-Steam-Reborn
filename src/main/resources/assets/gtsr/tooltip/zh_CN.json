@@ -2310,9 +2310,9 @@
       "common":[
         {"type":"line","text":"§7§b队列模式§7 在装配页设置。开启后按混矿合计攒满当前有效并行量再开批，等待不扣费。§r"},
         {"type":"line","text":"§7§b工艺图谱§7 按矿词分配来料。中心预算整批产物、时间与耗能，再统一加工。§r"},
-        {"type":"line","text":"§7§b真并行§7 同链少投不减时；混链按实际原矿数加权。加工能耗为原生的 §e10%§7，维持另计。§r"},
-        {"type":"line","text":"§7§b短配方合批§7 开启后，单矿工时小于128tick时固定加工 §e128tick§7；原矿不足也不缩时，空位闲置。§r"},
-        {"type":"line","text":"§7最大装矿量＝min(64m,⌊基础P×128÷单矿工时⌋)。增幅液按 §e⌈实际原矿÷P⌉ 批剂§7扣取；周期不是一剂，未满装不收满装费。§r"},
+        {"type":"line","text":"§7§b真并行§7 同链少投不减时，混链按实际投入量加权。加工按对应模块的配方能耗结算，维持费另计。§r"},
+        {"type":"line","text":"§7§b短配方合批§7 开启后可在最长 §e200 tick§7 的窗口内合并多轮加工。未合批时加工至少 §e10 tick§7。§r"},
+        {"type":"line","text":"§7合批容量按有效并行量与实际窗口计算，单批最多 §e1 亿件§7。增幅液按有效并行量计轮，尾轮不足仍计一剂。§r"},
         {"type":"line","text":"§7[right:右击] 主控打开图谱。物流 I／II／III 每包提供 §e1／2／3 张图谱§7，最多 §e54 张§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"divider"},
@@ -2323,9 +2323,9 @@
         {"type":"divider"},
         {"type":"table","columns":["§b主塔§7","§b模块最高级§7","§b基准耗汽 L/s§7","§b单扇基础并行§7"],"rows":[["§6青铜§7","§fI§7","§e4,000§7","§e240§7"],["§f钢§7","§fI§7","§e24,000§7","§e960§7"],["§3钛§7","§bII§7","§e112,000§7","§e1,920§7"],["§9钨钢§7","§9III§7","§e384,000§7","§e5,120§7"]]},
         {"type":"line","text":"§7六扇基础并行依次为 §e1,440／5,760／11,520／30,720§7。物流每包另加 §e240／1,440／11,520§7，并行增幅作用于两者合计。§r"},
-        {"type":"line","text":"§7结构加速 §e1／2.5／5／10§7；加工包减时 §e1／6／48§7。工序先取原生时间的 §e50%§7，再除上述倍率及速度增幅。§r"},
+        {"type":"line","text":"§7主塔加速 §e1／2.5／5／10 倍§7。工序耗时先用对应模块的配方耗时与等级速度计算，再计入主塔和速度增幅。§r"},
         {"type":"line","text":"§7同链投 §e1 件、半批或满批§7 耗时相同，空位闲置；混链按§b实际投入原矿数§7加权，保留不足1tick的工时；合批不提高基础并行。§r"},
-        {"type":"line","text":"§7加工电量与等效蒸汽为原生加工项的 §e10%§7；维持费单列，不随图谱数量加税。单扇保温表不含加工与模块维持。§r"},
+        {"type":"line","text":"§7加工电量与等效蒸汽按对应模块的加工能耗比例结算。表中基准耗汽不含加工及模块维持费。§r"},
         {"type":"line","text":"§7青铜可用所有蒸汽档。钢与钛需要过热或超临界档，钨钢需要超临界档。各档均可用对应的致密蒸汽。§r"},
         {"type":"line","text":"§7§b结构信道§7 主信道选主塔。子信道 ore_center_sectors 选 §e1–6 扇§7，每扇可装 §e1§7 增幅、§e2§7 加工、§e3§7 物流。§r"},
         {"type":"line","text":"§7§b分流§7 优先级数值大的先处理，同值按标签从左到右。出口未通过过滤的产物进入共享输出。§r"},
@@ -2334,9 +2334,9 @@
       "quick":[
         {"type":"line","text":"§7§b队列模式§7 在装配页设置。开启后按混矿合计攒满当前有效并行量再开批，等待不扣费。§r"},
         {"type":"line","text":"§7§b工艺图谱§7 按矿词分配来料。中心预算整批产物、时间与耗能，再统一加工。§r"},
-        {"type":"line","text":"§7§b真并行§7 同链少投不减时；混链按实际原矿数加权。加工能耗为原生的 §e10%§7，维持另计。§r"},
-        {"type":"line","text":"§7§b短配方合批§7 开启后，单矿工时小于128tick时固定加工 §e128tick§7；原矿不足也不缩时，空位闲置。§r"},
-        {"type":"line","text":"§7最大装矿量＝min(64m,⌊基础P×128÷单矿工时⌋)。增幅液按 §e⌈实际原矿÷P⌉ 批剂§7扣取；周期不是一剂，未满装不收满装费。§r"},
+        {"type":"line","text":"§7§b真并行§7 同链少投不减时，混链按实际投入量加权。加工按对应模块的配方能耗结算，维持费另计。§r"},
+        {"type":"line","text":"§7§b短配方合批§7 开启后可在最长 §e200 tick§7 的窗口内合并多轮加工。未合批时加工至少 §e10 tick§7。§r"},
+        {"type":"line","text":"§7合批容量按有效并行量与实际窗口计算，单批最多 §e1 亿件§7。增幅液按有效并行量计轮，尾轮不足仍计一剂。§r"},
         {"type":"line","text":"§7[right:右击] 主控打开图谱。物流 I／II／III 每包提供 §e1／2／3 张图谱§7，最多 §e54 张§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"divider"},
@@ -2354,14 +2354,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b粉碎矿料。§7另提供锻造锤工序。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×1§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2372,14 +2374,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供洗矿、简易洗矿与化学浸洗。§7按原配方扣除所需流体。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×1§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2390,14 +2394,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b筛分洗净矿等原生来料。§7可分配主产物和五个副产物出口。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×1§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2408,14 +2414,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供矿物处理和物质分离。§7物质分离的产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2426,14 +2434,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e5§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业电解配方。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2444,14 +2454,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e6§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业脱水配方。§7按来料和运行条件选方。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2462,14 +2474,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e7§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电力高炉配方。§7与化学反应釜合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×1§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2480,14 +2494,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e8§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行大型化学反应釜配方。§7与高炉合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×1§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2498,14 +2514,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e9§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电磁分选，按出口分配产物。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2516,14 +2534,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e10§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供物品提取和流体提取。§7流体直接进入共享流体输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2534,14 +2554,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机制造，需电路档位 §e11§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行热力离心，允许分配各矿处出口。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§f钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2552,101 +2574,117 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["速度","§a×1§7"],["维持汽强度","§e×1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bI 级§7"],"rows":[["等级速度","§a×1§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行普通熔炼。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×1§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.speed-1","owner":{"item":"gtsr:ore_integration_module","meta":36},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+5%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+5§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e4 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e4 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["加工与维持汽耗","§e+5%§7"],["维持耗电","§e+3%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["模块维持汽耗","§e+5%§7"],["维持耗电","§e+3%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+5%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+5§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e4 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e4 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.parallel-1","owner":{"item":"gtsr:ore_integration_module","meta":39},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+4§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+4§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e4 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e4 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["加工与维持汽耗","§e+4%§7"],["维持耗电","§e+2%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["模块维持汽耗","§e+4%§7"],["维持耗电","§e+2%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+4§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+4§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e4 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e4 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.yield-1","owner":{"item":"gtsr:ore_integration_module","meta":42},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+0.5%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+0.5 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e8 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e8 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["加工与维持汽耗","§e+8%§7"],["维持耗电","§e+4%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["模块维持汽耗","§e+8%§7"],["维持耗电","§e+4%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+0.5%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+0.5 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e8 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e8 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.secondary-1","owner":{"item":"gtsr:ore_integration_module","meta":45},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+1%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+1%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e3 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e3 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["加工与维持汽耗","§e+5%§7"],["维持耗电","§e+3%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bI 级§7"],"rows":[["模块维持汽耗","§e+5%§7"],["维持耗电","§e+3%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+1%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+1%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§6青铜§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e3 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e3 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.logistics-1","owner":{"item":"gtsr:ore_integration_module","meta":48},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b图谱配额§a +1§7，§b全中心并行§a +240§7。额外并行不再乘扇区数或结构档位。§r"},
+        {"type":"line","text":"§7§b图谱配额§a +1§7，§b基础并行§a +240§7。额外并行参与并行增幅。§r"},
         {"type":"line","text":"§7装在§b物流机位§7。主塔至少为§6青铜§7级。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.shell-1","owner":{"item":"gtsr:ore_integration_module","meta":51},"tiers":{
       "common":[
         {"type":"line","text":"§7用于制造 §fI 级§7拓展模块包。§r"},
+        {"type":"line","text":"§7可在工作台无序合成。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -2656,14 +2694,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×3§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e1§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b粉碎矿料。§7另提供锻造锤工序。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×3§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2674,14 +2714,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×3§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e2§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供洗矿、简易洗矿与化学浸洗。§7按原配方扣除所需流体。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×3§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2692,14 +2734,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×3§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e3§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b筛分洗净矿等原生来料。§7可分配主产物和五个副产物出口。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×3§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2710,14 +2754,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e4§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供矿物处理和物质分离。§7物质分离的产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2728,14 +2774,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e5§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业电解配方。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2746,14 +2794,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e6§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业脱水配方。§7按来料和运行条件选方。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2764,14 +2814,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×9§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e7§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电力高炉配方。§7与化学反应釜合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×9§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2782,14 +2834,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×9§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e8§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行大型化学反应釜配方。§7与高炉合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×9§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2800,14 +2854,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e9§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电磁分选，按出口分配产物。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2818,14 +2874,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e10§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供物品提取和流体提取。§7流体直接进入共享流体输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2836,14 +2894,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e11§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行热力离心，允许分配各矿处出口。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2854,102 +2914,117 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["速度","§a×6§7"],["维持汽强度","§e×1.45§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bII 级§7"],"rows":[["等级速度","§a×6§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×1.45§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e12§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行普通熔炼。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×6§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.speed-2","owner":{"item":"gtsr:ore_integration_module","meta":37},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+10%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+10§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e14 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e14 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["加工与维持汽耗","§e+12%§7"],["维持耗电","§e+7%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["模块维持汽耗","§e+12%§7"],["维持耗电","§e+7%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e13§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+10%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+10§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e14 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e14 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.parallel-2","owner":{"item":"gtsr:ore_integration_module","meta":40},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+8§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+8§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e12 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e12 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["加工与维持汽耗","§e+10%§7"],["维持耗电","§e+6%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["模块维持汽耗","§e+10%§7"],["维持耗电","§e+6%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e14§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+8§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+8§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e12 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e12 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.yield-2","owner":{"item":"gtsr:ore_integration_module","meta":43},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+1%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+1 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e24 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e24 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["加工与维持汽耗","§e+16%§7"],["维持耗电","§e+9%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["模块维持汽耗","§e+16%§7"],["维持耗电","§e+9%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e15§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+1%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+1 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e24 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e24 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.secondary-2","owner":{"item":"gtsr:ore_integration_module","meta":46},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+2.5%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+2.5%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e10 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e10 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["加工与维持汽耗","§e+12%§7"],["维持耗电","§e+7%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bII 级§7"],"rows":[["模块维持汽耗","§e+12%§7"],["维持耗电","§e+7%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e16§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+2.5%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+2.5%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§3钛§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e10 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e10 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.logistics-2","owner":{"item":"gtsr:ore_integration_module","meta":49},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b图谱配额§a +2§7，§b全中心并行§a +1,440§7。额外并行不再乘扇区数或结构档位。§r"},
+        {"type":"line","text":"§7§b图谱配额§a +2§7，§b基础并行§a +1,440§7。额外并行参与并行增幅。§r"},
         {"type":"line","text":"§7装在§b物流机位§7。主塔至少为§3钛§7级。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
+        {"type":"line","text":"§7组装机升级，消耗同种 §fI 级§7模块包，需电路档位 §e17§7。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.shell-2","owner":{"item":"gtsr:ore_integration_module","meta":52},"tiers":{
       "common":[
         {"type":"line","text":"§7用于制造 §bII 级§7拓展模块包。§r"},
-        {"type":"line","text":"§7升级还需同种 §fI 级§7模块包。§r"},
+        {"type":"line","text":"§7组装机制造时消耗 §fI 级§7箱壳。制作对应模块包另需同种 §fI 级§7模块包。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -2959,15 +3034,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×10§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e1§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b粉碎矿料。§7另提供锻造锤工序。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×10§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2978,15 +3054,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×10§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e2§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供洗矿、简易洗矿与化学浸洗。§7按原配方扣除所需流体。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×10§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -2997,15 +3074,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×10§7"],["配方基础耗时","§e原配方的 10%§7"],["配方加工总能耗","§e原配方的 50%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e3§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b筛分洗净矿等原生来料。§7可分配主产物和五个副产物出口。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e10%§7，等级速度 §a×10§7，加工能耗 §e50%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3016,15 +3094,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e4§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供矿物处理和物质分离。§7物质分离的产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3035,15 +3114,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e5§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业电解配方。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3054,15 +3134,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e6§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行工业脱水配方。§7按来料和运行条件选方。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3073,15 +3154,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×72§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e7§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电力高炉配方。§7与化学反应釜合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×72§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3092,15 +3174,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×72§7"],["配方基础耗时","§e原配方的 75%§7"],["配方加工总能耗","§e原配方的 75%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e8§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行大型化学反应釜配方。§7与高炉合装时解锁回收机。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e75%§7，等级速度 §a×72§7，加工能耗 §e75%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3111,15 +3194,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e9§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行电磁分选，按出口分配产物。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3130,15 +3214,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e10§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b提供物品提取和流体提取。§7流体直接进入共享流体输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3149,15 +3234,16 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"],["配方电耗","§e原生 ×10%§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e11§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行热力离心，允许分配各矿处出口。§7§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7运行需要§b蒸汽§7与§6电力§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -3168,108 +3254,117 @@
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["速度","§a×48§7"],["维持汽强度","§e×2.1§7"]]},
+        {"type":"table","columns":["§b工序参数§7","§bIII 级§7"],"rows":[["等级速度","§a×48§7"],["配方基础耗时","§e原配方的 50%§7"],["配方加工总能耗","§e原配方的 10%§7"],["模块维持汽系数","§e×2.1§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e12§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":"§7§b执行普通熔炼。§7产物直送共享输出。§r"},
         {"type":"line","text":"§7装在§b加工机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7本模块的工序只耗§b蒸汽§7。§r"},
+        {"type":"line","text":"§7配方基础耗时 §e50%§7，等级速度 §a×48§7，加工能耗 §e10%§7。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.speed-3","owner":{"item":"gtsr:ore_integration_module","meta":38},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+20%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+20§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e45 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e45 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["加工与维持汽耗","§e+24%§7"],["维持耗电","§e+14%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["模块维持汽耗","§e+24%§7"],["维持耗电","§e+14%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e13§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b速度增幅§7 §a+20%§7。同类叠加上限 §e50%§7。§r"},
+        {"type":"line","text":"§7§b速度增幅点数§7 §a+20§7，累计上限 §e50§7。全中心速度倍率随总点数提高，最高 §a×3§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e45 L§7 [fluid:hydrochloricacid|氢氯酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e45 L§7 [fluid:hydrochloricacid|氢氯酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.parallel-3","owner":{"item":"gtsr:ore_integration_module","meta":41},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+16§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+16§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e36 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e36 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["加工与维持汽耗","§e+20%§7"],["维持耗电","§e+12%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["模块维持汽耗","§e+20%§7"],["维持耗电","§e+12%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e14§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b全厂并行§7 §a+16§7。同类叠加上限 §e48§7。§r"},
+        {"type":"line","text":"§7§b并行增幅点数§7 §a+16§7，累计上限 §e48§7。并行倍率取决于主塔档位和累计点数。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e36 L§7 [fluid:nitricacid|硝酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e36 L§7 [fluid:nitricacid|硝酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.yield-3","owner":{"item":"gtsr:ore_integration_module","meta":44},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+2%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+2 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e75 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e75 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["加工与维持汽耗","§e+30%§7"],["维持耗电","§e+18%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["模块维持汽耗","§e+30%§7"],["维持耗电","§e+18%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e15§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+2%§7。同类叠加上限 §e8%§7。§r"},
+        {"type":"line","text":"§7§b合格主产物追加概率§7 §a+2 个百分点§7，同类叠加上限 §e8%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e75 L§7 [fluid:sulfuricacid|硫酸]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e75 L§7 [fluid:sulfuricacid|硫酸]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.secondary-3","owner":{"item":"gtsr:ore_integration_module","meta":47},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+5%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+5%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e30 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e30 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"divider"},
-        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["加工与维持汽耗","§e+22%§7"],["维持耗电","§e+14%§7"]]},
+        {"type":"table","columns":["§b批次附加项§7","§bIII 级§7"],"rows":[["模块维持汽耗","§e+22%§7"],["维持耗电","§e+14%§7"]]},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e16§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
-        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+5%§7。同类叠加上限 §e20%§7。§r"},
+        {"type":"line","text":"§7§b副产物相对概率增幅§7 §a+5%§7，同类叠加上限 §e20%§7。§r"},
         {"type":"line","text":"§7装在§b增幅机位§7。主塔至少为§9钨钢§7级。§r"},
-        {"type":"line","text":"§7每处理 1 件入口主料消耗 §e30 L§7 [fluid:ammoniumchloride|氯化铵]。§6液量不足§7时该模块不参与本批。§r"},
+        {"type":"line","text":"§7每轮消耗 §e30 L§7 [fluid:ammoniumchloride|氯化铵]。§6首轮供液不足§7时本批该模块不生效。§r"},
+        {"type":"line","text":"§7每轮最多处理当前有效并行量，尾轮不足一轮仍计一剂。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.logistics-3","owner":{"item":"gtsr:ore_integration_module","meta":50},"tiers":{
       "common":[
-        {"type":"line","text":"§7§b图谱配额§a +3§7，§b全中心并行§a +11,520§7。额外并行不再乘扇区数或结构档位。§r"},
+        {"type":"line","text":"§7§b图谱配额§a +3§7，§b基础并行§a +11,520§7。额外并行参与并行增幅。§r"},
         {"type":"line","text":"§7装在§b物流机位§7。主塔至少为§9钨钢§7级。§r"},
         {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"line","text":"§7装配线制造，固定功能电路 §e17§7。各等级沿用原物品身份。§r"},
+        {"type":"line","text":"§7扫描同种 §bII 级§7模块包解锁配方，再在装配线消耗同种 §bII 级§7模块包升级。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
     {"id":"centerPack.shell-3","owner":{"item":"gtsr:ore_integration_module","meta":53},"tiers":{
       "common":[
         {"type":"line","text":"§7用于制造 §9III 级§7拓展模块包。§r"},
-        {"type":"line","text":"§7升级还需同种 §bII 级§7模块包。§r"},
+        {"type":"line","text":"§7组装机制造时消耗 §bII 级§7箱壳。制作对应模块包另需同种 §bII 级§7模块包。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }}
