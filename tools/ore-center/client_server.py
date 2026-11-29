@@ -16,6 +16,7 @@ import client_prepare
 import client_qa
 import host
 import preparation
+import profiles
 from review_transport import ReviewTransport
 
 
@@ -153,7 +154,7 @@ def run(args):
         client_command = [arg for arg in client_command if not arg.startswith(('-Xmx', '-Dgtsr.uiqa.enabled='))]
         with ExitStack() as stack:
             if args.review_port:
-                review = ReviewTransport(evidence, REPO.parent / 'GT-MUI2工作台/native/live', args.review_port,
+                review = ReviewTransport(evidence, profiles.repo_path('mui2') / 'native/live', args.review_port,
                                          next(a['sha256'] for a in artifacts if a['modId'] == 'gtsr'))
                 stack.enter_context(review.open())
                 receipt['review'] = review.origin
