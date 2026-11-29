@@ -95,6 +95,8 @@ final class TestLabCenterSaturation implements TestLabTask {
     private int firstNetworkDeliveryTick;
     private int requestTick, firstAcceptedTick, preparationSamples;
     private boolean checkedUnpaidPreparation, completed;
+    private TestLabReport.Result scoredResult;
+    private TestLabCenterMeDebitComparison debitComparison;
 
     TestLabCenterSaturation() {
         this(false);
@@ -257,7 +259,21 @@ final class TestLabCenterSaturation implements TestLabTask {
             phase = 4;
             phaseSince = tick;
         } else if (phase == 4) {
-            if (completed) return report(tick);
+            if (completed) {
+                scoredResult = report(tick);
+                timing.stop();
+                try {
+                    debitComparison = new TestLabCenterMeDebitComparison(center, inputs, ores, network, OFFER_PER_ORE);
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    Map<String, Object> diagnostic = new LinkedHashMap<>();
+                    diagnostic.put("scope", "DIAGNOSTIC_NATIVE_COMPARISON");
+                    diagnostic.put("status", "FAIL");
+                    diagnostic.put("initializationFailure", failure.toString());
+                    return withDebitComparison(diagnostic);
+                }
+                phase = 5;
+                return null;
+            }
             String workStage = center.workStage();
             observeWorkStage(workStage);
             replenish();
@@ -271,8 +287,20 @@ final class TestLabCenterSaturation implements TestLabTask {
                 return null;
             }
             require(tick - phaseSince < 1200, "Saturation stalled, phase=" + debug(world));
+        } else if (phase == 5) {
+            Map<String, Object> diagnostic = debitComparison.tick();
+            if (diagnostic != null) return withDebitComparison(diagnostic);
         }
         return null;
+    }
+
+    private TestLabReport.Result withDebitComparison(Map<String, Object> diagnostic) {
+        Map<String, Object> details = new LinkedHashMap<>(scoredResult.details);
+        details.put("scoredBusinessResult", scoredResult.status.name());
+        details.put("nativeMeDebitComparison", diagnostic);
+        boolean diagnosticPassed = "PASS".equals(diagnostic.get("status"));
+        return new TestLabReport.Result(diagnosticPassed ? scoredResult.status : TestLabReport.Status.FAIL,
+            diagnosticPassed ? scoredResult.detail : "Scored 25-batch result retained; native ME debit comparison failed", details);
     }
 
     private void place(WorldServer world) {

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -33,6 +35,10 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private static final long PREVIOUS_PLANNER_PEAK_NS = 13_793_900L;
     private final WorldServer world;
     private final IGregTechTileEntity[] observed;
+    // Server-thread CPU distinguishes computation from wall-time stalls; this is an observation, not controller CPU.
+    private final ThreadMXBean threadCpu = ManagementFactory.getThreadMXBean();
+    private final TestLabCenterPlanningSnapshot planningSnapshot = new TestLabCenterPlanningSnapshot();
+    private final int[] planningBefore = planningSnapshot.buffer();
     private final List<Sample> rows = new ArrayList<>();
     private final long[] stage = new long[STAGES.length], stageMax = new long[STAGES.length];
     private final int[] calls = new int[STAGES.length];
@@ -40,6 +46,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private final int[] runningCounts;
     private int activeCount, target, worldTilesAtStart, worldChunksAtStart;
     private long serverStart, worldStart, worldElapsed, epochAtStart;
+    private long serverCpuStart = -1;
     private boolean registered, missingWorldTick;
 
     TestLabCenterTickSamples(WorldServer world, IGregTechTileEntity[] observed) {
@@ -106,17 +113,28 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             Arrays.fill(stageMax, 0);
             Arrays.fill(calls, 0);
             worldStart = worldElapsed = 0;
+            planningSnapshot.read(activeCount == 1 ? observed[0] : null, planningBefore);
+            serverCpuStart = currentThreadCpu();
             serverStart = System.nanoTime();
         } else if (serverStart != 0 && rows.size() < target) {
             long serverElapsed = System.nanoTime() - serverStart;
+            long cpuEnd = currentThreadCpu();
+            long cpuElapsed = serverCpuStart < 0 || cpuEnd < serverCpuStart ? -1 : cpuEnd - serverCpuStart;
             if (worldElapsed == 0) {
                 missingWorldTick = true;
                 serverStart = 0;
                 return;
             }
+            int[] before = null, after = null;
+            if (activeCount == 1 && stage[Stage.TOTAL.ordinal()] > 1_000_000) {
+                before = planningBefore.clone();
+                after = planningSnapshot.buffer();
+                planningSnapshot.read(observed[0], after);
+            }
             rows.add(
                 new Sample(
                     serverElapsed,
+                    cpuElapsed,
                     worldElapsed,
                     System.currentTimeMillis(),
                     world.getTotalWorldTime(),
@@ -124,12 +142,19 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                         .getTickCounter(),
                     stage.clone(),
                     stageMax.clone(),
-                    calls.clone()));
+                    calls.clone(),
+                    before,
+                    after));
             int running = 0;
             for (int i = 0; i < activeCount; i++) if (observed[i].isActive()) running++;
             runningCounts[running]++;
             serverStart = 0;
         }
+    }
+
+    private long currentThreadCpu() {
+        return threadCpu.isCurrentThreadCpuTimeSupported() && threadCpu.isThreadCpuTimeEnabled()
+            ? threadCpu.getCurrentThreadCpuTime() : -1;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -169,6 +194,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                 world.getChunkProvider()
                     .getLoadedChunkCount()));
         result.put("serverTickNanos", distribution(s -> s.serverNanos, SERVER_BUDGET_NS));
+        addCpuFacts(result, rows);
         result.put("labWorldTickNanos", distribution(s -> s.worldNanos, SERVER_BUDGET_NS));
         for (Stage part : STAGES) {
             int index = part.ordinal();
@@ -223,6 +249,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("elapsedTicks", selected.size());
         result.put("epochMillisStart", selected.get(0).epochMillis);
         result.put("epochMillisEnd", selected.get(selected.size() - 1).epochMillis);
+        addCpuFacts(result, selected);
         for (Stage part : STAGES) {
             int index = part.ordinal();
             String key = part.name()
@@ -247,6 +274,27 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         List<Map<String, Object>> result = new ArrayList<>();
         for (Sample sample : selected) if (sample.stage[Stage.TOTAL.ordinal()] > 1_000_000) result.add(sample.fields());
         return result;
+    }
+
+    private void addCpuFacts(Map<String, Object> result, List<Sample> selected) {
+        result.put("planningCursorProbe", planningSnapshot.status());
+        result.put("planningCursorBoundary", "first observed center only; before/after whole server tick, not a stack captured inside the slow call");
+        long unavailable = selected.stream().filter(s -> s.serverCpuNanos < 0).count();
+        result.put("serverCpuTimeUnavailableSamples", unavailable);
+        result.put("serverCpuTimeBoundary", "whole server-thread tick; not isolated controller CPU; clock may be coarse; wall-minus-CPU is not proof of GC");
+        long quantum = 0;
+        for (Sample sample : selected) {
+            long delta = sample.serverCpuNanos;
+            if (delta <= 0) continue;
+            while (delta != 0) {
+                long remainder = quantum % delta;
+                quantum = delta;
+                delta = remainder;
+            }
+        }
+        result.put("serverCpuObservedPositiveDeltaGcd", quantum);
+        if (unavailable == 0)
+            result.put("serverCpuNanosPerTick", distribution(selected, s -> s.serverCpuNanos, Long.MAX_VALUE));
     }
 
     private Map<String, Object> distribution(ToLongFunction<Sample> measure, long budget) {
@@ -292,14 +340,16 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
     private static final class Sample {
 
-        final long serverNanos, worldNanos, epochMillis, worldTick;
+        final long serverNanos, serverCpuNanos, worldNanos, epochMillis, worldTick;
         final int serverTick;
         final long[] stage, stageMax;
         final int[] calls;
+        final int[] planningBefore, planningAfter;
 
-        Sample(long serverNanos, long worldNanos, long epochMillis, long worldTick, int serverTick, long[] stage,
-            long[] stageMax, int[] calls) {
+        Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long worldTick, int serverTick, long[] stage,
+            long[] stageMax, int[] calls, int[] planningBefore, int[] planningAfter) {
             this.serverNanos = serverNanos;
+            this.serverCpuNanos = serverCpuNanos;
             this.worldNanos = worldNanos;
             this.epochMillis = epochMillis;
             this.worldTick = worldTick;
@@ -307,6 +357,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.stage = stage;
             this.stageMax = stageMax;
             this.calls = calls;
+            this.planningBefore = planningBefore;
+            this.planningAfter = planningAfter;
         }
 
         Map<String, Object> fields() {
@@ -315,7 +367,12 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             detail.put("worldTick", worldTick);
             detail.put("serverTick", serverTick);
             detail.put("serverNanos", serverNanos);
+            detail.put("serverCpuNanos", serverCpuNanos);
             detail.put("labWorldNanos", worldNanos);
+            if (planningBefore != null) {
+                detail.put("planningCursorBefore", TestLabCenterPlanningSnapshot.fields(planningBefore));
+                detail.put("planningCursorAfter", TestLabCenterPlanningSnapshot.fields(planningAfter));
+            }
             for (Stage part : STAGES) {
                 int index = part.ordinal();
                 String key = part.name()
