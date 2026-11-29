@@ -134,6 +134,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private final int[] modules = new int[36], grades = new int[36];
     private final List<CenterGraph> graphs = new ArrayList<>();
     private long graphRevision, nextGraphId = 1;
+    private int defaultRouteKey = -1;
+    private List<CenterGraph> defaultRoute;
     private boolean configuredGraphs;
     private final List<ItemStack> pendingItems = new ArrayList<>();
     private final List<FluidStack> pendingFluids = new ArrayList<>();
@@ -1092,9 +1094,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean timed = graph != 0;
         long queries = timed ? planning.nativeRecipeQueries() : 0;
         long hits = timed ? planning.reusedRecipeQueries() : 0;
+        long routeHits = timed ? routeCache.hits() : 0;
+        int routeChecks = timed ? planning.routeChecks() : 0;
+        int stockEntries = timed ? planning.stockViewEntries() : 0;
         boolean ready = planning.advanceUntil(64, deadline, timed);
-        if (timed) CenterTickTiming.graph(te, graph, planning.finalizationNanos,
-            planning.nativeRecipeQueries() - queries, planning.reusedRecipeQueries() - hits, !ready);
+        if (timed) CenterTickTiming.graph(te, graph, planning,
+            planning.nativeRecipeQueries() - queries, planning.reusedRecipeQueries() - hits, routeCache.hits() - routeHits,
+            planning.routeChecks() - routeChecks, planning.stockViewEntries() - stockEntries);
         queueParallel = planning.parallelLimit();
         if (!ready) return;
         CenterPlanner.Batch batch = planning.batch();
@@ -1169,18 +1175,30 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 return;
             }
             List<CenterGraph> live = configuredGraphs ? assignedGraphs(logistics) : defaultGraphs(best);
-            List<Slot> slots = itemSlots();
-            List<FluidSlot> tanks = fluidSlots();
-            admission = new Admission(slots, tanks);
+            admission = new Admission();
             admission.sourceGraphs = live;
             admission.moduleCounts = counts;
             preparationElapsed = 0;
             preparationLastTick = Long.MIN_VALUE;
             advancePreparation(tick);
         }
-        // Species discovery and native stock simulation share the same resumable cursor and tick deadline.
-        admission.advance(null, deadline);
-        if (admission.phase < 2) return;
+        if (admission.discoveringSources()) {
+            long measured = CenterTickTiming.begin();
+            try {
+                if (!admission.discoverSources(deadline)) return;
+            } finally {
+                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_DISCOVERY, measured);
+            }
+        }
+        if (admission.phase < 2) {
+            long measured = CenterTickTiming.begin();
+            try {
+                admission.advance(null, deadline);
+            } finally {
+                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_STOCK, measured);
+            }
+            if (admission.phase < 2) return;
+        }
         if (admission.itemSnapshots.isEmpty()) {
             admission = null;
             planningRootLimit = maxPlanningRoots();
@@ -1188,10 +1206,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             return;
         }
         if (System.nanoTime() >= deadline) return;
+        long fragments = CenterTickTiming.begin();
+        boolean fluidsReady;
+        try {
+            if (admission.fluidFragments == null) admission.fluidFragments = new FluidFragments(
+                admission.fluidSnapshots, admission.fluidAmounts, CenterPlanner.MAX_OUTPUTS);
+            fluidsReady = admission.fluidFragments.advance(deadline);
+        } finally {
+            CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_FLUID_FRAGMENTS, fragments);
+        }
+        if (!fluidsReady || System.nanoTime() >= deadline) return;
+        long setup = CenterTickTiming.begin();
         planning = new CenterPlanner.Session(
             admission.sourceGraphs,
             admission.itemSnapshots.toArray(new ItemStack[0]),
-            splitFluidSnapshot(admission.fluidSnapshots, admission.fluidAmounts, CenterPlanner.MAX_OUTPUTS),
+            admission.fluidFragments.result.toArray(new FluidStack[0]),
             admission.moduleCounts,
             tier,
             Integer.bitCount(mask),
@@ -1210,6 +1239,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             graphRevision);
         planning.queueMode(queueMode);
         advancePreparation(tick);
+        CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SESSION, setup);
     }
 
     private List<CenterGraph> assignedGraphs(int logistics) {
@@ -1222,20 +1252,22 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         return allocation;
     }
 
-    private static List<CenterGraph> defaultGraphs(int[] best) {
-        List<CenterGraph.Node> nodes = new ArrayList<>();
-        if (best[CenterModule.CRUSHER.ordinal()] == 0) return new ArrayList<>();
+    List<CenterGraph> defaultGraphs(int[] best) {
+        if (best[CenterModule.CRUSHER.ordinal()] == 0) return Collections.emptyList();
         boolean wash = best[CenterModule.WASHER.ordinal()] > 0;
         boolean spin = best[CenterModule.CENTRIFUGE.ordinal()] > 0;
+        int key = (wash ? 1 : 0) | (spin ? 2 : 0);
+        if (defaultRouteKey == key) return defaultRoute;
+        List<CenterGraph.Node> nodes = new ArrayList<>();
         nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { wash || spin ? 1 : -1 }));
         if (wash) nodes.add(new CenterGraph.Node(CenterProcess.WASHER, new int[] { spin ? 2 : -1 }));
         if (spin) {
             nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { nodes.size() + 1 }));
             nodes.add(new CenterGraph.Node(CenterProcess.CENTRIFUGE, new int[0]));
         }
-        List<CenterGraph> result = new ArrayList<>();
-        result.add(new CenterGraph(0, true, new ArrayList<>(), nodes));
-        return result;
+        defaultRoute = Collections.singletonList(new CenterGraph(0, true, Collections.emptyList(), nodes));
+        defaultRouteKey = key;
+        return defaultRoute;
     }
 
     private void advanceAdmission(IGregTechTileEntity te, CenterPlanner.Batch batch, long deadline) {
@@ -1579,10 +1611,34 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         List<SlotStock> itemSources;
         List<FluidStock> fluidSources;
         FluidId fluidKey;
+        ItemInputs itemInputs;
+        FluidInputs fluidInputs;
+        FluidFragments fluidFragments;
+
+        Admission() {
+            this(new ArrayList<>(), new ArrayList<>());
+            itemInputs = new ItemInputs(slots);
+            fluidInputs = new FluidInputs(tanks);
+        }
 
         Admission(List<Slot> slots, List<FluidSlot> tanks) {
             this.slots = slots;
             this.tanks = tanks;
+        }
+
+        boolean discoveringSources() {
+            return itemInputs != null || fluidInputs != null;
+        }
+
+        boolean discoverSources(long deadline) {
+            for (int units = 0; units < 64 && System.nanoTime() < deadline; units++) {
+                if (itemInputs != null) {
+                    if (!itemInputs.step()) itemInputs = null;
+                } else if (fluidInputs != null) {
+                    if (!fluidInputs.step()) fluidInputs = null;
+                } else return true;
+            }
+            return !discoveringSources();
         }
 
         boolean ready() {
@@ -1596,7 +1652,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 output = new CenterBatchOutput.Prepared(plan.outputs);
             }
             for (int units = 0; units < 1024 && !failed && !ready(); units++) {
-                if ((units & 7) == 0 && System.nanoTime() >= deadline) return;
+                if ((phase < 2 || (units & 7) == 0) && System.nanoTime() >= deadline) return;
                 if (phase == 0) {
                     if (cursor < slots.size()) {
                         Slot slot = slots.get(cursor++);
@@ -1965,24 +2021,64 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private List<Slot> itemSlots() {
-        List<Slot> next = new ArrayList<>();
-        for (MTEHatchInputBus bus : mInputBusses) if (bus.isValid()) {
-            if (bus.getClass() == MTEHatchInputBusME.class) {
-                MTEHatchInputBusME me = (MTEHatchInputBusME) bus;
-                next.add(new Slot(me.getBaseMetaTileEntity(), me.getManualSlot()));
-                next.add(new Slot(me.getBaseMetaTileEntity(), me.getCircuitSlot()));
-                continue;
-            }
-            if (bus instanceof MTEHatchInputBusCompressed packed) {
-                for (int i = 0; i < packed.getAEInventory()
-                    .getSlots(); i++) next.add(new CompressedSlot(packed, i));
-                continue;
-            }
-            IGregTechTileEntity te = bus.getBaseMetaTileEntity();
-            for (int i = 0; i < te.getSizeInventory(); i++) if (bus.isValidSlot(i)) next.add(new Slot(te, i));
+        List<Slot> slots = new ArrayList<>();
+        ItemInputs inputs = new ItemInputs(slots);
+        while (inputs.step()) {}
+        return slots;
+    }
+
+    private final class ItemInputs {
+
+        private final List<Slot> slots;
+        private final CenterMeInputs.ItemSources me = new CenterMeInputs.ItemSources();
+        private int physical, index, network;
+        private int size = -1;
+
+        ItemInputs(List<Slot> slots) {
+            this.slots = slots;
         }
-        for (CenterMeInputs.ItemSource source : CenterMeInputs.items(mInputBusses)) next.add(new MeSlot(this, source));
-        return next;
+
+        boolean step() {
+            if (physical < mInputBusses.size()) {
+                MTEHatchInputBus bus = mInputBusses.get(physical);
+                if (!bus.isValid()) {
+                    nextPhysical();
+                    return true;
+                }
+                if (bus.getClass() == MTEHatchInputBusME.class) {
+                    MTEHatchInputBusME input = (MTEHatchInputBusME) bus;
+                    slots.add(new Slot(input.getBaseMetaTileEntity(), input.getManualSlot()));
+                    slots.add(new Slot(input.getBaseMetaTileEntity(), input.getCircuitSlot()));
+                    nextPhysical();
+                    return true;
+                }
+                if (bus instanceof MTEHatchInputBusCompressed packed) {
+                    if (size < 0) size = packed.getAEInventory().getSlots();
+                    if (index < size) slots.add(new CompressedSlot(packed, index++));
+                } else {
+                    IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
+                    if (size < 0) size = tile.getSizeInventory();
+                    if (index < size) {
+                        int slot = index++;
+                        if (bus.isValidSlot(slot)) slots.add(new Slot(tile, slot));
+                    }
+                }
+                if (index >= size) nextPhysical();
+                return true;
+            }
+            if (network >= mInputBusses.size()) return false;
+            int before = me.result.size();
+            me.add(mInputBusses.get(network++));
+            for (int i = before; i < me.result.size(); i++)
+                slots.add(new MeSlot(MTEMineralIntegrationCenter.this, me.result.get(i)));
+            return true;
+        }
+
+        private void nextPhysical() {
+            physical++;
+            index = 0;
+            size = -1;
+        }
     }
 
     private List<FluidSlot> fluidSlots() {
@@ -1992,40 +2088,87 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             break;
         }
         if (!me && inputFluidSlots != null && inputFluidSlotCount == mInputHatches.size()) return inputFluidSlots;
-        List<FluidSlot> next = new ArrayList<>();
-        for (MTEHatchInput hatch : mInputHatches)
-            if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) next.add(new FluidSlot(hatch));
-        for (CenterMeInputs.FluidSource source : CenterMeInputs.fluids(mInputHatches))
-            next.add(new MeFluidSlot(source));
+        List<FluidSlot> slots = new ArrayList<>();
+        FluidInputs inputs = new FluidInputs(slots);
+        while (inputs.step()) {}
         inputFluidSlotCount = mInputHatches.size();
-        inputFluidSlots = me ? null : next;
-        return next;
+        inputFluidSlots = me ? null : slots;
+        return slots;
+    }
+
+    private final class FluidInputs {
+
+        private final List<FluidSlot> slots;
+        private final CenterMeInputs.FluidSources me = new CenterMeInputs.FluidSources();
+        private int physical, network;
+
+        FluidInputs(List<FluidSlot> slots) {
+            this.slots = slots;
+        }
+
+        boolean step() {
+            if (physical < mInputHatches.size()) {
+                MTEHatchInput hatch = mInputHatches.get(physical++);
+                if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) slots.add(new FluidSlot(hatch));
+                return true;
+            }
+            if (network >= mInputHatches.size()) return false;
+            int before = me.result.size();
+            me.add(mInputHatches.get(network++));
+            for (int i = before; i < me.result.size(); i++) slots.add(new MeFluidSlot(me.result.get(i)));
+            return true;
+        }
     }
 
     /** Keep every configured identity visible before spending the remaining bounded quantity-copy budget. */
     static FluidStack[] splitFluidSnapshot(List<FluidStack> identities, List<Long> amounts, int budget) {
-        if (identities.size() > budget) throw new IllegalArgumentException("Too many configured fluid identities");
-        List<FluidStack> snapshot = new ArrayList<>();
-        long[] remaining = new long[identities.size()];
-        for (int i = 0; i < identities.size(); i++) {
-            long count = Math.max(0, amounts.get(i));
-            if (count == 0) continue;
-            FluidStack part = identities.get(i)
-                .copy();
-            part.amount = (int) Math.min(Integer.MAX_VALUE, count);
-            snapshot.add(part);
-            remaining[i] = count - part.amount;
+        FluidFragments fragments = new FluidFragments(identities, amounts, budget);
+        fragments.advance(Long.MAX_VALUE);
+        return fragments.result.toArray(new FluidStack[0]);
+    }
+
+    static final class FluidFragments {
+
+        final List<FluidStack> result = new ArrayList<>();
+        private final List<FluidStack> identities;
+        private final List<Long> amounts;
+        private final long[] remaining;
+        private final int budget;
+        private int initial, extra;
+
+        FluidFragments(List<FluidStack> identities, List<Long> amounts, int budget) {
+            if (identities.size() > budget) throw new IllegalArgumentException("Too many configured fluid identities");
+            this.identities = identities;
+            this.amounts = amounts;
+            this.budget = budget;
+            remaining = new long[identities.size()];
         }
-        for (int i = 0; i < identities.size(); i++) {
-            while (remaining[i] > 0 && snapshot.size() < budget) {
-                FluidStack part = identities.get(i)
-                    .copy();
-                part.amount = (int) Math.min(Integer.MAX_VALUE, remaining[i]);
-                snapshot.add(part);
-                remaining[i] -= part.amount;
+
+        boolean advance(long deadline) {
+            return advance(deadline, Integer.MAX_VALUE);
+        }
+
+        boolean advance(long deadline, int units) {
+            while (initial < identities.size()) {
+                if (units-- <= 0 || deadline != Long.MAX_VALUE && System.nanoTime() >= deadline) return false;
+                int index = initial++;
+                long count = amounts.get(index);
+                if (count > 0) remaining[index] = count - add(index, count);
             }
+            while (extra < identities.size() && result.size() < budget) {
+                if (units-- <= 0 || deadline != Long.MAX_VALUE && System.nanoTime() >= deadline) return false;
+                if (remaining[extra] == 0) extra++;
+                else remaining[extra] -= add(extra, remaining[extra]);
+            }
+            return true;
         }
-        return snapshot.toArray(new FluidStack[0]);
+
+        private int add(int index, long count) {
+            FluidStack part = identities.get(index).copy();
+            part.amount = (int) Math.min(Integer.MAX_VALUE, count);
+            result.add(part);
+            return part.amount;
+        }
     }
 
     /** Initialize only controller-local DTO/ledger types; no world, registry mutation or real resource transaction. */

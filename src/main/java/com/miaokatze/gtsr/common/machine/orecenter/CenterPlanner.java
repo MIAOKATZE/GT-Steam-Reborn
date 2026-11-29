@@ -86,8 +86,8 @@ public final class CenterPlanner {
             this.capacity = plan.capacity;
             this.batched = plan.batched;
             this.batchModifier = plan.batchRounds;
-            this.weightedTicks = plan.weightedTicks / plan.rootPaid / plan.machineSpeed();
-            this.chains = new ArrayList<>();
+            this.weightedTicks = plan.weightedTicks / plan.rootPaid / plan.finishedSpeed;
+            this.chains = new ArrayList<>(plan.origins.size());
             this.chainTimes = new NBTTagList();
             this.processingSteam = processingSteam;
             this.maintenanceSteam = maintenanceSteam;
@@ -568,6 +568,9 @@ public final class CenterPlanner {
         private Batch finishing;
         private Iterator<ItemStack> finishItems;
         private Iterator<Origin> finishOrigins;
+        private double finishedSpeed;
+        long billNanos, listNanos, chainNanos;
+        CenterTickTiming.Yield lastYield = CenterTickTiming.Yield.NONE;
 
         Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
             int sectors, long voltage, long maxEUt, int heat, long seed) {
@@ -892,18 +895,19 @@ public final class CenterPlanner {
         long finalizationNanos;
 
         boolean advanceUntil(int queryBudget, long deadlineNanos, boolean timed) {
-            if (timed) finalizationNanos = 0;
+            if (timed) finalizationNanos = billNanos = listNanos = chainNanos = 0;
+            lastYield = CenterTickTiming.Yield.NONE;
             if (finished) return true;
             // No recipe revision is exposed by GT. A different tick always returns to the native index.
             recipeMemo.clear();
             int used = 0;
             while (!prepared) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
                 prepareSessionUnit();
                 used++;
             }
             if (!boostConfigured) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
                 int affordableRounds = configureBoosts();
                 boostConfigured = true;
                 admissionLimit = (int) Math.min(rootLimit, (long) parallelLimit() * affordableRounds);
@@ -911,7 +915,7 @@ public final class CenterPlanner {
                 used++;
             }
             while (!failed && inputIndex < inputs.size()) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
                 ItemStack stack = inputs.get(inputIndex);
                 if (prepareRoute(stack)) {
                     inputIndex++;
@@ -920,7 +924,7 @@ public final class CenterPlanner {
                 used++;
             }
             while (!failed && deferredIndex < deferredInputs.size() && proposedRoots < admissionLimit) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
                 ItemStack stack = deferredInputs.get(deferredIndex);
                 if (prepareRoute(stack)) {
                     prepare(stack, false);
@@ -933,7 +937,7 @@ public final class CenterPlanner {
                 return true;
             }
             while (graphIndex < graphs.size() && !failed) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
                 WorkGraph work = graphs.get(graphIndex);
                 if (nodeIndex == work.graph.nodes.size()) {
                     graphIndex++;
@@ -963,82 +967,93 @@ public final class CenterPlanner {
                 // Refill seats released by native recipe rejection using the same bounded queues.
                 // Their cursors retain completed work; no recipe pre-scan or second planner is involved.
                 graphIndex = nodeIndex = 0;
+                lastYield = CenterTickTiming.Yield.DEFERRED;
                 return false;
             }
             if (failed || rootPaid < (queueMode ? parallelLimit() : 1)) {
                 finished = true;
                 return true;
             }
-            if (!timed) return finishUntil(queryBudget, deadlineNanos, used);
+            if (!timed) return finishUntil(queryBudget, deadlineNanos, used, false);
             long start = System.nanoTime();
             try {
-                return finishUntil(queryBudget, deadlineNanos, used);
+                return finishUntil(queryBudget, deadlineNanos, used, true);
             } finally {
                 finalizationNanos = System.nanoTime() - start;
             }
         }
 
-        private boolean finishUntil(int queryBudget, long deadlineNanos, int used) {
+        private boolean finishUntil(int queryBudget, long deadlineNanos, int used, boolean timed) {
             if (finishing == null) {
-                // Never append conclude to a slice which exhausted its processing allowance.
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
+                if (exhausted(queryBudget, deadlineNanos, used)) return false;
+                long start = timed ? System.nanoTime() : 0;
                 try {
                     finishing = conclude();
                 } catch (ArithmeticException overflow) {
                     workLimitReached = true;
+                } finally {
+                    if (timed) billNanos = System.nanoTime() - start;
                 }
                 used++;
                 if (finishing == null) {
                     finished = true;
                     return true;
                 }
-                finishItems = consumed.values()
-                    .iterator();
-                finishOrigins = origins.values()
-                    .iterator();
+                finishItems = consumed.values().iterator();
+                finishOrigins = origins.values().iterator();
             }
-            while (!finished) {
-                if (used >= queryBudget || expired(deadlineNanos)) return false;
-                finishBatchUnit();
-                used++;
+            if (finishPhase < 3) {
+                long start = timed ? System.nanoTime() : 0;
+                try {
+                    while (finishPhase < 3) {
+                        List<ItemStack> destination = finishPhase == 0 ? finishing.consumed
+                            : finishPhase == 1 ? finishing.outputs : finishing.bonuses;
+                        while (finishItems.hasNext()) {
+                            if (exhausted(queryBudget, deadlineNanos, used)) return false;
+                            destination.add(finishItems.next());
+                            used++;
+                        }
+                        finishPhase++;
+                        if (finishPhase < 3) finishItems = (finishPhase == 1 ? outputs : bonuses).values().iterator();
+                    }
+                } finally {
+                    if (timed) listNanos = System.nanoTime() - start;
+                }
             }
+            long start = timed ? System.nanoTime() : 0;
+            try {
+                while (finishOrigins.hasNext()) {
+                    if (exhausted(queryBudget, deadlineNanos, used)) return false;
+                    finishChain(finishOrigins.next());
+                    used++;
+                }
+                result = finishing;
+                finishing = null;
+                finished = true;
+                return true;
+            } finally {
+                if (timed) chainNanos = System.nanoTime() - start;
+            }
+        }
+
+        private boolean exhausted(int budget, long deadline, int used) {
+            if (used >= budget) lastYield = CenterTickTiming.Yield.WORK_LIMIT;
+            else if (deadline != Long.MAX_VALUE && System.nanoTime() - deadline >= 0)
+                lastYield = CenterTickTiming.Yield.DEADLINE;
+            else return false;
             return true;
         }
 
-        private static boolean expired(long deadlineNanos) {
-            return deadlineNanos != Long.MAX_VALUE && System.nanoTime() - deadlineNanos >= 0;
-        }
-
-        /** Materialize the existing ordered result without re-running recipes or advancing the random stream. */
-        private void finishBatchUnit() {
-            if (finishPhase < 3) {
-                if (finishItems.hasNext()) {
-                    (finishPhase == 0 ? finishing.consumed : finishPhase == 1 ? finishing.outputs : finishing.bonuses)
-                        .add(finishItems.next());
-                    return;
-                }
-                finishPhase++;
-                if (finishPhase < 3) finishItems = (finishPhase == 1 ? outputs : bonuses).values()
-                    .iterator();
-                return;
-            }
-            if (finishOrigins.hasNext()) {
-                Origin origin = finishOrigins.next();
-                if (origin.roots > 0) {
-                    ChainTime chain = new ChainTime(origin, machineSpeed());
-                    finishing.chains.add(chain);
-                    NBTTagCompound row = new NBTTagCompound();
-                    row.setLong("GraphId", chain.graphId);
-                    row.setString("Name", chain.name);
-                    row.setInteger("Roots", chain.roots);
-                    row.setDouble("Ticks", chain.ticks);
-                    finishing.chainTimes.appendTag(row);
-                }
-                return;
-            }
-            result = finishing;
-            finishing = null;
-            finished = true;
+        private void finishChain(Origin origin) {
+            if (origin.roots <= 0) return;
+            ChainTime chain = new ChainTime(origin, finishedSpeed);
+            finishing.chains.add(chain);
+            NBTTagCompound row = new NBTTagCompound();
+            row.setLong("GraphId", chain.graphId);
+            row.setString("Name", chain.name);
+            row.setInteger("Roots", chain.roots);
+            row.setDouble("Ticks", chain.ticks);
+            finishing.chainTimes.appendTag(row);
         }
 
         private void process(WorkGraph work, CenterGraph.Node node, Lot lot) {
@@ -1243,7 +1258,8 @@ public final class CenterPlanner {
 
         private Batch conclude() {
             double scale = 1 + .06 * (sectors - 1);
-            double time = weightedTicks / rootPaid / machineSpeed();
+            finishedSpeed = machineSpeed();
+            double time = weightedTicks / rootPaid / finishedSpeed;
             if (!Double.isFinite(time) || time <= 0 || time > 24000) return null;
             batched = batchRounds > 1 && time < BATCH_TICKS;
             // Preserve fractional recipe time. Batch capacity is serial work over a fixed window;

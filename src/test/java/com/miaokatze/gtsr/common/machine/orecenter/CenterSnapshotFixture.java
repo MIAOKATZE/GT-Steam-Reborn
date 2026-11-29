@@ -108,6 +108,15 @@ final class CenterSnapshotFixture {
         FluidStack tagged = water.copy();
         tagged.tag = new NBTTagCompound();
         tagged.tag.setString("kind", "booster");
+        MTEMineralIntegrationCenter.FluidFragments staged = new MTEMineralIntegrationCenter.FluidFragments(
+            java.util.Arrays.asList(water, tagged), java.util.Arrays.asList(Long.MAX_VALUE, 123L), 8);
+        check(!staged.advance(0) && staged.result.isEmpty(), "expired snapshot does not copy a fluid fragment");
+        check(!staged.advance(Long.MAX_VALUE, 1) && staged.result.size() == 1,
+            "fragment cursor pauses after the first identity");
+        check(!staged.advance(Long.MAX_VALUE, 1) && staged.result.get(1).isFluidEqual(tagged),
+            "later fluid identity is kept before extra water quantities");
+        check(staged.advance(Long.MAX_VALUE) && staged.result.size() == 8,
+            "resuming the cursor fills the bounded fragment snapshot");
         FluidStack[] snapshots = MTEMineralIntegrationCenter.splitFluidSnapshot(
             java.util.Arrays.asList(water, tagged),
             java.util.Arrays.asList(Long.MAX_VALUE, 123L),

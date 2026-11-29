@@ -35,6 +35,7 @@ final class CenterAdmissionStagingFixture {
         FLUID_SLOT = nested("FluidSlot");
 
     static void run() throws Exception {
+        sourceDiscoveryAndDefaultRoute();
         indexedPreparationAndNativePayment();
         boundedDemandMatching();
         finalLiveValidation();
@@ -45,6 +46,51 @@ final class CenterAdmissionStagingFixture {
             "hand-built payment bills only: index before bill, expired deadlines and 1024-unit resume, unchanged unpaid "
                 + "stock, full native item/fluid take returns, live count/NBT/invalid-tile gates, shortage rejection, "
                 + "reload discard and persistent partial-payment fault; no recipe or GUI acceptance");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void sourceDiscoveryAndDefaultRoute() throws Exception {
+        Fixture f = new Fixture();
+        try {
+            Class<?> base = gregtech.api.metatileentity.implementations.MTEMultiBlockBase.class;
+            var itemPorts = base.getDeclaredField("mInputBusses");
+            var fluidPorts = base.getDeclaredField("mInputHatches");
+            itemPorts.setAccessible(true);
+            fluidPorts.setAccessible(true);
+            List<MTEHatchInputBus> buses = (List<MTEHatchInputBus>) itemPorts.get(f.machine);
+            List<MTEHatchInput> tanks = (List<MTEHatchInput>) fluidPorts.get(f.machine);
+            buses.add(f.bus);
+            tanks.add(f.first);
+            tanks.add(f.second);
+            for (int i = 0; i < 8; i++) {
+                var port = new MTEHatchInputBus("discovery_" + i, 2, new String[0], null);
+                bind(port, f.world);
+                buses.add(port);
+            }
+            Object staged = construct(ADMISSION, new Class<?>[] { OWNER }, f.machine);
+            Class<?>[] limit = { long.class };
+            check(!(Boolean) invoke(staged, "discoverSources", limit, 0L)
+                && ((List<?>) get(staged, "slots")).isEmpty(), "expired discovery never enumerates a slot");
+            check(!(Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
+                "physical enumeration resumes after the slice work limit");
+            check((Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
+                "the same cursor completes remaining item and fluid sources");
+            advance(staged, null, Long.MAX_VALUE);
+            check(((List<?>) get(staged, "itemSnapshots")).size() == 2
+                && ((List<?>) get(staged, "fluidSnapshots")).size() == 2, "discovery yields real ordered native stocks");
+            f.unchanged("staged enumeration, stock indexing and preparation do not pay");
+            int[] grades = new int[CenterModule.values().length];
+            grades[CenterModule.CRUSHER.ordinal()] = 1;
+            var dry = f.machine.defaultGraphs(grades);
+            check(dry == f.machine.defaultGraphs(grades.clone()), "unchanged default routing reuses the compiled graph");
+            grades[CenterModule.WASHER.ordinal()] = 1;
+            var wet = f.machine.defaultGraphs(grades);
+            check(wet != dry && wet.get(0).nodes.size() == 2, "a new routing capability builds a different default graph");
+            grades[CenterModule.CRUSHER.ordinal()] = 0;
+            check(f.machine.defaultGraphs(grades).isEmpty(), "absent crushing capability does not reuse a live default");
+        } finally {
+            CenterClaims.unload(f.world);
+        }
     }
 
     private static void indexedPreparationAndNativePayment() throws Exception {

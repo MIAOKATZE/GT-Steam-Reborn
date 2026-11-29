@@ -59,23 +59,25 @@ final class CenterMeInputs {
         }
     }
 
-    static List<ItemSource> items(List<MTEHatchInputBus> buses) {
-        List<ItemSource> result = new ArrayList<>();
-        Map<Object, Map<ItemId, ItemSource>> networks = new IdentityHashMap<>();
-        for (MTEHatchInputBus candidate : buses) {
-            if (candidate == null || candidate.getClass() != MTEHatchInputBusME.class) continue;
+    static final class ItemSources {
+
+        final List<ItemSource> result = new ArrayList<>();
+        private final Map<Object, Map<ItemId, ItemSource>> networks = new IdentityHashMap<>();
+
+        void add(MTEHatchInputBus candidate) {
+            if (candidate == null || candidate.getClass() != MTEHatchInputBusME.class) return;
             MTEHatchInputBusME bus = (MTEHatchInputBusME) candidate;
             if (!bus.isValid() || !bus.isAllowedToWork()
                 || !bus.getProxy()
                     .isActive())
-                continue;
+                return;
             try {
                 var proxy = bus.getProxy();
                 IMEMonitor<IAEItemStack> network = proxy
                     .getStorage()
                     .getItemInventory();
                 IGregTechTileEntity owner = bus.getBaseMetaTileEntity();
-                if (!(owner instanceof IActionHost host)) continue;
+                if (!(owner instanceof IActionHost host)) return;
                 MachineSource actionSource = new MachineSource(host);
                 Map<ItemId, ItemSource> types = networks.get(network);
                 if (types == null) {
@@ -103,7 +105,6 @@ final class CenterMeInputs {
                 // An offline native stocking bus offers no input evidence.
             }
         }
-        return result;
     }
 
     static boolean supportsFluid(MTEHatchInput hatch) {
@@ -111,15 +112,23 @@ final class CenterMeInputs {
     }
 
     static List<FluidSource> fluids(List<MTEHatchInput> hatches) {
-        List<FluidSource> result = new ArrayList<>();
-        Map<Object, Map<FluidId, FluidSource>> networks = new IdentityHashMap<>();
-        for (MTEHatchInput candidate : hatches) {
-            if (candidate == null || !supportsFluid(candidate)) continue;
+        FluidSources collector = new FluidSources();
+        for (MTEHatchInput port : hatches) collector.add(port);
+        return collector.result;
+    }
+
+    static final class FluidSources {
+
+        final List<FluidSource> result = new ArrayList<>();
+        private final Map<Object, Map<FluidId, FluidSource>> networks = new IdentityHashMap<>();
+
+        void add(MTEHatchInput candidate) {
+            if (candidate == null || !supportsFluid(candidate)) return;
             MTEHatchInputME hatch = (MTEHatchInputME) candidate;
             if (!hatch.isValid() || !hatch.isAllowedToWork()
                 || !hatch.getProxy()
                     .isActive())
-                continue;
+                return;
             try {
                 IMEMonitor<IAEFluidStack> network = hatch.getProxy()
                     .getStorage()
@@ -146,7 +155,6 @@ final class CenterMeInputs {
                 // An offline native stocking hatch offers no input evidence.
             }
         }
-        return result;
     }
 
     static final class ItemSource {

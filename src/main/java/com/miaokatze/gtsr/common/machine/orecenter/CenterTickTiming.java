@@ -23,7 +23,21 @@ public final class CenterTickTiming {
         OUTPUT_APPLICATION,
         INPUT_SNAPSHOT,
         GRAPH_ADVANCE,
-        BATCH_FINALIZATION
+        BATCH_FINALIZATION,
+        INPUT_DISCOVERY,
+        INPUT_STOCK,
+        INPUT_FLUID_FRAGMENTS,
+        INPUT_SESSION,
+        FINALIZATION_BILL,
+        FINALIZATION_LISTS,
+        FINALIZATION_CHAINS
+    }
+
+    public enum Yield {
+        NONE,
+        DEADLINE,
+        WORK_LIMIT,
+        DEFERRED
     }
 
     @FunctionalInterface
@@ -31,7 +45,8 @@ public final class CenterTickTiming {
 
         void record(IGregTechTileEntity tile, Stage stage, long nanos);
 
-        default void planningWork(IGregTechTileEntity tile, long queries, long hits, boolean yielded) {}
+        default void planningWork(IGregTechTileEntity tile, long queries, long hits, long routeHits, int routeChecks,
+            int stockEntries, Yield yielded) {}
     }
 
     private static volatile Observer observer;
@@ -58,14 +73,17 @@ public final class CenterTickTiming {
         if (current != null) current.record(tile, stage, System.nanoTime() - start);
     }
 
-    static void graph(IGregTechTileEntity tile, long start, long finalization, long queries, long hits,
-        boolean yielded) {
+    static void graph(IGregTechTileEntity tile, long start, CenterPlanner.Session session, long queries, long hits,
+        long routeHits, int routeChecks, int stockEntries) {
         if (start == 0) return;
         Observer current = observer;
         if (current == null) return;
         long elapsed = System.nanoTime() - start;
-        current.record(tile, Stage.GRAPH_ADVANCE, elapsed - finalization);
-        if (finalization > 0) current.record(tile, Stage.BATCH_FINALIZATION, finalization);
-        current.planningWork(tile, queries, hits, yielded);
+        current.record(tile, Stage.GRAPH_ADVANCE, elapsed - session.finalizationNanos);
+        if (session.finalizationNanos > 0) current.record(tile, Stage.BATCH_FINALIZATION, session.finalizationNanos);
+        if (session.billNanos > 0) current.record(tile, Stage.FINALIZATION_BILL, session.billNanos);
+        if (session.listNanos > 0) current.record(tile, Stage.FINALIZATION_LISTS, session.listNanos);
+        if (session.chainNanos > 0) current.record(tile, Stage.FINALIZATION_CHAINS, session.chainNanos);
+        current.planningWork(tile, queries, hits, routeHits, routeChecks, stockEntries, session.lastYield);
     }
 }

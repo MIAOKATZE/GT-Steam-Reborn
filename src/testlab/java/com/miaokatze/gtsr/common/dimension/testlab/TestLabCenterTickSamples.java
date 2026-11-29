@@ -19,6 +19,7 @@ import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.machine.orecenter.CenterTickTiming;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterTickTiming.Stage;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterTickTiming.Yield;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -48,7 +49,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private int activeCount, target, worldTilesAtStart, worldChunksAtStart;
     private long serverStart, worldStart, worldElapsed, epochAtStart;
     private long serverCpuStart = -1;
-    private long nativeQueries, reusedQueries, yieldedSlices;
+    private long nativeQueries, reusedQueries, routeHits, routeChecks, stockEntries;
+    private long deadlineYields, workLimitYields, deferredYields;
     private boolean registered, missingWorldTick;
 
     TestLabCenterTickSamples(WorldServer world, IGregTechTileEntity[] observed) {
@@ -116,7 +118,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             Arrays.fill(stageMax, 0);
             Arrays.fill(calls, 0);
             Arrays.fill(nestedCommit, 0);
-            nativeQueries = reusedQueries = yieldedSlices = 0;
+            nativeQueries = reusedQueries = routeHits = routeChecks = stockEntries = 0;
+            deadlineYields = workLimitYields = deferredYields = 0;
             worldStart = worldElapsed = 0;
             planningSnapshot.read(activeCount == 1 ? observed[0] : null, planningBefore);
             serverCpuStart = currentThreadCpu();
@@ -152,7 +155,12 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                     after,
                     nativeQueries,
                     reusedQueries,
-                    yieldedSlices));
+                    routeHits,
+                    routeChecks,
+                    stockEntries,
+                    deadlineYields,
+                    workLimitYields,
+                    deferredYields));
             int running = 0;
             for (int i = 0; i < activeCount; i++) if (observed[i].isActive()) running++;
             runningCounts[running]++;
@@ -191,12 +199,21 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     }
 
     @Override
-    public void planningWork(IGregTechTileEntity tile, long queries, long hits, boolean yielded) {
+    public void planningWork(IGregTechTileEntity tile, long queries, long hits, long routeHits, int routeChecks,
+        int stockEntries, Yield yielded) {
         if (serverStart == 0 || worldStart == 0 || worldElapsed != 0) return;
         for (int i = 0; i < activeCount; i++) if (tile == observed[i]) {
             nativeQueries += queries;
             reusedQueries += hits;
-            if (yielded) yieldedSlices++;
+            this.routeHits += routeHits;
+            this.routeChecks += routeChecks;
+            this.stockEntries += stockEntries;
+            switch (yielded) {
+                case DEADLINE -> deadlineYields++;
+                case WORK_LIMIT -> workLimitYields++;
+                case DEFERRED -> deferredYields++;
+                case NONE -> {}
+            }
             return;
         }
     }
@@ -293,7 +310,18 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("planningChildren", "input_snapshot, graph_advance, batch_finalization and payment_preparation are exclusive within PLANNING");
         result.put("nativeRecipeQueries", selected.stream().mapToLong(s -> s.nativeQueries).sum());
         result.put("reusedRecipeQueries", selected.stream().mapToLong(s -> s.reusedQueries).sum());
-        result.put("yieldedPlanningSlices", selected.stream().mapToLong(s -> s.yieldedSlices).sum());
+        long deadline = selected.stream().mapToLong(s -> s.deadlineYields).sum();
+        long units = selected.stream().mapToLong(s -> s.workLimitYields).sum();
+        long deferred = selected.stream().mapToLong(s -> s.deferredYields).sum();
+        result.put("yieldedPlanningSlices", deadline + units + deferred);
+        Map<String, Long> reasons = new LinkedHashMap<>();
+        reasons.put("deadline", deadline);
+        reasons.put("workUnits", units);
+        reasons.put("deferredRefill", deferred);
+        result.put("planningYieldReasons", reasons);
+        result.put("routeCacheHits", selected.stream().mapToLong(s -> s.routeHits).sum());
+        result.put("routeChecks", selected.stream().mapToLong(s -> s.routeChecks).sum());
+        result.put("stockViewEntries", selected.stream().mapToLong(s -> s.stockEntries).sum());
         return result;
     }
 
@@ -372,11 +400,13 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         final long[] stage, stageMax;
         final int[] calls;
         final int[] planningBefore, planningAfter;
-        final long nativeQueries, reusedQueries, yieldedSlices;
+        final long nativeQueries, reusedQueries, routeHits, routeChecks, stockEntries;
+        final long deadlineYields, workLimitYields, deferredYields;
 
         Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long worldTick, int serverTick, long[] stage,
             long[] stageMax, int[] calls, int[] planningBefore, int[] planningAfter,
-            long nativeQueries, long reusedQueries, long yieldedSlices) {
+            long nativeQueries, long reusedQueries, long routeHits, long routeChecks, long stockEntries,
+            long deadlineYields, long workLimitYields, long deferredYields) {
             this.serverNanos = serverNanos;
             this.serverCpuNanos = serverCpuNanos;
             this.worldNanos = worldNanos;
@@ -390,7 +420,12 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.planningAfter = planningAfter;
             this.nativeQueries = nativeQueries;
             this.reusedQueries = reusedQueries;
-            this.yieldedSlices = yieldedSlices;
+            this.routeHits = routeHits;
+            this.routeChecks = routeChecks;
+            this.stockEntries = stockEntries;
+            this.deadlineYields = deadlineYields;
+            this.workLimitYields = workLimitYields;
+            this.deferredYields = deferredYields;
         }
 
         Map<String, Object> fields() {
