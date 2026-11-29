@@ -7,6 +7,7 @@ import static com.miaokatze.gtsr.common.gui.CenterGraphGui.tr;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.LongFunction;
@@ -51,8 +52,8 @@ final class CenterTerminalPages {
     private final List<List<CenterGraph>> moduleReferences = new ArrayList<>(MODULES.length);
     private CenterModule selected = CenterModule.SPEED;
     private boolean showDirectory = true, showDetails = true, focused;
-    private int formula, route, outlet;
-    private boolean trialRequested;
+    private int statsColumn = -1, formula, route, outlet;
+    private boolean resetArmed, trialRequested;
     private CenterPlanner.Session trialJob;
     private CenterPlanner.Batch trialBatch;
     private CenterGraph trialGraphSnapshot;
@@ -62,35 +63,11 @@ final class CenterTerminalPages {
     private long trialRevision = -1;
     private String trialStatus;
     private final TextFieldWidget batchSize = CenterGraphGui.field("calc_batch_size", 7);
-    private final TextFieldWidget search = CenterGraphGui.field(CenterStatisticsPage.SEARCH_KEY,
-        CenterStatisticsPage.SEARCH_LENGTH);
-    private final CenterStatisticsPage<NBTTagList, ItemStack> stats;
+    private final TextFieldWidget search = CenterGraphGui.field("ledger_search", 64);
 
     CenterTerminalPages(CenterGraphSync sync, LongFunction<ItemStack> sampleForGraph) {
         this.sync = sync;
         this.sampleForGraph = sampleForGraph;
-        stats = new CenterStatisticsPage<>(new CenterStatisticsPage.Source<>() {
-
-            @Override
-            public NBTTagList snapshot() {
-                return sync.ledger();
-            }
-
-            @Override
-            public int size(NBTTagList snapshot) {
-                return snapshot.tagCount();
-            }
-
-            @Override
-            public CenterStatisticsPage.Row<ItemStack> row(NBTTagList snapshot, int index) {
-                NBTTagCompound nbt = snapshot.getCompoundTagAt(index);
-                ItemStack stack = ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("Item"));
-                return stack == null ? null : new CenterStatisticsPage.Row<>(stack, stack.getDisplayName(),
-                    String.valueOf(net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem())),
-                    new long[] { nbt.getLong("C0"), nbt.getLong("C1"), nbt.getLong("C2") });
-            }
-        }, CenterGraphGui::tr,
-            () -> sync.edit(CenterGraphSync.Action.RESET_LEDGER, sync.snapshot(), -1, 0, 0, ""));
         batchSize.value(new com.cleanroommc.modularui.value.StringValue("64"));
         for (CenterModule ignored : MODULES) moduleReferences.add(new ArrayList<>());
     }
@@ -487,43 +464,48 @@ final class CenterTerminalPages {
 
     ParentWidget<?> statistics() {
         ParentWidget<?> page = card("center_statistics");
-        stats.build(new CenterStatisticsPage.View() {
-
-            private void attach(Widget<?> widget, CenterStatisticsPage.Position at) {
-                if (at.left != CenterStatisticsPage.AUTO) widget.left(at.left);
-                if (at.right != CenterStatisticsPage.AUTO) widget.right(at.right);
-                if (at.top != CenterStatisticsPage.AUTO) widget.top(at.top);
-                if (at.bottom != CenterStatisticsPage.AUTO) widget.bottom(at.bottom);
-                if (at.width != CenterStatisticsPage.AUTO) widget.width(at.width);
-                if (at.height != CenterStatisticsPage.AUTO) widget.height(at.height);
-                page.child(widget);
-            }
-
-            @Override
-            public void label(String key, CenterStatisticsPage.Position at) {
-                attach(CenterTerminalPages.label(() -> stats.caption(key)), at);
-            }
-
-            @Override
-            public void button(String key, String caption, Runnable action, CenterStatisticsPage.Position at) {
-                attach(CenterTerminalPages.button(key, () -> stats.caption(caption), action), at);
-            }
-
-            @Override
-            public void search(String hint, CenterStatisticsPage.Position at) {
-                attach(search.tooltipBuilder(t -> t.add(stats.caption(hint))), at);
-            }
-
-            @Override
-            public void ledger(CenterStatisticsPage.Position at) {
-                attach(new Ledger(), at);
-            }
-        });
+        page.child(
+            label(() -> tr("stats.title")).pos(7, 5)
+                .size(80, 15));
+        for (int i = -1; i < 3; i++) {
+            int column = i;
+            page.child(
+                button("stats_column_" + i, () -> tr("stats.column." + column), () -> statsColumn = column)
+                    .right(176 + (2 - i) * 36)
+                    .top(3)
+                    .size(34, 13));
+        }
+        page.child(
+            search.right(55)
+                .top(3)
+                .size(116, 13)
+                .tooltipBuilder(t -> t.add(tr("stats.search"))));
+        page.child(button("stats_reset", () -> tr(resetArmed ? "stats.confirm" : "stats.reset"), () -> {
+            if (resetArmed) sync.edit(CenterGraphSync.Action.RESET_LEDGER, sync.snapshot(), -1, 0, 0, "");
+            resetArmed = !resetArmed;
+        }).right(5)
+            .top(3)
+            .size(47, 13));
+        page.child(
+            label(() -> tr("terminal.ledger_hint")).left(3)
+                .right(3)
+                .top(18)
+                .height(10));
+        page.child(
+            new Ledger().left(2)
+                .right(2)
+                .top(29)
+                .bottom(17));
+        page.child(
+            label(() -> tr("terminal.ledger_detail")).left(3)
+                .right(3)
+                .bottom(3)
+                .height(12));
         return page;
     }
 
     void disarm() {
-        stats.disarm();
+        resetArmed = false;
     }
 
     ParentWidget<?> calculation() {
@@ -1096,41 +1078,81 @@ final class CenterTerminalPages {
         }
     }
 
-    private final class Ledger extends Surface<Ledger> implements CenterStatisticsPage.Painter<ItemStack> {
+    private static final class StatRow {
 
-        private ModularGuiContext context;
-        private WidgetThemeEntry<?> theme;
+        final ItemStack stack;
+        final long[] amounts;
+
+        StatRow(ItemStack stack, long[] amounts) {
+            this.stack = stack;
+            this.amounts = amounts;
+        }
+    }
+
+    private final class Ledger extends Surface<Ledger> {
+
+        private List<StatRow> rows = Collections.emptyList();
+        private NBTTagList seen;
+        private String query;
+        private int first, filtered = -2;
 
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            this.context = context;
-            this.theme = theme;
-            stats.drawLedger(getArea().width, getArea().height, search.getText(), this);
-        }
-
-        @Override
-        public void header(int width, int height) {
-            TerminalUiStyle.CHIP_NORMAL.draw(context, 0, 0, width, height, theme.getTheme());
-        }
-
-        @Override
-        public void stripe(int y, int width, int height) {
-            GuiDraw.drawRect(0, y, width, height, 0xFF394046);
-        }
-
-        @Override
-        public void item(ItemStack stack, int x, int y, int size) {
-            item(context, stack, x, y, size);
-        }
-
-        @Override
-        public void text(String value, int x, int y, int width, int height, boolean active) {
-            text(context, value, x, y, width, height, active);
+            String text = search.getText()
+                .toLowerCase(Locale.ROOT)
+                .trim();
+            NBTTagList ledger = sync.ledger();
+            if (seen != ledger || filtered != statsColumn || !text.equals(query)) {
+                if (filtered != statsColumn || !text.equals(query)) first = 0;
+                seen = ledger;
+                filtered = statsColumn;
+                query = text;
+                rows = new ArrayList<>();
+                for (int i = 0; i < ledger.tagCount(); i++) {
+                    NBTTagCompound nbt = ledger.getCompoundTagAt(i);
+                    ItemStack stack = ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("Item"));
+                    if (stack == null || !stack.getDisplayName()
+                        .toLowerCase(Locale.ROOT)
+                        .contains(query)
+                        && !String.valueOf(net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem()))
+                            .toLowerCase(Locale.ROOT)
+                            .contains(query))
+                        continue;
+                    long[] values = { nbt.getLong("C0"), nbt.getLong("C1"), nbt.getLong("C2") };
+                    if (filtered < 0 || values[filtered] > 0) rows.add(new StatRow(stack, values));
+                }
+                if (filtered >= 0) rows.sort(
+                    Comparator.comparingLong((StatRow row) -> row.amounts[filtered])
+                        .reversed());
+            }
+            int width = getArea().width, col = width / 6;
+            TerminalUiStyle.CHIP_NORMAL.draw(context, 0, 0, width, 17, theme.getTheme());
+            text(context, tr("stats.item"), 6, 0, 3 * col, 17, true);
+            for (int i = 0; i < 3; i++)
+                text(context, tr("stats.column." + i), width - (3 - i) * col, 0, col, 17, i == filtered);
+            int visible = Math.max(0, (getArea().height - 18) / 20);
+            first = Math.min(first, Math.max(0, rows.size() - visible));
+            for (int i = first; i < Math.min(first + visible, rows.size()); i++) {
+                StatRow row = rows.get(i);
+                int y = 18 + (i - first) * 20;
+                if ((i & 1) != 0) GuiDraw.drawRect(0, y, width, 20, 0xFF394046);
+                item(context, row.stack, 4, y + 2, 16);
+                text(context, row.stack.getDisplayName(), 24, y, width - 3 * col - 25, 20, false);
+                for (int j = 0; j < 3; j++) text(
+                    context,
+                    String.format(Locale.ROOT, "%,d", row.amounts[j]),
+                    width - (3 - j) * col,
+                    y,
+                    col,
+                    20,
+                    filtered == j);
+            }
+            if (rows.isEmpty()) text(context, tr("stats.empty"), 6, 20, width - 12, 20, false);
         }
 
         @Override
         public boolean onMouseScroll(UpOrDown direction, int amount) {
-            stats.scroll(direction == UpOrDown.UP ? -1 : 1);
+            first = Math.max(0, first + (direction == UpOrDown.UP ? -1 : 1));
             return true;
         }
     }
