@@ -43,6 +43,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private final List<Sample> rows = new ArrayList<>();
     private final long[] stage = new long[STAGES.length], stageMax = new long[STAGES.length];
     private final int[] calls = new int[STAGES.length];
+    private final long[] planningCallBoundaries = new long[4];
     private final long[] planningByMachine;
     private final long[] nestedCommit;
     private final int[] runningCounts;
@@ -118,6 +119,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             Arrays.fill(stageMax, 0);
             Arrays.fill(calls, 0);
             Arrays.fill(nestedCommit, 0);
+            planningCallBoundaries[0] = 0;
             nativeQueries = reusedQueries = routeHits = routeChecks = stockEntries = 0;
             deadlineYields = workLimitYields = deferredYields = 0;
             worldStart = worldElapsed = 0;
@@ -125,7 +127,10 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             serverCpuStart = currentThreadCpu();
             serverStart = System.nanoTime();
         } else if (serverStart != 0 && rows.size() < target) {
-            long serverElapsed = System.nanoTime() - serverStart;
+            long serverEnd = System.nanoTime();
+            long epochMillisEnd = System.currentTimeMillis();
+            long clockReadNanos = System.nanoTime() - serverEnd;
+            long serverElapsed = serverEnd - serverStart;
             long cpuEnd = currentThreadCpu();
             long cpuElapsed = serverCpuStart < 0 || cpuEnd < serverCpuStart ? -1 : cpuEnd - serverCpuStart;
             if (worldElapsed == 0) {
@@ -134,17 +139,24 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                 return;
             }
             int[] before = null, after = null;
+            long[] callOffsets = null;
             if (activeCount == 1 && stage[Stage.TOTAL.ordinal()] > 1_000_000) {
                 before = planningBefore.clone();
                 after = planningSnapshot.buffer();
                 planningSnapshot.read(observed[0], after);
+                if (calls[Stage.PLANNING.ordinal()] == 1 && planningCallBoundaries[0] != 0) {
+                    callOffsets = new long[] { planningCallBoundaries[0] - serverEnd,
+                        planningCallBoundaries[1] - serverEnd, planningCallBoundaries[2] - serverEnd,
+                        planningCallBoundaries[3] - serverEnd };
+                }
             }
             rows.add(
                 new Sample(
                     serverElapsed,
                     cpuElapsed,
                     worldElapsed,
-                    System.currentTimeMillis(),
+                    epochMillisEnd,
+                    clockReadNanos,
                     world.getTotalWorldTime(),
                     MinecraftServer.getServer()
                         .getTickCounter(),
@@ -153,6 +165,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                     calls.clone(),
                     before,
                     after,
+                    callOffsets,
                     nativeQueries,
                     reusedQueries,
                     routeHits,
@@ -196,6 +209,17 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             calls[index]++;
             return;
         }
+    }
+
+    @Override
+    public void planningCall(IGregTechTileEntity tile, long start, long callStart, long callEnd, long end) {
+        if (activeCount == 1 && tile == observed[0] && serverStart != 0 && worldStart != 0 && worldElapsed == 0) {
+            planningCallBoundaries[0] = start;
+            planningCallBoundaries[1] = callStart;
+            planningCallBoundaries[2] = callEnd;
+            planningCallBoundaries[3] = end;
+        }
+        CenterTickTiming.Observer.super.planningCall(tile, start, callStart, callEnd, end);
     }
 
     @Override
@@ -307,6 +331,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         }
         result.put("allControllerTicksOver1ms", overOneMillisecond(selected));
         result.put("planningIncludesCommit", false);
+        result.put("planningCallIncludesCommit", true);
         result.put("planningChildren", "input_snapshot, graph_advance, batch_finalization and payment_preparation are exclusive within PLANNING");
         result.put("nativeRecipeQueries", selected.stream().mapToLong(s -> s.nativeQueries).sum());
         result.put("reusedRecipeQueries", selected.stream().mapToLong(s -> s.reusedQueries).sum());
@@ -395,22 +420,25 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
     private static final class Sample {
 
-        final long serverNanos, serverCpuNanos, worldNanos, epochMillis, worldTick;
+        final long serverNanos, serverCpuNanos, worldNanos, epochMillis, clockReadNanos, worldTick;
         final int serverTick;
         final long[] stage, stageMax;
         final int[] calls;
         final int[] planningBefore, planningAfter;
+        final long[] planningCallOffsets;
         final long nativeQueries, reusedQueries, routeHits, routeChecks, stockEntries;
         final long deadlineYields, workLimitYields, deferredYields;
 
-        Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long worldTick, int serverTick, long[] stage,
-            long[] stageMax, int[] calls, int[] planningBefore, int[] planningAfter,
+        Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long clockReadNanos,
+            long worldTick, int serverTick, long[] stage, long[] stageMax, int[] calls, int[] planningBefore,
+            int[] planningAfter, long[] planningCallOffsets,
             long nativeQueries, long reusedQueries, long routeHits, long routeChecks, long stockEntries,
             long deadlineYields, long workLimitYields, long deferredYields) {
             this.serverNanos = serverNanos;
             this.serverCpuNanos = serverCpuNanos;
             this.worldNanos = worldNanos;
             this.epochMillis = epochMillis;
+            this.clockReadNanos = clockReadNanos;
             this.worldTick = worldTick;
             this.serverTick = serverTick;
             this.stage = stage;
@@ -418,6 +446,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.calls = calls;
             this.planningBefore = planningBefore;
             this.planningAfter = planningAfter;
+            this.planningCallOffsets = planningCallOffsets;
             this.nativeQueries = nativeQueries;
             this.reusedQueries = reusedQueries;
             this.routeHits = routeHits;
@@ -431,11 +460,22 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         Map<String, Object> fields() {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("epochMillisEnd", epochMillis);
+            detail.put("epochMillisEndReadNanos", clockReadNanos);
             detail.put("worldTick", worldTick);
             detail.put("serverTick", serverTick);
             detail.put("serverNanos", serverNanos);
             detail.put("serverCpuNanos", serverCpuNanos);
             detail.put("labWorldNanos", worldNanos);
+            detail.put("nativeRecipeQueries", nativeQueries);
+            detail.put("reusedRecipeQueries", reusedQueries);
+            detail.put("routeCacheHits", routeHits);
+            detail.put("stockViewEntries", stockEntries);
+            if (planningCallOffsets != null) {
+                detail.put("planningOuterStartFromTickEndNanos", planningCallOffsets[0]);
+                detail.put("planningCallStartFromTickEndNanos", planningCallOffsets[1]);
+                detail.put("planningCallEndFromTickEndNanos", planningCallOffsets[2]);
+                detail.put("planningOuterEndFromTickEndNanos", planningCallOffsets[3]);
+            }
             if (planningBefore != null) {
                 detail.put("planningCursorBefore", TestLabCenterPlanningSnapshot.fields(planningBefore));
                 detail.put("planningCursorAfter", TestLabCenterPlanningSnapshot.fields(planningAfter));

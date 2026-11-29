@@ -1019,11 +1019,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (controllerDeadline != 0) deadline = Math.min(deadline, controllerDeadline);
         if (deadline - start <= 100_000) return;
         long measured = CenterTickTiming.begin();
+        long callStart = measured == 0 ? 0 : System.nanoTime();
         try {
             planTick(te, tick, plannedTier, plannedMask, allowCommit, deadline);
         } finally {
-            workInTick += System.nanoTime() - start;
-            CenterTickTiming.end(te, CenterTickTiming.Stage.PLANNING, measured);
+            long callEnd = System.nanoTime();
+            workInTick += callEnd - start;
+            CenterTickTiming.planning(te, measured, callStart, callEnd);
         }
     }
 

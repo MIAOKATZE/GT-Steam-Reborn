@@ -30,7 +30,10 @@ public final class CenterTickTiming {
         INPUT_SESSION,
         FINALIZATION_BILL,
         FINALIZATION_LISTS,
-        FINALIZATION_CHAINS
+        FINALIZATION_CHAINS,
+        PLANNING_BEFORE_CALL,
+        PLANNING_CALL,
+        PLANNING_AFTER_CALL
     }
 
     public enum Yield {
@@ -47,6 +50,13 @@ public final class CenterTickTiming {
 
         default void planningWork(IGregTechTileEntity tile, long queries, long hits, long routeHits, int routeChecks,
             int stockEntries, Yield yielded) {}
+
+        default void planningCall(IGregTechTileEntity tile, long start, long callStart, long callEnd, long end) {
+            record(tile, Stage.PLANNING, end - start);
+            record(tile, Stage.PLANNING_BEFORE_CALL, callStart - start);
+            record(tile, Stage.PLANNING_CALL, callEnd - callStart);
+            record(tile, Stage.PLANNING_AFTER_CALL, end - callEnd);
+        }
     }
 
     private static volatile Observer observer;
@@ -71,6 +81,12 @@ public final class CenterTickTiming {
         if (start == 0) return;
         Observer current = observer;
         if (current != null) current.record(tile, stage, System.nanoTime() - start);
+    }
+
+    static void planning(IGregTechTileEntity tile, long start, long callStart, long callEnd) {
+        if (start == 0) return;
+        Observer current = observer;
+        if (current != null) current.planningCall(tile, start, callStart, callEnd, System.nanoTime());
     }
 
     static void graph(IGregTechTileEntity tile, long start, CenterPlanner.Session session, long queries, long hits,

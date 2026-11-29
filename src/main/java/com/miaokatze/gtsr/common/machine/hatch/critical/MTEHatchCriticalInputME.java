@@ -39,6 +39,12 @@ public class MTEHatchCriticalInputME extends MTEHatchInputME {
 
     public MTEHatchCriticalInputME(int id, String name, String regionalName) {
         super(id, false, name, regionalName);
+        // Resolve the long view during MTE registration, before any live grid supplies a source.
+        try {
+            Class.forName(SlotFluidSource.class.getName(), false, MTEHatchCriticalInputME.class.getClassLoader());
+        } catch (ClassNotFoundException impossible) {
+            throw new IllegalStateException("Missing critical ME fluid source type", impossible);
+        }
     }
 
     public MTEHatchCriticalInputME(String name, int tier, String[] description, ITexture[][][] textures) {
@@ -70,53 +76,63 @@ public class MTEHatchCriticalInputME extends MTEHatchInputME {
         } catch (GridAccessException unavailable) {
             return null;
         }
-        return new LongFluidSource() {
+        return new SlotFluidSource(index, prototype, inventory);
+    }
 
-            @Override
-            public Object networkIdentity() {
-                return inventory;
-            }
+    private final class SlotFluidSource implements LongFluidSource {
 
-            @Override
-            public FluidStack prototype() {
-                return prototype.copy();
-            }
+        private final int index;
+        private final FluidStack prototype;
+        private final IMEMonitor<IAEFluidStack> inventory;
 
-            private boolean current() throws GridAccessException {
-                FluidStack current = getSlotConfig(index);
-                return current != null && (prototype.isFluidEqual(current))
-                    && isLongInputActive()
-                    && getProxy().getStorage()
-                        .getFluidInventory() == inventory;
-            }
+        SlotFluidSource(int index, FluidStack prototype, IMEMonitor<IAEFluidStack> inventory) {
+            this.index = index;
+            this.prototype = prototype;
+            this.inventory = inventory;
+        }
 
-            @Override
-            public long available() {
-                try {
-                    if (!current()) return 0;
-                    IAEFluidStack request = AEFluidStack.create(prototype);
-                    request.setStackSize(getLongSlotLimit(index));
-                    return CriticalMETransfer
-                        .available(getProxy().getEnergy(), inventory, request, longRequestSource());
-                } catch (GridAccessException unavailable) {
-                    return 0;
-                }
-            }
+        @Override
+        public Object networkIdentity() {
+            return inventory;
+        }
 
-            @Override
-            public long extract(long wanted, boolean commit) {
-                if (wanted <= 0 || wanted > getLongSlotLimit(index)) return 0;
-                try {
-                    if (!current()) return 0;
-                    IAEFluidStack request = AEFluidStack.create(prototype);
-                    request.setStackSize(wanted);
-                    return CriticalMETransfer
-                        .extract(getProxy().getEnergy(), inventory, request, longRequestSource(), commit);
-                } catch (GridAccessException unavailable) {
-                    return 0;
-                }
+        @Override
+        public FluidStack prototype() {
+            return prototype.copy();
+        }
+
+        private boolean current() throws GridAccessException {
+            FluidStack current = getSlotConfig(index);
+            return current != null && (prototype.isFluidEqual(current))
+                && isLongInputActive()
+                && getProxy().getStorage()
+                    .getFluidInventory() == inventory;
+        }
+
+        @Override
+        public long available() {
+            try {
+                if (!current()) return 0;
+                IAEFluidStack request = AEFluidStack.create(prototype);
+                request.setStackSize(getLongSlotLimit(index));
+                return CriticalMETransfer.available(getProxy().getEnergy(), inventory, request, longRequestSource());
+            } catch (GridAccessException unavailable) {
+                return 0;
             }
-        };
+        }
+
+        @Override
+        public long extract(long wanted, boolean commit) {
+            if (wanted <= 0 || wanted > getLongSlotLimit(index)) return 0;
+            try {
+                if (!current()) return 0;
+                IAEFluidStack request = AEFluidStack.create(prototype);
+                request.setStackSize(wanted);
+                return CriticalMETransfer.extract(getProxy().getEnergy(), inventory, request, longRequestSource(), commit);
+            } catch (GridAccessException unavailable) {
+                return 0;
+            }
+        }
     }
 
     private boolean isLongInputActive() {
