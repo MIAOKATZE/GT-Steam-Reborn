@@ -71,6 +71,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private ForgeChunkManager.Ticket controllerTicket;
     private boolean reloadedController, outputsBlocked;
     private int batchRequestedAt = -1, nativeRecipeTicks, nativeOutputKinds;
+    private TestLabCenterMePackageChecks mePackageChecks;
+    private Map<String, Object> completedReport;
 
     @Override
     public String id() {
@@ -121,7 +123,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     }
 
     @Override
-    public TestLabReport.Result tick(WorldServer world, int elapsedTicks) {
+    public TestLabReport.Result tick(WorldServer world, int elapsedTicks) throws ReflectiveOperationException {
         if (controller != null && elapsedTicks % 200 == 0) {
             GTSteamReborn.LOG.info(
                 "Ore center machine phase={}, formed={}, shutdown={}, enabled={}, GT startup={}",
@@ -419,12 +421,20 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                     report.put("restoreScope", "in-place checkpoint and native chunk reload into a new controller");
                     report.put("fixtureOriginYOffset", 2);
                     report.put("actualController", Arrays.asList(x, y, z));
-                    return new TestLabReport.Result(
-                        TestLabReport.Status.PASS,
-                        "Live assembly, real controller chunk reload and atomic output",
-                        report);
+                    completedReport = report;
+                    controller.disableWorking();
+                    mePackageChecks = new TestLabCenterMePackageChecks(world, x - 100, y, z + 100);
+                    phase = 16;
                 }
                 require(outputCount <= expected, "Output was duplicated");
+            } else if (phase == 16) {
+                Map<String, Object> paymentReceipt = mePackageChecks.tick();
+                if (paymentReceipt == null) return null;
+                completedReport.put("nativeMePackagePaymentBoundary", paymentReceipt);
+                return new TestLabReport.Result(
+                    TestLabReport.Status.PASS,
+                    "Live assembly, real chunk reload, atomic output and native ME package payment boundary",
+                    completedReport);
             }
         return null;
     }
@@ -623,6 +633,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
 
     @Override
     public void stop(WorldServer world) {
+        if (mePackageChecks != null) mePackageChecks.stop();
         if (controller != null) controller.disableWorking();
         if (steam != null) steam.setFillableStack(null);
     }

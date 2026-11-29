@@ -92,6 +92,10 @@ public final class CenterStructure {
     private boolean attachClaims = true;
     private boolean geometryDirty = true, hatchesDirty = true;
     private long portIdentityTick = Long.MIN_VALUE;
+    private int[] polledPorts = new int[0];
+    private int portPollCursor, portPollPhase;
+    private long portPollRevision;
+    private boolean portPollAvailable;
     private long lastProofTick = Long.MIN_VALUE;
     private final Map<Integer, PortIdentity> boundPorts = new HashMap<>();
     private long readinessRevision;
@@ -348,10 +352,7 @@ public final class CenterStructure {
         long revision = readinessRevision;
         boolean available = knownPortsReady(new Frame(te), checkIdentity);
         if (revision != readinessRevision) return false;
-        portsAvailable = available;
-        portEvidenceWorld = te.getWorld();
-        portEvidenceIdentity = evidenceIdentity(te, 0);
-        portEvidenceRevision = revision;
+        publishPortEvidence(te, available, revision);
         return available;
     }
 
@@ -422,6 +423,7 @@ public final class CenterStructure {
         attachClaims = true;
         geometryDirty = hatchesDirty = true;
         boundPorts.clear();
+        polledPorts = new int[0];
         portIdentityTick = Long.MIN_VALUE;
     }
 
@@ -440,16 +442,52 @@ public final class CenterStructure {
             if ((required & 1 << i) != 0 && !sectors[i].isFastSweep()) sectors[i].requestFastSweep();
     }
 
-    /** Only known port identities are polled every 20 ticks for third-party in-place MTE changes. */
+    /** Spread the existing 20-tick identity fallback over known ports, without renewing partial evidence. */
     boolean hatchesNeedBinding(IGregTechTileEntity te) {
         if (hatchesDirty || te == null) return true;
         long now = te.getWorld()
             .getTotalWorldTime();
-        if (portIdentityTick != Long.MIN_VALUE && now - portIdentityTick < 20) return false;
+        if (now == portIdentityTick) return false;
+        long elapsed = portIdentityTick == Long.MIN_VALUE || now < portIdentityTick ? 20
+            : Math.min(20, now - portIdentityTick);
         portIdentityTick = now;
-        // The same pass refreshes port availability evidence used by this tick's execution/debit checks.
-        probePorts(te, true);
+        Frame frame = new Frame(te);
+        Shape body = towerShape(towerTier, serviceFront);
+        body.prepareLookup();
+        while (elapsed > 0) {
+            if (portPollPhase == 0) {
+                portPollRevision = readinessRevision;
+                portPollAvailable = true;
+            }
+            int advance = (int) Math.min(elapsed, 20 - portPollPhase);
+            int end = (int) ((long) polledPorts.length * (portPollPhase + advance) / 20);
+            while (portPollCursor < end) {
+                int cell = polledPorts[portPollCursor++];
+                int verdict = knownPortReady(frame, body, cell, true);
+                if (verdict == PORT_REMOVED || verdict == PORT_OUTSIDE) knownPorts.remove(cell);
+                if (verdict == PORT_READY) continue;
+                portPollAvailable = false;
+                // A single missing port revokes authorization immediately; positive evidence needs a full round.
+                if (portPollRevision == readinessRevision
+                    && (portsAvailable || portEvidenceRevision != portPollRevision))
+                    publishPortEvidence(te, false, portPollRevision);
+                if (hatchesDirty || portPollRevision != readinessRevision) return hatchesDirty;
+            }
+            elapsed -= advance;
+            portPollPhase += advance;
+            if (portPollPhase == 20) {
+                if (portPollRevision == readinessRevision) publishPortEvidence(te, portPollAvailable, portPollRevision);
+                portPollPhase = portPollCursor = 0;
+            }
+        }
         return hatchesDirty;
+    }
+
+    private void publishPortEvidence(IGregTechTileEntity te, boolean available, long revision) {
+        portsAvailable = available;
+        portEvidenceWorld = te.getWorld();
+        portEvidenceIdentity = evidenceIdentity(te, 0);
+        portEvidenceRevision = revision;
     }
 
     void collectHatches(IGregTechTileEntity te, ObjIntConsumer<IGregTechTileEntity> accept) {
@@ -475,6 +513,10 @@ public final class CenterStructure {
             boundPorts.put(cell, new PortIdentity(current));
         }
         hatchesDirty = false;
+        polledPorts = new int[knownPorts.size()];
+        int cursor = 0;
+        for (int cell : knownPorts) polledPorts[cursor++] = cell;
+        portPollPhase = portPollCursor = 0;
         portIdentityTick = te.getWorld()
             .getTotalWorldTime();
     }
@@ -865,49 +907,57 @@ public final class CenterStructure {
         java.util.Iterator<Integer> ports = knownPorts.iterator();
         while (ports.hasNext()) {
             int cell = ports.next();
-            int x = ((cell >>> 17) & 511) - 128, y = cell & 255, z = ((cell >>> 8) & 511) - 128;
-            int index = body.lookup(x, y, z);
-            boolean extra = !body.service && y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
-            if (!extra && (index < 0 || !portCasing(body, index))) {
-                ports.remove();
-                invalidateReadiness();
-                geometryDirty = true;
-                portIndexReady = false;
-                portIndexCursor = 0;
-                return false;
-            }
-            int wx = frame.x(x, z + 19), wy = frame.y + y - 2, wz = frame.z(x, z + 19);
-            if (!frame.loaded(wx, wz)) return false;
-            Block actual = frame.world.getBlock(wx, wy, wz);
-            if (actual != GregTechAPI.sBlockMachines) {
-                if (extra || actual == body.block(index)
-                    && frame.world.getBlockMetadata(wx, wy, wz) == body.metadata(index)) {
-                    ports.remove();
-                    invalidateReadiness();
-                    hatchesDirty = true;
-                    continue;
-                }
-                tower.invalidate();
-                confirmDamage(frame);
-                return false;
-            }
-            TileEntity tile = frame.world.getTileEntity(wx, wy, wz);
-            PortIdentity previous = boundPorts.get(cell);
-            if (checkIdentity && (previous == null || !previous.matches(tile))) {
-                dependencyChanged(x, y, z);
-                return false;
-            }
-            var meta = tile instanceof IGregTechTileEntity gt ? gt.getMetaTileEntity() : null;
-            if (meta != null && !MTEMineralIntegrationCenter.acceptsPort(meta)) {
-                tower.invalidate();
-                confirmDamage(frame);
-                return false;
-            }
-            if (tile == null || tile.isInvalid() || !(meta instanceof MTEHatch hatch) || !hatch.isValid()) {
-                return false;
-            }
+            int verdict = knownPortReady(frame, body, cell, checkIdentity);
+            if (verdict == PORT_REMOVED || verdict == PORT_OUTSIDE) ports.remove();
+            if (verdict != PORT_READY && verdict != PORT_REMOVED) return false;
         }
         return true;
+    }
+
+    private static final int PORT_READY = 1, PORT_REMOVED = 2, PORT_OUTSIDE = -1;
+
+    /** Shared first-proof and steady-slice checks keep exactly the same native acceptance rules. */
+    private int knownPortReady(Frame frame, Shape body, int cell, boolean checkIdentity) {
+        int x = ((cell >>> 17) & 511) - 128, y = cell & 255, z = ((cell >>> 8) & 511) - 128;
+        int index = body.lookup(x, y, z);
+        boolean extra = !body.service && y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
+        if (!extra && (index < 0 || !portCasing(body, index))) {
+            invalidateReadiness();
+            geometryDirty = true;
+            portIndexReady = false;
+            portIndexCursor = 0;
+            return PORT_OUTSIDE;
+        }
+        int wx = frame.x(x, z + 19), wy = frame.y + y - 2, wz = frame.z(x, z + 19);
+        if (!frame.loaded(wx, wz)) return 0;
+        Block actual = frame.world.getBlock(wx, wy, wz);
+        if (actual != GregTechAPI.sBlockMachines) {
+            if (extra
+                || actual == body.block(index) && frame.world.getBlockMetadata(wx, wy, wz) == body.metadata(index)) {
+                invalidateReadiness();
+                hatchesDirty = true;
+                return PORT_REMOVED;
+            }
+            tower.invalidate();
+            confirmDamage(frame);
+            return 0;
+        }
+        TileEntity tile = frame.world.getTileEntity(wx, wy, wz);
+        PortIdentity previous = boundPorts.get(cell);
+        if (checkIdentity && (previous == null || !previous.matches(tile))) {
+            dependencyChanged(x, y, z);
+            return 0;
+        }
+        var meta = tile instanceof IGregTechTileEntity gt ? gt.getMetaTileEntity() : null;
+        if (meta != null && !MTEMineralIntegrationCenter.acceptsPort(meta)) {
+            tower.invalidate();
+            confirmDamage(frame);
+            return 0;
+        }
+        if (tile == null || tile.isInvalid() || !(meta instanceof MTEHatch hatch) || !hatch.isValid()) {
+            return 0;
+        }
+        return PORT_READY;
     }
 
     private boolean footprintLoaded(Shape shape, Frame frame, int x, int z, int rotation) {
@@ -1414,6 +1464,7 @@ public final class CenterStructure {
         lastProofTick = Long.MIN_VALUE;
         geometryDirty = hatchesDirty = true;
         boundPorts.clear();
+        polledPorts = new int[0];
         portIdentityTick = Long.MIN_VALUE;
         NBTTagCompound app = tag.getCompoundTag("oreCenterStructure");
         ForgeDirection savedFacing = ForgeDirection.getOrientation(app.getInteger("Facing"));

@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.testlab;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidStack;
+
+import appeng.api.AEApi;
+import appeng.api.config.Actionable;
+import appeng.api.definitions.ITileDefinition;
+import appeng.api.exceptions.ExistingConnectionException;
+import appeng.api.networking.IGridConnection;
+import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.security.MachineSource;
+import appeng.api.storage.IMEInventoryHandler;
+import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEFluidStack;
+import appeng.api.storage.data.IAEItemStack;
+import appeng.me.GridAccessException;
+import appeng.me.helpers.AENetworkProxy;
+import appeng.me.helpers.IGridProxyable;
+import appeng.util.item.AEFluidStack;
+import appeng.util.item.AEItemStack;
+
+/** Real native AE grids and finite, NBT-backed cells. The probe only supplies and collects through native monitors. */
+final class TestLabCenterMeNetwork {
+
+    private final Grid input, output;
+    private final List<IGridConnection> connections = new ArrayList<>();
+    private boolean connected;
+
+    TestLabCenterMeNetwork(WorldServer world, int x, int y, int z, int outputItems, int outputFluids) {
+        input = new Grid(world, x, y, z, 5, 3, false);
+        output = new Grid(
+            world,
+            x + 16,
+            y,
+            z,
+            Math.max(1, (outputItems + 64 + 62) / 63),
+            Math.max(1, (outputFluids + 62) / 63),
+            true);
+    }
+
+    void input(IGridProxyable host) {
+        input.proxies.add(host.getProxy());
+    }
+
+    void output(IGridProxyable host) {
+        output.proxies.add(host.getProxy());
+    }
+
+    boolean ready() {
+        if (!connected) {
+            connect(input);
+            connect(output);
+            connected = true;
+        }
+        if (!input.ready() || !output.ready()) return false;
+        require(
+            input.proxy.getNode()
+                .getGrid()
+                != output.proxy.getNode()
+                    .getGrid(),
+            "Input and output ME grids must remain separate for independent native receipts");
+        return true;
+    }
+
+    private void connect(Grid grid) {
+        try {
+            grid.proxy.onReady();
+            for (AENetworkProxy proxy : grid.proxies) {
+                proxy.onReady();
+                try {
+                    connections.add(
+                        AEApi.instance()
+                            .createGridConnection(grid.proxy.getNode(), proxy.getNode()));
+                } catch (ExistingConnectionException alreadyAdjacent) {
+                    // Native world adjacency may already have connected the controller and its drive.
+                }
+            }
+        } catch (Exception failure) {
+            throw new IllegalStateException("Cannot connect native center ME fixture grid", failure);
+        }
+    }
+
+    long supplyItem(ItemStack item, long target) {
+        IMEMonitor<IAEItemStack> inventory = input.items();
+        IAEItemStack request = AEItemStack.create(item);
+        IAEItemStack existing = inventory.getStorageList()
+            .findPrecise(request);
+        long have = existing == null ? 0 : existing.getStackSize();
+        require(have <= target, "ME input exceeds the owned batch supply");
+        long supplied = target - have;
+        if (supplied > 0) require(
+            inventory.injectItems(
+                request.setStackSize(supplied),
+                Actionable.MODULATE,
+                new MachineSource((IActionHost) input.controller)) == null,
+            "Finite item cells rejected native probe supply");
+        return supplied;
+    }
+
+    long supplyFluid(Fluid fluid, long target) {
+        IMEMonitor<IAEFluidStack> inventory = input.fluids();
+        IAEFluidStack request = AEFluidStack.create(new FluidStack(fluid, 1));
+        IAEFluidStack existing = inventory.getStorageList()
+            .findPrecise(request);
+        long have = existing == null ? 0 : existing.getStackSize();
+        require(have <= target, "ME ingredient inventory exceeds its owned fixture target");
+        long supplied = target - have;
+        if (supplied > 0) require(
+            inventory.injectItems(
+                request.setStackSize(supplied),
+                Actionable.MODULATE,
+                new MachineSource((IActionHost) input.controller)) == null,
+            "Finite fluid cells rejected native probe supply");
+        return supplied;
+    }
+
+    Map<String, Long> inputItems() {
+        return items(input.items());
+    }
+
+    Map<String, Long> outputItems() {
+        return items(output.items());
+    }
+
+    Map<String, Long> outputFluids() {
+        return fluids(output.fluids());
+    }
+
+    Map<String, Long> removeUnusedInput() {
+        Map<String, Long> stock = inputItems();
+        extractItems(input, stock);
+        return stock;
+    }
+
+    void collect(Map<String, Long> items, Map<String, Long> fluids) {
+        extractItems(output, items);
+        List<IAEFluidStack> sources = new ArrayList<>();
+        for (IAEFluidStack stored : output.fluids()
+            .getStorageList()) sources.add(stored.copy());
+        for (IAEFluidStack stored : sources) {
+            Long amount = fluids.get(
+                stored.getFluid()
+                    .getName());
+            if (amount == null || amount == 0) continue;
+            IAEFluidStack taken = output.fluids()
+                .extractItems(
+                    stored.copy()
+                        .setStackSize(amount),
+                    Actionable.MODULATE,
+                    new MachineSource((IActionHost) output.controller));
+            require(taken != null && taken.getStackSize() == amount, "Native ME output fluid collection was partial");
+        }
+    }
+
+    private static void extractItems(Grid grid, Map<String, Long> wanted) {
+        // Copy monitor entries before native extraction may invalidate the monitor's cached iterator.
+        List<IAEItemStack> sources = new ArrayList<>();
+        for (IAEItemStack stored : grid.items()
+            .getStorageList()) sources.add(stored.copy());
+        for (IAEItemStack stored : sources) {
+            Long amount = wanted.get(TestLabCenterSaturation.key(stored.getItemStack()));
+            if (amount == null || amount == 0) continue;
+            IAEItemStack taken = grid.items()
+                .extractItems(
+                    stored.setStackSize(amount),
+                    Actionable.MODULATE,
+                    new MachineSource((IActionHost) grid.controller));
+            require(taken != null && taken.getStackSize() == amount, "Native ME item collection was partial");
+        }
+    }
+
+    void verifyInputCells() {
+        input.verifyCells();
+    }
+
+    void verifyOutputCells() {
+        output.verifyCells();
+    }
+
+    Map<String, Object> receipt() {
+        input.verifyCells();
+        output.verifyCells();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("input", input.receipt());
+        result.put("output", output.receipt());
+        result.put("connectionMode", "native AEApi.createGridConnection; owned probe edges destroyed during stop");
+        result.put("power", "native self-powered ME controllers; GTSR EU and steam remain separately paid");
+        result.put(
+            "resources",
+            "finite native item Universe and AE2FC Singularity/Artificial Universe cells; no creative/void/infinity resource cell");
+        return result;
+    }
+
+    void stop() {
+        for (IGridConnection connection : connections) connection.destroy();
+        connections.clear();
+    }
+
+    private static Map<String, Long> items(IMEMonitor<IAEItemStack> inventory) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (IAEItemStack stored : inventory.getStorageList()) if (stored.getStackSize() > 0)
+            result.merge(TestLabCenterSaturation.key(stored.getItemStack()), stored.getStackSize(), Long::sum);
+        return result;
+    }
+
+    private static Map<String, Long> fluids(IMEMonitor<IAEFluidStack> inventory) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (IAEFluidStack stored : inventory.getStorageList()) if (stored.getStackSize() > 0) result.merge(
+            stored.getFluid()
+                .getName(),
+            stored.getStackSize(),
+            Long::sum);
+        return result;
+    }
+
+    static ItemStack fluidCell(boolean multiType) {
+        try {
+            Object item = Class.forName("com.glodblock.github.loader.ItemAndBlockHolder")
+                .getField(multiType ? "ARTIFICIAL_UNIVERSE_CELL" : "SINGULARITY_CELL")
+                .get(null);
+            return (ItemStack) item.getClass()
+                .getMethod("stack")
+                .invoke(item);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(
+                "AE2FC finite fluid storage cells are required for center saturation",
+                failure);
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+
+    private static final class Grid {
+
+        final TileEntity controller;
+        final AENetworkProxy proxy;
+        final List<TileEntity> drives = new ArrayList<>();
+        final List<AENetworkProxy> proxies = new ArrayList<>();
+
+        Grid(WorldServer world, int x, int y, int z, int itemCells, int fluidCells, boolean multiFluid) {
+            controller = place(
+                world,
+                x,
+                y,
+                z,
+                AEApi.instance()
+                    .definitions()
+                    .blocks()
+                    .creativeEnergyController());
+            proxy = ((IGridProxyable) controller).getProxy();
+            List<ItemStack> cells = new ArrayList<>();
+            for (int i = 0; i < itemCells; i++) cells.add(
+                AEApi.instance()
+                    .definitions()
+                    .items()
+                    .cellUniverse()
+                    .maybeStack(1)
+                    .get());
+            for (int i = 0; i < fluidCells; i++) cells.add(fluidCell(multiFluid));
+            for (int i = 0; i < cells.size(); i++) {
+                if (i % 10 == 0) {
+                    TileEntity drive = place(
+                        world,
+                        x + 2 + i / 10 * 2,
+                        y,
+                        z,
+                        AEApi.instance()
+                            .definitions()
+                            .blocks()
+                            .drive());
+                    drives.add(drive);
+                    proxies.add(((IGridProxyable) drive).getProxy());
+                }
+                ((IInventory) drives.get(drives.size() - 1)).setInventorySlotContents(i % 10, cells.get(i));
+            }
+        }
+
+        boolean ready() {
+            if (!proxy.isActive()) return false;
+            for (AENetworkProxy candidate : proxies) if (!candidate.isActive() || !candidate.getNode()
+                .meetsChannelRequirements()
+                || candidate.getNode()
+                    .getGrid()
+                    != proxy.getNode()
+                        .getGrid())
+                return false;
+            return true;
+        }
+
+        IMEMonitor<IAEItemStack> items() {
+            try {
+                return proxy.getStorage()
+                    .getItemInventory();
+            } catch (GridAccessException failure) {
+                throw new IllegalStateException("Native ME item grid is unavailable", failure);
+            }
+        }
+
+        IMEMonitor<IAEFluidStack> fluids() {
+            try {
+                return proxy.getStorage()
+                    .getFluidInventory();
+            } catch (GridAccessException failure) {
+                throw new IllegalStateException("Native ME fluid grid is unavailable", failure);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        void verifyCells() {
+            Map<String, Long> cellItems = new LinkedHashMap<>(), cellFluids = new LinkedHashMap<>();
+            for (TileEntity drive : drives) for (int slot = 0; slot < 10; slot++) {
+                ItemStack cell = ((IInventory) drive).getStackInSlot(slot);
+                if (cell == null) continue;
+                IMEInventoryHandler<IAEItemStack> itemInventory = AEApi.instance()
+                    .registries()
+                    .cell()
+                    .getCellInventory(cell, null, StorageChannel.ITEMS);
+                if (itemInventory != null) for (IAEItemStack item : itemInventory.getAvailableItems(
+                    AEApi.instance()
+                        .storage()
+                        .createItemList()))
+                    if (item.getStackSize() > 0) cellItems
+                        .merge(TestLabCenterSaturation.key(item.getItemStack()), item.getStackSize(), Long::sum);
+                IMEInventoryHandler<IAEFluidStack> fluidInventory = AEApi.instance()
+                    .registries()
+                    .cell()
+                    .getCellInventory(cell, null, StorageChannel.FLUIDS);
+                if (fluidInventory != null) for (IAEFluidStack fluid : fluidInventory.getAvailableItems(
+                    AEApi.instance()
+                        .storage()
+                        .createFluidList()))
+                    if (fluid.getStackSize() > 0) cellFluids.merge(
+                        fluid.getFluid()
+                            .getName(),
+                        fluid.getStackSize(),
+                        Long::sum);
+            }
+            require(
+                cellItems.equals(TestLabCenterMeNetwork.items(items())),
+                "Native cell NBT item quantities differ from the ME monitor");
+            require(
+                cellFluids.equals(TestLabCenterMeNetwork.fluids(fluids())),
+                "Native cell NBT fluid quantities differ from the ME monitor");
+        }
+
+        Map<String, Object> receipt() {
+            Map<String, Object> result = new LinkedHashMap<>();
+            List<Map<String, Object>> cells = new ArrayList<>();
+            for (TileEntity drive : drives) for (int slot = 0; slot < 10; slot++) {
+                ItemStack cell = ((IInventory) drive).getStackInSlot(slot);
+                if (cell == null) continue;
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("item", Item.itemRegistry.getNameForObject(cell.getItem()));
+                row.put("metadata", cell.getItemDamage());
+                row.put(
+                    "nativeImplementation",
+                    cell.getItem()
+                        .getClass()
+                        .getName());
+                cells.add(row);
+            }
+            result.put("active", ready());
+            result.put("drives", drives.size());
+            result.put("finiteCells", cells);
+            result.put("channelConsumers", proxies.size());
+            result.put("itemStock", TestLabCenterMeNetwork.items(items()));
+            result.put("fluidStock", TestLabCenterMeNetwork.fluids(fluids()));
+            result.put("cellNbtMatchesMonitor", true);
+            return result;
+        }
+
+        private static TileEntity place(WorldServer world, int x, int y, int z, ITileDefinition definition) {
+            TestLabFixtures.track(world, x, y, z);
+            TestLabFixtures.requireChunk(world, x >> 4, z >> 4);
+            world.setBlock(
+                x,
+                y,
+                z,
+                definition.maybeBlock()
+                    .get(),
+                definition.maybeStack(1)
+                    .get()
+                    .getItemDamage(),
+                2);
+            TileEntity tile = world.getTileEntity(x, y, z);
+            require(tile != null, "AE fixture block did not create its native tile");
+            return tile;
+        }
+    }
+}

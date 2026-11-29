@@ -46,12 +46,16 @@ final class CenterOperationText {
                     EnumChatFormatting.GOLD + tierName,
                     white + sectors)
                 : local("overview", tierName, sectors, state.getInteger("Installed"), state.getInteger("Graphs"));
-            case 1 -> state.getBoolean("Preprocessing")
-                ? yellow + local("preparing", white + state.getInteger("Elapsed"), duration)
-                : nativeGui
-                    ? yellow
-                        + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
-                    : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
+            case 1 -> state.hasKey("WorkStage") && !"idle".equals(state.getString("WorkStage"))
+                ? yellow + local("stage." + state.getString("WorkStage"))
+                    + " · "
+                    + local("preparing_progress", white + state.getInteger("Elapsed"), duration)
+                : state.getBoolean("Preprocessing")
+                    ? yellow + local("preparing", white + state.getInteger("Elapsed"), duration)
+                    : nativeGui
+                        ? yellow
+                            + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
+                        : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
             case 2 -> yellow + local(
                 "steam",
                 white + rate(steamUnits, duration),
@@ -102,6 +106,9 @@ final class CenterOperationText {
     }
 
     private static String structureState(NBTTagCompound state, int sectors) {
+        if (state.getInteger("PortLimit") > 0 && state.getInteger("Ports") > state.getInteger("PortLimit"))
+            return EnumChatFormatting.RED
+                + local("native.port_limit", state.getInteger("Ports"), state.getInteger("PortLimit"));
         if (state.getBoolean("CheckingFormation")) return EnumChatFormatting.YELLOW + local("native.rechecking");
         if (state.getBoolean("Formed")) return EnumChatFormatting.GREEN + local("native.formed");
         return EnumChatFormatting.RED + local(sectors == 0 ? "native.unformed" : "native.ports");

@@ -98,6 +98,7 @@ public final class CenterRecoveryContracts {
         CenterNativeSurvivalFixture.run();
         CenterNativeStructureFixture.run();
         CenterBindingFixture.run();
+        CenterPortLimitFixture.run();
         CenterFacingFixture.run();
         CenterVirtualModuleFixture.run();
         sparseFootprints();
@@ -109,6 +110,23 @@ public final class CenterRecoveryContracts {
         CenterSnapshotFixture.run();
         CenterStructureDependencyFixture.run();
         CenterReadinessEvidenceFixture.run();
+        CenterPortPollingFixture.run();
+        // Real AE native stack/inventory code requires its normal configuration singleton before AEApi initializes.
+        // This detached config is confined to the contract output directory; no game registry/items are substituted.
+        if (appeng.core.AEConfig.instance == null) appeng.core.AEConfig.instance = new appeng.core.AEConfig(
+            new java.io.File("build/reports/center-recovery/ae2-fixture.cfg"));
+        // Run AE's own optional-interface transformer, as its actual coremod does, before native AEApi is resolved.
+        net.minecraft.launchwrapper.Launch.classLoader.registerTransformer("appeng.transformer.asm.ASMIntegration");
+        cpw.mods.fml.common.ModMetadata aeMetadata = new cpw.mods.fml.common.ModMetadata();
+        aeMetadata.modId = "appliedenergistics2";
+        aeMetadata.name = "Native AE inventory contract host";
+        var aeObjects = com.google.common.collect.HashBiMap.create(
+            cpw.mods.fml.common.Loader.instance()
+                .getModObjectList());
+        aeObjects.put(new cpw.mods.fml.common.DummyModContainer(aeMetadata), appeng.core.AppEng.instance());
+        set(get(cpw.mods.fml.common.Loader.instance(), "modController"), "modObjectList", aeObjects);
+        CenterOutputStagingFixture.run();
+        CenterAdmissionStagingFixture.run();
         monitor();
         fullCadence();
         result.put("checks", checks);

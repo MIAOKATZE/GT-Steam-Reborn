@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.miaokatze.gtsr.common.machine.orecenter;
+
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
+
+import java.util.List;
+
+import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatch;
+import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
+import gregtech.api.metatileentity.implementations.MTEHatchOutput;
+import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
+
+/** Count actual native hatch instances across all machine roles, including energy. */
+final class CenterPortLimitFixture {
+
+    @SuppressWarnings("unchecked")
+    static void run() throws Exception {
+        var world = world();
+        var machine = center(world);
+        machine.mInputBusses.add(bind(new MTEHatchInputBus("port_limit_input", 1, new String[0], null), world));
+        machine.mInputHatches.add(bind(new MTEHatchInput("port_limit_fluid_in", 1, new String[0], null), world));
+        ((List<MTEHatchOutputBus>) get(machine, "mOutputBusses"))
+            .add(bind(new MTEHatchOutputBus("port_limit_output", 1, new String[0], null), world));
+        ((List<MTEHatchOutput>) get(machine, "mOutputHatches"))
+            .add(bind(new MTEHatchOutput("port_limit_fluid_out", 1, new String[0], null), world));
+        for (int i = 0; i < 60; i++) machine.mEnergyHatches
+            .add(bind(new MTEHatchEnergy("port_limit_energy_" + i, 1, new String[0], null), world));
+        var ready = MTEMineralIntegrationCenter.class.getDeclaredMethod("hasRequiredPorts");
+        ready.setAccessible(true);
+        var count = MTEMineralIntegrationCenter.class.getDeclaredMethod("portCount");
+        count.setAccessible(true);
+        check((Integer) count.invoke(machine) == 64 && (Boolean) ready.invoke(machine), "64 native ports are accepted");
+        machine.mEnergyHatches.add(bind(new MTEHatchEnergy("port_limit_extra", 1, new String[0], null), world));
+        check(
+            (Integer) count.invoke(machine) == 65 && !(Boolean) ready.invoke(machine),
+            "65 ports reject formation/payment");
+        var status = machine.operationStatus();
+        check(
+            status.getInteger("Ports") == 65 && status.getInteger("PortLimit") == 64,
+            "GUI receives exact port-limit evidence");
+        machine.mEnergyHatches.remove(60);
+        check((Boolean) ready.invoke(machine), "removing excess port restores the native prerequisite gate");
+        result.put("centerPortLimit", "64 accepted, 65 rejected; aggregate includes native input/output/energy ports");
+        CenterClaims.unload(world);
+    }
+
+    private static <T extends MTEHatch> T bind(T hatch, SparseWorld world) {
+        var tile = new BaseMetaTileEntity();
+        tile.setWorldObj(world);
+        tile.yCoord = 80;
+        hatch.setBaseMetaTileEntity(tile);
+        check(hatch.isValid(), "port limit fixture binds an actual native hatch");
+        return hatch;
+    }
+}

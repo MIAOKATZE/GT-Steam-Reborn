@@ -21,10 +21,54 @@ import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBusCompressed;
 import gregtech.api.util.FluidEjectionHelper;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.ItemEjectionHelper;
 import gregtech.common.inventory.AEInventory;
+import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
+import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 
 /** Plans a linear fill of empty, interchangeable native buses in one server tick. */
 final class CenterBatchOutput {
+
+    /**
+     * Detached product data only: no port, inventory snapshot or native transaction survives a tick here. The private
+     * templates are never handed to a mutating operation; AEInventory.setStackInSlot copies its argument.
+     */
+    static final class Prepared {
+
+        private final ItemStack[] sources, items;
+        private final IAEItemStack[] compressed;
+        private final int[] stackLimits;
+        private int cursor;
+
+        Prepared(List<ItemStack> outputs) {
+            sources = outputs.toArray(new ItemStack[0]);
+            items = new ItemStack[sources.length];
+            compressed = new IAEItemStack[sources.length];
+            stackLimits = new int[sources.length];
+        }
+
+        boolean advance(long deadlineNanos) {
+            while (cursor < sources.length && System.nanoTime() < deadlineNanos) {
+                ItemStack item = sources[cursor].copy();
+                items[cursor] = item;
+                compressed[cursor] = AEItemStack.create(item);
+                stackLimits[cursor] = item.getMaxStackSize();
+                cursor++;
+            }
+            return ready();
+        }
+
+        boolean ready() {
+            return cursor == sources.length;
+        }
+
+        private boolean matches(List<ItemStack> outputs) {
+            if (!ready() || outputs.size() != items.length) return false;
+            for (int i = 0; i < items.length; i++) if (!ItemStack.areItemStacksEqual(items[i], outputs.get(i))
+                || items[i].getMaxStackSize() != stackLimits[i]) return false;
+            return true;
+        }
+    }
 
     private static final class Fill {
 
@@ -88,12 +132,58 @@ final class CenterBatchOutput {
         FluidStack after = hatch.getFluid();
         if (before == null ? after != null : after == null || !before.isFluidStackIdentical(after))
             throw new IllegalStateException("Output simulation changed the registered prototype");
+
+        MTEHatchOutputBusME meBus = registeredPrototype(ItemList.Hatch_Output_Bus_ME, MTEHatchOutputBusME.class);
+        MTEHatchOutputME meHatch = registeredPrototype(ItemList.Hatch_Output_ME, MTEHatchOutputME.class);
+        var itemProvider = meBus.getProvider();
+        var fluidProvider = meHatch.getProvider();
+        long itemAmount = itemProvider.getCachedAmount(), fluidAmount = fluidProvider.getCachedAmount();
+        long itemTick = itemProvider.getLastInputTick(), fluidTick = fluidProvider.getLastInputTick();
+        ItemStack itemCell = meBus.getCellStack(), fluidCell = meHatch.getCellStack();
+        ItemStack itemCellBefore = itemCell == null ? null : itemCell.copy();
+        ItemStack fluidCellBefore = fluidCell == null ? null : fluidCell.copy();
+        // GT .277 ME transactions stage private AECacheCounters. Non-recipe simulation never flushes the provider;
+        // only commit writes its real cache, so discard both helpers in this startup call without committing.
+        ItemEjectionHelper itemSimulation = new ItemEjectionHelper(Collections.singletonList(meBus), true, false);
+        int acceptedItems = itemSimulation.ejectItems(Collections.singletonList(sample.copy()), 1);
+        FluidEjectionHelper fluidSimulation = new FluidEjectionHelper(Collections.singletonList(meHatch), true, false);
+        int acceptedFluids = fluidSimulation
+            .ejectFluids(Collections.singletonList(new FluidStack(FluidRegistry.WATER, 1)), 1);
+        if (itemProvider.getCachedAmount() != itemAmount || fluidProvider.getCachedAmount() != fluidAmount
+            || itemProvider.getLastInputTick() != itemTick
+            || fluidProvider.getLastInputTick() != fluidTick
+            || meBus.getCellStack() != itemCell
+            || meHatch.getCellStack() != fluidCell
+            || !ItemStack.areItemStacksEqual(itemCellBefore, meBus.getCellStack())
+            || !ItemStack.areItemStacksEqual(fluidCellBefore, meHatch.getCellStack()))
+            throw new IllegalStateException("ME output simulation changed a registered prototype");
+        if (acceptedItems != 1 || acceptedFluids != 1)
+            throw new IllegalStateException("Native ME output warm-up rejected registered products");
+    }
+
+    private static <T> T registeredPrototype(ItemList item, Class<T> type) {
+        if (!item.hasBeenSet()) throw new IllegalStateException("Missing registered ME output: " + item);
+        ItemStack stack = item.get(1);
+        if (stack == null || stack.getItemDamage() < 0 || stack.getItemDamage() >= GregTechAPI.METATILEENTITIES.length)
+            throw new IllegalStateException("Invalid registered ME output: " + item);
+        Object prototype = GregTechAPI.METATILEENTITIES[stack.getItemDamage()];
+        if (prototype == null || prototype.getClass() != type)
+            throw new IllegalStateException("Unexpected registered ME output type: " + item);
+        return type.cast(prototype);
     }
 
     static Runnable emptyBusses(List<IOutputBus> busses, List<ItemStack> outputs) {
+        return emptyBusses(busses, outputs, null);
+    }
+
+    static Runnable emptyBusses(List<IOutputBus> busses, List<ItemStack> outputs, Prepared prepared) {
         if (busses.isEmpty()) return null;
         if (busses.get(0)
-            .getClass() == MTEHatchOutputBusCompressed.class) return emptyCompressedBusses(busses, outputs);
+            .getClass() == MTEHatchOutputBusCompressed.class)
+            return emptyCompressedBusses(
+                busses,
+                outputs,
+                prepared != null && prepared.matches(outputs) ? prepared : null);
         for (IOutputBus output : busses) {
             if (output.getClass() != MTEHatchOutputBus.class) return null;
             MTEHatchOutputBus bus = (MTEHatchOutputBus) output;
@@ -125,8 +215,8 @@ final class CenterBatchOutput {
         return () -> fills.forEach(Fill::commit);
     }
 
-    private static Runnable emptyCompressedBusses(List<IOutputBus> busses, List<ItemStack> outputs) {
-        List<CompressedFill> fills = new ArrayList<>(busses.size());
+    private static Runnable emptyCompressedBusses(List<IOutputBus> busses, List<ItemStack> outputs, Prepared prepared) {
+        // Check all candidates now, even those a small batch may not use. Never reuse an earlier empty/lock check.
         for (IOutputBus output : busses) {
             if (output.getClass() != MTEHatchOutputBusCompressed.class) return null;
             MTEHatchOutputBusCompressed bus = (MTEHatchOutputBusCompressed) output;
@@ -135,24 +225,33 @@ final class CenterBatchOutput {
             for (int slot = 0; slot < inventory.getSlots(); slot++) {
                 if (inventory.getAEStackInSlot(slot) != null) return null;
             }
-            fills.add(new CompressedFill(bus));
         }
-        int index = 0;
-        for (ItemStack item : outputs) {
-            IAEItemStack stack = AEItemStack.create(item);
+        List<CompressedFill> fills = new ArrayList<>(busses.size());
+        CompressedFill fill = null;
+        int nextBus = 0;
+        for (int output = 0; output < outputs.size(); output++) {
+            ItemStack item = outputs.get(output);
+            IAEItemStack stack = prepared == null ? AEItemStack.create(item) : prepared.compressed[output];
             long left = stack.getStackSize();
             while (left > 0) {
-                while (index < fills.size() && fills.get(index).size == fills.get(index).staged.length) index++;
-                if (index == fills.size()) return null;
-                CompressedFill fill = fills.get(index);
-                long limit = fill.inventory.getAESlotLimit(fill.size, stack);
+                if (fill == null || fill.size == fill.staged.length) {
+                    if (nextBus == busses.size()) return null;
+                    fill = new CompressedFill((MTEHatchOutputBusCompressed) busses.get(nextBus++));
+                    if (fill.staged.length == 0) return null;
+                    fills.add(fill);
+                }
+                // Exact native BusInventory.getAESlotLimit: max stack size * current stackLimitOverride. Product
+                // max stack size is prepared, but the mutable port limit is always read in this delivery tick.
+                long limit = prepared == null ? fill.inventory.getAESlotLimit(fill.size, stack)
+                    : prepared.stackLimits[output] * fill.bus.getStackLimitOverride();
                 if (limit <= 0) return null;
                 long count = Math.min(left, limit);
-                fill.staged[fill.size++] = stack.copy()
-                    .setStackSize(count);
+                fill.staged[fill.size++] = count == stack.getStackSize() ? stack
+                    : stack.copy()
+                        .setStackSize(count);
                 left -= count;
             }
         }
-        return () -> { for (CompressedFill fill : fills) if (fill.size > 0) fill.commit(); };
+        return () -> { for (CompressedFill stagedFill : fills) if (stagedFill.size > 0) stagedFill.commit(); };
     }
 }

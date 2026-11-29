@@ -34,15 +34,14 @@ final class GtnlNativeBootstrap {
                 .isEmpty()) Launch.classLoader.registerTransformer(earlyTransformer);
             Launch.blackboard = new HashMap<>();
             Launch.blackboard.put("fml.deobfuscatedEnvironment", true);
-            Launch.minecraftHome = new File(".");
+            Launch.minecraftHome = gameHome();
             Thread.currentThread()
                 .setContextClassLoader(Launch.classLoader);
             Launch.classLoader.loadClass("cpw.mods.fml.common.Loader")
                 .getMethod("injectData", Object[].class)
                 .invoke(
                     null,
-                    (Object) new Object[] { "7", "10", "99", "99", "1.7.10", "9.05", new File("."),
-                        new ArrayList<>() });
+                    (Object) new Object[] { "7", "10", "99", "99", "1.7.10", "9.05", gameHome(), new ArrayList<>() });
             Launch.classLoader.loadClass(mainClass)
                 .getMethod("main", String[].class)
                 .invoke(null, (Object) args);
@@ -50,7 +49,7 @@ final class GtnlNativeBootstrap {
         }
         Thread.currentThread()
             .setName("Server thread");
-        set(cpw.mods.fml.relauncher.FMLInjectionData.class, null, "minecraftHome", new File("."));
+        set(cpw.mods.fml.relauncher.FMLInjectionData.class, null, "minecraftHome", gameHome());
         Object side = Proxy.newProxyInstance(
             GtnlNativeBootstrap.class.getClassLoader(),
             new Class<?>[] { cpw.mods.fml.common.IFMLSidedHandler.class },
@@ -80,6 +79,13 @@ final class GtnlNativeBootstrap {
             "activeContainer",
             new cpw.mods.fml.common.DummyModContainer(metadata));
         return true;
+    }
+
+    private static File gameHome() {
+        File home = new File(System.getProperty("gtsr.contract.minecraftHome", "."));
+        if (!home.isDirectory() && !home.mkdirs())
+            throw new IllegalStateException("Cannot create contract game home " + home);
+        return home;
     }
 
     private static void set(Class<?> type, Object instance, String name, Object value) throws Exception {

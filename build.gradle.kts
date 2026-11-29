@@ -253,7 +253,12 @@ val neiLegacyGroupingContractRuntime = configurations.create("neiLegacyGroupingC
 val weaponEnchantmentContractRuntime = configurations.create("weaponEnchantmentContractRuntime") {
     isTransitive = false
 }
+// Native AEApi initializes the wireless terminal, whose public type links the same Baubles API as AE's own build.
+val centerNativeInventoryContractRuntime = configurations.create("centerNativeInventoryContractRuntime") {
+    isTransitive = false
+}
 dependencies {
+    add(centerNativeInventoryContractRuntime.name, "com.github.GTNewHorizons:Baubles-Expanded:2.2.24-GTNH:dev")
     add(weaponEnchantmentContractRuntime.name, "com.github.GTNewHorizons:lwjgl3ify:3.1.0")
     add(neiLegacyGroupingContractRuntime.name, "com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")
     add(neiGroupingContractRuntime.name, "com.github.GTNewHorizons:AppleCore:3.3.13:dev")
@@ -418,6 +423,10 @@ mapOf(
         classpath = files(layout.buildDirectory.dir("classes/java/patchedMc")) + sourceSets["test"].runtimeClasspath +
             sourceSets["main"].compileClasspath + portableRecipeContractRuntime
         mainClass.set(entry)
+        if (name.startsWith("verifyCenter")) {
+            // Parallel native GT fixtures must not concurrently rewrite the same MachineStats.cfg.
+            systemProperty("gtsr.contract.minecraftHome", layout.buildDirectory.dir("contract-home/$name").get().asFile.absolutePath)
+        }
         if (name == "verifyNEIGrouping") classpath += neiGroupingContractRuntime
         if (name == "verifyWeaponEnchantmentRegistration") {
             classpath += weaponEnchantmentContractRuntime
@@ -443,6 +452,7 @@ mapOf(
             systemProperty("mixin.env.refMapRemappingFile", mappings.get().srgToMcp.get().asFile.absolutePath)
         }
         if (name == "verifyCenterRecovery") {
+            classpath += centerNativeInventoryContractRuntime
             providers.gradleProperty("gtnhContractJava").orNull?.let { setExecutable(it) }
             systemProperty("gtsr.centerFacingReport", layout.buildDirectory.file("reports/center-facing/report.json").get().asFile.absolutePath)
             if (providers.gradleProperty("centerFacingOnly").orNull == "true") {

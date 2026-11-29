@@ -24,6 +24,7 @@ final class CenterSnapshotFixture {
     static void run() throws Exception {
         linearFluidReservation();
         liveFluidViews();
+        boundedLongFluidIdentities();
         MTEMineralIntegrationCenter machine = center(world());
         int[] modules = (int[]) get(machine, "modules"), grades = (int[]) get(machine, "grades");
         modules[1] = CenterModule.CRUSHER.ordinal();
@@ -64,8 +65,10 @@ final class CenterSnapshotFixture {
         set(machine, "planning", session);
         Method advance = MTEMineralIntegrationCenter.class.getDeclaredMethod("advancePreparation", long.class);
         Method mirror = MTEMineralIntegrationCenter.class.getDeclaredMethod("mirrorProgress");
+        Method stage = MTEMineralIntegrationCenter.class.getDeclaredMethod("workStage");
         advance.setAccessible(true);
         mirror.setAccessible(true);
+        stage.setAccessible(true);
         for (long tick = 1; tick <= 10; tick++) {
             advance.invoke(machine, tick);
             advance.invoke(machine, tick);
@@ -74,6 +77,14 @@ final class CenterSnapshotFixture {
                 "waiting recipe advances once per active server tick");
         }
         mirror.invoke(machine);
+        check("species".equals(stage.invoke(machine)), "unfinished routing remains in the ore-type GUI stage");
+        session.advance(64, Long.MAX_VALUE);
+        check("quantity".equals(stage.invoke(machine)), "completed routing displays the quantity GUI stage");
+        set(machine, "totalTicks", 20);
+        set(machine, "elapsed", 1);
+        check("processing".equals(stage.invoke(machine)), "paid work takes GUI priority over next-batch preparation");
+        set(machine, "totalTicks", 0);
+        set(machine, "elapsed", 0);
         check(
             machine.mMaxProgresstime == 10 && machine.mProgresstime == 9,
             "native waiting recipe progress stays below completion while a plan is unfinished");
@@ -90,6 +101,31 @@ final class CenterSnapshotFixture {
         result.put(
             "snapshotAndPreparation",
             "independent module arrays; same-instance restore; transient waiting recipe progress");
+    }
+
+    private static void boundedLongFluidIdentities() {
+        FluidStack water = new FluidStack(FluidRegistry.WATER, 1);
+        FluidStack tagged = water.copy();
+        tagged.tag = new NBTTagCompound();
+        tagged.tag.setString("kind", "booster");
+        FluidStack[] snapshots = MTEMineralIntegrationCenter.splitFluidSnapshot(
+            java.util.Arrays.asList(water, tagged),
+            java.util.Arrays.asList(Long.MAX_VALUE, 123L),
+            8);
+        long booster = 0;
+        for (FluidStack stack : snapshots) if (stack.isFluidEqual(tagged)) booster += stack.amount;
+        check(
+            snapshots.length == 8 && booster == 123,
+            "a full long water network cannot hide later booster identities");
+        FluidStack[] bill = MTEMineralIntegrationCenter.splitFluidSnapshot(
+            java.util.Collections.singletonList(water),
+            java.util.Collections.singletonList(227343750000L),
+            2048);
+        long total = 0;
+        for (FluidStack stack : bill) total += stack.amount;
+        check(
+            bill.length == 106 && total == 227343750000L,
+            "one ME source snapshots the full long batch with exact int fragments");
     }
 
     private static void linearFluidReservation() throws Exception {

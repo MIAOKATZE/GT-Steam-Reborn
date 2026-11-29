@@ -35,20 +35,22 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
-import appeng.util.item.AEItemStack;
+import appeng.api.AEApi;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBusCompressed;
-import gregtech.api.metatileentity.implementations.MTEHatchOutput;
-import gregtech.api.metatileentity.implementations.MTEHatchOutputBusCompressed;
+import gregtech.common.tileentities.machines.MTEHatchInputBusME;
+import gregtech.common.tileentities.machines.MTEHatchInputME;
+import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
+import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 
 /** Saturate the first shipped graph on native physical hatches, with a full next batch already stocked. */
 final class TestLabCenterSaturation implements TestLabTask {
 
     static final String ID = "perf.ore_integration_center.saturation";
     static final String PREPARE_ID = ID + ".prepare";
-    private static final int VARIETIES = 256, CYCLES = 7, OFFER_PER_ORE = 390625;
+    private static final int VARIETIES = 256, CYCLES = 25, OFFER_PER_ORE = 390625;
     private static final long OFFERED_ROOTS = (long) VARIETIES * OFFER_PER_ORE;
     private static final CenterModule[] MODULES = TestLabCenterPresetLoad.MODULES.clone();
     static {
@@ -57,13 +59,12 @@ final class TestLabCenterSaturation implements TestLabTask {
     }
 
     private final IGregTechTileEntity[] observed = new IGregTechTileEntity[1];
-    private final List<MTEHatchInputBusCompressed> inputs = new ArrayList<>();
-    private final List<MTEHatchOutputBusCompressed> outputs = new ArrayList<>();
+    private final List<MTEHatchInputBusME> inputs = new ArrayList<>();
     private final List<IGregTechTileEntity> energy = new ArrayList<>();
-    private final List<MTEHatchInput> water = new ArrayList<>(), speed = new ArrayList<>(),
-        parallel = new ArrayList<>();
-    private final List<MTEHatchOutput> fluidOutputs = new ArrayList<>();
+    private final Map<Fluid, Long> supplyTargets = new LinkedHashMap<>();
+    private final List<Map<String, Long>> batchItemOutputs = new ArrayList<>(), batchFluidOutputs = new ArrayList<>();
     private final List<Map<String, Object>> batches = new ArrayList<>();
+    private final Map<String, Map<String, Object>> serverWorkStages = new LinkedHashMap<>();
     private final Map<String, Long> delivered = new LinkedHashMap<>();
     private final Map<String, Long> accepted = new LinkedHashMap<>(), previousStock = new LinkedHashMap<>();
     private final Map<String, Long> finalUnusedStock = new LinkedHashMap<>();
@@ -72,18 +73,26 @@ final class TestLabCenterSaturation implements TestLabTask {
     private List<ItemStack> ores;
     private IGregTechTileEntity controller;
     private MTEHatchInput steam;
+    private MTEHatchInputBusCompressed bootstrapInput;
+    private IGregTechTileEntity bootstrapFluid, bootstrapOutput, bootstrapFluidOutput;
+    private MTEHatchInputME ingredients;
+    private MTEHatchOutputBusME output;
+    private MTEHatchOutputME fluidOutput;
+    private TestLabCenterMeNetwork network;
     private Fluid steamType, speedType, parallelType;
     private MTEMineralIntegrationCenter center;
     private CenterGraph graph;
     private TestLabCenterTickSamples timing;
     private NBTTagCompound preparation;
     private int expectedParallelLimit;
-    private Map<String, Long> pending;
-    private Map<String, Long> pendingFluid;
     private int x, y, z, cursor, port, phase, module, phaseSince, started, finished, warmEnd;
-    private long lastSequence, realEnergy, expectedEnergy, expectedSteam, expectedSpeed, expectedParallel;
+    private long lastSequence, realEnergy, expectedEnergy, expectedSteam, expectedSpeed, expectedParallel,
+        expectedWater;
     private long realSteam, realSpeed, realParallel, realWater;
     private long totalRoots, warmRoots, firstWindowTick, coldEndTick, lastWindowTick;
+    private long firstNetworkDeliveryWorldTick, maxItemOutputCache, maxFluidOutputCache;
+    private long requiredItemOutputCache, requiredFluidOutputCache;
+    private int firstNetworkDeliveryTick;
     private int requestTick, firstAcceptedTick, preparationSamples;
     private boolean checkedUnpaidPreparation, completed;
 
@@ -103,7 +112,7 @@ final class TestLabCenterSaturation implements TestLabTask {
     @Override
     public String displayName() {
         return prepareOnly ? "Unscored mixed-ore sizing receipt for a fresh saturation JVM"
-            : "Cold first batch and six warm saturated batches of 256 native ores";
+            : "Cold first batch and 24 warm saturated batches of 256 native ores";
     }
 
     @Override
@@ -148,8 +157,7 @@ final class TestLabCenterSaturation implements TestLabTask {
                 .getInteger("Sectors") != 63) return null;
             while (module < MODULES.length && MODULES[module] == null) module++;
             if (module < MODULES.length) {
-                inputs.get(0)
-                    .setInventorySlotContents(0, CenterModuleItems.stack(MODULES[module], 3));
+                bootstrapInput.setInventorySlotContents(0, CenterModuleItems.stack(MODULES[module], 3));
                 require(center.installModuleFromBus(module++), "Cannot install saturation module");
             } else {
                 phase = 2;
@@ -217,6 +225,17 @@ final class TestLabCenterSaturation implements TestLabTask {
             phase = 3;
             phaseSince = tick;
         } else if (phase == 3 && tick - phaseSince >= 60) {
+            if (!network.ready() || !center.mMachine) return null;
+            require(
+                output.getProvider()
+                    .getCacheCapacity() >= requiredItemOutputCache
+                    && fluidOutput.getProvider()
+                        .getCacheCapacity() >= requiredFluidOutputCache
+                    && output.getProvider()
+                        .getCacheCapacity() < Long.MAX_VALUE
+                    && fluidOutput.getProvider()
+                        .getCacheCapacity() < Long.MAX_VALUE,
+                "Native finite ME output cache cells must cover at least two prepared batches");
             replenish();
             realEnergy = realSteam = realSpeed = realParallel = realWater = 0;
             stock();
@@ -239,10 +258,11 @@ final class TestLabCenterSaturation implements TestLabTask {
             phaseSince = tick;
         } else if (phase == 4) {
             if (completed) return report(tick);
+            String workStage = center.workStage();
+            observeWorkStage(workStage);
             replenish();
-            if (started == 0) observeUnpaidPreparation();
-            if (pending != null && (center.batchProgress() == 0 || center.batchProgress() >= center.maxProgresstime()))
-                settle(tick);
+            if (started == 0) observeUnpaidPreparation(workStage);
+            settle(tick);
             if (center.batchSequence() != lastSequence) beginBatch(tick);
             if (finished == CYCLES) {
                 controller.disableWorking();
@@ -267,10 +287,11 @@ final class TestLabCenterSaturation implements TestLabTask {
         ports = CenterFixtureGeometry.towerPorts();
         for (int i = 0; i < 4; i++) energy.add(placePort(world, ItemList.Hatch_Energy_UXV.get(1)));
         steam = (MTEHatchInput) placePort(world, GTSRItemList.OverpressureTurbineInputHatch.get(1)).getMetaTileEntity();
-        water.add(nativeFluid(world));
-        inputs.add(nativeInputBus(world));
-        outputs.add(nativeOutputBus(world));
-        fluidOutputs.add(nativeFluidOutput(world));
+        bootstrapFluid = placePort(world, ItemList.Hatch_Input_MAX.get(1));
+        bootstrapInput = (MTEHatchInputBusCompressed) placePort(world, ItemList.CompressedInputBusUXV.get(1))
+            .getMetaTileEntity();
+        bootstrapOutput = placePort(world, ItemList.CompressedOutputBusUXV.get(1));
+        bootstrapFluidOutput = placePort(world, ItemList.Hatch_Output_MAX.get(1));
     }
 
     private void expandPorts(WorldServer world) {
@@ -282,77 +303,87 @@ final class TestLabCenterSaturation implements TestLabTask {
             consumption.merge(spent.getFluid(), (long) spent.amount, Long::sum);
         }
         for (var spent : consumption.entrySet()) {
-            List<MTEHatchInput> bank = spent.getKey() == speedType ? speed
-                : spent.getKey() == parallelType ? parallel : water;
-            require(bank != water || spent.getKey() == FluidRegistry.WATER, "Unexpected calibration ingredient");
-            long capacity = bank.stream()
-                .mapToLong(MTEHatchInput::getCapacity)
-                .sum();
-            while (capacity < spent.getValue() * 1.25) {
-                MTEHatchInput hatch = nativeFluid(world);
-                bank.add(hatch);
-                capacity += hatch.getCapacity();
-            }
+            require(
+                spent.getKey() == FluidRegistry.WATER || spent.getKey() == speedType || spent.getKey() == parallelType,
+                "Unexpected calibration ingredient");
+            if (spent.getKey() == FluidRegistry.WATER) expectedWater = spent.getValue() * CYCLES;
+            supplyTargets.put(spent.getKey(), spent.getValue() + (spent.getValue() + 3) / 4);
         }
-        long slots = outputs.get(0)
-            .getAEInventory()
-            .getSlots();
-        long needed = 0;
-        NBTTagList savedItems = preparation.getTagList("Outputs", 10);
-        for (int i = 0; i < savedItems.tagCount(); i++) {
-            NBTTagCompound saved = savedItems.getCompoundTagAt(i);
-            ItemStack item = ItemStack.loadItemStackFromNBT(saved);
-            require(item != null, "Preparation output disappeared");
-            item.stackSize = saved.getInteger("Quantity");
-            long limit = outputs.get(0)
-                .getAEInventory()
-                .getAESlotLimit(0, AEItemStack.create(item));
-            require(limit > 0, "Compressed output has no capacity for " + key(item));
-            needed += 1 + ((long) Math.ceil(item.stackSize * 1.25) - 1) / limit;
-        }
-        while (slots < Math.max(2048, needed + 64)) {
-            MTEHatchOutputBusCompressed next = nativeOutputBus(world);
-            outputs.add(next);
-            slots += next.getAEInventory()
-                .getSlots();
-        }
-        int tanks = 1;
-        int fluidCapacity = fluidOutputs.get(0)
-            .getCapacity();
-        NBTTagList savedOutputFluids = preparation.getTagList("OutputFluids", 10);
-        for (int i = 0; i < savedOutputFluids.tagCount(); i++) {
-            FluidStack fluid = FluidStack.loadFluidStackFromNBT(savedOutputFluids.getCompoundTagAt(i));
-            require(fluid != null, "Preparation fluid output disappeared");
-            tanks += (int) Math.ceil(fluid.amount * 1.25 / fluidCapacity) + 1;
-        }
-        while (fluidOutputs.size() < tanks) fluidOutputs.add(nativeFluidOutput(world));
-
-        int inputSlots = inputs.get(0)
-            .getAEInventory()
-            .getSlots();
-        while (inputSlots < VARIETIES) {
-            MTEHatchInputBusCompressed next = nativeInputBus(world);
-            inputs.add(next);
-            inputSlots += next.getAEInventory()
-                .getSlots();
-        }
-    }
-
-    private MTEHatchInputBusCompressed nativeInputBus(WorldServer world) {
-        return (MTEHatchInputBusCompressed) placePort(world, ItemList.CompressedInputBusUXV.get(1)).getMetaTileEntity();
-    }
-
-    private MTEHatchOutputBusCompressed nativeOutputBus(WorldServer world) {
-        return (MTEHatchOutputBusCompressed) placePort(world, ItemList.CompressedOutputBusUXV.get(1))
+        int itemTypes = preparation.getTagList("Outputs", 10)
+            .tagCount();
+        int fluidTypes = preparation.getTagList("OutputFluids", 10)
+            .tagCount();
+        network = new TestLabCenterMeNetwork(world, x - 128, y, z - 100, itemTypes, fluidTypes);
+        IGregTechTileEntity firstInput = replacePort(
+            world,
+            bootstrapInput.getBaseMetaTileEntity(),
+            ItemList.Hatch_Input_Bus_ME.get(1));
+        inputs.add((MTEHatchInputBusME) firstInput.getMetaTileEntity());
+        for (int i = 1; i < 16; i++)
+            inputs.add((MTEHatchInputBusME) placePort(world, ItemList.Hatch_Input_Bus_ME.get(1)).getMetaTileEntity());
+        ingredients = (MTEHatchInputME) replacePort(world, bootstrapFluid, ItemList.Hatch_Input_ME.get(1))
             .getMetaTileEntity();
+        output = (MTEHatchOutputBusME) replacePort(world, bootstrapOutput, ItemList.Hatch_Output_Bus_ME.get(1))
+            .getMetaTileEntity();
+        fluidOutput = (MTEHatchOutputME) replacePort(world, bootstrapFluidOutput, ItemList.Hatch_Output_ME.get(1))
+            .getMetaTileEntity();
+        int placed = 0;
+        for (MTEHatchInputBusME bus : inputs) {
+            require(bus.getClass() == MTEHatchInputBusME.class, "Expected exact native ME storage input bus");
+            bus.getBaseMetaTileEntity()
+                .enableWorking();
+            bus.setConnectsToAllSides(false);
+            for (int slot = 0; slot < MTEHatchInputBusME.SLOT_COUNT; slot++)
+                bus.setSlotConfig(slot, ores.get(placed++));
+            network.input(bus);
+        }
+        require(
+            placed == VARIETIES && ingredients.getClass() == MTEHatchInputME.class
+                && output.getClass() == MTEHatchOutputBusME.class
+                && fluidOutput.getClass() == MTEHatchOutputME.class,
+            "ME saturation requires the exact native storage input and output classes");
+        ingredients.getBaseMetaTileEntity()
+            .enableWorking();
+        ingredients.setConnectsToAllSides(false);
+        ingredients.setSlotConfig(0, new FluidStack(FluidRegistry.WATER, 1));
+        ingredients.setSlotConfig(1, new FluidStack(speedType, 1));
+        ingredients.setSlotConfig(2, new FluidStack(parallelType, 1));
+        output.setConnectsToAllSides(false);
+        fluidOutput.setConnectsToAllSides(false);
+        // Native inventory setters notify each provider; the cells expand the hatch cache, not the resource supply.
+        output.setInventorySlotContents(
+            0,
+            AEApi.instance()
+                .definitions()
+                .items()
+                .cellUniverse()
+                .maybeStack(1)
+                .get());
+        fluidOutput.setInventorySlotContents(0, TestLabCenterMeNetwork.fluidCell(true));
+        NBTTagList preparedItems = preparation.getTagList("Outputs", 10);
+        for (int i = 0; i < preparedItems.tagCount(); i++)
+            requiredItemOutputCache += 2L * preparedItems.getCompoundTagAt(i)
+                .getInteger("Quantity");
+        NBTTagList preparedFluids = preparation.getTagList("OutputFluids", 10);
+        for (int i = 0; i < preparedFluids.tagCount(); i++) {
+            FluidStack fluid = FluidStack.loadFluidStackFromNBT(preparedFluids.getCompoundTagAt(i));
+            require(fluid != null, "Preparation output fluid disappeared");
+            requiredFluidOutputCache += 2L * fluid.amount;
+        }
+        output.getProvider()
+            .setCacheMode(false);
+        fluidOutput.getProvider()
+            .setCacheMode(false);
+        network.input(ingredients);
+        network.output(output);
+        network.output(fluidOutput);
+        require(port == 24 && port <= 64, "ME saturation must use 24 total machine hatches within the 64-hatch cap");
     }
 
-    private MTEHatchOutput nativeFluidOutput(WorldServer world) {
-        return (MTEHatchOutput) placePort(world, ItemList.Hatch_Output_MAX.get(1)).getMetaTileEntity();
-    }
-
-    private MTEHatchInput nativeFluid(WorldServer world) {
-        return (MTEHatchInput) placePort(world, ItemList.Hatch_Input_MAX.get(1)).getMetaTileEntity();
+    private IGregTechTileEntity replacePort(WorldServer world, IGregTechTileEntity previous, ItemStack stack) {
+        int px = previous.getXCoord(), py = previous.getYCoord(), pz = previous.getZCoord();
+        world.setBlockToAir(px, py, pz);
+        return TestLabFixtures.machine(world, px, py, pz, stack.getItemDamage());
     }
 
     private IGregTechTileEntity placePort(WorldServer world, ItemStack stack) {
@@ -362,41 +393,35 @@ final class TestLabCenterSaturation implements TestLabTask {
     }
 
     private void stock() {
-        int placed = 0;
-        for (MTEHatchInputBusCompressed bus : inputs) {
-            var inventory = bus.getAEInventory();
-            for (int slot = 0; slot < inventory.getSlots() && placed < VARIETIES; slot++) {
-                ItemStack ore = ores.get(placed++);
-                var current = inventory.getAEStackInSlot(slot);
-                long residue = current == null ? 0 : current.getStackSize();
-                require(current == null || key(current.getItemStack()).equals(key(ore)), "Input slot changed identity");
-                var item = AEItemStack.create(ore)
-                    .setStackSize(OFFER_PER_ORE - residue);
-                require(
-                    inventory.insertAEItem(slot, item, false, false) == null,
-                    "Compressed input rejected test supply");
-            }
-        }
-        require(placed == VARIETIES, "Input buses held only " + placed + " ore types");
+        for (ItemStack ore : ores) network.supplyItem(ore, OFFER_PER_ORE);
         previousStock.clear();
         for (ItemStack ore : ores) previousStock.put(key(ore), (long) OFFER_PER_ORE);
+        require(inputStock().equals(previousStock), "Actual ME storage does not contain all 256 complete ore supplies");
+        network.verifyInputCells();
     }
 
     private Map<String, Long> inputStock() {
-        Map<String, Long> result = new LinkedHashMap<>();
-        for (MTEHatchInputBusCompressed bus : inputs) {
-            var inventory = bus.getAEInventory();
-            for (int slot = 0; slot < inventory.getSlots(); slot++) {
-                var item = inventory.getAEStackInSlot(slot);
-                if (item != null) result.merge(key(item.getItemStack()), item.getStackSize(), Long::sum);
-            }
-        }
-        return result;
+        return network.inputItems();
     }
 
-    private void observeUnpaidPreparation() {
-        NBTTagCompound status = center.operationStatus();
-        if (!status.getBoolean("Preprocessing")) return;
+    private void observeWorkStage(String stage) {
+        if (serverWorkStages.containsKey(stage)
+            || !("species".equals(stage) || "quantity".equals(stage) || "processing".equals(stage))) return;
+        String synchronizedStage = center.operationStatus()
+            .getString("WorkStage");
+        require(stage.equals(synchronizedStage), "Server work stage differs from the GUI synchronization payload");
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put(
+            "worldTick",
+            controller.getWorld()
+                .getTotalWorldTime());
+        evidence.put("workStage", stage);
+        evidence.put("operationStatusWorkStage", synchronizedStage);
+        serverWorkStages.put(stage, evidence);
+    }
+
+    private void observeUnpaidPreparation(String stage) {
+        if (!("species".equals(stage) || "quantity".equals(stage))) return;
         // The fixture callback can run after commit; require the sequence before interpreting GT's mirror.
         if (center.batchSequence() != lastSequence) return;
         preparationSamples++;
@@ -413,14 +438,16 @@ final class TestLabCenterSaturation implements TestLabTask {
     }
 
     private void beginBatch(int tick) {
-        require(pending == null && center.batchSequence() == lastSequence + 1, "Overlapping or skipped batch");
+        require(center.batchSequence() == lastSequence + 1 && started < CYCLES, "Skipped or excess batch admission");
         lastSequence++;
         started++;
         Map<String, Long> residueByOre = inputStock(), batchDebits = new LinkedHashMap<>();
         long roots = 0;
         for (var stock : previousStock.entrySet()) {
             long debit = stock.getValue() - residueByOre.getOrDefault(stock.getKey(), 0L);
-            require(debit > 0, "Saturated batch omitted a native ore identity: " + stock.getKey());
+            require(
+                debit == OFFER_PER_ORE,
+                "Saturated batch did not fully debit a native ore identity: " + stock.getKey() + "=" + debit);
             roots += debit;
             batchDebits.put(stock.getKey(), debit);
             accepted.merge(stock.getKey(), debit, Long::sum);
@@ -442,8 +469,9 @@ final class TestLabCenterSaturation implements TestLabTask {
                 + capacity
                 + "; P="
                 + parallelLimit);
+        require(roots == OFFERED_ROOTS && capacity == OFFERED_ROOTS, "Expected the full 100M-root batch ceiling");
         require(
-            center.maxProgresstime() <= 200 && batch.getInteger("CenterBatchModifier") == 200,
+            center.maxProgresstime() == 200 && batch.getInteger("CenterBatchModifier") == 200,
             "Combined recipe did not use the current default 200 tick batch window");
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
@@ -459,16 +487,20 @@ final class TestLabCenterSaturation implements TestLabTask {
             "Combined work rounds were not fully paid");
         expectedSpeed += additives[0];
         expectedParallel += additives[1];
-        pending = new LinkedHashMap<>();
+        Map<String, Long> pending = new LinkedHashMap<>();
         require(center.mOutputItems != null, "Paid batch had no expected items");
         for (ItemStack item : center.mOutputItems) pending.merge(key(item), (long) item.stackSize, Long::sum);
-        pendingFluid = new LinkedHashMap<>();
+        Map<String, Long> pendingFluid = new LinkedHashMap<>();
         if (center.mOutputFluids != null) for (FluidStack fluid : center.mOutputFluids) pendingFluid.merge(
             fluid.getFluid()
                 .getName(),
             (long) fluid.amount,
             Long::sum);
+        batchItemOutputs.add(pending);
+        batchFluidOutputs.add(pendingFluid);
+        network.verifyInputCells();
         Map<String, Object> info = new LinkedHashMap<>();
+        info.put("batch", started);
         info.put("acceptedTick", tick);
         info.put(
             "acceptedWorldTick",
@@ -504,60 +536,58 @@ final class TestLabCenterSaturation implements TestLabTask {
             center.maxProgresstime());
         if (started < CYCLES) stock();
         else {
-            // Keep the paid seventh batch running, but prevent its unused fixture stock becoming an eighth batch.
-            for (MTEHatchInputBusCompressed bus : inputs) {
-                var inventory = bus.getAEInventory();
-                for (int slot = 0; slot < inventory.getSlots(); slot++) {
-                    var item = inventory.getAEStackInSlot(slot);
-                    if (item == null) continue;
-                    var unused = inventory.extractAEItem(slot, item.getStackSize(), false, true);
-                    finalUnusedStock.merge(key(unused.getItemStack()), unused.getStackSize(), Long::sum);
-                }
-            }
+            // Keep the final paid batch running without admitting another batch from unused fixture stock.
+            finalUnusedStock.putAll(network.removeUnusedInput());
         }
         phaseSince = tick;
     }
 
     private void settle(int tick) {
-        Map<String, Long> items = new LinkedHashMap<>();
-        for (MTEHatchOutputBusCompressed bus : outputs) {
-            var inventory = bus.getAEInventory();
-            for (int slot = 0; slot < inventory.getSlots(); slot++) {
-                var item = inventory.getAEStackInSlot(slot);
-                if (item == null) continue;
-                var extracted = inventory.extractAEItem(slot, item.getStackSize(), false, true);
-                items.merge(key(extracted.getItemStack()), extracted.getStackSize(), Long::sum);
+        if (finished == started) return;
+        long itemCache = output.getProvider()
+            .getCachedAmount(),
+            fluidCache = fluidOutput.getProvider()
+                .getCachedAmount();
+        maxItemOutputCache = Math.max(maxItemOutputCache, itemCache);
+        maxFluidOutputCache = Math.max(maxFluidOutputCache, fluidCache);
+        Map<String, Long> items = network.outputItems(), fluids = network.outputFluids();
+        Map<String, Object> info = batches.get(finished);
+        long now = controller.getWorld()
+            .getTotalWorldTime();
+        if (!info.containsKey("controllerDeliveredTick") && (itemCache > 0 || fluidCache > 0 || !items.isEmpty())) {
+            info.put("controllerDeliveredTick", tick);
+            info.put("controllerDeliveredWorldTick", now);
+            if (finished == 0) {
+                warmEnd = tick;
+                coldEndTick = now;
             }
         }
-        if (items.isEmpty()) return;
-        require(items.equals(pending), "Incomplete physical batch output");
-        Map<String, Long> fluids = new LinkedHashMap<>();
-        for (MTEHatchOutput hatch : fluidOutputs) {
-            FluidStack stack = hatch.getFluid();
-            if (stack == null) continue;
-            fluids.merge(
-                stack.getFluid()
-                    .getName(),
-                (long) stack.amount,
-                Long::sum);
-            hatch.setFillableStack(null);
-        }
-        require(fluids.equals(pendingFluid), "Incomplete physical fluid output");
-        items.forEach((key, amount) -> delivered.merge(key, amount, Long::sum));
-        pending = null;
-        batches.get(finished++)
-            .put("deliveredTick", tick);
-        batches.get(finished - 1)
-            .put(
-                "deliveredWorldTick",
-                controller.getWorld()
-                    .getTotalWorldTime());
+        Map<String, Long> expectedItems = batchItemOutputs.get(finished),
+            expectedFluids = batchFluidOutputs.get(finished);
+        if (itemCache != 0 || fluidCache != 0 || !contains(items, expectedItems) || !contains(fluids, expectedFluids))
+            return;
+        network.verifyOutputCells();
+        network.collect(expectedItems, expectedFluids);
+        expectedItems.forEach((key, amount) -> delivered.merge(key, amount, Long::sum));
+        info.put("deliveredTick", tick);
+        info.put("deliveredWorldTick", now);
+        info.put("nativeItemOutputCacheAtReceipt", itemCache);
+        info.put("nativeFluidOutputCacheAtReceipt", fluidCache);
+        info.put("actualMeItemReceipt", expectedItems);
+        info.put("actualMeFluidReceipt", expectedFluids);
+        info.put("controllerToNetworkDeliveryTicks", tick - ((Number) info.get("controllerDeliveredTick")).intValue());
+        finished++;
         if (finished == 1) {
-            warmEnd = tick;
-            coldEndTick = controller.getWorld()
-                .getTotalWorldTime();
+            firstNetworkDeliveryTick = tick;
+            firstNetworkDeliveryWorldTick = now;
         }
         phaseSince = tick;
+    }
+
+    private static boolean contains(Map<String, Long> actual, Map<String, Long> expected) {
+        for (var entry : expected.entrySet())
+            if (actual.getOrDefault(entry.getKey(), 0L) < entry.getValue()) return false;
+        return true;
     }
 
     private void replenish() {
@@ -568,9 +598,12 @@ final class TestLabCenterSaturation implements TestLabTask {
             realEnergy += charge;
         }
         realSteam += fill(steam, steamType);
-        for (MTEHatchInput hatch : speed) realSpeed += fill(hatch, speedType);
-        for (MTEHatchInput hatch : parallel) realParallel += fill(hatch, parallelType);
-        for (MTEHatchInput hatch : water) realWater += fill(hatch, FluidRegistry.WATER);
+        for (var target : supplyTargets.entrySet()) {
+            long supplied = network.supplyFluid(target.getKey(), target.getValue());
+            if (target.getKey() == FluidRegistry.WATER) realWater += supplied;
+            else if (target.getKey() == speedType) realSpeed += supplied;
+            else if (target.getKey() == parallelType) realParallel += supplied;
+        }
     }
 
     private static int fill(MTEHatchInput tank, Fluid fluid) {
@@ -584,12 +617,30 @@ final class TestLabCenterSaturation implements TestLabTask {
 
     private TestLabReport.Result report(int tick) {
         require(
+            serverWorkStages.containsKey("species") && serverWorkStages.containsKey("quantity")
+                && serverWorkStages.containsKey("processing"),
+            "Saturation did not observe all three server work stages");
+        require(
             checkedUnpaidPreparation && preparationSamples > 0,
             "Cold window did not observe natural unpaid preparation with unchanged supplies");
         require(
-            realEnergy == expectedEnergy && realSteam == expectedSteam && realWater > 0,
+            realEnergy == expectedEnergy && realSteam == expectedSteam
+                && expectedWater > 0
+                && realWater == expectedWater,
             "Native EU, steam or water receipt is inconsistent");
         require(realSpeed == expectedSpeed && realParallel == expectedParallel, "Boost stock does not match receipts");
+        require(started == CYCLES && finished == CYCLES, "Saturation did not complete every requested batch");
+        require(totalRoots == OFFERED_ROOTS * CYCLES, "Total physical ore debit differs from the batch count");
+        require(
+            network.outputItems()
+                .isEmpty()
+                && network.outputFluids()
+                    .isEmpty()
+                && this.output.getProvider()
+                    .getCachedAmount() == 0
+                && fluidOutput.getProvider()
+                    .getCachedAmount() == 0,
+            "Unreceipted output remains in a native ME cache or finite storage cell");
         Map<String, Long> debits = new LinkedHashMap<>(), output = new LinkedHashMap<>();
         NBTTagList rows = center.terminalLedger();
         for (int i = 0; i < rows.tagCount(); i++) {
@@ -623,9 +674,15 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("coldRequestTick", requestTick);
         details.put("coldAcceptedTick", firstAcceptedTick);
         details.put("coldRequestToAcceptedTicks", firstAcceptedTick - requestTick);
-        details.put("coldRequestToDeliveredTicks", warmEnd - requestTick);
+        details.put("coldRequestToControllerDeliveredTicks", warmEnd - requestTick);
+        details.put("coldRequestToDeliveredTicks", firstNetworkDeliveryTick - requestTick);
+        details.put("firstNetworkDeliveryWorldTick", firstNetworkDeliveryWorldTick);
         details.put("unpaidPreparationSamples", preparationSamples);
         details.put("unpaidPreparationKeptInputsAndSupplies", checkedUnpaidPreparation);
+        details.put("serverWorkStageSynchronization", serverWorkStages);
+        details.put(
+            "workStageEvidenceBoundary",
+            "server workStage and operationStatus payload only; client GUI rendering is unverified");
         details.put("oreIdentities", debits.size());
         details.put(
             "oreMaterials",
@@ -634,6 +691,8 @@ final class TestLabCenterSaturation implements TestLabTask {
                 .distinct()
                 .count());
         details.put("oreTotal", totalRoots);
+        details.put("requestedBatches", CYCLES);
+        details.put("expectedOreTotal", OFFERED_ROOTS * CYCLES);
         details.put("offeredRootsPerBatch", OFFERED_ROOTS);
         details.put("offeredPerMaterial", OFFER_PER_ORE);
         details.put("actualInputDebits", accepted);
@@ -643,34 +702,63 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("preparedExecutions", preparation.getInteger("Executions"));
         details.put("preparedWeightedTicks", preparation.getDouble("WeightedTicks"));
         details.put("inputItemBusses", inputs.size());
-        details.put("outputItemBusses", outputs.size());
+        details.put("outputItemBusses", 1);
+        details.put("inputFluidHatches", 1);
+        details.put("outputFluidHatches", 1);
         details.put("physicalHatches", port);
+        details.put("maximumMachineHatches", 64);
+        details.put("inputClass", MTEHatchInputBusME.class.getName());
+        details.put("inputFluidClass", MTEHatchInputME.class.getName());
+        details.put("outputClass", MTEHatchOutputBusME.class.getName());
+        details.put("outputFluidClass", MTEHatchOutputME.class.getName());
+        details.put("waterMeTargetL", supplyTargets.get(FluidRegistry.WATER));
+        details.put("speedMeTargetL", supplyTargets.get(speedType));
+        details.put("parallelMeTargetL", supplyTargets.get(parallelType));
+        details.put("meNetwork", network.receipt());
+        details.put("maxNativeItemOutputCacheObserved", maxItemOutputCache);
+        details.put("maxNativeFluidOutputCacheObserved", maxFluidOutputCache);
+        Map<String, Object> outputCaches = new LinkedHashMap<>();
+        outputCaches.put("itemCell", key(this.output.getStackInSlot(0)));
+        outputCaches.put("fluidCell", key(fluidOutput.getStackInSlot(0)));
+        outputCaches.put(
+            "itemCapacity",
+            this.output.getProvider()
+                .getCacheCapacity());
+        outputCaches.put(
+            "fluidCapacityL",
+            fluidOutput.getProvider()
+                .getCacheCapacity());
+        outputCaches.put("requiredItemCapacityForTwoPreparedBatches", requiredItemOutputCache);
+        outputCaches.put("requiredFluidCapacityForTwoPreparedBatchesL", requiredFluidOutputCache);
+        outputCaches.put(
+            "itemCacheMode",
+            this.output.getProvider()
+                .getCacheMode());
+        outputCaches.put(
+            "fluidCacheMode",
+            fluidOutput.getProvider()
+                .getCacheMode());
+        outputCaches.put(
+            "receiptBoundary",
+            "finite cells only expand native hatch caches; output still requires external ME monitor/cell receipt and empty hatch caches");
+        details.put("nativeOutputCacheCells", outputCaches);
         details.put(
-            "waterTankCapacityL",
-            water.stream()
-                .mapToLong(MTEHatchInput::getCapacity)
-                .sum());
+            "outputReceiptBoundary",
+            "native ME monitor and finite-cell NBT agree, full item/fluid quantities present and both hatch caches empty");
         details.put(
-            "speedTankCapacityL",
-            speed.stream()
-                .mapToLong(MTEHatchInput::getCapacity)
-                .sum());
-        details.put(
-            "parallelTankCapacityL",
-            parallel.stream()
-                .mapToLong(MTEHatchInput::getCapacity)
-                .sum());
+            "probeSupplyScope",
+            "native monitor injections refill only owned fixture resources; all machine withdrawals are real");
         details.put("physicalSizingMargin", 1.25);
         details.put("inputEuPerTick", center.getMaxInputEu());
         details.put("nativeBatchMode", center.isBatchModeEnabled());
-        long warmTicks = lastWindowTick - coldEndTick;
+        long warmTicks = lastWindowTick - firstNetworkDeliveryWorldTick;
         details.put("warmBatches", CYCLES - 1);
         details.put("warmMeasuredTicks", warmTicks);
         details.put("sustainedOrePerTick", (double) warmRoots / warmTicks);
         details.put(
             "coldOrePerTick",
             ((Number) batches.get(0)
-                .get("rawOre")).doubleValue() / (warmEnd - requestTick));
+                .get("rawOre")).doubleValue() / (firstNetworkDeliveryTick - requestTick));
         details.put("multipleOfLegacyUpperBound", warmRoots * 20.0 / warmTicks / 4096);
         details.put("batches", batches);
         details.put("spent", Arrays.asList(realEnergy, realSteam, realWater, realSpeed, realParallel));
@@ -681,6 +769,14 @@ final class TestLabCenterSaturation implements TestLabTask {
         spent.put("speedFluidL", realSpeed);
         spent.put("parallelFluidL", realParallel);
         details.put("physicalPayments", spent);
+        Map<String, Object> expected = new LinkedHashMap<>();
+        expected.put("energyEU", expectedEnergy);
+        expected.put("steamL", expectedSteam);
+        expected.put("waterL", expectedWater);
+        expected.put("speedFluidL", expectedSpeed);
+        expected.put("parallelFluidL", expectedParallel);
+        details.put("expectedPhysicalPayments", expected);
+        details.put("expectedWaterSource", "matching separate-JVM sizing receipt multiplied by requestedBatches");
         Map<String, Object> coldTiming = timing.snapshotWindow(firstWindowTick, coldEndTick);
         Map<String, Object> warmTiming = timing.snapshotWindow(coldEndTick, lastWindowTick);
         require(
@@ -690,8 +786,16 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("coldTiming", coldTiming);
         details.put("warmTiming", warmTiming);
         details.put("sharedColdDeliveryAndWarmAdmissionWorldTick", coldEndTick);
+        long firstWarmAdmission = ((Number) batches.get(1)
+            .get("acceptedWorldTick")).longValue();
+        details.put("firstWarmAdmissionWorldTick", firstWarmAdmission);
+        details.put("coldDeliverySharesWarmAdmissionWorldTick", firstWarmAdmission == coldEndTick);
+        details.put("warmTimingIncludesColdDeliveryBoundary", true);
+        details.put("coldDeliveryAndWarmAdmissionBoundaryTiming", timing.snapshotWindow(coldEndTick, coldEndTick));
+        details.put("strictWarmTiming", timing.snapshotWindow(coldEndTick + 1, lastWindowTick));
+        addBatchTiming(details);
         details.put("timing", timing.snapshotWindow(firstWindowTick, lastWindowTick));
-        timing.finishWindow(Collections.singletonList(new LinkedHashMap<>()));
+        details.put("wholeServerTiming", timing.finishWindow(Collections.singletonList(new LinkedHashMap<>())));
         boolean reachedTarget = ((Number) details.get("multipleOfLegacyUpperBound")).doubleValue() >= 200;
         return new TestLabReport.Result(
             reachedTarget ? TestLabReport.Status.PASS : TestLabReport.Status.FAIL,
@@ -700,13 +804,53 @@ final class TestLabCenterSaturation implements TestLabTask {
             details);
     }
 
-    private static String key(ItemStack item) {
+    private void addBatchTiming(Map<String, Object> details) {
+        for (int i = 0; i < batches.size(); i++) {
+            Map<String, Object> batch = batches.get(i);
+            long acceptedTick = ((Number) batch.get("acceptedWorldTick")).longValue();
+            long deliveredTick = ((Number) batch.get("deliveredWorldTick")).longValue();
+            long controllerDeliveredTick = ((Number) batch.get("controllerDeliveredWorldTick")).longValue();
+            batch.put("acceptedToDeliveredTicks", deliveredTick - acceptedTick);
+            batch.put("acceptedToControllerDeliveredTicks", controllerDeliveredTick - acceptedTick);
+            batch.put("admissionTiming", timing.snapshotWindow(acceptedTick, acceptedTick));
+            batch.put(
+                "controllerDeliveryTiming",
+                timing.snapshotWindow(controllerDeliveredTick, controllerDeliveredTick));
+            batch.put("deliveryTiming", timing.snapshotWindow(deliveredTick, deliveredTick));
+            batch.put("timingIncludingAdmissionAndDelivery", timing.snapshotWindow(acceptedTick, deliveredTick));
+            boolean sharesNextAdmission = i + 1 < batches.size() && ((Number) batches.get(i + 1)
+                .get("acceptedWorldTick")).longValue() == deliveredTick;
+            batch.put("deliverySharesNextAdmission", sharesNextAdmission);
+            if (i > 0) {
+                long previousDelivery = ((Number) batches.get(i - 1)
+                    .get("deliveredWorldTick")).longValue();
+                batch.put("previousDeliveryToAdmissionTicks", acceptedTick - previousDelivery);
+            }
+        }
+        int earlyWarmBatches = (CYCLES - 1) / 2;
+        long middleDelivery = ((Number) batches.get(earlyWarmBatches)
+            .get("controllerDeliveredWorldTick")).longValue();
+        Map<String, Object> early = new LinkedHashMap<>(), late = new LinkedHashMap<>();
+        early.put("batches", Arrays.asList(2, earlyWarmBatches + 1));
+        late.put("batches", Arrays.asList(earlyWarmBatches + 2, CYCLES));
+        early.put("timing", timing.snapshotWindow(coldEndTick + 1, middleDelivery));
+        late.put("timing", timing.snapshotWindow(middleDelivery + 1, lastWindowTick));
+        details.put("earlyWarmWindow", early);
+        details.put("lateWarmWindow", late);
+        details.put(
+            "warmWindowBoundaryPolicy",
+            "Closed windows are disjoint and exclude the cold delivery tick; early includes the midpoint delivery "
+                + "and any next admission on that tick. Per-batch admission/delivery snapshots explicitly overlap.");
+    }
+
+    static String key(ItemStack item) {
         return Item.itemRegistry.getNameForObject(item.getItem()) + "/" + item.getItemDamage();
     }
 
     @Override
     public void stop(WorldServer world) {
         if (timing != null) timing.stop();
+        if (network != null) network.stop();
         if (controller == null) return;
         controller.disableWorking();
         for (int i = 0; i < module; i++) if (MODULES[i] != null) CenterFixtureGeometry.release(controller, i);

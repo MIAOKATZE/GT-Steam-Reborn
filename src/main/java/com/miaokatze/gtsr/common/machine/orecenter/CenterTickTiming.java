@@ -14,7 +14,13 @@ public final class CenterTickTiming {
         PLANNING,
         COMMIT,
         OUTPUT,
-        TOTAL
+        TOTAL,
+        PAYMENT_PREPARATION,
+        COMMIT_VALIDATION,
+        COMMIT_DEBIT,
+        COMMIT_PUBLICATION,
+        OUTPUT_PLANNING,
+        OUTPUT_APPLICATION
     }
 
     @FunctionalInterface

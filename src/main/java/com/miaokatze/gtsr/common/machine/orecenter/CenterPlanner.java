@@ -785,6 +785,11 @@ public final class CenterPlanner {
             return result;
         }
 
+        /** GUI stage only; native matching can still inspect quantities during routing. */
+        boolean routingReady() {
+            return prepared && inputIndex >= inputs.size();
+        }
+
         void queueMode(boolean enabled) {
             queueMode = enabled;
         }
