@@ -14,7 +14,7 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBu
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.ExoticEnergy;
 import static gregtech.api.enums.HatchElement.InputHatch;
-import static gregtech.api.enums.HatchElement.OutputHatch;
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_ACTIVE;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_ACTIVE_GLOW;
@@ -141,7 +141,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     private static HatchElementBuilder<MTEKineticProcessingArray> ioConstructionHatches() {
         HatchElementBuilder<MTEKineticProcessingArray> builder = buildHatchAdder(MTEKineticProcessingArray.class)
-            .atLeast(SteamInputBus, InputHatch, SteamOutputBus, OutputHatch, Energy.or(ExoticEnergy))
+            .atLeast(SteamInputBus, InputHatch, SteamOutputBus, FluidOutputHatch, Energy.or(ExoticEnergy))
             // Pressure cooling uses the earlier dedicated hatch counter.
             .hatchItemFilterAnd(
                 t -> stack -> !(ItemMachines.getMetaTileEntity(stack) instanceof MTEPressureSteamCoolingHatch))

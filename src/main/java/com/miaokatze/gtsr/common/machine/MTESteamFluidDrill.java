@@ -10,7 +10,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static gregtech.api.enums.HatchElement.OutputHatch;
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -42,7 +42,6 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
@@ -237,7 +236,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                             .hint(1)
                             .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
-                        buildHatchAdder(MTESteamFluidDrill.class).atLeast(OutputHatch)
+                        buildHatchAdder(MTESteamFluidDrill.class).atLeast(FluidOutputHatch)
                             .hatchItemFilterAnd(
                                 t -> stack -> !(ItemMachines.getMetaTileEntity(stack) instanceof MTESteamCoolingHatch))
                             .casingIndex(bronzeCasingIndex)
@@ -338,7 +337,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         }
 
         // v1.9.40 修复：输出仓数量 ==1 → >=1（蒸汽输入仓数量由结构 shouldReject 保证，此处仅要求存在）
-        if (this.mOutputHatches.size() < 1
+        if (!PipelessSteamSupport.hasGeneralOutput(this)
             || ((this.mSteamInputFluids.size() + PipelessSteamSupport.count(this)) < 1 && this.mInputHatches.size() < 1
                 && !GTSRHatchFluidAccess.hasWorkingFluidDualInput(mDualInputHatches))) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
@@ -391,8 +390,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     private List<MTEHatch> steamSources() {
         List<MTEHatch> sources = new ArrayList<>(mInputHatches);
         for (Object candidate : mSteamInputFluids) if (candidate instanceof MTEHatch hatch) sources.add(hatch);
-        if (this instanceof IAdditionalSteamSourceHolder holder)
-            sources.addAll(holder.gtsr$getAdditionalSteamSources());
+        PipelessSteamSupport.addPaidSources(this, sources);
         return sources;
     }
 

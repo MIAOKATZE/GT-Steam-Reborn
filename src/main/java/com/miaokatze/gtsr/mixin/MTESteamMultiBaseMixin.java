@@ -29,6 +29,8 @@ import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 
+import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
+
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -740,8 +742,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
                 byte hatchColor = hatch.getBaseMetaTileEntity()
                     .getColorization();
                 if (color.isPresent() && hatchColor != -1 && hatchColor != color.get()) continue;
-                FluidStack fluid = hatch.drain(Integer.MAX_VALUE, false);
-                if (fluid != null && fluid.amount > 0) rList.add(fluid);
+                FluidStack fluid = PipelessSteamSupport.localSteam(hatch);
+                if (fluid != null && fluid.amount > 0) rList.add(fluid.copy());
             }
         }
         cir.setReturnValue(rList);
@@ -914,7 +916,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         if (this instanceof IAdditionalSteamSourceHolder holder) {
             for (MTEHatch hatch : holder.gtsr$getAdditionalSteamSources()) {
                 if (!hatch.isValid()) continue;
-                FluidStack probe = hatch.drain(aLiquid.amount, false);
+                FluidStack probe = PipelessSteamSupport.localSteam(hatch);
                 if (probe == null || probe.amount < aLiquid.amount) continue;
                 boolean matches = probe.isFluidEqual(aLiquid) || (isSteamRequest && "ic2superheatedsteam".equals(
                     probe.getFluid()

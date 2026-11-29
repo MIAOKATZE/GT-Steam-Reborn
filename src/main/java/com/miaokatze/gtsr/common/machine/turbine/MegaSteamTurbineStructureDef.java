@@ -11,7 +11,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
 import static gregtech.api.enums.HatchElement.InputHatch;
-import static gregtech.api.enums.HatchElement.OutputHatch;
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -112,7 +112,7 @@ public final class MegaSteamTurbineStructureDef {
                         .casingIndex(SOLID_STEEL_CASING_INDEX)
                         .hint(1)
                         .build(),
-                    buildHatchAdder(MTEMegaSteamTurbineArray.class).atLeast(InputHatch, OutputHatch)
+                    buildHatchAdder(MTEMegaSteamTurbineArray.class).atLeast(InputHatch, FluidOutputHatch)
                         .hatchItemFilterAnd(t -> stack -> {
                             var hatch = ItemMachines.getMetaTileEntity(stack);
                             return !(hatch instanceof MTEOverpressureTurbineInputHatch)

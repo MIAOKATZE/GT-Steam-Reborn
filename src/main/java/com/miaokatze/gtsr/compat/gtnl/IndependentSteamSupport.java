@@ -13,7 +13,6 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.machine.MTEAmmoniaPlant;
 import com.miaokatze.gtsr.common.machine.MTEGearSteamCompressor;
 import com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray;
@@ -40,7 +39,7 @@ public final class IndependentSteamSupport {
 
     public static List<MTEHatch> withAdditional(Object machine, List<? extends MTEHatch> ordinary) {
         List<MTEHatch> sources = new ArrayList<>(ordinary);
-        sources.addAll(((IAdditionalSteamSourceHolder) machine).gtsr$getAdditionalSteamSources());
+        PipelessSteamSupport.addPaidSources(machine, sources);
         return sources;
     }
 

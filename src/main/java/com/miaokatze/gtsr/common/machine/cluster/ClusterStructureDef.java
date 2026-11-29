@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine.cluster;
 
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PipelessVent;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
@@ -496,6 +497,10 @@ public final class ClusterStructureDef {
      */
     private static IStructureElement<MTESteamMineralLogisticsCluster> casingOrControllerInputSlot() {
         return ofChain(
+            buildHatchAdder(MTESteamMineralLogisticsCluster.class).anyOf(PipelessVent)
+                .casingIndex(BRONZE_CASING_TEXTURE_ID)
+                .hint(1)
+                .build(),
             ClusterInputHatchPolicy
                 .rejectUnsupportedDualInput(
                     buildHatchAdder(MTESteamMineralLogisticsCluster.class).atLeast(ControllerInputHatchElement.values())

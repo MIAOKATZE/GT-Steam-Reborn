@@ -31,7 +31,7 @@ public final class GTNLCompatibilityConfig {
                 Configuration.CATEGORY_GENERAL,
                 "gtnlPipelessSteam",
                 false,
-                "允许GTSR耗汽机器使用GTNL无管蒸汽仓的本地储罐；保留各机原有费用和汽种。默认关闭，修改后重启。")
+                "允许兼容的GTSR机器选装GTNL两档无管供汽仓和排气口。仅接入蒸汽和过热蒸汽；默认关闭，修改后重启。")
             .setRequiresMcRestart(true)
             .getBoolean(false);
     }

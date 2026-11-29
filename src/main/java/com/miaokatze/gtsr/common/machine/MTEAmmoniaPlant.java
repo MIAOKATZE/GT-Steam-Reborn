@@ -9,7 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static gregtech.api.enums.HatchElement.OutputHatch;
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.FluidOutputHatch;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_ACTIVE;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -204,7 +204,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> impl
                     'B',
                     ofChain(
                         buildHatchAdder(MTEAmmoniaPlant.class)
-                            .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, OutputHatch)
+                            .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, FluidOutputHatch)
                             .casingIndex(CASING_TEXTURE_ID)
                             .hint(1)
                             .build(),
@@ -217,7 +217,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> impl
                     'E',
                     ofChain(
                         buildHatchAdder(MTEAmmoniaPlant.class)
-                            .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, OutputHatch)
+                            .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, FluidOutputHatch)
                             .casingIndex(CASING_TEXTURE_ID)
                             .hint(2)
                             .build(),
@@ -276,7 +276,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> impl
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        if (mOutputHatches.isEmpty()) {
+        if (!PipelessSteamSupport.hasGeneralOutput(this)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

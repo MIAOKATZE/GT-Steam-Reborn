@@ -410,7 +410,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        if (requiresOutputHatch() && mOutputHatches.isEmpty()) {
+        if (requiresOutputHatch() && !PipelessSteamSupport.hasGeneralOutput(this)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

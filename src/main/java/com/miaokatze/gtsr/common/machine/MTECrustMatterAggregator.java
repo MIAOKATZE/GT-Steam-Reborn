@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine;
 
+import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PipelessVent;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
@@ -459,6 +460,10 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 'A',
                 ofChain(
                     // 流体输入仓（含 ME 输入仓、耐压蒸汽输入仓），可选
+                    buildHatchAdder(MTECrustMatterAggregator.class).anyOf(PipelessVent)
+                        .casingIndex(casingIndex)
+                        .hint(1)
+                        .build(),
                     buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamInput)
                         .casingIndex(casingIndex)
                         .hint(1)

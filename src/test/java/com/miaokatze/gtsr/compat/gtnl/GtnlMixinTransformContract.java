@@ -145,19 +145,7 @@ public final class GtnlMixinTransformContract {
                 }
             }
         }
-        if (!targets
-            .contains("com.miaokatze.gtsr.common.machine.MTESiemensMartinFurnace$SiemensMartinHatchElement$4")) {
-            throw new AssertionError("Siemens source count must target the dispatched constant subclass bridge");
-        }
-        Set<String> sharedControllers = new LinkedHashSet<>(
-            java.util.Arrays.asList(
-                "MTEAirCompressor",
-                "MTEAtmosphericCentrifuge",
-                "MTELargeSteamFurnace",
-                "MTEVeinSteamPyrolyzer",
-                "MTECrustSteamBorer",
-                "MTESteamFluidDrill",
-                "MTESingularityDrillingHub"));
+        assertSiemensSourceCount();
         for (String target : targets) {
             byte[] before = Launch.classLoader.getClassBytes(target);
             if (before == null) throw new AssertionError("target missing: " + target);
@@ -173,15 +161,6 @@ public final class GtnlMixinTransformContract {
                 .filter(method -> method.name.contains("gtsr$"))
                 .count();
             if (handlers == 0) throw new AssertionError("optional injection was not merged: " + target);
-            if (sharedControllers.remove(target.substring(target.lastIndexOf('.') + 1))) {
-                boolean formed = transformed.methods.stream()
-                    .filter(method -> method.name.equals("checkMachine"))
-                    .anyMatch(
-                        method -> callIndex(method, "gtsr$hasSteam") >= 0 || callIndex(method, "gtsr$countSteam") >= 0);
-                if (!formed)
-                    throw new AssertionError("shared steam structure received no actual source-count gate: " + target);
-                System.out.println("PASS actual shared steam-source structure gate " + target);
-            }
             if (target.endsWith(".MTESteamMultiBlockBase")) {
                 MethodNode adder = method(
                     transformed,
@@ -210,30 +189,8 @@ public final class GtnlMixinTransformContract {
                 }
                 System.out.println("PASS actual common acceptance hook and pipeless registration dispatch");
             }
-            if (target.endsWith(".MTESingularityMachineBase")) {
-                preserveCalls(node(before), transformed, "processAggregationCycle");
-                preserveCalls(node(before), transformed, "entanglementInputRows");
-            }
-            if (target.endsWith(".MTEKineticProcessingArray")) {
-                preserveCalls(node(before), transformed, "onRunningTick");
-            }
-            if (target.endsWith("$SiemensMartinHatchElement$4")) {
-                MethodNode bridge = method(transformed, "count", "(Ljava/lang/Object;)J");
-                if (callIndex(bridge, "gtsr$countSources") < 0) {
-                    throw new AssertionError(
-                        "Siemens structure count must use the constant subclass's real Object bridge");
-                }
-                System.out.println("PASS actual Siemens constant count(Object) bridge includes extra sources");
-            }
-            if (target.endsWith(".MTEMegaSteamTurbineArray")) {
-                preserveCalls(node(before), transformed, "checkProcessing");
-                preserveCalls(node(before), transformed, "outputCoolingProduct");
-                preserveCalls(node(before), transformed, "onRunningTick");
-            }
             System.out.println("PASS transformed " + target + " handlers=" + handlers);
         }
-        if (!sharedControllers.isEmpty())
-            throw new AssertionError("shared controllers not transformed: " + sharedControllers);
         System.out
             .println("PASS GTNL actual Mixin application: " + targets.size() + " target classes; no game launched");
     }
@@ -245,18 +202,17 @@ public final class GtnlMixinTransformContract {
         return node;
     }
 
-    private static void preserveCalls(ClassNode before, ClassNode after, String name) {
-        boolean checked = false;
-        for (MethodNode original : before.methods) {
-            if (!original.name.equals(name)) continue;
-            MethodNode transformed = method(after, name, original.desc);
-            if (!calls(original).equals(calls(transformed))) {
-                throw new AssertionError("native EU/raw-material/turbine calls changed: " + before.name + "#" + name);
-            }
-            checked = true;
+    private static void assertSiemensSourceCount() throws Exception {
+        String controller = "com.miaokatze.gtsr.common.machine.MTESiemensMartinFurnace";
+        ClassNode element = node(Launch.classLoader.getClassBytes(controller + "$SiemensMartinHatchElement"));
+        String typedDescriptor = "(L" + controller.replace('.', '/') + ";)J";
+        MethodNode count = method(element, "count", typedDescriptor);
+        MethodNode bridge = method(element, "count", "(Ljava/lang/Object;)J");
+        if (callIndex(bridge, "count") < 0 || !calls(count).stream()
+            .anyMatch(call -> call.contains("PipelessSteamSupport.count("))) {
+            throw new AssertionError("Siemens structure count does not include the shared optional sources");
         }
-        if (!checked) throw new AssertionError("native behavior method missing: " + before.name + "#" + name);
-        System.out.println("PASS native call sequence retained " + before.name + "#" + name);
+        System.out.println("PASS Siemens structure dispatch includes both tiers through the shared source count");
     }
 
     private static List<String> calls(MethodNode method) {

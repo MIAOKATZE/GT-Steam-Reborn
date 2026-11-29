@@ -1,6 +1,7 @@
 package com.miaokatze.gtsr.common.machine.orecenter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -41,17 +42,20 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamInputHatchGeneric;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.ClusterTier;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
+import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureError;
 import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.INEIPreviewModifier;
+import gregtech.api.interfaces.IOutputHatch;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -67,11 +71,13 @@ import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
+import gregtech.api.structure.error.TranslatableText;
 import gregtech.api.util.FluidEjectionHelper;
 import gregtech.api.util.GTUtility.FluidId;
 import gregtech.api.util.GTUtility.ItemId;
 import gregtech.api.util.ItemEjectionHelper;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import gregtech.api.util.GTUtility;
 import gregtech.api.util.VoidProtectionHelper;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
@@ -140,6 +146,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private final List<ItemStack> pendingItems = new ArrayList<>();
     private final List<FluidStack> pendingFluids = new ArrayList<>();
     private final List<MTEHatch> steamHatches = new ArrayList<>();
+    private final List<MTEHatch> pipelessSupplies = new ArrayList<>();
+    private final List<MTEHatchOutput> pipelessVents = new ArrayList<>();
     private final List<MTESteamCoolingHatch> coolingHatches = new ArrayList<>();
     private List<FluidSlot> inputFluidSlots;
     private int inputFluidSlotCount = -1;
@@ -340,10 +348,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public String[] getStructureDescription(ItemStack stack) {
+        String optional = PipelessSteamSupport.enabled() ? "gtsr.ore_center.structure.optional_ports_gtnl"
+            : "gtsr.ore_center.structure.optional_ports";
         return new String[] { StatCollector.translateToLocal("gtsr.ore_center.structure.tier"),
             StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"),
             StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"),
-            StatCollector.translateToLocal("gtsr.ore_center.structure.optional_ports") };
+            StatCollector.translateToLocal(optional) };
     }
 
     @Override
@@ -360,6 +370,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         checkHasOutputBus(errors);
         checkHasInputHatch(errors);
         checkHasOutputHatch(errors);
+        checkPortLimit(errors);
         if (!structure.isExecutionReady(te)) GtsrStructureRecovery.markUnknown(this);
         if (!errors.isEmpty() && GtsrStructureRecovery.isRecovering(this)) GtsrStructureRecovery.markUnknown(this);
     }
@@ -406,6 +417,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         inputFluidSlots = null;
         clearHatches();
         steamHatches.clear();
+        pipelessSupplies.clear();
+        pipelessVents.clear();
         coolingHatches.clear();
         structure.collectHatches(te, (hatch, casingTexture) -> {
             MTEHatch port = (MTEHatch) hatch.getMetaTileEntity();
@@ -413,6 +426,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (type == MTESteamCoolingHatch.class) coolingHatches.add((MTESteamCoolingHatch) port);
             else if (type == MTESteamInputHatchGeneric.class || type == MTEHatchPressureSteamInput.class
                 || type == MTEOverpressureTurbineInputHatch.class) steamHatches.add(port);
+            else if (PipelessSteamSupport.isSupplyPort(port)) pipelessSupplies.add(port);
+            else if (PipelessSteamSupport.isVentPort(port)) pipelessVents.add((MTEHatchOutput) port);
             else {
                 addToMachineList(hatch, casingTexture);
                 return;
@@ -437,7 +452,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             || type == MTESteamCoolingHatch.class
             || type == MTESteamInputHatchGeneric.class
             || type == MTEHatchPressureSteamInput.class
-            || type == MTEOverpressureTurbineInputHatch.class;
+            || type == MTEOverpressureTurbineInputHatch.class
+            || PipelessSteamSupport.isSupplyPort(meta)
+            || PipelessSteamSupport.isVentPort(meta);
+    }
+
+    void checkPortLimit(List<StructureError> errors) {
+        int ports = portCount();
+        if (ports > MAX_PORTS) errors.add(new ClusterStructureError(TranslatableText.lang(
+            "gtsr.ore_center.status.native.port_limit",
+            TranslatableText.literal(ports),
+            TranslatableText.literal(MAX_PORTS))));
     }
 
     private boolean hasRequiredPorts() {
@@ -453,6 +478,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             + mOutputHatches.size()
             + mEnergyHatches.size()
             + steamHatches.size()
+            + pipelessSupplies.size()
+            + pipelessVents.size()
             + coolingHatches.size();
     }
 
@@ -535,7 +562,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"))
             .addStructureInfoSeparator()
             .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.optional_ports"))
+            .addStructureInfo(getStructureDescription(null)[3])
             .toolTipFinisher("GTSR");
     }
 
@@ -1389,7 +1416,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     /** Reject batches too large even for empty native ports before taking any supplies. */
     private double outputCapacityRatio(CenterPlanner.Batch batch) {
-        if (hasMeOutput()) return new VoidProtectionHelper().setMachine(this, true, true)
+        if (hasMeOutput() || !pipelessVents.isEmpty() && usesPipelessVents(batch.outputFluids))
+            return new VoidProtectionHelper().setMachine(this, true, true)
             .setItemOutputs(batch.outputs.toArray(new ItemStack[0]))
             .setFluidOutputs(batch.outputFluids.toArray(new FluidStack[0]))
             .setMaxParallel(1)
@@ -1420,6 +1448,25 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             : Math.min(availableSlots / requiredSlots, (double) distinctSlots / batch.outputs.size());
         double fluidFraction = requiredFluid == 0 ? 1 : (double) availableFluid / requiredFluid;
         return Math.min(itemFraction, fluidFraction);
+    }
+
+    private static boolean usesPipelessVents(Iterable<FluidStack> outputs) {
+        boolean steam = false;
+        for (FluidStack output : outputs) {
+            if (output == null || output.amount <= 0) continue;
+            steam |= PipelessSteamSupport.acceptsSteam(output.getFluid());
+        }
+        return steam;
+    }
+
+    @Override
+    public List<IOutputHatch> getOutputHatches(FluidStack[] outputs) {
+        List<IOutputHatch> nativeHatches = super.getOutputHatches();
+        if (pipelessVents.isEmpty() || outputs == null || !usesPipelessVents(Arrays.asList(outputs)))
+            return nativeHatches;
+        List<IOutputHatch> hatches = new ArrayList<>(nativeHatches);
+        for (MTEHatchOutput vent : GTUtility.validMTEList(pipelessVents)) hatches.add(PipelessSteamSupport.ventOutput(vent));
+        return hatches;
     }
 
     private boolean hasMeOutput() {
@@ -1484,6 +1531,16 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     continue;
                 if (contents.amount >= required) steamTank = hatch;
                 break;
+            }
+            if (steamTank == null && !pipelessSupplies.isEmpty() && PipelessSteamSupport.acceptsSteam(fluid)) {
+                for (MTEHatch hatch : pipelessSupplies) {
+                    FluidStack contents = PipelessSteamSupport.localSteam(hatch);
+                    if (contents != null && contents.getFluid() == fluid && contents.tag == null
+                        && contents.amount >= required) {
+                        steamTank = hatch;
+                        break;
+                    }
+                }
             }
             if (steamTank == null) {
                 List<FluidSlot> supply = steamSlots();
@@ -2192,6 +2249,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private List<FluidSlot> steamSlots() {
         List<FluidSlot> next = new ArrayList<>();
         for (MTEHatch hatch : steamHatches) if (hatch.isValid()) next.add(new FluidSlot(hatch));
+        for (MTEHatch hatch : pipelessSupplies) if (hatch.isValid()) next.add(new FluidSlot(hatch) {
+
+            @Override
+            FluidStack get() {
+                return PipelessSteamSupport.localSteam(hatch);
+            }
+        });
         return next;
     }
 

@@ -3,6 +3,7 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import gregtech.api.metatileentity.BaseMetaTileEntity;
@@ -12,6 +13,8 @@ import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
+import gregtech.api.structure.error.StructureError;
+import gregtech.api.enums.StructureErrorId;
 
 /** Count actual native hatch instances across all machine roles, including energy. */
 final class CenterPortLimitFixture {
@@ -32,11 +35,17 @@ final class CenterPortLimitFixture {
         ready.setAccessible(true);
         var count = MTEMineralIntegrationCenter.class.getDeclaredMethod("portCount");
         count.setAccessible(true);
+        List<StructureError> errors = new ArrayList<>();
         check((Integer) count.invoke(machine) == 64 && (Boolean) ready.invoke(machine), "64 native ports are accepted");
+        machine.checkPortLimit(errors);
+        check(errors.isEmpty(), "64 ports leave the native structure error list empty");
         machine.mEnergyHatches.add(bind(new MTEHatchEnergy("port_limit_extra", 1, new String[0], null), world));
         check(
             (Integer) count.invoke(machine) == 65 && !(Boolean) ready.invoke(machine),
             "65 ports reject formation/payment");
+        machine.checkPortLimit(errors);
+        check(errors.size() == 1 && errors.get(0).getId() == StructureErrorId.TRANSLATABLE_ERROR,
+            "65 ports report the exact native structure error");
         var status = machine.operationStatus();
         check(
             status.getInteger("Ports") == 65 && status.getInteger("PortLimit") == 64,
