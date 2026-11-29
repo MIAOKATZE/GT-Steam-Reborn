@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import gregtech.api.recipe.RecipeMap;
@@ -22,19 +24,18 @@ final class CenterRecipeMemo {
     private static final int LIMIT = 128;
     private final Map<Key, List<GTRecipe>> results = new LinkedHashMap<>();
     private long hits, queries, checks;
+    private boolean detachedInputs;
 
     void clear() {
         results.clear();
     }
 
     GTRecipe find(RecipeMap<?> map, ItemStack[] items, FluidStack[] fluids, long voltage, int heat) {
+        detachedInputs = false;
         if (map == null) return null;
         // A custom backend can generate, reorder or mutate recipes/cache state during a query.
         // Never let an earlier ordinary result survive such a call, including calls into native furnace/recycler.
-        if (map.getBackend()
-            .getClass() != RecipeMapBackend.class
-            || map.getBackend()
-                .getProperties().specialSlotSensitive) {
+        if (!ordinaryLookup(map)) {
             clear();
             queries++;
             return CenterPlanner.findRecipe(map, items, fluids, voltage, heat);
@@ -65,6 +66,7 @@ final class CenterRecipeMemo {
             if (recipe.getClass() != GTRecipe.class || !recipe.mCanBeBuffered) {
                 // A subclass can itself have side effects; discard other memo entries as well.
                 clear();
+                detachedInputs = true;
                 complete = false;
                 break;
             }
@@ -77,6 +79,15 @@ final class CenterRecipeMemo {
             results.put(key, found);
         }
         return CenterPlanner.selectRecipe(found);
+    }
+
+    static boolean ordinaryLookup(RecipeMap<?> map) {
+        return map != null && map.getBackend().getClass() == RecipeMapBackend.class
+            && !map.getBackend().getProperties().specialSlotSensitive;
+    }
+
+    boolean requiresDetachedInputs() {
+        return detachedInputs;
     }
 
     long hits() {
@@ -100,7 +111,9 @@ final class CenterRecipeMemo {
         final RecipeMap<?> map;
         final ItemId[] items;
         final int[] quantities;
-        final FluidStack[] fluids;
+        final Fluid[] fluids;
+        final int[] fluidAmounts;
+        final NBTTagCompound[] fluidTags;
         final long voltage;
         final int heat, hash;
 
@@ -112,14 +125,24 @@ final class CenterRecipeMemo {
                 this.items[i] = CenterPlanner.itemKey(items[i].copy());
                 quantities[i] = items[i].stackSize;
             }
-            this.fluids = new FluidStack[fluids.length];
+            this.fluids = new Fluid[fluids.length];
+            fluidAmounts = new int[fluids.length];
+            NBTTagCompound[] tags = null;
             int fluidHash = 1;
             for (int i = 0; i < fluids.length; i++) {
                 FluidStack fluid = fluids[i];
-                this.fluids[i] = fluid == null ? null : fluid.copy();
-                fluidHash = 31 * fluidHash + (fluid == null ? 0 : 31 * fluid.getFluidID() + fluid.amount);
-                fluidHash = 31 * fluidHash + (fluid == null || fluid.tag == null ? 0 : fluid.tag.hashCode());
+                fluidHash *= 31;
+                if (fluid == null) continue;
+                this.fluids[i] = fluid.getFluid();
+                fluidAmounts[i] = fluid.amount;
+                fluidHash += 31 * System.identityHashCode(this.fluids[i]) + fluid.amount;
+                if (fluid.tag != null) {
+                    if (tags == null) tags = new NBTTagCompound[fluids.length];
+                    tags[i] = (NBTTagCompound) fluid.tag.copy();
+                    fluidHash += tags[i].hashCode();
+                }
             }
+            fluidTags = tags;
             this.voltage = voltage;
             this.heat = heat;
             hash = 31
@@ -142,12 +165,10 @@ final class CenterRecipeMemo {
                 || heat != key.heat
                 || !Arrays.equals(items, key.items)
                 || !Arrays.equals(quantities, key.quantities)
+                || !Arrays.equals(fluidAmounts, key.fluidAmounts)
+                || !Arrays.equals(fluidTags, key.fluidTags)
                 || fluids.length != key.fluids.length) return false;
-            for (int i = 0; i < fluids.length; i++) {
-                FluidStack left = fluids[i], right = key.fluids[i];
-                if (left == null ? right != null
-                    : right == null || left.amount != right.amount || !left.isFluidEqual(right)) return false;
-            }
+            for (int i = 0; i < fluids.length; i++) if (fluids[i] != key.fluids[i]) return false;
             return true;
         }
     }

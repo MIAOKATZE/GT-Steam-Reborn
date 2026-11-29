@@ -39,6 +39,7 @@ final class CenterPlannerCacheContracts {
         routesAndInvalidation();
         entrySlicesAndLateRecipes();
         nodeStockReferences();
+        reusableLongFluidInputs();
         deadlineAndSlicedFinalization();
         exactNativeQueries();
         nativeSharedCacheOrder();
@@ -71,6 +72,46 @@ final class CenterPlannerCacheContracts {
         Fluid fluid = new Fluid("gtsr_center_cache_" + identity++);
         check(FluidRegistry.registerFluid(fluid), "fixture fluid registration");
         return fluid;
+    }
+
+    private static void reusableLongFluidInputs() {
+        Fluid water = fluid(), reagent = fluid();
+        var stocks = new CenterPlanner.NodeStocks(
+            new CenterGraph.Node(CenterProcess.WASHER, new int[0]), Collections.emptyMap());
+        NBTTagCompound firstTag = new NBTTagCompound(), secondTag = new NBTTagCompound();
+        firstTag.setInteger("Purity", 1);
+        secondTag.setInteger("Purity", 2);
+        FluidStack firstReagent = new FluidStack(reagent, 64, firstTag);
+        FluidStack secondReagent = new FluidStack(reagent, 128, secondTag);
+        stocks.fluids.add(new FluidStack(water, Integer.MAX_VALUE));
+        stocks.fluids.add(firstReagent);
+        stocks.fluids.add(secondReagent);
+        for (int i = 0; i < 132; i++) stocks.fluids.add(new FluidStack(water, Integer.MAX_VALUE));
+        FluidStack[] original = stocks.fluidInputs(true);
+        check(original.length == 135 && original[0].amount == Integer.MAX_VALUE,
+            "long stock keeps all native segments in order");
+        check(original[1].isFluidEqual(firstReagent) && original[2].isFluidEqual(secondReagent)
+            && !original[1].isFluidEqual(original[2]), "equal fluid names retain distinct NBT");
+        FluidStack firstWater = original[0];
+        FluidStack taggedView = original[1];
+        original[0].amount = 1;
+        original[0] = taggedView;
+        taggedView.tag.setInteger("Purity", 9);
+        check(stocks.fluids.get(0).amount == Integer.MAX_VALUE && firstReagent.tag.getInteger("Purity") == 1,
+            "native simulation cannot mutate owned stock");
+        FluidStack[] next = stocks.fluidInputs(true);
+        check(next == original && next[0] == firstWater && firstWater.amount == Integer.MAX_VALUE
+            && next[1] != taggedView && next[1].isFluidEqual(firstReagent),
+            "ordinary view reuses plain stacks and refreshes amount, slots and tagged copies");
+        stocks.fluids.get(0).amount = 0;
+        next = stocks.fluidInputs(true);
+        check(next.length == 134 && next[0].isFluidEqual(firstReagent) && next[1].isFluidEqual(secondReagent),
+            "depleted segments drop out without reordering remaining identities");
+        FluidStack[] detached = stocks.fluidInputs(false);
+        check(detached != next && detached[2] != next[2] && detached[2].isFluidEqual(next[2]),
+            "dynamic native lookup receives detached working inputs");
+        stocks.detachFluidInputs();
+        check(stocks.fluidInputs(true)[2] != next[2], "nonbufferable native candidate retires the working view");
     }
 
     private static GTRecipe recipe(RecipeMap<?> map, ItemStack[] inputs, FluidStack[] fluids, Item output, int eut,

@@ -1078,68 +1078,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private void planTick(IGregTechTileEntity te, long tick, int tier, int mask, boolean allowCommit, long deadline) {
         if (planning == null) {
-            if (admission == null) {
-                int[][] counts = new int[MODULES.length][3];
-                int[] best = new int[MODULES.length];
-                int logistics = 0;
-                for (int i = 0; i < grades.length; i++) if (grades[i] > 0 && (mask & 1 << (i / 6)) != 0) {
-                    CenterModule module = MODULES[modules[i]];
-                    if (!module.acceptsGrade(grades[i], tier) || !structure.moduleIntact(te, i, module, grades[i]))
-                        continue;
-                    best[module.ordinal()] = Math.max(best[module.ordinal()], grades[i]);
-                    counts[module.ordinal()][grades[i] - 1]++;
-                    if (module == CenterModule.LOGISTICS) logistics += grades[i];
-                }
-                if (logistics == 0) {
-                    nextProbe = tick + 20;
-                    return;
-                }
-                List<CenterGraph> live = configuredGraphs ? assignedGraphs(logistics) : defaultGraphs(best);
-                List<Slot> slots = itemSlots();
-                List<FluidSlot> tanks = fluidSlots();
-                admission = new Admission(slots, tanks);
-                admission.sourceGraphs = live;
-                admission.moduleCounts = counts;
-                preparationElapsed = 0;
-                preparationLastTick = Long.MIN_VALUE;
-                advancePreparation(tick);
+            long snapshot = CenterTickTiming.begin();
+            try {
+                openPlanningSession(te, tick, tier, mask, deadline);
+            } finally {
+                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SNAPSHOT, snapshot);
             }
-            // Species discovery and native stock simulation share the same resumable cursor and tick deadline.
-            advanceAdmission(te, null, deadline);
-            if (admission.phase < 2) return;
-            if (admission.itemSnapshots.isEmpty()) {
-                admission = null;
-                planningRootLimit = maxPlanningRoots();
-                nextProbe = tick + 20;
-                return;
-            }
-            if (System.nanoTime() >= deadline) return;
-            planning = new CenterPlanner.Session(
-                admission.sourceGraphs,
-                admission.itemSnapshots.toArray(new ItemStack[0]),
-                splitFluidSnapshot(admission.fluidSnapshots, admission.fluidAmounts, CenterPlanner.MAX_OUTPUTS),
-                admission.moduleCounts,
-                tier,
-                Integer.bitCount(mask),
-                getMaxInputVoltage(),
-                getMaxInputEu(),
-                CenterPlanner.HEAT[tier],
-                getBaseMetaTileEntity().getWorld()
-                    .getSeed() ^ sequence
-                    ^ (long) te.getXCoord() * 341873128712L
-                    ^ (long) te.getZCoord() * 132897987541L,
-                debugIgnoreFluids,
-                debugIgnoreEnergy,
-                planningRootLimit,
-                plannedBatchMode ? getMaxBatchSize() : 1,
-                routeCache,
-                graphRevision);
-            planning.queueMode(queueMode);
-            advancePreparation(tick);
+            if (planning == null) return;
         }
         // From tick five, overlap live-source indexing with the existing recipe planner. No source is reserved yet.
         if (preparationElapsed >= 5 && admission != null) advanceAdmission(te, planning.batch(), deadline);
-        boolean ready = planning.advanceUntil(64, deadline);
+        long graph = CenterTickTiming.begin();
+        boolean timed = graph != 0;
+        long queries = timed ? planning.nativeRecipeQueries() : 0;
+        long hits = timed ? planning.reusedRecipeQueries() : 0;
+        boolean ready = planning.advanceUntil(64, deadline, timed);
+        if (timed) CenterTickTiming.graph(te, graph, planning.finalizationNanos,
+            planning.nativeRecipeQueries() - queries, planning.reusedRecipeQueries() - hits, !ready);
         queueParallel = planning.parallelLimit();
         if (!ready) return;
         CenterPlanner.Batch batch = planning.batch();
@@ -1194,6 +1149,67 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT, measured);
             }
         }
+    }
+
+    private void openPlanningSession(IGregTechTileEntity te, long tick, int tier, int mask, long deadline) {
+        if (admission == null) {
+            int[][] counts = new int[MODULES.length][3];
+            int[] best = new int[MODULES.length];
+            int logistics = 0;
+            for (int i = 0; i < grades.length; i++) if (grades[i] > 0 && (mask & 1 << (i / 6)) != 0) {
+                CenterModule module = MODULES[modules[i]];
+                if (!module.acceptsGrade(grades[i], tier) || !structure.moduleIntact(te, i, module, grades[i]))
+                    continue;
+                best[module.ordinal()] = Math.max(best[module.ordinal()], grades[i]);
+                counts[module.ordinal()][grades[i] - 1]++;
+                if (module == CenterModule.LOGISTICS) logistics += grades[i];
+            }
+            if (logistics == 0) {
+                nextProbe = tick + 20;
+                return;
+            }
+            List<CenterGraph> live = configuredGraphs ? assignedGraphs(logistics) : defaultGraphs(best);
+            List<Slot> slots = itemSlots();
+            List<FluidSlot> tanks = fluidSlots();
+            admission = new Admission(slots, tanks);
+            admission.sourceGraphs = live;
+            admission.moduleCounts = counts;
+            preparationElapsed = 0;
+            preparationLastTick = Long.MIN_VALUE;
+            advancePreparation(tick);
+        }
+        // Species discovery and native stock simulation share the same resumable cursor and tick deadline.
+        admission.advance(null, deadline);
+        if (admission.phase < 2) return;
+        if (admission.itemSnapshots.isEmpty()) {
+            admission = null;
+            planningRootLimit = maxPlanningRoots();
+            nextProbe = tick + 20;
+            return;
+        }
+        if (System.nanoTime() >= deadline) return;
+        planning = new CenterPlanner.Session(
+            admission.sourceGraphs,
+            admission.itemSnapshots.toArray(new ItemStack[0]),
+            splitFluidSnapshot(admission.fluidSnapshots, admission.fluidAmounts, CenterPlanner.MAX_OUTPUTS),
+            admission.moduleCounts,
+            tier,
+            Integer.bitCount(mask),
+            getMaxInputVoltage(),
+            getMaxInputEu(),
+            CenterPlanner.HEAT[tier],
+            getBaseMetaTileEntity().getWorld()
+                .getSeed() ^ sequence
+                ^ (long) te.getXCoord() * 341873128712L
+                ^ (long) te.getZCoord() * 132897987541L,
+            debugIgnoreFluids,
+            debugIgnoreEnergy,
+            planningRootLimit,
+            plannedBatchMode ? getMaxBatchSize() : 1,
+            routeCache,
+            graphRevision);
+        planning.queueMode(queueMode);
+        advancePreparation(tick);
     }
 
     private List<CenterGraph> assignedGraphs(int logistics) {

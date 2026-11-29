@@ -43,16 +43,19 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private final long[] stage = new long[STAGES.length], stageMax = new long[STAGES.length];
     private final int[] calls = new int[STAGES.length];
     private final long[] planningByMachine;
+    private final long[] nestedCommit;
     private final int[] runningCounts;
     private int activeCount, target, worldTilesAtStart, worldChunksAtStart;
     private long serverStart, worldStart, worldElapsed, epochAtStart;
     private long serverCpuStart = -1;
+    private long nativeQueries, reusedQueries, yieldedSlices;
     private boolean registered, missingWorldTick;
 
     TestLabCenterTickSamples(WorldServer world, IGregTechTileEntity[] observed) {
         this.world = world;
         this.observed = observed;
         planningByMachine = new long[observed.length];
+        nestedCommit = new long[observed.length];
         runningCounts = new int[observed.length + 1];
     }
 
@@ -112,6 +115,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             Arrays.fill(stage, 0);
             Arrays.fill(stageMax, 0);
             Arrays.fill(calls, 0);
+            Arrays.fill(nestedCommit, 0);
+            nativeQueries = reusedQueries = yieldedSlices = 0;
             worldStart = worldElapsed = 0;
             planningSnapshot.read(activeCount == 1 ? observed[0] : null, planningBefore);
             serverCpuStart = currentThreadCpu();
@@ -144,7 +149,10 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                     stageMax.clone(),
                     calls.clone(),
                     before,
-                    after));
+                    after,
+                    nativeQueries,
+                    reusedQueries,
+                    yieldedSlices));
             int running = 0;
             for (int i = 0; i < activeCount; i++) if (observed[i].isActive()) running++;
             runningCounts[running]++;
@@ -168,11 +176,27 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     public void record(IGregTechTileEntity tile, Stage part, long nanos) {
         if (serverStart == 0 || worldStart == 0 || worldElapsed != 0) return;
         for (int i = 0; i < activeCount; i++) if (tile == observed[i]) {
+            if (part == Stage.COMMIT) nestedCommit[i] += nanos;
+            if (part == Stage.PLANNING) {
+                nanos = Math.max(0, nanos - nestedCommit[i]);
+                nestedCommit[i] = 0;
+                planningByMachine[i]++;
+            }
             int index = part.ordinal();
             stage[index] += nanos;
             stageMax[index] = Math.max(stageMax[index], nanos);
             calls[index]++;
-            if (part == Stage.PLANNING) planningByMachine[i]++;
+            return;
+        }
+    }
+
+    @Override
+    public void planningWork(IGregTechTileEntity tile, long queries, long hits, boolean yielded) {
+        if (serverStart == 0 || worldStart == 0 || worldElapsed != 0) return;
+        for (int i = 0; i < activeCount; i++) if (tile == observed[i]) {
+            nativeQueries += queries;
+            reusedQueries += hits;
+            if (yielded) yieldedSlices++;
             return;
         }
     }
@@ -265,8 +289,11 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             result.put(key + "AllTicksOver1ms", over);
         }
         result.put("allControllerTicksOver1ms", overOneMillisecond(selected));
-        result.put("planningIncludesCommit", true);
-        result.put("commitStage", "COMMIT is nested within PLANNING; stage values must not be added together");
+        result.put("planningIncludesCommit", false);
+        result.put("planningChildren", "input_snapshot, graph_advance, batch_finalization and payment_preparation are exclusive within PLANNING");
+        result.put("nativeRecipeQueries", selected.stream().mapToLong(s -> s.nativeQueries).sum());
+        result.put("reusedRecipeQueries", selected.stream().mapToLong(s -> s.reusedQueries).sum());
+        result.put("yieldedPlanningSlices", selected.stream().mapToLong(s -> s.yieldedSlices).sum());
         return result;
     }
 
@@ -345,9 +372,11 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         final long[] stage, stageMax;
         final int[] calls;
         final int[] planningBefore, planningAfter;
+        final long nativeQueries, reusedQueries, yieldedSlices;
 
         Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long worldTick, int serverTick, long[] stage,
-            long[] stageMax, int[] calls, int[] planningBefore, int[] planningAfter) {
+            long[] stageMax, int[] calls, int[] planningBefore, int[] planningAfter,
+            long nativeQueries, long reusedQueries, long yieldedSlices) {
             this.serverNanos = serverNanos;
             this.serverCpuNanos = serverCpuNanos;
             this.worldNanos = worldNanos;
@@ -359,6 +388,9 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.calls = calls;
             this.planningBefore = planningBefore;
             this.planningAfter = planningAfter;
+            this.nativeQueries = nativeQueries;
+            this.reusedQueries = reusedQueries;
+            this.yieldedSlices = yieldedSlices;
         }
 
         Map<String, Object> fields() {

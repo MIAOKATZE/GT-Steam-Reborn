@@ -229,8 +229,10 @@ public final class TestLabContracts {
         require(
             preparationCases == (centerEnabled ? 1 : 0),
             "exactly one explicit saturation sizing case follows registration");
+        long coldCases = tasks.stream().filter(task -> TestLabCenterSaturation.COLD_ID.equals(task.id())).count();
+        require(coldCases == (centerEnabled ? 1 : 0), "cold saturation reproduction follows registration");
         require(
-            tasks.size() - recoveryCases - preparationCases == (centerEnabled ? 115 : 109),
+            tasks.size() - recoveryCases - preparationCases - coldCases == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {
@@ -261,6 +263,7 @@ public final class TestLabContracts {
             TestLabIntegrationCenterEntityPressure.ID,
             TestLabCenterPresetLoad.ID,
             TestLabCenterSaturation.ID,
+            TestLabCenterSaturation.COLD_ID,
             TestLabCenterSaturation.PREPARE_ID)) {
             require(TestLabCatalog.isExplicitRegression(id) == centerEnabled, "unexpected ore-center case: " + id);
             require(
@@ -338,6 +341,10 @@ public final class TestLabContracts {
     private static void saturationPreparationContracts(List<TestLabTask> tasks, List<TestLabTask> performance,
         boolean centerEnabled) throws IOException {
         if (!centerEnabled) return;
+        require(
+            TestLabRuntime.originX(TestLabCenterSaturation.COLD_ID) == TestLabRuntime.originX(TestLabCenterSaturation.ID)
+                && TestLabRuntime.originZ(TestLabCenterSaturation.COLD_ID) == TestLabRuntime.originZ(TestLabCenterSaturation.ID),
+            "cold and full-pressure reproduction must reuse the physical station and random seed");
         TestLabTask prepare = tasks.stream()
             .filter(
                 task -> task.id()

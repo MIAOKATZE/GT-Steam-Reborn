@@ -344,12 +344,16 @@ public final class CenterPlanner {
     }
 
     /** References stay current as this session consumes them; no quantity or reservation is cached. */
-    private static final class NodeStocks {
+    static final class NodeStocks {
 
         final List<ItemStack> items = new ArrayList<>();
         final List<FluidStack> fluids = new ArrayList<>();
+        final List<FluidStack> matchedFluids = new ArrayList<>();
         final Iterator<ItemStack> auxiliary;
         final ItemStack circuit;
+        FluidStack[] workingFluids = new FluidStack[0], plainCopies = new FluidStack[0],
+            plainSources = new FluidStack[0];
+        boolean reuseFluidInputs = true;
         int fluidCursor;
         boolean ready;
 
@@ -359,6 +363,45 @@ public final class CenterPlanner {
                 : Collections.<ItemStack>emptyList()
                     .iterator();
             circuit = node.circuit == 0 ? null : ItemList.Circuit_Integrated.getWithDamage(0, node.circuit);
+        }
+
+        FluidStack[] fluidInputs(boolean ordinaryLookup) {
+            matchedFluids.clear();
+            for (FluidStack stock : fluids) if (stock.amount > 0) matchedFluids.add(stock);
+            int count = matchedFluids.size();
+            if (!ordinaryLookup || !reuseFluidInputs) {
+                FluidStack[] detached = new FluidStack[count];
+                for (int i = 0; i < count; i++) detached[i] = matchedFluids.get(i).copy();
+                return detached;
+            }
+            if (workingFluids.length != count) {
+                workingFluids = new FluidStack[count];
+                plainCopies = new FluidStack[count];
+                plainSources = new FluidStack[count];
+            }
+            for (int i = 0; i < count; i++) {
+                FluidStack stock = matchedFluids.get(i);
+                if (stock.tag != null) {
+                    workingFluids[i] = stock.copy();
+                    continue;
+                }
+                // Native checks borrow the working inputs synchronously. Consumption may lower their amounts.
+                // Restore the view from our stock and keep the reusable objects separate from its array slots.
+                FluidStack copy = plainCopies[i];
+                if (plainSources[i] != stock) {
+                    plainSources[i] = stock;
+                    plainCopies[i] = copy = stock.copy();
+                }
+                copy.amount = stock.amount;
+                copy.tag = null;
+                workingFluids[i] = copy;
+            }
+            return workingFluids;
+        }
+
+        void detachFluidInputs() {
+            reuseFluidInputs = false;
+            workingFluids = plainCopies = plainSources = null;
         }
     }
 
@@ -843,6 +886,13 @@ public final class CenterPlanner {
 
         /** Includes preparation and finalization in the controller's existing absolute deadline. */
         public boolean advanceUntil(int queryBudget, long deadlineNanos) {
+            return advanceUntil(queryBudget, deadlineNanos, false);
+        }
+
+        long finalizationNanos;
+
+        boolean advanceUntil(int queryBudget, long deadlineNanos, boolean timed) {
+            if (timed) finalizationNanos = 0;
             if (finished) return true;
             // No recipe revision is exposed by GT. A different tick always returns to the native index.
             recipeMemo.clear();
@@ -919,6 +969,16 @@ public final class CenterPlanner {
                 finished = true;
                 return true;
             }
+            if (!timed) return finishUntil(queryBudget, deadlineNanos, used);
+            long start = System.nanoTime();
+            try {
+                return finishUntil(queryBudget, deadlineNanos, used);
+            } finally {
+                finalizationNanos = System.nanoTime() - start;
+            }
+        }
+
+        private boolean finishUntil(int queryBudget, long deadlineNanos, int used) {
             if (finishing == null) {
                 // Never append conclude to a slice which exhausted its processing allowance.
                 if (used >= queryBudget || expired(deadlineNanos)) return false;
@@ -997,12 +1057,9 @@ public final class CenterPlanner {
             }
             if (stocks.circuit != null) candidates.add(stocks.circuit.copy());
             ItemStack[] itemStocks = candidates.toArray(new ItemStack[0]);
-            List<FluidStack> matchedFluids = new ArrayList<>();
-            for (FluidStack fluid : stocks.fluids) if (fluid.amount > 0) matchedFluids.add(fluid);
-            FluidStack[] fluidStocks = matchedFluids.stream()
-                .map(FluidStack::copy)
-                .toArray(FluidStack[]::new);
+            FluidStack[] fluidStocks = stocks.fluidInputs(CenterRecipeMemo.ordinaryLookup(map));
             GTRecipe recipe = recipeMemo.find(map, itemStocks, fluidStocks, recipeVoltage, heat);
+            if (stocks.reuseFluidInputs && recipeMemo.requiresDetachedInputs()) stocks.detachFluidInputs();
             if (ignoreFluids && recipe == null)
                 recipe = findWithoutFluidStock(map, node, itemStocks, recipeVoltage, heat);
             int times = 0;
@@ -1055,7 +1112,7 @@ public final class CenterPlanner {
                 }
             }
             if (!ignoreFluids) for (int i = 0; i < fluidStocks.length; i++) {
-                FluidStack original = matchedFluids.get(i);
+                FluidStack original = stocks.matchedFluids.get(i);
                 int spent = original.amount - fluidStocks[i].amount;
                 if (spent > 0) {
                     mergeFluid(consumedFluids, original, spent);

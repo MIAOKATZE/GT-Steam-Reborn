@@ -51,7 +51,8 @@ final class TestLabCenterSaturation implements TestLabTask {
 
     static final String ID = "perf.ore_integration_center.saturation";
     static final String PREPARE_ID = ID + ".prepare";
-    private static final int VARIETIES = 256, CYCLES = 25, OFFER_PER_ORE = 390625;
+    static final String COLD_ID = ID + ".cold";
+    private static final int VARIETIES = 256, FULL_CYCLES = 25, OFFER_PER_ORE = 390625;
     private static final long OFFERED_ROOTS = (long) VARIETIES * OFFER_PER_ORE;
     private static final CenterModule[] MODULES = TestLabCenterPresetLoad.MODULES.clone();
     static {
@@ -69,7 +70,9 @@ final class TestLabCenterSaturation implements TestLabTask {
     private final Map<String, Long> delivered = new LinkedHashMap<>();
     private final Map<String, Long> accepted = new LinkedHashMap<>(), previousStock = new LinkedHashMap<>();
     private final Map<String, Long> finalUnusedStock = new LinkedHashMap<>();
-    private final boolean prepareOnly;
+    private final String taskId;
+    private final boolean prepareOnly, coldOnly;
+    private final int cycles;
     private List<int[]> footprint, ports;
     private List<ItemStack> ores;
     private IGregTechTileEntity controller;
@@ -101,22 +104,26 @@ final class TestLabCenterSaturation implements TestLabTask {
     private TestLabCenterMeDebitComparison debitComparison;
 
     TestLabCenterSaturation() {
-        this(false);
+        this(ID);
     }
 
-    TestLabCenterSaturation(boolean prepareOnly) {
-        this.prepareOnly = prepareOnly;
+    TestLabCenterSaturation(String taskId) {
+        this.taskId = taskId;
+        prepareOnly = PREPARE_ID.equals(taskId);
+        coldOnly = COLD_ID.equals(taskId);
+        cycles = coldOnly ? 1 : FULL_CYCLES;
     }
 
     @Override
     public String id() {
-        return prepareOnly ? PREPARE_ID : ID;
+        return taskId;
     }
 
     @Override
     public String displayName() {
-        return prepareOnly ? "Unscored mixed-ore sizing receipt for a fresh saturation JVM"
-            : "Cold first batch and 24 warm saturated batches of 256 native ores";
+        if (prepareOnly) return "Unscored mixed-ore sizing receipt for a fresh saturation JVM";
+        if (coldOnly) return "Cold first batch of 256 native ores on the saturation station";
+        return "Cold first batch and 24 warm saturated batches of 256 native ores";
     }
 
     @Override
@@ -265,6 +272,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             if (completed) {
                 scoredResult = report(tick);
                 timing.stop();
+                if (coldOnly) return scoredResult;
                 try {
                     debitComparison = new TestLabCenterMeDebitComparison(center, inputs, ores, network, OFFER_PER_ORE);
                 } catch (ReflectiveOperationException | RuntimeException failure) {
@@ -283,7 +291,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             if (started == 0) observeUnpaidPreparation(workStage);
             settle(tick);
             if (center.batchSequence() != lastSequence) beginBatch(tick);
-            if (finished == CYCLES) {
+            if (finished == cycles) {
                 controller.disableWorking();
                 lastWindowTick = world.getTotalWorldTime();
                 completed = true;
@@ -337,7 +345,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             require(
                 spent.getKey() == FluidRegistry.WATER || spent.getKey() == speedType || spent.getKey() == parallelType,
                 "Unexpected calibration ingredient");
-            if (spent.getKey() == FluidRegistry.WATER) expectedWater = spent.getValue() * CYCLES;
+            if (spent.getKey() == FluidRegistry.WATER) expectedWater = spent.getValue() * cycles;
             supplyTargets.put(spent.getKey(), spent.getValue() + (spent.getValue() + 3) / 4);
         }
         int itemTypes = preparation.getTagList("Outputs", 10)
@@ -502,7 +510,7 @@ final class TestLabCenterSaturation implements TestLabTask {
     }
 
     private void beginBatch(int tick) {
-        require(center.batchSequence() == lastSequence + 1 && started < CYCLES, "Skipped or excess batch admission");
+        require(center.batchSequence() == lastSequence + 1 && started < cycles, "Skipped or excess batch admission");
         lastSequence++;
         started++;
         Map<String, Long> residueByOre = inputStock(), batchDebits = new LinkedHashMap<>();
@@ -598,7 +606,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             started,
             tick,
             center.maxProgresstime());
-        if (started < CYCLES) stock();
+        if (started < cycles) stock();
         else {
             // Keep the final paid batch running without admitting another batch from unused fixture stock.
             finalUnusedStock.putAll(network.removeUnusedInput());
@@ -693,8 +701,8 @@ final class TestLabCenterSaturation implements TestLabTask {
                 && realWater == expectedWater,
             "Native EU, steam or water receipt is inconsistent");
         require(realSpeed == expectedSpeed && realParallel == expectedParallel, "Boost stock does not match receipts");
-        require(started == CYCLES && finished == CYCLES, "Saturation did not complete every requested batch");
-        require(totalRoots == OFFERED_ROOTS * CYCLES, "Total physical ore debit differs from the batch count");
+        require(started == cycles && finished == cycles, "Saturation did not complete every requested batch");
+        require(totalRoots == OFFERED_ROOTS * cycles, "Total physical ore debit differs from the batch count");
         require(
             network.outputItems()
                 .isEmpty()
@@ -755,8 +763,8 @@ final class TestLabCenterSaturation implements TestLabTask {
                 .distinct()
                 .count());
         details.put("oreTotal", totalRoots);
-        details.put("requestedBatches", CYCLES);
-        details.put("expectedOreTotal", OFFERED_ROOTS * CYCLES);
+        details.put("requestedBatches", cycles);
+        details.put("expectedOreTotal", OFFERED_ROOTS * cycles);
         details.put("offeredRootsPerBatch", OFFERED_ROOTS);
         details.put("offeredPerMaterial", OFFER_PER_ORE);
         details.put("actualInputDebits", accepted);
@@ -816,15 +824,10 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("physicalSizingMargin", 1.25);
         details.put("inputEuPerTick", center.getMaxInputEu());
         details.put("nativeBatchMode", center.isBatchModeEnabled());
-        long warmTicks = lastWindowTick - firstNetworkDeliveryWorldTick;
-        details.put("warmBatches", CYCLES - 1);
-        details.put("warmMeasuredTicks", warmTicks);
-        details.put("sustainedOrePerTick", (double) warmRoots / warmTicks);
         details.put(
             "coldOrePerTick",
             ((Number) batches.get(0)
                 .get("rawOre")).doubleValue() / (firstNetworkDeliveryTick - requestTick));
-        details.put("multipleOfLegacyUpperBound", warmRoots * 20.0 / warmTicks / 4096);
         details.put("batches", batches);
         details.put("spent", Arrays.asList(realEnergy, realSteam, realWater, realSpeed, realParallel));
         Map<String, Object> spent = new LinkedHashMap<>();
@@ -843,12 +846,24 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("expectedPhysicalPayments", expected);
         details.put("expectedWaterSource", "matching separate-JVM sizing receipt multiplied by requestedBatches");
         Map<String, Object> coldTiming = timing.snapshotWindow(firstWindowTick, coldEndTick);
-        Map<String, Object> warmTiming = timing.snapshotWindow(coldEndTick, lastWindowTick);
-        require(
-            ((Number) coldTiming.get("commitCalls")).longValue() > 0
-                && ((Number) warmTiming.get("commitCalls")).longValue() >= CYCLES - 1,
-            "Business windows omitted native commit timing");
+        require(((Number) coldTiming.get("commitCalls")).longValue() > 0, "Cold window omitted native commit timing");
         details.put("coldTiming", coldTiming);
+        long firstAdmission = ((Number) batches.get(0).get("acceptedWorldTick")).longValue();
+        details.put("coldUntilFirstPaymentTiming", timing.snapshotWindow(firstWindowTick, firstAdmission));
+        addBatchTiming(details);
+        details.put("timing", timing.snapshotWindow(firstWindowTick, lastWindowTick));
+        details.put("wholeServerTiming", timing.finishWindow(Collections.singletonList(new LinkedHashMap<>())));
+        if (coldOnly) {
+            return new TestLabReport.Result(TestLabReport.Status.PASS, "Cold batch paid and delivered on the native ME station", details);
+        }
+        long warmTicks = lastWindowTick - firstNetworkDeliveryWorldTick;
+        details.put("warmBatches", cycles - 1);
+        details.put("warmMeasuredTicks", warmTicks);
+        details.put("sustainedOrePerTick", (double) warmRoots / warmTicks);
+        details.put("multipleOfLegacyUpperBound", warmRoots * 20.0 / warmTicks / 4096);
+        Map<String, Object> warmTiming = timing.snapshotWindow(coldEndTick, lastWindowTick);
+        require(((Number) warmTiming.get("commitCalls")).longValue() >= cycles - 1,
+            "Warm window omitted native commit timing");
         details.put("warmTiming", warmTiming);
         details.put("sharedColdDeliveryAndWarmAdmissionWorldTick", coldEndTick);
         long firstWarmAdmission = ((Number) batches.get(1)
@@ -858,9 +873,6 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("warmTimingIncludesColdDeliveryBoundary", true);
         details.put("coldDeliveryAndWarmAdmissionBoundaryTiming", timing.snapshotWindow(coldEndTick, coldEndTick));
         details.put("strictWarmTiming", timing.snapshotWindow(coldEndTick + 1, lastWindowTick));
-        addBatchTiming(details);
-        details.put("timing", timing.snapshotWindow(firstWindowTick, lastWindowTick));
-        details.put("wholeServerTiming", timing.finishWindow(Collections.singletonList(new LinkedHashMap<>())));
         boolean reachedTarget = ((Number) details.get("multipleOfLegacyUpperBound")).doubleValue() >= 200;
         return new TestLabReport.Result(
             reachedTarget ? TestLabReport.Status.PASS : TestLabReport.Status.FAIL,
@@ -892,12 +904,13 @@ final class TestLabCenterSaturation implements TestLabTask {
                 batch.put("previousDeliveryToAdmissionTicks", acceptedTick - previousDelivery);
             }
         }
-        int earlyWarmBatches = (CYCLES - 1) / 2;
+        if (coldOnly) return;
+        int earlyWarmBatches = (cycles - 1) / 2;
         long middleDelivery = ((Number) batches.get(earlyWarmBatches)
             .get("controllerDeliveredWorldTick")).longValue();
         Map<String, Object> early = new LinkedHashMap<>(), late = new LinkedHashMap<>();
         early.put("batches", Arrays.asList(2, earlyWarmBatches + 1));
-        late.put("batches", Arrays.asList(earlyWarmBatches + 2, CYCLES));
+        late.put("batches", Arrays.asList(earlyWarmBatches + 2, cycles));
         early.put("timing", timing.snapshotWindow(coldEndTick + 1, middleDelivery));
         late.put("timing", timing.snapshotWindow(middleDelivery + 1, lastWindowTick));
         details.put("earlyWarmWindow", early);

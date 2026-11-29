@@ -20,13 +20,18 @@ public final class CenterTickTiming {
         COMMIT_DEBIT,
         COMMIT_PUBLICATION,
         OUTPUT_PLANNING,
-        OUTPUT_APPLICATION
+        OUTPUT_APPLICATION,
+        INPUT_SNAPSHOT,
+        GRAPH_ADVANCE,
+        BATCH_FINALIZATION
     }
 
     @FunctionalInterface
     public interface Observer {
 
         void record(IGregTechTileEntity tile, Stage stage, long nanos);
+
+        default void planningWork(IGregTechTileEntity tile, long queries, long hits, boolean yielded) {}
     }
 
     private static volatile Observer observer;
@@ -51,5 +56,16 @@ public final class CenterTickTiming {
         if (start == 0) return;
         Observer current = observer;
         if (current != null) current.record(tile, stage, System.nanoTime() - start);
+    }
+
+    static void graph(IGregTechTileEntity tile, long start, long finalization, long queries, long hits,
+        boolean yielded) {
+        if (start == 0) return;
+        Observer current = observer;
+        if (current == null) return;
+        long elapsed = System.nanoTime() - start;
+        current.record(tile, Stage.GRAPH_ADVANCE, elapsed - finalization);
+        if (finalization > 0) current.record(tile, Stage.BATCH_FINALIZATION, finalization);
+        current.planningWork(tile, queries, hits, yielded);
     }
 }

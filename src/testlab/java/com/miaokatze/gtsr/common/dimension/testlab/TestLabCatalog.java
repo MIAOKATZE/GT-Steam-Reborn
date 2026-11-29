@@ -93,11 +93,13 @@ public final class TestLabCatalog {
             tasks.add(new TestLabIntegrationCenterEntityPressure());
             tasks.add(new TestLabCenterPresetLoad());
             tasks.add(new TestLabCenterSaturation());
-            tasks.add(new TestLabCenterSaturation(true));
+            tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.PREPARE_ID));
         }
         tasks.add(TestLabMachineTask.turbineReload(MetaTileEntityID.HEAVY_STEAM_TURBINE));
         tasks.add(TestLabMachineTask.turbineReload(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY));
         tasks.addAll(TestLabRecoveryRestart.cases());
+        if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED)
+            tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.COLD_ID));
         return Collections.unmodifiableList(tasks);
     }
 
