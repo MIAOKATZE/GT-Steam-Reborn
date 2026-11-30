@@ -411,6 +411,19 @@ public final class CenterStructure {
         return readinessRevision;
     }
 
+    long readinessRevision() {
+        return readinessRevision;
+    }
+
+    boolean awaitingProjectionReview(IGregTechTileEntity te) {
+        if (tower.hasKnownDamage()) return false;
+        SavedFormation former = savedFormation != null ? savedFormation : lastFormation;
+        return former != null && former.sectors != 0
+            && former.matches(te)
+            && (attachClaims || savedFormation != null || reviewSectors != 0
+                || geometryDirty || hatchesDirty || !portIndexReady || recovering(te));
+    }
+
     void visitFormedPieces(BiConsumer<String, ChunkCoordinates> visitor) {
         for (Shape shape : formedPieces(towerTier, formedSectors, serviceFront)) {
             var piece = shape.nativePiece();
@@ -440,8 +453,10 @@ public final class CenterStructure {
     }
 
     private void finishReviews() {
+        int previous = reviewSectors;
         for (int i = 0; i < sectors.length; i++)
             if ((reviewSectors & 1 << i) != 0 && reviewed(sectors[i])) reviewSectors &= ~(1 << i);
+        if (reviewSectors != previous) invalidateReadiness();
     }
 
     /** Release only runtime references. Generated voxel ownership and paid batch state are unchanged. */
