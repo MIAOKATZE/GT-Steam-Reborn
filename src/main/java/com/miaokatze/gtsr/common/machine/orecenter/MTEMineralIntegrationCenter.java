@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -17,6 +18,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -202,6 +204,62 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     @Override
     public IStructureDefinition<MTEMineralIntegrationCenter> getStructureDefinition() {
         return CenterNativeStructure.INSTANCE;
+    }
+
+    /**
+     * Optional read-only StructureLib projection capability. A server-thread consumer receives the names and
+     * controller-relative A/B/C anchors of the native pieces. A null visitor only checks the current proof.
+     * A null result means native formation or its current range is unconfirmed.
+     *
+     * <p>
+     * The caller uses this controller's definition and alignment to verify the actual members once before
+     * authorizing any edit. Neither the declared layout nor the proof revision is permission to modify the world.
+     */
+    public NBTTagCompound visitFormedStructure(BiConsumer<String, ChunkCoordinates> visitor) {
+        var te = getBaseMetaTileEntity();
+        if (te == null || te.getWorld() == null
+            || te.getWorld().isRemote
+            || te.getMetaTileEntity() != this
+            || !mMachine
+            || debugBuild != null
+            || isModuleMigrationPending()
+            || !hasRequiredPorts()) return null;
+        long revision = structure.projectionRevision(te);
+        if (revision < 0) return null;
+        int mask = structure.sectorMask(te);
+        boolean prefix = (mask & (mask + 1)) == 0;
+        if (visitor != null) {
+            structure.visitFormedPieces(visitor);
+            if (revision != structure.projectionRevision(te)) return null;
+        }
+        var channels = new NBTTagCompound();
+        if (prefix) channels.setInteger(CenterStructure.SECTOR_CHANNEL, Integer.bitCount(mask));
+        var result = new NBTTagCompound();
+        result.setLong("revision", revision);
+        result.setInteger("main", structure.tier(te) + 1);
+        result.setTag("channels", channels);
+        // The normal build trigger selects the service front and cannot express a gapped sector mask.
+        result.setBoolean("configurationExact", prefix && structure.usesCurrentServiceLayout());
+        if (!prefix) {
+            var required = new NBTTagCompound();
+            required.setBoolean(CenterStructure.SECTOR_CHANNEL, true);
+            result.setTag("requiredChannels", required);
+        }
+        result.setInteger("portCount", portCount());
+        return result;
+    }
+
+    /** Native bounds and service roles for the rendered port choices of this construction trigger. */
+    public NBTTagCompound getProjectionHatchPreset(ItemStack trigger) {
+        if (trigger == null) return null;
+        var models = new NBTTagList();
+        for (var model : CenterStructure.requiredPortModels()) models.appendTag(model.writeToNBT(new NBTTagCompound()));
+        var result = new NBTTagCompound();
+        result.setBoolean("directConstruct", true);
+        result.setInteger("slotLimit", MAX_PORTS);
+        result.setInteger("casingTexture", MTEClusterUnitBase.tierCasingTextureId(selectedTier(trigger) - 1));
+        result.setTag("requiredHatchModels", models);
+        return result;
     }
 
     @Override

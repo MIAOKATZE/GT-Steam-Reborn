@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.ObjIntConsumer;
 import java.util.zip.GZIPInputStream;
@@ -26,6 +27,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -385,6 +387,46 @@ public final class CenterStructure {
         return true;
     }
 
+    /**
+     * A projection may borrow proved native geometry. Querying it neither refreshes the native monitor nor reads the
+     * world. The consumer still has to validate the announced elements, including the decorative outer ring.
+     */
+    long projectionRevision(IGregTechTileEntity te) {
+        int mask = sectorMask(te);
+        if (mask == 0 || geometryDirty
+            || hatchesDirty
+            || attachClaims
+            || savedFormation != null
+            || reviewSectors != 0
+            || !portIndexReady
+            || portIdentity == null
+            || !portIdentity.matches(te)
+            || portEvidenceWorld != null && portEvidenceWorld != te.getWorld()
+            || !verified(tower)) return -1;
+        for (int i = 0; i < sectors.length; i++) {
+            if ((mask & 1 << i) != 0 && !verified(sectors[i])) return -1;
+        }
+        return readinessRevision;
+    }
+
+    void visitFormedPieces(BiConsumer<String, ChunkCoordinates> visitor) {
+        for (Shape shape : formedPieces(towerTier, formedSectors, serviceFront)) {
+            var piece = shape.nativePiece();
+            visitor.accept(piece.name, new ChunkCoordinates(piece.baseA, piece.baseB, piece.baseC));
+        }
+        if (serviceFront) return;
+        for (int x : HATCH_X) {
+            var port = boundPorts.get(Shape.cell(x, 2, -18));
+            if (port != null && port.validMeta && !port.invalid) {
+                visitor.accept(CenterNativeStructure.LEGACY_PORT, new ChunkCoordinates(x, 0, -1));
+            }
+        }
+    }
+
+    boolean usesCurrentServiceLayout() {
+        return serviceFront;
+    }
+
     private static boolean verified(CriticalStructureMonitor monitor) {
         // Paid construction is already checked voxel by voxel and legitimately has zero monitor rounds.
         return !monitor.isFastSweep() && monitor.getStatus() == Status.VALID;
@@ -606,12 +648,17 @@ public final class CenterStructure {
         return java.util.Arrays.binarySearch(ports, base.lookup(shape.x[i], 2, shape.z[i])) >= 0;
     }
 
+    static ItemStack[] requiredPortModels() {
+        return new ItemStack[] { ItemList.Hatch_Input_LV.get(1), ItemList.Hatch_Output_LV.get(1),
+            ItemList.Hatch_Input_Bus_LV.get(1), ItemList.Hatch_Output_Bus_LV.get(1) };
+    }
+
     void showPreviewPorts(IGregTechTileEntity te, int tier) {
         Frame frame = new Frame(te);
-        ItemStack[] examples = { ItemList.Hatch_Input_LV.get(1), ItemList.Hatch_Output_LV.get(1),
-            ItemList.Hatch_Input_Bus_LV.get(1), ItemList.Hatch_Output_Bus_LV.get(1),
-            GTSRItemList.SteamInputHatchGeneric.get(1), GTSRItemList.SteamCoolingHatch.get(1),
-            ItemList.Hatch_Energy_LV.get(1) };
+        ItemStack[] examples = java.util.Arrays.copyOf(requiredPortModels(), SERVICE_PORT_X.length);
+        examples[4] = GTSRItemList.SteamInputHatchGeneric.get(1);
+        examples[5] = GTSRItemList.SteamCoolingHatch.get(1);
+        examples[6] = ItemList.Hatch_Energy_LV.get(1);
         for (int i = 0; i < examples.length; i++) placeExamplePort(frame, SERVICE_PORT_X[i], 0, examples[i], tier);
     }
 
@@ -640,13 +687,13 @@ public final class CenterStructure {
         if (!claims.allowsScan(this, world.getTotalWorldTime())) return;
         long started = System.nanoTime();
         long completed = completedScans();
+        int previousSectors = formedSectors;
         try {
             migrateLegacy(te, claims);
             scanStructure(te, new Frame(te), claims);
-            if (completed != completedScans()) {
-                lastProofTick = world.getTotalWorldTime();
-                invalidateReadiness();
-            }
+            boolean completedProof = completed != completedScans();
+            if (completedProof) lastProofTick = world.getTotalWorldTime();
+            if (completedProof || previousSectors != formedSectors) invalidateReadiness();
             if (tower.hasKnownDamage() && te.getMetaTileEntity() instanceof MTEMultiBlockBase machine)
                 GtsrStructureRecovery.confirmedDamage(machine);
         } finally {
