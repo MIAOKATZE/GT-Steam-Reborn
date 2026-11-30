@@ -117,9 +117,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private final Vector3f structureCenter = new Vector3f();
     private int approximateStructureRadius;
     private boolean receivedStructureGeometry;
-    private long receivedFormedStructureState;
-    private long projectionCheckedRevision = Long.MIN_VALUE;
-    private boolean projectionCheckedFormation, projectionProofReady;
 
     private static final class Visual {
 
@@ -231,9 +228,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
      */
     public NBTTagCompound visitFormedStructure(BiConsumer<String, ChunkCoordinates> visitor) {
         var te = getBaseMetaTileEntity();
-        if (te == null || te.getWorld() == null || te.getWorld().isRemote || te.getMetaTileEntity() != this) return null;
-        long revision = formedStructureProofRevision(te);
-        if (revision <= 0) return null;
+        if (te == null || te.getWorld() == null
+            || te.getWorld().isRemote
+            || te.getMetaTileEntity() != this
+            || !mMachine
+            || debugBuild != null
+            || isModuleMigrationPending()
+            || !hasRequiredPorts()) return null;
+        long revision = structure.projectionRevision(te);
+        if (revision < 0) return null;
         int mask = structure.sectorMask(te);
         boolean prefix = (mask & (mask + 1)) == 0;
         if (visitor != null) {
@@ -255,26 +258,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         result.setInteger("portCount", portCount());
         return result;
-    }
-
-    /**
-     * Native projection status for the current tile. A negative value identifies a previously formed site being
-     * reviewed, zero supplies no proof, and a positive value is the native proof revision. Client values only
-     * wake an observation; they never authorize changes.
-     */
-    public long getFormedStructureState() {
-        var te = getBaseMetaTileEntity();
-        if (te == null || te.getWorld() == null || te.getMetaTileEntity() != this) return 0;
-        if (te.getWorld().isRemote) return receivedFormedStructureState;
-        long proof = formedStructureProofRevision(te);
-        if (proof > 0) return proof;
-        return debugBuild == null && structure.awaitingProjectionReview(te) ? -1 : 0;
-    }
-
-    private long formedStructureProofRevision(IGregTechTileEntity te) {
-        if (!mMachine || debugBuild != null) return 0;
-        long revision = structure.projectionRevision(te);
-        return revision > 0 && !isModuleMigrationPending() && hasRequiredPorts() ? revision : 0;
     }
 
     /** Native bounds and service roles for the rendered port choices of this construction trigger. */
@@ -344,7 +327,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         buffer.writeFloat(structureCenter.y);
         buffer.writeFloat(structureCenter.z);
         buffer.writeInt(approximateStructureRadius);
-        buffer.writeLong(getFormedStructureState());
     }
 
     @SideOnly(Side.CLIENT)
@@ -354,8 +336,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int oldRadius = approximateStructureRadius;
         structureCenter.set(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
         approximateStructureRadius = buffer.readInt();
-        // Older controller streams end after the geometry fields.
-        receivedFormedStructureState = buffer.readableBytes() >= Long.BYTES ? buffer.readLong() : 0;
         receivedStructureGeometry = true;
         if (oldRadius != approximateStructureRadius) restartActivitySound();
     }
@@ -1199,20 +1179,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 bindHatches(te);
                 if (mMachine != hasRequiredPorts()) checkStructure(true, te);
             }
-            publishProjectionReview(te);
         } finally {
             CenterTickTiming.end(te, CenterTickTiming.Stage.STRUCTURE, measured);
         }
-    }
-
-    private void publishProjectionReview(IGregTechTileEntity te) {
-        long revision = structure.readinessRevision();
-        if (projectionCheckedRevision == revision && projectionCheckedFormation == mMachine) return;
-        projectionCheckedRevision = revision;
-        projectionCheckedFormation = mMachine;
-        boolean ready = formedStructureProofRevision(te) > 0;
-        if (ready && !projectionProofReady) te.issueTileUpdate();
-        projectionProofReady = ready;
     }
 
     private static boolean hasTickBudget() {
