@@ -2,37 +2,26 @@
  "items":[
     {"id":"machine.OreIntegrationCenter","owner":{"machine":"OreIntegrationCenter"},"tiers":{
       "quick":[
-        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] Graphs"},
-        {"type":"line","text":"Process ores in graph-driven batches."},
-        {"type":"line","text":"Keep steam supplied. Power EU-using steps."},
-        {"type":"line","text":"Supply loss pauses work. Outputs are kept."},
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
+        {"type":"line","text":"§aQueue mode§f Waits for a full batch.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "common":[
-        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] Graphs"},
-        {"type":"line","text":"Process graphs route and batch ores."},
-        {"type":"table","columns":["Tower","Module","Steam"],"rows":[["Bronze","I","Normal"],["Steel","I","SH"],["Aluminium","I","SH"],["Stainless steel","I","SH*"],["Titanium","II","SH / SC*"],["Tungsten steel","III","SC*"]]},
-        {"type":"line","text":"SH: superheated. SC: supercritical."},
-        {"type":"line","text":"* Also accepts the listed dense forms."},
-        {"type":"line","text":"Queue mode waits for a full load for free."},
-        {"type":"line","text":"One steam per batch. Supply EU as needed."},
-        {"type":"warning","text":"Supply loss pauses work. Outputs are kept."},
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
+        {"type":"table","columns":["Tower","Module","Steam"],"rows":[["§6Bronze§r","§7I§r","§7Steam§r"],["§7Steel§r","§7I§r","§6SH§r"],["§fAluminium§r","§7I§r","§6SH§r"],["§3Stainless steel§r","§7I§r","§6SH§r§b*§r"],["§bTitanium§r","§aII§r","§6SH§r / §dSC§r§b*§r"],["§dTungsten steel§r","§dIII§r","§dSC§r§b*§r"]]},
+        {"type":"line","text":"§7SH = superheated, SC = supercritical.§r"},
+        {"type":"line","text":"§b*§7 Also takes dense steam.§r"},
+        {"type":"line","text":"§bModules§f Install from the input bus via terminal.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "detail":[
-        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] Graphs"},
-        {"type":"table","columns":["Tower","Parallel","Speed","Upkeep L/s"],"rows":[["Bronze","240","×1","4,000"],["Steel","960","×2.5","24,000"],["Aluminium","1,120","×3","42,000"],["Stainless steel","1,440","×3.75","72,000"],["Titanium","2,160","×5.5","112,000"],["Tungsten steel","5,440","×11","384,000"]]},
-        {"type":"line","text":"One sector. Module and recipe costs extra."},
-        {"type":"line","text":"Priority first. Ties go left to right."},
-        {"type":"line","text":"Mixed paths are weighted by ore count."},
-        {"type":"line","text":"Ordinary batches take at least 10 t."},
-        {"type":"line","text":"Short batches: up to 200 t and 100M ores."},
-        {"type":"line","text":"Each full or partial load takes a dose."},
-        {"type":"line","text":"Superheated ×4. Supercritical ×16."},
-        {"type":"line","text":"Higher peak draw. Dense halves steam."},
-        {"type":"line","text":"A cooler returns steam one step cooler."},
-        {"type":"line","text":"Density stays. Normal steam gives water."},
-        {"type":"line","text":"A blocked cooler pauses work."},
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
+        {"type":"table","columns":["Tower","Parallel","Speed","Upkeep L/s"],"rows":[["§6Bronze§r","§f240§r","§a×1§r","§64,000§r"],["§7Steel§r","§f960§r","§a×2.5§r","§624,000§r"],["§fAluminium§r","§f1,120§r","§a×3§r","§642,000§r"],["§3Stainless steel§r","§f1,440§r","§a×3.75§r","§672,000§r"],["§bTitanium§r","§f2,160§r","§a×5.5§r","§6112,000§r"],["§dTungsten steel§r","§f5,440§r","§a×11§r","§6384,000§r"]]},
+        {"type":"line","text":"§7Figures are for one sector.§r"},
+        {"type":"line","text":"§6Superheated ×4§f, §dSC ×16§f speed and steam/t.§r"},
+        {"type":"line","text":"§bDense§f Same speed, half the steam equivalent.§r"},
+        {"type":"line","text":"§bCooling§f SC → SH → steam → distilled water.§r"},
+        {"type":"line","text":"§7Dense steam stays dense on return.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -40,7 +29,7 @@
       "common":[
         {"type":"line","text":"Smelts in parallel using [fluid:steam|steam] ."},
         {"type":"divider"},
-        {"type":"table","title":"Base smelting profile","columns":["Material","Parallel cap","Recipe time","Base steam rate"],"rows":[["Bronze","24","×0.40","40%"],["Steel","48","×0.20","43%"],["Aluminium","80","×0.16","46%"],["Stainless steel","112","×0.125","49%"],["Titanium","160","×0.10","52%"],["Tungsten steel","224","×0.08","56%"]]},
+        {"type":"table","title":"Base smelting profile","columns":["Material","Parallel cap","Recipe time","Base steam rate"],"rows":[["§6Bronze§r","24","×0.40","40%"],["§7Steel§r","48","×0.20","43%"],["§fAluminium§r","80","×0.16","46%"],["§3Stainless steel§r","112","×0.125","49%"],["§bTitanium§r","160","×0.10","52%"],["§dTungsten steel§r","224","×0.08","56%"]]},
         {"type":"line","text":"Base steam per tick is recipe EU/t × actual parallel × base steam rate. Batch processing is supported."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -58,7 +47,7 @@
       "common":[
         {"type":"line","text":"Carbonises wood or coal to make charcoal or coke and collect [fluid:creosote|creosote] ."},
         {"type":"divider"},
-        {"type":"table","title":"Parallel and duration by material","columns":["Material","Parallel cap","Cold duration","Full-heat duration"],"rows":[["Bronze","24","×1.00","×0.50"],["Steel","64","×0.75","×0.25"],["Aluminium","96","×0.67","×0.23"],["Stainless steel","144","×0.58","×0.20"],["Titanium","216","×0.49","×0.17"],["Tungsten steel","320","×0.40","×0.14"]]},
+        {"type":"table","title":"Parallel and duration by material","columns":["Material","Parallel cap","Cold duration","Full-heat duration"],"rows":[["§6Bronze§r","24","×1.00","×0.50"],["§7Steel§r","64","×0.75","×0.25"],["§fAluminium§r","96","×0.67","×0.23"],["§3Stainless steel§r","144","×0.58","×0.20"],["§bTitanium§r","216","×0.49","×0.17"],["§dTungsten steel§r","320","×0.40","×0.14"]]},
         {"type":"line","text":"Hotter furnaces approach the full-heat duration. Each run uses its starting temperature and needs no external power. Supports batch processing."}
       ],
       "quick":[
@@ -70,7 +59,7 @@
       "common":[
         {"type":"line","text":"Compresses ambient air with [fluid:steam|steam] . The Nether yields [fluid:netherair|Nether Air] , and Prosperity yields biome-specific gases."},
         {"type":"divider"},
-        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Output (L/cycle)","Cycle (ticks)","Steam (L/t)"],"rows":[["Bronze","800","20","20"],["Steel","3,200","20","60"],["Aluminium","6,400","12","240"],["Stainless steel","9,600","8","680"],["Titanium","14,400","5","1,800"],["Tungsten steel","22,400","3","5,600"]]},
+        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Output (L/cycle)","Cycle (ticks)","Steam (L/t)"],"rows":[["§6Bronze§r","800","20","20"],["§7Steel§r","3,200","20","60"],["§fAluminium§r","6,400","12","240"],["§3Stainless steel§r","9,600","8","680"],["§bTitanium§r","14,400","5","1,800"],["§dTungsten steel§r","22,400","3","5,600"]]},
         {"type":"line","text":"Waits when output space is insufficient. Steam type changes cycle speed while the yield per cycle stays fixed at the same material. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -88,8 +77,8 @@
       "common":[
         {"type":"line","text":"Separates [fluid:air|Air] or [fluid:netherair|Nether Air] with [fluid:steam|steam] . From steel, the [item:gtsr:RareGasSeparationChip@0|Rare Gas Separation Chip] switches the selected recipes."},
         {"type":"divider"},
-        {"type":"table","title":"Standard recipes","columns":["Material","Parallel cap","Time (ticks)","Steam per recipe (L/t)"],"rows":[["Bronze","4","1,000","25"],["Steel","16","1,000","25"],["Aluminium","32","600","54"],["Stainless steel","48","360","100"],["Titanium","72","200","220"],["Tungsten steel","112","100","480"]]},
-        {"type":"table","title":"Rare gas chip recipes","columns":["Material","Air (ticks)","Nether Air (ticks)","Steam per recipe (L/t)"],"rows":[["Bronze","—","—","—"],["Steel","40,000","20,000","250"],["Aluminium","26,000","13,000","480"],["Stainless steel","16,000","8,000","900"],["Titanium","8,800","4,400","1,800"],["Tungsten steel","4,800","2,400","3,500"]]},
+        {"type":"table","title":"Standard recipes","columns":["Material","Parallel cap","Time (ticks)","Steam per recipe (L/t)"],"rows":[["§6Bronze§r","4","1,000","25"],["§7Steel§r","16","1,000","25"],["§fAluminium§r","32","600","54"],["§3Stainless steel§r","48","360","100"],["§bTitanium§r","72","200","220"],["§dTungsten steel§r","112","100","480"]]},
+        {"type":"table","title":"Rare gas chip recipes","columns":["Material","Air (ticks)","Nether Air (ticks)","Steam per recipe (L/t)"],"rows":[["§6Bronze§r","—","—","—"],["§7Steel§r","40,000","20,000","250"],["§fAluminium§r","26,000","13,000","480"],["§3Stainless steel§r","16,000","8,000","900"],["§bTitanium§r","8,800","4,400","1,800"],["§dTungsten steel§r","4,800","2,400","3,500"]]},
         {"type":"line","text":"Standard Air yields nitrogen and oxygen. The chip recipe also recovers gases such as argon, neon, krypton and helium. Nether Air has separate outputs. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -107,7 +96,7 @@
       "common":[
         {"type":"line","text":"Uses [fluid:steam|steam] to extract fluids. Bronze pumps [fluid:water|water] . From steel, a screwdriver selects [fluid:ic2distilledwater|distilled water] , [fluid:saltwater|salt water] or [fluid:lava|lava] ."},
         {"type":"divider"},
-        {"type":"table","title":"Water at full efficiency · 20 ticks per ordinary-steam cycle","columns":["Material","Water (L/cycle)","Steam (L/cycle)"],"rows":[["Bronze","2,000","1,000"],["Steel","8,000","1,000"],["Aluminium","12,000","2,200"],["Stainless steel","18,000","4,000"],["Titanium","28,000","7,200"],["Tungsten steel","44,000","12,000"]]},
+        {"type":"table","title":"Water at full efficiency · 20 ticks per ordinary-steam cycle","columns":["Material","Water (L/cycle)","Steam (L/cycle)"],"rows":[["§6Bronze§r","2,000","1,000"],["§7Steel§r","8,000","1,000"],["§fAluminium§r","12,000","2,200"],["§3Stainless steel§r","18,000","4,000"],["§bTitanium§r","28,000","7,200"],["§dTungsten steel§r","44,000","12,000"]]},
         {"type":"table","title":"Mode conversion from steel","columns":["Mode","Water-mode yield","Steam per cycle"],"rows":[["Water","100%","×1"],["Distilled water","20%","×1"],["Salt water","10%","×4"],["Lava","0.5%","×4"],["Nether lava","5%","×4"]]},
         {"type":"line","text":"Water starts at 200 L per cycle and rises with efficiency. Changing mode resets efficiency. Supports batch processing."},
         {"type":"divider"},
@@ -127,7 +116,7 @@
       "common":[
         {"type":"line","text":"Uses [fluid:steam|steam] to draw void ores in the Overworld and Nether."},
         {"type":"divider"},
-        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cold (ticks)","Full heat (ticks)","Draws/cycle","Steam (L/t)"],"rows":[["Bronze","500","250","1","100"],["Steel","500","250","1","100"],["Aluminium","360","180","2","450"],["Stainless steel","270","135","4","1,300"],["Titanium","200","100","6","3,000"],["Tungsten steel","140","70","10","8,000"]]},
+        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cold (ticks)","Full heat (ticks)","Draws/cycle","Steam (L/t)"],"rows":[["§6Bronze§r","500","250","1","100"],["§7Steel§r","500","250","1","100"],["§fAluminium§r","360","180","2","450"],["§3Stainless steel§r","270","135","4","1,300"],["§bTitanium§r","200","100","6","3,000"],["§dTungsten steel§r","140","70","10","8,000"]]},
         {"type":"line","text":"Warming up shortens the cycle. Mined ores wait for room in the output bus. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -145,7 +134,7 @@
       "common":[
         {"type":"line","text":"Uses [fluid:steam|steam] to replenish existing underground deposits of the selected fluid in its work area."},
         {"type":"divider"},
-        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cycle (s)","Steam (L/t)","Refill (L/chunk)","Cap (L/chunk)"],"rows":[["Bronze","360","50","2","500"],["Steel","180","200","5","2,000"],["Aluminium","142.5","430","8","3,000"],["Stainless steel","110","840","12","4,500"],["Titanium","82.5","1,720","18","6,000"],["Tungsten steel","60","3,800","28","8,000"]]},
+        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cycle (s)","Steam (L/t)","Refill (L/chunk)","Cap (L/chunk)"],"rows":[["§6Bronze§r","360","50","2","500"],["§7Steel§r","180","200","5","2,000"],["§fAluminium§r","142.5","430","8","3,000"],["§3Stainless steel§r","110","840","12","4,500"],["§bTitanium§r","82.5","1,720","18","6,000"],["§dTungsten steel§r","60","3,800","28","8,000"]]},
         {"type":"line","text":"The base area is 1×1 chunks. Range chips expand it to 2×2, 4×4 or 8×8. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -163,7 +152,7 @@
       "common":[
         {"type":"line","text":"Burns [fluid:lava|lava] to build heat and turns each litre of [fluid:water|water] into 160 L of [fluid:steam|steam] . Heat raises output and scale reduces it."},
         {"type":"divider"},
-        {"type":"table","title":"100% heat · no scale · no chip","columns":["Material","Steam (L/s)","Lava cycle (ticks)","With chip (ticks)"],"rows":[["Bronze","60,000","200","—"],["Steel","149,920","100","80"],["Aluminium","256,000","64","64"],["Stainless steel","400,000","40","40"],["Titanium","640,000","24","24"],["Tungsten steel","960,000","12","12"]]},
+        {"type":"table","title":"100% heat · no scale · no chip","columns":["Material","Steam (L/s)","Lava cycle (ticks)","With chip (ticks)"],"rows":[["§6Bronze§r","60,000","200","—"],["§7Steel§r","149,920","100","80"],["§fAluminium§r","256,000","64","64"],["§3Stainless steel§r","400,000","40","40"],["§bTitanium§r","640,000","24","24"],["§dTungsten steel§r","960,000","12","12"]]},
         {"type":"line","text":"Each heating cycle takes 1,000 L of [fluid:lava|lava] . From steel, the [item:gtsr:GeothermalOverheatChip@0|Geothermal Overheat Chip] changes the output to [fluid:ic2superheatedsteam|superheated steam] ."},
         {"type":"line","text":"At 100% heat, use a screwdriver to[right:right-click]and enable overpressure up to 200% heat. [fluid:ic2distilledwater|distilled water] prevents scale."},
         {"type":"line","text":"If the water supply runs out, steam production stops. Restore water, then restart with the power button or soft mallet."},
@@ -179,8 +168,8 @@
       "common":[
         {"type":"line","text":"Standalone [fluid:steam|steam] generator. Rated output depends on material, steam family and current efficiency."},
         {"type":"divider"},
-        {"type":"table","title":"Rated flow and output at 100% efficiency","columns":["Material","Ordinary (L/t)","Hot (L/t)","Output (EU/t)"],"rows":[["Bronze","512","—","256"],["Steel","2,048","1,024","1,024"],["Aluminium","8,192","4,096","4,096"],["Stainless steel","16,384","8,192","8,192"],["Titanium","32,768","16,384","16,384"],["Tungsten steel","65,536","32,768","32,768"]]},
-        {"type":"table","title":"Efficiency caps at full flow","columns":["Material","Ordinary","Superheated","Supercritical"],"rows":[["Bronze","125%","—","—"],["Steel","150%","200%","—"],["Aluminium","165%","220%","—"],["Stainless steel","180%","235%","—"],["Titanium","195%","250%","300%"],["Tungsten steel","210%","275%","325%"]]},
+        {"type":"table","title":"Rated flow and output at 100% efficiency","columns":["Material","Ordinary (L/t)","Hot (L/t)","Output (EU/t)"],"rows":[["§6Bronze§r","512","—","256"],["§7Steel§r","2,048","1,024","1,024"],["§fAluminium§r","8,192","4,096","4,096"],["§3Stainless steel§r","16,384","8,192","8,192"],["§bTitanium§r","32,768","16,384","16,384"],["§dTungsten steel§r","65,536","32,768","32,768"]]},
+        {"type":"table","title":"Efficiency caps at full flow","columns":["Material","Ordinary","Superheated","Supercritical"],"rows":[["§6Bronze§r","125%","—","—"],["§7Steel§r","150%","200%","—"],["§fAluminium§r","165%","220%","—"],["§3Stainless steel§r","180%","235%","—"],["§bTitanium§r","195%","250%","300%"],["§dTungsten steel§r","210%","275%","325%"]]},
         {"type":"line","text":"The hot-flow column covers superheated and supercritical steam. Dense steam uses 1/1,000 of the listed flow at the same temperature."},
         {"type":"line","text":"Partial flow caps generation efficiency at 100%. Blocked cooling or dynamos can reduce flow or stop the turbine."},
         {"type":"divider"},
@@ -200,7 +189,7 @@
         {"type":"line","text":"§7Base parallel limit = 1 + 2 × installed machine tier + machine count."},
         {"type":"line","text":"§7Recipe voltage is capped by the lower of the installed machine and casing tiers. The array does not overclock recipes."},
         {"type":"divider"},
-        {"type":"table","columns":["Material","Recipe speed","Recipe EU/t factor","Base steam (L/EU)"],"rows":[["Steel","×2","×0.60","4"],["Aluminium","×2.2","×0.53","3"],["Stainless steel","×2.35","×0.47","3"],["Titanium","×2.65","×0.39","2"],["Tungstensteel","×3.2","×0.29","1"]]},
+        {"type":"table","columns":["Material","Recipe speed","Recipe EU/t factor","Base steam (L/EU)"],"rows":[["§7Steel§r","×2","×0.60","4"],["§fAluminium§r","×2.2","×0.53","3"],["§3Stainless steel§r","×2.35","×0.47","3"],["§bTitanium§r","×2.65","×0.39","2"],["Tungstensteel","×3.2","×0.29","1"]]},
         {"type":"line","text":"§7Steel accepts superheated steam, stainless steel enables its dense form, and titanium enables both supercritical fuels."},
         {"type":"line","text":"§7Steam use follows actual energy draw. One litre of dense steam covers the same bill as 2,000 L at the same temperature."},
         {"type":"line","text":"§7Cooling drops steam one temperature step and preserves density. The array waits if an installed cooling hatch cannot accept the return."},
@@ -212,7 +201,7 @@
         {"type":"line","text":"§7Base parallel limit = 1 + 2 × installed machine tier + machine count."},
         {"type":"line","text":"§7Recipe voltage is capped by the lower of the installed machine and casing tiers. The array does not overclock recipes."},
         {"type":"divider"},
-        {"type":"table","columns":["Material","Recipe speed","Recipe EU/t factor","Base steam (L/EU)"],"rows":[["Steel","×2","×0.60","4"],["Aluminium","×2.2","×0.53","3"],["Stainless steel","×2.35","×0.47","3"],["Titanium","×2.65","×0.39","2"],["Tungstensteel","×3.2","×0.29","1"]]},
+        {"type":"table","columns":["Material","Recipe speed","Recipe EU/t factor","Base steam (L/EU)"],"rows":[["§7Steel§r","×2","×0.60","4"],["§fAluminium§r","×2.2","×0.53","3"],["§3Stainless steel§r","×2.35","×0.47","3"],["§bTitanium§r","×2.65","×0.39","2"],["Tungstensteel","×3.2","×0.29","1"]]},
         {"type":"line","text":"§7Steel accepts superheated steam, stainless steel enables its dense form, and titanium enables both supercritical fuels."},
         {"type":"table","columns":["Steam","Minimum material","Speed factor","Parallel cap","Return"],"rows":[["[fluid:ic2superheatedsteam|Superheated steam]","Steel","×4","×1","[fluid:steam|Steam]"],["[fluid:densesuperheatedsteam|Dense superheated steam]","Stainless steel","×8","×1","[fluid:densesteam|Dense steam]"],["[fluid:supercriticalsteam|Supercritical steam]","Titanium","×16","×2","[fluid:ic2superheatedsteam|Superheated steam]"],["[fluid:densesupercriticalsteam|Dense supercritical steam]","Titanium","×32","×2","[fluid:densesuperheatedsteam|Dense superheated steam]"]]},
         {"type":"line","text":"§7Steam use follows actual energy draw. One litre of dense steam covers the same bill as 2,000 L at the same temperature."},
@@ -232,7 +221,7 @@
       "common":[
         {"type":"line","text":" [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] for nodes"},
         {"type":"line","text":"§bCentral steam storage; one grade at a time."},
-        {"type":"table","columns":["Material","Capacity per unit (L)"],"rows":[["Bronze","320,000,000"],["Steel","1,280,000,000"],["Aluminium","2,560,000,000"],["Stainless Steel","5,120,000,000"],["Titanium","10,240,000,000"],["Tungsten Steel","20,480,000,000"]]},
+        {"type":"table","columns":["Material","Capacity per unit (L)"],"rows":[["§6Bronze§r","320,000,000"],["§7Steel§r","1,280,000,000"],["§fAluminium§r","2,560,000,000"],["§3Stainless Steel§r","5,120,000,000"],["§bTitanium§r","10,240,000,000"],["§dTungsten Steel§r","20,480,000,000"]]},
         {"type":"line","text":"Singularity chip ×5; Tungsten Steel allows reinforced chip ×20."},
         {"type":"line","text":"Base intake: [fluid:steam|Steam] / [fluid:ic2superheatedsteam|Superheated Steam]"},
         {"type":"line","text":"With a reinforced chip, Tungsten Steel stores all six steam grades."},
@@ -252,7 +241,7 @@
       "common":[
         {"type":"line","text":" [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] for nodes"},
         {"type":"line","text":"§bCentral fluid storage; one fluid at a time."},
-        {"type":"table","columns":["Material","Capacity per unit (L)"],"rows":[["Bronze","1,280,000"],["Steel","5,120,000"],["Aluminium","7,680,000"],["Stainless Steel","10,240,000"],["Titanium","15,360,000"],["Tungsten Steel","20,480,000"]]},
+        {"type":"table","columns":["Material","Capacity per unit (L)"],"rows":[["§6Bronze§r","1,280,000"],["§7Steel§r","5,120,000"],["§fAluminium§r","7,680,000"],["§3Stainless Steel§r","10,240,000"],["§bTitanium§r","15,360,000"],["§dTungsten Steel§r","20,480,000"]]},
         {"type":"line","text":"Singularity chip ×5; Tungsten Steel allows reinforced chip ×20."},
         {"type":"line","text":"With a chip installed, [right:Right-click] with a node to bind it."},
         {"type":"warning","text":"Overflow input voids excess fluid when enabled."},

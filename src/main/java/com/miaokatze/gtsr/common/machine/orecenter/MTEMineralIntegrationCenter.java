@@ -645,10 +645,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     protected MultiblockTooltipBuilder createTooltip() {
         var tooltip = new MultiblockTooltipBuilder()
             .addMachineType(StatCollector.translateToLocal("gtsr.ore_center.tooltip.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.use"))
             .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.terminal"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.supply"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.interruption"));
+            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.queue"));
         for (String line : structureDescription()) tooltip.addStructureInfo(line);
         return tooltip.toolTipFinisher("GTSR");
     }

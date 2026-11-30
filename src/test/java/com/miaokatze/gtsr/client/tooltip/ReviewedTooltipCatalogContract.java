@@ -200,9 +200,9 @@ public final class ReviewedTooltipCatalogContract {
                 if (!"OreIntegrationCenter".equals(name)) continue;
                 check(
                     tiers.entrySet().size() == 3 && tiers.getAsJsonArray("quick")
-                        .size() == 5
-                        && tiers.getAsJsonArray("common").size() <= 10
-                        && tiers.getAsJsonArray("detail").size() <= 14,
+                        .size() == 3
+                        && tiers.getAsJsonArray("common").size() <= 6
+                        && tiers.getAsJsonArray("detail").size() == 8,
                     locale + " center tier lengths");
                 String center = tiers.toString()
                     .toLowerCase(java.util.Locale.ROOT);
@@ -210,6 +210,8 @@ public final class ReviewedTooltipCatalogContract {
                     !center.contains("\u5b50\u4fe1\u9053") && !center.contains("subchannel")
                         && !center.contains("\u5f00\u6279"),
                     locale + " center contains retired or structure-only wording");
+                check(center.contains("§6") && center.contains("§b") && center.contains("§d"),
+                    locale + " center grades, fuel and costs have visual cues");
             }
         }
         check(verified.equals(STEAM_UPDATE_MACHINES), locale + " incomplete steam update coverage " + verified);

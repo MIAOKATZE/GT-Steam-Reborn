@@ -12,7 +12,7 @@
     "src/main/java/com/miaokatze/gtsr/loader/GTSRRecipeLoader.java": "462c7494ce96c989a61673786270fb0a1e3e9a8d12e8a5221aafe7c75d972ad3",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/GTSRItemList.java": "e35da568815a98524b99955cad26f5e89e651684fd147596551fe7d02f83b514",
     "src/main/java/com/miaokatze/gtsr/common/items/CenterModuleItems.java": "952e4e5689ff536b60220f7b27ee54e6a82b74b1529afccabd44f5e03f554f10",
-    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "1c5d84d5ed1035e95fff37b1c9dd4527bf6fd052b7f93823fe879266c42b9aa9",
+    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "6169e302b8d0507872a755be0910269d9867e990b46ba763274d6d0ca8e26907",
     "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "6248d13723b4ae8eca9b63be03e6169bb448701c365e7ac1564c4bd9f0efe3f9"
   },
   "providerClassSha256": {
