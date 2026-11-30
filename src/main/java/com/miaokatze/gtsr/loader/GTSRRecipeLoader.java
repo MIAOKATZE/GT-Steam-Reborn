@@ -11,6 +11,7 @@ import com.miaokatze.gtsr.loader.recipes.AbyssalObsessionRecipes;
 import com.miaokatze.gtsr.loader.recipes.ClusterRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMEHatchRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMachineRecipes;
+import com.miaokatze.gtsr.loader.recipes.CriticalManufacturingRecipes;
 import com.miaokatze.gtsr.loader.recipes.DisplayRecipes;
 import com.miaokatze.gtsr.loader.recipes.HatchRecipes;
 import com.miaokatze.gtsr.loader.recipes.MiscRecipes;
@@ -35,6 +36,14 @@ public class GTSRRecipeLoader implements Runnable {
         } catch (Exception e) {
             throw new IllegalStateException("[GTSR-Recipe] Failed to register " + name + " recipes", e);
         }
+    }
+
+    /** Register native research and manufacturing pairs before downstream assembly line consumers build their maps. */
+    public static void registerNativeAssemblyLineRecipes() {
+        if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
+            registerGroup("OreIntegrationCenterResearch", OreIntegrationCenterRecipes::registerResearchAssemblyLineRecipes);
+        }
+        registerGroup("CriticalMachineResearch", CriticalManufacturingRecipes::registerResearchAssemblyLineRecipes);
     }
 
     /** Snapshot native work recipes only after all registered main recipe callbacks have completed. */

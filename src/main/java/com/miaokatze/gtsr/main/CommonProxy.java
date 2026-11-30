@@ -327,6 +327,7 @@ public class CommonProxy {
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion.registerEvents();
         com.miaokatze.gtsr.common.weapons.PortableWeapons.init();
         CriticalFoundationMaterials.registerFluid();
+        RecipeRegistration.registerNativeAssemblyLine("gtsr", GTSRRecipeLoader::registerNativeAssemblyLineRecipes);
         RecipeRegistration.register("gtsr", () -> {
             GTSteamReborn.LOG.info("[3/3] 开始注册 GTSR 配方...");
             new GTSRRecipeLoader().run();

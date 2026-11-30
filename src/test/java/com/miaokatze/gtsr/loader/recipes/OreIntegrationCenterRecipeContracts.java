@@ -76,6 +76,11 @@ public final class OreIntegrationCenterRecipeContracts {
         List<IRecipe> crafting = CraftingManager.getInstance()
             .getRecipeList();
         int start = crafting.size();
+        OreIntegrationCenterRecipes.registerResearchAssemblyLineRecipes();
+        check(crafting.size() == start, "early registration leaves workbench recipes for the late pipeline");
+        check(
+            RecipeMaps.assemblerRecipes.getAllRecipes().isEmpty(),
+            "early registration leaves assembler recipes for the late pipeline");
         OreIntegrationCenterRecipes.register();
         List<IRecipe> addedCrafting = crafting.subList(start, crafting.size());
         check(addedCrafting.size() == 12, "ten mechanical packs, first shell and controller use the workbench");

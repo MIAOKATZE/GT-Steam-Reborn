@@ -48,7 +48,7 @@ public final class CriticalMachineRecipes {
 
     public static void register() {
         if (registered) return;
-        CriticalManufacturingRecipes.register();
+        CriticalManufacturingRecipes.registerShells();
         registerConstruction();
         registerSolar();
         registerTurbine();

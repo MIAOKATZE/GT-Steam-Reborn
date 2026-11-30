@@ -18,6 +18,7 @@ final class TestLabMetadata {
             Arrays.asList(
                 "rock_breaker_sites",
                 TestLabRecipeConflicts.ID,
+                TestLabNativeResearch.ID,
                 TestLabIntegrationCenter.PLANNER,
                 TestLabIntegrationCenterMachine.ID,
                 TestLabCenterLongOutput.ID,

@@ -45,6 +45,7 @@ public final class TestLabSupport implements LabModule {
 
     public static void serverStarting(FMLServerStartingEvent event) {
         if (!TestLabDimension.enabled()) return;
+        TestLabResearchStartup.capture();
         TestLabRuntime.INSTANCE.serverStarting();
         event.registerServerCommand(new TestLabCommand());
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
