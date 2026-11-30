@@ -25,6 +25,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import org.joml.Vector3f;
 
+import com.google.common.collect.Iterables;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -85,6 +86,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 import io.netty.buffer.ByteBuf;
+import tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti;
 
 /**
  * The controller owns inventory, payment, progress and all rolled output. Module buildings display its configuration.
@@ -425,7 +427,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             Class<?> type = port.getClass();
             if (type == MTESteamCoolingHatch.class) coolingHatches.add((MTESteamCoolingHatch) port);
             else if (isSteamPort(port)) steamHatches.add(port);
-            else {
+            else if (type == MTEHatchEnergyMulti.class) {
+                addMultiAmpEnergyInputToMachineList(hatch, casingTexture);
+                return;
+            } else {
                 addToMachineList(hatch, casingTexture);
                 return;
             }
@@ -446,6 +451,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             || type == MTEHatchOutputBus.class
             || type == MTEHatchOutputBusCompressed.class
             || type == MTEHatchEnergy.class
+            || type == MTEHatchEnergyMulti.class
             || type == MTESteamCoolingHatch.class
             || isSteamPort(hatch);
     }
@@ -479,6 +485,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             + mInputHatches.size()
             + mOutputHatches.size()
             + mEnergyHatches.size()
+            + mExoticEnergyHatches.size()
             + steamHatches.size()
             + coolingHatches.size();
     }
@@ -1524,7 +1531,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
         }
         long stored = 0;
-        for (MTEHatch hatch : mEnergyHatches) if (hatch.isValid()) {
+        for (MTEHatch hatch : Iterables.concat(mEnergyHatches, mExoticEnergyHatches)) if (hatch.isValid()) {
             stored += Math.min(
                 eu - stored,
                 hatch.getBaseMetaTileEntity()
