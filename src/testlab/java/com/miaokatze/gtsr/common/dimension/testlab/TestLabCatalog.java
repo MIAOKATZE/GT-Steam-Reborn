@@ -90,6 +90,7 @@ public final class TestLabCatalog {
         tasks.add(new TestLabStoneBreakers());
         tasks.add(new TestLabRecipeConflicts());
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
+            tasks.add(new TestLabNativeResearch());
             tasks.add(new TestLabIntegrationCenter(false));
             tasks.add(new TestLabIntegrationCenter(true));
             tasks.add(new TestLabIntegrationCenterMachine());

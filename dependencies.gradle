@@ -96,8 +96,8 @@ dependencies {
 // Shared library API; immutable candidate versions may be supplied for isolated integration builds.
 dependencies {
     // The two authored machine pages use the shared native page and chart API.
-    // Public compile API baseline only; Forge/FPL runtime minimum is 0.2.32.
-    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "0.2.29"
+    // The native assembly line registration API first became available in Core 0.2.33.
+    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "0.2.33"
     def coreDevJar = project.findProperty("miaokatzeCoreDevJar")
     if (coreDevJar) {
         api(files(coreDevJar))

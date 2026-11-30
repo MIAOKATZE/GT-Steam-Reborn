@@ -119,17 +119,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Piston_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.CRUSHER,
-            3,
-            7680,
-            1600,
-            item(GregtechItemList.Industrial_MacerationStack, 2),
-            item(GregtechItemList.Casing_MacerationStack, 32),
-            item(ItemList.Electric_Piston_IV, 16),
-            ore(gearGt, TungstenSteel, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         module(
             CenterModule.WASHER,
@@ -148,17 +137,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.WASHER,
-            3,
-            7680,
-            1600,
-            item(GregtechItemList.Industrial_WashPlant, 2),
-            item(GregtechItemList.Casing_WashPlant, 32),
-            item(ItemList.Electric_Pump_IV, 16),
-            ore(pipeLarge, Titanium, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         // There is no steam sifter: its mechanical screen avoids introducing an electric gate here.
         module(
@@ -179,17 +157,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Motor_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.SIFTER,
-            3,
-            7680,
-            1600,
-            item(GregtechItemList.Industrial_Sifter, 2),
-            item(GregtechItemList.Casing_Sifter, 16),
-            item(GregtechItemList.Casing_SifterGrate, 16),
-            item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         module(
             CenterModule.CENTRIFUGE,
@@ -208,17 +175,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Motor_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.CENTRIFUGE,
-            3,
-            7680,
-            1800,
-            item(GregtechItemList.Industrial_Centrifuge, 2),
-            item(GregtechItemList.Casing_Centrifuge1, 32),
-            item(ItemList.Electric_Motor_IV, 16),
-            ore(rotor, TungstenSteel, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         module(
             CenterModule.ELECTROLYZER,
@@ -238,16 +194,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
             singularity(6));
-        module(
-            CenterModule.ELECTROLYZER,
-            3,
-            7680,
-            2000,
-            item(GregtechItemList.Industrial_Electrolyzer, 2),
-            item(GregtechItemList.Casing_Electrolyzer, 32),
-            item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(12));
 
         module(
             CenterModule.DRYER,
@@ -270,17 +216,6 @@ public final class OreIntegrationCenterRecipes {
             ore(rotor, TungstenSteel, 8),
             ore(circuit, IV, 8),
             singularity(12));
-        module(
-            CenterModule.DRYER,
-            3,
-            30720,
-            3800,
-            item(GregtechItemList.Controller_Vacuum_Furnace, 2),
-            item(GregtechItemList.Casing_Vacuum_Furnace, 32),
-            item(ItemList.Electric_Pump_LuV, 16),
-            item(ItemList.Casing_Coil_Nichrome, 16),
-            ore(circuit, LuV, 16),
-            singularity(16));
 
         module(
             CenterModule.FURNACE,
@@ -301,17 +236,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Piston_EV, 8),
             ore(circuit, EV, 8),
             singularity(8));
-        module(
-            CenterModule.FURNACE,
-            3,
-            7680,
-            3000,
-            item(GregtechItemList.Machine_Adv_BlastFurnace, 2),
-            item(GregtechItemList.Casing_Adv_BlastFurnace, 32),
-            item(ItemList.Casing_Coil_Nichrome, 16),
-            item(ItemList.Electric_Piston_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(12));
 
         module(
             CenterModule.REACTOR,
@@ -332,17 +256,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_EV, 8),
             ore(circuit, EV, 8),
             singularity(8));
-        module(
-            CenterModule.REACTOR,
-            3,
-            7680,
-            3000,
-            item(ItemList.Machine_Multi_LargeChemicalReactor, 2),
-            item(ItemList.Casing_Chemically_Inert, 32),
-            ore(pipeLarge, Polytetrafluoroethylene, 16),
-            item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(12));
 
         module(
             CenterModule.SEPARATOR,
@@ -363,17 +276,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Sensor_HV, 8),
             ore(circuit, HV, 8),
             singularity(6));
-        module(
-            CenterModule.SEPARATOR,
-            3,
-            7680,
-            2000,
-            item(ItemList.Machine_Multi_IndustrialElectromagneticSeparator, 2),
-            item(ItemList.Casing_RobustTungstenSteel, 32),
-            ore(stick, NeodymiumMagnetic, 16),
-            item(ItemList.Sensor_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(12));
 
         module(
             CenterModule.EXTRACTOR,
@@ -395,18 +297,6 @@ public final class OreIntegrationCenterRecipes {
             ore(circuit, HV, 8),
             singularity(6));
         // KPA accepts both extractor basic machines. An extruder would purchase an unrelated function.
-        module(
-            CenterModule.EXTRACTOR,
-            3,
-            7680,
-            1800,
-            item(GTSRItemList.KineticProcessingArray, 2),
-            item(ItemList.Machine_IV_Extractor, 8),
-            item(ItemList.Machine_IV_FluidExtractor, 8),
-            item(ItemList.Casing_RobustTungstenSteel, 32),
-            item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(10));
 
         module(
             CenterModule.THERMAL_CENTRIFUGE,
@@ -427,17 +317,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Motor_HV, 8),
             ore(circuit, HV, 8),
             singularity(6));
-        module(
-            CenterModule.THERMAL_CENTRIFUGE,
-            3,
-            7680,
-            2120,
-            item(GregtechItemList.Industrial_ThermalCentrifuge, 2),
-            item(GregtechItemList.Casing_ThermalCentrifuge, 32),
-            item(ItemList.Casing_Coil_Nichrome, 16),
-            item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(12));
 
         module(
             CenterModule.SMELTING,
@@ -457,17 +336,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Piston_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.SMELTING,
-            3,
-            7680,
-            1560,
-            item(ItemList.Machine_Multi_Furnace, 2),
-            item(ItemList.Casing_HeatProof, 32),
-            item(ItemList.Casing_Coil_Nichrome, 16),
-            item(ItemList.Electric_Piston_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         // Auxiliary packs buy their actual mechanical/control functions, without unrelated controllers.
         module(
@@ -489,17 +357,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Motor_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.SPEED,
-            3,
-            7680,
-            1700,
-            item(ItemList.Casing_Gearbox_TungstenSteel, 32),
-            ore(rotor, TungstenSteel, 16),
-            item(ItemList.Conveyor_Module_IV, 16),
-            item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         module(CenterModule.PARALLEL, 1, 0, 0, ore(gearGt, Bronze, 2), ore(frameGt, Bronze, 3), singularity(3));
         module(
@@ -512,17 +369,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Conveyor_Module_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
-            CenterModule.PARALLEL,
-            3,
-            7680,
-            1700,
-            item(ItemList.Casing_RobustTungstenSteel, 32),
-            ore(frameGt, TungstenSteel, 16),
-            item(ItemList.Robot_Arm_IV, 16),
-            item(ItemList.Conveyor_Module_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(8));
 
         module(
             CenterModule.YIELD,
@@ -543,17 +389,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Robot_Arm_HV, 8),
             ore(circuit, HV, 8),
             singularity(8));
-        module(
-            CenterModule.YIELD,
-            3,
-            7680,
-            2400,
-            item(ItemList.Casing_RobustTungstenSteel, 32),
-            ore(rotor, TungstenSteel, 16),
-            item(ItemList.Sensor_IV, 16),
-            item(ItemList.Robot_Arm_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(16));
 
         module(CenterModule.SECONDARY, 1, 0, 0, ore(ring, Bronze, 2), ore(rotor, Bronze, 1), singularity(5));
         module(
@@ -566,17 +401,6 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
             singularity(8));
-        module(
-            CenterModule.SECONDARY,
-            3,
-            7680,
-            2160,
-            item(ItemList.Casing_RobustTungstenSteel, 32),
-            ore(ring, TungstenSteel, 32),
-            item(ItemList.Sensor_IV, 16),
-            item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
-            singularity(16));
 
         module(
             CenterModule.LOGISTICS,
@@ -599,9 +423,187 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
             singularity(4));
-        module(
+    }
+
+    public static void registerResearchAssemblyLineRecipes() {
+        researchModule(
+            CenterModule.CRUSHER,
+            7680,
+            1600,
+            item(GregtechItemList.Industrial_MacerationStack, 2),
+            item(GregtechItemList.Casing_MacerationStack, 32),
+            item(ItemList.Electric_Piston_IV, 16),
+            ore(gearGt, TungstenSteel, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.WASHER,
+            7680,
+            1600,
+            item(GregtechItemList.Industrial_WashPlant, 2),
+            item(GregtechItemList.Casing_WashPlant, 32),
+            item(ItemList.Electric_Pump_IV, 16),
+            ore(pipeLarge, Titanium, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.SIFTER,
+            7680,
+            1600,
+            item(GregtechItemList.Industrial_Sifter, 2),
+            item(GregtechItemList.Casing_Sifter, 16),
+            item(GregtechItemList.Casing_SifterGrate, 16),
+            item(ItemList.Electric_Motor_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.CENTRIFUGE,
+            7680,
+            1800,
+            item(GregtechItemList.Industrial_Centrifuge, 2),
+            item(GregtechItemList.Casing_Centrifuge1, 32),
+            item(ItemList.Electric_Motor_IV, 16),
+            ore(rotor, TungstenSteel, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.ELECTROLYZER,
+            7680,
+            2000,
+            item(GregtechItemList.Industrial_Electrolyzer, 2),
+            item(GregtechItemList.Casing_Electrolyzer, 32),
+            item(ItemList.Electric_Pump_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(12));
+
+        researchModule(
+            CenterModule.DRYER,
+            30720,
+            3800,
+            item(GregtechItemList.Controller_Vacuum_Furnace, 2),
+            item(GregtechItemList.Casing_Vacuum_Furnace, 32),
+            item(ItemList.Electric_Pump_LuV, 16),
+            item(ItemList.Casing_Coil_Nichrome, 16),
+            ore(circuit, LuV, 16),
+            singularity(16));
+
+        researchModule(
+            CenterModule.FURNACE,
+            7680,
+            3000,
+            item(GregtechItemList.Machine_Adv_BlastFurnace, 2),
+            item(GregtechItemList.Casing_Adv_BlastFurnace, 32),
+            item(ItemList.Casing_Coil_Nichrome, 16),
+            item(ItemList.Electric_Piston_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(12));
+
+        researchModule(
+            CenterModule.REACTOR,
+            7680,
+            3000,
+            item(ItemList.Machine_Multi_LargeChemicalReactor, 2),
+            item(ItemList.Casing_Chemically_Inert, 32),
+            ore(pipeLarge, Polytetrafluoroethylene, 16),
+            item(ItemList.Electric_Pump_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(12));
+
+        researchModule(
+            CenterModule.SEPARATOR,
+            7680,
+            2000,
+            item(ItemList.Machine_Multi_IndustrialElectromagneticSeparator, 2),
+            item(ItemList.Casing_RobustTungstenSteel, 32),
+            ore(stick, NeodymiumMagnetic, 16),
+            item(ItemList.Sensor_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(12));
+
+        researchModule(
+            CenterModule.EXTRACTOR,
+            7680,
+            1800,
+            item(GTSRItemList.KineticProcessingArray, 2),
+            item(ItemList.Machine_IV_Extractor, 8),
+            item(ItemList.Machine_IV_FluidExtractor, 8),
+            item(ItemList.Casing_RobustTungstenSteel, 32),
+            item(ItemList.Electric_Pump_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(10));
+
+        researchModule(
+            CenterModule.THERMAL_CENTRIFUGE,
+            7680,
+            2120,
+            item(GregtechItemList.Industrial_ThermalCentrifuge, 2),
+            item(GregtechItemList.Casing_ThermalCentrifuge, 32),
+            item(ItemList.Casing_Coil_Nichrome, 16),
+            item(ItemList.Electric_Motor_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(12));
+
+        researchModule(
+            CenterModule.SMELTING,
+            7680,
+            1560,
+            item(ItemList.Machine_Multi_Furnace, 2),
+            item(ItemList.Casing_HeatProof, 32),
+            item(ItemList.Casing_Coil_Nichrome, 16),
+            item(ItemList.Electric_Piston_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.SPEED,
+            7680,
+            1700,
+            item(ItemList.Casing_Gearbox_TungstenSteel, 32),
+            ore(rotor, TungstenSteel, 16),
+            item(ItemList.Conveyor_Module_IV, 16),
+            item(ItemList.Electric_Motor_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.PARALLEL,
+            7680,
+            1700,
+            item(ItemList.Casing_RobustTungstenSteel, 32),
+            ore(frameGt, TungstenSteel, 16),
+            item(ItemList.Robot_Arm_IV, 16),
+            item(ItemList.Conveyor_Module_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(8));
+
+        researchModule(
+            CenterModule.YIELD,
+            7680,
+            2400,
+            item(ItemList.Casing_RobustTungstenSteel, 32),
+            ore(rotor, TungstenSteel, 16),
+            item(ItemList.Sensor_IV, 16),
+            item(ItemList.Robot_Arm_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(16));
+
+        researchModule(
+            CenterModule.SECONDARY,
+            7680,
+            2160,
+            item(ItemList.Casing_RobustTungstenSteel, 32),
+            ore(ring, TungstenSteel, 32),
+            item(ItemList.Sensor_IV, 16),
+            item(ItemList.Electric_Pump_IV, 16),
+            ore(circuit, IV, 16),
+            singularity(16));
+
+        researchModule(
             CenterModule.LOGISTICS,
-            3,
             7680,
             1560,
             item(ItemList.Casing_RobustTungstenSteel, 32),
@@ -671,7 +673,7 @@ public final class OreIntegrationCenterRecipes {
 
     private static void module(CenterModule module, int level, int eut, int duration, ItemStack... components) {
         // The selector is a non-consumed GT circuit. Real circuitry is purchased separately above.
-        boolean selector = level < 3 && eut != 0;
+        boolean selector = eut != 0;
         int baseInputs = level == 1 ? 1 : 2;
         ItemStack[] inputs = new ItemStack[baseInputs + components.length + (selector ? 1 : 0)];
         inputs[0] = CenterModuleItems.shell(level);
@@ -679,26 +681,33 @@ public final class OreIntegrationCenterRecipes {
         System.arraycopy(components, 0, inputs, baseInputs, components.length);
         if (selector) inputs[inputs.length - 1] = GTUtility.getIntegratedCircuit(selector(module));
 
-        if (level == 3) {
-            // Native scanning writes the assembly-line data stick for this exact grade-II research item.
-            // The line itself needs LuV infrastructure; ordinary recipes draw IV, the dryer draws LuV.
-            int researchEut = module == CenterModule.DRYER ? 30720 : 7680;
-            int researchTicks = module == CenterModule.DRYER ? 3600 : 2400;
-            requiredInputs(inputs);
-            GTValues.RA.stdBuilder()
-                .metadata(RESEARCH_ITEM, requiredItem(CenterModuleItems.stack(module, 2), "research " + module, 1))
-                .metadata(SCANNING, new Scanning(researchTicks, researchEut))
-                .itemInputs(inputs)
-                .fluidInputs(
-                    requiredFluid(Materials.SolderingAlloy.getMolten(1440), "SolderingAlloy", 1440),
-                    requiredFluid(Materials.Lubricant.getFluid(1000), "Lubricant", 1000))
-                .itemOutputs(requiredItem(CenterModuleItems.stack(module, level), "module " + module, 1))
-                .duration(duration)
-                .eut(eut)
-                .addTo(AssemblyLine);
-            return;
-        }
         recipe(CenterModuleItems.stack(module, level), eut, duration, inputs);
+    }
+
+    private static void researchModule(CenterModule module, int eut, int duration, ItemStack... components) {
+        ItemStack[] inputs = new ItemStack[2 + components.length];
+        inputs[0] = CenterModuleItems.shell(3);
+        inputs[1] = CenterModuleItems.stack(module, 2);
+        System.arraycopy(components, 0, inputs, 2, components.length);
+
+        // Native scanning writes the assembly-line data stick for this exact grade-II research item.
+        // The line itself needs LuV infrastructure; ordinary recipes draw IV, the dryer draws LuV.
+        int researchEut = module == CenterModule.DRYER ? 30720 : 7680;
+        int researchTicks = module == CenterModule.DRYER ? 3600 : 2400;
+        requiredInputs(inputs);
+        boolean added = !GTValues.RA.stdBuilder()
+            .metadata(RESEARCH_ITEM, requiredItem(CenterModuleItems.stack(module, 2), "research " + module, 1))
+            .metadata(SCANNING, new Scanning(researchTicks, researchEut))
+            .itemInputs(inputs)
+            .fluidInputs(
+                requiredFluid(Materials.SolderingAlloy.getMolten(1440), "SolderingAlloy", 1440),
+                requiredFluid(Materials.Lubricant.getFluid(1000), "Lubricant", 1000))
+            .itemOutputs(requiredItem(CenterModuleItems.stack(module, 3), "module " + module, 1))
+            .duration(duration)
+            .eut(eut)
+            .addTo(AssemblyLine)
+            .isEmpty();
+        if (!added) throw new IllegalStateException("Invalid ore integration research assembly line: " + module);
     }
 
     // Stable configurations mirror CenterModuleItems' explicit metadata order, never enum ordinals.

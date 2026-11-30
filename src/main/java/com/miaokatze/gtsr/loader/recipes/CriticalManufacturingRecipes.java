@@ -24,11 +24,11 @@ import gtPlusPlus.core.material.MaterialsAlloy;
 import tectech.recipe.TTRecipeAdder;
 
 /** RC2 physical manufacturing: finished casings and researched, complete machine controllers. */
-final class CriticalManufacturingRecipes {
+public final class CriticalManufacturingRecipes {
 
     private CriticalManufacturingRecipes() {}
 
-    static void register() {
+    static void registerShells() {
         for (CriticalShellCatalog.Family family : CriticalShellCatalog.Family.values()) {
             for (int identity = 0; identity < family.identities.size(); identity++) {
                 ItemStack[] consumed = CriticalShellCatalog.ingredients(family.identities.get(identity));
@@ -47,6 +47,9 @@ final class CriticalManufacturingRecipes {
                     .addTo(RecipeMaps.assemblerRecipes);
             }
         }
+    }
+
+    public static void registerResearchAssemblyLineRecipes() {
         // Equal-tier ore-dictionary circuit alternatives remain accepted by the research assembly line.
         controller(
             GTSRItemList.CriticalLoom,
