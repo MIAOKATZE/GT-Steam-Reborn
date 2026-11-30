@@ -996,7 +996,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             .hint(2)
             .hatchItemFilterAnd((hub, trigger) -> {
                 int channel = trigger == null ? 1 : ChannelDataAccessor.getChannelData(trigger, "casing");
-                HubMaterial material = HubMaterial.fromChannel(Math.max(1, Math.min(6, channel)));
+                HubMaterial material = HubMaterial.fromConstructionLevel(channel);
                 return stack -> HubMaterial.fromUnit(ItemMachines.getMetaTileEntity(stack)) == material;
             });
     }

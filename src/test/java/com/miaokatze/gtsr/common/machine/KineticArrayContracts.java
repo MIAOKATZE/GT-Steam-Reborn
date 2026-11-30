@@ -7,7 +7,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiFunction;
 
+import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -17,16 +19,23 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 
+import org.apache.commons.lang3.tuple.Pair;
+
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
+import com.miaokatze.gtsr.common.blocks.BlockTungstenSteelGearbox;
+import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
+import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
+import gregtech.api.enums.MaterialsIDMap;
 import gregtech.api.interfaces.IOutputBus;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.logic.ProcessingLogic;
@@ -42,6 +51,7 @@ import gregtech.api.util.ParallelHelper;
 import gregtech.common.blocks.BlockCasings1;
 import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.blocks.BlockCasings4;
+import gregtech.common.blocks.BlockFrameBox;
 
 /** Exercises the production processing logic and native GT helpers without starting a world. */
 public final class KineticArrayContracts {
@@ -61,10 +71,21 @@ public final class KineticArrayContracts {
         Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
         setup.invoke(null);
+        // Initialize the real GT frame metadata before the shared part catalog captures it.
+        var materialIds = MaterialsIDMap.class.getDeclaredConstructor();
+        materialIds.setAccessible(true);
+        MaterialsIDMap.class.getMethod("register")
+            .invoke(materialIds.newInstance());
         // Constructors register all casing items; only their native metadata-to-texture methods are needed here.
         GregTechAPI.sBlockCasings1 = allocate(BlockCasings1.class);
         GregTechAPI.sBlockCasings2 = allocate(BlockCasings2.class);
         GregTechAPI.sBlockCasings4 = allocate(BlockCasings4.class);
+        GregTechAPI.sBlockFrames = allocate(BlockFrameBox.class);
+        BlocksGTSR.aluminiumPipeCasing = allocate(BlockSteamComponent.class);
+        BlocksGTSR.stainlessSteelPipeCasing = allocate(BlockSteamComponent.class);
+        BlocksGTSR.aluminiumGearbox = allocate(BlockSteamComponent.class);
+        BlocksGTSR.stainlessSteelGearbox = allocate(BlockSteamComponent.class);
+        BlocksGTSR.tungstenSteelGearbox = allocate(BlockTungstenSteelGearbox.class);
         GTModHandler.sSuperHeatedSteamFluidIDs.add(FluidRegistry.getFluid("ic2superheatedsteam").getID());
         Method item = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
         item.setAccessible(true);
@@ -84,6 +105,7 @@ public final class KineticArrayContracts {
         fractionalCoolingAdmission();
         preserveSharedFluidOutput();
         pressureFuelWork();
+        constructionMaterialOrder();
         materialSyncAndLegacyNbt();
         System.out.println("PASS kinetic array: " + checks + " checks; GT=.277; game_started=false");
     }
@@ -290,6 +312,28 @@ public final class KineticArrayContracts {
             check(shared.getFluid() != null && shared.getFluid().getFluid() == fuel.coolant()
                 && shared.getFluid().amount == 17 && account.pendingCoolant() == 0,
                 "deferred cooling resumes when the tank is free, with no loss or duplication");
+        }
+    }
+
+    private static void constructionMaterialOrder() {
+        checkConstructionParts("shell", RebuiltMachineMaterials.shellChoices(), RebuiltMachineMaterials::shellTier);
+        checkConstructionParts("pipe", RebuiltMachineMaterials.pipeChoices(), RebuiltMachineMaterials::pipeTier);
+        checkConstructionParts("gear", RebuiltMachineMaterials.gearChoices(), RebuiltMachineMaterials::gearTier);
+        checkConstructionParts("frame", RebuiltMachineMaterials.frameChoices(), RebuiltMachineMaterials::frameTier);
+    }
+
+    private static void checkConstructionParts(String part, List<Pair<Block, Integer>> choices,
+        BiFunction<Block, Integer, Integer> materialOf) {
+        // Steel, aluminium, stainless steel, titanium, tungsten steel in construction order.
+        int[] savedMaterialIds = { 1, 4, 5, 2, 3 };
+        check(choices.size() == savedMaterialIds.length, part + " has five construction options");
+        for (int i = 0; i < savedMaterialIds.length; i++) {
+            Pair<Block, Integer> choice = choices.get(i);
+            Integer material = materialOf.apply(choice.getLeft(), choice.getRight());
+            check(material != null && material == savedMaterialIds[i],
+                part + " channel " + (i + 1) + " resolves to the expected saved material ID");
+            check(RebuiltMachineMaterials.materialRank(savedMaterialIds[i]) == i + 2,
+                part + " channel " + (i + 1) + " follows steam material progression");
         }
     }
 

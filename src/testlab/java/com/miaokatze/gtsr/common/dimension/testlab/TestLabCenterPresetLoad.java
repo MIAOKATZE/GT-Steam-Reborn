@@ -431,7 +431,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             world.setBlock(x, y - 1, z - 3, Blocks.stone);
             actor.playerNetServerHandler.setPlayerLocation(x + .5, y, z - 2.5, 0, 0);
         }
-        ItemStack body = GTSRItemList.OreIntegrationCenter.get(4);
+        ItemStack body = GTSRItemList.OreIntegrationCenter.get(6);
         controller = machine(world, x, y, z, body);
         require(controller.getFrontFacing() == ForgeDirection.NORTH, "Fixture controller is not facing north");
         controller.disableWorking();

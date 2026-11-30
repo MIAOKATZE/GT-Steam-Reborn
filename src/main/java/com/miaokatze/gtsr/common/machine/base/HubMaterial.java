@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -13,6 +12,7 @@ import net.minecraft.util.StatCollector;
 import org.apache.commons.lang3.tuple.Pair;
 
 import com.google.common.collect.ImmutableList;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 
 import gregtech.api.GregTechAPI;
@@ -29,7 +29,8 @@ public enum HubMaterial {
     TITANIUM(6, "titanium", () -> GregTechAPI.sBlockCasings4, 2, 10_240_000_000L, 15_360_000),
     TUNGSTEN_STEEL(3, "tungstensteel", () -> GregTechAPI.sBlockCasings4, 0, 20_480_000_000L, 20_480_000);
 
-    // StructureLib uses the list index for hints, preserving the three original channel values.
+    // Construction follows declaration order. Formed machines use the stable codes below.
+    private static final HubMaterial[] CONSTRUCTION_ORDER = values();
     private static final List<HubMaterial> CHANNEL_ORDER = ImmutableList.of(
         BRONZE, STEEL, TUNGSTEN_STEEL, ALUMINIUM, STAINLESS_STEEL, TITANIUM);
 
@@ -58,6 +59,10 @@ public enum HubMaterial {
         return channel < 1 || channel > CHANNEL_ORDER.size() ? null : CHANNEL_ORDER.get(channel - 1);
     }
 
+    public static HubMaterial fromConstructionLevel(int level) {
+        return CONSTRUCTION_ORDER[Math.max(1, Math.min(CONSTRUCTION_ORDER.length, level)) - 1];
+    }
+
     public static HubMaterial fromUnit(IMetaTileEntity unit) {
         if (unit instanceof MTEMaterialHubStorageUnit materialUnit) return materialUnit.material();
         if (unit instanceof MTEHubStorageUnit) return BRONZE;
@@ -68,6 +73,10 @@ public enum HubMaterial {
 
     public int channel() {
         return channel;
+    }
+
+    public int constructionLevel() {
+        return ordinal() + 1;
     }
 
     public String localizedName() {
@@ -87,31 +96,19 @@ public enum HubMaterial {
     }
 
     public static List<Pair<Block, Integer>> casingChoices() {
-        return withBronze(Pair.of(GregTechAPI.sBlockCasings1, 10), RebuiltMachineMaterials.shellChoices());
+        return OrdinarySteamMaterials.casingChoices();
     }
 
     public static List<Pair<Block, Integer>> pipeChoices() {
-        return withBronze(Pair.of(GregTechAPI.sBlockCasings2, 12), RebuiltMachineMaterials.pipeChoices());
+        return OrdinarySteamMaterials.pipeChoices();
     }
 
     public static List<Pair<Block, Integer>> gearChoices() {
-        return withBronze(Pair.of(GregTechAPI.sBlockCasings2, 2), RebuiltMachineMaterials.gearChoices());
+        return OrdinarySteamMaterials.gearChoices();
     }
 
     public static List<Pair<Block, Integer>> frameChoices() {
-        return withBronze(Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-            RebuiltMachineMaterials.frameChoices());
-    }
-
-    private static List<Pair<Block, Integer>> withBronze(Pair<Block, Integer> bronze,
-        List<Pair<Block, Integer>> rebuilt) {
-        return ImmutableList.of(
-            bronze,
-            rebuilt.get(RebuiltMachineMaterials.STEEL - 1),
-            rebuilt.get(RebuiltMachineMaterials.TUNGSTEN_STEEL - 1),
-            rebuilt.get(RebuiltMachineMaterials.ALUMINIUM - 1),
-            rebuilt.get(RebuiltMachineMaterials.STAINLESS_STEEL - 1),
-            rebuilt.get(RebuiltMachineMaterials.TITANIUM - 1));
+        return OrdinarySteamMaterials.frameChoices();
     }
 
     public static Integer casingTier(Block block, int meta) {

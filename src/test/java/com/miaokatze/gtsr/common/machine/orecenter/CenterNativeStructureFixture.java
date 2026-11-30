@@ -15,19 +15,23 @@ import java.util.NoSuchElementException;
 import java.util.zip.GZIPInputStream;
 
 import net.minecraft.block.Block;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterNativeStructure.Piece;
 
 import cpw.mods.fml.common.registry.GameRegistry;
+import gregtech.api.GregTechAPI;
 
 /** Independent raw resource oracle for the public StructureLib definition and native navigation. */
 final class CenterNativeStructureFixture {
 
     static void run() throws Exception {
+        verifyConstructionOrder();
         List<String> names = new ArrayList<>();
-        for (int tier = 0; tier < 4; tier++) {
+        for (int tier = 0; tier < CenterStructure.TOWER_TIERS; tier++) {
             names.add("tower-" + tier);
             names.add("tower-service-" + tier);
         }
@@ -104,6 +108,28 @@ final class CenterNativeStructureFixture {
         result.put("nativePhysicalPieces", names.size());
         result.put("nativeWalkerVoxels", visited);
         result.put("nativeRawStructure", "PASS");
+    }
+
+    private static void verifyConstructionOrder() throws Exception {
+        Block[] casings = { GregTechAPI.sBlockCasings1, GregTechAPI.sBlockCasings2, GregTechAPI.sBlockCasings2,
+            GregTechAPI.sBlockCasings4, GregTechAPI.sBlockCasings4, GregTechAPI.sBlockCasings4 };
+        int[] metadata = { 10, 0, 1, 1, 2, 0 };
+        for (int channel = 1; channel <= casings.length; channel++) {
+            int tower = MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, channel));
+            Raw raw = read("tower-service-" + tower);
+            int index = raw.index(0, 3, -19);
+            check(index >= 0, "every service tower has a casing immediately above the controller");
+            int color = raw.color[index];
+            check(raw.blocks[color] == casings[channel - 1] && raw.meta[color] == metadata[channel - 1],
+                "construction channel selects the correct raw tier casing " + channel);
+            check(MTEMineralIntegrationCenter.constructionTier(tower) == channel,
+                "stable native tower identity maps back to the construction channel " + channel);
+        }
+        check(MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 0)) == 0,
+            "empty construction quantity clamps to bronze");
+        check(MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 9)) == 3,
+            "oversized construction quantity clamps to tungsten steel");
+        result.put("centerConstructionChannel", "six ascending material choices round-trip to their stable tower IDs");
     }
 
     private static int walk(String name, Piece piece, Raw raw, ForgeDirection direction, boolean materials)

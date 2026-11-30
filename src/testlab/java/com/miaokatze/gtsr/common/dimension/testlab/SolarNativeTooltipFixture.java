@@ -421,18 +421,27 @@ public final class SolarNativeTooltipFixture {
         int one = blocks.size();
         require(one > 10000, "NEI one-sector structure is populated");
         if (centerRenderCheck) receipt.put("neiOneSectorRendering", comparePreviewRendering(renderer, world));
-        call(handler, "setTier", 4);
-        Map<?, ?> previousMaterial = new LinkedHashMap<Object, Object>(blocks);
-        call(handler, "setTier", 5);
-        require(!previousMaterial.equals(blocks), "NEI tier 5 must select the aluminium tower");
-        previousMaterial = new LinkedHashMap<Object, Object>(blocks);
-        call(handler, "setTier", 6);
-        require(!previousMaterial.equals(blocks), "NEI tier 6 must select the stainless steel tower");
-        Map<?, ?> stainless = new LinkedHashMap<Object, Object>(blocks);
-        Map<?, ?> stainlessMetadata = new LinkedHashMap<Object, Object>(metadata);
+        Object controller = field(handler, "MB_PLACE_POS");
+        int towerX = ((Number) field(controller, "x")).intValue();
+        int towerY = ((Number) field(controller, "y")).intValue() + 1;
+        int towerZ = ((Number) field(controller, "z")).intValue();
+        Class<?> gregTech = type("gregtech.api.GregTechAPI");
+        Object casing1 = field(gregTech, "sBlockCasings1"), casing2 = field(gregTech, "sBlockCasings2"),
+            casing4 = field(gregTech, "sBlockCasings4");
+        Object[] casings = { casing1, casing2, casing2, casing4, casing4, casing4 };
+        int[] casingMetas = { 10, 0, 1, 1, 2, 0 };
+        for (int index = 0; index < casings.length; index++) {
+            call(handler, "setTier", index + 1);
+            require(call(world, "getBlock|func_147439_a", towerX, towerY, towerZ) == casings[index]
+                && ((Number) call(world, "getBlockMetadata|func_72805_g", towerX, towerY, towerZ))
+                    .intValue() == casingMetas[index],
+                "NEI construction tier must place the exact material above the controller: " + (index + 1));
+        }
+        Map<?, ?> tungstenSteel = new LinkedHashMap<Object, Object>(blocks);
+        Map<?, ?> tungstenSteelMetadata = new LinkedHashMap<Object, Object>(metadata);
         call(handler, "setTier", 9);
-        require(stainless.equals(blocks) && stainlessMetadata.equals(metadata),
-            "NEI values above 6 must preserve the stainless steel tower");
+        require(tungstenSteel.equals(blocks) && tungstenSteelMetadata.equals(metadata),
+            "NEI values above 6 must preserve the tungsten steel tower");
         call(handler, "setChannelTier", channel, 6, true);
         int six = blocks.size();
         require(

@@ -48,6 +48,7 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicLogisticsUnit;
 import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
@@ -57,6 +58,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
+import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.mojang.authlib.GameProfile;
 
@@ -120,8 +122,8 @@ final class TestLabStructureContractTask implements TestLabTask {
         TestLabStructureContractTask task = new TestLabStructureContractTask(
             MetaTileEntityID.KINETIC_PROCESSING_ARRAY,
             1,
-            3,
-            3,
+            5,
+            5,
             1,
             false);
         task.steamComponentCase = true;
@@ -149,8 +151,9 @@ final class TestLabStructureContractTask implements TestLabTask {
             MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY }) {
             // One factor at a time: voltage casing levels and the shared shell/pipe/gear material channel.
             for (int tier = 2; tier <= 12; tier++) all.add(new TestLabStructureContractTask(id, tier, 1, 1, 1, false));
-            all.add(new TestLabStructureContractTask(id, 1, 2, 2, 1, false));
-            all.add(new TestLabStructureContractTask(id, 1, 3, 3, 1, false));
+            for (int level = 2; level <= 5; level++) {
+                all.add(new TestLabStructureContractTask(id, 1, level, level, 1, false));
+            }
         }
         // Turbine's height channel is a one-based layer selection; 5 creates the first extra four-layer stack.
         all.add(new TestLabStructureContractTask(MetaTileEntityID.HEAVY_STEAM_TURBINE, 2, 1, 1, 1, false));
@@ -159,8 +162,9 @@ final class TestLabStructureContractTask implements TestLabTask {
         all.add(new TestLabStructureContractTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 12, 3, 2, 17, false));
         for (MetaTileEntityID id : new MetaTileEntityID[] { MetaTileEntityID.STEAM_HUB_ARRAY,
             MetaTileEntityID.WATER_HUB_ARRAY }) {
-            all.add(new TestLabStructureContractTask(id, 2, 2, 2, 1, false));
-            all.add(new TestLabStructureContractTask(id, 3, 3, 3, 1, false));
+            for (int level = 2; level <= 6; level++) {
+                all.add(new TestLabStructureContractTask(id, level, level, level, 1, false));
+            }
             all.add(new TestLabStructureContractTask(id, 3, 3, 3, 2, false));
             all.add(new TestLabStructureContractTask(id, 3, 3, 3, 30, false));
         }
@@ -227,11 +231,16 @@ final class TestLabStructureContractTask implements TestLabTask {
         owned.add(new Cell(null, stationX, STATION_Y, stationZ));
         tile = TestLabFixtures.machine(world, stationX, STATION_Y, stationZ, machineId.ID);
         machine = (MTEMultiBlockBase) tile.getMetaTileEntity();
-        trigger = new ItemStack(Items.stick, 1);
-        ChannelDataAccessor.setChannelData(trigger, "casing", casing);
+        boolean casingFromMaster = hub() && casing == 3;
+        boolean materialFromMaster = rebuiltMachine() && pipe == 3;
+        trigger = new ItemStack(Items.stick, materialFromMaster || casingFromMaster ? 3 : 1);
+        if (!casingFromMaster) ChannelDataAccessor.setChannelData(trigger, "casing", casing);
         if (rebuiltMachine()) {
             ChannelDataAccessor.setChannelData(trigger, "glass", casing);
-            ChannelDataAccessor.setChannelData(trigger, "material", pipe);
+            if (!materialFromMaster) ChannelDataAccessor.setChannelData(trigger, "material", pipe);
+            if (machine instanceof MTEMegaSteamTurbineArray) {
+                ChannelDataAccessor.setChannelData(trigger, "lenght", 1 + (height - 1) / 4);
+            }
         }
         ChannelDataAccessor.setChannelData(trigger, "pipe", pipe);
         ChannelDataAccessor.setChannelData(trigger, "gear", gear);
@@ -279,6 +288,9 @@ final class TestLabStructureContractTask implements TestLabTask {
             msg -> {});
         evidence.put("origin", stationX + "," + STATION_Y + "," + stationZ);
         evidence.put("nativeCells", cells.size());
+        evidence.put("structureTriggerMaster", trigger.stackSize);
+        if (casingFromMaster || materialFromMaster) evidence.put("materialSelection", "master fallback");
+        else if (hub() || rebuiltMachine()) evidence.put("materialSelection", "explicit channel");
         evidence.put(
             "channels",
             rebuiltMachine() ? "casing=" + casing + ",material=" + pipe + ",glass=" + casing + ",height=" + height
@@ -825,18 +837,25 @@ final class TestLabStructureContractTask implements TestLabTask {
                 .put("drillingHubRequiredPorts", "HV fluid input, HV item output bus, HV fluid output; real metadata");
             return;
         }
-        if (machine instanceof MTESteamHubArray || machine instanceof MTEWaterHubArray) {
-            model.install(
-                (casing == 3 ? MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT
-                    : casing == 2 ? MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT
-                        : MetaTileEntityID.HUB_STORAGE_UNIT).ID);
+        if (hub()) {
+            MetaTileEntityID storage = switch (casing) {
+                case 1 -> MetaTileEntityID.HUB_STORAGE_UNIT;
+                case 2 -> MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT;
+                case 3 -> MetaTileEntityID.ALUMINIUM_HUB_STORAGE_UNIT;
+                case 4 -> MetaTileEntityID.STAINLESS_STEEL_HUB_STORAGE_UNIT;
+                case 5 -> MetaTileEntityID.TITANIUM_HUB_STORAGE_UNIT;
+                case 6 -> MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT;
+                default -> throw new IllegalStateException("Unexpected hub construction level " + casing);
+            };
+            require(model.install(storage.ID) != null, "matching hub storage unit not installable " + storage);
+            evidence.put("storageUnitMeta", storage.ID);
             boolean water = machine instanceof MTEWaterHubArray;
             model.install((water ? MetaTileEntityID.WATER_HUB_INPUT_HATCH : MetaTileEntityID.STEAM_HUB_INPUT_HATCH).ID);
             model.install(
                 (water ? MetaTileEntityID.WATER_HUB_OUTPUT_HATCH : MetaTileEntityID.STEAM_HUB_OUTPUT_HATCH).ID);
             ((IInventory) tile).setInventorySlotContents(
                 1,
-                (casing == 3 ? GTSRItemList.ReinforcedHubSingularityChip : GTSRItemList.HubSingularityChip).get(1));
+                (casing == 6 ? GTSRItemList.ReinforcedHubSingularityChip : GTSRItemList.HubSingularityChip).get(1));
             return;
         }
         if (machineId.name()
@@ -1032,22 +1051,31 @@ final class TestLabStructureContractTask implements TestLabTask {
             } catch (NoSuchFieldException ignored) {}
         }
         evidence.put("nativeTiers", observed);
+        int formedCasing = hub() ? HubMaterial.fromConstructionLevel(casing).channel() : casing;
+        int formedParts = rebuiltMachine() ? switch (pipe) {
+            case 1 -> RebuiltMachineMaterials.STEEL;
+            case 2 -> RebuiltMachineMaterials.ALUMINIUM;
+            case 3 -> RebuiltMachineMaterials.STAINLESS_STEEL;
+            case 4 -> RebuiltMachineMaterials.TITANIUM;
+            case 5 -> RebuiltMachineMaterials.TUNGSTEN_STEEL;
+            default -> throw new IllegalStateException("Unexpected array construction level " + pipe);
+        } : hub() ? formedCasing : pipe;
         if (observed.containsKey("mCasingTier"))
-            require(observed.get("mCasingTier") == casing, "casing channel mismatch " + observed);
+            require(observed.get("mCasingTier") == formedCasing, "casing channel mismatch " + observed);
         if (observed.containsKey("mFrameTier") && !rebuiltMachine())
-            require(observed.get("mFrameTier") == casing, "frame must share casing channel " + observed);
+            require(observed.get("mFrameTier") == formedCasing, "frame must share casing channel " + observed);
         if (rebuiltMachine()) {
             require(observed.get("mGlassTier") == casing, "glass channel mismatch " + observed);
-            require(observed.get("mMaterialTier") == pipe, "material channel mismatch " + observed);
-            evidence.put("frameMaterial", "steel/titanium/tungstensteel follows material channel " + pipe);
+            require(observed.get("mMaterialTier") == formedParts, "material channel mismatch " + observed);
+            evidence.put("frameMaterial", "construction level " + pipe + " selects formed material " + formedParts);
             evidence.put(
                 "minimumCasingBoundary",
                 "OUT_OF_SCOPE: rebuilt fixed bodies use required blocks and explicit ports");
         }
         if (observed.containsKey("mPipeTier"))
-            require(observed.get("mPipeTier") == pipe, "pipe channel mismatch " + observed);
+            require(observed.get("mPipeTier") == formedParts, "pipe channel mismatch " + observed);
         if (observed.containsKey("mGearTier")) require(
-            observed.get("mGearTier") == (rebuiltMachine() ? pipe : gear),
+            observed.get("mGearTier") == (rebuiltMachine() || hub() ? formedParts : gear),
             "gear/material channel mismatch " + observed);
         if (machine instanceof MTEMegaSteamTurbineArray)
             require(observed.get("mStackCount") == (height - 1) / 4, "one-based turbine height mismatch " + observed);
@@ -1056,6 +1084,10 @@ final class TestLabStructureContractTask implements TestLabTask {
     private boolean rebuiltMachine() {
         return machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY
             || machineId == MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY;
+    }
+
+    private boolean hub() {
+        return machine instanceof MTESteamHubArray || machine instanceof MTEWaterHubArray;
     }
 
     /** Use an actual moving rest block, then invoke the canonical complete checker before and after repair. */

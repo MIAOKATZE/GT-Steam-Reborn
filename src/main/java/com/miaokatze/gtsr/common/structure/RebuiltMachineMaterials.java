@@ -10,14 +10,13 @@ import net.minecraft.block.Block;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.util.CasingTier;
 
-/** Shared voltage cabinet and stable StructureLib material codes for the rebuilt machines. */
+/** Shared voltage casings and stable formed-machine material IDs for the rebuilt arrays. */
 public final class RebuiltMachineMaterials {
 
     public static final int STEEL = 1;
@@ -28,7 +27,7 @@ public final class RebuiltMachineMaterials {
 
     private RebuiltMachineMaterials() {}
 
-    /** Ascending steam material rank. The channel codes preserve existing blueprints and saves. */
+    /** Ascending steam material rank, starting at rank 2 for steel. */
     public static int materialRank(int material) {
         return switch (material) {
             case STEEL -> 2;
@@ -53,13 +52,9 @@ public final class RebuiltMachineMaterials {
         return tier != null && tier >= 2 && tier <= 13 ? tier - 1 : null;
     }
 
+    /** Construction options follow material progression from steel, independently of the saved IDs. */
     public static List<Pair<Block, Integer>> shellChoices() {
-        return ImmutableList.of(
-            Pair.of(GregTechAPI.sBlockCasings2, 0),
-            Pair.of(GregTechAPI.sBlockCasings4, 2),
-            Pair.of(GregTechAPI.sBlockCasings4, 0),
-            Pair.of(GregTechAPI.sBlockCasings2, 1),
-            Pair.of(GregTechAPI.sBlockCasings4, 1));
+        return OrdinarySteamMaterials.casingChoices().subList(1, 6);
     }
 
     public static Integer shellTier(Block block, int meta) {
@@ -72,12 +67,7 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> pipeChoices() {
-        return ImmutableList.of(
-            Pair.of(GregTechAPI.sBlockCasings2, 13),
-            Pair.of(GregTechAPI.sBlockCasings2, 14),
-            Pair.of(GregTechAPI.sBlockCasings2, 15),
-            Pair.of(BlocksGTSR.aluminiumPipeCasing, 0),
-            Pair.of(BlocksGTSR.stainlessSteelPipeCasing, 0));
+        return OrdinarySteamMaterials.pipeChoices().subList(1, 6);
     }
 
     public static Integer pipeTier(Block block, int meta) {
@@ -87,12 +77,7 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> frameChoices() {
-        return ImmutableList.of(
-            Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID),
-            Pair.of(GregTechAPI.sBlockFrames, Materials.Titanium.mMetaItemSubID),
-            Pair.of(GregTechAPI.sBlockFrames, Materials.TungstenSteel.mMetaItemSubID),
-            Pair.of(GregTechAPI.sBlockFrames, Materials.Aluminium.mMetaItemSubID),
-            Pair.of(GregTechAPI.sBlockFrames, Materials.StainlessSteel.mMetaItemSubID));
+        return OrdinarySteamMaterials.frameChoices().subList(1, 6);
     }
 
     public static Integer frameTier(Block block, int meta) {
@@ -106,12 +91,7 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> gearChoices() {
-        return ImmutableList.of(
-            Pair.of(GregTechAPI.sBlockCasings2, 3),
-            Pair.of(GregTechAPI.sBlockCasings2, 4),
-            Pair.of(BlocksGTSR.tungstenSteelGearbox, 0),
-            Pair.of(BlocksGTSR.aluminiumGearbox, 0),
-            Pair.of(BlocksGTSR.stainlessSteelGearbox, 0));
+        return OrdinarySteamMaterials.gearChoices().subList(1, 6);
     }
 
     public static Integer gearTier(Block block, int meta) {

@@ -244,7 +244,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (prefix) channels.setInteger(CenterStructure.SECTOR_CHANNEL, Integer.bitCount(mask));
         var result = new NBTTagCompound();
         result.setLong("revision", revision);
-        result.setInteger("main", structure.tier(te) + 1);
+        result.setInteger("main", constructionTier(structure.tier(te)));
         result.setTag("channels", channels);
         // The normal build trigger selects the service front and cannot express a gapped sector mask.
         result.setBoolean("configurationExact", prefix && structure.usesCurrentServiceLayout());
@@ -265,7 +265,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         var result = new NBTTagCompound();
         result.setBoolean("directConstruct", true);
         result.setInteger("slotLimit", MAX_PORTS);
-        result.setInteger("casingTexture", CenterStructure.casingTexture(selectedTier(trigger) - 1));
+        result.setInteger("casingTexture", CenterStructure.casingTexture(selectedTier(trigger)));
         result.setTag("requiredHatchModels", models);
         return result;
     }
@@ -355,7 +355,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public void construct(ItemStack stack, boolean hintsOnly) {
-        structure.construct(getBaseMetaTileEntity(), selectedTier(stack) - 1, selectedSectors(stack), hintsOnly, stack);
+        structure.construct(getBaseMetaTileEntity(), selectedTier(stack), selectedSectors(stack), hintsOnly, stack);
     }
 
     private boolean nativeBuildFailed;
@@ -384,7 +384,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             return 0;
         return structure.survivalConstruct(
             getBaseMetaTileEntity(),
-            selectedTier(stack) - 1,
+            selectedTier(stack),
             selectedSectors(stack),
             budget,
             env,
@@ -392,7 +392,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     static int selectedTier(ItemStack stack) {
-        return Math.max(1, Math.min(CenterStructure.TOWER_TIERS, stack.stackSize));
+        // Construction follows material progress. Resource indices are also stored in formation snapshots.
+        return switch (Math.max(1, Math.min(CenterStructure.TOWER_TIERS, stack.stackSize))) {
+            case 1 -> 0;
+            case 2 -> 1;
+            case 3 -> 4;
+            case 4 -> 5;
+            case 5 -> 2;
+            default -> 3;
+        };
     }
 
     static int selectedSectors(ItemStack stack) {
@@ -406,7 +414,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     public void onPreviewStructureComplete(ItemStack stack) {
         if (!gregtech.api.GregTechAPI.isDummyWorld(getBaseMetaTileEntity().getWorld())) return;
         previewConstructionWorld = null;
-        textureTier = selectedTier(stack) - 1;
+        textureTier = selectedTier(stack);
         construct(stack, false);
         structure.showPreviewPorts(getBaseMetaTileEntity(), textureTier);
     }
@@ -1570,8 +1578,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         return -1;
     }
 
-    static boolean acceptsSteam(int tier, SteamFuel fuel) {
-        int rank = switch (tier) {
+    static int constructionTier(int towerTier) {
+        return switch (towerTier) {
             case 0 -> 1;
             case 1 -> 2;
             case 2 -> 5;
@@ -1580,7 +1588,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             case 5 -> 4;
             default -> 0;
         };
-        if (!fuel.isAllowed(rank)) return false;
+    }
+
+    static boolean acceptsSteam(int tier, SteamFuel fuel) {
+        if (!fuel.isAllowed(constructionTier(tier))) return false;
         return switch (tier) {
             case 0 -> fuel == SteamFuel.STEAM;
             case 3 -> fuel.isSupercritical();

@@ -112,8 +112,8 @@ final class TestLabHubTask implements TestLabTask {
             (water ? MetaTileEntityID.WATER_HUB_ARRAY : MetaTileEntityID.STEAM_HUB_ARRAY).ID);
         machine = (MTEHubArrayBase<?>) tile.getMetaTileEntity();
         hub = (IHubController) machine;
-        ItemStack trigger = new ItemStack(net.minecraft.init.Items.stick, Math.min(3, material.channel()));
-        ChannelDataAccessor.setChannelData(trigger, "casing", material.channel());
+        ItemStack trigger = new ItemStack(net.minecraft.init.Items.stick, Math.min(3, material.constructionLevel()));
+        ChannelDataAccessor.setChannelData(trigger, "casing", material.constructionLevel());
         builder = new TestLabStructure(world, machine, trigger);
     }
 

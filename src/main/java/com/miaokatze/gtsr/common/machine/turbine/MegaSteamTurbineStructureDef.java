@@ -40,7 +40,7 @@ import gregtech.common.blocks.ItemMachines;
  * 巨型蒸汽轮机「结构定义与等级映射域」伴生类（O2-04/A01 段 2 自 MTEMegaSteamTurbineArray 外移）。
  *
  * <p>
- * 五份完整轴向 shape；标准机械壳与三档材料映射复用 RebuiltMachineMaterials。
+ * 五份完整轴向 shape；标准机械壳与五档结构材料映射复用 RebuiltMachineMaterials。
  * 机器侧 checkMachine/construct/survivalConstruct 共用完整 piece 和固定控制器偏移。
  */
 public final class MegaSteamTurbineStructureDef {

@@ -1403,8 +1403,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private int getCasingTextureIndex() {
-        if (RebuiltMachineMaterials.materialRank(mTextureMaterialTier) != 0) {
-            var casing = SHELL_CHOICES.get(mTextureMaterialTier - 1);
+        int materialRank = RebuiltMachineMaterials.materialRank(mTextureMaterialTier);
+        if (materialRank >= 2) {
+            var casing = SHELL_CHOICES.get(materialRank - 2);
             return GTUtility.getCasingTextureIndex(casing.getLeft(), casing.getRight());
         }
         return SOLID_STEEL_CASING_INDEX;

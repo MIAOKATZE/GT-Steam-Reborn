@@ -316,7 +316,7 @@ final class TestLabCenterSaturation implements TestLabTask {
     }
 
     private void place(WorldServer world) {
-        ItemStack stack = GTSRItemList.OreIntegrationCenter.get(4);
+        ItemStack stack = GTSRItemList.OreIntegrationCenter.get(6);
         controller = TestLabFixtures.machine(world, x, y, z, stack.getItemDamage());
         controller.setFrontFacing(ForgeDirection.NORTH);
         controller.disableWorking();

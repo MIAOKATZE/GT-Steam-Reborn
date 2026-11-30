@@ -8,6 +8,8 @@ public final class MegaSteamTurbinePolicyContract {
 
     public static void main(String[] args) {
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 0, 1, 0) == 15000, "LV steel baseline");
+        require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 0, 4, 0) == 15300, "aluminium saved material ID");
+        require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 0, 5, 0) == 15700, "stainless steel saved material ID");
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 0, 2, 0) == 16200, "titanium counted once");
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 0, 3, 0) == 17400, "tungstensteel counted once");
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 1, 4, 1, 0) == 19000, "four added rings");
@@ -17,6 +19,8 @@ public final class MegaSteamTurbinePolicyContract {
         int[] loads = { 10, 8, 6, 4, 2 }, savings = { 20, 15, 10, 5, 0 };
         for (int i = 0; i < loads.length; i++)
             require(MegaSteamTurbinePolicy.savingsPercent(loads[i], 0, 1, 0) == savings[i], "load savings " + loads[i]);
+        require(MegaSteamTurbinePolicy.savingsPercent(10, 0, 4, 0) == 21, "aluminium steam savings");
+        require(MegaSteamTurbinePolicy.savingsPercent(10, 0, 5, 0) == 22, "stainless steel steam savings");
         require(MegaSteamTurbinePolicy.savingsPercent(10, 0, 2, 0) == 23, "titanium steam savings");
         require(MegaSteamTurbinePolicy.savingsPercent(10, 0, 3, 0) == 26, "tungstensteel steam savings");
         require(MegaSteamTurbinePolicy.savingsPercent(10, 4, 1, 0) == 28, "four rings steam savings");

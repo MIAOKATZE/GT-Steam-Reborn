@@ -6,6 +6,11 @@ import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContract
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+
+import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor;
+
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
@@ -52,8 +57,33 @@ final class CenterPortLimitFixture {
             "GUI receives exact port-limit evidence");
         machine.mEnergyHatches.remove(60);
         check((Boolean) ready.invoke(machine), "removing excess port restores the native prerequisite gate");
+        verifyFormedProjection(machine);
         result.put("centerPortLimit", "64 accepted, 65 rejected; aggregate includes native input/output/energy ports");
         CenterClaims.unload(world);
+    }
+
+    private static void verifyFormedProjection(MTEMineralIntegrationCenter machine) throws Exception {
+        CenterStructure structure = (CenterStructure) get(machine, "structure");
+        set(machine, "mMachine", true);
+        set(structure, "formedSectors", 1);
+        set(structure, "geometryDirty", false);
+        set(structure, "hatchesDirty", false);
+        set(structure, "attachClaims", false);
+        CriticalStructureMonitor[] sectors = (CriticalStructureMonitor[]) get(structure, "sectors");
+        // The recovery fixture starts a recheck. Projection requires a completed validation.
+        var complete = CriticalStructureMonitor.class.getDeclaredMethod("primeConstruction", int.class);
+        complete.setAccessible(true);
+        complete.invoke(get(structure, "tower"), CenterStructure.optionalShape("tower-3").count());
+        complete.invoke(sectors[0], CenterStructure.optionalShape("sector-0").count());
+        check(structure.projectionRevision(machine.getBaseMetaTileEntity()) >= 0,
+            "formed fixture has current structure proof with no pending validation");
+        List<String> pieces = new ArrayList<>();
+        var proof = machine.visitFormedStructure((name, anchor) -> pieces.add(name));
+        check(proof != null && proof.getInteger("main") == 6 && pieces.contains("tower-3"),
+            "formed legacy tungsten tower advertises construction tier six and retains its native piece name");
+        int selected = MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, proof.getInteger("main")));
+        check(pieces.contains("tower-" + selected), "exported main channel rebuilds the same raw tower");
+        result.put("centerProjectionMainChannel", "tungsten native tower-3 exports and reselects construction tier 6");
     }
 
     private static <T extends MTEHatch> T bind(T hatch, SparseWorld world) {
