@@ -15,6 +15,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Dyes;
+import gregtech.api.enums.Textures.BlockIcons;
 import gregtech.common.blocks.MaterialCasings;
 
 public class BlockSteamComponent extends Block {
@@ -53,9 +54,6 @@ public class BlockSteamComponent extends Block {
 
     private final Palette palette;
     private final Shape shape;
-
-    @SideOnly(Side.CLIENT)
-    private IIcon endIcon;
 
     public BlockSteamComponent(Palette palette, Shape shape) {
         super(MaterialCasings.INSTANCE);
@@ -100,9 +98,7 @@ public class BlockSteamComponent extends Block {
     @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister register) {
         String iconName = "gtsr:machine_casing_" + shape.texturePart + "_" + palette.textureSuffix;
-        blockIcon = SteamComponentSprite.register(register, iconName, casingTexture(), shape, false);
-        endIcon = isFirebox() ? SteamComponentSprite.register(register, iconName + "_top", casingTexture(), shape, true)
-            : blockIcon;
+        blockIcon = SteamComponentSprite.register(register, iconName, casingTexture(), shape);
     }
 
     @SideOnly(Side.CLIENT)
@@ -113,7 +109,14 @@ public class BlockSteamComponent extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int meta) {
-        return side == 0 || side == 1 ? endIcon : blockIcon;
+        if (isFirebox() && (side == 0 || side == 1)) {
+            return switch (palette) {
+                case ALUMINIUM -> BlockIcons.MACHINE_CASING_FROST_PROOF.getIcon();
+                case STAINLESS_STEEL -> BlockIcons.MACHINE_CASING_CLEAN_STAINLESSSTEEL.getIcon();
+                case TUNGSTEN_STEEL -> BlockIcons.MACHINE_CASING_ROBUST_TUNGSTENSTEEL.getIcon();
+            };
+        }
+        return blockIcon;
     }
 
     @Override

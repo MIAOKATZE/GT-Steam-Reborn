@@ -30,20 +30,18 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
 
     private final String casingTexture;
     private final Shape shape;
-    private final boolean end;
 
-    private SteamComponentSprite(String name, String casingTexture, Shape shape, boolean end) {
+    private SteamComponentSprite(String name, String casingTexture, Shape shape) {
         super(name);
         this.casingTexture = casingTexture;
         this.shape = shape;
-        this.end = end;
     }
 
-    public static IIcon register(IIconRegister register, String name, String casingTexture, Shape shape, boolean end) {
+    public static IIcon register(IIconRegister register, String name, String casingTexture, Shape shape) {
         if (!(register instanceof TextureMap atlas)) {
             throw new IllegalArgumentException("Steam components require the block texture atlas");
         }
-        SteamComponentSprite sprite = new SteamComponentSprite(name, casingTexture, shape, end);
+        SteamComponentSprite sprite = new SteamComponentSprite(name, casingTexture, shape);
         if (!atlas.setTextureEntry(name, sprite)) return atlas.getTextureExtry(name);
         return sprite;
     }
@@ -55,7 +53,7 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
 
     @Override
     public boolean load(IResourceManager manager, ResourceLocation location) {
-        BufferedImage image = compose(manager, casingTexture, shape, end);
+        BufferedImage image = compose(manager, casingTexture, shape);
         width = image.getWidth();
         height = image.getHeight();
         setFramesTextureData(
@@ -65,16 +63,16 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
     }
 
     public static BufferedImage readFireboxSide(IResourceManager manager, BlockSteamComponent component) {
-        return compose(manager, component.casingTexture(), Shape.FIREBOX, false);
+        return compose(manager, component.casingTexture(), Shape.FIREBOX);
     }
 
-    private static BufferedImage compose(IResourceManager manager, String casingTexture, Shape shape, boolean end) {
+    private static BufferedImage compose(IResourceManager manager, String casingTexture, Shape shape) {
         String detailTexture = switch (shape) {
             case PIPE -> "MACHINE_CASING_PIPE_STEEL";
             case GEARBOX -> "MACHINE_CASING_GEARBOX_STEEL";
-            case FIREBOX -> end ? "MACHINE_CASING_FIREBOX_STEEL_TOP" : "MACHINE_CASING_FIREBOX_STEEL";
+            case FIREBOX -> "MACHINE_CASING_FIREBOX_STEEL";
         };
-        return compose(read(manager, detailTexture), read(manager, casingTexture), shape == Shape.FIREBOX && !end);
+        return compose(read(manager, detailTexture), read(manager, casingTexture), shape == Shape.FIREBOX);
     }
 
     private static BufferedImage compose(BufferedImage detail, BufferedImage casing, boolean grate) {
