@@ -506,6 +506,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 minimumCasings(visualDefinition().countToken('B')),
                 false)
             .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.AirCompressor.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.ctrl"))
             .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.output_hatch"), 1)
             .addOtherStructurePart(

@@ -414,6 +414,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 MIN_MECHANICAL_CASINGS,
                 false)
             .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.LargeCokeOven.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.coke_oven.ctrl"))
             .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.coke_oven.input_bus"), 1)
             .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.coke_oven.output_bus"), 1)

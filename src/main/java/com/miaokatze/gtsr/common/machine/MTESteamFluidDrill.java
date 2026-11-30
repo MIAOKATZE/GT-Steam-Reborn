@@ -748,6 +748,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                 MIN_MECHANICAL_CASINGS,
                 false)
             .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.SteamFluidDrill.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.ctrl"))
             .addOtherStructurePart(
                 StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.steam_input"),

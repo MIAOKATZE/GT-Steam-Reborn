@@ -1,13 +1,13 @@
-gtsr.tooltip.mega_native.purpose=A twin steam turbine that expands along its main shaft and converts steam into electricity.
-gtsr.tooltip.mega_native.formula=Steady EU/t = §e40 × casing voltage × load × (2+extra rings) × singularity × steam × efficiency
+gtsr.tooltip.mega_native.purpose=Converts steam into electricity.
+gtsr.tooltip.mega_native.formula=Steady EU/t = 4 × voltage × power parameter × (2 + extra rings) × singularity factor × steam factor × efficiency.
 gtsr.tooltip.mega_native.baseline=LV steel array, [fluid:steam|ordinary steam], full load: the base ring counts as 2 groups, with a 150% efficiency cap and 20% steam savings.
-gtsr.tooltip.mega_native.conditions=The two singularities are mutually exclusive. The chip requires all 4 extra rings.
-gtsr.tooltip.mega_native.supply=[fluid:steam|Steam] and [fluid:ic2superheatedsteam|superheated steam] work from steel. Dense steam requires stainless steel and supercritical steam requires titanium. Both advanced families also require LuV casings or higher.
+gtsr.tooltip.mega_native.conditions=Only one singularity mode can be active. At four extra rings, the chip raises superheated and supercritical conversion without increasing steam draw for the same fuel.
+gtsr.tooltip.mega_native.supply=Steel accepts steam and superheated steam. Dense fuels require stainless steel, and supercritical fuels require titanium. Dense and supercritical fuels also require LuV casings or above.
 gtsr.tooltip.mega_native.rating=LV–UV casings determine the array voltage. Dynamo hatches need not match that tier.
 gtsr.tooltip.mega_native.glass=All glass must have the same tier, at least the casing tier. Glass above UV is accepted.
-gtsr.tooltip.mega_native.risk=Insufficient dynamo output capacity causes the array to explode.
-gtsr.tooltip.mega_native.sample=Full load at LuV, starting with the lowest structure material permitted for each steam type.
-gtsr.tooltip.mega_native.control=[right:Right-click] the controller with a screwdriver to cycle load settings.
+gtsr.tooltip.mega_native.risk=The turbine explodes if dynamo capacity is too low.
+gtsr.tooltip.mega_native.sample=Full load at LuV, starting with the lowest material allowed for each fuel.
+gtsr.tooltip.mega_native.control=[right:Right-click] with a screwdriver to cycle through 100%, 80%, 60%, 40% and 20% power.
 gtsr.tooltip.mega_native.structure=Hold [key:Left Shift] to view the structure.
 gtsr.tooltip.mega_native.column.upgrade=Cumulative upgrade
 gtsr.tooltip.mega_native.column.efficiency=Efficiency cap
@@ -18,7 +18,7 @@ gtsr.tooltip.mega_native.column.effect=Component or condition
 gtsr.tooltip.mega_native.column.power_term=Power term
 gtsr.tooltip.mega_native.column.cap_pp=Efficiency cap (pp)
 gtsr.tooltip.mega_native.column.saving_pp=Steam savings (pp)
-gtsr.tooltip.mega_native.step.base=Base steel array
+gtsr.tooltip.mega_native.step.base=Starting material %s
 gtsr.tooltip.mega_native.step.rings=Add 4 rings
 gtsr.tooltip.mega_native.step.tungsten=Fit tungstensteel parts
 gtsr.tooltip.mega_native.step.entangled=Add [item:gtsr:SteamEntangledSingularity@0|entangled singularity]
@@ -80,3 +80,9 @@ gtsr.tooltip.mega_native.effect.chip_critical=[item:gtsr:SteamTurbineCycleOverli
 gtsr.tooltip.mega_native.effect.chip_critical.power=Steam factor = 2.5
 gtsr.tooltip.mega_native.effect.chip_critical.efficiency=—
 gtsr.tooltip.mega_native.effect.chip_critical.savings=—
+gtsr.tooltip.mega_native.fuel_flow=Steam draw (L/t) = power before efficiency × (1 − steam savings) ÷ fuel value (EU/L).
+gtsr.tooltip.mega_native.cooling=Steam and dense steam condense into distilled water. Hotter steam cools one step at the same density. When the chip is active, all steam condenses directly.
+gtsr.tooltip.mega_native.column.fuel=Steam
+gtsr.tooltip.mega_native.column.fuel_factor=Steam factor
+gtsr.tooltip.mega_native.column.fuel_value=Fuel value (EU/L)
+gtsr.tooltip.mega_native.column.fuel_cap=Base efficiency cap

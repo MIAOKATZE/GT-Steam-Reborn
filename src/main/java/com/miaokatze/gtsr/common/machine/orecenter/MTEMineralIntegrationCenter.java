@@ -27,6 +27,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import org.joml.Vector3f;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
@@ -421,17 +422,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public String[] getStructureDescription(ItemStack stack) {
-        return new String[] { StatCollector.translateToLocal("gtsr.ore_center.structure.tier"),
-            StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"),
-            StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"),
-            optionalPortDescription() };
+        return structureDescription().toArray(new String[0]);
     }
 
-    private static String optionalPortDescription() {
-        String text = StatCollector.translateToLocal("gtsr.ore_center.structure.optional_ports");
-        return GTNLMixinSelection.pipelessEnabled()
-            ? text + " " + StatCollector.translateToLocal("gtsr.ore_center.structure.pipeless_supply")
-            : text;
+    private static List<String> structureDescription() {
+        var lines = ImmutableList.<String>builder()
+            .add(StatCollector.translateToLocal("gtsr.ore_center.structure.tier"),
+                StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"),
+                StatCollector.translateToLocal("gtsr.ore_center.structure.port_positions"),
+                StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"),
+                StatCollector.translateToLocal("gtsr.ore_center.structure.required_fluid_ports"),
+                StatCollector.translateToLocalFormatted("gtsr.ore_center.structure.port_limit", MAX_PORTS),
+                StatCollector.translateToLocal("gtsr.ore_center.structure.optional_ports"));
+        if (GTNLMixinSelection.pipelessEnabled())
+            lines.add(StatCollector.translateToLocal("gtsr.ore_center.structure.pipeless_supply"));
+        return lines.build();
     }
 
     @Override
@@ -638,20 +643,14 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder()
+        var tooltip = new MultiblockTooltipBuilder()
             .addMachineType(StatCollector.translateToLocal("gtsr.ore_center.tooltip.type"))
-            .addInfo("The controller plans and runs whole processing batches.")
+            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.use"))
             .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.terminal"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.virtual"))
-            .addInfo(StatCollector.translateToLocalFormatted("gtsr.ore_center.tooltip.ports", MAX_PORTS))
-            .addInfo("Sneak-screwdriver selects a module pad. Use screwdriver to install or return a package.")
-            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.tier"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.tier"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"))
-            .addStructureInfoSeparator()
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"))
-            .addStructureInfo(optionalPortDescription())
-            .toolTipFinisher("GTSR");
+            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.supply"))
+            .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.interruption"));
+        for (String line : structureDescription()) tooltip.addStructureInfo(line);
+        return tooltip.toolTipFinisher("GTSR");
     }
 
     @Override

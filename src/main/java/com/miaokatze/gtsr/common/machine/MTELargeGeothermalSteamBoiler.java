@@ -1060,6 +1060,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                 false)
             .addStructureInfo(
                 StatCollector.translateToLocal("gtsr.tooltip.structure.LargeGeothermalSteamBoiler.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.ctrl"))
             .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.input_hatch"), 1)
             .addOtherStructurePart(

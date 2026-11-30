@@ -197,9 +197,10 @@
     }},
     {"id":"machine.OverpressureHubStorageUnit","owner":{"machine":"OverpressureHubStorageUnit"},"tiers":{
       "common":[
-        {"type":"line","text":"§e3 级枢纽阵列§r的扩容部件，按安装格数叠加。"},
-        {"type":"table","columns":["安装位置","每格增加容量（L）"],"rows":[["蒸汽枢纽阵列","§620,480,000,000"],["蓄水枢纽阵列","§620,480,000"]]},
-        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+        {"type":"line","text":"§b适用钨钢级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §620,480,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §620,480,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.WaterCacheNode","owner":{"machine":"WaterCacheNode"},"tiers":{
@@ -251,7 +252,7 @@
         {"type":"binding"},
         {"type":"table","columns":["默认容量（L）","正面输出／枢纽传输上限（L/s）"],"rows":[["§632,000,000","§a2,000,000"]]},
         {"type":"divider"},
-        {"type":"line","text":"§e三级蓄水枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
+        {"type":"line","text":"§e钨钢蓄水枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
         {"type":"table","columns":["手持／目标","按键","功能"],"rows":[["节点 → 枢纽","[right:右击]","绑定一个"],["节点 → 枢纽","[key-right:Alt+右击]","绑定整组"],[" [item:gtsr:HubTerminal@0|机器终端] → 节点","[right:右击]","设置方向、速率及容量"]]},
         {"type":"line","text":"§7拆下后保留绑定。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
@@ -261,7 +262,7 @@
         {"type":"line","text":"独立储存§b任意单种流体§r，向正面自动输出；绑定后可§b跨维度收发§r。"},
         {"type":"binding"},
         {"type":"line","text":"§632,000,000 L§r 容量  §a2,000,000 L/s§r 传输上限"},
-        {"type":"line","text":"§e三级蓄水枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
+        {"type":"line","text":"§e钨钢蓄水枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -530,75 +531,59 @@
     }},
     {"id":"machine.SteamHubArray","owner":{"machine":"SteamHubArray"},"tiers":{
       "common":[
-        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]枢纽：节点管理"},
-        {"type":"line","text":"§b集中储存与远程分发蒸汽。同一枢纽同时只存一种，排空后可换种。"},
-        {"type":"line","text":"§6收发§r：管道接枢纽专用输入／输出仓；远端接已绑定缓存节点或奇点仓，可跨维度传输。"},
-        {"type":"table","columns":["等级","匹配存储单元","每格基础容量（L）"],"rows":[["1","枢纽存储单元","320,000,000"],["2","加固枢纽存储单元","1,280,000,000"],["3","超压枢纽存储单元","20,480,000,000"]],"title":"§6扩容"},
-        {"type":"line","text":"§7总容量＝实际存储单元数×每格基础容量×芯片倍率；加高阵列可增加存储位。"},
-        {"type":"divider"},
-        {"type":"table","columns":["控制器槽","容量倍率","远程绑定"],"rows":[["无芯片","×1","关闭"],[" [item:gtsr:HubSingularityChip@0|枢纽奇点升级芯片] ","×5","基础／加固节点、奇点仓"],[" [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片] ","×20","上述全部＋超压节点"]],"title":"§6强化芯片仅等级3生效"},
-        {"type":"line","text":"§6绑定§r：手持对应节点／奇点仓[right:右击]控制器绑定一件；[key-right:Alt+右击]绑定手持整组。"},
-        {"type":"line","text":"§6管理§r：可在已绑节点列表调整方向、速率与容量。"},
-        {"type":"line","text":"§a蒸汽品级§r： [fluid:steam|蒸汽]／ [fluid:ic2superheatedsteam|过热蒸汽] 可直接接收；等级3加强化芯片后，才接收 [fluid:supercriticalsteam|超临界蒸汽] 及三种致密蒸汽。"},
-        {"type":"line","text":"§7首次绑定消耗：基础缓存不消耗奇点；加固缓存与奇点蒸汽仓各1个奇点；超压缓存8个。重新绑定不再消耗。"},
-        {"type":"warning","text":"螺丝刀[right:右击]切换溢流输入：开启后满仓仍收液，超出容量的流体直接销毁。"},
-        {"type":"divider"},
-        {"type":"line","text":"§6结构扩展§r：1～30组叠加层，每组25个存储位；总高3～32格。"},
-        {"type":"line","text":"§7全息投影的[height]设1～30选择叠加层数，[casing]选择统一材质档位；未设时按触发物堆叠数。"},
-        {"type":"line","text":"§7等级1青铜、等级2钢、等级3钨钢；机壳、管道、框架及齿轮箱按结构页统一。无需维护仓。"},
+        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击] 查看节点"},
+        {"type":"line","text":"§b集中储汽；同时只存一种。"},
+        {"type":"table","columns":["材质","单元容量 (L)"],"rows":[["青铜","320,000,000"],["钢","1,280,000,000"],["铝","2,560,000,000"],["不锈钢","5,120,000,000"],["钛","10,240,000,000"],["钨钢","20,480,000,000"]]},
+        {"type":"line","text":"奇点升级芯片 ×5；钨钢可用强化芯片 ×20。"},
+        {"type":"line","text":"常规输入 [fluid:steam|蒸汽] / [fluid:ic2superheatedsteam|过热蒸汽]"},
+        {"type":"line","text":"钨钢装强化芯片后可储存全部六种蒸汽。"},
+        {"type":"line","text":"装芯片后，手持节点 [right:右击] 绑定。"},
+        {"type":"warning","text":"开启溢流输入会销毁超出容量的流体。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ],
       "quick":[
-        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]枢纽：节点管理"},
-        {"type":"line","text":"§b蒸汽集中缓存与跨维度收发；同时只存一种。"},
-        {"type":"line","text":"管道接专用枢纽仓；装芯片后手持节点[right:右击]绑定。"},
-        {"type":"line","text":"普通芯片容量×5；等级3强化芯片×20。"},
-        {"type":"warning","text":"开启溢流输入后，多余流体直接销毁。"},
-        {"type":"line","text":" [fluid:steam|蒸汽]、 [fluid:ic2superheatedsteam|过热蒸汽] 可直接接收； [fluid:supercriticalsteam|超临界蒸汽] 与三种致密蒸汽须三级枢纽装强化芯片。"},
+        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击] 查看节点"},
+        {"type":"line","text":"§b集中储汽；同时只存一种。"},
+        {"type":"line","text":"钨钢装强化芯片后可储存全部六种蒸汽。"},
+        {"type":"warning","text":"开启溢流输入会销毁超出容量的流体。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.WaterHubArray","owner":{"machine":"WaterHubArray"},"tiers":{
       "common":[
-        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]枢纽：节点管理"},
-        {"type":"line","text":"§b集中储存与远程分发任意流体。同一枢纽同时只存一种，排空后可换种。"},
-        {"type":"line","text":"§6收发§r：管道接枢纽专用输入／输出仓；远端接已绑定缓存节点或奇点仓，可跨维度传输。"},
-        {"type":"table","columns":["等级","匹配存储单元","每格基础容量（L）"],"rows":[["1","枢纽存储单元","1,280,000"],["2","加固枢纽存储单元","5,120,000"],["3","超压枢纽存储单元","20,480,000"]],"title":"§6扩容"},
-        {"type":"line","text":"§7总容量＝实际存储单元数×每格基础容量×芯片倍率；加高阵列可增加存储位。"},
-        {"type":"divider"},
-        {"type":"table","columns":["控制器槽","容量倍率","远程绑定"],"rows":[["无芯片","×1","关闭"],[" [item:gtsr:HubSingularityChip@0|枢纽奇点升级芯片] ","×5","基础／加固节点、奇点仓"],[" [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片] ","×20","上述全部＋超压节点"]],"title":"§6强化芯片仅等级3生效"},
-        {"type":"line","text":"§6绑定§r：手持对应节点／奇点仓[right:右击]控制器绑定一件；[key-right:Alt+右击]绑定手持整组。"},
-        {"type":"line","text":"§6管理§r：可在已绑节点列表调整方向、速率与容量。"},
-        {"type":"line","text":"§7流体缓存节点和奇点流体仓绑定不消耗奇点；已有流体时，另一种流体不能混入。"},
-        {"type":"warning","text":"螺丝刀[right:右击]切换溢流输入：开启后满仓仍收液，超出容量的流体直接销毁。"},
-        {"type":"divider"},
-        {"type":"line","text":"§6结构扩展§r：1～30组叠加层，每组9个存储位；总高2～31格。"},
-        {"type":"line","text":"§7全息投影的[height]设1～30选择叠加层数，[casing]选择统一材质档位；未设时按触发物堆叠数。"},
-        {"type":"line","text":"§7等级1青铜、等级2钢、等级3钨钢；机壳、管道、框架按结构页统一。无需维护仓。"},
+        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击] 查看节点"},
+        {"type":"line","text":"§b集中储存任意流体；同时只存一种。"},
+        {"type":"table","columns":["材质","单元容量 (L)"],"rows":[["青铜","1,280,000"],["钢","5,120,000"],["铝","7,680,000"],["不锈钢","10,240,000"],["钛","15,360,000"],["钨钢","20,480,000"]]},
+        {"type":"line","text":"奇点升级芯片 ×5；钨钢可用强化芯片 ×20。"},
+        {"type":"line","text":"装芯片后，手持节点 [right:右击] 绑定。"},
+        {"type":"warning","text":"开启溢流输入会销毁超出容量的流体。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ],
       "quick":[
-        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]枢纽：节点管理"},
-        {"type":"line","text":"§b通用流体集中缓存与跨维度收发；同时只存一种。"},
-        {"type":"line","text":"管道接专用枢纽仓；装芯片后手持节点[right:右击]绑定。"},
-        {"type":"line","text":"普通芯片容量×5；等级3强化芯片×20。"},
-        {"type":"warning","text":"开启溢流输入后，多余流体直接销毁。"},
+        {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击] 查看节点"},
+        {"type":"line","text":"§b集中储存任意流体；同时只存一种。"},
+        {"type":"line","text":"奇点升级芯片 ×5；钨钢可用强化芯片 ×20。"},
+        {"type":"warning","text":"开启溢流输入会销毁超出容量的流体。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.SteamHubInputHatch","owner":{"machine":"SteamHubInputHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"§b蒸汽枢纽阵列§r的输入口，直接注入阵列，无独立缓存。"},
-        {"type":"line","text":" [fluid:steam|蒸汽]、 [fluid:ic2superheatedsteam|过热蒸汽] 可直接输入；§e三级阵列＋强化芯片§r可接收全部六种蒸汽。"},
-        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+        {"type":"line","text":"§b向蒸汽枢纽输入蒸汽。"},
+        {"type":"line","text":"流体与枢纽直接交换，仓内无缓存。"},
+        {"type":"line","text":"常规输入 [fluid:steam|蒸汽] / [fluid:ic2superheatedsteam|过热蒸汽]"},
+        {"type":"line","text":"钨钢装强化芯片后可储存全部六种蒸汽。"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.SteamHubOutputHatch","owner":{"machine":"SteamHubOutputHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"直接从§b蒸汽枢纽阵列§r输出当前存储的流体，无独立缓存。"},
-        {"type":"line","text":"自动输出上限 §a20,000,000 L/s§r。"},
-        {"type":"line","text":"螺丝刀 [right:右击] 切换§e溢流输出§r：储量达到容量的 §e90%§r 才输出。"},
-        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+        {"type":"line","text":"§b从蒸汽枢纽输出当前储存的蒸汽。"},
+        {"type":"line","text":"流体与枢纽直接交换，仓内无缓存。"},
+        {"type":"line","text":"常规输入 [fluid:steam|蒸汽] / [fluid:ic2superheatedsteam|过热蒸汽]"},
+        {"type":"line","text":"钨钢装强化芯片后可储存全部六种蒸汽。"},
+        {"type":"line","text":"主动输出上限 §620,000,000§r L/s"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.WaterHubInputHatch","owner":{"machine":"WaterHubInputHatch"},"tiers":{
@@ -625,16 +610,18 @@
     }},
     {"id":"machine.HubStorageUnit","owner":{"machine":"HubStorageUnit"},"tiers":{
       "common":[
-        {"type":"line","text":"§e1 级枢纽阵列§r的扩容部件，按安装格数叠加。"},
-        {"type":"table","columns":["安装位置","每格增加容量（L）"],"rows":[["蒸汽枢纽阵列","§6320,000,000"],["蓄水枢纽阵列","§61,280,000"]]},
-        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+        {"type":"line","text":"§b适用青铜级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §6320,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §61,280,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.ReinforcedHubStorageUnit","owner":{"machine":"ReinforcedHubStorageUnit"},"tiers":{
       "common":[
-        {"type":"line","text":"§e2 级枢纽阵列§r的扩容部件，按安装格数叠加。"},
-        {"type":"table","columns":["安装位置","每格增加容量（L）"],"rows":[["蒸汽枢纽阵列","§61,280,000,000"],["蓄水枢纽阵列","§65,120,000"]]},
-        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+        {"type":"line","text":"§b适用钢级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §61,280,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §65,120,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.OverpressureSteamCacheNode","owner":{"machine":"OverpressureSteamCacheNode"},"tiers":{
@@ -644,7 +631,7 @@
         {"type":"binding"},
         {"type":"table","columns":["默认容量（L）","正面输出／枢纽传输上限（L/s）"],"rows":[["§6256,000,000","§a64,000,000"]]},
         {"type":"divider"},
-        {"type":"line","text":"§e三级蒸汽枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
+        {"type":"line","text":"§e钨钢蒸汽枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
         {"type":"line","text":"首次消耗 §68 个 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]§r。"},
         {"type":"table","columns":["手持／目标","按键","功能"],"rows":[["节点 → 枢纽","[right:右击]","绑定一个"],["节点 → 枢纽","[key-right:Alt+右击]","绑定整组"],[" [item:gtsr:HubTerminal@0|机器终端] → 节点","[right:右击]","设置方向、速率及容量"]]},
         {"type":"line","text":"§7拆下后保留绑定。"},
@@ -655,7 +642,7 @@
         {"type":"line","text":"独立储存§b六种蒸汽§r，向正面自动输出；绑定后可§b跨维度收发§r。"},
         {"type":"binding"},
         {"type":"line","text":"§6256,000,000 L§r 容量  §a64,000,000 L/s§r 传输上限"},
-        {"type":"line","text":"§e三级蒸汽枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
+        {"type":"line","text":"§e钨钢蒸汽枢纽§r装§e [item:gtsr:ReinforcedHubSingularityChip@0|强化奇点枢纽升级芯片]§r。"},
         {"type":"line","text":"首次消耗 §68 个 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]§r。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
@@ -689,103 +676,75 @@
     }},
     {"id":"machine.LargeGeothermalSteamBoiler","owner":{"machine":"LargeGeothermalSteamBoiler"},"tiers":{
       "common":[
-        {"type":"line","text":"§b烧 [fluid:lava|熔岩] 升热，把 [fluid:water|水] 持续变成蒸汽，并随每批 [fluid:lava|熔岩] 抽取矿物副产。"},
-        {"type":"line","text":"§6热量循环§r：每批耗1,000 L [fluid:lava|熔岩]；连续运行升温，闲置降温。热量越高，产汽越多，每批 [fluid:lava|熔岩] 也烧得越久。"},
-        {"type":"table","columns":["配置","蒸汽（L/s）"," [fluid:lava|熔岩] 批时（秒）"],"rows":[["青铜","60,000","10"],["钢","149,920","约5"],["钢＋ [item:gtsr:GeothermalOverheatChip@0|地热过热芯片] ","149,920（过热）","4"]],"title":"§a100%热量、无垢、足 [fluid:water|水] "},
-        {"type":"line","text":"§6芯片§r：放入钢级控制器槽，改产 [fluid:ic2superheatedsteam|过热蒸汽]，并增加 [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉] 的抽取机会；青铜不生效。"},
+        {"type":"line","text":"消耗 [fluid:lava|岩浆] 蓄热，每消耗 1 L [fluid:water|水] 产 160 L [fluid:steam|蒸汽] 。升温增加产量，结垢会减产。"},
         {"type":"divider"},
-        {"type":"line","text":"§6超压§r：100%热量后，螺丝刀[right:右击]开启，热量上限200%；升温速度降为1/5，降温加倍，跌破100%自动退出。"},
-        {"type":"line","text":"§6防垢§r：1 L [fluid:water|水] 产160 L蒸汽； [fluid:ic2distilledwater|蒸馏水] 免垢。满垢只剩1%产量，每10分钟提醒所有者；空手[key-right:Shift+右击]除垢。"},
-        {"type":"warning","text":" [fluid:water|普通水] 在超压时会更快结垢。缺水后须补水并重新开机；出口放不下的蒸汽会丢失。"},
-        {"type":"line","text":"§7无需维护仓。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
-      ],
-      "detail":[
-        {"type":"line","text":"§b烧 [fluid:lava|熔岩] 升热，把 [fluid:water|水] 持续变成蒸汽，并随每批 [fluid:lava|熔岩] 抽取矿物副产。"},
-        {"type":"line","text":"§6热量循环§r：每批耗1,000 L [fluid:lava|熔岩]；连续运行升温，闲置降温。热量越高，产汽越多，每批 [fluid:lava|熔岩] 也烧得越久。"},
-        {"type":"table","columns":["配置","蒸汽（L/s）"," [fluid:lava|熔岩] 批时（秒）"],"rows":[["青铜","60,000","10"],["钢","149,920","约5"],["钢＋ [item:gtsr:GeothermalOverheatChip@0|地热过热芯片] ","149,920（过热）","4"]],"title":"§a100%热量、无垢、足 [fluid:water|水] "},
-        {"type":"line","text":"§6芯片§r：放入钢级控制器槽，改产 [fluid:ic2superheatedsteam|过热蒸汽]，并增加 [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉] 的抽取机会；青铜不生效。"},
-        {"type":"divider"},
-        {"type":"line","text":"§6超压§r：100%热量后，螺丝刀[right:右击]开启，热量上限200%；升温速度降为1/5，降温加倍，跌破100%自动退出。"},
-        {"type":"line","text":"§6防垢§r：1 L [fluid:water|水] 产160 L蒸汽； [fluid:ic2distilledwater|蒸馏水] 免垢。满垢只剩1%产量，每10分钟提醒所有者；空手[key-right:Shift+右击]除垢。"},
-        {"type":"warning","text":" [fluid:water|普通水] 在超压时会更快结垢。缺水后须补水并重新开机；出口放不下的蒸汽会丢失。"},
-        {"type":"divider"},
-        {"type":"table","columns":["配置","100%→200%产汽（L/s）"," [fluid:lava|熔岩] 批时（秒）"],"rows":[["青铜","60,000→120,000","10→17"],["钢","149,920→299,840","4.95→6.95"],["钢＋芯片","149,920→299,840","4→4.95"]],"title":"§a100%后开超压并升至200%；足 [fluid:water|水]、无垢"},
-        {"type":"line","text":"§7冷态每批 [fluid:lava|熔岩] 仅3秒；热起来既增加产汽，也降低 [fluid:lava|熔岩] 平均耗速。蒸汽由工作 [fluid:water|水] 独立结算。"},
-        {"type":"line","text":"§b产汽（L/s）=160×floor[基础水量×热量/100×(1−0.99×结垢/100)]。"},
-        {"type":"line","text":"§7基础水量：青铜375 L/s，钢937 L/s；用水先整升取整，再换算蒸汽。"},
-        {"type":"divider"},
-        {"type":"table","columns":["副产物","每批独立概率（%）"],"rows":[["黑曜石","20"],["灰烬","10"],[" [item:gregtech:gt.metaitem.01@2022|硫粉] ","8"],[" [item:gregtech:gt.metaitem.01@2921|钽铁矿粉] ","4"],[" [item:gregtech:gt.metaitem.01@2697|氧化铝粉] ","6"],[" [item:gregtech:gt.metaitem.01@10035|铜锭] ","2"],[" [item:gregtech:gt.metaitem.01@10057|锡锭] ","1"],[" [item:gregtech:gt.metaitem.01@10054|银锭] ","0.5"],[" [item:minecraft:gold_ingot@0|金锭] ","0.35"],[" [item:gregtech:gt.metaitem.01@2021|磷粉]（芯片）","0.1"],[" [item:gregtech:gt.metaitem.01@2375|金红石粉]（芯片）","0.05"],[" [item:gregtech:gt.metaitem.01@2910|白钨矿粉]（芯片）","0.02"]],"title":"§6每批 [fluid:lava|熔岩] 独立抽取，产物交付输出总线"},
-        {"type":"line","text":"§7 [fluid:water|普通水] 常态运行1小时后开始结垢；超压跳过延迟，单次结垢增量×20。 [fluid:ic2distilledwater|蒸馏水] 始终免垢。"},
-        {"type":"line","text":"§7无需维护仓。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"100% 热量 · 无结垢 · 无芯片","columns":["材质","产汽（L/s）","岩浆周期（tick）","装芯片（tick）"],"rows":[["青铜","60,000","200","—"],["钢","149,920","100","80"],["铝","256,000","64","64"],["不锈钢","400,000","40","40"],["钛","640,000","24","24"],["钨钢","960,000","12","12"]]},
+        {"type":"line","text":"每个加热周期消耗 1,000 L [fluid:lava|岩浆] 。钢及以上装入 [item:gtsr:GeothermalOverheatChip@0|地热过热芯片] 可产 [fluid:ic2superheatedsteam|过热蒸汽] 。"},
+        {"type":"line","text":"热量达到 100% 后，可用螺丝刀[right:右击]开启超压，热量上限升至 200%。 [fluid:ic2distilledwater|蒸馏水] 可避免结垢。"},
+        {"type":"line","text":"水源中断会停止产汽。补水后用电源按钮或软锤重新开启。"},
+        {"type":"warning","text":"蒸汽出口放不下时，多余产出会丢失。"}
       ],
       "quick":[
-        {"type":"line","text":"§b [fluid:lava|熔岩] 升热、 [fluid:water|水] 转蒸汽；越热产汽越多、每桶 [fluid:lava|熔岩] 越耐烧。"},
-        {"type":"line","text":"每轮 [fluid:lava|熔岩] 均可产矿物副产；钢级装芯片改产 [fluid:ic2superheatedsteam|过热蒸汽]，并增加三种矿粉。"},
-        {"type":"line","text":"满热后螺丝刀 [right:右击] 开超压，热量上限 200%； [fluid:water|普通水] 更快结垢。"},
-        {"type":"line","text":" [fluid:ic2distilledwater|蒸馏水] 防垢；空手[key-right:Shift+右击]除垢。"},
-        {"type":"warning","text":"缺水须重开；堵出口会丢蒸汽。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"消耗 [fluid:lava|岩浆] 蓄热，每消耗 1 L [fluid:water|水] 产 160 L [fluid:steam|蒸汽] 。升温增加产量，结垢会减产。"},
+        {"type":"line","text":"每加热周期耗岩浆 1,000 L。满温无结垢时，青铜产 60,000 L/s，钨钢产 960,000 L/s。"},
+        {"type":"line","text":"蒸馏水能避免结垢。钢起可用芯片切换为过热蒸汽。"}
       ]
     }},
     {"id":"machine.HeavySteamTurbine","owner":{"machine":"HeavySteamTurbine"},"tiers":{
       "common":[
-        {"type":"line","text":"§b紧凑蒸汽发电机组：机壳、管道、齿轮与框架统一青铜或钢，不可叠加。"},
-        {"type":"table","columns":["供汽工况","额定汽耗（L/s）","满暖功率（EU/t）","热值（EU/L）","效率上限"],"rows":[["青铜 [fluid:steam|蒸汽] ","10,240","320","0.5","125%"],["钢 [fluid:steam|蒸汽] ","40,960","1,536","0.5","150%"],["钢 [fluid:ic2superheatedsteam|过热蒸汽] ","20,480","2,048","1","200%"]],"title":"§a额定供汽量、暖至效率上限"},
-        {"type":"line","text":"§6先暖机§r：冷启动0%；累计工作每秒＋2个百分点至100%，之后持续达到额定供汽量每秒＋1个百分点，才达到上表功率。"},
-        {"type":"line","text":"§7欠供按实际耗汽降功率，未送出的整 EU 保留在机内。"},
+        {"type":"line","text":"独立 [fluid:steam|蒸汽] 发电机组。额定输出取决于材质、蒸汽类型和当前效率。"},
         {"type":"divider"},
-        {"type":"table","columns":["输入","工作返流"],"rows":[[" [fluid:steam|蒸汽] ","每160 L返1 L [fluid:ic2distilledwater|蒸馏水] "],["钢级 [fluid:ic2superheatedsteam|过热蒸汽] ","等量返 [fluid:steam|蒸汽] "]],"title":"§6返流必须留出口"},
-        {"type":"line","text":"支持普通、多安培及激光动力仓；供汽、动力仓输出能力和返流空间共同限制功率。"},
-        {"type":"warning","text":"负载不足额定时，生效效率最多100%，但保留已积累暖机效率；消除供汽或出口瓶颈后自动恢复。"},
-        {"type":"line","text":"§7停工每秒−10个百分点；100%以下短暂断汽保留累计暖机进度。"},
-        {"type":"line","text":"§7无需维护仓。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"额定流量与 100% 效率发电","columns":["材质","普通（L/t）","高温（L/t）","发电（EU/t）"],"rows":[["青铜","512","—","256"],["钢","2,048","1,024","1,024"],["铝","8,192","4,096","4,096"],["不锈钢","16,384","8,192","8,192"],["钛","32,768","16,384","16,384"],["钨钢","65,536","32,768","32,768"]]},
+        {"type":"table","title":"满流量的效率上限","columns":["材质","普通","过热","超临界"],"rows":[["青铜","125%","—","—"],["钢","150%","200%","—"],["铝","165%","220%","—"],["不锈钢","180%","235%","—"],["钛","195%","250%","300%"],["钨钢","210%","275%","325%"]]},
+        {"type":"line","text":"高温列适用于过热和超临界。致密蒸汽的实际流量为表中同温度流量的 1/1,000。"},
+        {"type":"line","text":"流量不足时，发电效率至多 100%。冷却返流或动力仓堵塞时会限流或停机。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热和超临界各降一级，致密返流保持致密。普通与致密普通冷凝为蒸馏水。"}
       ],
       "quick":[
-        {"type":"line","text":"§b独立蒸汽发电，需要持续供汽暖机，不可叠加。"},
-        {"type":"line","text":"满暖：青铜 [fluid:steam|蒸汽] 320、钢 [fluid:steam|蒸汽] 1,536、钢 [fluid:ic2superheatedsteam|过热蒸汽] 2,048 EU/t。"},
-        {"type":"line","text":" [fluid:steam|蒸汽] 160:1返 [fluid:water|水]， [fluid:ic2superheatedsteam|过热蒸汽] 等量返 [fluid:steam|蒸汽]；动力仓和返流出口保持畅通。"},
-        {"type":"line","text":"欠载时效率最多 100%；恢复额定负载后沿用已积累的暖机效率。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"独立 [fluid:steam|蒸汽] 发电机组。额定输出取决于材质、蒸汽类型和当前效率。"},
+        {"type":"line","text":"100% 效率下，青铜额定发电 256 EU/t，钨钢为 32,768 EU/t。足额供汽才能超过 100% 效率。"},
+        {"type":"line","text":"冷却返流或动力仓堵塞会限流或停机。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"}
       ]
     }},
     {"id":"machine.SteamFluidDrill","owner":{"machine":"SteamFluidDrill"},"tiers":{
       "common":[
-        {"type":"line","text":"§b用蒸汽直接产出水介质，无需消耗地下油藏；青铜仅产 [fluid:water|水]，钢可切四种流体。"},
-        {"type":"line","text":"§6连续运转§r：效率决定产量；青铜约5分钟、钢约1小时暖至满效。默认 [fluid:water|水] 模式，缺汽或切换模式都会清空效率。"},
-        {"type":"table","columns":[" [fluid:steam|蒸汽] 工况","青铜产量（L/s）","钢产量（L/s）","耗汽（L/s）"],"rows":[[" [fluid:water|水] ","200～2,000","200～8,000","1,000"],[" [fluid:ic2distilledwater|蒸馏水] ","不可用","40～1,600","1,000"],[" [fluid:saltwater|盐水] ","不可用","20～800","4,000"],[" [fluid:lava|岩浆]：下界","不可用","10～400","4,000"],[" [fluid:lava|岩浆]：其他维度","不可用","1～40","4,000"]],"title":"§a冷机→满效； [fluid:steam|蒸汽]／ [fluid:ic2superheatedsteam|过热蒸汽] 耗量相同"},
-        {"type":"line","text":"§a整批使用 [fluid:ic2superheatedsteam|过热蒸汽] 时，表内产量提高至2倍；每轮仍为1秒，耗汽量不变。"},
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 抽取流体。青铜仅抽 [fluid:water|水] ，钢及以上可用螺丝刀切换 [fluid:ic2distilledwater|蒸馏水] 、 [fluid:saltwater|盐水] 或 [fluid:lava|岩浆] 。"},
         {"type":"divider"},
-        {"type":"line","text":"§6选模式§r：钢级螺丝刀[right:右击]轮换四种产出；切换后须重新积累效率。"},
-        {"type":"line","text":"§a回收§r：装蒸汽冷却仓可回收 [fluid:steam|蒸汽] 凝水；装耐压蒸汽冷却仓回收 [fluid:ic2superheatedsteam|过热蒸汽] 返出的 [fluid:steam|蒸汽]。"},
-        {"type":"warning","text":"输出仓须容纳整轮产物。混供时优先使用足额 [fluid:ic2superheatedsteam|过热蒸汽]，否则使用足额 [fluid:steam|蒸汽]；每轮只使用一种蒸汽。"},
-        {"type":"line","text":"§7无需维护仓。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"满效水模式 · 普通蒸汽每周期 20 tick","columns":["材质","产水（L/周期）","耗汽（L/周期）"],"rows":[["青铜","2,000","1,000"],["钢","8,000","1,000"],["铝","12,000","2,200"],["不锈钢","18,000","4,000"],["钛","28,000","7,200"],["钨钢","44,000","12,000"]]},
+        {"type":"table","title":"钢及以上的模式换算","columns":["模式","产量占水模式","周期耗汽"],"rows":[["水","100%","×1"],["蒸馏水","20%","×1"],["盐水","10%","×4"],["岩浆","0.5%","×4"],["下界岩浆","5%","×4"]]},
+        {"type":"line","text":"每周期从基础 200 L 起随效率增长，切换模式后重置效率。 支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热与超临界使周期分别加快至 4 倍和 16 倍，每周期产量由模式和效率决定。"},
+        {"type":"line","text":"对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"§b蒸汽直接产 [fluid:water|水]；钢级另可产 [fluid:ic2distilledwater|蒸馏水]、 [fluid:saltwater|盐水] 和 [fluid:lava|岩浆]。"},
-        {"type":"line","text":"青铜／钢满效产 [fluid:water|水] 2,000／8,000 L/s；暖机约5分钟／1小时。"},
-        {"type":"line","text":"§a整轮 [fluid:ic2superheatedsteam|过热蒸汽] 使产量翻倍，周期与耗汽量不变；混供优先足额过热蒸汽。"},
-        {"type":"line","text":"钢级螺丝刀[right:右击]切模式，缺汽或切换重置效率。"},
-        {"type":"line","text":" [fluid:water|水]／ [fluid:ic2distilledwater|蒸馏水] 耗汽1,000 L/s； [fluid:saltwater|盐水]／ [fluid:lava|岩浆] 4,000 L/s。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 抽取流体。青铜仅抽 [fluid:water|水] ，钢及以上可用螺丝刀切换 [fluid:ic2distilledwater|蒸馏水] 、 [fluid:saltwater|盐水] 或 [fluid:lava|岩浆] 。"},
+        {"type":"line","text":"满效每周期产水 2,000 至 44,000 L，普通蒸汽水模式每周期耗 1,000 至 12,000 L。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热与超临界使周期分别加快至 4 倍和 16 倍，每周期产量由模式和效率决定。"}
       ]
     }},
     {"id":"machine.CrustSteamBorer","owner":{"machine":"CrustSteamBorer"},"tiers":{
       "common":[
-        {"type":"line","text":"§b持续供汽，从主世界或下界的矿池随机采矿。"},
-        {"type":"line","text":"§7只支持主世界与下界；直接产矿，不挖掘地形。"},
+        {"type":"line","text":"消耗 [fluid:steam|蒸汽] ，在主世界和下界抽取虚空矿物。"},
         {"type":"divider"},
-        {"type":"line","text":"§7§b [fluid:steam|蒸汽] §r§7耗量§62,000§r§7 L/s；改供§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7后耗量与速度都变为§64§r§7倍。"},
-        {"type":"line","text":"§7连续运行会暖机：采矿间隔由§625§r§7秒逐渐缩至§612.5§r§7秒，再叠加供汽加速；停机会很快失去温度。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"普通蒸汽工况","columns":["材质","冷机（tick）","满温（tick）","抽取次数/周期","耗汽（L/t）"],"rows":[["青铜","500","250","1","100"],["钢","500","250","1","100"],["铝","360","180","2","450"],["不锈钢","270","135","4","1,300"],["钛","200","100","6","3,000"],["钨钢","140","70","10","8,000"]]},
+        {"type":"line","text":"预热缩短周期。已抽出的矿物等待输出仓腾出空间后排出。 支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"在主世界、下界的矿池采矿，不挖地形。"},
-        {"type":"line","text":"持续供汽暖机提速，停机降温；改用 [fluid:ic2superheatedsteam|过热蒸汽]，耗量与速度均 ×4。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"消耗 [fluid:steam|蒸汽] ，在主世界和下界抽取虚空矿物。"},
+        {"type":"line","text":"青铜冷机每 500 tick 抽取 1 次，钨钢每 140 tick 抽取 10 次。满温用时减半。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
     }},
     {"id":"machine.CrustMatterAggregator","owner":{"machine":"CrustMatterAggregator"},"tiers":{
@@ -826,81 +785,108 @@
     }},
     {"id":"machine.VeinSteamPyrolyzer","owner":{"machine":"VeinSteamPyrolyzer"},"tiers":{
       "common":[
-        {"type":"line","text":"§b向已有地下流体矿脉注汽富集，提高每抽流量。"},
-        {"type":"line","text":"§7适用于原油、 [fluid:water|水]、天然气等地下流体；无法在空白区块创造矿脉。"},
-        {"type":"table","columns":["结构"," [fluid:steam|蒸汽]（L/s）","周期（秒）","每周期每抽增量（L）","每抽上限（L）"],"rows":[["§7青铜","§7§61,000§r§7","§7§6360§r§7","§7§62§r§7","§7§6500§r§7"],["§7钢","§7§64,000§r§7","§7§6180§r§7","§7§65§r§7","§7§62,000§r§7"]]},
+        {"type":"line","text":"用 [fluid:steam|蒸汽] 补充工作范围内已有同种流体的地下储量。"},
         {"type":"divider"},
-        {"type":"line","text":"§7建在有地下流体的区块上；仅富集范围内同种、尚未枯竭的矿脉，范围芯片可扩大覆盖区块。"},
-        {"type":"line","text":"§7§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7耗量与速度都为§64§r§7倍；达到每抽上限后继续供汽不能再提高储量。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"普通蒸汽工况","columns":["材质","周期（秒）","耗汽（L/t）","回填（L/区块）","上限（L/区块）"],"rows":[["青铜","360","50","2","500"],["钢","180","200","5","2,000"],["铝","142.5","430","8","3,000"],["不锈钢","110","840","12","4,500"],["钛","82.5","1,720","18","6,000"],["钨钢","60","3,800","28","8,000"]]},
+        {"type":"line","text":"基础范围为 1×1 区块。范围芯片可扩大至 2×2、4×4 或 8×8。 支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"向地下流体矿脉注汽，提高每抽流量；仅作用于同种、未枯竭的矿脉。"},
-        {"type":"line","text":"控制器装范围芯片可覆盖邻近区块。 [fluid:ic2superheatedsteam|过热蒸汽] 的速度与耗量均 ×4。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"用 [fluid:steam|蒸汽] 补充工作范围内已有同种流体的地下储量。"},
+        {"type":"line","text":"基础范围 1×1 区块。青铜每 360 秒回填 2 L，钨钢每 60 秒回填 28 L，按区块计。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
     }},
     {"id":"machine.LargeSteamFurnace","owner":{"machine":"LargeSteamFurnace"},"tiers":{
       "common":[
-        {"type":"line","text":"§b同时熔炼多份物料；钢结构更快、更省汽。"},
-        {"type":"table","columns":["结构","并行上限","配方用时","耗汽率倍率"],"rows":[["§7青铜","§7§624§r§7","§7×§60.4§r§7","§7×§60.6§r§7"],["§7钢","§7§648§r§7","§7×§60.2§r§7","§7×§60.4§r§7"]]},
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 驱动并行熔炼。"},
         {"type":"divider"},
-        {"type":"line","text":"§7实际耗汽随配方和同时加工的份数变化；装冷却仓可收回使用蒸汽后的 [fluid:water|水] 或返汽。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"熔炼基础参数","columns":["材质","最大并行","原配方用时","基础耗汽率"],"rows":[["青铜","24","×0.40","40%"],["钢","48","×0.20","43%"],["铝","80","×0.16","46%"],["不锈钢","112","×0.125","49%"],["钛","160","×0.10","52%"],["钨钢","224","×0.08","56%"]]},
+        {"type":"line","text":"每 tick 的基础耗汽按配方 EU/t × 实际并行数 × 基础耗汽率计算。支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"蒸汽并行熔炼：青铜最多 24 份，钢最多 48 份且更快、更省汽。"},
-        {"type":"line","text":"实际耗汽随配方和并行变化，冷却仓可回收凝水或返汽。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 驱动并行熔炼。"},
+        {"type":"line","text":"青铜至钨钢最大并行 24 至 224。基础用时从原配方的 40% 降到 8%。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
     }},
     {"id":"machine.AirCompressor","owner":{"machine":"AirCompressor"},"tiers":{
       "common":[
-        {"type":"line","text":"§b消耗蒸汽，持续收集所在环境的气体。"},
-        {"type":"line","text":"§7普通地区产 [fluid:air|空气]，下界产 [fluid:netherair|下界空气]；繁荣维度按群系改变产物，选址前先确认所需气体。"},
+        {"type":"line","text":"用 [fluid:steam|蒸汽] 压缩环境空气。下界产出 [fluid:netherair|下界空气] ，繁荣维度按群系产气。"},
         {"type":"divider"},
-        {"type":"table","columns":["结构"," [fluid:steam|蒸汽]（L/s）","气体产量（L/s）"],"rows":[["§7青铜","§7§6400§r§7","§7§6800§r§7"],["§7钢","§7§61,200§r§7","§7§63,200§r§7"]]},
-        {"type":"line","text":"§7§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7使耗量与产速均为§64§r§7倍；§e输出空间不足§r§7时等待。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"普通蒸汽工况","columns":["材质","产量（L/周期）","周期（tick）","耗汽（L/t）"],"rows":[["青铜","800","20","20"],["钢","3,200","20","60"],["铝","6,400","12","240"],["不锈钢","9,600","8","680"],["钛","14,400","5","1,800"],["钨钢","22,400","3","5,600"]]},
+        {"type":"line","text":"输出仓空间不足时等待。蒸汽品种改变周期速度，同材质的单周期产量固定。 支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"用蒸汽采集环境气体：普通地区产 [fluid:air|空气]，下界产 [fluid:netherair|下界空气]，繁荣维度按群系选气体。"},
-        {"type":"line","text":" [fluid:ic2superheatedsteam|过热蒸汽] 的耗量与产速均 ×4；出口满时等待。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"用 [fluid:steam|蒸汽] 压缩环境空气。下界产出 [fluid:netherair|下界空气] ，繁荣维度按群系产气。"},
+        {"type":"line","text":"青铜每 20 tick 产 800 L，钨钢每 3 tick 产 22,400 L（普通蒸汽）。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
     }},
     {"id":"machine.AtmosphericCentrifuge","owner":{"machine":"AtmosphericCentrifuge"},"tiers":{
       "common":[
-        {"type":"line","text":"§b将 [fluid:air|空气] 分离为多种气体；钢结构可深度提取稀有气体。"},
-        {"type":"line","text":"普通分离以 [fluid:air|空气] 制 [fluid:oxygen|氧气]、 [fluid:nitrogen|氮气]。钢级装 [item:gtsr:RareGasSeparationChip@0|稀有气体分离芯片]，可从 [fluid:air|空气] 额外提取 [fluid:argon|氩气]、 [fluid:neon|氖气]、 [fluid:krypton|氪气] 和 [fluid:helium|氦气]。"},
-        {"type":"line","text":"§7芯片改变可用配方：深度分离与常规分离互斥，恢复常规加工前先取下芯片。"},
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 分离 [fluid:air|空气] 或 [fluid:netherair|下界空气] 。钢及以上装入 [item:gtsr:RareGasSeparationChip@0|稀有气体分离芯片] 会切换至芯片配方。"},
         {"type":"divider"},
-        {"type":"table","columns":["配置","并行上限","标示基础耗汽（L/s）"],"rows":[["§7青铜，无有效芯片","§7§64§r§7","§7§62,000§r§7"],["§7钢，无芯片","§7§616§r§7","§7§62,000§r§7"],["§7钢， [item:gtsr:RareGasSeparationChip@0|稀有气体芯片] ","§7§616§r§7","§7§680,000§r§7"]]},
-        {"type":"line","text":"§7所需 [fluid:air|空气] 及各气体产量看对应配方；§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7使加工速度与耗量均为§64§r§7倍。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"普通配方","columns":["材质","最大并行","用时（tick）","单份耗汽（L/t）"],"rows":[["青铜","4","1,000","25"],["钢","16","1,000","25"],["铝","32","600","54"],["不锈钢","48","360","100"],["钛","72","200","220"],["钨钢","112","100","480"]]},
+        {"type":"table","title":"稀有气体芯片配方","columns":["材质","空气（tick）","下界空气（tick）","单份耗汽（L/t）"],"rows":[["青铜","—","—","—"],["钢","40,000","20,000","250"],["铝","26,000","13,000","480"],["不锈钢","16,000","8,000","900"],["钛","8,800","4,400","1,800"],["钨钢","4,800","2,400","3,500"]]},
+        {"type":"line","text":"普通空气分离为氮和氧。芯片空气配方另出氩、氖、氪、氦等，下界空气使用另一组产物。支持批处理。"},
+        {"type":"divider"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
-        {"type":"line","text":"用蒸汽分离 [fluid:air|空气]。钢级装 [item:gtsr:RareGasSeparationChip@0|稀有气体芯片] 改用深度分离配方，取出恢复常规分离。"},
-        {"type":"line","text":" [fluid:ic2superheatedsteam|过热蒸汽] 的速度与耗量均 ×4。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"以 [fluid:steam|蒸汽] 分离 [fluid:air|空气] 或 [fluid:netherair|下界空气] 。钢及以上装入 [item:gtsr:RareGasSeparationChip@0|稀有气体分离芯片] 会切换至芯片配方。"},
+        {"type":"line","text":"基础并行为 4 至 112。钢起可安装稀有气体分离芯片并切换配方。"},
+        {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
+        {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
     }},
     {"id":"machine.KineticProcessingArray","owner":{"machine":"KineticProcessingArray"},"tiers":{
       "common":[
-        {"type":"line","text":"§bGT单方块机器放控制器，以电力和 [fluid:ic2superheatedsteam|过热蒸汽] 集中加工。"},
-        {"type":"line","text":"§7多放机器可增加并行：上限=§61§r§7+§62§r§7×机器等级+机器数量；能做的配方还受标准机械壳电压等级限制。"},
-        {"type":"line","text":"§7机壳、管道、齿轮与框架须同档；玻璃不低于标准机械壳。钨钢档使用本模组钨钢齿轮箱。"},
-        {"type":"table","columns":["统一材质","配方用时","配方耗电"," [fluid:ic2superheatedsteam|过热蒸汽]（L/EU）"],"rows":[["§7钢","§7×§60.5§r§7","§7×§60.6§r§7","§7§64§r§7"],["§7钛","§7×§60.4§r§7","§7×§60.4§r§7","§7§62§r§7"],["§7钨钢","§7×§61§r§7/§63§r§7","§7×§60.3§r§7","§7§61§r§7"]]},
-        {"type":"line","text":"§7§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7流量=实际用电量×表内耗汽系数；并行和超频增加实际电耗时，供汽也须一起扩容。"},
-        {"type":"line","text":"§7配方电压上限取§69块标准机械壳§r§7与内置机器可用等级的较低值；能源仓等级不额外限制配方电压。"},
-        {"type":"warning","text":"§c每消耗§61§r§c L§b [fluid:ic2superheatedsteam|过热蒸汽] §r§c会返回§61§r§c L§b [fluid:steam|蒸汽]§r§c；供电、供汽和返汽出口都要能跟上。"},
-        {"type":"line","text":"§7手持 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点][right:右击]消耗§61§r§7颗，§61200§r§7秒内提高内置机器的配方电压上限一级，仍受机械壳限制。"},
+        {"type":"line","text":"§f把同型号 GT 单方块机器放入控制器，以电力和蒸汽集中加工。"},
+        {"type":"line","text":"§7基础并行上限＝1＋2 × 内置机器等级＋机器数量。"},
+        {"type":"line","text":"§7配方电压上限取内置机器与机械壳的较低等级。阵列不超频。"},
+        {"type":"divider"},
+        {"type":"table","columns":["主结构材质","配方速度","配方 EU/t 倍率","基础耗汽（L/EU）"],"rows":[["钢","×2","×0.60","4"],["铝","×2.2","×0.53","3"],["不锈钢","×2.35","×0.47","3"],["钛","×2.65","×0.39","2"],["钨钢","×3.2","×0.29","1"]]},
+        {"type":"line","text":"§7钢制用过热蒸汽，致密过热需不锈钢，超临界及致密超临界需钛。"},
+        {"type":"line","text":"§7耗汽按实际用电量结算。致密汽每升折算 2,000 L 同温普通汽用量。"},
+        {"type":"line","text":"§7返流按汽种降一档，致密返流仍为致密。冷却仓没有足够空间时，阵列等到可以返流。"},
+        {"type":"line","text":"§7手持 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] [right:右击] 控制器消耗 1 颗，内置机器配方电压上限提高 1 级，持续 1,200 秒，仍受机械壳限制。"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+      ],
+      "detail":[
+        {"type":"line","text":"§f把同型号 GT 单方块机器放入控制器，以电力和蒸汽集中加工。"},
+        {"type":"line","text":"§7基础并行上限＝1＋2 × 内置机器等级＋机器数量。"},
+        {"type":"line","text":"§7配方电压上限取内置机器与机械壳的较低等级。阵列不超频。"},
+        {"type":"divider"},
+        {"type":"table","columns":["主结构材质","配方速度","配方 EU/t 倍率","基础耗汽（L/EU）"],"rows":[["钢","×2","×0.60","4"],["铝","×2.2","×0.53","3"],["不锈钢","×2.35","×0.47","3"],["钛","×2.65","×0.39","2"],["钨钢","×3.2","×0.29","1"]]},
+        {"type":"line","text":"§7钢制用过热蒸汽，致密过热需不锈钢，超临界及致密超临界需钛。"},
+        {"type":"table","columns":["汽种","最低材质","额外速度","并行上限","返流"],"rows":[["[fluid:ic2superheatedsteam|过热蒸汽]","钢","×4","×1","[fluid:steam|蒸汽]"],["[fluid:densesuperheatedsteam|致密过热蒸汽]","不锈钢","×8","×1","[fluid:densesteam|致密蒸汽]"],["[fluid:supercriticalsteam|超临界蒸汽]","钛","×16","×2","[fluid:ic2superheatedsteam|过热蒸汽]"],["[fluid:densesupercriticalsteam|致密超临界蒸汽]","钛","×32","×2","[fluid:densesuperheatedsteam|致密过热蒸汽]"]]},
+        {"type":"line","text":"§7耗汽按实际用电量结算。致密汽每升折算 2,000 L 同温普通汽用量。"},
+        {"type":"line","text":"§7返流按汽种降一档，致密返流仍为致密。冷却仓没有足够空间时，阵列等到可以返流。"},
+        {"type":"line","text":"§7手持 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] [right:右击] 控制器消耗 1 颗，内置机器配方电压上限提高 1 级，持续 1,200 秒，仍受机械壳限制。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ],
       "quick":[
-        {"type":"line","text":"控制器放 GT 单方块机器，供电和 [fluid:ic2superheatedsteam|过热蒸汽] 加工；数量与等级决定并行。"},
-        {"type":"line","text":"配方电压取机械壳与内置机器中的低者。用 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] [right:右击] 可将内置机器提一级，持续 1,200 秒。"},
-        {"type":"line","text":" [fluid:ic2superheatedsteam|过热蒸汽] 等量返为 [fluid:steam|蒸汽]，须接通返汽出口。"},
+        {"type":"line","text":"§f把同型号 GT 单方块机器放入控制器，以电力和蒸汽集中加工。"},
+        {"type":"line","text":"§7并行随机器等级和数量增加。配方电压受内置机器和机械壳限制。"},
+        {"type":"line","text":"§7过热蒸汽加快配方，致密型再翻倍速度，超临界型翻倍并行上限。致密需不锈钢，超临界需钛。"},
+        {"type":"line","text":"§7手持 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] [right:右击] 控制器消耗 1 颗，内置机器配方电压上限提高 1 级，持续 1,200 秒，仍受机械壳限制。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
@@ -925,17 +911,14 @@
     }},
     {"id":"machine.LargeCokeOven","owner":{"machine":"LargeCokeOven"},"tiers":{
       "common":[
-        {"type":"line","text":"§b原木／煤干馏成 [item:minecraft:coal@1|木炭]／ [item:Railcraft:fuel.coke@0|焦炭] 与杂酚油，无需外部能源。"},
-        {"type":"table","columns":["结构","并行上限","冷机用时","满温用时"],"rows":[["§7青铜","§7§624§r§7","§7原配方×§61§r§7","§7×§60.5§r§7"],["§7钢","§7§664§r§7","§7原配方×§60.75§r§7","§7×§60.25§r§7"]]},
+        {"type":"line","text":"干馏木材或煤，产出木炭或焦炭，并收取 [fluid:creosote|杂酚油] 。"},
         {"type":"divider"},
-        {"type":"line","text":"§7每批开始时按当时炉温确定时长；运行升温§60.01%§r§7/秒，停机降温§60.1%§r§7/秒。"},
-        {"type":"line","text":"§7炉温减时随炉温线性增加：§60～100%§r§7炉温对应§60～50%§r§7减时，与钢结构的§625%§r§7相加；本批开始后的温度变化只影响下一批。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"table","title":"各材质并行与用时","columns":["材质","最大并行","冷炉用时","满温用时"],"rows":[["青铜","24","×1.00","×0.50"],["钢","64","×0.75","×0.25"],["铝","96","×0.67","×0.23"],["不锈钢","144","×0.58","×0.20"],["钛","216","×0.49","×0.17"],["钨钢","320","×0.40","×0.14"]]},
+        {"type":"line","text":"炉温越高，用时越接近满温档。每轮按启动时的炉温结算，无需外部能源。 支持批处理。"}
       ],
       "quick":[
-        {"type":"line","text":"原木、煤干馏为 [item:minecraft:coal@1|木炭]、 [item:Railcraft:fuel.coke@0|焦炭]，并产杂酚油，无需外部能源。"},
-        {"type":"line","text":"连续运行升温，缩短后续周期；升级钢结构再提速并增加并行。"},
-        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"干馏木材或煤，产出木炭或焦炭，并收取 [fluid:creosote|杂酚油] 。"},
+        {"type":"line","text":"青铜至钨钢最大并行 24 至 320。升温可缩短每轮用时。"}
       ]
     }},
     {"id":"machine.SiemensMartinFurnace","owner":{"machine":"SiemensMartinFurnace"},"tiers":{
@@ -1020,15 +1003,18 @@
     }},
     {"id":"machine.PressureSteamHatch","owner":{"machine":"PressureSteamHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"§b为蒸汽多方块供汽，可装 [fluid:steam|蒸汽]、 [fluid:ic2superheatedsteam|过热蒸汽]、 [fluid:supercriticalsteam|超临界蒸汽] 及各自的致密变体。"},
-        {"type":"line","text":"§7容量§6512,000§r§7 L，一次只存一种；机器还须支持所供蒸汽的种类与等级。"},
+        {"type":"line","text":"§b进汽 [fluid:steam|蒸汽] / [fluid:ic2superheatedsteam|过热蒸汽]"},
+        {"type":"line","text":"容量 §6512,000§r L；一次只存一种。"},
+        {"type":"line","text":"存档中的其他蒸汽仍可排出。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.PressureSteamOutputHatch","owner":{"machine":"PressureSteamOutputHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"§b大流量输出 [fluid:steam|蒸汽] 或 [fluid:ic2superheatedsteam|过热蒸汽]。"},
-        {"type":"line","text":"§7容量§61,024,000§r§7 L，主动输出最高§61,024,000§r§7 L/s；仅接机器产物，§e不能从外部灌入§r§7。"},
+        {"type":"line","text":"§b输出 [fluid:steam|蒸汽] 或 [fluid:ic2superheatedsteam|过热蒸汽]。"},
+        {"type":"line","text":"容量 §61,024,000§r L"},
+        {"type":"line","text":"主动输出上限 §61,024,000§r L/s"},
+        {"type":"line","text":"只接收主机产物。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
@@ -1041,16 +1027,19 @@
     }},
     {"id":"machine.SteamCoolingHatch","owner":{"machine":"SteamCoolingHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"§b收回主机使用 [fluid:steam|蒸汽] 后产生的 [fluid:ic2distilledwater|蒸馏水]，接回供水管线可减少补水。"},
-        {"type":"line","text":"§7每消耗§6160§r§7 L§b [fluid:steam|蒸汽] §r§7可回收§61§r§7 L§b [fluid:ic2distilledwater|蒸馏水]§r§7，由主机送入；本仓容量§664,000§r§7 L，主动输出最高§664,000§r§7 L/s。"},
-        {"type":"line","text":"§7§e不能从外部灌入§r§7；§b [fluid:ic2superheatedsteam|过热蒸汽] §r§7的返汽请用§b耐压蒸汽冷却仓§r§7。"},
+        {"type":"line","text":"§b回收主机产生的 [fluid:ic2distilledwater|蒸馏水]。"},
+        {"type":"line","text":"容量 §664,000§r L"},
+        {"type":"line","text":"主动输出上限 §664,000§r L/s"},
+        {"type":"line","text":"只接收主机产物。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"machine.PressureSteamCoolingHatch","owner":{"machine":"PressureSteamCoolingHatch"},"tiers":{
       "common":[
-        {"type":"line","text":"§b收回主机使用 [fluid:ic2superheatedsteam|过热蒸汽] 后返回的 [fluid:steam|蒸汽]，方便再次利用。"},
-        {"type":"line","text":"§7容量§61,024,000§r§7 L，主动输出最高§61,024,000§r§7 L/s；只存§b [fluid:steam|蒸汽]§r§7，§e不能从外部灌入§r§7。"},
+        {"type":"line","text":"§b回收主机返回的 [fluid:steam|蒸汽]。"},
+        {"type":"line","text":"容量 §61,024,000§r L"},
+        {"type":"line","text":"主动输出上限 §61,024,000§r L/s"},
+        {"type":"line","text":"只接收主机产物。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
@@ -1508,16 +1497,10 @@
     }},
     {"id":"item.ReinforcedHubSingularityChip","owner":{"item":"gtsr:ReinforcedHubSingularityChip","meta":0},"tiers":{
       "common":[
-        {"type":"line","text":"§7装入§b三级蒸汽／蓄水枢纽阵列§7的§6控制器槽§7，替换普通奇点芯片。§r"},
-        {"type":"table","columns":["能力","普通芯片","本芯片"],"rows":[["总容量","基础 ×5","§e基础 ×20"],["超压节点绑定","关闭","§a开启"],["蒸汽枢纽可存品位"," [fluid:steam|蒸汽]／ [fluid:ic2superheatedsteam|过热蒸汽] ","§b另加 [fluid:supercriticalsteam|超临界蒸汽] 和三种致密蒸汽"]]},
-        {"type":"line","text":"§7两类枢纽均保留原节点／奇点仓绑定；蓄水枢纽的流体范围不因芯片改变。§r"},
-        {"type":"line","text":"§7手持芯片 [right:右击] 枢纽，查看已绑节点的坐标与方向。§r"},
-        {"type":"line","text":"§7添加模组：§bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
-      ],
-      "quick":[
-        {"type":"line","text":"三级枢纽装入后容量为基础 §e20 倍§r，可绑定超压节点。蒸汽枢纽可接收全部六种蒸汽。"},
-        {"type":"line","text":"手持芯片 [right:右击] 枢纽可查节点坐标与方向。"},
-        {"type":"line","text":"§7添加模组：§bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+        {"type":"line","text":"§b蒸汽／蓄水枢纽的总容量 ×20。"},
+        {"type":"line","text":"仅在钨钢枢纽生效，可绑定超压缓存节点。"},
+        {"type":"line","text":"蒸汽枢纽可储存全部六种蒸汽。"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }},
     {"id":"item.SingularityTuningWand","owner":{"item":"gtsr:SingularityTuningWand","meta":0},"tiers":{
@@ -2307,44 +2290,36 @@
       ]
     }},
     {"id":"machine.OreIntegrationCenter","owner":{"machine":"OreIntegrationCenter"},"tiers":{
-      "common":[
-        {"type":"line","text":"§7§b队列模式§7 在装配页设置。开启后按混矿合计攒满当前有效并行量再开批，等待不扣费。§r"},
-        {"type":"line","text":"§7§b工艺图谱§7 按矿词分配来料。中心预算整批产物、时间与耗能，再统一加工。§r"},
-        {"type":"line","text":"§7§b真并行§7 同链少投不减时，混链按实际投入量加权。加工按对应模块的配方能耗结算，维持费另计。§r"},
-        {"type":"line","text":"§7§b短配方合批§7 开启后可在最长 §e200 tick§7 的窗口内合并多轮加工。未合批时加工至少 §e10 tick§7。§r"},
-        {"type":"line","text":"§7合批容量按有效并行量与实际窗口计算，单批最多 §e1 亿件§7。增幅液按有效并行量计轮，尾轮不足仍计一剂。§r"},
-        {"type":"line","text":"§7[right:右击] 主控打开图谱。物流 I／II／III 每包提供 §e1／2／3 张图谱§7，最多 §e54 张§7。§r"},
-        {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"divider"},
-        {"type":"line","text":"§7§b必需接口§7 输入仓、输出仓、输入总线、输出总线各至少 §e1 个§7。§a免维护§7。§r"},
-        {"type":"line","text":"§7基础工序只耗§b蒸汽§7。耗电模块需要§6能源仓§7，供应配方与维持用电。§r"},
-        {"type":"line","text":"§7每批使用一种蒸汽，优先取§b蒸汽仓§7。装蒸汽冷却仓后，每扣 §e160 L§7 普通汽等效量回收 §e1 L§7 [fluid:ic2distilledwater|蒸馏水]。§r"},
-        {"type":"warning","text":"§e断汽或缺电§7时暂停已付款批次；§e输出满§7时保留产物，腾出空间后继续交付。§r"},
-        {"type":"divider"},
-        {"type":"table","columns":["§b主塔§7","§b模块最高级§7","§b基准耗汽 L/s§7","§b单扇基础并行§7"],"rows":[["§6青铜§7","§fI§7","§e4,000§7","§e240§7"],["§f钢§7","§fI§7","§e24,000§7","§e960§7"],["§3钛§7","§bII§7","§e112,000§7","§e1,920§7"],["§9钨钢§7","§9III§7","§e384,000§7","§e5,120§7"]]},
-        {"type":"line","text":"§7六扇基础并行依次为 §e1,440／5,760／11,520／30,720§7。物流每包另加 §e240／1,440／11,520§7，并行增幅作用于两者合计。§r"},
-        {"type":"line","text":"§7主塔加速 §e1／2.5／5／10 倍§7。工序耗时先用对应模块的配方耗时与等级速度计算，再计入主塔和速度增幅。§r"},
-        {"type":"line","text":"§7同链投 §e1 件、半批或满批§7 耗时相同，空位闲置；混链按§b实际投入原矿数§7加权，保留不足1tick的工时；合批不提高基础并行。§r"},
-        {"type":"line","text":"§7加工电量与等效蒸汽按对应模块的加工能耗比例结算。表中基准耗汽不含加工及模块维持费。§r"},
-        {"type":"line","text":"§7青铜可用所有蒸汽档。钢与钛需要过热或超临界档，钨钢需要超临界档。各档均可用对应的致密蒸汽。§r"},
-        {"type":"line","text":"§7§b结构信道§7 主信道选主塔。子信道 ore_center_sectors 选 §e1–6 扇§7，每扇可装 §e1§7 增幅、§e2§7 加工、§e3§7 物流。§r"},
-        {"type":"line","text":"§7§b分流§7 优先级数值大的先处理，同值按标签从左到右。出口未通过过滤的产物进入共享输出。§r"},
+      "quick":[
+        {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，配置图谱。"},
+        {"type":"line","text":"按工艺图谱批量加工矿物。"},
+        {"type":"line","text":"持续供汽，耗电工序还需供电。"},
+        {"type":"line","text":"断供暂停，输出阻塞时保留产物。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
-      "quick":[
-        {"type":"line","text":"§7§b队列模式§7 在装配页设置。开启后按混矿合计攒满当前有效并行量再开批，等待不扣费。§r"},
-        {"type":"line","text":"§7§b工艺图谱§7 按矿词分配来料。中心预算整批产物、时间与耗能，再统一加工。§r"},
-        {"type":"line","text":"§7§b真并行§7 同链少投不减时，混链按实际投入量加权。加工按对应模块的配方能耗结算，维持费另计。§r"},
-        {"type":"line","text":"§7§b短配方合批§7 开启后可在最长 §e200 tick§7 的窗口内合并多轮加工。未合批时加工至少 §e10 tick§7。§r"},
-        {"type":"line","text":"§7合批容量按有效并行量与实际窗口计算，单批最多 §e1 亿件§7。增幅液按有效并行量计轮，尾轮不足仍计一剂。§r"},
-        {"type":"line","text":"§7[right:右击] 主控打开图谱。物流 I／II／III 每包提供 §e1／2／3 张图谱§7，最多 §e54 张§7。§r"},
-        {"type":"line","text":"§7§b装配§7 将模块包放入输入总线。批次之间，持螺丝刀 [key-right:Shift+右击] 主控正面切机位，再 [right:右击] 装拆。§r"},
-        {"type":"divider"},
-        {"type":"line","text":"§7§b必需接口§7 输入仓、输出仓、输入总线、输出总线各至少 §e1 个§7。§a免维护§7。§r"},
-        {"type":"line","text":"§7基础工序只耗§b蒸汽§7。耗电模块需要§6能源仓§7，供应配方与维持用电。§r"},
-        {"type":"line","text":"§7每批使用一种蒸汽，优先取§b蒸汽仓§7。装蒸汽冷却仓后，每扣 §e160 L§7 普通汽等效量回收 §e1 L§7 [fluid:ic2distilledwater|蒸馏水]。§r"},
-        {"type":"warning","text":"§e断汽或缺电§7时暂停已付款批次；§e输出满§7时保留产物，腾出空间后继续交付。§r"},
-        {"type":"line","text":"§7§b结构信道§7 主信道选 §e4 档主塔§7，子信道选 §e1–6 扇§7。§r"},
+      "common":[
+        {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，配置图谱。"},
+        {"type":"line","text":"工艺图谱按矿词分流，整批加工。"},
+        {"type":"table","columns":["主塔","模块上限","可用蒸汽"],"rows":[["青铜","I","普通"],["钢","I","过热"],["铝","I","过热"],["不锈钢","I","过热*"],["钛","II","过热／超临界*"],["钨钢","III","超临界*"]]},
+        {"type":"line","text":"* 所列汽种也可用其致密型。"},
+        {"type":"line","text":"排队模式攒满当前并行量，等待不扣料。"},
+        {"type":"line","text":"每批使用一种蒸汽，耗电工序需供电。"},
+        {"type":"warning","text":"断供暂停，输出阻塞时保留产物。"},
+        {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+      ],
+      "detail":[
+        {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，配置图谱。"},
+        {"type":"table","columns":["主塔","并行/扇","速度×","维持 L/s"],"rows":[["青铜","240","1","4,000"],["钢","960","2.5","24,000"],["铝","1,120","3","42,000"],["不锈钢","1,440","3.75","72,000"],["钛","2,160","5.5","112,000"],["钨钢","5,440","11","384,000"]]},
+        {"type":"line","text":"表取单扇基准，另计模块与配方开销。"},
+        {"type":"line","text":"图谱先按优先级取料，同值从左到右。"},
+        {"type":"line","text":"同链少投不减时，混链按原矿量加权。"},
+        {"type":"line","text":"普通批次至少 10 t，短配方合批至 200 t。"},
+        {"type":"line","text":"合批容量最高 1 亿件，增幅液余量计一剂。"},
+        {"type":"line","text":"过热推进 ×4，超临界推进 ×16。"},
+        {"type":"line","text":"加速提高每刻汽、电需求；致密汽折半计费。"},
+        {"type":"line","text":"适配冷却仓逐级回收蒸汽，致密保持致密。"},
+        {"type":"line","text":"普通汽凝成蒸馏水。回流受阻会暂停加工。"},
+        {"type":"line","text":"终端可查配方、维持开销和本批实扣。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -3366,6 +3341,47 @@
         {"type":"line","text":"§7用于制造 §9III 级§7拓展模块包。§r"},
         {"type":"line","text":"§7组装机制造时消耗 §bII 级§7箱壳。制作对应模块包另需同种 §bII 级§7模块包。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
+      ]
+    }},
+    {"id":"machine.AluminiumHubStorageUnit","owner":{"machine":"AluminiumHubStorageUnit"},"tiers":{
+      "common":[
+        {"type":"line","text":"§b适用铝级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §62,560,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §67,680,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+      ]
+    }},
+    {"id":"machine.StainlessSteelHubStorageUnit","owner":{"machine":"StainlessSteelHubStorageUnit"},"tiers":{
+      "common":[
+        {"type":"line","text":"§b适用不锈钢级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §65,120,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §610,240,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+      ]
+    }},
+    {"id":"machine.TitaniumHubStorageUnit","owner":{"machine":"TitaniumHubStorageUnit"},"tiers":{
+      "common":[
+        {"type":"line","text":"§b适用钛级蒸汽／蓄水枢纽。"},
+        {"type":"line","text":"蒸汽枢纽 §610,240,000,000§r L"},
+        {"type":"line","text":"蓄水枢纽 §615,360,000§r L"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+      ]
+    }},
+    {"id":"machine.HighPressureSteamHatch","owner":{"machine":"HighPressureSteamHatch"},"tiers":{
+      "common":[
+        {"type":"line","text":"§b接收普通、过热、超临界蒸汽及对应的致密蒸汽。"},
+        {"type":"line","text":"容量 §62,048,000§r L；一次只存一种。"},
+        {"type":"line","text":"实际可用蒸汽仍由主机决定。"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
+      ]
+    }},
+    {"id":"machine.HighPressureFluidCoolingHatch","owner":{"machine":"HighPressureFluidCoolingHatch"},"tiers":{
+      "common":[
+        {"type":"line","text":"§b接收 [fluid:ic2distilledwater|蒸馏水] 或主机返回的蒸汽。"},
+        {"type":"line","text":"容量 §64,096,000§r L"},
+        {"type":"line","text":"主动输出上限 §64,096,000§r L/s"},
+        {"type":"line","text":"只接收主机产物。"},
+        {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]
     }}
  ]

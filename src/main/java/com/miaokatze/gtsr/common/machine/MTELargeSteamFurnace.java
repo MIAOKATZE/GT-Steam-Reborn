@@ -488,6 +488,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                 MIN_MECHANICAL_CASINGS,
                 false)
             .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.LargeSteamFurnace.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.steam_furnace.ctrl"))
             .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.steam_furnace.input_bus"), 1)
             .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.steam_furnace.output_bus"), 1)

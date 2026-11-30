@@ -1259,19 +1259,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 StatCollector.translateToLocal(prefix + ".storage"),
                 StatCollector.translateToLocal(prefix + ".storage"),
                 2)
-            .addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.BLUE + "Bronze"
-                    + EnumChatFormatting.DARK_PURPLE
-                    + "/"
-                    + EnumChatFormatting.BLUE
-                    + "Steel"
-                    + EnumChatFormatting.DARK_PURPLE
-                    + "/"
-                    + EnumChatFormatting.BLUE
-                    + "TungstenSteel "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + "Tier");
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.hub_array.material_levels"));
         addFamilyStructureInfo(tt);
         tt.addStructureHint(prefix + ".height")
             .addStructureHint("gtsr.tooltip.shared.no_maintenance")

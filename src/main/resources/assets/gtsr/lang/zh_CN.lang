@@ -387,7 +387,7 @@ item.HubTerminal.name=机器终端
 gt.blockmachines.gtsr.overpressure.steam.cache.node.name=超压蒸汽缓存节点
 gtsr.tooltip.overpressure_steam_cache_node.fluid_type=所有蒸汽类型
 gtsr.tooltip.overpressure_steam_cache_node.singularity_cost=首次绑定枢纽时消耗8个蒸汽纠缠奇点（仅消耗一次）
-gtsr.tooltip.overpressure_steam_cache_node.bind_requirement=需等级3蒸汽枢纽阵列和强化奇点枢纽升级芯片
+gtsr.tooltip.overpressure_steam_cache_node.bind_requirement=需要钨钢蒸汽枢纽和强化奇点枢纽升级芯片
 
 # Overpressure Turbine Input Hatch
 gt.blockmachines.gtsr.overpressure.turbine.input.hatch.name=巨型超压蒸汽输入仓
@@ -397,9 +397,9 @@ gtsr.tooltip.overpressure_turbine_input_hatch.turbine_only=仅限巨型蒸汽轮
 
 # Overpressure Hub Storage Unit
 gt.blockmachines.gtsr.overpressure.hub.storage.unit.name=钨钢制枢纽存储单元
-gtsr.tooltip.overpressure_hub_storage_unit.info=枢纽阵列等级3专用存储单元（蒸汽/蓄水枢纽阵列通用）
+gtsr.tooltip.overpressure_hub_storage_unit.info=钨钢蒸汽／蓄水枢纽的存储单元
 gtsr.tooltip.overpressure_hub_storage_unit.tier3_only=适用于钨钢制蒸汽枢纽阵列与蓄水枢纽阵列
-gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=蒸汽枢纽阵列 20.48G/格，蓄水枢纽阵列 20.48M/格；等级3（超压）双枢纽通用
+gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=蒸汽枢纽 20,480,000,000 L；蓄水枢纽 20,480,000 L
 
 # Water Hub Array
 gt.blockmachines.gtsr.water.hub.array.name=蓄水枢纽阵列
@@ -428,7 +428,7 @@ gt.blockmachines.gtsr.reinforced.water.cache.node.name=耐压通用流体缓存�
 gt.blockmachines.gtsr.overpressure.water.cache.node.name=超压通用流体缓存节点
 gtsr.tooltip.reinforced_water_cache_node.fluid_type=任意流体
 gtsr.tooltip.overpressure_water_cache_node.fluid_type=任意流体
-gtsr.tooltip.overpressure_water_cache_node.bind_requirement=需等级3蓄水枢纽阵列和强化奇点枢纽升级芯片
+gtsr.tooltip.overpressure_water_cache_node.bind_requirement=需要钨钢蓄水枢纽和强化奇点枢纽升级芯片
 
 # Singularity Compartments（奇点仓四件套：模式锁定）
 gt.blockmachines.gtsr.singularity.steam.compartment.name=奇点通用蒸汽仓
@@ -637,7 +637,7 @@ gt.blockmachines.gtsr.heavy.steam.turbine.name=重型蒸汽轮机
 gtsr.gui.heavy_turbine.efficiency=当前发电效率：
 gtsr.gui.heavy_turbine.rated_output=100%基准发电：
 gtsr.gui.heavy_turbine.steam_rate=实际耗汽：
-gtsr.tooltip.heavy_turbine.description=§7紧凑型独立蒸汽发电机组，§6青铜或钢§7统一材质，§c不可叠加§7。§r
+gtsr.tooltip.heavy_turbine.description=独立蒸汽发电机组。额定流量、发电与满流效率上限随材质提升。
 gtsr.tooltip.heavy_turbine.bronze=§b§6青铜§b：§a100%%§b效率时 §6%s EU/t§b；普通蒸汽额定§a512 L/t§b，效率上限§a125%%§b。§r
 gtsr.tooltip.heavy_turbine.steel=§b§6钢§b：§a100%%§b效率时 §6%s EU/t§b；普通蒸汽§a2048 L/t§b，上限§a150%%§b；过热蒸汽§a1024 L/t§b，上限§a200%%§b。§r
 gtsr.tooltip.heavy_turbine.output=§b支持§6普通、多安培与激光动力仓§b；§c负载受§b供汽、动力仓吞吐与剩余电量空间、流体出口空间共同限制，§a堵塞解除后自动恢复§b。§r
@@ -782,16 +782,16 @@ gtsr.tooltip.crust_borer.output_bus=输出总线
 
 # 5. Kinetic Processing Array
 gtsr.tooltip.kinetic_array.type=动力加工阵列, KPA
-gtsr.tooltip.kinetic_array.desc=§7在控制器GUI放入§bGT单方块机器§7，以§6电力与过热蒸汽§7执行对应配方。§r
-gtsr.tooltip.kinetic_array.desc2=§b配方电压上限取§6内置机器§b与§69块标准机械壳§b等级较低者；§c玻璃不得低于机械壳§b，§a能源仓等级不限§b。§r
-gtsr.tooltip.kinetic_array.desc3=§b§e供汽§b：按实际电耗扣过热蒸汽，§6钢4 L/EU、钛2 L/EU、钨钢1 L/EU§b。§r
+gtsr.tooltip.kinetic_array.desc=§7将同型号 GT 单方块机器放入控制器，以电力和蒸汽加工。
+gtsr.tooltip.kinetic_array.desc2=§7配方电压受内置机器与机械壳两者较低的电压档限制。阵列没有配方超频。
+gtsr.tooltip.kinetic_array.desc3=§7按实际用电结算。钢、铝、不锈钢、钛、钨钢每 EU 分别耗 4／3／3／2／1 L；致密汽按同温标准汽用量 ÷2,000。
 gtsr.tooltip.kinetic_array.ctrl=侧舱前固定控制面板，正面朝外，见投影
 gtsr.tooltip.kinetic_array.steam_input=任意静态普通材料机壳位；耐压蒸汽输入仓、普通／ME流体输入仓或ME合成缓存供过热蒸汽
 gtsr.tooltip.kinetic_array.input=任意静态普通材料机壳位
 gtsr.tooltip.kinetic_array.output=任意静态普通材料机壳位
 gtsr.tooltip.kinetic_array.output_hatch=任意静态普通材料机壳位，普通输出仓或压力冷却仓
-gtsr.tooltip.kinetic_array.hint_pipe=§b§6钢／钛／钨钢§b：配方用时§a×0.5／0.4／(1/3)§b，运行速度§a200%／250%／300%§b。§r
-gtsr.tooltip.kinetic_array.hint_gear=§b§6钢／钛／钨钢§b：配方耗电倍率§a0.6／0.4／0.3§b；钨钢使用§e本模组钨钢齿轮箱§b。§r
+gtsr.tooltip.kinetic_array.hint_pipe=§7按材质顺序，配方速度为 2／2.2／2.35／2.65／3.2 倍。
+gtsr.tooltip.kinetic_array.hint_gear=§7按材质顺序，配方 EU/t 为 0.60／0.53／0.47／0.39／0.29 倍。
 
 # 6. Large Coke Oven
 gtsr.tooltip.coke_oven.type=大型焦炉, LCO
@@ -815,7 +815,7 @@ gtsr.tooltip.turbine_array.type=巨型蒸汽轮机机组, MSTA
 gtsr.tooltip.turbine_array.desc=将蒸汽转化为EU的双列轴向巨型轮机机组。
 gtsr.tooltip.turbine_array.desc2=【环组】1个基础环组 + k个额外环组（k=0..4）；每个额外环组增加12格长度。
 gtsr.tooltip.turbine_array.desc3=基础发电倍率×4，功率组数=k+2；实体环组数=k+1，不重复计入效率与节汽加成。
-gtsr.tooltip.turbine_array.desc4=普通与过热蒸汽从 LV 起可用；致密或超临界蒸汽需 LuV 或 UV 机械壳。
+gtsr.tooltip.turbine_array.desc4=钢制可用蒸汽和过热蒸汽。致密需不锈钢，超临界需钛。致密和超临界均要求 LuV 起的机械壳。
 gtsr.tooltip.turbine_array.ctrl=最前方供汽控制台正面，朝外，见投影
 gtsr.tooltip.turbine_array.hint_pipe=部件须统一材料。钛：效率上限 +10、节汽率 +2 个百分点。
 gtsr.tooltip.turbine_array.hint_gear=钨钢：效率上限 +20、节汽率 +5 个百分点；使用本模组钨钢齿轮箱。
@@ -840,7 +840,7 @@ gtsr.gui.singularity_hub.bound_nodes=绑定节点:
 
 # 13. Steam Fluid Drill
 gtsr.tooltip.fluid_drill.type=蒸汽流体钻机, SFD
-gtsr.tooltip.fluid_drill.desc=消耗蒸汽从地下直接抽取水、蒸馏水或盐水。
+gtsr.tooltip.fluid_drill.desc=以蒸汽抽取水、蒸馏水、盐水或岩浆，青铜只抽水。
 gtsr.tooltip.fluid_drill.desc2=螺丝刀右击切换产出模式（水/蒸馏水/盐水/岩浆），默认为水。
 gtsr.tooltip.fluid_drill.mode_switch=从钢级起，可用螺丝刀切换水、蒸馏水、盐水和岩浆模式。
 gtsr.tooltip.fluid_drill.mode_penalty=蒸馏水模式产出20%，盐水模式10%，岩浆模式0.5%（下界5%），切换模式重置效率
@@ -957,9 +957,9 @@ gtsr.tooltip.kinetic_array.energy=任意静态普通材料机壳位，支持普�
 # 6. Large Coke Oven - missing desc keys
 gtsr.tooltip.coke_oven.desc=将原木/煤炭在高温缺氧环境下干馏，
 gtsr.tooltip.coke_oven.desc2=炉室自行蓄热运行。升级材质可缩短冷炉和热炉的加工周期。
-gtsr.tooltip.coke_oven.desc3=炉温从0%到100%线性减时0%到50%，与等级减时直接相加；累计最多减时75%。每批启动时确定时长，途中升降温只影响下一批。
+gtsr.tooltip.coke_oven.desc3=每轮按启动时的炉温确定用时。青铜至钨钢的冷炉用时为原配方的 100%／75%／67%／58%／49%／40%。
 gtsr.tooltip.coke_oven.formula=炉温变化：+0.01%/s（运行中） | -0.1%/s（停机）
-gtsr.tooltip.coke_oven.accel=随炉温升高，配方时长从对应材质的冷炉上限降到热炉下限。
+gtsr.tooltip.coke_oven.accel=青铜至钨钢的满温用时为原配方的 50%／25%／23%／20%／17%／14%。
 gtsr.tooltip.coke_oven.parallel=青铜至钨钢的并行上限依次为 24／64／96／144／216／320。
 gtsr.tooltip.coke_oven.input_bus=输入总线
 gtsr.tooltip.coke_oven.output_bus=输出总线
@@ -1174,19 +1174,19 @@ gtsr.tooltip.geothermal_boiler.products_line1=20%黑曜石 | 10%灰烬 | 8%硫�
 gtsr.tooltip.geothermal_boiler.products_line2=6%氧化铝粉 | 2%铜锭 | 1%锡锭 | 0.5%银锭 | 0.35%金锭
 gtsr.tooltip.geothermal_boiler.chip_products_line=+ 0.1%磷粉 | + 0.05%金红石粉 | + 0.02%白钨矿粉
 gtsr.tooltip.geothermal_boiler.chip_products=芯片额外产出:
-gtsr.tooltip.geothermal_boiler.lava_rate=岩浆消耗速率 (1000mB/次):
-gtsr.tooltip.geothermal_boiler.lava_rate_bronze=青铜 冷态: 333 mB/s | 热态: 100 mB/s
-gtsr.tooltip.geothermal_boiler.lava_rate_steel=钢 冷态: 333 mB/s | 热态: 200 mB/s
-gtsr.tooltip.geothermal_boiler.lava_rate_chip=芯片 冷态: 333 mB/s | 热态: 250 mB/s
+gtsr.tooltip.geothermal_boiler.lava_rate=每个加热周期消耗 1,000 L 岩浆，满温周期随材质变化。
+gtsr.tooltip.geothermal_boiler.lava_rate_bronze=青铜周期冷机 60 tick、满温 200 tick。
+gtsr.tooltip.geothermal_boiler.lava_rate_steel=钢、铝、不锈钢、钛、钨钢的满温周期分别为 100、64、40、24、12 tick。
+gtsr.tooltip.geothermal_boiler.lava_rate_chip=钢装芯片后满温周期为 80 tick。铝及以上保留各自的周期。
 
 # Steam Fluid Drill - NEI & Tooltip
 gtsr.tooltip.fluid_drill.mode_lava=岩浆
-gtsr.tooltip.fluid_drill.output_rates=普通蒸汽产出速率（水模式，冷机→满效率）:
+gtsr.tooltip.fluid_drill.output_rates=普通蒸汽水模式每 20 tick 完成一个周期。
 gtsr.tooltip.fluid_drill.rate_water=水模式每周期起产 200 L。青铜至钨钢满效每周期依次产出 2,000／8,000／12,000／18,000／28,000／44,000 L。
 gtsr.tooltip.fluid_drill.rate_distilled=钢级及以上的蒸馏水产量为同档水模式的 20%。
 gtsr.tooltip.fluid_drill.rate_brine=钢级及以上的盐水产量为同档水模式的 10%。
 gtsr.tooltip.fluid_drill.rate_lava=钢级及以上的岩浆产量为同档水模式的 0.5%，下界为 5%。
-gtsr.tooltip.fluid_drill.high_steam_cost=盐水/岩浆模式蒸汽消耗: 4,000 L/s
+gtsr.tooltip.fluid_drill.high_steam_cost=盐水与岩浆模式的单周期耗汽为同材质水模式的 4 倍。
 gtsr.tooltip.fluid_drill.nei_efficiency_20=效率: 20% (蒸馏水, 需要钢级)
 gtsr.tooltip.fluid_drill.nei_efficiency_10=效率: 10% (盐水, 需要钢级)
 gtsr.tooltip.fluid_drill.nei_efficiency_lava=效率: 0.5% (其他维度) / 5% (下界), 需要钢级
@@ -1201,8 +1201,8 @@ gtsr.tooltip.turbine_array.stacking_desc=【效率与节汽】额外环组与统
 gtsr.tooltip.chip.geothermal_overheat=装载至大型地热蒸汽锅炉（仅钢级），提升蒸汽产出并增加副产物
 gtsr.tooltip.chip.hub_singularity=装载至蒸汽/蓄水枢纽阵列，解锁节点绑定，总容量×5
 gtsr.tooltip.chip.rare_gas=装载至大气离心机（仅钢级），解锁稀有气体分离配方
-gtsr.tooltip.chip.reinforced_hub_singularity.1=装载至蒸汽枢纽阵列，需等级3结构：
-gtsr.tooltip.chip.reinforced_hub_singularity.2=解锁致密/超临界蒸汽与超压节点绑定
+gtsr.tooltip.chip.reinforced_hub_singularity.1=适用于钨钢蒸汽枢纽和蓄水枢纽
+gtsr.tooltip.chip.reinforced_hub_singularity.2=解锁超压节点绑定；蒸汽枢纽可储存全部六种蒸汽
 gtsr.tooltip.chip.reinforced_hub_singularity.3=总容量×20
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.1=装载至巨型蒸汽轮机阵列控制器槽；
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.2=完成全部4组额外叠加层后生效：过热/超临界（含致密）蒸汽冷却直接产蒸馏水，
@@ -1292,7 +1292,7 @@ gtsr.tooltip.fluid_drill.desc2_3=岩浆模式在下界为5%、其他维度为0.5
 gtsr.tooltip.fluid_drill.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
 gtsr.tooltip.fluid_drill.superheated=过热蒸汽的周期推进速度为普通蒸汽的 4 倍，超临界蒸汽为 16 倍。
 gtsr.tooltip.fluid_drill.cycle_cost=按材质等级，水模式每周期耗普通蒸汽 1,000 至 12,000 L，盐水与岩浆模式耗汽为其 4 倍。
-gtsr.tooltip.fluid_drill.steam_payment=混供优先足额过热蒸汽，否则使用足额普通蒸汽；每轮只用一种，已支付的部分保留至补足
+gtsr.tooltip.fluid_drill.steam_payment=只记录单一蒸汽的支付。钢起用过热，不锈钢起用致密，钛起用超临界。切换蒸汽时重新结算余量。
 
 gtsr.tooltip.crust_borer.desc_2=直接从主世界和下界中获取虚空矿物。
 gtsr.tooltip.crust_borer.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
@@ -1335,11 +1335,11 @@ gtsr.tooltip.solar_array.desc2_2=夜间及恶劣天气下温度降低，效率�
 gtsr.tooltip.solar_array.booster_content_2=叠加超压模式额外增幅（热量超出100%部分，最高+100%），
 gtsr.tooltip.solar_array.booster_content_3=总产出最高 ×4.0（额外+300%）
 gtsr.tooltip.solar_array.calcification_2=（满垢后仅剩1%，每10分钟向所有者发送提醒）。
-gtsr.tooltip.kinetic_array.desc2_2=§e材料收益：§6钢／钛／钨钢§e统一升级§b机壳、管道、齿轮和框架§e。§r
-gtsr.tooltip.kinetic_array.desc2_3=§b手持§d蒸汽纠缠奇点§b右击控制器，消耗§61颗§b，§61200秒§b内将内置机器配方电压上限§6提高一级§b，§c仍受机械壳限制§b。§r
-gtsr.tooltip.kinetic_array.desc3_2=§b按本次§6并行与运行效率§b结算实际电耗；§a每消耗1 L过热蒸汽返1 L普通蒸汽§b，§c需预留返流空间§b。§r
+gtsr.tooltip.kinetic_array.desc2_2=§7材质顺序为钢、铝、不锈钢、钛、钨钢。
+gtsr.tooltip.kinetic_array.desc2_3=§7手持蒸汽纠缠奇点右击控制器消耗 1 颗，内置机器配方电压上限提高 1 级，持续 1,200 秒，仍受机械壳限制。
+gtsr.tooltip.kinetic_array.desc3_2=§7过热／致密过热／超临界／致密超临界的额外速度分别为 4／8／16／32 倍，超临界两种均翻倍并行上限。致密过热需不锈钢，超临界两种需钛。
 gtsr.tooltip.kinetic_array.tier_system=12级外壳 (LV→UMV)
-gtsr.tooltip.kinetic_array.parallel_formula=§b并行上限 = §6(1 + 2×内置机器等级)§b + §a内置机器数量§b。§r
+gtsr.tooltip.kinetic_array.parallel_formula=§7基础并行上限＝1＋2 × 内置机器等级＋机器数量。
 gtsr.tooltip.ammonia_plant.desc_line_2=强放热过程，蒸汽作为导热介质带走多余热量，
 gtsr.tooltip.ammonia_plant.desc_line_3=同时产生过热蒸汽作为副产物。
 gtsr.tooltip.ammonia_plant.preheat_line_2=温度不足时配方无法执行。
@@ -4072,7 +4072,7 @@ gtsr.hatch_element.SteamInput=蒸汽枢纽输入仓
 gtsr.hatch_element.SteamOutput=蒸汽枢纽输出仓
 gtsr.hatch_element.PressureUnit=普通枢纽储存单元（机械壳档位1）
 gtsr.hatch_element.ReinforcedUnit=耐压枢纽储存单元（机械壳档位2）
-gtsr.hatch_element.OverpressureUnit=超压枢纽储存单元（机械壳档位3）
+gtsr.hatch_element.OverpressureUnit=钨钢制枢纽存储单元
 gtsr.hatch_element.SingularityFluidInputCompartment=奇点流体输入仓室（可选）
 gtsr.hatch_element.SingularityFluidOutputCompartment=奇点流体输出仓室（可选）
 gtsr.hatch_element.WaterInput=蓄水枢纽输入仓
@@ -5007,7 +5007,7 @@ gtsr.gui.heavy_turbine.max_efficiency=效率上限：
 gtsr.gui.heavy_turbine.rated_steam=额定耗汽：
 gtsr.tooltip.heavy_turbine.startup=§b§c冷启动效率0%§b；每累计运行1秒增加§a2个百分点至100%§b，此后§e连续额定吞吐§b每秒再增加§a1个百分点至上限§b。§r
 gtsr.tooltip.heavy_turbine.partial=§b§a欠供仍可累积升温§b；实际负载不足额定时，生效效率§c最高100%§b，§e保留已积累的升温效率§b。§r
-gtsr.tooltip.heavy_turbine.cooling=§b蒸汽利用率固定§e100%§b。§e100%§b效率时普通蒸汽§60.5 EU/L§b，§a160:1§b返蒸馏水；钢可用过热蒸汽§61 EU/L§b，§a1:1§b返普通蒸汽。§r
+gtsr.tooltip.heavy_turbine.cooling=100% 效率下每 L 普通蒸汽发电 0.5 EU，每 L 过热或超临界发电 1 EU。致密按 1,000 倍蒸汽当量换算。
 gtsr.tooltip.heavy_turbine.pause=§7停止§c每秒降低10个百分点§7；§e100%以下§7短暂断汽§a保留累计升温进度§7，升温效率、已付费整EU余额和返流余数随存档保存。§r
 gtsr.structurelib.channel.material.usage=material 施工等级为 1 钢、2 铝、3 不锈钢、4 钛、5 钨钢。未设置时使用主信道。
 tile.TungstenSteelGearbox.name=钨钢齿轮箱机械方块
@@ -5020,7 +5020,7 @@ tile.StainlessSteelFirebox.name=不锈钢燃烧室
 gtsr.tooltip.siemens_martin.carbon_sources=煤粉配方也接受等量木炭或木炭粉，按1:1替代。
 gtsr.gui.turbine_array.group_summary=实体环 %s 组 / 功率 %s 组
 gtsr.tooltip.turbine_array.structure_size=51×25×(79+12k)，k=0..4；1个基础双列环组，每个额外环组增加12格，最大深度127。
-gtsr.tooltip.heavy_turbine.structure_material=建造：12×10×8；机壳、管道、齿轮和框架统一青铜或钢，玻璃使用普通玻璃。
+gtsr.tooltip.heavy_turbine.structure_material=外壳、管道、齿轮和框架使用同一种材料，玻璃使用普通玻璃。
 gtsr.tooltip.turbine_array.structure_material=机壳、管道、齿轮和框架使用同一档材料，依次为钢、铝、不锈钢、钛、钨钢。电压机械壳独立选档。
 gtsr.tooltip.turbine_array.structure_required=至少一供汽输入、一输出／冷却仓和一动力仓；仓室等级不参与机械壳判级，无需维护仓。
 gtsr.tooltip.heavy_turbine.rating=§6额定功率与效率上限§r
@@ -5034,7 +5034,7 @@ gtsr.tooltip.kinetic_array.structure_glass=前窗9块与侧窗8块玻璃须同�
 gtsr.tooltip.turbine_array.structure_channels=casing 1～8 选择 LV～UV 机械壳。glass 选择玻璃。material 1～5 选择施工材料。lenght 1～5 选择 0～4 个额外环。
 gtsr.tooltip.kinetic_array.structure_required=至少一能源仓、一个过热蒸汽来源、一个配方输入和一个输出；无需维护仓。
 gtsr.tooltip.kinetic_array.structure_size=8×9×9，共五档机身材料。锤下承压底座为等级机械壳。
-gtsr.tooltip.heavy_turbine.generation=§6输出与返流§r
+gtsr.tooltip.heavy_turbine.generation=普通与致密普通冷凝为蒸馏水。过热和超临界逐级降温，致密返流保持致密。
 gtsr.tooltip.heavy_turbine.warmup=§6供汽与升温§r
 gtsr.tooltip.kinetic_array.structure_channels=casing 1～12 选择 LV～UMV 标准机械壳。glass 选择玻璃。material 1 钢、2 铝、3 不锈钢、4 钛、5 钨钢。
 gtsr.ammonia.payment.waiting=等待炼油气与蒸汽共同付足，已付资源保留
@@ -5045,14 +5045,14 @@ potion.gtsr.lifeDisintegration=生命崩解
 gtsr.compact.gtsr.steam.singularity.entangler=§b供汽 §8· §f普通、过热、超临界蒸汽，优先最高品位§r|§b热量 §8· §f品位系数 ×§e0.5§f / ×§e1§f / ×§e2§f；无汽每秒损失 §e1%§f§r|§a产出 §8· §f每积满 §e100%§f 热量产出 §e1§f 个蒸汽纠缠奇点§r|§c风险 §8· §f超限 §c>500%§f 或失稳 §c>100%§f 会引爆装置。§r
 gtsr.compact.gtsr.critical.singularity.compressor=§b供汽 §8· §f三种致密蒸汽；每轮抽取最高品位，可设上限§r|§b热量 §8· §f普通 / 过热 / 超临界系数 ×§e0.5§f / ×§e1§f / ×§e2§f§r|§a产出 §8· §f热量达 §e100%§f 产出 §e1§f 个临界蒸汽纠缠奇点§r|§c风险 §8· §f超限、结构失稳或维度撕裂均可能引爆装置§r
 gtsr.compact.gtsr.cluster.controller=§b投入 §8· §f矿石、蒸汽与润滑油；按已安装模块编排工序§r|§b加工 §8· §f队列模式会攒满一批并行再启动§r|§a产出 §8· §f主产物与副产物经输出总线送出§r
-gtsr.compact.gtsr.steam.hub.array=§b用途 §8· §f集中储汽，通过绑定节点远程收发§r|§b结构 §8· §f三级，§e3§f～§e32§f 层；每个堆叠层有 §e25§f 个存储位§r|§b容量 §8· §f按已安装的存储单元及升级芯片计算§r
-gtsr.compact.gtsr.water.hub.array=§b用途 §8· §f集中存取流体，同一枢纽只能储存一种§r|§b结构 §8· §f三级，§e2§f～§e31§f 层；每层有 §e9§f 个存储位§r|§b容量 §8· §f奇点芯片 ×§e5§f；三级强化芯片 ×§e20§f§r
+gtsr.compact.gtsr.steam.hub.array=§b集中储汽；同时只存一种。|§f钨钢装强化芯片后可储存全部六种蒸汽。
+gtsr.compact.gtsr.water.hub.array=§b集中储存任意流体；同时只存一种。|§f奇点芯片容量 ×5；钨钢强化芯片 ×20。
 gtsr.compact.gtsr.singularity.drilling.hub=§b供汽 §8· §f仅钢级，使用过热蒸汽，无额外加速§r|§b负载 §8· §f按活跃节点计费，节点越多耗汽越高§r|§a产出 §8· §f矿物送到枢纽输出总线，地下流体送到输出仓§r
-gtsr.compact.gtsr.large.coke.oven=§a产出 §8· §f原木或煤炭干馏为木炭或焦炭，同时产出杂酚油§r|§b并行 §8· §f青铜 §e24§f / 钢 §e64§f，不需外部能源§r|§b炉温 §8· §f满温减时 §e50%§f；叠加钢级基础减时最高 §e75%§f§r
-gtsr.compact.gtsr.large.steam.furnace=§b用途 §8· §f蒸汽驱动批量熔炼，成品经输出总线送出§r|§b速度 §8· §f青铜 §e250%§f / 钢 §e500%§f§r|§b耗汽 §8· §f等效消耗为青铜 §e60%§f / 钢 §e40%§f§r
+gtsr.compact.gtsr.large.coke.oven=干馏木材或煤并收集杂酚油。青铜至钨钢最大并行 24 至 320，炉温会缩短用时。
+gtsr.compact.gtsr.large.steam.furnace=蒸汽批量熔炼。青铜至钨钢最大并行 24 至 224，基础用时从原配方的 40% 降至 8%。
 gtsr.compact.gtsr.mega.steam.turbine.array=§a产出 §8· §f双列蒸汽轮机向动力仓输出 EU§r|§b扩建 §8· §f§e1§f 个基础环组，最多增加 §e4§f 组；每组加长 §e12§f 格§r|§b品位 §8· §f致密族或超临界蒸汽至少需要 LuV 机械壳§r
-gtsr.compact.gtsr.heavy.steam.turbine=§a产出 §8· §f独立发电机组输出 EU；部件材质统一，不可叠加§r|§b青铜 §8· §f普通蒸汽额定 §e512§f L/t，效率上限 §e125%§f§r|§b钢级 §8· §f普通 §e2048§f L/t 或过热 §e1024§f L/t，上限 §e150%§f / §e200%§f§r
-gtsr.compact.gtsr.air_compressor=§b用途 §8· §f以蒸汽压缩所在环境的空气§r|§b接口 §8· §f至少 §e1§f 个蒸汽入口和 §e1§f 个流体输出仓，可装冷却仓§r|§a产出 §8· §f下界可采集下界空气，繁荣维度按群系采气§r
+gtsr.compact.gtsr.heavy.steam.turbine=独立蒸汽发电。青铜至钨钢在 100% 效率下额定 256 至 32,768 EU/t，足额供汽才能超过 100% 效率。
+gtsr.compact.gtsr.air_compressor=蒸汽压缩环境空气。下界产出下界空气，繁荣维度按群系产气。
 gtsr.compact.gtsr.ammonia.plant=§a产出 §8· §f炼油气制氢，再与氮气合成氨，并产出过热蒸汽§r|§b催化床 §8· §f镍 §e80§f 并行 / §e64§f 秒；量子 §e256§f 并行 / §e1§f 秒§r|§6运行 §8· §f先预热；两种维护资源均付清才推进生产§r
 gtsr.compact.gtsr.large.geothermal.steam.boiler=§6热源 §8· §f利用地下熔岩加热输入的水§r|§b换算 §8· §f§e1§f mB 水产生 §e160§f L 蒸汽§r|§6维护 §8· §f蒸馏水可防止结垢，蒸汽经输出仓送出§r
 gtsr.compact.gtsr.reinforced.brick.blast.furnace=§b用途 §8· §f处理原始高炉配方，靠炉温提高速度与并行§r|§b性能 §8· §f最高 §e4§f 并行，速度最高 §e1.5§f 倍§r|§b炉温 §8· §f运行每秒升 §e0.01%§f，闲置每秒降 §e1%§f§r
@@ -5060,13 +5060,13 @@ gtsr.compact.gtsr.critical.solar=§6热源 §8· §f维度辐照热；蒸汽、�
 gtsr.compact.gtsr.critical.turbine=§b投入 §8· §f六种蒸汽可混用，每轮抽尽输入仓中的蒸汽§r|§b效率 §8· §f§e100%§f～§e2000%§f；普通 / 过热 / 超临界为 §e0.5§f / §e1.5§f / §e2.5§f EU/L§r|§a产出 §8· §f电能进入团队无线电网，按每 §e160§f L 普通蒸汽当量回收 §e1§f L 蒸馏水§r
 gtsr.compact.gtsr.critical.sun=§b用途 §8· §f按固定周期执行最高 UEV 的 GT 聚变配方§r|§6点火 §8· §f§e25,000,000,000§f EU/t，持续 §e20§f 秒，消耗 §e50,000,000§f L 氦三§r|§6运行 §8· §f最多 §e8196§f 并行，热态需持续供电和氦三§r
 gtsr.compact.gtsr.critical.battery=§b模式 §8· §f电路 §e2§f～§e9§f 选择燃料组分数§r|§b投料 §8· §f各组分须成比例；启动成功后消耗输入流体§r|§a产出 §8· §f热值倍率最高 ×§e100§f，电能进入团队无线电网§r
-gtsr.compact.gtsr.steam.fluid.drill=§b用途 §8· §f消耗蒸汽抽取地下流体，青铜级只支持水。|§6切换 §8· §f钢级用螺丝刀选择水、蒸馏水、盐水或岩浆，切换会重置效率。|§a产量 §8· §f相对水模式：蒸馏水 §e20%§f、盐水 §e10%§f、岩浆 §e0.5%§f（下界 §e5%§f）。
+gtsr.compact.gtsr.steam.fluid.drill=以蒸汽抽取流体。满效水模式每周期产 2,000 至 44,000 L。钢起可切换蒸馏水、盐水或岩浆。
 gtsr.compact.gtsr.dense.state.manipulator=§b流体 §8· §f支持普通、过热、超临界及其致密态§r|§b换算 §8· §f§e1000§f:§e1§f 压缩或反向解压，奇点每颗持续 §e200§f 秒§r|§6损耗 §8· §f普通奇点损失 §e20%§f 产物，临界奇点无损§r
 gtsr.compact.gtsr.gear.steam.compressor=§b投入 §8· §f普通蒸汽，不以电力压缩§r|§b换算 §8· §f§e4§f 份普通蒸汽压缩成 §e1§f 份过热蒸汽§r|§a副产 §8· §f同时冷凝得到蒸馏水§r
-gtsr.compact.gtsr.atmospheric_centrifuge=§b用途 §8· §f以蒸汽驱动，从压缩空气分离氧气和氮气§r|§b接口 §8· §f普通流体输入仓最多 §e10§f 个，输出仓 §e1§f～§e10§f 个§r|§6升级 §8· §f钢级配稀有气体分离芯片可提取氦、氖、氪、氙§r
-gtsr.compact.gtsr.crust.steam.borer=§b用途 §8· §f消耗蒸汽采集虚空矿物，不消耗实体矿脉§r|§b地点 §8· §f支持主世界与下界§r|§b接口 §8· §f至少 §e1§f 个蒸汽入口和 §e1§f 个输出总线，可装冷却仓§r
+gtsr.compact.gtsr.atmospheric_centrifuge=以蒸汽分离空气或下界空气。钢及以上装稀有气体分离芯片后切换至芯片配方。
+gtsr.compact.gtsr.crust.steam.borer=消耗蒸汽在主世界和下界抽取矿物。单周期抽取 1 至 10 次，预热缩短周期。
 gtsr.compact.gtsr.crust.matter.aggregator=§b用途 §8· §f聚合地壳矿物，无需预热，支持矿物筛选§r|§a产量 §8· §f§e10§f × 蒸汽系数 × 奇点系数§r|§b奇点 §8· §f无 / 纠缠 / 临界系数为 §e0.5§f / §e2§f / §e5§f，奇点持续 §e200§f 秒§r
-gtsr.compact.gtsr.vein.steam.pyrolyzer=§b用途 §8· §f消耗蒸汽补充地下流体储量§r|§b范围 §8· §f基础 §e1×§f§e1§f，T1 / T2 / T3 芯片分别增加 §e1§f / §e3§f / §e7§f§r|§b接口 §8· §f至少 §e1§f 个蒸汽入口，输出总线与冷却仓可选§r
+gtsr.compact.gtsr.vein.steam.pyrolyzer=消耗蒸汽回填地下流体。范围芯片可把覆盖扩大至 8×8 区块。
 gtsr.compact.gtsr.kinetic.processing.array=§b配方 §8· §f取内置 GT 单方块机器的配方§r|§b电压 §8· §f以内置机器和 §e9§f 个标准机械壳的较低等级为上限§r|§b耗汽 §8· §f钢 / 钛 / 钨钢机身分别消耗 §e4§f / §e2§f / §e1§f L 过热蒸汽每 EU§r
 gtsr.compact.gtsr.siemens.martin.furnace=§b用途 §8· §f用过热蒸汽重整煤炭，制取还原气体炼钢§r|§6启动 §8· §f炉温须达 §e100%§f；断汽将中止加工§r|§b投料 §8· §f煤粉配方可用等量木炭或木炭粉 §e1§f:§e1§f 替代§r
 gtsr.compact.gtsr.large.solar.overpressure.array=§6热源 §8· §f日照加热水，金 / 镍 / 银对应三级§r|§b采光 §8· §f每 §e10§f 秒刷新顶面遮挡率，完全遮挡时停止加热§r|§6维护 §8· §f蒸馏水可防钙化，空手潜行右击控制器除垢§r
@@ -5194,9 +5194,9 @@ gt.blockmachines.gtsr.ore_integration_center.name=矿物加工集成中心
 gtsr.ore_center.tooltip.type=矿物加工
 gtsr.structurelib.channel.ore_center_sectors.desc=矿物加工集成中心分片数（1–6）
 gtsr.ore_center.structure.tier=主信道 1 青铜、2 钢、3 铝、4 不锈钢、5 钛、6 钨钢。
-gtsr.ore_center.structure.sectors=子信道 ore_center_sectors 选择 1–6 个扇区。未设置时显示一扇。
-gtsr.ore_center.structure.required_ports=任意中枢机械外壳和仓位格栅可换成流体输入仓、流体输出仓、物品输入总线或物品输出总线。
-gtsr.ore_center.structure.optional_ports=优先使用蒸汽仓类。蒸汽冷却仓回收蒸馏水。耗电工序可接普通或多安能源仓。各类仓室无独立数量上限。
+gtsr.ore_center.structure.sectors=子信道 ore_center_sectors 选 1–6 个扇区，默认 1 扇。
+gtsr.ore_center.structure.required_ports=物品输入总线、物品输出总线各至少 1 个。
+gtsr.ore_center.structure.optional_ports=可用蒸汽仓、冷却仓、普通及多安能源仓，支持 ME 仓口。
 gtsr.ore_center.structure.pipeless_supply=可选 GTNL 无管蒸汽仓和无管喷流仓供汽。
 item.ore_integration_module.shell-1.name=钢模块箱壳 I 级
 item.ore_integration_module.crusher-1.name=粉碎机拓展模块包 I 级
@@ -5407,8 +5407,8 @@ gtsr.ore_center.graph.calc.row.3=进线功率
 gtsr.ore_center.graph.calc.row.4=基础 P / 已用 / 空闲
 gtsr.ore_center.graph.calc.formula.0=未合批机器耗时=max(10,ceil(t))；标准短配方合批默认200t，容量仍按原理论t计算
 gtsr.ore_center.graph.calc.formula.1=批次蒸汽 = 加工等效汽 + 维持等效汽，再按汽种密度折算
-gtsr.ore_center.graph.calc.formula.2=加工电量为原生总 EU 的 10%；维持电量按实际时间单列
-gtsr.ore_center.graph.calc.formula.3=进线功率必须覆盖本次每tick需求；不足不开批，不延长周期
+gtsr.ore_center.graph.calc.formula.2=加工电量按模块系数计费，维持电量按计算时长单列。
+gtsr.ore_center.graph.calc.formula.3=进线必须覆盖汽种加速后的每刻需电峰值，功率不足时无法开始加工。
 gtsr.ore_center.graph.calc.formula.4=基础P沿用主机、物流与并行增幅；合批容量不会提高P
 gtsr.ore_center.graph.source=物品栏 / NEI
 gtsr.ore_center.graph.source.return=返回工序属性
@@ -5526,7 +5526,7 @@ gtsr.ore_center.graph.preset.use_rule=加入入口
 gtsr.ore_center.graph.preset.use_outlet=加到出口白名单
 gtsr.ore_center.graph.preset.select_outlet=请先选择允许筛选的工序出口
 gtsr.ore_center.graph.preset.branch=分流 %s
-gtsr.ore_center.tooltip.terminal=手持机器终端右击，打开装配、图谱、统计和状态计算。
+gtsr.ore_center.tooltip.terminal=持机器终端右击主控，配置图谱和模块，查看账单。
 gtsr.ore_center.tooltip.virtual=模块外观不占用方块、没有碰撞；主体与功能仓口仍需建造。
 gtsr.ore_center.status.native.structure=结构 %s · %s · 扇区 %s/6
 gtsr.ore_center.status.native.formed=已成型
@@ -5555,7 +5555,7 @@ gtsr.ore_center.graph.assembly.usage.capacity=已配置图谱 %s / %s
 
 gtsr.ore_center.graph.queue.on=队列模式：开
 gtsr.ore_center.graph.queue.off=队列模式：关
-gtsr.ore_center.graph.queue.hint=混矿合计攒满当前并行后开批，等待不扣费
+gtsr.ore_center.graph.queue.hint=混矿合计攒满当前并行量后开始加工，等待期间不扣料。
 gtsr.ore_center.graph.queue.parallel=当前并行上限：%s 件
 gtsr.ore_center.graph.queue.detecting=等待检测当前并行
 
@@ -5581,9 +5581,9 @@ gtsr.ore_center.graph.calc.row.9=维持等效汽
 gtsr.ore_center.graph.calc.row.10=每 tick 需电峰值
 gtsr.ore_center.graph.calc.row.11=每 tick 需汽峰值
 gtsr.ore_center.graph.calc.formula.5=t按实际原矿数加权，保留小于1tick的小数，用于容量计算
-gtsr.ore_center.graph.calc.formula.6=Σ(原生 tick × |EU/t| × 实际执行次数) × 10%
+gtsr.ore_center.graph.calc.formula.6=按工序汇总：原生 tick × |EU/t| × 执行次数 × 模块加工能耗比例。
 gtsr.ore_center.graph.calc.formula.7=维持功率 × 实际 tick，保留结构与增幅费用
-gtsr.ore_center.graph.calc.formula.8=Σ(原生 tick × 工序汽强度 × 执行次数) / (20 × 档位原宽度) × 10%
+gtsr.ore_center.graph.calc.formula.8=各工序的原生 tick × 汽强度 × 执行次数 × 模块加工能耗比例之和，再除以 20 × 档位原宽度。
 gtsr.ore_center.graph.calc.formula.9=机体保温 + 模块维持；只此项保留增幅能源附加费
 gtsr.ore_center.graph.calc.formula.10=⌈整批总 EU / 整批 tick⌉
 gtsr.ore_center.graph.calc.formula.11=⌈汽种实扣量 / 整批 tick⌉
@@ -5598,8 +5598,8 @@ gtsr.ore_center.graph.calc.legacy_bill=历史账单未拆分
 gtsr.ore_center.graph.calc.row.12=本次最大装矿量
 gtsr.ore_center.graph.calc.row.13=实际批剂数
 gtsr.ore_center.graph.calc.row.14=加工模式
-gtsr.ore_center.graph.calc.formula.12=短配方capacity=min(64m,floor(P×目标时间/t))；普通或长配方容量=P
-gtsr.ore_center.graph.calc.formula.13=ceil(实际投入原矿/P)；每剂原价×实际剂数，液不足不开批
+gtsr.ore_center.graph.calc.formula.12=短配方容量取 1 亿件和 ⌊P × 目标时长 ÷ t⌋ 的较小值；普通或长配方容量为 P。
+gtsr.ore_center.graph.calc.formula.13=实际批剂数 = ⌈实际投入原矿 ÷ P⌉。每剂按原价结算，液量不足时无法开始加工。
 gtsr.ore_center.graph.calc.formula.14=短配方标准B200窗口200t；自定义目标=min(200,B×max(1,t))，不以10t校准值计算容量
 gtsr.ore_center.graph.calc.batched=固定合批 B=%s
 gtsr.ore_center.graph.calc.ordinary=普通加工
@@ -5636,3 +5636,12 @@ gtsr.tooltip.steam_hub.hint_tier6=钛档：外壳、管道、齿轮箱、框架�
 gtsr.tooltip.water_hub.hint_tier4=铝档：外壳、管道、框架及同材质的枢纽存储单元。
 gtsr.tooltip.water_hub.hint_tier5=不锈钢档：外壳、管道、框架及同材质的枢纽存储单元。
 gtsr.tooltip.water_hub.hint_tier6=钛档：外壳、管道、框架及同材质的枢纽存储单元。
+gtsr.ore_center.tooltip.use=按工艺图谱批量加工矿物。
+gtsr.ore_center.tooltip.supply=持续供汽，耗电工序还需供电。
+gtsr.ore_center.tooltip.interruption=断供暂停，输出阻塞时保留产物。
+gtsr.ore_center.structure.required_fluid_ports=流体输入仓、流体输出仓各至少 1 个。
+gtsr.ore_center.structure.port_positions=主塔外壳、仓位格栅及指定承台位置可安装仓口。
+gtsr.ore_center.structure.port_limit=整机最多 %s 个仓口。
+gtsr.structurelib.ordinary_steam_material_levels=主信道选择施工材质，即1 青铜、2 钢、3 铝、4 不锈钢、5 钛、6 钨钢。
+gtsr.structurelib.heavy_steam_material_levels=casing 选择施工材质，即1 青铜、2 钢、3 铝、4 不锈钢、5 钛、6 钨钢。未设置时使用主信道。
+gtsr.tooltip.hub_array.material_levels=档位 1–6：青铜、钢、铝、不锈钢、钛、钨钢

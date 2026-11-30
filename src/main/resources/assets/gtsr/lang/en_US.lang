@@ -387,7 +387,7 @@ item.HubTerminal.name=Machine Terminal
 gt.blockmachines.gtsr.overpressure.steam.cache.node.name=Overpressure Steam Cache Node
 gtsr.tooltip.overpressure_steam_cache_node.fluid_type=All Steam Types
 gtsr.tooltip.overpressure_steam_cache_node.singularity_cost=Consumes 8 Steam Entangled Singularities on first hub binding (once only)
-gtsr.tooltip.overpressure_steam_cache_node.bind_requirement=Requires a tier 3 Steam Hub Array and a Reinforced Hub Singularity Chip
+gtsr.tooltip.overpressure_steam_cache_node.bind_requirement=Requires a Tungsten Steel Steam Hub and a Reinforced Hub Singularity Chip
 
 # Overpressure Turbine Input Hatch
 gt.blockmachines.gtsr.overpressure.turbine.input.hatch.name=Mega Overpressure Steam Input Hatch
@@ -397,9 +397,9 @@ gtsr.tooltip.overpressure_turbine_input_hatch.turbine_only=Restricted to the Meg
 
 # Overpressure Hub Storage Unit
 gt.blockmachines.gtsr.overpressure.hub.storage.unit.name=Tungstensteel Hub Storage Unit
-gtsr.tooltip.overpressure_hub_storage_unit.info=Dedicated storage unit for Tier 3 hub arrays (Steam/Water)
+gtsr.tooltip.overpressure_hub_storage_unit.info=Storage unit for Tungsten Steel Steam and Water Hubs
 gtsr.tooltip.overpressure_hub_storage_unit.tier3_only=Fits tungstensteel Steam Hub and Water Hub Arrays
-gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=20.48G per cell in Steam Hub, 20.48M per cell in Water Hub; usable in both Tier 3 (Overpressure) hubs
+gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=Steam Hub 20,480,000,000 L; Water Hub 20,480,000 L
 
 # Water Hub Array
 gt.blockmachines.gtsr.water.hub.array.name=Water Hub Array
@@ -428,7 +428,7 @@ gt.blockmachines.gtsr.reinforced.water.cache.node.name=Reinforced Universal Flui
 gt.blockmachines.gtsr.overpressure.water.cache.node.name=Overpressure Universal Fluid Cache Node
 gtsr.tooltip.reinforced_water_cache_node.fluid_type=Any Fluid
 gtsr.tooltip.overpressure_water_cache_node.fluid_type=Any Fluid
-gtsr.tooltip.overpressure_water_cache_node.bind_requirement=Requires a tier 3 Water Hub Array and a Reinforced Hub Singularity Chip
+gtsr.tooltip.overpressure_water_cache_node.bind_requirement=Requires a Tungsten Steel Water Hub and a Reinforced Hub Singularity Chip
 
 # Singularity Compartments (mode-locked hub cache compartments)
 gt.blockmachines.gtsr.singularity.steam.compartment.name=Singularity Steam Compartment
@@ -637,7 +637,7 @@ gt.blockmachines.gtsr.heavy.steam.turbine.name=Heavy Steam Turbine
 gtsr.gui.heavy_turbine.efficiency=Effective generating efficiency:
 gtsr.gui.heavy_turbine.rated_output=Output at 100%:
 gtsr.gui.heavy_turbine.steam_rate=Actual steam consumption:
-gtsr.tooltip.heavy_turbine.description=§7Compact independent steam generator. Build entirely in §6bronze or steel§7; §cno stacking§7.§r
+gtsr.tooltip.heavy_turbine.description=Standalone steam generator. Material upgrades raise rated flow, output and the full-flow efficiency cap.
 gtsr.tooltip.heavy_turbine.bronze=§b§6Bronze§b: §6%s EU/t§b at §a100%%§b efficiency; rated ordinary steam §a512 L/t§b, ceiling §a125%%§b.§r
 gtsr.tooltip.heavy_turbine.steel=§b§6Steel§b: §6%s EU/t§b at §a100%%§b efficiency; ordinary steam §a2048 L/t§b, ceiling §a150%%§b; superheated steam §a1024 L/t§b, ceiling §a200%%§b.§r
 gtsr.tooltip.heavy_turbine.output=§bSupports §6normal, multi-amp and laser dynamos§b. §cLoad is limited by§b steam supply, dynamo throughput and remaining energy capacity, and exhaust space; §aresumes after blockage clears§b.§r
@@ -767,16 +767,16 @@ gtsr.tooltip.crust_borer.output_bus=Output Bus
 
 # Kinetic Processing Array (KPA)
 gtsr.tooltip.kinetic_array.type=Kinetic Processing Array, KPA
-gtsr.tooltip.kinetic_array.desc=§7Insert §bGT single-block machines§7 into the controller GUI; run their recipes using §6electricity and superheated steam§7.§r
-gtsr.tooltip.kinetic_array.desc2=§bRecipe voltage is capped by the lower of the §6installed machine§b and §6nine standard casing tiers§b. §cGlass must meet casing tier§b; §aenergy hatch tier is unrestricted§b.§r
-gtsr.tooltip.kinetic_array.desc3=§b§eSteam supply§b: superheated steam per actual EU consumed: §6steel 4 L/EU, titanium 2 L/EU, tungstensteel 1 L/EU§b.§r
+gtsr.tooltip.kinetic_array.desc=§7Put matching GT single-block machines in the controller to run their recipes with electricity and steam.
+gtsr.tooltip.kinetic_array.desc2=§7The lower tier of the installed machine and casings caps recipe voltage. The array does not overclock.
+gtsr.tooltip.kinetic_array.desc3=§7Actual energy use costs 4, 3, 3, 2 or 1 L/EU in material order. Dense steam bills at 1/2,000 of the equivalent non-dense volume.
 gtsr.tooltip.kinetic_array.ctrl=Fixed front control panel on the side bay; face outward as projected
 gtsr.tooltip.kinetic_array.steam_input=Any static ordinary material casing position; pressure steam, normal/ME fluid input or ME crafting buffer supplying superheated steam
 gtsr.tooltip.kinetic_array.input=Any static ordinary material casing position
 gtsr.tooltip.kinetic_array.output=Any static ordinary material casing position
 gtsr.tooltip.kinetic_array.output_hatch=Any static ordinary material casing position; normal output or pressure cooling hatch
-gtsr.tooltip.kinetic_array.hint_pipe=§b§6Steel / titanium / tungstensteel§b: recipe time §ax0.5 / 0.4 / (1/3)§b, speed §a200% / 250% / 300%§b.§r
-gtsr.tooltip.kinetic_array.hint_gear=§b§6Steel / titanium / tungstensteel§b: recipe EU multipliers §a0.6 / 0.4 / 0.3§b; tungstensteel uses §ethis mod's gearbox§b.§r
+gtsr.tooltip.kinetic_array.hint_pipe=§7In material order, recipe speed is multiplied by 2, 2.2, 2.35, 2.65 and 3.2.
+gtsr.tooltip.kinetic_array.hint_gear=§7In material order, recipe EU/t is multiplied by 0.60, 0.53, 0.47, 0.39 and 0.29.
 
 # Large Coke Oven (LCO)
 gtsr.tooltip.coke_oven.type=Large Coke Oven, LCO
@@ -804,7 +804,7 @@ gtsr.tooltip.turbine_array.type=Mega Steam Turbine Array, MSTA
 gtsr.tooltip.turbine_array.desc=A twin-shaft mega turbine array that converts steam into EU.
 gtsr.tooltip.turbine_array.desc2=[Ring groups] One base group + k extra groups (k=0..4); each extra group adds 12 blocks of length.
 gtsr.tooltip.turbine_array.desc3=Base generation multiplier x4; power groups = k+2, physical ring groups = k+1. Base groups add no extra efficiency or savings bonuses.
-gtsr.tooltip.turbine_array.desc4=Steam and superheated steam work from LV; dense or supercritical steam requires LuV or UV machine casings.
+gtsr.tooltip.turbine_array.desc4=Steel accepts steam and superheated steam. Dense fuels require stainless steel, and supercritical fuels require titanium. Dense and supercritical fuels also require LuV casings or above.
 gtsr.tooltip.turbine_array.ctrl=Front face of the foremost steam control platform; face outward as projected
 
 # Singularity Drilling Hub (SDH)
@@ -821,7 +821,7 @@ gtsr.tooltip.singularity_hub.hint_status=Right-click controller holding a Hub Te
 
 # Steam Fluid Drill (SFD)
 gtsr.tooltip.fluid_drill.type=Steam Fluid Drill, SFD
-gtsr.tooltip.fluid_drill.desc=Consumes steam to extract water, distilled water, or brine directly from underground.
+gtsr.tooltip.fluid_drill.desc=Uses steam to pump water, distilled water, salt water or lava. Bronze pumps water only.
 gtsr.tooltip.fluid_drill.desc2=Screwdriver cycles output mode (water/distilled water/brine/lava), default water.
 gtsr.tooltip.fluid_drill.mode_switch=From Steel onwards, use a screwdriver to cycle Water, Distilled Water, Brine and Lava.
 gtsr.tooltip.fluid_drill.mode_penalty=Distilled Water 20%, Brine 10%, Lava 0.5% (Nether 5%), switching mode resets efficiency
@@ -956,9 +956,9 @@ gtsr.tooltip.kinetic_array.energy=Any static ordinary material casing position; 
 # 6. Large Coke Oven - missing desc keys
 gtsr.tooltip.coke_oven.desc=Distills logs/coal in high-temperature, oxygen-free conditions,
 gtsr.tooltip.coke_oven.desc2=The oven heats itself. Higher material tiers reduce both cold and hot recipe times.
-gtsr.tooltip.coke_oven.desc3=Heat from 0% to 100% linearly reduces duration by 0% to 50%, added directly to the tier reduction, capped at 75% total. Duration is fixed when a batch starts; later heat changes affect the next batch.
+gtsr.tooltip.coke_oven.desc3=Each run uses its starting temperature. From bronze to tungsten steel, cold duration is 100% / 75% / 67% / 58% / 49% / 40% of the recipe.
 gtsr.tooltip.coke_oven.formula=Heat change: +0.01%/s (running) | -0.1%/s (idle)
-gtsr.tooltip.coke_oven.accel=As the oven heats, recipe duration falls from the material's cold limit to its hot limit.
+gtsr.tooltip.coke_oven.accel=From bronze to tungsten steel, full-heat duration is 50% / 25% / 23% / 20% / 17% / 14% of the recipe.
 gtsr.tooltip.coke_oven.parallel=Parallel limits from Bronze to Tungstensteel are 24 / 64 / 96 / 144 / 216 / 320.
 gtsr.tooltip.coke_oven.input_bus=Input Bus
 gtsr.tooltip.coke_oven.output_bus=Output Bus
@@ -1176,19 +1176,19 @@ gtsr.tooltip.geothermal_boiler.products_line1=20% Obsidian | 10% Ash | 8% Sulfur
 gtsr.tooltip.geothermal_boiler.products_line2=6% Alumina | 2% Copper | 1% Tin | 0.5% Silver | 0.35% Gold
 gtsr.tooltip.geothermal_boiler.chip_products_line=+ 0.1% Phosphorus | + 0.05% Rutile | + 0.02% Scheelite
 gtsr.tooltip.geothermal_boiler.chip_products=Chip Bonus:
-gtsr.tooltip.geothermal_boiler.lava_rate=Lava Consumption Rate (1000mB/recipe):
-gtsr.tooltip.geothermal_boiler.lava_rate_bronze=Bronze cold: 333 mB/s | hot: 100 mB/s
-gtsr.tooltip.geothermal_boiler.lava_rate_steel=Steel cold: 333 mB/s | hot: 200 mB/s
-gtsr.tooltip.geothermal_boiler.lava_rate_chip=Chip cold: 333 mB/s | hot: 250 mB/s
+gtsr.tooltip.geothermal_boiler.lava_rate=Each heating cycle burns 1,000 L of lava. Material sets the full-heat cycle time.
+gtsr.tooltip.geothermal_boiler.lava_rate_bronze=Bronze cycles are 60 ticks when cold and 200 ticks at full heat.
+gtsr.tooltip.geothermal_boiler.lava_rate_steel=Full-heat cycles for steel, aluminium, stainless steel, titanium and tungsten steel are 100, 64, 40, 24 and 12 ticks.
+gtsr.tooltip.geothermal_boiler.lava_rate_chip=With the chip, steel cycles in 80 ticks at full heat. Aluminium and higher retain their material cycle.
 
 # Steam Fluid Drill - NEI & Tooltip
 gtsr.tooltip.fluid_drill.mode_lava=Lava
-gtsr.tooltip.fluid_drill.output_rates=Ordinary Steam Output (Water mode, cold to full efficiency):
+gtsr.tooltip.fluid_drill.output_rates=Water mode completes one cycle every 20 ticks with ordinary steam.
 gtsr.tooltip.fluid_drill.rate_water=Water starts at 200 L/cycle. Maximum from Bronze to Tungstensteel is 2,000 / 8,000 / 12,000 / 18,000 / 28,000 / 44,000 L/cycle.
 gtsr.tooltip.fluid_drill.rate_distilled=Distilled water yields 20% of the water rate from Steel onwards.
 gtsr.tooltip.fluid_drill.rate_brine=Brine yields 10% of the water rate from Steel onwards.
 gtsr.tooltip.fluid_drill.rate_lava=Lava yields 0.5% of the water rate, or 5% in the Nether, from Steel onwards.
-gtsr.tooltip.fluid_drill.high_steam_cost=Brine/Lava mode steam cost: 4,000 L/s
+gtsr.tooltip.fluid_drill.high_steam_cost=Salt water and lava use four times the water-mode steam per cycle at the same material.
 gtsr.tooltip.fluid_drill.nei_efficiency_20=Efficiency: 20% (Distilled Water, Requires Steel tier)
 gtsr.tooltip.fluid_drill.nei_efficiency_10=Efficiency: 10% (Brine, Requires Steel tier)
 gtsr.tooltip.fluid_drill.nei_efficiency_lava=Efficiency: 0.5% (5% in Nether, Requires Steel tier)
@@ -1205,8 +1205,8 @@ gtsr.tooltip.turbine_array.stacking_desc=[Efficiency and steam savings] Extra ri
 gtsr.tooltip.chip.geothermal_overheat=Install in Large Geothermal Steam Boiler (Steel tier only) to boost steam output and add byproducts
 gtsr.tooltip.chip.hub_singularity=Install in Steam/Water Hub Array to unlock node binding, x5 total capacity
 gtsr.tooltip.chip.rare_gas=Install in Atmospheric Centrifuge (Steel tier only) to unlock rare gas separation recipes
-gtsr.tooltip.chip.reinforced_hub_singularity.1=Install in a Steam Hub Array, requires tier 3 structure:
-gtsr.tooltip.chip.reinforced_hub_singularity.2=Enables dense/supercritical steam and overpressure cache node binding
+gtsr.tooltip.chip.reinforced_hub_singularity.1=Fits Tungsten Steel Steam and Water Hubs
+gtsr.tooltip.chip.reinforced_hub_singularity.2=Enables overpressure node binding and all six grades in Steam Hubs
 gtsr.tooltip.chip.reinforced_hub_singularity.3=Total capacity ×20
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.1=Install in Mega Steam Turbine Array controller slot;
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.2=activates with all 4 extra stack groups: superheated/supercritical (incl. dense) steam cooling becomes distilled water,
@@ -1296,7 +1296,7 @@ gtsr.tooltip.fluid_drill.desc2_3=lava mode 5% in the Nether, 0.5% elsewhere.
 gtsr.tooltip.fluid_drill.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
 gtsr.tooltip.fluid_drill.superheated=Superheated steam runs cycles four times as fast. Supercritical steam runs them sixteen times as fast.
 gtsr.tooltip.fluid_drill.cycle_cost=One water cycle uses 1,000 to 12,000 L of ordinary steam, depending on material. Brine and lava use four times as much.
-gtsr.tooltip.fluid_drill.steam_payment=Mixed supply prefers a full Superheated Steam payment, otherwise ordinary Steam; one type per cycle, partial payments are saved until complete
+gtsr.tooltip.fluid_drill.steam_payment=One fuel is tracked at a time. Steel unlocks superheated, stainless steel unlocks dense and titanium unlocks supercritical steam. Fuel changes reset the balance.
 
 gtsr.tooltip.crust_borer.desc_2=extracting void ores from the Overworld and Nether.
 gtsr.tooltip.crust_borer.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
@@ -1339,11 +1339,11 @@ gtsr.tooltip.solar_array.desc2_2=temperature drops at night and in bad weather, 
 gtsr.tooltip.solar_array.booster_content_2=plus overpressure bonus (heat above 100%, up to +100%),
 gtsr.tooltip.solar_array.booster_content_3=total output up to ×4.0 (+300% extra)
 gtsr.tooltip.solar_array.calcification_2=(output drops to 1% when fully scaled; owner reminded every 10 minutes).
-gtsr.tooltip.kinetic_array.desc2_2=§eMaterial bonuses: upgrade §bcasings, pipes, gears and frames§e together: §6steel / titanium / tungstensteel§e.§r
-gtsr.tooltip.kinetic_array.desc2_3=§bRight-click the controller with a §dSteam Entangled Singularity§b to §6consume one§b and raise the installed machine's recipe voltage cap by §6one tier for 1200s§b; §ccasing tier still applies§b.§r
-gtsr.tooltip.kinetic_array.desc3_2=§bActual EU use follows this run's §6parallel processing and operating efficiency§b. §aEach litre consumed returns 1 L ordinary steam§b; §creserve exhaust space§b.§r
+gtsr.tooltip.kinetic_array.desc2_2=§7Material order is steel, aluminium, stainless steel, titanium, tungstensteel.
+gtsr.tooltip.kinetic_array.desc2_3=§7Right-click with one Steam Entangled Singularity to raise the installed machine’s recipe voltage limit by one tier for 1,200 s. The casing limit still applies.
+gtsr.tooltip.kinetic_array.desc3_2=§7Superheated, dense superheated, supercritical and dense supercritical add ×4, ×8, ×16 and ×32 speed. Both supercritical fuels double the parallel limit. Dense superheated requires stainless steel and supercritical requires titanium.
 gtsr.tooltip.kinetic_array.tier_system=12-Tier Casing (LV→UMV)
-gtsr.tooltip.kinetic_array.parallel_formula=§bParallel limit = §6(1 + 2 x installed machine tier)§b + §ainstalled machine count§b.§r
+gtsr.tooltip.kinetic_array.parallel_formula=§7Base parallel limit = 1 + 2 × installed machine tier + machine count.
 gtsr.tooltip.ammonia_plant.desc_line_2=strongly exothermic; steam carries away excess heat as a heat-transfer medium,
 gtsr.tooltip.ammonia_plant.desc_line_3=while producing superheated steam as a byproduct.
 gtsr.tooltip.ammonia_plant.preheat_line_2=recipes cannot run below working temperature.
@@ -4076,7 +4076,7 @@ gtsr.hatch_element.SteamInput=Steam Hub Input Hatch
 gtsr.hatch_element.SteamOutput=Steam Hub Output Hatch
 gtsr.hatch_element.PressureUnit=Standard Hub Storage Unit (Machine Casing Tier 1)
 gtsr.hatch_element.ReinforcedUnit=Reinforced Hub Storage Unit (Machine Casing Tier 2)
-gtsr.hatch_element.OverpressureUnit=Overpressure Hub Storage Unit (Machine Casing Tier 3)
+gtsr.hatch_element.OverpressureUnit=Tungsten Steel Hub Storage Unit
 gtsr.hatch_element.SingularityFluidInputCompartment=Singularity fluid input compartment (optional)
 gtsr.hatch_element.SingularityFluidOutputCompartment=Singularity fluid output compartment (optional)
 gtsr.hatch_element.WaterInput=Water Hub Input Hatch
@@ -5011,7 +5011,7 @@ gtsr.gui.heavy_turbine.max_efficiency=Efficiency ceiling:
 gtsr.gui.heavy_turbine.rated_steam=Rated steam consumption:
 gtsr.tooltip.heavy_turbine.startup=§b§cStarts at 0%§b; each accumulated operating second adds §a2 percentage points up to 100%§b, then each §econtinuous second at rated flow§b adds §a1 point up to the ceiling§b.§r
 gtsr.tooltip.heavy_turbine.partial=§b§aPartial supply still warms up§b. Below rated load, effective efficiency is §ccapped at 100%§b; §estored warm-up efficiency is retained§b.§r
-gtsr.tooltip.heavy_turbine.cooling=§bSteam utilization is fixed at §e100%§b. At §e100%§b efficiency: ordinary steam §60.5 EU/L§b, §a160:1§b distilled water; steel also accepts superheated steam at §61 EU/L§b, §a1:1§b ordinary steam exhaust.§r
+gtsr.tooltip.heavy_turbine.cooling=At 100% efficiency, ordinary steam yields 0.5 EU/L and superheated or supercritical yields 1 EU/L. Dense fuels count as 1,000 times the equivalent steam.
 gtsr.tooltip.heavy_turbine.pause=§7While stopped: §c-10 percentage points/second§7. §eBelow 100%§7, short fuel gaps §aretain warm-up progress§7; efficiency, prepaid whole EU and exhaust remainders are saved.§r
 gtsr.structurelib.channel.material.usage=The material channel selects construction level 1 steel, 2 aluminium, 3 stainless steel, 4 titanium or 5 tungsten steel. The master channel is used when material is unset.
 tile.TungstenSteelGearbox.name=Tungstensteel Gear Box Casing
@@ -5024,7 +5024,7 @@ tile.StainlessSteelFirebox.name=Stainless Steel Firebox Casing
 gtsr.tooltip.siemens_martin.carbon_sources=Coal dust recipes also accept the same amount of charcoal or charcoal dust (1:1).
 gtsr.gui.turbine_array.group_summary=Physical rings: %s / Power groups: %s
 gtsr.tooltip.turbine_array.structure_size=51x25x(79+12k), k=0..4; one base twin-ring group, +12 blocks per extra group, maximum depth 127.
-gtsr.tooltip.heavy_turbine.structure_material=Construction: 12x10x8; casings, pipes, gears and frames must all match bronze or steel. Use ordinary glass.
+gtsr.tooltip.heavy_turbine.structure_material=Use one material throughout the casings, pipes, gears and frames. The glass is ordinary glass.
 gtsr.tooltip.turbine_array.structure_material=Casings, pipes, gears and frames share one of five material levels, from steel through aluminium, stainless steel and titanium to tungsten steel. Choose the voltage casing tier separately.
 gtsr.tooltip.turbine_array.structure_required=Requires at least one steam input, one output/cooling hatch and one dynamo; hatch tiers do not determine casing tier. No maintenance hatch.
 gtsr.tooltip.heavy_turbine.rating=§6Rated output and efficiency ceilings§r
@@ -5038,7 +5038,7 @@ gtsr.tooltip.kinetic_array.structure_glass=The nine front and eight side glass b
 gtsr.tooltip.turbine_array.structure_channels=casing 1–8 selects LV–UV machine casings. glass selects the glass tier. material 1–5 selects the construction material. lenght 1–5 selects 0–4 extra rings.
 gtsr.tooltip.kinetic_array.structure_required=Requires at least one energy hatch, one superheated steam source, one recipe input and one output; no maintenance hatch.
 gtsr.tooltip.kinetic_array.structure_size=8x9x9; five material choices for the body, with tiered machine casings below the hammer.
-gtsr.tooltip.heavy_turbine.generation=§6Generation and exhaust§r
+gtsr.tooltip.heavy_turbine.generation=Ordinary and dense ordinary steam condense to distilled water. Superheated and supercritical drop one temperature step, retaining density.
 gtsr.tooltip.heavy_turbine.warmup=§6Steam supply and warm-up§r
 gtsr.tooltip.kinetic_array.structure_channels=casing 1–12 selects LV–UMV standard casings. glass selects the glass tier. material 1 steel, 2 aluminium, 3 stainless steel, 4 titanium, 5 tungsten steel.
 gtsr.ammonia.payment.waiting=Waiting for both refinery gas and steam; paid reserves retained
@@ -5049,14 +5049,14 @@ potion.gtsr.lifeDisintegration=Life Disintegration
 gtsr.compact.gtsr.steam.singularity.entangler=§bInput §8· §fRegular, superheated or supercritical steam; highest grade first§r|§6Heat §8· §fGrade factors ×§e0.5§f / ×§e1§f / ×§e2§f; without steam, heat falls by §e1%§f/s§r|§aOutput §8· §f§e1§f Steam Singularity at §e100%§f heat§r|§cRisk §8· §fOverlimit §c>500%§f or instability §c>100%§f destroys the machine.§r
 gtsr.compact.gtsr.critical.singularity.compressor=§bInput §8· §fDense steam only; highest grade first, with an optional intake cap§r|§6Heat §8· §fRegular / superheated / supercritical factors ×§e0.5§f / ×§e1§f / ×§e2§f§r|§aOutput §8· §f§e1§f Critical Steam Singularity at §e100%§f heat§r|§cRisk §8· §fOverlimit, instability or dimensional tear can destroy the machine§r
 gtsr.compact.gtsr.cluster.controller=§bFeed §8· §fOre, steam and lubricant; installed modules determine the route§r|§bProcessing §8· §fQueue mode waits for a full parallel batch§r|§aOutput §8· §fMain products and byproducts leave through output buses§r
-gtsr.compact.gtsr.steam.hub.array=§bFunction §8· §fCentral steam storage for bound remote nodes§r|§bStructure §8· §f§e3§f tiers, §e3§f–§e32§f layers; §e25§f storage positions per stack layer§r|§bCapacity §8· §fInstalled storage units and upgrades set the total§r
-gtsr.compact.gtsr.water.hub.array=§bStorage §8· §fOne fluid type at a time, shared with bound nodes§r|§bStructure §8· §f§e3§f tiers, §e2§f–§e31§f layers; §e9§f storage positions per stack layer§r|§bCapacity §8· §fSingularity chip ×§e5§f; reinforced tier-§e3§f chip ×§e20§f§r
+gtsr.compact.gtsr.steam.hub.array=§bCentral steam storage; one grade at a time.|§fA reinforced chip in Tungsten Steel allows all six steam grades.
+gtsr.compact.gtsr.water.hub.array=§bCentral fluid storage; one fluid at a time.|§fSingularity chip capacity ×5; Tungsten Steel reinforced chip ×20.
 gtsr.compact.gtsr.singularity.drilling.hub=§bInput §8· §fSteel tier only; requires superheated steam without a speed bonus§r|§bLoad §8· §fSteam cost increases with active nodes§r|§aOutput §8· §fMined items go to the hub bus; pumped fluids to its hatch§r
-gtsr.compact.gtsr.large.coke.oven=§aOutput §8· §fCharcoal or coke plus creosote from logs or coal§r|§bParallel §8· §f§e24§f bronze / §e64§f steel; no external power§r|§6Heat §8· §fUp to §e50%§f less time from heat, up to §e75%§f total with steel§r
-gtsr.compact.gtsr.large.steam.furnace=§bFunction §8· §fBatch smelting with steam; products leave through the output bus§r|§bSpeed §8· §f§e250%§f bronze / §e500%§f steel§r|§bSteam §8· §f§e60%§f equivalent consumption for bronze, §e40%§f for steel§r
+gtsr.compact.gtsr.large.coke.oven=Carbonises wood or coal and collects creosote. Parallel rises from 24 to 320, and heat shortens the cycle.
+gtsr.compact.gtsr.large.steam.furnace=Batch smelting with steam. From bronze to tungsten steel, parallel rises from 24 to 224 and recipe duration falls from 40% to 8%.
 gtsr.compact.gtsr.mega.steam.turbine.array=§aOutput §8· §fTwin axial turbine banks generate EU§r|§bExpansion §8· §f§e1§f base ring group plus up to §e4§f more, §e12§f blocks per group§r|§bGrade §8· §fDense or supercritical steam requires LuV casings or better§r
-gtsr.compact.gtsr.heavy.steam.turbine=§aOutput §8· §fStandalone generator; use one casing material, no stacking§r|§bBronze §8· §f§e512§f L/t regular steam, maximum efficiency §e125%§f§r|§bSteel §8· §f§e2048§f L/t regular or §e1024§f L/t superheated; caps §e150%§f / §e200%§f§r
-gtsr.compact.gtsr.air_compressor=§bFunction §8· §fCompresses local air using steam§r|§bPorts §8· §fAt least §e1§f steam inlet and §e1§f fluid outlet; cooling hatch optional§r|§aOutput §8· §fNether air in the Nether; biome-specific gases in Prosperity§r
+gtsr.compact.gtsr.heavy.steam.turbine=Standalone steam generation. At 100% efficiency, rated output rises from 256 to 32,768 EU/t. Full flow is required above 100%.
+gtsr.compact.gtsr.air_compressor=Compresses ambient air with steam. The Nether yields Nether Air, and Prosperity yields biome gases.
 gtsr.compact.gtsr.ammonia.plant=§aOutput §8· §fRefinery gas supplies hydrogen for ammonia; also produces superheated steam§r|§bCatalyst §8· §fNickel §e80§f parallel / §e64§f s; quantum §e256§f parallel / §e1§f s§r|§6Operation §8· §fPreheat the bed; both maintenance resources must be paid§r
 gtsr.compact.gtsr.large.geothermal.steam.boiler=§6Heat §8· §fUnderground lava heats the water supply§r|§bRatio §8· §f§e1§f mB water produces §e160§f L steam§r|§6Maintenance §8· §fDistilled water prevents scaling§r
 gtsr.compact.gtsr.reinforced.brick.blast.furnace=§bFunction §8· §fRuns primitive blast furnace recipes; heat improves throughput§r|§bPerformance §8· §fUp to §e4§f parallel and §e1.5×§f speed§r|§6Heat §8· §f+§e0.01%§f/s while working, −§e1%§f/s while idle§r
@@ -5064,13 +5064,13 @@ gtsr.compact.gtsr.critical.solar=§6Heat §8· §fDimensional irradiation; steam
 gtsr.compact.gtsr.critical.turbine=§bInput §8· §fAll §e6§f steam types can mix; each cycle takes the entire input§r|§bEfficiency §8· §f§e100§f–§e2000%§f; base heat §e0.5§f / §e1.5§f / §e2.5§f EU/L by grade§r|§aOutput §8· §fTeam wireless EU; §e1§f L distilled water per §e160§f L non-dense steam equivalent§r
 gtsr.compact.gtsr.critical.sun=§bFunction §8· §fFixed-cycle GT fusion, up to UEV recipes§r|§6Ignition §8· §f§e25,000,000,000§f EU/t for §e20§f s and §e50,000,000§f L helium-§e3§f§r|§6Operation §8· §fUp to §e8196§f parallel; keep supplying power and helium-§e3§f§r
 gtsr.compact.gtsr.critical.battery=§bMode §8· §fCircuits §e2§f–§e9§f select the number of fuel components§r|§bFeed §8· §fMatch component ratios; startup consumes the input fluids§r|§aOutput §8· §fUp to ×§e100§f heat value, EU sent to the team wireless grid§r
-gtsr.compact.gtsr.steam.fluid.drill=§bFunction §8· §fSteam-powered fluid drilling; bronze supports water only.|§6Modes §8· §fUse a screwdriver on steel to choose water, distilled water, brine or lava; switching resets efficiency.|§aYield §8· §fRelative to water: §e20%§f distilled, §e10%§f brine, §e0.5%§f lava (§e5%§f in the Nether).
+gtsr.compact.gtsr.steam.fluid.drill=Extracts fluids using steam. Full-efficiency water yield is 2,000–44,000 L per cycle. Steel unlocks distilled water, salt water and lava.
 gtsr.compact.gtsr.dense.state.manipulator=§bFluids §8· §fRegular, superheated and supercritical steam plus their dense forms§r|§bRatio §8· §f§e1000§f:§e1§f compression or reverse expansion; singularities last §e200§f s§r|§6Loss §8· §f§e20%§f with a regular singularity; lossless with a critical one§r
 gtsr.compact.gtsr.gear.steam.compressor=§bInput §8· §fRegular steam for mechanical compression§r|§bRatio §8· §f§e4§f units of regular steam make §e1§f unit of superheated steam§r|§aByproduct §8· §fDistilled water from condensation§r
-gtsr.compact.gtsr.atmospheric_centrifuge=§bFunction §8· §fSeparates oxygen and nitrogen from compressed air using steam§r|§bPorts §8· §fUp to §e10§f regular fluid inputs; §e1§f–§e10§f fluid outputs§r|§6Upgrade §8· §fSteel and a rare-gas chip unlock helium, neon, krypton and xenon§r
-gtsr.compact.gtsr.crust.steam.borer=§bFunction §8· §fSteam-powered void mining without consuming physical veins§r|§bLocation §8· §fOverworld or Nether§r|§bPorts §8· §fAt least §e1§f steam inlet and §e1§f output bus; cooling hatch optional§r
+gtsr.compact.gtsr.atmospheric_centrifuge=Separates Air or Nether Air with steam. The Rare Gas Separation Chip switches recipes from steel onward.
+gtsr.compact.gtsr.crust.steam.borer=Draws one to ten ores per cycle with steam in the Overworld or Nether. Heat shortens the cycle.
 gtsr.compact.gtsr.crust.matter.aggregator=§bFunction §8· §fAggregates crustal minerals without preheating; supports filters§r|§aYield §8· §f§e10§f × steam factor × singularity factor§r|§bCatalyst §8· §fNone / regular / critical gives ×§e0.5§f / ×§e2§f / ×§e5§f; lasts §e200§f s§r
-gtsr.compact.gtsr.vein.steam.pyrolyzer=§bFunction §8· §fUses steam to replenish underground fluids§r|§bRange §8· §fBase §e1×§f§e1§f; T1 / T2 / T3 chips add §e1§f / §e3§f / §e7§f§r|§bPorts §8· §fAt least §e1§f steam inlet; output bus and cooling hatch optional§r
+gtsr.compact.gtsr.vein.steam.pyrolyzer=Uses steam to replenish underground fluids. Range chips expand the work area up to 8×8 chunks.
 gtsr.compact.gtsr.kinetic.processing.array=§bRecipe §8· §fUses the installed GT single-block machine§r|§bVoltage §8· §fLower of the installed machine and the §e9§f standard casings§r|§bSteam §8· §fSteel / titanium / tungstensteel consume §e4§f / §e2§f / §e1§f L of superheated steam per EU§r
 gtsr.compact.gtsr.siemens.martin.furnace=§bFunction §8· §fReforms coal with superheated steam to make reducing gas for steel§r|§6Startup §8· §fRequires §e100%§f heat; losing steam stops processing§r|§bFeed §8· §fCharcoal or charcoal dust replaces coal dust at §e1§f:§e1§f§r
 gtsr.compact.gtsr.large.solar.overpressure.array=§6Heat §8· §fSunlight heats water; gold / nickel / silver are the §e3§f tiers§r|§bExposure §8· §fSky access checked every §e10§f s; full cover stops heating§r|§6Maintenance §8· §fDistilled water avoids scaling; sneak-right-click empty-handed to descale§r
@@ -5197,10 +5197,10 @@ gtsr.tooltip.reviewed.anchor=§7Recall mark: dimension %s @ %s, %s, %s; facing %
 gt.blockmachines.gtsr.ore_integration_center.name=Mineral Processing Integration Center
 gtsr.ore_center.tooltip.type=Mineral Processing
 gtsr.structurelib.channel.ore_center_sectors.desc=Mineral Processing Integration Center sector count (1–6)
-gtsr.ore_center.structure.tier=The master channel selects 1 bronze, 2 steel, 3 aluminium, 4 stainless steel, 5 titanium or 6 tungsten steel.
-gtsr.ore_center.structure.sectors=Subchannel ore_center_sectors selects 1–6 sectors. The default is one sector.
-gtsr.ore_center.structure.required_ports=Any central tower machine casing or port grate can host a fluid input/output hatch or an item input/output bus.
-gtsr.ore_center.structure.optional_ports=Dedicated steam hatches take priority. A steam cooling hatch recovers distilled water. Powered processes accept standard and multi-amp energy hatches. Port counts depend on available positions.
+gtsr.ore_center.structure.tier=Master channel: 1 bronze, 2 steel, 3 aluminium, 4 stainless steel, 5 titanium, 6 tungsten steel.
+gtsr.ore_center.structure.sectors=ore_center_sectors sets 1–6 sectors. Default: 1.
+gtsr.ore_center.structure.required_ports=At least one item input bus and one item output bus.
+gtsr.ore_center.structure.optional_ports=Accepts steam hatches, coolers, standard and multi-amp energy hatches, and ME ports.
 gtsr.ore_center.structure.pipeless_supply=GTNL Pipeless Steam and Pipeless Jetstream Hatches can supply steam.
 item.ore_integration_module.shell-1.name=Steel Module Crate Shell I
 item.ore_integration_module.crusher-1.name=Crusher Expansion Module Pack I
@@ -5411,8 +5411,8 @@ gtsr.ore_center.graph.calc.row.3=Input power
 gtsr.ore_center.graph.calc.row.4=Base P / used / idle
 gtsr.ore_center.graph.calc.formula.0=Unbatched machine time=max(10,ceil(t)); standard short batch window=200t, using raw t for capacity
 gtsr.ore_center.graph.calc.formula.1=Batch steam = processing + maintenance, converted by steam density
-gtsr.ore_center.graph.calc.formula.2=Processing costs 10% of native total EU; maintenance is charged separately
-gtsr.ore_center.graph.calc.formula.3=Input must cover the fixed-period demand; insufficient power prevents starting
+gtsr.ore_center.graph.calc.formula.2=Each module sets its processing EU rate. Upkeep is based on the planned time.
+gtsr.ore_center.graph.calc.formula.3=Available EU/t must meet the peak demand at the selected steam speed before work starts.
 gtsr.ore_center.graph.calc.formula.4=Base P keeps host, logistics and parallel boosts; batching does not increase P
 gtsr.ore_center.graph.source=Inventory / NEI
 gtsr.ore_center.graph.source.return=Back to Properties
@@ -5530,7 +5530,7 @@ gtsr.ore_center.graph.preset.use_rule=Add to Entry
 gtsr.ore_center.graph.preset.use_outlet=Add to Outlet
 gtsr.ore_center.graph.preset.select_outlet=Select an outlet that accepts filters
 gtsr.ore_center.graph.preset.branch=Branch %s
-gtsr.ore_center.tooltip.terminal=Use a Machine Terminal on the controller to open Assembly, Routes, Statistics and Calculations.
+gtsr.ore_center.tooltip.terminal=Use a Machine Terminal on the controller for graphs, modules and costs.
 gtsr.ore_center.tooltip.virtual=Module visuals have no world blocks or collision. Build the real frame and functional ports.
 gtsr.ore_center.status.native.structure=Structure %s · %s · Sectors %s/6
 gtsr.ore_center.status.native.formed=Formed
@@ -5559,7 +5559,7 @@ gtsr.ore_center.graph.assembly.usage.capacity=Graphs configured: %s / %s
 
 gtsr.ore_center.graph.queue.on=Queue: ON
 gtsr.ore_center.graph.queue.off=Queue: OFF
-gtsr.ore_center.graph.queue.hint=Wait for mixed ore to fill current parallel; waiting is free
+gtsr.ore_center.graph.queue.hint=Start at the current parallel limit. Mixed ores count toward it. Waiting consumes nothing.
 gtsr.ore_center.graph.queue.parallel=Current parallel: %s items
 gtsr.ore_center.graph.queue.detecting=Waiting to assess parallel
 
@@ -5585,9 +5585,9 @@ gtsr.ore_center.graph.calc.row.9=Maintenance steam eq.
 gtsr.ore_center.graph.calc.row.10=Peak demand EU/t
 gtsr.ore_center.graph.calc.row.11=Peak demand steam/t
 gtsr.ore_center.graph.calc.formula.5=t is weighted by actual ore inputs; retain sub-tick fractions for capacity
-gtsr.ore_center.graph.calc.formula.6=sum(native ticks x abs(EU/t) x actual executions) x 10%
+gtsr.ore_center.graph.calc.formula.6=Sum native ticks × |EU/t| × actual runs × module energy factor.
 gtsr.ore_center.graph.calc.formula.7=Maintenance rate x actual ticks, retaining structure and boost costs
-gtsr.ore_center.graph.calc.formula.8=sum(native ticks x process steam rate x executions) / (20 x original tier width) x 10%
+gtsr.ore_center.graph.calc.formula.8=Sum native ticks × process steam rate × runs × module energy factor, then divide by 20 × tower width.
 gtsr.ore_center.graph.calc.formula.9=Host heat + module upkeep; only maintenance keeps boost energy surcharges
 gtsr.ore_center.graph.calc.formula.10=ceil(batch total EU / batch ticks)
 gtsr.ore_center.graph.calc.formula.11=ceil(actual steam volume / batch ticks)
@@ -5602,8 +5602,8 @@ gtsr.ore_center.graph.calc.legacy_bill=Historical bill: breakdown unavailable
 gtsr.ore_center.graph.calc.row.12=Maximum load this run
 gtsr.ore_center.graph.calc.row.13=Actual charged batches
 gtsr.ore_center.graph.calc.row.14=Processing mode
-gtsr.ore_center.graph.calc.formula.12=Short recipe capacity=min(64m,floor(P*target/t)); ordinary/long recipes use P
-gtsr.ore_center.graph.calc.formula.13=ceil(actual roots/P); charge actual batches at the original dose price
+gtsr.ore_center.graph.calc.formula.12=Short-recipe capacity is min(100M, floor(P × target time / t)). Otherwise P.
+gtsr.ore_center.graph.calc.formula.13=Doses = ceil(ores loaded / P). Each dose costs its full price. Work starts only with enough fluid.
 gtsr.ore_center.graph.calc.formula.14=Short B200 window=200t; custom target=min(200,B*max(1,t)); capacity never uses the 10t floor
 gtsr.ore_center.graph.calc.batched=Fixed-window batching B=%s
 gtsr.ore_center.graph.calc.ordinary=Ordinary processing
@@ -5640,3 +5640,12 @@ gtsr.tooltip.steam_hub.hint_tier6=Titanium: casing + pipe + gearbox + frame + ma
 gtsr.tooltip.water_hub.hint_tier4=Aluminium: casing + pipe + frame + matching hub storage unit.
 gtsr.tooltip.water_hub.hint_tier5=Stainless Steel: casing + pipe + frame + matching hub storage unit.
 gtsr.tooltip.water_hub.hint_tier6=Titanium: casing + pipe + frame + matching hub storage unit.
+gtsr.ore_center.tooltip.use=Process ores in graph-driven batches.
+gtsr.ore_center.tooltip.supply=Power the processes that need EU and keep steam supplied.
+gtsr.ore_center.tooltip.interruption=Supply loss pauses work. Blocked outputs keep finished products.
+gtsr.ore_center.structure.required_fluid_ports=At least one fluid input hatch and one fluid output hatch.
+gtsr.ore_center.structure.port_positions=Fit hatches to eligible tower casings, grates or plinth positions.
+gtsr.ore_center.structure.port_limit=Up to %s ports across the structure.
+gtsr.structurelib.ordinary_steam_material_levels=The master channel selects construction material from 1 bronze to 6 tungsten steel. Levels 2–5 are steel, aluminium, stainless steel and titanium.
+gtsr.structurelib.heavy_steam_material_levels=The casing channel selects material from 1 bronze to 6 tungsten steel. Levels 2–5 are steel, aluminium, stainless steel and titanium. It falls back to the master channel.
+gtsr.tooltip.hub_array.material_levels=Levels 1–6: Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungsten Steel

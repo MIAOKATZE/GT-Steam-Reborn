@@ -539,6 +539,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 MIN_MECHANICAL_CASINGS,
                 false)
             .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.VeinSteamPyrolyzer.hatches"))
+            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
             .addController(StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.ctrl"))
             .addOtherStructurePart(
                 StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.steam_input"),

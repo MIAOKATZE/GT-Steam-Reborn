@@ -60,6 +60,7 @@ public final class SolarNativeTooltipFixture {
     private volatile Throwable failure;
     private Object mc, gui, originalItems, grid;
     private boolean opened, finished, configured, frameOwned, centerPreviewChecked;
+    private int windowWidth = 2560, windowHeight = 1440;
     private int caseIndex = -1, settle, draws, oldScale, oldMouseX, oldMouseY, oldFrameCap;
     private boolean oldUnicode, oldPause, oldFontUnicode;
     private ByteBuffer originalKeys;
@@ -87,7 +88,7 @@ public final class SolarNativeTooltipFixture {
         cases = doc.getAsJsonArray("cases");
         expected = doc.getAsJsonObject("expectedArtifacts");
         require(
-            centerScript ? cases.size() == 6 : chartScript ? cases.size() >= 8 : cases.size() == 16,
+            centerScript ? cases.size() == 9 : chartScript ? cases.size() >= 8 : cases.size() == 16,
             "Explicit native-tooltip case matrix required");
         if (centerScript) targetEntries.addAll(Arrays.asList("OreIntegrationCenter", "SpeedPackII", "ShellIII"));
         else if (chartScript) {
@@ -351,12 +352,7 @@ public final class SolarNativeTooltipFixture {
             set(settings, "limitFramerate|field_74350_i", 30);
             Class<?> display = type("org.lwjglx.opengl.Display");
             require(!Boolean.TRUE.equals(call(display, "isFullscreen")), "Windowed private desktop");
-            call(
-                display,
-                "setDisplayMode",
-                type("org.lwjglx.opengl.DisplayMode").getConstructor(int.class, int.class)
-                    .newInstance(2560, 1440));
-            call(mc, "resize|func_71370_a", 2560, 1440);
+            setWindowMode(2560, 1440);
             configured = true;
         }
         if (caseIndex < 0) {
@@ -581,7 +577,10 @@ public final class SolarNativeTooltipFixture {
             "setUnicodeFlag|func_78264_a",
             row.get("unicode")
                 .getAsBoolean());
-        call(mc, "resize|func_71370_a", 2560, 1440);
+        int width = row.has("windowWidth") ? row.get("windowWidth").getAsInt() : 2560;
+        int height = row.has("windowHeight") ? row.get("windowHeight").getAsInt() : 1440;
+        if (width != windowWidth || height != windowHeight) setWindowMode(width, height);
+        call(mc, "resize|func_71370_a", windowWidth, windowHeight);
         gui = type("net.minecraft.client.gui.inventory.GuiInventory")
             .getConstructor(type("net.minecraft.entity.player.EntityPlayer"))
             .newInstance(player);
@@ -598,6 +597,16 @@ public final class SolarNativeTooltipFixture {
             call(field(mc, "fontRenderer|field_71466_p"), "getStringWidth|func_78256_a", "ABC 123 中"));
         current.put("preparedWindowWidth", call(type("org.lwjglx.opengl.Display"), "getWidth"));
         current.put("preparedWindowHeight", call(type("org.lwjglx.opengl.Display"), "getHeight"));
+    }
+
+    private void setWindowMode(int width, int height) throws Exception {
+        call(
+            type("org.lwjglx.opengl.Display"),
+            "setDisplayMode",
+            type("org.lwjglx.opengl.DisplayMode").getConstructor(int.class, int.class)
+                .newInstance(width, height));
+        windowWidth = width;
+        windowHeight = height;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -625,8 +634,8 @@ public final class SolarNativeTooltipFixture {
             Class<?> mouse = type("org.lwjglx.input.Mouse");
             oldMouseX = ((Number) field(mouse, "x")).intValue();
             oldMouseY = ((Number) field(mouse, "y")).intValue();
-            set(mouse, "x", (hoverX * 2560 / w));
-            set(mouse, "y", ((h - hoverY - 1) * 1440 / h));
+            set(mouse, "x", hoverX * windowWidth / w);
+            set(mouse, "y", (h - hoverY - 1) * windowHeight / h);
             frameOwned = true;
             Class<?> kb = type("org.lwjglx.input.Keyboard");
             originalKeys = (ByteBuffer) field(kb, "sdlKeyPressedArray");
@@ -777,7 +786,7 @@ public final class SolarNativeTooltipFixture {
     private void verifyCapture() throws Exception {
         int ww = ((Number) call(type("org.lwjglx.opengl.Display"), "getWidth")).intValue(),
             wh = ((Number) call(type("org.lwjglx.opengl.Display"), "getHeight")).intValue();
-        require(ww == 2560 && wh == 1440, "Actual private native window must be 2560x1440 at capture");
+        require(ww == windowWidth && wh == windowHeight, "Actual private native window size must match the case");
         current.put("physicalWindowWidth", ww);
         current.put("physicalWindowHeight", wh);
         require(current.containsKey("hitItemMeta"), "Natural item hit was never observed");
@@ -797,11 +806,11 @@ public final class SolarNativeTooltipFixture {
             require(!actionPending && tier.equals(current.get("tier")), "Actual center tooltip tier");
             if (shift) {
                 require(
-                    text.contains("ore_center_sectors") && text.contains("输入总线") && layouts.isEmpty(),
+                    text.contains("主信道") && text.contains("ore_center_sectors")
+                        && text.contains("输入总线") && layouts.isEmpty(),
                     "Actual native GT structure page");
             } else if (target.equals("OreIntegrationCenter")) {
-                require(text.contains("工艺图谱") && text.contains("必需接口"), "Actual center description");
-                require(layouts.size() == (tier.equals("COMMON") ? 1 : 0), "Center tier table count");
+                verifyCenterDescription(text, tier, layouts);
             } else if (target.equals("SpeedPackII")) {
                 require(
                     text.contains("速度增幅") && text.contains("液量不足") && layouts.size() == 1,
@@ -870,6 +879,31 @@ public final class SolarNativeTooltipFixture {
         require(org.lwjgl.opengl.GL11.glGetError() == 0, "Client GL error");
         current.put("glError", 0);
         current.put("nativeHoverVerified", true);
+    }
+
+    private void verifyCenterDescription(String text, String tier, List<?> layouts) {
+        require(text.contains("机器终端") && !text.contains("ore_center_sectors") && !text.contains("主信道"),
+            "Center descriptions show the terminal route and leave build channels to Shift");
+        int tooltipWidth = ((Number) ((Map<?, ?>) current.get("actualRenderEvent")).get("width")).intValue();
+        int maximum = row.get("maxTooltipWidth").getAsInt();
+        require(tooltipWidth <= maximum, "Center tooltip width " + tooltipWidth + " exceeds " + maximum);
+        if (tier.equals("QUICK")) {
+            require(text.contains("批量加工") && !text.contains("排队模式") && layouts.isEmpty(),
+                "Quick is a short operation summary without tables");
+            return;
+        }
+        int totalRows = 0;
+        Set<Object> headers = new HashSet<>();
+        for (Object layout : layouts) {
+            Map<?, ?> table = (Map<?, ?>) layout;
+            totalRows += ((List<?>) table.get("rows")).size();
+            headers.add(table.get("headers"));
+        }
+        require(totalRows == 6 && headers.size() == 1, "Each expanded center tier presents all six material rows");
+        if (tier.equals("COMMON")) require(text.contains("排队模式") && !text.contains("折半计费"),
+            "Common describes fuel eligibility and ordinary operation");
+        else require(text.contains("折半计费") && text.contains("余量计一剂"),
+            "Detail adds actual steam and batch accounting");
     }
 
     private static Class<?> pageApi() throws Exception {

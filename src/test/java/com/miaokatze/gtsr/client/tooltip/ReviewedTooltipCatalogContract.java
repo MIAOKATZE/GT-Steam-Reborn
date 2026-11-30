@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.google.common.collect.ImmutableSet;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -20,6 +21,13 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipInput;
 
 /** Exercises the shipped catalog, the production curve builder, Core block constructors and conservative ownership. */
 public final class ReviewedTooltipCatalogContract {
+
+    private static final Set<String> STEAM_UPDATE_MACHINES = ImmutableSet.of(
+        "LargeSteamFurnace", "LargeCokeOven", "AirCompressor", "AtmosphericCentrifuge", "SteamFluidDrill",
+        "CrustSteamBorer", "VeinSteamPyrolyzer", "LargeGeothermalSteamBoiler", "HeavySteamTurbine",
+        "SteamHubArray", "WaterHubArray", "OreIntegrationCenter", "KineticProcessingArray",
+        "HighPressureSteamHatch", "HighPressureFluidCoolingHatch", "PressureSteamHatch",
+        "AluminiumHubStorageUnit", "StainlessSteelHubStorageUnit", "TitaniumHubStorageUnit");
 
     public static void main(String[] args) throws Exception {
         Set<String> ids = new HashSet<>(), owners = new HashSet<>(), state = new HashSet<>();
@@ -120,13 +128,15 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 234 && machines == 82 && routes == 29 && curves == 8 && matrices == 2 && state.size() == 6,
+            ids.size() == 239 && machines == 87 && routes == 30 && curves == 8 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
                 && java.util.stream.IntStream.range(0, 54)
                     .allMatch(centerPackMetas::contains),
             "Center registration coverage");
+        verifySteamUpdatePages("zh_CN");
+        verifySteamUpdatePages("en_US");
         List<String> vanilla = new ArrayList<>(Arrays.asList("name", "cover", "GTSR info", "fluid amount", "foreign"));
         check(GTSRReviewedPages.removeOwned(vanilla, Arrays.asList("GTSR info")), "owned block");
         check(
@@ -158,7 +168,51 @@ public final class ReviewedTooltipCatalogContract {
             check(before.equals(tag), "hover mutated a binding");
         }
         System.out.println(
-            "PASS 234 reviewed registrations, including all 54 center module metas, all tiers and owned fallback text");
+            "PASS 239 reviewed registrations, 54 center module metas, bilingual steam pages and owned fallback text");
+    }
+
+    private static void verifySteamUpdatePages(String locale) throws Exception {
+        Set<String> verified = new HashSet<>();
+        try (var reader = new InputStreamReader(
+            ReviewedTooltipCatalogContract.class.getResourceAsStream("/assets/gtsr/tooltip/" + locale + ".json"),
+            StandardCharsets.UTF_8)) {
+            for (JsonElement entry : new JsonParser().parse(reader)
+                .getAsJsonObject()
+                .getAsJsonArray("items")) {
+                JsonObject item = entry.getAsJsonObject(), owner = item.getAsJsonObject("owner");
+                if (!owner.has("machine")) continue;
+                String name = owner.get("machine")
+                    .getAsString();
+                if (!STEAM_UPDATE_MACHINES.contains(name)) continue;
+                check(verified.add(name), locale + " duplicate " + name);
+                JsonObject tiers = item.getAsJsonObject("tiers");
+                check(tiers.has("common"), locale + " missing common " + name);
+                for (var tier : tiers.entrySet()) {
+                    NativeTooltipPage page = NativeTooltipPage.forItem(null);
+                    for (JsonElement block : tier.getValue()
+                        .getAsJsonArray()) {
+                        JsonObject value = block.getAsJsonObject();
+                        if ("curve".equals(value.get("type")
+                            .getAsString())) GTSRReviewedCurve.chart(value);
+                        else check(NativeTooltipBlocks.append(page, value), locale + " invalid steam block " + name);
+                    }
+                }
+                if (!"OreIntegrationCenter".equals(name)) continue;
+                check(
+                    tiers.entrySet().size() == 3 && tiers.getAsJsonArray("quick")
+                        .size() == 5
+                        && tiers.getAsJsonArray("common").size() <= 10
+                        && tiers.getAsJsonArray("detail").size() <= 14,
+                    locale + " center tier lengths");
+                String center = tiers.toString()
+                    .toLowerCase(java.util.Locale.ROOT);
+                check(
+                    !center.contains("\u5b50\u4fe1\u9053") && !center.contains("subchannel")
+                        && !center.contains("\u5f00\u6279"),
+                    locale + " center contains retired or structure-only wording");
+            }
+        }
+        check(verified.equals(STEAM_UPDATE_MACHINES), locale + " incomplete steam update coverage " + verified);
     }
 
     private static void check(boolean pass, String message) {

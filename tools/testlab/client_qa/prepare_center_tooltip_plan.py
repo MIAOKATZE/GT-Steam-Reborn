@@ -22,15 +22,22 @@ def main():
     rows = []
     for name, target, tier, shift, cycle in (
         ('center-common', 'OreIntegrationCenter', 'COMMON', False, False),
+        ('center-detail', 'OreIntegrationCenter', 'DETAIL', False, True),
         ('center-quick', 'OreIntegrationCenter', 'QUICK', False, True),
         ('center-structure', 'OreIntegrationCenter', 'QUICK', True, False),
-        ('center-common-restored', 'OreIntegrationCenter', 'COMMON', False, True),
+        ('center-quick-restored', 'OreIntegrationCenter', 'QUICK', False, False),
+        ('center-common-narrow', 'OreIntegrationCenter', 'COMMON', False, True),
+        ('center-detail-narrow', 'OreIntegrationCenter', 'DETAIL', False, True),
         ('speed-ii', 'SpeedPackII', 'COMMON', False, False),
         ('shell-iii', 'ShellIII', 'COMMON', False, False),
     ):
         row = dict(id=name, target=target, tier=tier, shift=shift, context='inventory', unicode=False, scale=2)
         if cycle:
             row['action'] = 'tier'
+        if 'narrow' in name:
+            row.update(windowWidth=780, windowHeight=900)
+        if target == 'OreIntegrationCenter' and not shift:
+            row['maxTooltipWidth'] = {'QUICK': 220, 'COMMON': 240, 'DETAIL': 260}[tier]
         rows.append(row)
     plan = dict(scriptOnly='gtsr-center-tooltip-v1', language='zh_CN', expectedArtifacts=artifacts, cases=rows)
     if args.render_structure:
