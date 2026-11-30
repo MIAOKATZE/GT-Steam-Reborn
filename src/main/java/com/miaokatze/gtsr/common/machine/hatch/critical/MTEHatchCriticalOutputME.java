@@ -8,6 +8,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.mixin.CriticalMEOutputProviderAccess;
 
 import appeng.api.storage.data.IAEFluidStack;
@@ -52,7 +53,8 @@ public class MTEHatchCriticalOutputME extends MTEHatchOutputME {
     @Override
     public ITexture[] getTexture(IGregTechTileEntity tile, ForgeDirection side, ForgeDirection facing, int color,
         boolean active, boolean redstone) {
-        ITexture base = Textures.BlockIcons.MACHINE_CASINGS[9][color + 1]; // UHV mechanical casing
+        ITexture base = GTVersionCompat.getCasingTextureOrNull(this);
+        if (base == null) base = Textures.BlockIcons.MACHINE_CASINGS[9][color + 1];
         return side == facing ? (active ? getTexturesActive(base) : getTexturesInactive(base))
             : new ITexture[] { base };
     }
