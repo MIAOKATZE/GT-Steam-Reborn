@@ -15,7 +15,7 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0–2.9.2 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | [见对应版本的 Release / See the corresponding release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases) |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.33+；客户端与服务端均需手动安装普通包 / Install the runtime JAR manually on both client and server |
 
 从源码构建时，使用依赖声明指定版本的 Core dev 包；该坐标未发布时，用 `-PmiaokatzeCoreRepository=<本地依赖目录>` 指向含该 dev 包与 POM 的 Maven 布局目录。
 
