@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -18,6 +19,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
+import com.miaokatze.gtsr.common.machine.MTEAirCompressor;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTECrustSteamBorer;
 import com.miaokatze.gtsr.common.machine.MTELargeSolarOverpressureArray;
@@ -46,6 +48,9 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 /** One independent minimum operation per physical controller and construction tier. */
 final class TestLabMachineTask implements TestLabTask {
 
+    static final String SUPERCRITICAL_AIR_COMPRESSOR = "air_compressor_supercritical";
+    static final String DENSE_SUPERCRITICAL_AIR_COMPRESSOR = "air_compressor_dense_supercritical";
+
     private final MetaTileEntityID machineId;
     private final MetaTileEntityID targetId;
     private final int variant;
@@ -65,6 +70,7 @@ final class TestLabMachineTask implements TestLabTask {
     private boolean redstoneSawInitialLow, redstoneSawHigh, redstoneSawFinalLow;
     private int lastRedstoneSignal;
     private long inputItemCount;
+    private long focusedSteamPaid;
     private String setup = "", expected = "", lastState = "";
     private String diagnosedProblem = "";
     private final java.util.Map<String, Object> solarEnvironmentFixture = new java.util.LinkedHashMap<>();
@@ -92,6 +98,11 @@ final class TestLabMachineTask implements TestLabTask {
             machine == MetaTileEntityID.HEAVY_STEAM_TURBINE ? 3 : 1);
         task.verifyTurbineReload = true;
         return task;
+    }
+
+    static TestLabMachineTask supercriticalAirCompressor(boolean dense) {
+        return new TestLabMachineTask(MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH,
+            MetaTileEntityID.AIR_COMPRESSOR, dense ? 6 : 5);
     }
 
     static TestLabTask hatchTask(MetaTileEntityID id) {
@@ -131,6 +142,9 @@ final class TestLabMachineTask implements TestLabTask {
     public String id() {
         if (verifyTurbineReload) return targetId.name()
             .toLowerCase(Locale.ROOT) + "_reload";
+        if (isSupercriticalAirFixture()) {
+            return variant == 6 ? DENSE_SUPERCRITICAL_AIR_COMPRESSOR : SUPERCRITICAL_AIR_COMPRESSOR;
+        }
         if (targetId != machineId) return targetId.name().toLowerCase(Locale.ROOT);
         if (targetId == MetaTileEntityID.HEAVY_STEAM_TURBINE && variant == 3) return "heavy_steam_turbine_superheated";
         return targetId.name()
@@ -144,6 +158,7 @@ final class TestLabMachineTask implements TestLabTask {
 
     @Override
     public int timeoutTicks() {
+        if (isSupercriticalAirFixture()) return 1200;
         return machineId == MetaTileEntityID.SIEMENS_MARTIN_FURNACE ? 20000
             : machineId == MetaTileEntityID.VEIN_STEAM_PYROLYZER ? 12000 : 8000;
     }
@@ -331,6 +346,11 @@ final class TestLabMachineTask implements TestLabTask {
                 "structure=FAIL canonical checkStructure rejected; " + structure.describe()
                     + " "
                     + structure.diagnoseFailure());
+            if (isSupercriticalAirFixture() && ((MTEAirCompressor) multi).steamMaterialRank() != variant) {
+                return result(TestLabReport.Status.FAIL,
+                    "unexpected compressor material=" + ((MTEAirCompressor) multi).steamMaterialRank()
+                        + " expected=" + variant);
+            }
             captureBeforeThermalFixture();
             seedInputs();
             preheatFixture();
@@ -366,7 +386,11 @@ final class TestLabMachineTask implements TestLabTask {
         itemConsumed |= countInputItems() < inputItemCount;
         boolean consumed = itemConsumed;
         for (IGregTechTileEntity port : ports) {
-            consumed |= TestLabSupply.replenished(port) > 0;
+            long paid = TestLabSupply.replenished(port);
+            consumed |= paid > 0;
+            if (isSupercriticalAirFixture() && port.getMetaTileID() == MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH.ID) {
+                focusedSteamPaid = paid;
+            }
             if (port.getMetaTileEntity() instanceof MTEHatchEnergy) {
                 if (energyPrimed && port.getStoredEU() < port.getEUCapacity()) energyConsumed = true;
                 ((BaseMetaTileEntity) port).setStoredEU(port.getEUCapacity());
@@ -437,15 +461,21 @@ final class TestLabMachineTask implements TestLabTask {
             if (machineId == MetaTileEntityID.SIEMENS_MARTIN_FURNACE
                 || machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY
                 || machineId == MetaTileEntityID.SINGULARITY_DRILLING_HUB) fuel = fluid("ic2superheatedsteam");
-            if (machineId == MetaTileEntityID.VEIN_STEAM_PYROLYZER || targetId == MetaTileEntityID.PRESSURE_STEAM_HATCH
+            if ((machineId == MetaTileEntityID.VEIN_STEAM_PYROLYZER && variant >= 2)
+                || targetId == MetaTileEntityID.PRESSURE_STEAM_HATCH
                 || targetId == MetaTileEntityID.PRESSURE_STEAM_COOLING_HATCH) fuel = fluid("ic2superheatedsteam");
             if (targetId == MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH) fuel = fluid("densesteam");
-            if (targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH) fuel = fluid("densesuperheatedsteam");
+            if (targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH) {
+                SteamFuel kind = highPressureCoolingFuel();
+                fuel = new FluidStack(Objects.requireNonNull(kind.resolveFluid(), "Missing registered fuel " + kind), 1);
+            }
             if (machineId == MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR) fuel = fluid("densesupercriticalsteam");
             if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER) fuel = fluid("supercriticalsteam");
             if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY) {
                 add(MetaTileEntityID.PRESSURE_STEAM_HATCH.ID, true, "required pressure steam input", fuel);
                 add(nativeId(ItemList.Hatch_Energy_LV.get(1)), true, "LV energy within tier1 casing limit", null);
+            } else if (isSupercriticalAirFixture()) {
+                add(MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH.ID, true, "supercritical steam input", fuel);
             } else addInput(fuel);
         }
         if (recipe != null) {
@@ -591,6 +621,18 @@ final class TestLabMachineTask implements TestLabTask {
         throw new IllegalStateException("No matching host port request for " + targetId);
     }
 
+    private boolean isSupercriticalAirFixture() {
+        return targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH && (variant == 5 || variant == 6);
+    }
+
+    private SteamFuel highPressureCoolingFuel() {
+        return switch (variant) {
+            case 5 -> SteamFuel.SUPERCRITICAL;
+            case 6 -> SteamFuel.DENSE_SUPERCRITICAL;
+            default -> SteamFuel.DENSE_SUPERHEATED;
+        };
+    }
+
     private boolean focusedPortUsed() {
         if (targetId == machineId) return true;
         if (focusedPort == null) return false;
@@ -606,7 +648,8 @@ final class TestLabMachineTask implements TestLabTask {
             FluidStack stack = ((MTEHatchOutput) focusedPort.getMetaTileEntity()).getFluid();
             return stack != null && stack.amount > 0
                 && (targetId != MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH
-                    || SteamFuel.of(stack) == SteamFuel.DENSE_STEAM);
+                    || stack.getFluid() == highPressureCoolingFuel().coolant())
+                && (!isSupercriticalAirFixture() || focusedSteamPaid > 0);
         }
         return TestLabSupply.replenished(focusedPort) > 0;
     }
@@ -938,6 +981,18 @@ final class TestLabMachineTask implements TestLabTask {
         java.util.Map<String, Object> evidence = new java.util.LinkedHashMap<>();
         if (!solarEnvironmentFixture.isEmpty()) evidence.put("solarEnvironmentFixture", solarEnvironmentEvidence());
         evidence.put("thermalFixture", thermalFixtureEvidence());
+        if (isSupercriticalAirFixture() && multi instanceof MTEAirCompressor compressor) {
+            evidence.put("materialRank", compressor.steamMaterialRank());
+            evidence.put("steam", highPressureCoolingFuel().name());
+            evidence.put("replenishedSteamLitres", focusedSteamPaid);
+            if (focusedPort != null && focusedPort.getMetaTileEntity() instanceof MTEHatchOutput cooling) {
+                FluidStack stored = cooling.getFluid();
+                if (stored != null) {
+                    evidence.put("coolantFluid", stored.getFluid().getName());
+                    evidence.put("coolantLitres", stored.amount);
+                }
+            }
+        }
         return new TestLabReport.Result(
             status,
             detail + " setup="

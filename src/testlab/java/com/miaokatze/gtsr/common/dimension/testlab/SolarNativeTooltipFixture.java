@@ -407,7 +407,7 @@ public final class SolarNativeTooltipFixture {
         Object meta = call(type("gregtech.common.blocks.ItemMachines"), "getMetaTileEntity", targetStacks[0]);
         Object data = call(type("blockrenderer6343.client.utils.ConstructableData"), "getTierData", meta);
         if (!Boolean.TRUE.equals(call(data, "hasTierData"))) return false;
-        require(((Number) call(data, "getMaxTotalTier")).intValue() == 4, "NEI main slider must have four tiers");
+        require(((Number) call(data, "getMaxTotalTier")).intValue() == 6, "NEI main slider must have six tiers");
         Object definition = ((Map<?, ?>) call(data, "getChannelDefinitions")).get(channel);
         require(
             definition != null && ((Number) call(definition, "getMinimumValue")).intValue() == 1
@@ -422,9 +422,17 @@ public final class SolarNativeTooltipFixture {
         require(one > 10000, "NEI one-sector structure is populated");
         if (centerRenderCheck) receipt.put("neiOneSectorRendering", comparePreviewRendering(renderer, world));
         call(handler, "setTier", 4);
-        Map<?, ?> tungsten = new LinkedHashMap<Object, Object>(metadata);
+        Map<?, ?> previousMaterial = new LinkedHashMap<Object, Object>(blocks);
+        call(handler, "setTier", 5);
+        require(!previousMaterial.equals(blocks), "NEI tier 5 must select the aluminium tower");
+        previousMaterial = new LinkedHashMap<Object, Object>(blocks);
+        call(handler, "setTier", 6);
+        require(!previousMaterial.equals(blocks), "NEI tier 6 must select the stainless steel tower");
+        Map<?, ?> stainless = new LinkedHashMap<Object, Object>(blocks);
+        Map<?, ?> stainlessMetadata = new LinkedHashMap<Object, Object>(metadata);
         call(handler, "setTier", 9);
-        require(tungsten.equals(metadata), "NEI values above 4 must preserve the tungstensteel structure");
+        require(stainless.equals(blocks) && stainlessMetadata.equals(metadata),
+            "NEI values above 6 must preserve the stainless steel tower");
         call(handler, "setChannelTier", channel, 6, true);
         int six = blocks.size();
         require(
@@ -452,7 +460,7 @@ public final class SolarNativeTooltipFixture {
         }
         receipt.put(
             "neiPreview",
-            Arrays.asList("main:4", "sector:1..6", "clamped:9→4", "oneBlocks:" + one, "sixBlocks:" + six));
+            Arrays.asList("main:6", "sector:1..6", "clamped:9→6", "oneBlocks:" + one, "sixBlocks:" + six));
         return true;
     }
 

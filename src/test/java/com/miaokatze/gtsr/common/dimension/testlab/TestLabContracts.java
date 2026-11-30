@@ -245,6 +245,12 @@ public final class TestLabContracts {
         long pressureHatchCases = tasks.stream().filter(task -> pressureHatchesId.equals(task.id())).count();
         require(pressureHatchCases == 1 && TestLabCatalog.isExplicitRegression(pressureHatchesId),
             "pressure hatches run in exactly one explicit native case");
+        List<String> supercriticalFixtures = Arrays.asList(TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
+            TestLabMachineTask.DENSE_SUPERCRITICAL_AIR_COMPRESSOR);
+        for (String id : supercriticalFixtures) {
+            require(tasks.stream().filter(task -> id.equals(task.id()) && !TestLabMetadata.defaultIncluded(task)).count() == 1,
+                "supercritical fuel has one explicit native compressor case: " + id);
+        }
         List<String> newSteamComponents = Arrays.asList("high_pressure_steam_hatch", "high_pressure_fluid_cooling_hatch",
             "aluminium_hub_storage_unit", "stainless_steel_hub_storage_unit", "titanium_hub_storage_unit");
         for (String id : newSteamComponents) {
@@ -253,7 +259,7 @@ public final class TestLabContracts {
         }
         require(
             tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases - steamComponentCases
-                - pressureHatchCases - newSteamComponents.size()
+                - pressureHatchCases - supercriticalFixtures.size() - newSteamComponents.size()
                 == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()

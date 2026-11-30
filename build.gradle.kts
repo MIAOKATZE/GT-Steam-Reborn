@@ -403,6 +403,7 @@ mapOf(
     "verifyNEILegacyGrouping" to "com.miaokatze.gtsr.client.nei.NEIGroupingContracts",
     "verifySteamFluidDrillCycle" to "com.miaokatze.gtsr.common.machine.SteamFluidDrillCycleContract",
     "verifySteamFuelAccount" to "com.miaokatze.gtsr.common.steam.SteamFuelAccountContract",
+    "verifySteamRecipeProcessingLogic" to "com.miaokatze.gtsr.common.machine.SteamRecipeProcessingLogicContract",
     "verifyHeavySteamTurbineCycle" to "com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycleContract",
     "verifyKineticArrayContracts" to "com.miaokatze.gtsr.common.machine.KineticArrayContracts",
     "verifySingularityIdentityDrop" to "com.miaokatze.gtsr.common.blocks.SingularityIdentityDropContract",
@@ -426,7 +427,7 @@ mapOf(
         classpath = files(layout.buildDirectory.dir("classes/java/patchedMc")) + sourceSets["test"].runtimeClasspath +
             sourceSets["main"].compileClasspath + portableRecipeContractRuntime
         mainClass.set(entry)
-        if (name.startsWith("verifyCenter") || name == "verifyKineticArrayContracts") {
+        if (name.startsWith("verifyCenter") || name == "verifyKineticArrayContracts" || name == "verifySteamRecipeProcessingLogic") {
             // Parallel native GT fixtures must not concurrently rewrite the same MachineStats.cfg.
             systemProperty("gtsr.contract.minecraftHome", layout.buildDirectory.dir("contract-home/$name").get().asFile.absolutePath)
         }

@@ -356,12 +356,14 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         return (int) Math.min(limit, steamAccount.available(fuel) + (long) available * fuel.density());
     }
 
-    private SteamFuel selectSteam() {
-        if (paidSteam > 0) return SteamFuel.STEAM;
-        for (SteamFuel fuel : SteamFuel.PRIORITY) {
-            if (fuel.isAllowed(mMaterialTier) && availableSteam(fuel, 1) > 0) return fuel;
-        }
-        return null;
+    private SteamFuel selectSteam(long outputRoom, SteamFuel blockedCooling) {
+        return HeavySteamTurbineCycle.selectFuel(mMaterialTier, paidSteam, fuel -> {
+            int available = availableSteam(fuel, HeavySteamTurbineCycle.ratedSteam(mMaterialTier, fuel));
+            if (available == 0) return null;
+            int coolingRoom = fuel == blockedCooling ? 0 : coolantSteamRoom(fuel);
+            return HeavySteamTurbineCycle.settle(mMaterialTier, fuel, turbineEfficiency, energyCredit, available,
+                outputRoom, coolingRoom);
+        });
     }
 
     private void consumeSteam(SteamFuel fuel, int required) {
@@ -419,6 +421,12 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         return pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0;
     }
 
+    private SteamFuel flushPendingBeforePayment() {
+        if (pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0) return null;
+        SteamFuel previous = currentFuel();
+        return flushCoolant(previous) ? null : previous;
+    }
+
     private int fillCoolant(MTEHatchOutput hatch, FluidStack fluid, boolean doFill) {
         if (hatch instanceof MTEHighPressureFluidCoolingHatch high) return high.acceptCoolingFluid(fluid, doFill);
         return hatch.canStoreFluid(fluid) ? hatch.fill(ForgeDirection.UNKNOWN, fluid, doFill) : 0;
@@ -456,8 +464,9 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         }
         long outputRoom = outputRoom();
         if (outputRoom == 0) return ENERGY_OUTPUT_FULL;
-        SteamFuel type = selectSteam();
-        if (!flushCoolant(type == null ? steamAccount.fuel() : type)) return currentFuel().condenses()
+        SteamFuel blockedCooling = flushPendingBeforePayment();
+        SteamFuel type = selectSteam(outputRoom, blockedCooling);
+        if (blockedCooling != null && (type == null || type == blockedCooling)) return blockedCooling.condenses()
             ? WATER_OUTPUT_FULL : STEAM_OUTPUT_FULL;
         if (type == null && energyCredit < HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU)
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
@@ -475,9 +484,11 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public boolean onRunningTick(ItemStack stack) {
         if (!getBaseMetaTileEntity().isAllowedToWork()) return pauseCycle();
-        SteamFuel type = selectSteam();
         long room = outputRoom();
-        if (room == 0 || !flushCoolant(type == null ? steamAccount.fuel() : type)) return pauseCycle();
+        if (room == 0) return pauseCycle();
+        SteamFuel blockedCooling = flushPendingBeforePayment();
+        SteamFuel type = selectSteam(room, blockedCooling);
+        if (blockedCooling != null && (type == null || type == blockedCooling)) return pauseCycle();
         int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
         Settlement plan = settlement(type, availableSteam(type, rated), room);
         int purchased = 0;

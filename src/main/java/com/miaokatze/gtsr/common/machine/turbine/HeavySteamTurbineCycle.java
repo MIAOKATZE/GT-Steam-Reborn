@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine.turbine;
 
+import java.util.function.Function;
+
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 /** Per-tick generation truncates to whole EU. Prepaid whole EU retain the legacy 1/200 EU credit unit. */
@@ -71,6 +73,23 @@ public final class HeavySteamTurbineCycle {
 
     public static int coolDown(int efficiency) {
         return Math.max(0, efficiency - 10);
+    }
+
+    /** A null preview means no stock; keep a blocked stocked kind for the existing failure path. */
+    public static SteamFuel selectFuel(int tier, int prepaidOrdinarySteam, Function<SteamFuel, Settlement> preview) {
+        if (prepaidOrdinarySteam > 0) return SteamFuel.STEAM;
+        SteamFuel firstStocked = null;
+        SteamFuel partialFlow = null;
+        for (SteamFuel candidate : SteamFuel.PRIORITY) {
+            if (!candidate.isAllowed(tier)) continue;
+            if (partialFlow != null && partialFlow.speed() != candidate.speed()) return partialFlow;
+            Settlement plan = preview.apply(candidate);
+            if (plan == null) continue;
+            if (firstStocked == null) firstStocked = candidate;
+            if (plan.fullFlow()) return candidate;
+            if (partialFlow == null && plan.steam() > 0) partialFlow = candidate;
+        }
+        return partialFlow != null ? partialFlow : firstStocked;
     }
 
     /** Discard sub-EU generation each tick; retain prepaid whole EU from litre rounding or refused output. */

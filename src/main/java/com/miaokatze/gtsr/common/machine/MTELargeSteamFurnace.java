@@ -406,7 +406,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                 if (availableVoltage < recipe.mEUt) {
                     return CheckRecipeResultRegistry.insufficientPower(recipe.mEUt);
                 }
-                return CheckRecipeResultRegistry.SUCCESSFUL;
+                return super.validateRecipe(recipe);
             }
 
             @Override

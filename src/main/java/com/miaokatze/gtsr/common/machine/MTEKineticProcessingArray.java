@@ -770,27 +770,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private void outputCoolingSteam(long steamAmount) {
-        if (steamAmount <= 0) return;
-        // 无耐压蒸汽冷却仓：冷凝蒸汽回退到常规输出仓（原行为）。
-        if (mPressureCoolingHatches.isEmpty()) {
-            while (steamAmount > 0) {
-                int toOutput = (int) Math.min(steamAmount, Integer.MAX_VALUE);
-                addOutput(Materials.Steam.getGas(toOutput));
-                steamAmount -= toOutput;
-            }
-            return;
-        }
-        // 有耐压蒸汽冷却仓：冷凝蒸汽全量进冷却仓，不再回退 addOutput。
-        // 剩余丢弃仅为兜底——正常流程由 validateRecipe 冷却仓余量预检
-        // （gtsr.gui.kinetic_array.cooling_full）保证不出现，此处仅防御推入与预检之间的仓状态变化。
-        for (MTEPressureSteamCoolingHatch hatch : mPressureCoolingHatches) {
-            int toPush = (int) Math.min(steamAmount, Integer.MAX_VALUE);
-            int pushed = hatch.pushCoolingSteam(toPush);
-            if (pushed > 0) {
-                steamAmount -= pushed;
-            }
-            if (steamAmount <= 0) return;
-        }
+        SteamFuel fuel = SteamFuel.SUPERHEATED;
+        steamAccount.credit(fuel, steamAmount, fuel.billingDivisor());
+        steamAccount.spend(fuel, steamAmount, fuel.billingDivisor(),
+            !mPressureCoolingHatches.isEmpty() || !mOutputHatches.isEmpty());
+        tickSteam += steamAmount;
+        drainRecipeCooling();
     }
 
     private boolean hasCoolingSteamSpace(long required) {
@@ -837,7 +822,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public boolean onRunningTick(ItemStack aStack) {
         if (recipeFuel != null) return payRecipeWork();
         long steamPerTick = calculateSteamCostPerTick();
-        if (!hasSufficientSuperheatedSteam(steamPerTick) || !hasCoolingSteamSpace(steamPerTick)) {
+        drainRecipeCooling();
+        if (!hasSufficientSuperheatedSteam(steamPerTick)
+            || !SteamWorkBudget.hasCoolingRoom(steamAccount, SteamFuel.SUPERHEATED, steamPerTick,
+                mPressureCoolingHatches)) {
             stopMachine();
             return false;
         }
@@ -960,7 +948,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         SteamFuel source = steamAccount.fuel();
         if (source == null || source.coolant() == null || steamAccount.pendingCoolant() == 0) return;
         if (mPressureCoolingHatches.isEmpty()) {
-            if (mOutputHatches.isEmpty()) return;
+            // GT commits the recipe's protected fluid output before outputAfterRecipe. Shared tanks
+            // must stay available until that commit, even when a heating step has already finished.
+            if (mOutputHatches.isEmpty() || mOutputFluids != null && mOutputFluids.length != 0) return;
             int pending = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
             FluidStack coolant = new FluidStack(source.coolant(), pending);
             addOutputPartial(coolant);
@@ -1617,6 +1607,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     @Override
     protected void outputAfterRecipe() {
         super.outputAfterRecipe();
+        drainRecipeCooling();
         recipeFuel = null;
         mFuelParallelMultiplier = 1;
         recipeEnergyBill = 0;

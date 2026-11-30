@@ -21,6 +21,8 @@ final class TestLabMetadata {
                 TestLabIntegrationCenter.PLANNER,
                 TestLabIntegrationCenterMachine.ID,
                 TestLabCenterLongOutput.ID,
+                TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
+                TestLabMachineTask.DENSE_SUPERCRITICAL_AIR_COMPRESSOR,
                 "heavy_steam_turbine_reload",
                 "mega_steam_turbine_array_reload",
                 "cluster_unit_furnace_output_split",

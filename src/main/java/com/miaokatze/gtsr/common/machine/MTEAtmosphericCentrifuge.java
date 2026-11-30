@@ -422,7 +422,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
             @Override
             protected CheckRecipeResult validateRecipe(@Nonnull GTRecipe recipe) {
                 boolean chipMode = mSetTier >= 2 && hasRareGasChip();
-                return isRareGasRecipe(recipe) == chipMode ? CheckRecipeResultRegistry.SUCCESSFUL
+                return isRareGasRecipe(recipe) == chipMode ? super.validateRecipe(recipe)
                     : CheckRecipeResultRegistry.NO_RECIPE;
             }
 

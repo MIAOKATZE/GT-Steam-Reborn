@@ -43,6 +43,7 @@ import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchVoidBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.VoidProtectionHelper;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusInput;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusOutput;
@@ -198,6 +199,11 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     private final SteamFuelAccount gtsr$fuelAccount = new SteamFuelAccount();
 
     @Unique
+    public long gtsr$steamFuelCredit(SteamFuel fuel) {
+        return gtsr$fuelAccount.available(fuel);
+    }
+
+    @Unique
     private FluidStack gtsr$batchFuel;
 
     @Unique
@@ -337,6 +343,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
 
         int advance = (int) Math.min(gtsr$workBudget, remaining);
         if (advance <= 0 || perBaseTick > Long.MAX_VALUE / advance) return false;
+        if (advance == remaining && processingLogic != null && gtsr$protectedOutputsBlocked()) return false;
         int divisor = 1000 * fuel.billingDivisor();
         long work = perBaseTick * advance;
         long needed = gtsr$fuelAccount.required(fuel, work, divisor);
@@ -378,6 +385,20 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
         markDirty();
         return true;
+    }
+
+    @Unique
+    private boolean gtsr$protectedOutputsBlocked() {
+        boolean items = protectsExcessItem() && mOutputItems != null && mOutputItems.length != 0;
+        boolean fluids = protectsExcessFluid() && mOutputFluids != null && mOutputFluids.length != 0;
+        if (!items && !fluids) return false;
+
+        // Native completion clears output arrays even when a formerly available port rejects them.
+        var outputs = new VoidProtectionHelper().setMachine(this, items, fluids);
+        if (items) outputs.setItemOutputs(mOutputItems);
+        if (fluids) outputs.setFluidOutputs(mOutputFluids);
+        outputs.build();
+        return outputs.isItemFull() || outputs.isFluidFull();
     }
 
     // region Steam Consumption & Cooling

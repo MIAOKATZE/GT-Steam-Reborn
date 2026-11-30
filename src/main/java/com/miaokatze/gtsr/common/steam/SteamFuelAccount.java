@@ -28,10 +28,18 @@ public final class SteamFuelAccount {
     }
 
     public int predictedCoolant(SteamFuel candidate, int work, int divisor) {
-        long consumed = (work + startedUnit(candidate, divisor)) / divisor;
-        return (int) (candidate.condenses()
-            ? (consumed * candidate.density() + (candidate == fuel ? waterRemainder : 0)) / STEAM_PER_WATER
-            : consumed);
+        return (int) Math.min(Integer.MAX_VALUE, predictedCoolant(candidate, (long) work, divisor));
+    }
+
+    public long predictedCoolant(SteamFuel candidate, long work, int divisor) {
+        long consumed = work / divisor + (work % divisor + startedUnit(candidate, divisor)) / divisor;
+        if (!candidate.condenses()) return consumed;
+
+        int density = candidate.density();
+        int carriedWater = candidate == fuel ? waterRemainder : 0;
+        long whole = consumed / STEAM_PER_WATER;
+        long tail = (consumed % STEAM_PER_WATER * density + carriedWater) / STEAM_PER_WATER;
+        return whole > (Long.MAX_VALUE - tail) / density ? Long.MAX_VALUE : whole * density + tail;
     }
 
     public int coolantWorkLimit(SteamFuel candidate, int room, int divisor, int maximum) {
@@ -65,6 +73,10 @@ public final class SteamFuelAccount {
     }
 
     public boolean credit(SteamFuel candidate, int actualAmount, int divisor) {
+        return credit(candidate, (long) actualAmount, divisor);
+    }
+
+    public boolean credit(SteamFuel candidate, long actualAmount, int divisor) {
         if (actualAmount <= 0) return false;
         boolean changed = candidate != fuel;
         if (changed) {
@@ -73,7 +85,7 @@ public final class SteamFuelAccount {
             waterRemainder = 0;
             pendingCoolant = 0;
         }
-        credit = Math.addExact(credit, (long) actualAmount * divisor);
+        credit = Math.addExact(credit, Math.multiplyExact(actualAmount, divisor));
         return changed;
     }
 

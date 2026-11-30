@@ -16,6 +16,9 @@ import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 
 import gregtech.api.logic.ProcessingLogic;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.recipe.check.CheckRecipeResult;
+import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.ParallelHelper;
@@ -28,6 +31,8 @@ abstract class SteamRecipeProcessingLogic extends ProcessingLogic {
     private final SteamFuelHost host;
     private final Supplier<List<FluidStack>> storedSteam;
     private SteamFuel previewFuel, plannedFuel;
+    private int previewParallel, recipeEfficiency;
+    private long previewBudget;
     private long workMillis;
     private int nativeDuration;
 
@@ -47,14 +52,76 @@ abstract class SteamRecipeProcessingLogic extends ProcessingLogic {
 
     @Override
     @Nonnull
+    protected CheckRecipeResult validateRecipe(@Nonnull GTRecipe recipe) {
+        previewFuel = null;
+        previewParallel = maxParallel;
+        previewBudget = 0;
+        var controller = (MTEMultiBlockBase) machine;
+        // GT sets this efficiency after a successful recipe check, before the first running tick.
+        recipeEfficiency = Math.max(1000, 10_000 - 1000 * (controller.getIdealStatus() - controller.getRepairStatus()));
+        if (steamPerParallel(recipe) == 0) return CheckRecipeResultRegistry.SUCCESSFUL;
+
+        List<FluidStack> stacks = storedSteam.get();
+        long work = baseWorkMillis(recipe);
+        for (SteamFuel fuel : SteamFuel.PRIORITY) {
+            if (!fuel.isAllowed(host.steamMaterialRank())) continue;
+            long budget = availableWorkFuel(fuel, stacks);
+            int width = affordableParallel(recipe, Math.min(work, WORK_PER_TICK * fuel.speed()), budget);
+            if (width == 0) continue;
+            if (previewFuel == null || width == maxParallel) {
+                previewFuel = fuel;
+                previewParallel = width;
+                previewBudget = budget;
+            }
+            if (width == maxParallel) break;
+        }
+        return previewFuel == null ? CheckRecipeResultRegistry.NO_FUEL_FOUND : CheckRecipeResultRegistry.SUCCESSFUL;
+    }
+
+    private long availableWorkFuel(SteamFuel fuel, List<FluidStack> stacks) {
+        int largestStock = 0;
+        for (FluidStack stack : stacks) {
+            // getAllSteamStacks totals each native fluid identity. Different identities cannot pay one tick together.
+            if (SteamFuel.of(stack) == fuel) largestStock = Math.max(largestStock, stack.amount);
+        }
+        long stock = largestStock * WORK_PER_TICK * fuel.billingDivisor();
+        long credit = largestStock > 0 || fuel.resolveFluid() != null ? host.gtsr$steamFuelCredit(fuel) : 0;
+        return Math.min(credit, Long.MAX_VALUE - stock) + stock;
+    }
+
+    private int affordableParallel(GTRecipe recipe, long firstWork, long budget) {
+        long affordableRate = budget / firstWork;
+        if (workRate(recipe, maxParallel) <= affordableRate) return maxParallel;
+
+        long nativeLimit = ((affordableRate + 1) * recipeEfficiency - 1) / 10_000;
+        double lane = steamPerParallel(recipe);
+        // GT takes ceil of signed consumption before translating it to a positive steam rate.
+        double width = lane > 0 ? Math.floor(nativeLimit / lane) : Math.ceil((nativeLimit + 1) / -lane) - 1;
+        int estimate = (int) Math.max(0, Math.min(maxParallel - 1, width));
+        // Confirm adjacent integer widths against the same native rounding on fractional furnace rates.
+        if (workRate(recipe, estimate + 1) <= affordableRate) return estimate + 1;
+        return estimate > 0 && workRate(recipe, estimate) > affordableRate ? estimate - 1 : estimate;
+    }
+
+    private long workRate(GTRecipe recipe, int width) {
+        long rawRecipeEUt = calculatorRecipeEUt(recipe);
+        long consumption = (long) Math.ceil((rawRecipeEUt * width) * (steamPerParallel(recipe) / rawRecipeEUt));
+        return Math.max(1, Math.abs(consumption) * 10_000 / recipeEfficiency);
+    }
+
+    @Override
+    @Nonnull
     protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
-        ParallelHelper helper = super.createParallelHelper(recipe);
-        long baseWork = baseWorkMillis(recipe);
-        previewFuel = batchSize > 1 ? selectFuel(baseWork, steamPerParallel(recipe)) : null;
+        ParallelHelper helper = super.createParallelHelper(recipe).setMaxParallel(previewParallel);
         if (batchSize <= 1) return helper;
 
-        long window = BATCH_TICKS * WORK_PER_TICK * (previewFuel == null ? 1 : previewFuel.speed());
-        int nativeBatchLimit = (int) Math.min(batchSize, roundUp(window, baseWork));
+        long baseWork = baseWorkMillis(recipe);
+        long workPerTick = WORK_PER_TICK * (previewFuel == null ? 1 : previewFuel.speed());
+        long paidWork = previewFuel == null ? workPerTick : previewBudget / workRate(recipe, previewParallel);
+        // A short recipe may fit while the resulting first batched tick does not.
+        long window = paidWork < workPerTick ? paidWork : BATCH_TICKS * workPerTick;
+        int nativeBatchLimit = (int) Math.min(batchSize,
+            isRecipeLocked ? window / baseWork : roundUp(window, baseWork));
         helper.enableBatchMode(Math.max(1, nativeBatchLimit));
         if (nativeBatchLimit <= 1 || isRecipeLocked) return helper;
 
@@ -104,7 +171,7 @@ abstract class SteamRecipeProcessingLogic extends ProcessingLogic {
         workMillis = roundUp(baseWorkMillis(recipe) * helper.getCurrentParallel(), width);
         long ticks = Math.max(1L, roundUp(workMillis, WORK_PER_TICK));
         nativeDuration = (int) Math.min(Integer.MAX_VALUE, ticks);
-        plannedFuel = helper.getCurrentParallel() > width ? previewFuel : null;
+        plannedFuel = previewFuel;
         return ticks;
     }
 
@@ -128,20 +195,6 @@ abstract class SteamRecipeProcessingLogic extends ProcessingLogic {
         nativeDuration = nbt.getInteger("gtsrRecipeNativeDuration");
         workMillis = nbt.getLong("gtsrRecipeWorkMillis");
         plannedFuel = SteamFuel.load(nbt.getString("gtsrRecipePlannedFuel"));
-    }
-
-    private SteamFuel selectFuel(long work, double steamPerLane) {
-        List<FluidStack> stacks = storedSteam.get();
-        for (SteamFuel fuel : SteamFuel.PRIORITY) {
-            if (!fuel.isAllowed(host.steamMaterialRank())) continue;
-            long tickWork = Math.min(work, WORK_PER_TICK * fuel.speed());
-            long worstCase = (long) Math.ceil(
-                Math.abs(steamPerLane) * maxParallel * tickWork / (WORK_PER_TICK * fuel.billingDivisor()));
-            for (FluidStack stack : stacks) {
-                if (SteamFuel.of(stack) == fuel && stack.amount >= worstCase) return fuel;
-            }
-        }
-        return null;
     }
 
     private static long roundUp(long numerator, long denominator) {

@@ -20,4 +20,9 @@ public interface SteamFuelHost {
     default SteamFuel steamPlannedRecipeFuel() {
         return null;
     }
+
+    /** Read-only balance in thousandths of the ordinary-equivalent steam used by processing recipes. */
+    default long gtsr$steamFuelCredit(SteamFuel fuel) {
+        return 0;
+    }
 }

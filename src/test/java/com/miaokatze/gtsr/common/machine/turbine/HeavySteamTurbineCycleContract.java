@@ -49,8 +49,43 @@ public final class HeavySteamTurbineCycleContract {
         require(HeavySteamTurbineCycle.efficiencyLimit(5, SteamFuel.SUPERCRITICAL) == 300, "titanium 49,152 EU/t cap");
         require(HeavySteamTurbineCycle.efficiencyLimit(6, SteamFuel.DENSE_SUPERCRITICAL) == 325,
             "tungstensteel 106,496 EU/t cap");
+        fuelSelection();
         System.out
             .println("PASS actual production arithmetic: partial/rated flow, warm-up, fuel and credit conservation");
+    }
+
+    private static void fuelSelection() {
+        int tier = 5;
+        int rated = HeavySteamTurbineCycle.ratedSteam(tier, SteamFuel.SUPERCRITICAL);
+        require(HeavySteamTurbineCycle.selectFuel(tier, 0, fuel -> switch (fuel) {
+            case DENSE_SUPERCRITICAL -> preview(fuel, 1_000, rated);
+            case SUPERCRITICAL -> preview(fuel, rated, rated);
+            default -> null;
+        }) == SteamFuel.SUPERCRITICAL, "full same-temperature steam wins over one litre of dense steam");
+        require(HeavySteamTurbineCycle.selectFuel(tier, 0, fuel -> switch (fuel) {
+            case DENSE_SUPERCRITICAL, SUPERCRITICAL -> preview(fuel, rated, rated);
+            default -> null;
+        }) == SteamFuel.DENSE_SUPERCRITICAL, "prefer dense steam when both sustain the rated cycle");
+        require(HeavySteamTurbineCycle.selectFuel(tier, 0, fuel -> switch (fuel) {
+            case DENSE_SUPERCRITICAL -> preview(fuel, 1_000, rated);
+            case SUPERHEATED -> preview(fuel, rated, rated);
+            default -> null;
+        }) == SteamFuel.DENSE_SUPERCRITICAL, "a usable high temperature still wins across temperature groups");
+        require(HeavySteamTurbineCycle.selectFuel(tier, 0, fuel -> switch (fuel) {
+            case DENSE_SUPERCRITICAL -> preview(fuel, rated, 0);
+            case SUPERHEATED -> preview(fuel, rated, rated);
+            default -> null;
+        }) == SteamFuel.SUPERHEATED, "a blocked fuel does not hide a usable lower temperature");
+        require(HeavySteamTurbineCycle.selectFuel(tier, 0, fuel -> fuel == SteamFuel.DENSE_SUPERCRITICAL
+            ? preview(fuel, rated, 0) : null) == SteamFuel.DENSE_SUPERCRITICAL,
+            "when nothing can settle, keep the stocked kind for a cooling-full result");
+        require(HeavySteamTurbineCycle.selectFuel(tier, 4, fuel -> {
+            throw new AssertionError("legacy prepaid steam must run before any probe");
+        }) == SteamFuel.STEAM, "legacy prepaid steam keeps its first priority");
+    }
+
+    private static HeavySteamTurbineCycle.Settlement preview(SteamFuel fuel, int supply, int coolingRoom) {
+        return HeavySteamTurbineCycle.settle(5, fuel, 300, 0, supply, 60_000, coolingRoom);
     }
 
     private static void conversion(int tier, boolean heated) {

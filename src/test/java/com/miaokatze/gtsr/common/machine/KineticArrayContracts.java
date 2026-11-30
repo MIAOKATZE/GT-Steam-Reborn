@@ -20,15 +20,18 @@ import net.minecraftforge.fluids.FluidTankInfo;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
+import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.IOutputBus;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -78,6 +81,8 @@ public final class KineticArrayContracts {
         oldBudgetBaseline();
         materialBudgets();
         admissionLimits();
+        fractionalCoolingAdmission();
+        preserveSharedFluidOutput();
         pressureFuelWork();
         materialSyncAndLegacyNbt();
         System.out.println("PASS kinetic array: " + checks + " checks; GT=.277; game_started=false");
@@ -204,6 +209,90 @@ public final class KineticArrayContracts {
         check(fullCooling.steam.getFluid().amount == 10000, "full cooling preserves steam");
     }
 
+    private static void fractionalCoolingAdmission() {
+        if (FluidRegistry.getFluid("densesteam") == null) FluidRegistry.registerFluid(new Fluid("densesteam"));
+        if (FluidRegistry.getFluid("ic2distilledwater") == null)
+            FluidRegistry.registerFluid(new Fluid("ic2distilledwater"));
+        Materials.DistilledWater.mFluid = FluidRegistry.getFluid("ic2distilledwater");
+        SteamFuelAccount account = new SteamFuelAccount();
+        SteamFuel dense = SteamFuel.DENSE_SUPERHEATED;
+        int divisor = dense.billingDivisor();
+        Cooling denseTank = new Cooling(dense.coolant());
+        var denseCooling = Collections.singletonList(denseTank);
+        account.credit(dense, 1, divisor);
+        check(SteamWorkBudget.hasCoolingRoom(account, dense, 1_600, denseCooling),
+            "a full condenser still permits work that does not use a whole litre of dense steam");
+        check(account.spend(dense, 1_600, divisor), "pay work from the dense steam credit");
+        check(SteamWorkBudget.hasCoolingRoom(account, dense, 399, denseCooling),
+            "fractional steam remains below one litre");
+        check(!SteamWorkBudget.hasCoolingRoom(account, dense, 400, denseCooling),
+            "one complete litre needs condenser room");
+        denseTank.freeOneLitre();
+        check(SteamWorkBudget.hasCoolingRoom(account, dense, 400, denseCooling), "one litre of room is enough");
+        check(account.available(dense) == 400 && account.pendingCoolant() == 0, "preview leaves the account intact");
+
+        SteamFuel steam = SteamFuel.STEAM;
+        Cooling waterTank = new Cooling(steam.coolant());
+        var waterCooling = Collections.singletonList(waterTank);
+        account.credit(steam, 159, 1);
+        check(SteamWorkBudget.hasCoolingRoom(account, steam, 159, waterCooling),
+            "159 litres of steam do not produce water");
+        check(account.spend(steam, 159, 1), "pay 159 litres of ordinary steam");
+        SteamFuelAccount restored = new SteamFuelAccount();
+        restored.load(account.save());
+        check(!SteamWorkBudget.hasCoolingRoom(restored, steam, 1, waterCooling),
+            "after reload 159 plus one litre of steam needs room for one litre of water");
+        restored.credit(steam, 1, 1);
+        check(restored.spend(steam, 1, 1), "complete one litre of water");
+        check(!SteamWorkBudget.hasCoolingRoom(restored, steam, 0, waterCooling), "existing water still needs room");
+        waterTank.freeOneLitre();
+        check(SteamWorkBudget.hasCoolingRoom(restored, steam, 0, waterCooling), "one litre of room accepts pending water");
+        check(SteamWorkBudget.hasCoolingRoom(restored, dense, 399, denseCooling) && restored.pendingCoolant() == 1,
+            "previewing a different fuel neither reserves room for old cooling nor changes that account");
+    }
+
+    private static void preserveSharedFluidOutput() throws Exception {
+        Method legacyCooling = MTEKineticProcessingArray.class.getDeclaredMethod("outputCoolingSteam", long.class);
+        Method flushCooling = MTEKineticProcessingArray.class.getDeclaredMethod("drainRecipeCooling");
+        legacyCooling.setAccessible(true);
+        flushCooling.setAccessible(true);
+        SteamFuel fuel = SteamFuel.SUPERHEATED;
+        Fluid recipeFluid = FluidRegistry.getFluid("ic2distilledwater");
+
+        for (boolean legacy : new boolean[] { false, true }) {
+            Machine machine = new Machine(1);
+            MTEHatchOutput shared = new MTEHatchOutput("kinetic_shared_output", 1, new String[0], null) {
+
+                @Override
+                public boolean isValid() {
+                    return true;
+                }
+            };
+            shared.setBaseMetaTileEntity(new BaseMetaTileEntity());
+            machine.mOutputHatches.add(shared);
+            machine.mOutputFluids = new FluidStack[] { new FluidStack(recipeFluid, 12) };
+            SteamFuelAccount account = (SteamFuelAccount) get(machine, "steamAccount");
+            if (legacy) {
+                legacyCooling.invoke(machine, 17L);
+            } else {
+                account.credit(fuel, 17, 1);
+                check(account.spend(fuel, 17, 1), "register new work steam as physically consumed");
+                flushCooling.invoke(machine);
+            }
+            check(shared.getFluid() == null && account.pendingCoolant() == 17,
+                "shared tank stays free while recipe fluid is pending even on the legacy in-flight path");
+            check(machine.finishFluidOutput(), "native fluid output commits before deferred cooling");
+            check(shared.getFluid() != null && shared.getFluid().getFluid() == recipeFluid
+                && shared.getFluid().amount == 12 && account.pendingCoolant() == 17,
+                "incompatible shared tank keeps the cooling debt while delivering the actual recipe output");
+            shared.drain(12, true);
+            flushCooling.invoke(machine);
+            check(shared.getFluid() != null && shared.getFluid().getFluid() == fuel.coolant()
+                && shared.getFluid().amount == 17 && account.pendingCoolant() == 0,
+                "deferred cooling resumes when the tank is free, with no loss or duplication");
+        }
+    }
+
     private static void materialSyncAndLegacyNbt() throws Exception {
         Method texture = MTEKineticProcessingArray.class.getDeclaredMethod("getCasingTextureIndex");
         texture.setAccessible(true);
@@ -293,6 +382,13 @@ public final class KineticArrayContracts {
                 .setInputItems(stock);
         }
 
+        private boolean finishFluidOutput() {
+            boolean accepted = addFluidOutputs(mOutputFluids);
+            mOutputFluids = null;
+            outputAfterRecipe();
+            return accepted;
+        }
+
         @Override
         public long getMaxInputPower() {
             return power;
@@ -338,8 +434,22 @@ public final class KineticArrayContracts {
     private static final class Cooling extends MTEPressureSteamCoolingHatch {
 
         private Cooling() {
+            this(FluidRegistry.getFluid("steam"));
+        }
+
+        private Cooling(Fluid fluid) {
             super("kinetic_cooling", 8, new String[0], (ITexture[][][]) null);
-            mFluid = FluidRegistry.getFluidStack("steam", getCapacity());
+            setBaseMetaTileEntity(new BaseMetaTileEntity());
+            mFluid = new FluidStack(fluid, getCapacity());
+        }
+
+        private void freeOneLitre() {
+            mFluid.amount--;
+        }
+
+        @Override
+        public boolean canStoreFluid(FluidStack fluid) {
+            return fluid != null && mFluid.isFluidEqual(fluid);
         }
 
         @Override

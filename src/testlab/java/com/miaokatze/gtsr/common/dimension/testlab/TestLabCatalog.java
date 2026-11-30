@@ -81,6 +81,8 @@ public final class TestLabCatalog {
         tasks.add(new TestLabFollowupTask("critical_recovery"));
         tasks.add(new TestLabFollowupTask("ammonia_payment"));
         tasks.add(new TestLabFollowupTask("pressure_hatches"));
+        tasks.add(TestLabMachineTask.supercriticalAirCompressor(false));
+        tasks.add(TestLabMachineTask.supercriticalAirCompressor(true));
         tasks.add(new TestLabFollowupTask("gtnl_hooks"));
         tasks.add(new TestLabAmmoniaNaturalTask(false));
         tasks.add(new TestLabAmmoniaNaturalTask(true));
