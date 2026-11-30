@@ -20,6 +20,7 @@ import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
 import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.miaokatze.gtsr.common.critical.CriticalBlockProtection;
@@ -34,11 +35,17 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
  */
 final class CenterNativeStructure implements IStructureDefinition<MTEMineralIntegrationCenter> {
 
+    static final String LEGACY_PORT = "legacy-port";
     static final CenterNativeStructure INSTANCE = new CenterNativeStructure();
     private final Map<String, Piece> pieces = new HashMap<>();
-    private final IStructureDefinition<MTEMineralIntegrationCenter> channels = StructureDefinition
+    private final IStructureDefinition<MTEMineralIntegrationCenter> declarations = StructureDefinition
         .<MTEMineralIntegrationCenter>builder()
         .addChannel(CenterStructure.SECTOR_CHANNEL, 1, 6)
+        .addShape(LEGACY_PORT, new String[][] { { "P" } })
+        .addElement(
+            'P',
+            (IStructureElementCheckOnly<MTEMineralIntegrationCenter>) (machine, world, x, y,
+                z) -> loaded(world, x, y, z) && acceptedPort(world, x, y, z))
         .build();
 
     synchronized Piece piece(String name) {
@@ -55,16 +62,17 @@ final class CenterNativeStructure implements IStructureDefinition<MTEMineralInte
 
     @Override
     public Collection<IChannelDefinition> getChannelDefinitions() {
-        return channels.getChannelDefinitions();
+        return declarations.getChannelDefinitions();
     }
 
     @Override
     public IStructureElement<MTEMineralIntegrationCenter>[] getStructureFor(String name) {
-        return piece(name).elements;
+        return LEGACY_PORT.equals(name) ? declarations.getStructureFor(name) : piece(name).elements;
     }
 
     @Override
     public boolean isContainedInStructure(String name, int a, int b, int c) {
+        if (LEGACY_PORT.equals(name)) return declarations.isContainedInStructure(name, a, b, c);
         Piece piece = piece(name);
         // StructureLib occupancy coordinates are normalized shape coordinates, not controller-relative ABC.
         if (piece.shape.tower && a == piece.baseA && b == piece.baseB && c == piece.baseC) return true;
