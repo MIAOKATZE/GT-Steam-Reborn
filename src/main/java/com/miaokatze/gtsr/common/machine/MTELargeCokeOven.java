@@ -48,6 +48,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
@@ -79,7 +80,7 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost {
+    implements IConstructable, ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_coke_oven", -1, -1, 0, 6, 6, 3);
@@ -368,12 +369,14 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                     (MTELargeCokeOven t) -> t.mTier))
             .addElement(
                 'E',
-                ofBlocksTiered(
-                    MTELargeCokeOven::getFireboxTier,
-                    ImmutableList.of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
-                    -1,
-                    (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
-                    (MTELargeCokeOven t) -> t.mTier))
+                FireboxEffects.element(
+                    ofBlocksTiered(
+                        MTELargeCokeOven::getFireboxTier,
+                        ImmutableList
+                            .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                        -1,
+                        (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
+                        (MTELargeCokeOven t) -> t.mTier)))
             .addElement('F', ofBlock(GregTechAPI.sBlockCasings4, 15))
             .addElement(
                 'G',

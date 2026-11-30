@@ -28,8 +28,10 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.IVertexArrayObject;
+import com.google.common.collect.ImmutableMap;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility;
+import com.miaokatze.gtsr.client.workeffects.WorkEffectRenderer;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
@@ -50,7 +52,8 @@ final class CenterFrameProfile {
     private int phase, samples, rendered, activeFrames;
     private long phaseAt, previousStart, frameStart, meshBuilds, meshReplays, submissions, bytes, requestedWork;
     private long dirtyRanges;
-    private String name, capture, deferredCrownFailure;
+    private long fireboxFacesAtStart, idleFireboxFaces = -1;
+    private String name, capture, deferredCrownFailure, deferredFireboxFailure;
     private MTEMineralIntegrationCenter center;
     private long cameraSequence;
     private final List<String> lifecycleFrames = new ArrayList<>();
@@ -250,6 +253,7 @@ final class CenterFrameProfile {
             // Preserve the original crown gate, but allow every independent module stage and the
             // server workload to finish before the client writes its final FAIL receipt.
             CenterGraphTcpFixture.require(deferredCrownFailure == null, deferredCrownFailure);
+            CenterGraphTcpFixture.require(deferredFireboxFailure == null, deferredFireboxFailure);
             return true;
         }
         return false;
@@ -302,6 +306,7 @@ final class CenterFrameProfile {
         submissions = MachineVisualClient.motionSubmissions;
         bytes = MachineVisualClient.motionSubmittedBytes;
         dirtyRanges = MachineVisualVisibility.motionDirtyRanges;
+        if ("crownIdle".equals(window) || "crownActive".equals(window)) fireboxFacesAtStart = fireboxFaces();
     }
 
     private boolean end(long now, int duration) {
@@ -332,6 +337,24 @@ final class CenterFrameProfile {
         data.put("crownOnly", crown);
         data.put("motionMetricScope", "flat legacy motion counters above and crownOnly concern the top crown only");
         data.put("virtualModulesAtWindowEnd", probe().facts);
+        if ("crownIdle".equals(name)) {
+            idleFireboxFaces = fireboxFaces() - fireboxFacesAtStart;
+            data.put("fireboxFaces", idleFireboxFaces);
+        } else if (active) {
+            long activeFireboxFaces = fireboxFaces() - fireboxFacesAtStart;
+            data.put("fireboxFaces", activeFireboxFaces);
+            boolean gate = Boolean.getBoolean(CenterGraphTcpFixture.PREFIX + "requireFireboxRender");
+            boolean passed = idleFireboxFaces == 0 && activeFireboxFaces > 0;
+            report.put(
+                "fireboxRenderCheck",
+                ImmutableMap.of(
+                    "status", passed ? "PASS" : "FAIL",
+                    "required", gate,
+                    "idleFaces", idleFireboxFaces,
+                    "activeFaces", activeFireboxFaces));
+            if (gate && !passed) deferredFireboxFailure = "Core tower firebox faces: expected idle=0, active>0, got "
+                + idleFireboxFaces + " and " + activeFireboxFaces;
+        }
         report.put(name, data);
         name = null;
         if (active) {
@@ -359,6 +382,10 @@ final class CenterFrameProfile {
                     + "; independent module lifecycle evidence completed before final failure";
         }
         return true;
+    }
+
+    private static long fireboxFaces() {
+        return ((Number) field(WorkEffectRenderer.class, "renderedFaces")).longValue();
     }
 
     private JsonObject readJson(String file) {

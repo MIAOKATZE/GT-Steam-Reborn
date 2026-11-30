@@ -13,6 +13,12 @@ import net.minecraft.block.Block;
 public final class BlocksGTSR {
 
     public static Block tungstenSteelGearbox;
+    public static BlockSteamComponent aluminiumPipeCasing;
+    public static BlockSteamComponent aluminiumGearbox;
+    public static BlockSteamComponent aluminiumFirebox;
+    public static BlockSteamComponent stainlessSteelPipeCasing;
+    public static BlockSteamComponent stainlessSteelGearbox;
+    public static BlockSteamComponent stainlessSteelFirebox;
 
     /** 失控奇点方块（BlockLoader.initBlocks 注册期写入）。 */
     public static Block runawaySingularity;

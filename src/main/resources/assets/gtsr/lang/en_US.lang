@@ -5014,6 +5014,12 @@ gtsr.tooltip.heavy_turbine.cooling=§bSteam utilization is fixed at §e100%§b. 
 gtsr.tooltip.heavy_turbine.pause=§7While stopped: §c-10 percentage points/second§7. §eBelow 100%§7, short fuel gaps §aretain warm-up progress§7; efficiency, prepaid whole EU and exhaust remainders are saved.§r
 gtsr.structurelib.channel.material.usage=material channel: 1=steel, 2=titanium, 3=tungstensteel. Casings/pipes/gears/frames must match; tungstensteel uses this mod's gearbox.
 tile.TungstenSteelGearbox.name=Tungstensteel Gearbox
+tile.AluminiumPipeCasing.name=Aluminium Pipe Casing
+tile.AluminiumGearbox.name=Aluminium Gearbox
+tile.AluminiumFirebox.name=Aluminium Firebox Casing
+tile.StainlessSteelPipeCasing.name=Stainless Steel Pipe Casing
+tile.StainlessSteelGearbox.name=Stainless Steel Gearbox
+tile.StainlessSteelFirebox.name=Stainless Steel Firebox Casing
 gtsr.tooltip.siemens_martin.carbon_sources=Coal dust recipes also accept the same amount of charcoal or charcoal dust (1:1).
 gtsr.gui.turbine_array.group_summary=Physical rings: %s / Power groups: %s
 gtsr.tooltip.turbine_array.structure_size=51x25x(79+12k), k=0..4; one base twin-ring group, +12 blocks per extra group, maximum depth 127.

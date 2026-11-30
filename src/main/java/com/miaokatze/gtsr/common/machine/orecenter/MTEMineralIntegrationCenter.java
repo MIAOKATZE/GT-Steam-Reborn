@@ -944,6 +944,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (mOutputItems == null && !pendingItems.isEmpty() || mOutputFluids == null && !pendingFluids.isEmpty())
                 mirrorBatchOutputs();
             visual.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
+            structure.updateTowerFireboxWork(te, mMachine && te.isActive());
         }
     }
 

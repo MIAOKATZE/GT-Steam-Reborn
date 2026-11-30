@@ -15,10 +15,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machine.recovery.IGtsrStructureRecovery;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -49,6 +51,18 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
     private void gtsr$saveRecovery(NBTTagCompound nbt, CallbackInfo ci) {
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
         if (GtsrStructureRecovery.applies(self)) gtsr$recovery.save(self, nbt);
+    }
+
+    @WrapMethod(method = "checkStructure")
+    private boolean gtsr$observeFireboxStructure(boolean force, IGregTechTileEntity tile, Operation<Boolean> original) {
+        MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
+        return FireboxEffects.check(self, tile, force, () -> original.call(force, tile));
+    }
+
+    @Inject(method = { "onRemoval", "onUnload" }, at = @At("HEAD"))
+    private void gtsr$removeFireboxes(CallbackInfo ci) {
+        MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
+        if (self instanceof FireboxEffects.Host) FireboxEffects.remove(self.getBaseMetaTileEntity());
     }
 
     @Inject(method = "checkStructure", at = @At("HEAD"))

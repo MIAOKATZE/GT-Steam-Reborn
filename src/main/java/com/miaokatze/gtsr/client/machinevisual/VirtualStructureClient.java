@@ -19,6 +19,8 @@ import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.client.workeffects.WorkEffectRenderer;
+import com.miaokatze.gtsr.common.machinevisual.FireboxFrame;
 import com.miaokatze.gtsr.common.machinevisual.VirtualStructureFrame;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -52,6 +54,10 @@ public final class VirtualStructureClient {
     }
 
     public static void receive(VirtualStructureFrame frame, Object connection) {
+        queueFrame(frame.dimension, connection, world -> INSTANCE.accept(frame, world, connection));
+    }
+
+    private static void queueFrame(int dimension, Object connection, java.util.function.Consumer<World> receive) {
         Minecraft mc = Minecraft.getMinecraft();
         World receivedWorld = mc.theWorld;
         long epoch = EPOCH.get();
@@ -59,9 +65,13 @@ public final class VirtualStructureClient {
             if (epoch != EPOCH.get() || connection != mc.getNetHandler()
                 || receivedWorld == null
                 || receivedWorld != mc.theWorld
-                || frame.dimension != receivedWorld.provider.dimensionId) return;
-            INSTANCE.accept(frame, receivedWorld, connection);
+                || dimension != receivedWorld.provider.dimensionId) return;
+            receive.accept(receivedWorld);
         });
+    }
+
+    public static void receiveFireboxes(FireboxFrame frame, Object connection) {
+        queueFrame(frame.dimension, connection, world -> WorkEffectRenderer.accept(frame, world));
     }
 
     private void accept(VirtualStructureFrame frame, World nextWorld, Object nextConnection) {
@@ -169,7 +179,10 @@ public final class VirtualStructureClient {
     private static void reset() {
         EPOCH.incrementAndGet();
         Minecraft.getMinecraft()
-            .func_152344_a(INSTANCE::clear);
+            .func_152344_a(() -> {
+                INSTANCE.clear();
+                WorkEffectRenderer.clear();
+            });
     }
 
     private void clear() {

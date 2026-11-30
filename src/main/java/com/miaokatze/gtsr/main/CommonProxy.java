@@ -87,6 +87,8 @@ public class CommonProxy {
     public void receiveVirtualStructure(com.miaokatze.gtsr.common.machinevisual.VirtualStructureFrame frame,
         Object connection) {}
 
+    public void receiveFireboxes(com.miaokatze.gtsr.common.machinevisual.FireboxFrame frame, Object connection) {}
+
     public void receiveCriticalDamageHighlights(com.miaokatze.gtsr.common.critical.CriticalDamageHighlights.Frame frame,
         Object connection) {}
 
@@ -319,6 +321,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void postInit(FMLPostInitializationEvent event) {
+        BlockLoader.registerSteamMachineBlocks();
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion
             .register(Config.lifeDisintegrationPotionId);
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion.registerEvents();

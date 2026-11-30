@@ -64,6 +64,7 @@ import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import cpw.mods.fml.relauncher.Side;
@@ -90,7 +91,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingularityDrillingHub>
-    implements ISurvivalConstructable, IHubArray {
+    implements ISurvivalConstructable, IHubArray, FireboxEffects.Host {
 
     // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
     private static final int REPLACEABLE_CASING_POSITIONS = 381;
@@ -340,7 +341,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                                 ofBlock(GregTechAPI.sBlockCasings2, 0)))))
                 .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
                 .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
-                .addElement('E', ofBlock(GregTechAPI.sBlockCasings3, 14))
+                .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
                 .addElement(
                     'F',
                     // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
@@ -431,6 +432,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         if (!aBaseMetaTileEntity.isServerSide() || !mMachine) {
             super.onPostTick(aBaseMetaTileEntity, aTick);
+            if (aBaseMetaTileEntity.isServerSide()) FireboxEffects.setWorking(aBaseMetaTileEntity, false);
             return;
         }
 
@@ -483,6 +485,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         // which triggers scheduleTexturePacket() to sync the active texture to the client.
         aBaseMetaTileEntity.setActive(shouldBeActive && !mSteamInsufficient);
         mIsActivelyRunning = shouldBeActive && !mSteamInsufficient;
+        FireboxEffects.setWorking(aBaseMetaTileEntity, mMachine && mIsActivelyRunning);
 
         if (aTick % 20 == 0) {
             transferWithBoundNodes();

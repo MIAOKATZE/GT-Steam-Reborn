@@ -41,6 +41,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
@@ -78,7 +79,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteam
  */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEReinforcedBrickBlastFurnace extends MTEGTSRMultiBlockBase<MTEReinforcedBrickBlastFurnace>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("reinforced_brick_blast_furnace", -1, -1, 0, 2, 4, 3);
@@ -295,7 +296,7 @@ public class MTEReinforcedBrickBlastFurnace extends MTEGTSRMultiBlockBase<MTERei
                             .hint(1)
                             .build(),
                         onElementPass(t -> t.mMechanicalCasingCount++, ofBlock(GregTechAPI.sBlockCasings2, 0))))
-                .addElement('B', ofBlock(GregTechAPI.sBlockCasings3, 14))
+                .addElement('B', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
                 .addElement('C', ofBlock(GregTechAPI.sBlockCasings4, 15))
                 .addElement('X', isAir())
                 .build();

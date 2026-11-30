@@ -104,6 +104,12 @@ public final class GTSRItemOrderCatalog {
         List<ItemStack> result = new ArrayList<>();
         for (GTSRItemList[] domain : DOMAINS) appendEntries(result, ordinary, domain);
         appendRegistryPath(result, ordinary, "TungstenSteelGearbox");
+        appendRegistryPath(result, ordinary, "AluminiumPipeCasing");
+        appendRegistryPath(result, ordinary, "AluminiumGearbox");
+        appendRegistryPath(result, ordinary, "AluminiumFirebox");
+        appendRegistryPath(result, ordinary, "StainlessSteelPipeCasing");
+        appendRegistryPath(result, ordinary, "StainlessSteelGearbox");
+        appendRegistryPath(result, ordinary, "StainlessSteelFirebox");
         // Current singularities retain metadata 1/2/3; the retired metadata zero is not exposed.
         appendRegistryPath(result, ordinary, "RunawaySingularity");
         appendRegistryPath(result, ordinary, "SpacetimeSingularity");

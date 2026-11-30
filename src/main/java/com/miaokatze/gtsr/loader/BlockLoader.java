@@ -11,6 +11,9 @@ import com.miaokatze.gtsr.common.blocks.BlockProsperityFalling;
 import com.miaokatze.gtsr.common.blocks.BlockProsperityStone;
 import com.miaokatze.gtsr.common.blocks.BlockRunawaySingularity;
 import com.miaokatze.gtsr.common.blocks.BlockSpacetimeSingularity;
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent.Palette;
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent.Shape;
 import com.miaokatze.gtsr.common.blocks.BlockTungstenSteelGearbox;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.blocks.ItemBlockAbyssalFluid;
@@ -33,13 +36,21 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
 import cpw.mods.fml.common.registry.GameRegistry;
+import gregtech.api.GregTechAPI;
 
 public class BlockLoader {
 
     public static void initBlocks() {
-        BlocksGTSR.tungstenSteelGearbox = new BlockTungstenSteelGearbox();
-        GameRegistry.registerBlock(BlocksGTSR.tungstenSteelGearbox, "TungstenSteelGearbox");
-        CreativeTabManager.addItemToTab(new ItemStack(BlocksGTSR.tungstenSteelGearbox));
+        BlocksGTSR.tungstenSteelGearbox = registerSteamComponent(new BlockTungstenSteelGearbox());
+        BlocksGTSR.aluminiumPipeCasing = registerSteamComponent(new BlockSteamComponent(Palette.ALUMINIUM, Shape.PIPE));
+        BlocksGTSR.aluminiumGearbox = registerSteamComponent(new BlockSteamComponent(Palette.ALUMINIUM, Shape.GEARBOX));
+        BlocksGTSR.aluminiumFirebox = registerSteamComponent(new BlockSteamComponent(Palette.ALUMINIUM, Shape.FIREBOX));
+        BlocksGTSR.stainlessSteelPipeCasing = registerSteamComponent(
+            new BlockSteamComponent(Palette.STAINLESS_STEEL, Shape.PIPE));
+        BlocksGTSR.stainlessSteelGearbox = registerSteamComponent(
+            new BlockSteamComponent(Palette.STAINLESS_STEEL, Shape.GEARBOX));
+        BlocksGTSR.stainlessSteelFirebox = registerSteamComponent(
+            new BlockSteamComponent(Palette.STAINLESS_STEEL, Shape.FIREBOX));
         com.miaokatze.gtsr.common.critical.CriticalMaterials.register();
         com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarBlocks.register();
         com.miaokatze.gtsr.common.dimension.prosperity.architecture.RuinsArchitecture.registerBlocks();
@@ -256,6 +267,23 @@ public class BlockLoader {
                 + " + v1.20.39 stone=1 (prosperityStone underground wholeBody)"
                 + " + v1.20.43 p22-island-tree trio=3 (zenith log + jade canopy + roost glow light14, all non-top)");
 
+    }
+
+    private static BlockSteamComponent registerSteamComponent(BlockSteamComponent block) {
+        GameRegistry.registerBlock(block, block.registryName());
+        CreativeTabManager.addItemToTab(new ItemStack(block));
+        return block;
+    }
+
+    public static void registerSteamMachineBlocks() {
+        // GregTech accepts a metadata bitmask. All seven Forge blocks have a single variant at metadata zero.
+        GregTechAPI.registerMachineBlock(BlocksGTSR.tungstenSteelGearbox, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.aluminiumPipeCasing, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.aluminiumGearbox, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.aluminiumFirebox, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.stainlessSteelPipeCasing, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.stainlessSteelGearbox, 1);
+        GregTechAPI.registerMachineBlock(BlocksGTSR.stainlessSteelFirebox, 1);
     }
 
     /**

@@ -47,6 +47,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
@@ -75,7 +76,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFurnace>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_steam_furnace", -2, 0, 0, 3, 5, 5);
@@ -289,13 +290,15 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                     'C',
                     onElementPass(
                         MTELargeSteamFurnace::onCasingAdded,
-                        ofBlocksTiered(
-                            MTELargeSteamFurnace::getFireboxTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
-                            -1,
-                            (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTELargeSteamFurnace t) -> t.mSetTier)))
+                        FireboxEffects.element(
+                            ofBlocksTiered(
+                                MTELargeSteamFurnace::getFireboxTier,
+                                ImmutableList.of(
+                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
+                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                -1,
+                                (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTELargeSteamFurnace t) -> t.mSetTier))))
                 .addElement(
                     'D',
                     onElementPass(

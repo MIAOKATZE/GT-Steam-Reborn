@@ -58,6 +58,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void receiveFireboxes(com.miaokatze.gtsr.common.machinevisual.FireboxFrame frame, Object connection) {
+        com.miaokatze.gtsr.client.machinevisual.VirtualStructureClient.receiveFireboxes(frame, connection);
+    }
+
+    @Override
     public void receiveCriticalDamageHighlights(com.miaokatze.gtsr.common.critical.CriticalDamageHighlights.Frame frame,
         Object connection) {
         com.miaokatze.gtsr.client.critical.CriticalDamageHighlightClient.receive(frame, connection);

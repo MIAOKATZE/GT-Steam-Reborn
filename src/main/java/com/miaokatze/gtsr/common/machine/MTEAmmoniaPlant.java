@@ -44,6 +44,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamOutputHatch;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.IndependentAmmoniaInputElement;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -72,7 +73,8 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> implements ISurvivalConstructable {
+public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
+    implements ISurvivalConstructable, FireboxEffects.Host {
 
     private static final int HEAT_MAX = 10000;
     private static final int HEAT_INCREASE_PER_SEC = 10;
@@ -212,7 +214,11 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> impl
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 0)))))
                 .addElement('C', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 13)))
-                .addElement('D', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings3, 14)))
+                .addElement(
+                    'D',
+                    onElementPass(
+                        MTEAmmoniaPlant::onCasingAdded,
+                        FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14))))
                 .addElement(
                     'E',
                     ofChain(
@@ -477,6 +483,13 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant> impl
         if (aBaseMetaTileEntity.isServerSide()) updateCatalyst();
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (!aBaseMetaTileEntity.isServerSide()) return;
+
+        FireboxEffects.setWorking(
+            aBaseMetaTileEntity,
+            mMachine && aBaseMetaTileEntity.isAllowedToWork()
+                && aBaseMetaTileEntity.isActive()
+                && !GtsrStructureRecovery.isRecovering(this)
+                && !GtsrStructureRecovery.isUnknownStructurePause(this));
         if (aTick % 20 == 0) pushSuperheatedSteam(0);
 
         if (GtsrStructureRecovery.isRecovering(this)) return;

@@ -29,6 +29,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureWalker;
@@ -41,6 +42,7 @@ import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Sample;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Status;
 import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
@@ -81,6 +83,8 @@ public final class CenterStructure {
     private ForgeDirection footprintFacing = ForgeDirection.UNKNOWN;
     private static final String[][][] MODULE_KEYS = moduleKeys();
     private final CriticalStructureMonitor tower = new CriticalStructureMonitor();
+    private final Map<Long, Integer> towerFireboxSamples = new HashMap<>();
+    private boolean towerFireboxesPublished;
     private final CriticalStructureMonitor[] sectors = new CriticalStructureMonitor[6];
     private final ModuleCheck[] modules = new ModuleCheck[36];
     private ForgeDirection facing = ForgeDirection.UNKNOWN;
@@ -398,6 +402,7 @@ public final class CenterStructure {
 
     /** Release only runtime references. Generated voxel ownership and paid batch state are unchanged. */
     public void detach(IGregTechTileEntity te) {
+        removeTowerFireboxes(te);
         if (te != null && te.getWorld() != null) CenterClaims.detach(te.getWorld(), this);
         clearRuntimeReferences();
     }
@@ -415,6 +420,7 @@ public final class CenterStructure {
 
     void clearRuntimeReferences() {
         chunkChanged();
+        towerFireboxSamples.clear();
         portEvidenceWorld = footprintEvidenceWorld = null;
         portEvidenceIdentity = footprintEvidenceIdentity = null;
         footprints.clear();
@@ -678,6 +684,7 @@ public final class CenterStructure {
             attachClaims = false;
         }
         if (te.getFrontFacing() != facing) {
+            removeTowerFireboxes(te);
             failures.clear();
             facing = te.getFrontFacing();
             towerTier = -1;
@@ -689,6 +696,7 @@ public final class CenterStructure {
         int found = detectTier(frame);
         boolean service = found >= 0 && hasServiceFront(frame);
         if (found != towerTier || service != serviceFront) {
+            removeTowerFireboxes(te);
             invalidateReadiness();
             hatchesDirty = true;
             failures.clear();
@@ -713,7 +721,7 @@ public final class CenterStructure {
 
         // Fast recovery owns one bounded slice; stable monitors share a fair 128-sample tick budget.
         if (tower.getStatus() == Status.PENDING) {
-            scan(tower, towerShape(towerTier, serviceFront), frame, 0, 0, 0, 0, false, elapsed(frame, 0));
+            scanTower(te, frame, Integer.MAX_VALUE);
             if (tower.hasKnownDamage()) savedFormation = lastFormation = null;
             return;
         }
@@ -723,16 +731,9 @@ public final class CenterStructure {
             scanCursor = (scanCursor + 1) % lastScan.length;
             if (monitor == 0) {
                 boolean fast = tower.isFastSweep();
-                scan(
-                    tower,
-                    towerShape(towerTier, serviceFront),
+                scanTower(
+                    te,
                     frame,
-                    0,
-                    0,
-                    0,
-                    0,
-                    false,
-                    elapsed(frame, 0),
                     fast ? CriticalStructureMonitor.MAX_INITIAL_CHECKS_PER_TICK
                         - (CriticalStructureMonitor.MAX_CHECKS_PER_TICK - remaining) : remaining);
                 if (tower.hasKnownDamage()) savedFormation = lastFormation = null;
@@ -1092,14 +1093,39 @@ public final class CenterStructure {
     }
 
     private boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z, int rotation,
-        boolean module, int elapsed) {
-        return monitor.tickSamples(shape.count(), elapsed, i -> sample(shape, i, frame, x, y, z, rotation, module));
-    }
-
-    private boolean scan(CriticalStructureMonitor monitor, Shape shape, Frame frame, int x, int y, int z, int rotation,
         boolean module, int elapsed, int maxChecks) {
         return monitor
             .tickSamples(shape.count(), elapsed, maxChecks, i -> sample(shape, i, frame, x, y, z, rotation, module));
+    }
+
+    private void scanTower(IGregTechTileEntity te, Frame frame, int maxChecks) {
+        Shape body = towerShape(towerTier, serviceFront);
+        long completedRounds = tower.getCompletedRounds();
+        boolean valid = tower.tickSamples(body.count(), elapsed(frame, 0), maxChecks, i -> {
+            // A reset, restarted proof or new round always starts at the first voxel.
+            if (i == 0) towerFireboxSamples.clear();
+            return sample(body, i, frame, 0, 0, 0, 0, false, towerFireboxSamples);
+        });
+        if (tower.getCompletedRounds() == completedRounds) return;
+        if (valid && !towerFireboxSamples.isEmpty()) {
+            FireboxEffects.publish(te, towerFireboxSamples);
+            towerFireboxesPublished = true;
+        } else {
+            removeTowerFireboxes(te);
+        }
+        towerFireboxSamples.clear();
+    }
+
+    void updateTowerFireboxWork(IGregTechTileEntity te, boolean working) {
+        if (!towerFireboxesPublished) return;
+        if (tier(te) < 0) removeTowerFireboxes(te);
+        else FireboxEffects.setWorking(te, working);
+    }
+
+    void removeTowerFireboxes(IGregTechTileEntity te) {
+        if (!towerFireboxesPublished) return;
+        FireboxEffects.remove(te);
+        towerFireboxesPublished = false;
     }
 
     static int rotateX(int x, int z, int dir) {
@@ -1111,6 +1137,11 @@ public final class CenterStructure {
     }
 
     private Sample sample(Shape shape, int i, Frame frame, int x, int y, int z, int rotation, boolean module) {
+        return sample(shape, i, frame, x, y, z, rotation, module, null);
+    }
+
+    private Sample sample(Shape shape, int i, Frame frame, int x, int y, int z, int rotation, boolean module,
+        Map<Long, Integer> fireboxes) {
         int rx = x + rotateX(shape.x[i], shape.z[i], rotation);
         int rz = z + rotateZ(shape.x[i], shape.z[i], rotation) + 19;
         int xx = frame.x(rx, rz), yy = frame.y + y + shape.y[i] - 2 - (module ? 64 : 0), zz = frame.z(rx, rz);
@@ -1120,6 +1151,13 @@ public final class CenterStructure {
         if (!module && shape.nativePiece()
             .rule(i)
             .check(null, frame.world, xx, yy, zz)) {
+            if (fireboxes != null && actual == shape.block(i)) {
+                int meta = shape.metadata(i);
+                int material = FireboxEffects.material(actual, meta);
+                if (material >= 0 && frame.world.getBlockMetadata(xx, yy, zz) == meta) {
+                    fireboxes.put(CoordinatePacker.pack(xx, yy, zz), material);
+                }
+            }
             Witness previous = failures.get(shape.name);
             if (previous != null && previous.index == i) failures.remove(shape.name);
             return Sample.MATCH;
@@ -1459,6 +1497,7 @@ public final class CenterStructure {
 
     public void load(NBTTagCompound tag) {
         invalidateReadiness();
+        towerFireboxSamples.clear();
         portEvidenceWorld = footprintEvidenceWorld = null;
         portEvidenceIdentity = footprintEvidenceIdentity = null;
         lastProofTick = Long.MIN_VALUE;

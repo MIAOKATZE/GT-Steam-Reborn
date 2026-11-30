@@ -32,6 +32,7 @@ import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
@@ -102,6 +103,8 @@ final class TestLabStructureContractTask implements TestLabTask {
     private boolean cleanupFailed;
     private boolean cleanupPrepared, spillGuardVerified;
     private int spillResidues;
+    private boolean steamComponentCase;
+    private TestLabSteamComponentProbe steamComponentProbe;
 
     private TestLabStructureContractTask(MetaTileEntityID id, int casing, int pipe, int gear, int height,
         boolean extended) {
@@ -113,7 +116,22 @@ final class TestLabStructureContractTask implements TestLabTask {
         this.extended = extended;
     }
 
+    static TestLabTask steamComponents() {
+        TestLabStructureContractTask task = new TestLabStructureContractTask(
+            MetaTileEntityID.KINETIC_PROCESSING_ARRAY,
+            1,
+            3,
+            3,
+            1,
+            false);
+        task.steamComponentCase = true;
+        return task;
+    }
+
     static List<TestLabTask> select(String requested) {
+        if ("structure.steam_components".equals(requested) || "steam_components".equals(requested)) {
+            return java.util.Collections.singletonList(steamComponents());
+        }
         List<TestLabTask> all = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
             Object prototype = GregTechAPI.METATILEENTITIES[id.ID];
@@ -169,6 +187,7 @@ final class TestLabStructureContractTask implements TestLabTask {
 
     @Override
     public String id() {
+        if (steamComponentCase) return "structure.steam_components";
         return "structure." + machineId.name()
             .toLowerCase(Locale.ROOT) + ".c" + casing + "p" + pipe + "g" + gear + "h" + height;
     }
@@ -180,7 +199,7 @@ final class TestLabStructureContractTask implements TestLabTask {
 
     @Override
     public int timeoutTicks() {
-        return 2400;
+        return steamComponentCase ? 3600 : 2400;
     }
 
     @Override
@@ -401,6 +420,11 @@ final class TestLabStructureContractTask implements TestLabTask {
             }
             if (phase == 3) {
                 installRequiredPorts(world);
+                if (steamComponentCase) {
+                    startSteamComponentProbe(world, elapsedTicks);
+                    phase = 10;
+                    return null;
+                }
                 boolean formed = TestLabStructure.checkStructure(machine, tile);
                 evidence.put("nativeCheckStructure", formed);
                 if (!formed) {
@@ -429,6 +453,10 @@ final class TestLabStructureContractTask implements TestLabTask {
                     cursor = 0;
                 } else phase = 5;
                 return null;
+            }
+            if (phase == 10) {
+                if (!steamComponentProbe.tick(world, elapsedTicks)) return null;
+                phase = 5;
             }
             if (phase == 4) {
                 // Two cells per server tick; replacement search also has its own finite candidate budget.
@@ -529,6 +557,41 @@ final class TestLabStructureContractTask implements TestLabTask {
                 evidence);
         }
         return null;
+    }
+
+    private void startSteamComponentProbe(WorldServer world, int elapsedTicks) {
+        Block gearbox = TestLabSteamComponentProbe.verifyRegistryAndRecipes(world, evidence);
+        Cell gear = cells.stream()
+            .filter(
+                cell -> world.getBlock(cell.x, cell.y, cell.z) == gearbox
+                    && world.getBlockMetadata(cell.x, cell.y, cell.z) == 0)
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("Tungstensteel KPA construction placed no GTSR gearbox"));
+        // A non-structure neighbor exercises the same native notification path without changing KPA's material rules.
+        Cell outside = null;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            int x = stationX + side.offsetX, y = STATION_Y + side.offsetY, z = stationZ + side.offsetZ;
+            if (!world.isAirBlock(x, y, z) || world.getTileEntity(x, y, z) != null
+                || cells.stream()
+                    .anyMatch(cell -> cell.x == x && cell.y == y && cell.z == z))
+                continue;
+            outside = new Cell(null, x, y, z);
+            break;
+        }
+        if (outside == null) throw new IllegalStateException("FIXTURE_BLOCKED no free neighbor outside the KPA shape");
+        TestLabFixtures.track(world, outside.x, outside.y, outside.z);
+        owned.add(outside);
+        steamComponentProbe = new TestLabSteamComponentProbe(
+            machine,
+            gearbox,
+            gear.x,
+            gear.y,
+            gear.z,
+            outside.x,
+            outside.y,
+            outside.z,
+            elapsedTicks,
+            evidence);
     }
 
     private void prepareCleanup(WorldServer world) {

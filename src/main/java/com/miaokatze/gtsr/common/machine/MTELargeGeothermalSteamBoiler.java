@@ -64,6 +64,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
@@ -96,8 +97,8 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELargeGeothermalSteamBoiler>
-    implements IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost {
+public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELargeGeothermalSteamBoiler> implements
+    IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost, FireboxEffects.Host {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_geothermal_steam_boiler", -3, -1, -1, 4, 7, 6);
@@ -486,15 +487,17 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                     'D',
                     onElementPass(
                         MTELargeGeothermalSteamBoiler::onCasingAdded,
-                        ofBlocksTiered(
-                            MTELargeGeothermalSteamBoiler::getFireboxTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
-                            -1,
-                            (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
-                                if (tier > t.mSetTier) t.mSetTier = tier;
-                            },
-                            (MTELargeGeothermalSteamBoiler t) -> t.mSetTier)))
+                        FireboxEffects.element(
+                            ofBlocksTiered(
+                                MTELargeGeothermalSteamBoiler::getFireboxTier,
+                                ImmutableList.of(
+                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
+                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                -1,
+                                (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
+                                    if (tier > t.mSetTier) t.mSetTier = tier;
+                                },
+                                (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
                 .addElement(
                     'E',
                     onElementPass(

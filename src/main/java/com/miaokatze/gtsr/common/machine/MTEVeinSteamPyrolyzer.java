@@ -51,6 +51,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.UndergroundOilHelper;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
@@ -75,7 +76,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPyrolyzer>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("vein_steam_pyrolyzer", -3, -1, -1, 4, 6, 6);
@@ -297,13 +298,17 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                     'D',
                     onElementPass(
                         MTEVeinSteamPyrolyzer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEVeinSteamPyrolyzer::getFireboxTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
-                            -1,
-                            (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))
+                        FireboxEffects.element(
+                            ofBlocksTiered(
+                                MTEVeinSteamPyrolyzer::getFireboxTier,
+                                ImmutableList.of(
+                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
+                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                -1,
+                                (MTEVeinSteamPyrolyzer t, Integer tier) -> {
+                                    if (tier > t.mSetTier) t.mSetTier = tier;
+                                },
+                                (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
                 .addElement(
                     'E',
                     onElementPass(

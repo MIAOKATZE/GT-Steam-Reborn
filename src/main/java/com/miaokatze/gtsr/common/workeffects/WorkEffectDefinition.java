@@ -11,21 +11,15 @@ import java.util.List;
 public final class WorkEffectDefinition {
 
     private final String id;
-    private final List<Cell> fireboxes;
     private final List<Emitter> emitters;
 
-    public WorkEffectDefinition(String id, List<Cell> fireboxes, List<Emitter> emitters) {
+    public WorkEffectDefinition(String id, List<Emitter> emitters) {
         this.id = id;
-        this.fireboxes = Collections.unmodifiableList(new ArrayList<>(fireboxes));
         this.emitters = Collections.unmodifiableList(new ArrayList<>(emitters));
     }
 
     public String id() {
         return id;
-    }
-
-    public List<Cell> fireboxes() {
-        return fireboxes;
     }
 
     public List<Emitter> emitters() {

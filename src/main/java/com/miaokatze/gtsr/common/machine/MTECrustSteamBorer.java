@@ -47,6 +47,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bwcrossmod.galacticgreg.VoidMinerUtility;
@@ -70,7 +71,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBorer>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
 
@@ -311,13 +312,15 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                     'E',
                     onElementPass(
                         MTECrustSteamBorer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTECrustSteamBorer::getFireboxTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
-                            -1,
-                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTECrustSteamBorer t) -> t.mSetTier)))
+                        FireboxEffects.element(
+                            ofBlocksTiered(
+                                MTECrustSteamBorer::getFireboxTier,
+                                ImmutableList.of(
+                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
+                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                -1,
+                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTECrustSteamBorer t) -> t.mSetTier))))
                 .addElement(
                     'F',
                     onElementPass(

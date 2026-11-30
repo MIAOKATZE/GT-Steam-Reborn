@@ -6,66 +6,124 @@ package com.miaokatze.gtsr.client.workeffects;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
-import com.gtnewhorizon.structurelib.util.Vec3Impl;
-import com.miaokatze.gtsr.common.machine.MTEReinforcedBrickBlastFurnace;
-import com.miaokatze.gtsr.common.machine.MTESiemensMartinFurnace;
-import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
-import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition;
-import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition.Cell;
-import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinitions;
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
+import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
+import com.miaokatze.gtsr.client.machinevisual.SteamComponentSprite;
+import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.machinevisual.FireboxFrame;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import gregtech.api.GregTechAPI;
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
-/**
- * Separate fullbright grate pixels over the unchanged GT firebox. No top/bottom, solid trim or world light is changed.
- */
+/** Working grate foreground over the native block faces, independent of the machine TESR. */
 @SideOnly(Side.CLIENT)
 public final class WorkEffectRenderer implements IResourceManagerReloadListener {
 
+    private static final WorkEffectRenderer INSTANCE = new WorkEffectRenderer();
     private static final ResourceLocation FOREGROUND = new ResourceLocation("gtsr", "workeffects/firebox_grate.png");
     private static final int[][] NORMALS = { { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 }, { 1, 0, 0 } };
-    private static List<double[]> bronzeOpenings = Collections.emptyList();
-    private static List<double[]> steelOpenings = Collections.emptyList();
+    private static final String[] NATIVE_MATERIALS = { "BRONZE", "STEEL", "TITANIUM", "TUNGSTENSTEEL" };
+    private static final int MAX_ENTRIES = 8192;
+    private static List<List<double[]>> openings = Collections.emptyList();
     private static boolean foregroundAvailable;
     private static long renderedFrames;
     private static long renderedFaces;
 
+    private final Map<Key, Entry> entries = new LinkedHashMap<>();
+    private final Map<Key, long[]> removals = new LinkedHashMap<>();
+    private final Set<Entry> active = new HashSet<>();
+    private final LongOpenHashSet drawn = new LongOpenHashSet();
+    private World world;
+    private long session;
+
+    private static final class Key {
+
+        private final long owner, area;
+
+        Key(FireboxFrame frame) {
+            owner = CoordinatePacker.pack(frame.x, frame.y, frame.z);
+            area = (long) frame.chunkX << 32 | frame.chunkZ & 0xffffffffL;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key key && owner == key.owner && area == key.area;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Long.hashCode(owner) + Long.hashCode(area);
+        }
+    }
+
+    private static final class Entry {
+
+        final int chunkX, chunkZ;
+        final int[] cells;
+        final long generation;
+        long sequence;
+
+        Entry(FireboxFrame frame) {
+            chunkX = frame.chunkX;
+            chunkZ = frame.chunkZ;
+            cells = frame.cells;
+            generation = frame.generation;
+            sequence = frame.sequence;
+        }
+    }
+
+    private WorkEffectRenderer() {}
+
     public static void listen() {
+        MinecraftForge.EVENT_BUS.register(INSTANCE);
         ((IReloadableResourceManager) Minecraft.getMinecraft()
-            .getResourceManager()).registerReloadListener(new WorkEffectRenderer());
+            .getResourceManager()).registerReloadListener(INSTANCE);
     }
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
         BufferedImage foreground = image(manager, FOREGROUND);
-        bronzeOpenings = openings(manager, "MACHINE_CASING_FIREBOX_BRONZE", foreground);
-        steelOpenings = openings(manager, "MACHINE_CASING_FIREBOX_STEEL", foreground);
+        ArrayList<List<double[]>> next = new ArrayList<>(FireboxEffects.MATERIAL_COUNT);
+        for (String material : NATIVE_MATERIALS) {
+            String path = "textures/blocks/iconsets/MACHINE_CASING_FIREBOX_" + material + ".png";
+            next.add(FireboxGrateMask.openings(image(manager, new ResourceLocation("gregtech", path)), foreground));
+        }
+        next.add(
+            FireboxGrateMask
+                .openings(SteamComponentSprite.readFireboxSide(manager, BlocksGTSR.aluminiumFirebox), foreground));
+        next.add(
+            FireboxGrateMask
+                .openings(SteamComponentSprite.readFireboxSide(manager, BlocksGTSR.stainlessSteelFirebox), foreground));
+        openings = Collections.unmodifiableList(next);
         foregroundAvailable = true;
-    }
-
-    private static List<double[]> openings(IResourceManager manager, String name, BufferedImage foreground) {
-        return FireboxGrateMask.openings(
-            image(manager, new ResourceLocation("gregtech", "textures/blocks/iconsets/" + name + ".png")),
-            foreground);
     }
 
     private static BufferedImage image(IResourceManager manager, ResourceLocation location) {
@@ -79,24 +137,79 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
         }
     }
 
-    /** Caller has verified a fresh working snapshot. Set the GL origin only for a visible firebox effect. */
-    public static void render(MachineVisualHost host, double renderX, double renderY, double renderZ) {
-        if (!foregroundAvailable) return;
-        WorkEffectDefinition definition = WorkEffectDefinitions.forHost(host);
-        if (definition == null || definition.fireboxes()
-            .isEmpty()) return;
-        IGregTechTileEntity base = host.getBaseMetaTileEntity();
-        World world = base.getWorld();
-        if (!CloudParticleQueue.isLive(host, world)) return;
-        Block block = GregTechAPI.sBlockCasings3;
-        boolean steelOnly = host instanceof MTESiemensMartinFurnace || host instanceof MTEReinforcedBrickBlastFurnace;
+    public static void clear() {
+        INSTANCE.entries.clear();
+        INSTANCE.removals.clear();
+        INSTANCE.active.clear();
+        INSTANCE.world = null;
+    }
+
+    public static void accept(FireboxFrame frame, World world) {
+        INSTANCE.acceptFrame(frame, world);
+    }
+
+    private void acceptFrame(FireboxFrame frame, World currentWorld) {
+        if (world != currentWorld) {
+            clear();
+            world = currentWorld;
+            session = frame.session;
+        }
+        if (session != frame.session) return;
+        Key key = new Key(frame);
+        Entry previous = entries.get(key);
+        long[] removed = removals.get(key);
+        if (previous != null && !follows(frame, previous.generation, previous.sequence)) return;
+        if (removed != null && !follows(frame, removed[0], removed[1])) return;
+        if (frame.operation == FireboxFrame.REMOVE) {
+            if (previous != null) active.remove(entries.remove(key));
+            removals.put(key, new long[] { frame.generation, frame.sequence });
+            if (removals.size() > MAX_ENTRIES * 4) removals.remove(
+                removals.keySet()
+                    .iterator()
+                    .next());
+        } else if (frame.operation == FireboxFrame.INSTALL) {
+            removals.remove(key);
+            if (previous != null) active.remove(previous);
+            else if (entries.size() >= MAX_ENTRIES) active.remove(
+                entries.remove(
+                    entries.keySet()
+                        .iterator()
+                        .next()));
+            Entry entry = new Entry(frame);
+            entries.put(key, entry);
+            if (frame.working) active.add(entry);
+        } else if (previous != null && previous.generation == frame.generation) {
+            previous.sequence = frame.sequence;
+            if (frame.operation == FireboxFrame.WORKING) active.add(previous);
+            else active.remove(previous);
+        }
+    }
+
+    private static boolean follows(FireboxFrame frame, long generation, long sequence) {
+        return frame.generation > generation || frame.generation == generation && frame.sequence > sequence;
+    }
+
+    @SubscribeEvent
+    public void render(RenderWorldLastEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        Entity eye = mc.renderViewEntity == null ? mc.thePlayer : mc.renderViewEntity;
+        if (MachineVisualClient.quality() == MachineVisualClient.Quality.OFF || !foregroundAvailable
+            || world == null
+            || world != mc.theWorld
+            || eye == null
+            || active.isEmpty()) return;
+        double cx = eye.lastTickPosX + (eye.posX - eye.lastTickPosX) * event.partialTicks;
+        double cy = eye.lastTickPosY + (eye.posY - eye.lastTickPosY) * event.partialTicks;
+        double cz = eye.lastTickPosZ + (eye.posZ - eye.lastTickPosZ) * event.partialTicks;
+        Frustrum camera = new Frustrum();
+        camera.setPosition(cx, cy, cz);
+        drawn.clear();
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
-            GL11.glTranslated(renderX, renderY, renderZ);
-            Minecraft.getMinecraft()
-                .getTextureManager()
+            mc.getTextureManager()
                 .bindTexture(FOREGROUND);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
@@ -111,25 +224,26 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
             tess.setBrightness(0x00f000f0);
             tess.setColorOpaque_F(1F, 1F, 1F);
             renderedFrames++;
-            for (Cell cell : definition.fireboxes()) {
-                Vec3Impl offset = host.getExtendedFacing()
-                    .getWorldOffset(new Vec3Impl(cell.a(), cell.b(), cell.c()));
-                int x = base.getXCoord() + offset.get0();
-                int y = base.getYCoord() + offset.get1();
-                int z = base.getZCoord() + offset.get2();
-                if (!world.blockExists(x, y, z) || world.getBlock(x, y, z) != block) continue;
-                int meta = world.getBlockMetadata(x, y, z);
-                if (meta == 13 ? steelOnly : meta != 14) continue;
-                List<double[]> openings = meta == 13 ? bronzeOpenings : steelOpenings;
-                if (openings.isEmpty()) continue;
-                for (int side = 2; side < 6; side++) {
-                    int[] normal = NORMALS[side - 2];
-                    int nx = x + normal[0], ny = y + normal[1], nz = z + normal[2];
-                    if (world.blockExists(nx, ny, nz) && block.shouldSideBeRendered(world, nx, ny, nz, side)) {
-                        tess.setNormal(normal[0], normal[1], normal[2]);
-                        for (double[] opening : openings) {
-                            face(tess, offset.get0(), offset.get1(), offset.get2(), side, opening);
+            for (Entry entry : active) {
+                int x0 = entry.chunkX << 4, z0 = entry.chunkZ << 4;
+                if (!world.blockExists(x0, 0, z0)
+                    || !camera.isBoxInFrustum(x0, 0, z0, x0 + 16, world.getHeight(), z0 + 16)) continue;
+                for (int cell : entry.cells) {
+                    int x = x0 + (cell & 15), z = z0 + (cell >> 4 & 15), y = cell >> 8 & 255;
+                    int material = cell >>> 16;
+                    List<double[]> mask = openings.get(material);
+                    if (mask.isEmpty()) continue;
+                    Block block = world.getBlock(x, y, z);
+                    if (FireboxEffects.material(block, world.getBlockMetadata(x, y, z)) != material
+                        || !drawn.add(CoordinatePacker.pack(x, y, z))) continue;
+                    for (int side = 2; side < 6; side++) {
+                        int[] normal = NORMALS[side - 2];
+                        int nx = x + normal[0], nz = z + normal[2];
+                        if (!world.blockExists(nx, y, nz) || !block.shouldSideBeRendered(world, nx, y, nz, side)) {
+                            continue;
                         }
+                        tess.setNormal(normal[0], 0, normal[2]);
+                        for (double[] opening : mask) face(tess, x - cx, y - cy, z - cz, side, opening);
                         renderedFaces++;
                     }
                 }
@@ -172,15 +286,21 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
     }
 
     public static String diagnostics() {
+        int bronze = openings.isEmpty() ? 0
+            : openings.get(0)
+                .size();
+        int steel = openings.isEmpty() ? 0
+            : openings.get(1)
+                .size();
         return "foreground=" + foregroundAvailable
             + ",bronze="
-            + !bronzeOpenings.isEmpty()
+            + (bronze > 0)
             + ",steel="
-            + !steelOpenings.isEmpty()
+            + (steel > 0)
             + ",bronzeOpenings="
-            + bronzeOpenings.size()
+            + bronze
             + ",steelOpenings="
-            + steelOpenings.size()
+            + steel
             + ",frames="
             + renderedFrames
             + ",faces="

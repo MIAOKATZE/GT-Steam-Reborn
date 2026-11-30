@@ -33,8 +33,6 @@ public final class MachineVisualRenderer {
         if (entry.retired) return;
         entry.lastRenderFrame = MachineVisualClient.renderFrame();
         MachineVisualClient.renderCalls++;
-        if (MachineVisualClient.isWorking(host))
-            com.miaokatze.gtsr.client.workeffects.WorkEffectRenderer.render(host, x, y, z);
         int ready = MachineVisualVisibility.ready(entry);
         int draw = entry.mask | entry.restoringMask;
         if (draw == 0) {

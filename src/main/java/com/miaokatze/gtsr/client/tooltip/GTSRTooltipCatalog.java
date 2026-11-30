@@ -19,6 +19,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
 import com.miaokatze.gtsr.common.critical.CriticalMaterialCatalog;
 import com.miaokatze.gtsr.common.critical.CriticalMaterials;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
@@ -205,11 +206,12 @@ public final class GTSRTooltipCatalog {
             result = keys("story_node");
         } else if (block instanceof RemasterBlock remaster) {
             result = keys(remaster.isInteractive() ? "story_node" : "decoration");
+        } else if (block instanceof BlockSteamComponent) {
+            result = new ArrayList<>();
         } else {
             result = switch (name) {
                 // Existing ItemBlocks own all four runaway variants and the separate spacetime identity.
                 case "RunawaySingularity", "SpacetimeSingularity" -> new ArrayList<>();
-                case "TungstenSteelGearbox" -> new ArrayList<>();
                 case "AbyssalFluid" -> keys("abyssal_block", "abyssal_material");
                 case "SealedChest" -> keys("sealed_chest");
                 case "UnsealedChest" -> keys("unsealed_chest");

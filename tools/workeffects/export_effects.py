@@ -87,9 +87,8 @@ def outputs():
         if particle_token:
             assert len(outlets) == 9, name
         key = re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
-        imports.append(f"import com.miaokatze.gtsr.common.machine.MTE{name};")
         constant = [f'    public static final WorkEffectDefinition {key} = new WorkEffectDefinition(',
-                    f'        "{name}",', "        ImmutableList.of(" + ", ".join(cell_java(c) for c in fireboxes) + "),"]
+                    f'        "{name}",']
         emitters, emitter_records = [], []
         for off in outlets:
             emitter_id = f"{name}:source-{particle_token}:{off[3]}:{off[4]}:{off[5]}"
@@ -101,9 +100,11 @@ def outputs():
             emitters.append(f'new Emitter("{emitter_id}", {cell_java(proposal)}, {cell_java(above)}, .55D, false)')
             emitter_records.append({"id": emitter_id, "abc": list(proposal), "aboveABC": list(above),
                                     "origin": "selected-proposal", "centerYOffset": .55})
-        constant.append("        ImmutableList.of(" + ", ".join(emitters) + "));")
-        constants.append("\n".join(constant))
-        choices.append(f"        if (host.getClass() == MTE{name}.class) return {key};")
+        if emitters:
+            imports.append(f"import com.miaokatze.gtsr.common.machine.MTE{name};")
+            constant.append("        ImmutableList.of(" + ", ".join(emitters) + "));")
+            constants.append("\n".join(constant))
+            choices.append(f"        if (host.getClass() == MTE{name}.class) return {key};")
         records.append({"machine": name, "source": path.relative_to(ROOT).as_posix(),
                         "fireboxToken": fire_token, "fireboxesABC": [list(c[:3]) for c in fireboxes],
                         "nativeMaterial": "gregtech:sBlockCasings3 meta 13/14, horizontal faces only" if fire_token else None,
@@ -119,7 +120,7 @@ def outputs():
     imports.append("import com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray;")
     constants.append("\n".join([
         "    public static final WorkEffectDefinition KINETIC_PROCESSING_ARRAY = new WorkEffectDefinition(",
-        '        "KineticProcessingArray",', "        ImmutableList.of(),", "        ImmutableList.of(" +
+        '        "KineticProcessingArray",', "        ImmutableList.of(" +
         ", ".join(f'new Emitter("KineticProcessingArray:{name}", {a}D, {b}D, {c}D)'
                   for name, (a, b, c), _ in kinetic_sources) + "));"]))
     choices.append("        if (host.getClass() == MTEKineticProcessingArray.class) return KINETIC_PROCESSING_ARRAY;")
@@ -137,6 +138,8 @@ def outputs():
     # R16 controller [0, 2, -31]: ABC = [-previewX, 2-previewY, previewZ+31].
     # Front sources precede the first rotor; z=-1 is a short glass sleeve shared by every legal stack count.
     text = "\n".join([
+        "// SPDX-License-Identifier: AGPL-3.0-only",
+        "// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.", "",
         "package com.miaokatze.gtsr.common.workeffects;", "", "import com.google.common.collect.ImmutableList;", "",
         "import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;", *imports,
         "import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition.Cell;",

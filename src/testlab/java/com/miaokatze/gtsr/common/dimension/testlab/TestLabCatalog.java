@@ -102,6 +102,7 @@ public final class TestLabCatalog {
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.COLD_ID));
             tasks.add(new TestLabCenterLongOutput());
         }
+        tasks.add(TestLabStructureContractTask.steamComponents());
         return Collections.unmodifiableList(tasks);
     }
 

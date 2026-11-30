@@ -45,6 +45,7 @@ public class GTSRRecipeLoader implements Runnable {
     @Override
     public void run() {
         registerGroup("TungstenSteelGearbox", MiscRecipes::registerTungstenSteelGearboxRecipes);
+        registerGroup("SteamComponents", MiscRecipes::registerSteamComponentRecipes);
         registerGroup("CokeOven", ProcessingMachineRecipes::registerCokeOvenRecipes);
         registerGroup("SiemensMartin", ProcessingMachineRecipes::registerSiemensMartinRecipes);
         registerGroup("Ammonia", ProcessingMachineRecipes::registerAmmoniaRecipes);

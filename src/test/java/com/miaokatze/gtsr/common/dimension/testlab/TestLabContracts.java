@@ -233,8 +233,17 @@ public final class TestLabContracts {
         require(coldCases == (centerEnabled ? 1 : 0), "cold saturation reproduction follows registration");
         long longOutputCases = tasks.stream().filter(task -> TestLabCenterLongOutput.ID.equals(task.id())).count();
         require(longOutputCases == (centerEnabled ? 1 : 0), "long output case follows registration");
+        String steamComponentId = "structure.steam_components";
+        long steamComponentCases = tasks.stream().filter(task -> steamComponentId.equals(task.id())).count();
+        require(steamComponentCases == 1, "exactly one native steam component registration case");
         require(
-            tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases == (centerEnabled ? 115 : 109),
+            TestLabCatalog.isExplicitRegression(steamComponentId),
+            "steam components run by explicit selection");
+        List<TestLabTask> routed = TestLabStructureContractTask.select(steamComponentId);
+        require(routed.size() == 1 && steamComponentId.equals(routed.get(0).id()), "steam components use native structure routing");
+        require(
+            tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases - steamComponentCases
+                == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {

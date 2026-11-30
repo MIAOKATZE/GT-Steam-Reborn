@@ -97,6 +97,8 @@ public final class Task03ClientQa {
         return count;
     }
     boolean thermal(){return machineId.equals("large_solar_overpressure_array")||machineId.equals("large_geothermal_steam_boiler");}
+    boolean expectsFirebox(){return Arrays.asList("crust_steam_borer","large_steam_furnace","large_coke_oven",
+        "reinforced_brick_blast_furnace","siemens_martin_furnace","large_geothermal_steam_boiler").contains(machineId);}
     boolean motionObstacle(){return machineId.equals("air_compressor")||machineId.equals("steam_fluid_drill")||machineId.equals("crust_steam_borer");}
     boolean ventObstacle(){return machineId.equals("large_coke_oven")||machineId.equals("siemens_martin_furnace")||machineId.equals("reinforced_brick_blast_furnace");}
     long cloudCalls()throws Exception{return number(field(type(FX+"CloudParticleQueue"),"emitted"));}
@@ -482,8 +484,8 @@ public final class Task03ClientQa {
                 q.receipt.addProperty("foregroundTrace",String.valueOf(call(type(FX+"WorkEffectRenderer"),"diagnostics")));
                 q.receipt.add("finalClientSnapshot",new Gson().toJsonTree(frame));
                 if(groups>0)check("different-rendered-poses",largestRenderedPoseDelta>1E-6,"Same-frame production render clocks and uploaded groups gave two distinct nonzero native group samples; maxDelta="+largestRenderedPoseDelta);
+                if(expectsFirebox())check("actual-foreground-submit",grateFaces()>initialGrateFaces,"Actual exposed native firebox foreground quads submitted during world rendering");
                 if(effects!=null) {
-                    if(!((List<?>)call(effects,"fireboxes")).isEmpty())check("actual-foreground-submit",number(field(type(FX+"WorkEffectRenderer"),"renderedFaces"))>initialGrateFaces,"Actual exposed native firebox foreground quads submitted in real world render");
                     if(!((List<?>)call(effects,"emitters")).isEmpty()) {
                         check("native-cloud-spawn-calls",number(field(type(FX+"CloudParticleQueue"),"emitted"))>initialCloudCalls,"Actual native cloud calls passed shared budget/owner/air gates; engine-level rendering is checked separately");
                         check("native-cloud-engine-alive",maxNativeClouds>0,"Actual EntityCloudFX instances observed in native EffectRenderer layers, max="+maxNativeClouds);

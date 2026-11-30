@@ -41,6 +41,7 @@ public final class MachineVisualNetwork {
         NETWORK.registerMessage(SubscribeHandler.class, Subscribe.class, 0, Side.SERVER);
         NETWORK.registerMessage(FrameHandler.class, Frame.class, 1, Side.CLIENT);
         NETWORK.registerMessage(VirtualStructureNetwork.Handler.class, VirtualStructureFrame.class, 2, Side.CLIENT);
+        NETWORK.registerMessage(VirtualStructureNetwork.FireboxHandler.class, FireboxFrame.class, 3, Side.CLIENT);
         VirtualStructureNetwork.register();
         FMLCommonHandler.instance()
             .bus()
@@ -69,6 +70,10 @@ public final class MachineVisualNetwork {
     }
 
     static void sendVirtual(EntityPlayerMP player, VirtualStructureFrame frame) {
+        NETWORK.sendTo(frame, player);
+    }
+
+    static void sendFireboxes(EntityPlayerMP player, FireboxFrame frame) {
         NETWORK.sendTo(frame, player);
     }
 

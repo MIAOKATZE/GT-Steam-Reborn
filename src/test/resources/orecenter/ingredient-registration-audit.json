@@ -3,16 +3,16 @@
   "gtVersion": "5.09.54.277",
   "gtArtifactSha256": "88a0ac96a01e11fa04f738784722ecf27d4c72488973ff41eeb1399a167801e7",
   "sourceHashFormat": "utf8-lf",
-  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. REGISTRATION_ENABLED, machine and item registration, recipe ingredients, and registration order are unchanged. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope.",
+  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. The 2026-11-30 changes add GT registration for standalone steam casings before the existing callback, a separate steam component crafting group, and a visual observer after the center work tick. Center REGISTRATION_ENABLED, its item and machine registration, recipe ingredients, and registration order are unchanged. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope.",
   "noAutomaticRefresh": true,
   "sourceSha256": {
-    "src/main/java/com/miaokatze/gtsr/main/CommonProxy.java": "af96a2c8065a1c7f195bd355215e967cd160ae1f110181595b66aa103e9e1891",
+    "src/main/java/com/miaokatze/gtsr/main/CommonProxy.java": "845eb14b1a538326efa3ae662a84ee1cf25b32314e61b6a5990a1b983f2cc708",
     "src/main/java/com/miaokatze/gtsr/loader/ItemLoader.java": "ea0d0a3a254e34be81ee6318740e0eab2c9ee7558a601bc2235bbe45f578b4aa",
     "src/main/java/com/miaokatze/gtsr/loader/MachineLoader.java": "194284a2d466815cd51d3d799e68a7669dc70972b8b7ffdf83389b430858578e",
-    "src/main/java/com/miaokatze/gtsr/loader/GTSRRecipeLoader.java": "3502b360ab0767642ad77908fbe345753b736e691eb51232849dbe734b48000b",
+    "src/main/java/com/miaokatze/gtsr/loader/GTSRRecipeLoader.java": "462c7494ce96c989a61673786270fb0a1e3e9a8d12e8a5221aafe7c75d972ad3",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/GTSRItemList.java": "697ed6d346946a386fa5fa8ab1e44a3327f23ab07ac4fd4d45f190e94177f58c",
     "src/main/java/com/miaokatze/gtsr/common/items/CenterModuleItems.java": "952e4e5689ff536b60220f7b27ee54e6a82b74b1529afccabd44f5e03f554f10",
-    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "17f7d4a10f33f54fa5e2ee10b780a853d2faeffaed2a1a966dd8dcc5bbeabe4b",
+    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "5eecf0fe18603de6dc5b75b8203ce9f414642ed5eaaf3a22a57985c9373c7ce3",
     "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "6248d13723b4ae8eca9b63be03e6169bb448701c365e7ac1564c4bd9f0efe3f9"
   },
   "providerClassSha256": {

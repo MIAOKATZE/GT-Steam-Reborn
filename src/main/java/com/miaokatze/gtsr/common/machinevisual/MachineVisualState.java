@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -40,6 +41,9 @@ public final class MachineVisualState {
             VirtualStructureNetwork.observe(center);
         // A successful advance can finish and restart a one-tick recipe before postTick observes it.
         boolean advancing = formed && lastAdvanceTick == tick;
+        if (host instanceof FireboxEffects.Host) {
+            FireboxEffects.setWorking(tile, advancing && tile.isAllowedToWork());
+        }
         int flags = (formed ? 1 : 0) | (motionShape ? 2 : 0) | (advancing ? 4 : 0) | (!tile.isAllowedToWork() ? 8 : 0);
         int orientation = host.visualFacing()
             .getIndex();

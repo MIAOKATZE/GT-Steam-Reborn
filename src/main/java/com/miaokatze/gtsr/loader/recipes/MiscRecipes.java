@@ -15,6 +15,7 @@ import java.util.Collection;
 import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
+import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 
 import gregtech.api.enums.GTValues;
@@ -61,6 +62,64 @@ public final class MiscRecipes {
             new ItemStack(BlocksGTSR.tungstenSteelGearbox),
             new Object[] { ItemList.Casing_Gearbox_TungstenSteel.get(1) });
         if (!converted) throw new IllegalStateException("Failed to register native tungstensteel gearbox conversion");
+    }
+
+    public static void registerSteamComponentRecipes() {
+        registerSteamComponentRecipes(
+            Materials.Aluminium,
+            BlocksGTSR.aluminiumPipeCasing,
+            BlocksGTSR.aluminiumGearbox,
+            BlocksGTSR.aluminiumFirebox);
+        registerSteamComponentRecipes(
+            Materials.StainlessSteel,
+            BlocksGTSR.stainlessSteelPipeCasing,
+            BlocksGTSR.stainlessSteelGearbox,
+            BlocksGTSR.stainlessSteelFirebox);
+    }
+
+    private static void registerSteamComponentRecipes(Materials material, BlockSteamComponent pipe,
+        BlockSteamComponent gearbox, BlockSteamComponent firebox) {
+        Object plate = OrePrefixes.plate.get(material);
+        Object frame = OrePrefixes.frameGt.get(material);
+        registerSteamComponentRecipe(
+            pipe,
+            "PIP",
+            "IFI",
+            "PIP",
+            'P',
+            plate,
+            'I',
+            OrePrefixes.pipeMedium.get(material),
+            'F',
+            frame);
+        registerSteamComponentRecipe(
+            gearbox,
+            "PhP",
+            "GFG",
+            "PwP",
+            'P',
+            plate,
+            'G',
+            OrePrefixes.gearGt.get(material),
+            'F',
+            frame);
+        registerSteamComponentRecipe(
+            firebox,
+            "PSP",
+            "SFS",
+            "PSP",
+            'P',
+            plate,
+            'S',
+            OrePrefixes.stick.get(material),
+            'F',
+            frame);
+    }
+
+    private static void registerSteamComponentRecipe(BlockSteamComponent block, Object... recipe) {
+        if (!GTModHandler.addCraftingRecipe(new ItemStack(block), GTModHandler.RecipeBits.BITS, recipe)) {
+            throw new IllegalStateException("Failed to register crafting recipe for " + block.registryName());
+        }
     }
 
     // 聚爆压缩机配方：2 临界蒸汽纠缠奇点 → 8 普通蒸汽纠缠奇点（duration 20、eut 30，不需要爆炸物）。
