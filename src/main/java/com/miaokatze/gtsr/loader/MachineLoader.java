@@ -40,8 +40,12 @@ import com.miaokatze.gtsr.common.machine.MTEVeinSteamPyrolyzer;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.base.MTEDistilledWaterHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEHubStorageUnit;
+import com.miaokatze.gtsr.common.machine.base.MTEMaterialHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEMegaAirInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureSteamCacheNode;
@@ -92,7 +96,9 @@ public class MachineLoader {
         GTSRHatchElement.registerMachineHatchClasses(
             MTESteamCoolingHatch.class,
             MTEPressureSteamCoolingHatch.class,
-            MTEHatchPressureSteamInput.class);
+            MTEHatchPressureSteamInput.class,
+            MTEHighPressureFluidCoolingHatch.class,
+            MTEHatchHighPressureSteamInput.class);
         registerAllMachines();
         addItemsToCreativeTab();
     }
@@ -173,7 +179,7 @@ public class MachineLoader {
             new MTEOverpressureHubStorageUnit(
                 MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT.ID,
                 "gtsr.overpressure.hub.storage.unit",
-                "Overpressure Hub Storage Unit"));
+                "Tungstensteel Hub Storage Unit"));
         GTSRItemList.WaterCacheNode.set(
             new MTEWaterCacheNode(
                 MetaTileEntityID.WATER_CACHE_NODE.ID,
@@ -274,12 +280,22 @@ public class MachineLoader {
                 "gtsr.overpressure.turbine.input.hatch",
                 "Mega Overpressure Steam Input Hatch"));
         GTSRItemList.HubStorageUnit.set(
-            new MTEHubStorageUnit(MetaTileEntityID.HUB_STORAGE_UNIT.ID, "gtsr.hub.storage.unit", "Hub Storage Unit"));
+            new MTEHubStorageUnit(MetaTileEntityID.HUB_STORAGE_UNIT.ID, "gtsr.hub.storage.unit",
+                "Bronze Hub Storage Unit"));
         GTSRItemList.ReinforcedHubStorageUnit.set(
             new MTEReinforcedHubStorageUnit(
                 MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT.ID,
                 "gtsr.reinforced.hub.storage.unit",
-                "Reinforced Hub Storage Unit"));
+                "Steel Hub Storage Unit"));
+        GTSRItemList.AluminiumHubStorageUnit.set(new MTEMaterialHubStorageUnit(
+            MetaTileEntityID.ALUMINIUM_HUB_STORAGE_UNIT.ID, "gtsr.aluminium.hub.storage.unit",
+            "Aluminium Hub Storage Unit", HubMaterial.ALUMINIUM));
+        GTSRItemList.StainlessSteelHubStorageUnit.set(new MTEMaterialHubStorageUnit(
+            MetaTileEntityID.STAINLESS_STEEL_HUB_STORAGE_UNIT.ID, "gtsr.stainless_steel.hub.storage.unit",
+            "Stainless Steel Hub Storage Unit", HubMaterial.STAINLESS_STEEL));
+        GTSRItemList.TitaniumHubStorageUnit.set(new MTEMaterialHubStorageUnit(
+            MetaTileEntityID.TITANIUM_HUB_STORAGE_UNIT.ID, "gtsr.titanium.hub.storage.unit",
+            "Titanium Hub Storage Unit", HubMaterial.TITANIUM));
         GTSRItemList.OverpressureSteamCacheNode.set(
             new MTEOverpressureSteamCacheNode(
                 MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE.ID,
@@ -394,6 +410,12 @@ public class MachineLoader {
                 "gtsr.pressure.steam.hatch",
                 "Pressure Steam Hatch",
                 0));
+        GTSRItemList.HighPressureSteamHatch.set(
+            new MTEHatchHighPressureSteamInput(
+                MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH.ID,
+                "gtsr.high_pressure.steam.hatch",
+                "High-Pressure Steam Hatch",
+                0));
         GTSRItemList.PressureSteamOutputHatch.set(
             new MTEPressureSteamOutputHatch(
                 MetaTileEntityID.PRESSURE_STEAM_OUTPUT_HATCH.ID,
@@ -414,6 +436,11 @@ public class MachineLoader {
                 MetaTileEntityID.PRESSURE_STEAM_COOLING_HATCH.ID,
                 "gtsr.pressure.steam.cooling.hatch",
                 "Pressure Steam Cooling Hatch"));
+        GTSRItemList.HighPressureFluidCoolingHatch.set(
+            new MTEHighPressureFluidCoolingHatch(
+                MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH.ID,
+                "gtsr.high_pressure.fluid.cooling.hatch",
+                "High-Pressure Fluid Cooling Hatch"));
         // 巨型空气输入仓：仿照 GT5U 液态空气仓，仅允许空气/下界空气
         GTSRItemList.MegaAirInputHatch.set(
             new MTEMegaAirInputHatch(
@@ -556,6 +583,9 @@ public class MachineLoader {
         CreativeTabManager.addItemToTab(GTSRItemList.WaterHubOutputHatch.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.HubStorageUnit.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.ReinforcedHubStorageUnit.get(1));
+        CreativeTabManager.addItemToTab(GTSRItemList.AluminiumHubStorageUnit.get(1));
+        CreativeTabManager.addItemToTab(GTSRItemList.StainlessSteelHubStorageUnit.get(1));
+        CreativeTabManager.addItemToTab(GTSRItemList.TitaniumHubStorageUnit.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.OverpressureHubStorageUnit.get(1));
         // --- 多方块机器: 蒸汽生产 (15-16) ---
         CreativeTabManager.addItemToTab(GTSRItemList.LargeSolarOverpressureArray.get(1));
@@ -589,10 +619,12 @@ public class MachineLoader {
         CreativeTabManager.addItemToTab(GTSRItemList.SteamInputHatchGeneric.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.SteamOutputHatchGeneric.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.PressureSteamHatch.get(1));
+        CreativeTabManager.addItemToTab(GTSRItemList.HighPressureSteamHatch.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.PressureSteamOutputHatch.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.SteamOutputHatch.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.SteamCoolingHatch.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.PressureSteamCoolingHatch.get(1));
+        CreativeTabManager.addItemToTab(GTSRItemList.HighPressureFluidCoolingHatch.get(1));
         // --- 仓室 (41) ---
         CreativeTabManager.addItemToTab(GTSRItemList.MegaAirInputHatch.get(1));
         // 红石仓：任意多方块机器通用红石信号输出仓

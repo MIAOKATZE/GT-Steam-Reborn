@@ -5,15 +5,12 @@ package com.miaokatze.gtsr.common.machine.turbine;
 
 import java.util.List;
 
-import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
 
-import gregtech.api.enums.Materials;
-import gregtech.api.util.GTModHandler;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 /**
  * 巨型蒸汽轮机「蒸汽类型域」单点工具类（O2-04/A01 段 1 自 MTEMegaSteamTurbineArray 外移）。
@@ -52,6 +49,18 @@ public final class SteamTurbineSteamTypes {
             return this == DENSE_STEAM || this == DENSE_SH_STEAM || this == DENSE_SC_STEAM;
         }
 
+        public SteamFuel fuel() {
+            return switch (this) {
+                case NONE -> null;
+                case STEAM -> SteamFuel.STEAM;
+                case DENSE_STEAM -> SteamFuel.DENSE_STEAM;
+                case SH_STEAM -> SteamFuel.SUPERHEATED;
+                case DENSE_SH_STEAM -> SteamFuel.DENSE_SUPERHEATED;
+                case SC_STEAM -> SteamFuel.SUPERCRITICAL;
+                case DENSE_SC_STEAM -> SteamFuel.DENSE_SUPERCRITICAL;
+            };
+        }
+
         public boolean requiresHighTier() {
             return this == DENSE_STEAM || this == DENSE_SH_STEAM || this == SC_STEAM || this == DENSE_SC_STEAM;
         }
@@ -62,34 +71,16 @@ public final class SteamTurbineSteamTypes {
 
     public static SteamType classifyFluid(FluidStack fs) {
         if (fs == null || fs.amount <= 0) return SteamType.NONE;
-        if (isDenseSupercriticalSteamFluid(fs)) return SteamType.DENSE_SC_STEAM;
-        if (isSupercriticalSteamFluid(fs)) return SteamType.SC_STEAM;
-        if (isDenseSuperheatedSteamFluid(fs)) return SteamType.DENSE_SH_STEAM;
-        if (isDenseSteamFluid(fs)) return SteamType.DENSE_STEAM;
-        if (GTModHandler.isSuperHeatedSteam(fs)) return SteamType.SH_STEAM;
-        if (GTModHandler.isAnySteam(fs)) return SteamType.STEAM;
-        return SteamType.NONE;
-    }
-
-    private static boolean isDenseSteamFluid(FluidStack fs) {
-        if (fs == null || Materials.DenseSteam.mGas == null) return false;
-        return fs.getFluid() == Materials.DenseSteam.mGas;
-    }
-
-    private static boolean isDenseSuperheatedSteamFluid(FluidStack fs) {
-        if (fs == null || Materials.DenseSuperheatedSteam.mGas == null) return false;
-        return fs.getFluid() == Materials.DenseSuperheatedSteam.mGas;
-    }
-
-    private static boolean isSupercriticalSteamFluid(FluidStack fs) {
-        if (fs == null) return false;
-        Fluid scFluid = FluidRegistry.getFluid("supercriticalsteam");
-        return scFluid != null && fs.getFluid() == scFluid;
-    }
-
-    private static boolean isDenseSupercriticalSteamFluid(FluidStack fs) {
-        if (fs == null || Materials.DenseSupercriticalSteam.mGas == null) return false;
-        return fs.getFluid() == Materials.DenseSupercriticalSteam.mGas;
+        SteamFuel fuel = SteamFuel.of(fs);
+        if (fuel == null) return SteamType.NONE;
+        return switch (fuel) {
+            case STEAM -> SteamType.STEAM;
+            case DENSE_STEAM -> SteamType.DENSE_STEAM;
+            case SUPERHEATED -> SteamType.SH_STEAM;
+            case DENSE_SUPERHEATED -> SteamType.DENSE_SH_STEAM;
+            case SUPERCRITICAL -> SteamType.SC_STEAM;
+            case DENSE_SUPERCRITICAL -> SteamType.DENSE_SC_STEAM;
+        };
     }
 
     /**

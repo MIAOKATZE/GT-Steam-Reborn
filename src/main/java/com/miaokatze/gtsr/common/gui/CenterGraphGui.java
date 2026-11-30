@@ -70,6 +70,7 @@ public final class CenterGraphGui {
     private static final int TAB_WIDTH = 64, TAB_HEIGHT = 15;
     private static final int UNRESTRICTED = 0, ALLOW = 1, DENY = 2;
     private static final int TEXT_LIMIT = 8192;
+    private static final int[] MATERIAL_ORDER = { 0, 1, 4, 5, 2, 3 };
     private static final CenterProcess[] PROCESSES = { CenterProcess.CRUSHER, CenterProcess.WASHER,
         CenterProcess.SIFTER, CenterProcess.CENTRIFUGE, CenterProcess.ELECTROLYZER, CenterProcess.DRYER,
         CenterProcess.FURNACE, CenterProcess.REACTOR, CenterProcess.SEPARATOR, CenterProcess.EXTRACTOR,
@@ -138,13 +139,14 @@ public final class CenterGraphGui {
         }).right(29)
             .top(3)
             .size(66, 13));
-        for (int i = 0; i < 4; i++) {
-            int tier = i;
+        for (int i = 0; i < MATERIAL_ORDER.length; i++) {
+            int tier = MATERIAL_ORDER[i];
             header.child(
-                new ParentWidget<>().name("tier_" + i)
-                    .right(98 + (3 - i) * 26)
+                new ParentWidget<>().name("tier_" + tier)
+                    .right(98 + (MATERIAL_ORDER.length - 1 - i) * 24)
                     .top(3)
-                    .size(24, 13)
+                    .size(22, 13)
+                    .setEnabledIf(w -> header.getArea().width >= 535)
                     .background(
                         new DynamicDrawable(
                             () -> sync.terminal()
@@ -157,6 +159,16 @@ public final class CenterGraphGui {
                             .asWidget()
                             .sizeRel(1f)));
         }
+        header.child(
+            new ParentWidget<>().name("current_tower_tier")
+                .right(98)
+                .top(3)
+                .size(27, 13)
+                .background(TerminalUiStyle.CHIP_ACTIVE)
+                .setEnabledIf(w -> header.getArea().width < 535
+                    && sync.terminal().hasKey("Tier") && sync.terminal().getInteger("Tier") >= 0)
+                .child(CriticalGuiStyle.fitted(() -> tr("terminal.tier." + sync.terminal().getInteger("Tier")),
+                    () -> 0xFFC0C9C8, Alignment.CENTER).asWidget().sizeRel(1f)));
         header.child(
             button(
                 "exit",

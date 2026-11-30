@@ -20,47 +20,47 @@ public final class HubStorageGuiHelper {
 
     private HubStorageGuiHelper() {}
 
-    public static void appendWarningRows(ListWidget<IWidget, ?> list, IntSupplier tier, IntSupplier normal,
-        IntSupplier reinforced, IntSupplier overpressure) {
+    public static void appendWarningRows(ListWidget<IWidget, ?> list, IntSupplier tier, IntSupplier matching,
+        IntSupplier total) {
         list.child(
             IKey.dynamic(
                 () -> EnumChatFormatting.RED + StatCollector.translateToLocal(
-                    missingUnitKey(tier.getAsInt(), normal.getAsInt(), reinforced.getAsInt(), overpressure.getAsInt()))
+                    missingUnitKey(tier.getAsInt()))
                     + EnumChatFormatting.RESET)
                 .asWidget()
                 .name(MISSING_WARNING_NAME)
                 .setEnabledIf(
-                    w -> isMissing(tier.getAsInt(), normal.getAsInt(), reinforced.getAsInt(), overpressure.getAsInt()))
+                    w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
                 .marginBottom(2)
                 .fullWidth());
         list.child(
             IKey.dynamic(
                 () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal(
-                    normal.getAsInt() + reinforced.getAsInt() + overpressure.getAsInt() == 0
+                    total.getAsInt() == 0
                         ? "gtsr.gui.hub.storage_no_capacity"
                         : "gtsr.gui.hub.storage_cannot_form")
                     + EnumChatFormatting.RESET)
                 .asWidget()
                 .name(CONSEQUENCE_WARNING_NAME)
                 .setEnabledIf(
-                    w -> isMissing(tier.getAsInt(), normal.getAsInt(), reinforced.getAsInt(), overpressure.getAsInt()))
+                    w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
                 .marginBottom(2)
                 .fullWidth());
     }
 
-    private static boolean isMissing(int tier, int normal, int reinforced, int overpressure) {
-        if (tier >= 3) return overpressure == 0;
-        if (tier == 2) return reinforced == 0;
-        if (tier == 1) return normal == 0;
+    private static boolean isMissing(int tier, int matching, int total) {
+        if (tier > 0) return matching == 0;
         // Before a complete structure scan the tier is unknown; report only the observed absence.
-        return normal + reinforced + overpressure == 0;
+        return total == 0;
     }
 
-    private static String missingUnitKey(int tier, int normal, int reinforced, int overpressure) {
-        if (!isMissing(tier, normal, reinforced, overpressure)) return "";
-        if (tier >= 3) return "gtsr.gui.hub.storage_missing_overpressure";
-        if (tier == 2) return "gtsr.gui.hub.storage_missing_reinforced";
-        if (tier == 1) return "gtsr.gui.hub.storage_missing_normal";
-        return "gtsr.gui.hub.storage_missing";
+    private static String missingUnitKey(int tier) {
+        return switch (tier) {
+            case 3 -> "gtsr.gui.hub.storage_missing_overpressure";
+            case 2 -> "gtsr.gui.hub.storage_missing_reinforced";
+            case 1 -> "gtsr.gui.hub.storage_missing_normal";
+            case 4, 5, 6 -> "gtsr.gui.hub.storage_missing_matching";
+            default -> "gtsr.gui.hub.storage_missing";
+        };
     }
 }

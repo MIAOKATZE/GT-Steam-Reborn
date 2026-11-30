@@ -15,6 +15,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 
 import gregtech.common.gui.modularui.multiblock.base.MTESteamMultiBlockBaseGui;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
@@ -45,9 +46,7 @@ public class MTECrustSteamBorerGui extends MTESteamMultiBlockBaseGui {
 
         ListWidget<IWidget, ?> list = super.createTerminalTextWidget(syncManager, parent);
         list.child(IKey.dynamic(() -> {
-            int tier = tierSyncer.getValue();
-            String tierText = tier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : tier == 1 ? StatCollector.translateToLocal("gtsr.gui.tier.bronze") : "None";
+            String tierText = OrdinarySteamMaterials.displayName(tierSyncer.getValue());
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText;

@@ -17,6 +17,7 @@ import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ListWidget;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 
 import gregtech.common.gui.modularui.multiblock.base.MTESteamMultiBlockBaseGui;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
@@ -46,8 +47,7 @@ public class MTEVeinSteamPyrolyzerGui extends MTESteamMultiBlockBaseGui {
             .findSyncHandler("gtsr.superheatedSteam", BooleanSyncValue.class);
 
         return super.createTerminalTextWidget(syncManager, parent).child(IKey.dynamic(() -> {
-            String tierText = tierSyncer.getValue() == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+            String tierText = OrdinarySteamMaterials.displayName(tierSyncer.getValue());
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText;

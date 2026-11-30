@@ -25,6 +25,7 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
@@ -93,7 +94,7 @@ final class TestLabCenterSaturation implements TestLabTask {
     private int x, y, z, cursor, port, phase, module, phaseSince, started, finished, warmEnd;
     private long lastSequence, realEnergy, expectedEnergy, expectedSteam, expectedSpeed, expectedParallel,
         expectedWater;
-    private long realSteam, realSpeed, realParallel, realWater;
+    private long realSteam, realSpeed, realParallel, realWater, expectedSteamWork;
     private long totalRoots, warmRoots, firstWindowTick, coldEndTick, lastWindowTick;
     private long firstNetworkDeliveryWorldTick, maxItemOutputCache, maxFluidOutputCache;
     private long requiredItemOutputCache, requiredFluidOutputCache;
@@ -542,15 +543,18 @@ final class TestLabCenterSaturation implements TestLabTask {
                 + "; P="
                 + parallelLimit);
         require(roots == OFFERED_ROOTS && capacity == OFFERED_ROOTS, "Expected the full 100M-root batch ceiling");
+        int speed = SteamFuel.DENSE_SUPERCRITICAL.speed();
         require(
-            center.maxProgresstime() == 200 && batch.getInteger("CenterBatchModifier") == 200,
-            "Combined recipe did not use the current default 200 tick batch window");
+            batch.getInteger("CenterBaseWorkTicks") == 200 && center.maxProgresstime() == (200 + speed - 1) / speed
+                && batch.getInteger("CenterBatchModifier") == 200,
+            "Combined recipe did not keep the 200-work-tick window while accelerating its execution");
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
             "Wrong paid steam type");
-        long density = SteamGrade.DENSE_SUPERCRITICAL_STEAM.getDivisor();
+        long density = SteamFuel.DENSE_SUPERCRITICAL.billingDivisor();
         expectedEnergy += batch.getLong("CenterEnergy");
-        expectedSteam += (batch.getLong("CenterSteam") + density - 1) / density;
+        expectedSteamWork += batch.getLong("CenterSteam");
+        expectedSteam = (expectedSteamWork + density - 1) / density;
         int[] additives = batch.getIntArray("CenterBoostFluids");
         int chargedRounds = (int) (1 + (roots - 1) / parallelLimit);
         require(batch.getInteger("CenterBatchRounds") == chargedRounds, "Incorrect number of combined work rounds");

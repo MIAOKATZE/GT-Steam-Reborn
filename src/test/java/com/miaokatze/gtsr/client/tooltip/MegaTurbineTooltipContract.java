@@ -14,23 +14,28 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
 public final class MegaTurbineTooltipContract {
 
     public static void main(String[] args) {
-        long[][] expected = { { 2293760, 8454144, 9240576, 22413312, 65863680, 65863680 },
-            { 5898240, 20840448, 22413312, 52690944, 151388160, 227082240 },
-            { 7208960, 24772608, 26345472, 60555264, 171048960, 427622400 },
-            { 2949120, 10420224, 11206656, 26345472, 75694080, 75694080 },
-            { 7208960, 24772608, 26345472, 60555264, 171048960, 256573440 },
-            { 8519680, 28704768, 30277632, 68419584, 190709760, 476774400 } };
-        int[] savings = { 20, 28, 33, 38, 43, 43 };
+        long[][] expected = { { 2293760, 8454144, 9397862, 22727884, 66650112, 66650112 },
+            { 5898240, 20840448, 22727884, 53320089, 152961024, 229441536 },
+            { 7523532, 25716326, 26660044, 61184409, 172621824, 431554560 },
+            { 3040870, 10695475, 11363942, 26660044, 76480512, 76480512 },
+            { 7392460, 25323110, 26660044, 61184409, 172621824, 258932736 },
+            { 8834252, 29648486, 30592204, 69048729, 192282624, 480706560 } };
+        int[][] savings = { { 20, 28, 34, 39, 44, 44 },
+            { 20, 28, 34, 39, 44, 44 },
+            { 23, 31, 34, 39, 44, 44 },
+            { 22, 30, 34, 39, 44, 44 },
+            { 22, 30, 34, 39, 44, 44 },
+            { 23, 31, 34, 39, 44, 44 } };
         for (int fuel = 0; fuel < expected.length; fuel++) {
             List<GTSRMegaTurbineTooltip.Stage> stages = GTSRMegaTurbineTooltip
                 .stages(GTSRMegaTurbineTooltip.FUELS[fuel]);
             for (int i = 0; i < stages.size(); i++) {
                 require(stages.get(i).total == expected[fuel][i], "reviewed exact EU/t, fuel=" + fuel + ", stage=" + i);
-                require(stages.get(i).saving == savings[i], "singularity replaces rather than stacks savings");
+                require(stages.get(i).saving == savings[fuel][i], "singularity replaces rather than stacks savings");
             }
             for (boolean detail : new boolean[] { false, true }) {
                 TooltipChart chart = GTSRMegaTurbineTooltip.chart(fuel, detail);
-                require(chart.kind == TooltipChart.Kind.BARS && chart.maximum == 476774400, "shared bar scale");
+                require(chart.kind == TooltipChart.Kind.BARS && chart.maximum == 480706560, "shared bar scale");
                 require(
                     chart.table.rows()
                         .size() == 6
@@ -51,7 +56,7 @@ public final class MegaTurbineTooltipContract {
                         "cyan baseline and common gain segment");
                     List<String> row = chart.table.rows()
                         .get(i);
-                    require(plain(row.get(2)).equals(savings[i] + "%"), "savings visible next to efficiency and power");
+                    require(plain(row.get(2)).equals(savings[fuel][i] + "%"), "savings visible next to efficiency and power");
                     require(
                         row.get(3)
                             .contains("A LuV") == detail,
@@ -74,7 +79,7 @@ public final class MegaTurbineTooltipContract {
         require(
             GTSRMegaTurbineTooltip.effects()
                 .rows()
-                .size() == 12,
+                .size() == 14,
             "complete component/operation effects table");
         System.out.println(
             "PASS mega tooltip: six fuels × six cumulative stages, common/detail fields, savings, shared scale and widths");

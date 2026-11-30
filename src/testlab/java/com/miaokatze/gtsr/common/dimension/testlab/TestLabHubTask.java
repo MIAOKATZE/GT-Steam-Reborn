@@ -14,8 +14,10 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.IHubController;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
@@ -33,8 +35,9 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 final class TestLabHubTask implements TestLabTask {
 
     private final MetaTileEntityID target;
+    private final MetaTileEntityID storage;
     private final boolean water;
-    private final int tier;
+    private final HubMaterial material;
     private IGregTechTileEntity tile, input, output, node;
     private MTEHubArrayBase<?> machine;
     private IHubController hub;
@@ -52,10 +55,21 @@ final class TestLabHubTask implements TestLabTask {
             .contains("WATER")
             || target.name()
                 .contains("FLUID_");
-        tier = target.name()
-            .contains("OVERPRESSURE") ? 3
-                : target.name()
-                    .contains("REINFORCED") ? 2 : 1;
+        storage = switch (target) {
+            case HUB_STORAGE_UNIT, REINFORCED_HUB_STORAGE_UNIT, ALUMINIUM_HUB_STORAGE_UNIT,
+                STAINLESS_STEEL_HUB_STORAGE_UNIT, TITANIUM_HUB_STORAGE_UNIT, OVERPRESSURE_HUB_STORAGE_UNIT -> target;
+            default -> target.name().contains("OVERPRESSURE") ? MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT
+                : target.name().contains("REINFORCED") ? MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT
+                    : MetaTileEntityID.HUB_STORAGE_UNIT;
+        };
+        material = switch (storage) {
+            case REINFORCED_HUB_STORAGE_UNIT -> HubMaterial.STEEL;
+            case ALUMINIUM_HUB_STORAGE_UNIT -> HubMaterial.ALUMINIUM;
+            case STAINLESS_STEEL_HUB_STORAGE_UNIT -> HubMaterial.STAINLESS_STEEL;
+            case TITANIUM_HUB_STORAGE_UNIT -> HubMaterial.TITANIUM;
+            case OVERPRESSURE_HUB_STORAGE_UNIT -> HubMaterial.TUNGSTEN_STEEL;
+            default -> HubMaterial.BRONZE;
+        };
     }
 
     static boolean handles(MetaTileEntityID id) {
@@ -98,7 +112,9 @@ final class TestLabHubTask implements TestLabTask {
             (water ? MetaTileEntityID.WATER_HUB_ARRAY : MetaTileEntityID.STEAM_HUB_ARRAY).ID);
         machine = (MTEHubArrayBase<?>) tile.getMetaTileEntity();
         hub = (IHubController) machine;
-        builder = new TestLabStructure(world, machine, new ItemStack(net.minecraft.init.Items.stick, tier));
+        ItemStack trigger = new ItemStack(net.minecraft.init.Items.stick, Math.min(3, material.channel()));
+        ChannelDataAccessor.setChannelData(trigger, "casing", material.channel());
+        builder = new TestLabStructure(world, machine, trigger);
     }
 
     boolean supportsExisting() {
@@ -139,8 +155,6 @@ final class TestLabHubTask implements TestLabTask {
             return null;
         }
         if (phase == 1) {
-            MetaTileEntityID storage = tier == 3 ? MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT
-                : tier == 2 ? MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT : MetaTileEntityID.HUB_STORAGE_UNIT;
             if (builder.install(storage.ID) == null) return result(
                 TestLabReport.Status.FAIL,
                 "structure=FAIL no storage position accepted by native element");
@@ -158,12 +172,20 @@ final class TestLabHubTask implements TestLabTask {
                 (water ? MetaTileEntityID.WATER_HUB_OUTPUT_HATCH : MetaTileEntityID.STEAM_HUB_OUTPUT_HATCH).ID);
             if (input == null || output == null)
                 return result(TestLabReport.Status.FAIL, "structure=FAIL real hub ports unavailable");
+            boolean reinforced = MTEHubArrayBase.supportsReinforcedChip(material.channel());
             ((IInventory) tile).setInventorySlotContents(
                 1,
-                (tier == 3 ? GTSRItemList.ReinforcedHubSingularityChip : GTSRItemList.HubSingularityChip).get(1));
+                (reinforced ? GTSRItemList.ReinforcedHubSingularityChip : GTSRItemList.HubSingularityChip).get(1));
             if (!TestLabStructure.checkStructure(machine, tile)) return result(
                 TestLabReport.Status.FAIL,
                 "structure=FAIL native hub check rejected " + builder.describe() + " " + builder.diagnoseFailure());
+            long capacity = (water ? material.waterCapacity() : material.steamCapacity()) * (reinforced ? 20 : 5);
+            if (machine.mSetTier != material.channel() || machine.getMatchingUnitCount() != 1
+                || hub.getTotalCapacity() != capacity) return result(
+                    TestLabReport.Status.FAIL,
+                    "structure=PASS unexpected storage material/count/capacity expected=" + material.channel()
+                        + "/1/" + capacity + " actual=" + machine.mSetTier + "/" + machine.getMatchingUnitCount()
+                        + "/" + hub.getTotalCapacity());
             // Probe actual input delegation into storage and actual output delegation out of the same storage.
             FluidStack resource = water ? Materials.Water.getFluid(100000) : Materials.Steam.getGas(100000);
             inserted = ((MTEBasicTank) input.getMetaTileEntity()).fill(resource, true);
@@ -356,7 +378,7 @@ final class TestLabHubTask implements TestLabTask {
     public String debug(WorldServer world) {
         return "phase=" + phase
             + " tier="
-            + tier
+            + material.channel()
             + " hubStored="
             + (hub == null ? -1 : hub.getStoredFluidAmount())
             + " supplyPath="

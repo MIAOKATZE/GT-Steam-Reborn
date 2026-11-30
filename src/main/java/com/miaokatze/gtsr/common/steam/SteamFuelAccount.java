@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.steam;
+
+import net.minecraft.nbt.NBTTagCompound;
+
+/** Integer fuel credit and physical cooling obligations for the most recently used steam kind. */
+public final class SteamFuelAccount {
+
+    public static final int STEAM_PER_WATER = 160;
+
+    private SteamFuel fuel;
+    private long credit;
+    private int waterRemainder;
+    private long pendingCoolant;
+
+    public SteamFuel fuel() {
+        return fuel;
+    }
+
+    public long pendingCoolant() {
+        return pendingCoolant;
+    }
+
+    public long available(SteamFuel candidate) {
+        return candidate == fuel ? credit : 0;
+    }
+
+    public int predictedCoolant(SteamFuel candidate, int work, int divisor) {
+        long consumed = (work + startedUnit(candidate, divisor)) / divisor;
+        return (int) (candidate.condenses()
+            ? (consumed * candidate.density() + (candidate == fuel ? waterRemainder : 0)) / STEAM_PER_WATER
+            : consumed);
+    }
+
+    public int coolantWorkLimit(SteamFuel candidate, int room, int divisor, int maximum) {
+        long raw = candidate.condenses()
+            ? ((long) room * STEAM_PER_WATER + STEAM_PER_WATER - 1 - (candidate == fuel ? waterRemainder : 0))
+                / candidate.density()
+            : room;
+        return (int) Math.max(0, Math.min(maximum, (raw + 1) * divisor - 1 - startedUnit(candidate, divisor)));
+    }
+
+    private long startedUnit(SteamFuel candidate, int divisor) {
+        return (divisor - available(candidate) % divisor) % divisor;
+    }
+
+    public void takeCoolant(int amount) {
+        pendingCoolant -= amount;
+    }
+
+    public void importLegacyCooling(long steam, long superheated) {
+        if (fuel == SteamFuel.STEAM) {
+            pendingCoolant = steam / STEAM_PER_WATER;
+            waterRemainder = (int) (steam % STEAM_PER_WATER);
+        } else if (fuel == SteamFuel.SUPERHEATED) {
+            pendingCoolant = superheated;
+        }
+    }
+
+    public long required(SteamFuel candidate, long work, int divisor) {
+        long unpaid = Math.max(0, work - (candidate == fuel ? credit : 0));
+        return divideUp(unpaid, divisor);
+    }
+
+    public boolean credit(SteamFuel candidate, int actualAmount, int divisor) {
+        if (actualAmount <= 0) return false;
+        boolean changed = candidate != fuel;
+        if (changed) {
+            fuel = candidate;
+            credit = 0;
+            waterRemainder = 0;
+            pendingCoolant = 0;
+        }
+        credit = Math.addExact(credit, (long) actualAmount * divisor);
+        return changed;
+    }
+
+    public boolean spend(SteamFuel candidate, long work, int divisor) {
+        return spend(candidate, work, divisor, true);
+    }
+
+    public boolean spend(SteamFuel candidate, long work, int divisor, boolean collectCooling) {
+        if (candidate != fuel || credit < work) return false;
+        long consumed = divideUp(credit, divisor) - divideUp(credit - work, divisor);
+        credit -= work;
+        if (!collectCooling) return true;
+        if (fuel.condenses()) {
+            long total = waterRemainder + Math.multiplyExact(consumed, fuel.density());
+            waterRemainder = (int) (total % STEAM_PER_WATER);
+            pendingCoolant = Math.addExact(pendingCoolant, total / STEAM_PER_WATER);
+        } else {
+            pendingCoolant = Math.addExact(pendingCoolant, consumed);
+        }
+        return true;
+    }
+
+    public NBTTagCompound save() {
+        NBTTagCompound nbt = new NBTTagCompound();
+        if (fuel != null) nbt.setString("fuel", fuel.name());
+        nbt.setLong("credit", credit);
+        nbt.setInteger("water", waterRemainder);
+        nbt.setLong("coolant", pendingCoolant);
+        return nbt;
+    }
+
+    public void load(NBTTagCompound nbt) {
+        fuel = SteamFuel.load(nbt.getString("fuel"));
+        credit = fuel == null ? 0 : Math.max(0, nbt.getLong("credit"));
+        waterRemainder = fuel == null ? 0 : Math.floorMod(nbt.getInteger("water"), STEAM_PER_WATER);
+        pendingCoolant = fuel == null ? 0 : Math.max(0, nbt.getLong("coolant"));
+    }
+
+    private static long divideUp(long amount, int divisor) {
+        return amount / divisor + (amount % divisor == 0 ? 0 : 1);
+    }
+}

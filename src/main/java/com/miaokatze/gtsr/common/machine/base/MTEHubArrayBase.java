@@ -3,11 +3,16 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
+import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
+
 import static com.miaokatze.gtsr.common.structure.GTSRStructureChecks.require;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.hasMinimumCasings;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.ToLongFunction;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
@@ -29,6 +34,7 @@ import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -43,13 +49,17 @@ import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.HatchElementBuilder;
+import gregtech.api.util.IGTHatchAdder;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import gregtech.common.blocks.ItemMachines;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -122,6 +132,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     protected final ArrayList<BoundCacheNode> mBoundNodes = new ArrayList<>();
     public boolean mOverflowInput = false;
     public int mSetTier = -1;
+    private final int[] unitCounts = new int[HubMaterial.channels().size()];
     public int mStackCount = 0;
     protected int mCasingTier = -1;
     protected int mPipeTier = -1;
@@ -467,7 +478,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     /** 强化奇点芯片（等级3 前置）：容量×20 与超压节点绑定门控共用。 */
     protected boolean hasReinforcedChipInstalled() {
-        if (mSetTier < 3) return false;
+        if (!supportsReinforcedChip(mSetTier)) return false;
         ItemStack stack = getControllerSlot();
         return stack != null && GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(stack, true, true);
     }
@@ -932,8 +943,98 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 单层存储单元容量倍数（25/9）：GUI 存储上限读数用。 */
     protected abstract int unitsPerStack();
 
-    /** 三档存储单元计数之和（族字段读数钩子）。 */
-    protected abstract int getTotalUnitCount();
+    public final int getTotalUnitCount() {
+        return Arrays.stream(unitCounts).sum();
+    }
+
+    public final int getMatchingUnitCount() {
+        return getUnitCount(HubMaterial.fromChannel(mSetTier));
+    }
+
+    protected final int getUnitCount(HubMaterial material) {
+        return material == null ? 0 : unitCounts[material.channel() - 1];
+    }
+
+    private void setUnitCount(HubMaterial material, int count) {
+        unitCounts[material.channel() - 1] = Math.max(0, count);
+    }
+
+    protected final long getUnitCapacity(ToLongFunction<HubMaterial> perUnit) {
+        long total = 0;
+        for (HubMaterial material : HubMaterial.channels()) {
+            total += getUnitCount(material) * perUnit.applyAsLong(material);
+        }
+        return total;
+    }
+
+    protected final void saveUnitCounts(NBTTagCompound nbt, String bronze, String steel, String tungsten) {
+        nbt.setInteger(bronze, getUnitCount(HubMaterial.BRONZE));
+        nbt.setInteger(steel, getUnitCount(HubMaterial.STEEL));
+        nbt.setInteger(tungsten, getUnitCount(HubMaterial.TUNGSTEN_STEEL));
+        nbt.setInteger("mAluminiumUnitCount", getUnitCount(HubMaterial.ALUMINIUM));
+        nbt.setInteger("mStainlessSteelUnitCount", getUnitCount(HubMaterial.STAINLESS_STEEL));
+        nbt.setInteger("mTitaniumUnitCount", getUnitCount(HubMaterial.TITANIUM));
+    }
+
+    protected final void loadUnitCounts(NBTTagCompound nbt, String bronze, String steel, String tungsten) {
+        setUnitCount(HubMaterial.BRONZE, nbt.getInteger(bronze));
+        setUnitCount(HubMaterial.STEEL, nbt.getInteger(steel));
+        setUnitCount(HubMaterial.TUNGSTEN_STEEL, nbt.getInteger(tungsten));
+        setUnitCount(HubMaterial.ALUMINIUM, nbt.getInteger("mAluminiumUnitCount"));
+        setUnitCount(HubMaterial.STAINLESS_STEEL, nbt.getInteger("mStainlessSteelUnitCount"));
+        setUnitCount(HubMaterial.TITANIUM, nbt.getInteger("mTitaniumUnitCount"));
+    }
+
+    public static boolean supportsReinforcedChip(int tier) {
+        return HubMaterial.fromChannel(tier) == HubMaterial.TUNGSTEN_STEEL;
+    }
+
+    protected static <H extends MTEHubArrayBase<H>> HatchElementBuilder<H> storageConstructionHatches(
+        Class<H> controller) {
+        return buildHatchAdder(controller).anyOf(StorageUnitElement.INSTANCE)
+            .casingIndex(CASING_INDEX)
+            .hint(2)
+            .hatchItemFilterAnd((hub, trigger) -> {
+                int channel = trigger == null ? 1 : ChannelDataAccessor.getChannelData(trigger, "casing");
+                HubMaterial material = HubMaterial.fromChannel(Math.max(1, Math.min(6, channel)));
+                return stack -> HubMaterial.fromUnit(ItemMachines.getMetaTileEntity(stack)) == material;
+            });
+    }
+
+    private enum StorageUnitElement implements IHatchElement<MTEHubArrayBase<?>> {
+
+        INSTANCE;
+
+        @Override
+        public List<Class<? extends IMetaTileEntity>> mteClasses() {
+            return Collections.singletonList(MTESteamStorageUnit.class);
+        }
+
+        @Override
+        public IGTHatchAdder<MTEHubArrayBase<?>> adder() {
+            return (hub, tile, texture) -> {
+                HubMaterial material = HubMaterial.fromUnit(tile.getMetaTileEntity());
+                if (material == null) return false;
+                hub.setUnitCount(material, hub.getUnitCount(material) + 1);
+                return true;
+            };
+        }
+
+        @Override
+        public long count(MTEHubArrayBase<?> hub) {
+            return hub.getTotalUnitCount();
+        }
+
+        @Override
+        public String getDescriptionLangKey() {
+            return "gtsr.structurelib.hub_storage_rule";
+        }
+
+        @Override
+        public String getDisplayName() {
+            return StatCollector.translateToLocal(getDescriptionLangKey());
+        }
+    }
 
     /** 存储缓冲词条键（steam_buffer/water_buffer，非前缀可推导故单列钩子）。 */
     protected abstract String bufferLangKey();
@@ -973,11 +1074,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         mClientFluidName = ByteBufUtils.readUTF8String(buf);
     }
 
-    /** 当前等级对应的外壳纹理索引（≥3 钨钢机壳 / 2 钢机壳 / 其余青铜基材），checkMachine 与 getTexture 共用。 */
     protected int tierCasingTextureIndex() {
-        if (mSetTier >= 3) return GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 0);
-        if (mSetTier == 2) return GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
-        return CASING_INDEX;
+        HubMaterial material = HubMaterial.fromChannel(mSetTier);
+        return material == null ? CASING_INDEX : material.casingTexture();
     }
 
     @Override
@@ -994,14 +1093,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingTextureId) };
     }
 
-    /**
-     * Waila 等级行文本。历史差异按零行为迁移保留：蓄水侧三档全显示；蒸汽侧原实现仅两档
-     * （tier≥3 显示 bronze 文案）——基类默认三档，蒸汽子类覆写维持现状，如需统一另立条目处置。
-     */
-    protected String tierDisplayText() {
-        if (mSetTier >= 3) return StatCollector.translateToLocal("gtsr.gui.tier.tungstensteel");
-        if (mSetTier == 2) return StatCollector.translateToLocal("gtsr.gui.tier.steel");
-        return StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+    public final String tierDisplayText() {
+        HubMaterial material = HubMaterial.fromChannel(mSetTier);
+        return material == null ? HubMaterial.BRONZE.localizedName() : material.localizedName();
     }
 
     /** 族同步器追加钩子（三档单元计数 IntegerSyncer ×3 + 存储量 LongSyncer），顺序=两侧现状顺序。 */
@@ -1016,24 +1110,16 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 + EnumChatFormatting.RESET;
         }));
         screenElements.widget(new TextWidget().setStringSupplier(() -> {
-            String tierText;
-            if (mSetTier >= 3) {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.tungstensteel");
-            } else if (mSetTier == 2) {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.steel");
-            } else {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.bronze");
-            }
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
-                + tierText
+                + tierDisplayText()
                 + EnumChatFormatting.RESET;
         }))
             .widget(new TextWidget().setStringSupplier(() -> {
                 ItemStack chip = getControllerSlot();
                 String chipText;
                 if (chip != null && GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(chip, true, true)) {
-                    if (mSetTier >= 3) {
+                    if (supportsReinforcedChip(mSetTier)) {
                         chipText = EnumChatFormatting.GREEN
                             + StatCollector.translateToLocal("gtsr.gui.chip.reinforced_installed");
                     } else {
@@ -1091,6 +1177,10 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             .widget(new FakeSyncWidget.IntegerSyncer(() -> mMaxProgresstime, val -> mMaxProgresstime = val))
             .widget(new FakeSyncWidget.IntegerSyncer(() -> mStackCount, val -> mStackCount = val));
         addFamilySyncers(screenElements);
+        for (HubMaterial material : HubMaterial.channels()) {
+            screenElements.widget(
+                new FakeSyncWidget.IntegerSyncer(() -> getUnitCount(material), count -> setUnitCount(material, count)));
+        }
     }
 
     @Override
@@ -1187,6 +1277,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             .addStructureHint("gtsr.tooltip.shared.no_maintenance")
             .addStructureHint(prefix + ".hint_tier1")
             .addStructureHint(prefix + ".hint_tier2")
+            .addStructureHint(prefix + ".hint_tier4")
+            .addStructureHint(prefix + ".hint_tier5")
+            .addStructureHint(prefix + ".hint_tier6")
             .addStructureHint(prefix + ".hint_tier3")
             .addStructureHint("gtsr.tooltip.shared.hub_singularity_cost")
             .addStructureHint("gtsr.tooltip.shared.overflow_input_screwdriver")
@@ -1220,11 +1313,10 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 族 tier 字段互等：轴数两侧不同（蒸汽含 GearTier），差异显式化于各自覆写。 */
     protected abstract boolean areTiersConsistent();
 
-    /**
-     * 三段互斥与单元存在性门（条件逐字保留；任一 require 失败返 false，
-     * 由模板统一收束 issueTileUpdate——失败恰一次更新后返回，跳过换装与末次更新）。
-     */
-    protected abstract boolean checkUnitRules(List<StructureError> errors);
+    private boolean checkUnitRules(List<StructureError> errors) {
+        int matching = getMatchingUnitCount();
+        return require(matching > 0 && matching == getTotalUnitCount(), errors);
+    }
 
     /** 结构成形后给族 hatch 换装当前 tier 外壳。 */
     protected abstract void updateHatchTextures(int tierCasingIndex);
@@ -1240,6 +1332,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         mPipeTier = -1;
         mFrameTier = -1;
         mStackCount = 0;
+        Arrays.fill(unitCounts, 0);
     }
 
     private boolean probeStackLayers(List<StructureError> errors) {

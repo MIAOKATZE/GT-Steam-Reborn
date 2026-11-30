@@ -55,6 +55,7 @@ import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.structure.error.PositionedStructureError;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
+import gregtech.api.util.GTUtility;
 
 /** Sparse, controller-relative block lists exported by tools/ore-center/compile.cjs. */
 public final class CenterStructure {
@@ -70,6 +71,7 @@ public final class CenterStructure {
     private static final int[] HATCH_X = { -5, -3, -1, 1, 3, 5 };
     private static final int[] SERVICE_PORT_X = { 3, -3, 5, -5, 7, -7, -6 };
     private static final String SERVICE_TOWER = "tower-service-";
+    static final int TOWER_TIERS = 6;
     private static final Map<String, Shape> SHAPES = new HashMap<>();
     private static final int MAX_FOOTPRINT_CACHE = 128;
     final WeakReference<CenterStructure> scanQueueReference = new WeakReference<>(this);
@@ -541,7 +543,7 @@ public final class CenterStructure {
     void collectHatches(IGregTechTileEntity te, ObjIntConsumer<IGregTechTileEntity> accept) {
         if (towerTier < 0 || facing != te.getFrontFacing()) return;
         invalidateReadiness();
-        int casingTexture = MTEClusterUnitBase.tierCasingTextureId(towerTier);
+        int casingTexture = casingTexture(towerTier);
         Frame frame = new Frame(te);
         boundPorts.clear();
         collectHatches(frame, towerShape(towerTier, serviceFront), hatch -> {
@@ -614,6 +616,14 @@ public final class CenterStructure {
         return shape((service ? SERVICE_TOWER : "tower-") + tier);
     }
 
+    static int casingTexture(int tier) {
+        return switch (tier) {
+            case 4 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 1);
+            case 5 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 1);
+            default -> MTEClusterUnitBase.tierCasingTextureId(tier);
+        };
+    }
+
     private static boolean hasServiceFront(Frame frame) {
         if (!frame.loaded(frame.x(0, 0), frame.z(0, 0))) return false;
         // The decorative sill is required by this layout and cannot become a hatch.
@@ -676,7 +686,7 @@ public final class CenterStructure {
             hatch.setInitialValuesAsNBT(null, id);
             hatch.setFrontFacing(frame.facing);
             if (hatch.getMetaTileEntity() instanceof MTEHatch port)
-                port.updateTexture(MTEClusterUnitBase.tierCasingTextureId(tier));
+                port.updateTexture(casingTexture(tier));
         }
     }
 
@@ -1095,8 +1105,8 @@ public final class CenterStructure {
 
         static final TierAnchor INSTANCE = find();
         final int x, y, z;
-        final Block[] blocks = new Block[4];
-        final int[] metadata = new int[4];
+        final Block[] blocks = new Block[TOWER_TIERS];
+        final int[] metadata = new int[TOWER_TIERS];
 
         TierAnchor(Shape[] towers, int index) {
             x = towers[0].x[index];
@@ -1114,7 +1124,8 @@ public final class CenterStructure {
         }
 
         private static TierAnchor find() {
-            Shape[] towers = { shape("tower-0"), shape("tower-1"), shape("tower-2"), shape("tower-3") };
+            Shape[] towers = new Shape[TOWER_TIERS];
+            for (int tier = 0; tier < towers.length; tier++) towers[tier] = towerShape(tier, false);
             Shape first = towers[0];
             for (int index = 0; index < first.count(); index++) {
                 if (first.y[index] < 5 || portCasing(first, index)) continue;
@@ -1412,7 +1423,7 @@ public final class CenterStructure {
     void dependencyChanged(int x, int y, int z) {
         boolean body = y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
         if (!body && x >= -22 && x <= 22 && z >= -22 && z <= 22 && y >= 0 && y <= 64) {
-            for (int tier = 0; tier <= 3 && !body; tier++) for (boolean service : new boolean[] { false, true }) {
+            for (int tier = 0; tier < TOWER_TIERS && !body; tier++) for (boolean service : new boolean[] { false, true }) {
                 Shape shape = towerShape(tier, service);
                 shape.prepareLookup();
                 if (shape.lookup(x, y, z) >= 0) {
@@ -1558,7 +1569,7 @@ public final class CenterStructure {
         savedFormation = app.getInteger("FormationVersion") == 1 && savedFacing.offsetY == 0
             && savedFacing != ForgeDirection.UNKNOWN
             && savedTier >= 0
-            && savedTier < 4
+            && savedTier < TOWER_TIERS
             && savedSectors > 0
             && savedSectors <= 63
                 ? new SavedFormation(
@@ -1610,7 +1621,7 @@ public final class CenterStructure {
     }
 
     boolean construct(IGregTechTileEntity te, int tier, int mask, boolean hintsOnly, ItemStack trigger) {
-        if (tier < 0 || tier > 3 || mask < 1 || mask > 63) return false;
+        if (tier < 0 || tier >= TOWER_TIERS || mask < 1 || mask > 63) return false;
         if (!(te.getMetaTileEntity() instanceof MTEMineralIntegrationCenter)) return false;
         Frame frame = new Frame(te);
         List<Shape> blueprints = pieces(tier, mask);
@@ -1847,7 +1858,7 @@ public final class CenterStructure {
     long[] realStructureChunks(Frame frame) {
         java.util.Set<Long> chunks = new HashSet<>();
         List<Shape> pieces = new ArrayList<>();
-        for (int tier = 0; tier <= 3; tier++) {
+        for (int tier = 0; tier < TOWER_TIERS; tier++) {
             pieces.add(towerShape(tier, true));
             pieces.add(towerShape(tier, false));
         }
@@ -1878,7 +1889,7 @@ public final class CenterStructure {
 
     int survivalConstruct(IGregTechTileEntity te, int tier, int mask, int budget, ISurvivalBuildEnvironment env,
         ItemStack trigger) {
-        if (te.getWorld().isRemote || tier < 0 || tier > 3 || mask < 1 || mask > 63 || budget <= 0) return 0;
+        if (te.getWorld().isRemote || tier < 0 || tier >= TOWER_TIERS || mask < 1 || mask > 63 || budget <= 0) return 0;
         Frame frame = new Frame(te);
         if (!(te.getMetaTileEntity() instanceof MTEMineralIntegrationCenter machine)) return 0;
         if (survivalTier != tier || survivalMask != mask
@@ -1971,7 +1982,7 @@ public final class CenterStructure {
 
     /** Called after all mod registrations, before a world can tick. No unresolved palette enters SHAPES. */
     public static void validatePhysicalLayouts() {
-        for (int tier = 0; tier < 4; tier++) {
+        for (int tier = 0; tier < TOWER_TIERS; tier++) {
             towerShape(tier, false).nativePiece();
             towerShape(tier, true).nativePiece();
         }
@@ -2006,10 +2017,15 @@ public final class CenterStructure {
                 int tier = key.charAt(key.length() - 1) - '0';
                 Block casing = switch (tier) {
                     case 0 -> GregTechAPI.sBlockCasings1;
-                    case 1 -> GregTechAPI.sBlockCasings2;
+                    case 1, 4 -> GregTechAPI.sBlockCasings2;
                     default -> GregTechAPI.sBlockCasings4;
                 };
-                int meta = tier == 0 ? 10 : tier == 2 ? 2 : 0;
+                int meta = switch (tier) {
+                    case 0 -> 10;
+                    case 2 -> 2;
+                    case 4, 5 -> 1;
+                    default -> 0;
+                };
                 for (int i = 0; i < colors; i++) if (blocks[i] == casing && metas[i] == meta) shell = i;
                 if (shell < 0) throw new IOException("Missing main tower casing");
             }

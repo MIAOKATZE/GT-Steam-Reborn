@@ -26,9 +26,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -39,6 +37,9 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
@@ -51,7 +52,6 @@ import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
@@ -68,15 +68,22 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import gregtech.api.util.OverclockCalculator;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFurnace>
-    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, SteamFuelHost {
+
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
+
+    private static final int[] PARALLEL = { 24, 48, 80, 112, 160, 224 };
+    private static final double[] STEAM_RATE = { .40, .43, .46, .49, .52, .56 };
+    private static final double[] DURATION = { .40, .20, .16, .125, .10, .08 };
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_steam_furnace", -2, 0, 0, 3, 5, 5);
@@ -153,38 +160,42 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
     }
 
     @Override
+    public int steamMaterialRank() {
+        return mSetTier;
+    }
+
+    @Override
+    public long steamWorkMillis(int nativeDuration) {
+        return ((SteamRecipeProcessingLogic) processingLogic).workMillis(nativeDuration);
+    }
+
+    @Override
+    public SteamFuel steamPlannedRecipeFuel() {
+        return ((SteamRecipeProcessingLogic) processingLogic).plannedFuel();
+    }
+
+    @Override
     public boolean isHighPressure() {
-        return mSetTier >= 2;
+        return mSetTier >= 2 && mSetTier <= 6;
     }
 
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings3) {
-            if (meta == 13) return 1;
-            if (meta == 14) return 2;
-        }
-        return null;
+        return OrdinarySteamMaterials.fireboxRank(block, meta);
     }
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier == 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
     }
 
     /**
@@ -280,9 +291,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                                 MTELargeSteamFurnace::onCasingAdded,
                                 ofBlocksTiered(
                                     MTELargeSteamFurnace::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
                                     (MTELargeSteamFurnace t, Integer tier) -> t.mSetTier = tier,
                                     (MTELargeSteamFurnace t) -> t.mSetTier)))))
@@ -293,9 +302,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                         FireboxEffects.element(
                             ofBlocksTiered(
                                 MTELargeSteamFurnace::getFireboxTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
-                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                                 (MTELargeSteamFurnace t) -> t.mSetTier))))
@@ -305,9 +312,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                         MTELargeSteamFurnace::onCasingAdded,
                         ofBlocksTiered(
                             MTELargeSteamFurnace::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTELargeSteamFurnace t) -> t.mSetTier)))
@@ -388,12 +393,12 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
 
     @Override
     public int getMaxParallelRecipes() {
-        return mSetTier == 2 ? 48 : 24;
+        return PARALLEL[OrdinarySteamMaterials.index(mSetTier)];
     }
 
     @Override
     protected ProcessingLogic createProcessingLogic() {
-        return new ProcessingLogic() {
+        return new SteamRecipeProcessingLogic(this, this::getAllSteamStacks) {
 
             @Nonnull
             @Override
@@ -405,13 +410,13 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
             }
 
             @Override
-            @Nonnull
-            protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-                double eutDiscount = mSetTier == 2 ? 0.4 : 0.6;
-                double durationModifier = mSetTier == 2 ? (1.0 / 5.0) : (1.0 / 2.5);
-                return OverclockCalculator.ofNoOverclock(recipe)
-                    .setEUtDiscount(eutDiscount)
-                    .setDurationModifier(durationModifier);
+            protected double steamPerParallel(GTRecipe recipe) {
+                return recipe.mEUt * STEAM_RATE[OrdinarySteamMaterials.index(mSetTier)];
+            }
+
+            @Override
+            protected long baseWorkMillis(GTRecipe recipe) {
+                return Math.max(1L, Math.round(recipe.mDuration * DURATION[OrdinarySteamMaterials.index(mSetTier)] * 1000.0));
             }
         }.setMaxParallelSupplier(this::getTrueParallel);
     }
@@ -512,20 +517,21 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setInteger("mSetTier", mSetTier);
+        ((SteamRecipeProcessingLogic) processingLogic).saveWork(aNBT, mMaxProgresstime);
     }
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mSetTier = aNBT.getInteger("mSetTier");
+        ((SteamRecipeProcessingLogic) processingLogic).loadWork(aNBT);
     }
 
     @Override
     protected void drawTexts(DynamicPositionedColumn screenElements, SlotWidget inventorySlot) {
         super.drawTexts(screenElements, inventorySlot);
         screenElements.widget(new TextWidget().setStringSupplier(() -> {
-            String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+            String tierText = OrdinarySteamMaterials.displayName(mSetTier);
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText
@@ -561,8 +567,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                 EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.steam_furnace.type"),
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.building") };
         }
-        String tierText = mSetTier >= 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-            : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+        String tierText = OrdinarySteamMaterials.displayName(mSetTier);
         String steamType = hasSuperheatedSteamInHatch()
             ? StatCollector.translateToLocal("gtsr.gui.steam_type.superheated")
             : StatCollector.translateToLocal("gtsr.gui.steam_type.normal");

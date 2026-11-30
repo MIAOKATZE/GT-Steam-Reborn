@@ -27,9 +27,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 
-import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -40,6 +38,8 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
@@ -72,16 +72,25 @@ import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.VoidProtectionHelper;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, SteamFuelHost {
+
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
+
+    private static final int[] OUTPUT_PER_CYCLE = { 800, 3_200, 6_400, 9_600, 14_400, 22_400 };
+    private static final int[] CYCLE_TICKS = { 20, 20, 12, 8, 5, 3 };
+    private static final int[] STEAM_RATE = { 20, 60, 240, 680, 1_800, 5_600 };
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
+    private final SteamCycleFluidOutput paidCycleOutput = new SteamCycleFluidOutput();
     private boolean mMotionShape;
 
     // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
@@ -128,43 +137,42 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     }
 
     @Override
+    public int steamMaterialRank() {
+        return mSetTier;
+    }
+
+    @Override
+    public int steamCycleGroupKey() {
+        return 0;
+    }
+
+    @Override
     public boolean isHighPressure() {
-        return mSetTier >= 2;
+        return mSetTier >= 2 && mSetTier <= 6;
     }
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        return null;
+        return OrdinarySteamMaterials.pipeRank(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier == 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
     }
 
     /**
@@ -245,9 +253,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                                 MTEAirCompressor::onCasingAdded,
                                 ofBlocksTiered(
                                     MTEAirCompressor::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
                                     (MTEAirCompressor t, Integer tier) -> t.mSetTier = tier,
                                     (MTEAirCompressor t) -> t.mSetTier)))))
@@ -257,8 +263,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                         MTEAirCompressor::onCasingAdded,
                         ofBlocksTiered(
                             MTEAirCompressor::getPipeTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                            OrdinarySteamMaterials.pipeChoices(),
                             -1,
                             (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAirCompressor t) -> t.mSetTier)))
@@ -268,8 +273,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                         MTEAirCompressor::onCasingAdded,
                         ofBlocksTiered(
                             MTEAirCompressor::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            OrdinarySteamMaterials.gearChoices(),
                             -1,
                             (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAirCompressor t) -> t.mSetTier)))
@@ -279,9 +283,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                         MTEAirCompressor::onCasingAdded,
                         ofBlocksTiered(
                             MTEAirCompressor::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAirCompressor t) -> t.mSetTier)))
@@ -361,6 +363,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
 
     @Override
     public CheckRecipeResult checkProcessing() {
+        if (paidCycleOutput.hasPending()) {
+            boolean emptied = paidCycleOutput.flush(this::addOutputPartial);
+            markDirty();
+            if (!emptied) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
+        }
         if (getTotalSteamStored() <= 0) {
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
@@ -371,7 +378,8 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         // ProsperityAirLookup 泛型覆盖（case WITHERED_RIVERBED），本分支零改即天然产出。
         final World world = getBaseMetaTileEntity().getWorld();
         final int dimensionId = world.provider.dimensionId;
-        final int amount = 800 * getMaxParallelRecipes();
+        int material = OrdinarySteamMaterials.index(mSetTier);
+        final int amount = OUTPUT_PER_CYCLE[material];
         final FluidStack outputFluid;
         if (Config.prosperityDimId >= 0 && dimensionId == Config.prosperityDimId) {
             final Materials prosperityAir = ProsperityAirLookup
@@ -407,8 +415,8 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
             return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
         }
 
-        lEUt = mSetTier == 2 ? -60 : -20;
-        mMaxProgresstime = 20;
+        lEUt = -STEAM_RATE[material];
+        mMaxProgresstime = CYCLE_TICKS[material];
         mEfficiencyIncrease = 10000;
         mOutputFluids = new FluidStack[] { outputFluid };
         updateSlots();
@@ -416,8 +424,16 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     }
 
     @Override
+    protected boolean addFluidOutputs(FluidStack[] fluids) {
+        if (fluids.length != 1 || fluids[0] == null) return super.addFluidOutputs(fluids);
+        paidCycleOutput.complete(fluids[0], this::addOutputPartial);
+        markDirty();
+        return true;
+    }
+
+    @Override
     public int getMaxParallelRecipes() {
-        return mSetTier == 2 ? 4 : 1;
+        return OUTPUT_PER_CYCLE[OrdinarySteamMaterials.index(mSetTier)] / OUTPUT_PER_CYCLE[0];
     }
 
     @Override
@@ -549,12 +565,14 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setInteger("mSetTier", mSetTier);
+        paidCycleOutput.save(aNBT);
     }
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mSetTier = aNBT.getInteger("mSetTier");
+        paidCycleOutput.load(aNBT);
     }
 
     public boolean hasSuperheatedSteamInHatch() {
@@ -566,8 +584,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     protected void drawTexts(DynamicPositionedColumn screenElements, SlotWidget inventorySlot) {
         super.drawTexts(screenElements, inventorySlot);
         screenElements.widget(new TextWidget().setStringSupplier(() -> {
-            String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+            String tierText = OrdinarySteamMaterials.displayName(mSetTier);
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText
@@ -603,8 +620,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.type"),
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.building") };
         }
-        String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-            : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+        String tierText = OrdinarySteamMaterials.displayName(mSetTier);
         String steamType = hasSuperheatedSteamInHatch()
             ? StatCollector.translateToLocal("gtsr.gui.steam_type.superheated")
             : StatCollector.translateToLocal("gtsr.gui.steam_type.normal");

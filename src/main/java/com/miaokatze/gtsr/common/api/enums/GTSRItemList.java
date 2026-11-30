@@ -30,6 +30,9 @@ public enum GTSRItemList implements IItemContainer {
     SteamHubInputHatch,
     HubStorageUnit,
     ReinforcedHubStorageUnit,
+    AluminiumHubStorageUnit,
+    StainlessSteelHubStorageUnit,
+    TitaniumHubStorageUnit,
 
     // 多方块机器
     SteamHubArray,
@@ -37,6 +40,7 @@ public enum GTSRItemList implements IItemContainer {
     CrustSteamBorer,
     CrustMatterAggregator,
     PressureSteamHatch,
+    HighPressureSteamHatch,
     VeinSteamPyrolyzer,
     VeinPyrolyzerChipT1,
     VeinPyrolyzerChipT2,
@@ -50,6 +54,7 @@ public enum GTSRItemList implements IItemContainer {
     GeothermalOverheatChip,
     SteamCoolingHatch,
     PressureSteamCoolingHatch,
+    HighPressureFluidCoolingHatch,
     SteamSingularityEntangler,
     CriticalSingularityCompressor,
     CriticalLoom,

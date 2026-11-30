@@ -27,9 +27,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
-import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -40,6 +38,9 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
@@ -71,14 +72,24 @@ import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphericCentrifuge>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, SteamFuelHost {
+
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
+
+    private static final int[] PARALLEL = { 4, 16, 32, 48, 72, 112 };
+    private static final int[] ORDINARY_TICKS = { 1_000, 1_000, 600, 360, 200, 100 };
+    private static final int[] ORDINARY_STEAM = { 25, 25, 54, 100, 220, 480 };
+    private static final int[] RARE_AIR_TICKS = { 40_000, 40_000, 26_000, 16_000, 8_800, 4_800 };
+    private static final int[] RARE_STEAM = { 250, 250, 480, 900, 1_800, 3_500 };
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private boolean mMotionShape;
@@ -127,36 +138,42 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     }
 
     @Override
+    public int steamMaterialRank() {
+        return mSetTier;
+    }
+
+    @Override
+    public long steamWorkMillis(int nativeDuration) {
+        return ((SteamRecipeProcessingLogic) processingLogic).workMillis(nativeDuration);
+    }
+
+    @Override
+    public SteamFuel steamPlannedRecipeFuel() {
+        return ((SteamRecipeProcessingLogic) processingLogic).plannedFuel();
+    }
+
+    @Override
     public boolean isHighPressure() {
-        return mSetTier >= 2;
+        return mSetTier >= 2 && mSetTier <= 6;
     }
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == gregtech.api.enums.Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == gregtech.api.enums.Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier == 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
     }
 
     /**
@@ -240,9 +257,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                                 MTEAtmosphericCentrifuge::onCasingAdded,
                                 ofBlocksTiered(
                                     MTEAtmosphericCentrifuge::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
 
                                     (MTEAtmosphericCentrifuge t, Integer tier) -> {
@@ -255,8 +270,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                         MTEAtmosphericCentrifuge::onCasingAdded,
                         ofBlocksTiered(
                             MTEAtmosphericCentrifuge::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            OrdinarySteamMaterials.gearChoices(),
                             -1,
                             (MTEAtmosphericCentrifuge t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAtmosphericCentrifuge t) -> t.mSetTier)))
@@ -272,9 +286,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                         MTEAtmosphericCentrifuge::onCasingAdded,
                         ofBlocksTiered(
                             MTEAtmosphericCentrifuge::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, gregtech.api.enums.Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, gregtech.api.enums.Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTEAtmosphericCentrifuge t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAtmosphericCentrifuge t) -> t.mSetTier)))
@@ -395,32 +407,43 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
 
     @Override
     public int getMaxParallelRecipes() {
-        return mSetTier == 2 ? 16 : 4;
+        return PARALLEL[OrdinarySteamMaterials.index(mSetTier)];
+    }
+
+    private static boolean isRareGasRecipe(GTRecipe recipe) {
+        return recipe.mFluidOutputs != null && recipe.mFluidOutputs.length > 3;
     }
 
     @Override
     protected ProcessingLogic createProcessingLogic() {
-        return new ProcessingLogic() {
+        return new SteamRecipeProcessingLogic(this, this::getAllSteamStacks) {
 
             @Nonnull
             @Override
             protected CheckRecipeResult validateRecipe(@Nonnull GTRecipe recipe) {
-                boolean hasChip = hasRareGasChip() && mSetTier >= 2;
-                // v1.10.8：mFluidOutputs 判空（GT5U ParallelHelper/SingleRecipeCheck 均判空，
-                // 无流体输出配方加入后原实现直接 NPE）
-                int fluidOutputCount = recipe.mFluidOutputs == null ? 0 : recipe.mFluidOutputs.length;
-                if (hasChip) {
-                    // With chip (steel tier only): only allow rare gas recipes (>3 fluid outputs)
-                    if (fluidOutputCount <= 3) {
-                        return CheckRecipeResultRegistry.NO_RECIPE;
-                    }
-                } else {
-                    // Without chip (or bronze with chip): only allow normal recipes (<=3 fluid outputs)
-                    if (fluidOutputCount > 3) {
-                        return CheckRecipeResultRegistry.NO_RECIPE;
-                    }
-                }
-                return CheckRecipeResultRegistry.SUCCESSFUL;
+                boolean chipMode = mSetTier >= 2 && hasRareGasChip();
+                return isRareGasRecipe(recipe) == chipMode ? CheckRecipeResultRegistry.SUCCESSFUL
+                    : CheckRecipeResultRegistry.NO_RECIPE;
+            }
+
+            @Override
+            protected long baseWorkMillis(GTRecipe recipe) {
+                int material = OrdinarySteamMaterials.index(mSetTier);
+                // Preserve the 1:2 duration relationship of the Nether-air and the ordinary-air rare routes.
+                return isRareGasRecipe(recipe)
+                    ? Math.max(1L, 1000L * RARE_AIR_TICKS[material] * recipe.mDuration / RARE_AIR_TICKS[0])
+                    : 1000L * ORDINARY_TICKS[material];
+            }
+
+            @Override
+            protected double steamPerParallel(GTRecipe recipe) {
+                int material = OrdinarySteamMaterials.index(mSetTier);
+                return isRareGasRecipe(recipe) ? -RARE_STEAM[material] : -ORDINARY_STEAM[material];
+            }
+
+            @Override
+            protected long calculatorRecipeEUt(GTRecipe recipe) {
+                return (long) steamPerParallel(recipe);
             }
         }.setMaxParallelSupplier(this::getTrueParallel);
     }
@@ -472,6 +495,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
             .addInfo(
                 EnumChatFormatting.GRAY
                     + StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.chip_info.1")
+                    + " "
                     + EnumChatFormatting.YELLOW
                     + StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.chip_info.2")
                     + EnumChatFormatting.GRAY
@@ -480,9 +504,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
             .addInfo(
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")
                     + EnumChatFormatting.WHITE
-                    // v1.10.8：按实际并行消耗标注（青铜 4 并行 × -25 lEUt = 2000L/s；
-                    // 钢级 16 并行 × -250 lEUt = 80000L/s。原 500/5000 只描述并行=1，误导）
-                    + " 2000/80000 L/s"
+                    + " 25–480 / 250–3500 L/t"
                     + EnumChatFormatting.GRAY
                     + " ("
                     + StatCollector.translateToLocal("gtsr.gui.tier.base")
@@ -564,12 +586,14 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setInteger("mSetTier", mSetTier);
+        ((SteamRecipeProcessingLogic) processingLogic).saveWork(aNBT, mMaxProgresstime);
     }
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mSetTier = aNBT.getInteger("mSetTier");
+        ((SteamRecipeProcessingLogic) processingLogic).loadWork(aNBT);
     }
 
     public boolean hasSuperheatedSteamInHatch() {
@@ -581,8 +605,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     protected void drawTexts(DynamicPositionedColumn screenElements, SlotWidget inventorySlot) {
         super.drawTexts(screenElements, inventorySlot);
         screenElements.widget(new TextWidget().setStringSupplier(() -> {
-            String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+            String tierText = OrdinarySteamMaterials.displayName(mSetTier);
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText
@@ -633,8 +656,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                 EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.type"),
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.building") };
         }
-        String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-            : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+        String tierText = OrdinarySteamMaterials.displayName(mSetTier);
         String steamType = hasSuperheatedSteamInHatch()
             ? StatCollector.translateToLocal("gtsr.gui.steam_type.superheated")
             : StatCollector.translateToLocal("gtsr.gui.steam_type.normal");

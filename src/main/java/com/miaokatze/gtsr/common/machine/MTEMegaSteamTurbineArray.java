@@ -26,7 +26,6 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.google.common.collect.ImmutableList;
@@ -45,6 +44,8 @@ import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEMegaSteamTurbineArrayGui;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase;
@@ -57,12 +58,13 @@ import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamTyp
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.IIconContainer;
@@ -128,6 +130,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     public int mGearTier = -1;
     public int mFrameTier = -1;
     private int excessWater = 0;
+    private SteamType lastCoolingFuel = SteamType.NONE;
 
     public int mTheoreticalEUt = 0;
     public int mSteamConsumption = 0;
@@ -163,7 +166,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     public enum MegaSteamTurbineArrayHatchElement implements IHatchElement<MTEMegaSteamTurbineArray> {
 
         PressureSteamInput("GTSR.HatchElement.PressureSteamInput",
-            MTEMegaSteamTurbineArray::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class) {
+            MTEMegaSteamTurbineArray::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class,
+            MTEHatchHighPressureSteamInput.class) {
 
             @Override
             public long count(MTEMegaSteamTurbineArray t) {
@@ -190,7 +194,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         },
 
         CoolingHatch("GTSR.HatchElement.CoolingHatch", MTEMegaSteamTurbineArray::addCoolingHatchToMachineList,
-            MTEPressureSteamCoolingHatch.class, MTESteamCoolingHatch.class) {
+            MTEPressureSteamCoolingHatch.class, MTESteamCoolingHatch.class, MTEHighPressureFluidCoolingHatch.class) {
 
             @Override
             public long count(MTEMegaSteamTurbineArray t) {
@@ -654,8 +658,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         }
         if (mCasingAmount < 1 || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
             || mGlassTier < mCasingTier
-            || mMaterialTier < 1
-            || mMaterialTier > 3) {
+            || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -829,6 +832,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             availableTypes.remove(SteamType.DENSE_SC_STEAM);
         }
 
+        int materialRank = RebuiltMachineMaterials.materialRank(mMaterialTier);
+        availableTypes.removeIf(type -> !type.fuel().isAllowed(materialRank));
+
         SteamType selectedType = SteamType.NONE;
         long baseEUt = 0;
         long generatedEUt = 0;
@@ -893,6 +899,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             mMaxProgresstime = 0;
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
         }
+        if (lastCoolingFuel != SteamType.NONE && selectedType != lastCoolingFuel) excessWater = 0;
+        lastCoolingFuel = selectedType;
         outputCoolingProduct(selectedType, steamConsumption);
 
         // mFullBaseEUt 存储全精度基础 EU/t，平滑插值在 long 域进行（公式不变：每 tick 1% 或 10）；
@@ -1120,72 +1128,23 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         return remaining <= 0;
     }
 
-    // v1.10.88-r2：consumedAmount 升 long 与实扣口径对齐；蒸馏水走 condenseSteam(long) 全精度，
-    // int 基输出 API（冷却蒸汽/次级蒸汽 FluidStack）按饱和值钳制
     private void outputCoolingProduct(SteamType type, long consumedAmount) {
-        // 循环超限芯片：过热/超临界蒸汽不再输出冷却蒸汽或次级蒸汽，全部冷凝为蒸馏水（蒸汽循环回收）
-        boolean overlimit = isCycleOverlimitActive();
-        if (consumedAmount <= 0) return;
-        int saturatedAmount = (int) Math.min(Integer.MAX_VALUE, consumedAmount);
-        switch (type) {
-            case STEAM: {
-                int waterOutput = condenseSteam(consumedAmount);
-                outputCoolingWater(waterOutput);
-                break;
-            }
-            case DENSE_STEAM: {
-                // v1.10.61：致密族换算 long 化——consumedAmount×1000 在消耗 >2.147M L/t 时 int 溢出
-                long equivalentSteam = (long) consumedAmount * 1000;
-                int waterOutput = condenseSteam(equivalentSteam);
-                outputCoolingWater(waterOutput);
-                break;
-            }
-            case SH_STEAM: {
-                // 循环超限：过热蒸汽直接冷凝为蒸馏水（原输出冷却蒸汽）
-                if (overlimit) {
-                    outputCoolingWater(condenseSteam(consumedAmount));
-                } else {
-                    outputCoolingSteam(saturatedAmount);
-                }
-                break;
-            }
-            case DENSE_SH_STEAM: {
-                // 循环超限：致密过热蒸汽按 1L:1000L 换算后冷凝为蒸馏水（原输出 DenseSteam）
-                if (overlimit) {
-                    // v1.10.61：致密族换算 long 化——consumedAmount×1000 可超 int max（见 condenseSteam）
-                    long equivalentSteam = (long) consumedAmount * 1000;
-                    outputCoolingWater(condenseSteam(equivalentSteam));
-                } else {
-                    FluidStack denseSteam = Materials.DenseSteam.getGas(saturatedAmount);
-                    if (denseSteam != null) addOutput(denseSteam);
-                }
-                break;
-            }
-            case SC_STEAM: {
-                // 循环超限：超临界蒸汽直接冷凝为蒸馏水（原输出 ic2superheatedsteam）
-                if (overlimit) {
-                    outputCoolingWater(condenseSteam(consumedAmount));
-                } else {
-                    FluidStack shSteam = FluidRegistry.getFluidStack("ic2superheatedsteam", saturatedAmount);
-                    if (shSteam != null) addOutput(shSteam);
-                }
-                break;
-            }
-            case DENSE_SC_STEAM: {
-                // 循环超限：致密超临界蒸汽按 1L:1000L 换算后冷凝为蒸馏水（原输出 DenseSuperheatedSteam）
-                if (overlimit) {
-                    // v1.10.61：致密族换算 long 化——consumedAmount×1000 可超 int max（见 condenseSteam）
-                    long equivalentSteam = (long) consumedAmount * 1000;
-                    outputCoolingWater(condenseSteam(equivalentSteam));
-                } else {
-                    FluidStack denseSHSteam = Materials.DenseSuperheatedSteam.getGas(saturatedAmount);
-                    if (denseSHSteam != null) addOutput(denseSHSteam);
-                }
-                break;
-            }
-            default:
-                break;
+        SteamFuel fuel = type.fuel();
+        if (fuel == null || consumedAmount <= 0) return;
+        if (fuel.condenses() || isCycleOverlimitActive()) {
+            long equivalent = Math.min(consumedAmount, (Long.MAX_VALUE - excessWater) / fuel.density())
+                * fuel.density();
+            outputCoolingWater(condenseSteam(equivalent));
+            return;
         }
+
+        if (fuel.coolant() == null) return;
+        FluidStack coolant = new FluidStack(fuel.coolant(), (int) Math.min(Integer.MAX_VALUE, consumedAmount));
+        for (MTEPressureSteamCoolingHatch hatch : GTUtility.validMTEList(mPressureCoolingHatches)) {
+            coolant.amount -= hatch.acceptCoolingFluid(coolant, true);
+            if (coolant.amount <= 0) return;
+        }
+        addOutput(coolant);
     }
 
     // v1.10.61：condenseSteam long 化——致密族 equivalentSteam（consumedAmount×1000）可超 int max；
@@ -1199,34 +1158,17 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     private void outputCoolingWater(int waterAmount) {
         if (waterAmount <= 0) return;
-        boolean pushedToCoolingHatch = false;
-        for (MTESteamCoolingHatch hatch : mSteamCoolingHatches) {
-            int pushed = hatch.pushCoolingWater(waterAmount);
-            if (pushed > 0) {
-                waterAmount -= pushed;
-                pushedToCoolingHatch = true;
-            }
-            if (waterAmount <= 0) return;
+        FluidStack coolant = GTModHandler.getDistilledWater(waterAmount);
+        if (coolant == null) return;
+        for (MTESteamCoolingHatch hatch : GTUtility.validMTEList(mSteamCoolingHatches)) {
+            coolant.amount -= hatch.pushCoolingWater(coolant.amount);
+            if (coolant.amount <= 0) return;
         }
-        if (!pushedToCoolingHatch || waterAmount > 0) {
-            addOutput(GTModHandler.getDistilledWater(waterAmount));
+        for (MTEPressureSteamCoolingHatch hatch : GTUtility.validMTEList(mPressureCoolingHatches)) {
+            coolant.amount -= hatch.acceptCoolingFluid(coolant, true);
+            if (coolant.amount <= 0) return;
         }
-    }
-
-    private void outputCoolingSteam(int steamAmount) {
-        if (steamAmount <= 0) return;
-        boolean pushedToCoolingHatch = false;
-        for (MTEPressureSteamCoolingHatch hatch : mPressureCoolingHatches) {
-            int pushed = hatch.pushCoolingSteam(steamAmount);
-            if (pushed > 0) {
-                steamAmount -= pushed;
-                pushedToCoolingHatch = true;
-            }
-            if (steamAmount <= 0) return;
-        }
-        if (!pushedToCoolingHatch || steamAmount > 0) {
-            addOutput(gregtech.api.enums.Materials.Steam.getGas(steamAmount));
-        }
+        addOutput(coolant);
     }
 
     @Override
@@ -1290,6 +1232,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setInteger("excessWater", excessWater);
+        aNBT.setInteger("lastCoolingFuel", lastCoolingFuel.ordinal());
         aNBT.setInteger("mCasingTier", mCasingTier);
         aNBT.setInteger("mMaterialTier", mMaterialTier);
         aNBT.setInteger("mTheoreticalEUt", mTheoreticalEUt);
@@ -1309,6 +1252,10 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         excessWater = aNBT.getInteger("excessWater");
+        int previousFuel = aNBT.hasKey("lastCoolingFuel")
+            ? aNBT.getInteger("lastCoolingFuel")
+            : aNBT.getInteger("mSteamType");
+        lastCoolingFuel = SteamType.values()[Math.max(0, Math.min(previousFuel, SteamType.values().length - 1))];
         mCasingTier = aNBT.getInteger("mCasingTier");
         setMaterialTier(aNBT.hasKey("mMaterialTier") ? aNBT.getInteger("mMaterialTier") : -1);
         mTheoreticalEUt = aNBT.getInteger("mTheoreticalEUt");

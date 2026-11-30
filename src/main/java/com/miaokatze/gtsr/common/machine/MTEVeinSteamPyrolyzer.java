@@ -14,7 +14,6 @@ import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -29,9 +28,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -42,6 +39,8 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.common.api.enums.GTSRHatchElement;
@@ -55,7 +54,6 @@ import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
@@ -70,13 +68,17 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.common.UndergroundOil;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPyrolyzer>
-    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, SteamFuelHost {
+
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("vein_steam_pyrolyzer", -3, -1, -1, 4, 6, 6);
@@ -121,8 +123,10 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
 
     // 储量上限与保险阈值口径：每抽 L 数（玩家探测可见值）= GT5U 内部 amount ÷ UndergroundOil.DIVIDER(5000)。
     // 自然生成油田每抽最高 350，上限 500/2000 不影响自然储量；>10000 只可能是无上限时期的 bug 遗留
-    private static final int CAP_PER_OP_BRONZE = 500;
-    private static final int CAP_PER_OP_STEEL = 2000;
+    private static final int[] CAP_PER_OP = { 500, 2_000, 3_000, 4_500, 6_000, 8_000 };
+    private static final int[] INCREASE_PER_OP = { 2, 5, 8, 12, 18, 28 };
+    private static final int[] CYCLE_TICKS = { 7_200, 3_600, 2_850, 2_200, 1_650, 1_200 };
+    private static final int[] STEAM_RATE = { 50, 200, 430, 840, 1_720, 3_800 };
     private static final int BUG_THRESHOLD_PER_OP = 10000;
 
     private static IStructureDefinition<MTEVeinSteamPyrolyzer> STRUCTURE_DEFINITION = null;
@@ -135,6 +139,8 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     public int mSetTier = -1;
 
     private boolean mApplyFluidIncrease = false;
+    private int paidRefillTier;
+    private boolean lastRefillExhausted;
     public String mLockedFluidName = "";
     public int mChipRangeBonus = 0;
     // MUI1 客户端没有服务端仓口列表，蒸汽类型通过专用同步通道显示。
@@ -159,45 +165,42 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     }
 
     @Override
+    public int steamMaterialRank() {
+        return mSetTier;
+    }
+
+    @Override
+    public int steamCycleGroupKey() {
+        return Math.max(0, mChunkRange);
+    }
+
+    @Override
     public boolean isHighPressure() {
-        return mSetTier >= 2;
+        return mSetTier >= 2 && mSetTier <= 6;
     }
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings3) {
-            if (meta == 13) return 1;
-            if (meta == 14) return 2;
-        }
-        return null;
+        return OrdinarySteamMaterials.fireboxRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier == 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
     }
 
     /**
@@ -277,9 +280,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                                 MTEVeinSteamPyrolyzer::onCasingAdded,
                                 ofBlocksTiered(
                                     MTEVeinSteamPyrolyzer::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
                                     (MTEVeinSteamPyrolyzer t, Integer tier) -> t.mSetTier = tier,
                                     (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))
@@ -289,8 +290,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                         MTEVeinSteamPyrolyzer::onCasingAdded,
                         ofBlocksTiered(
                             MTEVeinSteamPyrolyzer::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            OrdinarySteamMaterials.gearChoices(),
                             -1,
                             (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))
@@ -301,9 +301,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                         FireboxEffects.element(
                             ofBlocksTiered(
                                 MTEVeinSteamPyrolyzer::getFireboxTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
-                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTEVeinSteamPyrolyzer t, Integer tier) -> {
                                     if (tier > t.mSetTier) t.mSetTier = tier;
@@ -315,9 +313,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                         MTEVeinSteamPyrolyzer::onCasingAdded,
                         ofBlocksTiered(
                             MTEVeinSteamPyrolyzer::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))
@@ -401,8 +397,10 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         IGregTechTileEntity baseTE = getBaseMetaTileEntity();
         if (baseTE.getWorld().isRemote) return CheckRecipeResultRegistry.NO_RECIPE;
 
-        int controllerChunkX = baseTE.getXCoord() >> 4;
-        int controllerChunkZ = baseTE.getZCoord() >> 4;
+        if (lastRefillExhausted) {
+            lastRefillExhausted = false;
+            return CheckRecipeResultRegistry.NO_RECIPE;
+        }
 
         if (mLockedFluid == null) {
             FluidStack undergroundFluid = UndergroundOil.undergroundOilReadInformation(baseTE);
@@ -423,55 +421,12 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
             mVeinChunks.clear();
         }
 
-        if (mVeinChunks.isEmpty()) {
-            FluidStack tOil = new FluidStack(mLockedFluid, 0);
-            int xStart = Math.floorDiv(controllerChunkX, currentRange) * currentRange;
-            int zStart = Math.floorDiv(controllerChunkZ, currentRange) * currentRange;
-            for (int i = 0; i < currentRange; i++) {
-                for (int j = 0; j < currentRange; j++) {
-                    FluidStack tFluid = UndergroundOil.undergroundOil(baseTE.getWorld(), xStart + i, zStart + j, -1);
-                    if (tFluid != null && tOil.isFluidEqual(tFluid) && tFluid.amount > 0) {
-                        mVeinChunks.add(new ChunkCoordIntPair(xStart + i, zStart + j));
-                    }
-                }
-            }
-            if (mVeinChunks.isEmpty()) {
-                return CheckRecipeResultRegistry.NO_RECIPE;
-            }
-        }
+        if (mVeinChunks.isEmpty()) findVeinChunks(baseTE, currentRange);
+        if (mVeinChunks.isEmpty()) return CheckRecipeResultRegistry.NO_RECIPE;
 
-        if (mApplyFluidIncrease) {
-            mApplyFluidIncrease = false;
-            int increasePerOp = mSetTier == 2 ? 25000 : 10000;
-            int capInternal = (mSetTier == 2 ? CAP_PER_OP_STEEL : CAP_PER_OP_BRONZE) * UndergroundOil.DIVIDER;
-            int bugThreshold = BUG_THRESHOLD_PER_OP * UndergroundOil.DIVIDER;
-            int totalIncreased = 0;
-            for (Iterator<ChunkCoordIntPair> it = mVeinChunks.iterator(); it.hasNext();) {
-                ChunkCoordIntPair chunk = it.next();
-                UndergroundOilHelper.capFluidAmountIfBug(
-                    baseTE.getWorld(),
-                    chunk.chunkXPos,
-                    chunk.chunkZPos,
-                    capInternal,
-                    bugThreshold);
-                int actual = UndergroundOilHelper.increaseFluidAmount(
-                    baseTE.getWorld(),
-                    chunk.chunkXPos,
-                    chunk.chunkZPos,
-                    increasePerOp,
-                    capInternal);
-                totalIncreased += actual;
-            }
-            if (totalIncreased <= 0) {
-                mVeinChunks.clear();
-                return CheckRecipeResultRegistry.NO_RECIPE;
-            }
-        }
-
-        int steamPerTick = mSetTier == 2 ? 200 : 50;
-        int workTime = mSetTier == 2 ? 3600 : 7200;
-        lEUt = -steamPerTick;
-        mMaxProgresstime = workTime;
+        int material = OrdinarySteamMaterials.index(mSetTier);
+        lEUt = -STEAM_RATE[material];
+        mMaxProgresstime = CYCLE_TICKS[material];
         // 必须显式置满效率：自定义 checkProcessing 不经过标准 processingLogic 流程的
         // mEfficiency 初始化（MTEMultiBlockBase 中仅该流程在配方启动时设效率），而父类
         // MTESteamMultiBlockBase.onRunningTick 按 -lEUt*10000/max(1000,mEfficiency) 扣蒸汽；
@@ -481,8 +436,44 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         mEfficiencyIncrease = 10000;
         mOutputItems = emptyItemStackArray;
         mApplyFluidIncrease = true;
+        paidRefillTier = mSetTier;
         updateSlots();
         return CheckRecipeResultRegistry.SUCCESSFUL;
+    }
+
+    private void findVeinChunks(IGregTechTileEntity base, int range) {
+        if (mLockedFluid == null || range < 1 || range > 8) return;
+        int xStart = Math.floorDiv(base.getXCoord() >> 4, range) * range;
+        int zStart = Math.floorDiv(base.getZCoord() >> 4, range) * range;
+        for (int x = xStart; x < xStart + range; x++) {
+            for (int z = zStart; z < zStart + range; z++) {
+                FluidStack fluid = UndergroundOil.undergroundOil(base.getWorld(), x, z, -1);
+                if (fluid != null && fluid.getFluid() == mLockedFluid && fluid.amount > 0) {
+                    mVeinChunks.add(new ChunkCoordIntPair(x, z));
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void outputAfterRecipe() {
+        if (!mApplyFluidIncrease) return;
+        mApplyFluidIncrease = false;
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (mVeinChunks.isEmpty()) findVeinChunks(base, mChunkRange);
+        int material = OrdinarySteamMaterials.index(paidRefillTier);
+        int limit = CAP_PER_OP[material] * UndergroundOil.DIVIDER;
+        int increase = INCREASE_PER_OP[material] * UndergroundOil.DIVIDER;
+        int total = 0;
+        for (ChunkCoordIntPair chunk : mVeinChunks) {
+            int x = chunk.chunkXPos, z = chunk.chunkZPos;
+            if (UndergroundOilHelper.getFluidType(base.getWorld(), x, z) != mLockedFluid) continue;
+            UndergroundOilHelper.capFluidAmountIfBug(base.getWorld(), x, z, limit, BUG_THRESHOLD_PER_OP * UndergroundOil.DIVIDER);
+            total += UndergroundOilHelper.increaseFluidAmount(base.getWorld(), x, z, increase, limit);
+        }
+        lastRefillExhausted = total == 0;
+        if (lastRefillExhausted) mVeinChunks.clear();
+        markDirty();
     }
 
     @Override
@@ -587,6 +578,17 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         }
         aNBT.setInteger("mChunkRange", mChunkRange);
         aNBT.setInteger("mSetTier", mSetTier);
+        aNBT.setBoolean("gtsrPaidVeinPending", mApplyFluidIncrease);
+        aNBT.setInteger("gtsrPaidVeinTier", paidRefillTier);
+        if (mApplyFluidIncrease && !mVeinChunks.isEmpty()) {
+            int[] chunks = new int[2 * mVeinChunks.size()];
+            for (int i = 0; i < mVeinChunks.size(); i++) {
+                ChunkCoordIntPair chunk = mVeinChunks.get(i);
+                chunks[2 * i] = chunk.chunkXPos;
+                chunks[2 * i + 1] = chunk.chunkZPos;
+            }
+            aNBT.setIntArray("gtsrPaidVeinChunks", chunks);
+        }
     }
 
     @Override
@@ -599,6 +601,15 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         }
         mChunkRange = aNBT.getInteger("mChunkRange");
         mSetTier = aNBT.getInteger("mSetTier");
+        mApplyFluidIncrease = aNBT.hasKey("gtsrPaidVeinPending") ? aNBT.getBoolean("gtsrPaidVeinPending")
+            : mMaxProgresstime > 0;
+        paidRefillTier = aNBT.hasKey("gtsrPaidVeinTier") ? aNBT.getInteger("gtsrPaidVeinTier") : mSetTier;
+        mVeinChunks.clear();
+        int[] chunks = aNBT.getIntArray("gtsrPaidVeinChunks");
+        for (int i = 0; i + 1 < Math.min(chunks.length, 128); i += 2) {
+            var chunk = new ChunkCoordIntPair(chunks[i], chunks[i + 1]);
+            if (!mVeinChunks.contains(chunk)) mVeinChunks.add(chunk);
+        }
     }
 
     public boolean hasSuperheatedSteamInHatch() {
@@ -620,8 +631,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                         + EnumChatFormatting.GOLD
-                        + (mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                            : StatCollector.translateToLocal("gtsr.gui.tier.bronze"))))
+                        + (OrdinarySteamMaterials.displayName(mSetTier))))
             .widget(
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.steam_type")
@@ -663,8 +673,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.type"),
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.building") };
         }
-        String tierText = mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-            : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+        String tierText = OrdinarySteamMaterials.displayName(mSetTier);
         String statusKey;
         EnumChatFormatting statusColor;
         if (mMaxProgresstime > 0) {

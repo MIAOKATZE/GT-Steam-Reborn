@@ -241,8 +241,19 @@ public final class TestLabContracts {
             "steam components run by explicit selection");
         List<TestLabTask> routed = TestLabStructureContractTask.select(steamComponentId);
         require(routed.size() == 1 && steamComponentId.equals(routed.get(0).id()), "steam components use native structure routing");
+        String pressureHatchesId = "followup_pressure_hatches";
+        long pressureHatchCases = tasks.stream().filter(task -> pressureHatchesId.equals(task.id())).count();
+        require(pressureHatchCases == 1 && TestLabCatalog.isExplicitRegression(pressureHatchesId),
+            "pressure hatches run in exactly one explicit native case");
+        List<String> newSteamComponents = Arrays.asList("high_pressure_steam_hatch", "high_pressure_fluid_cooling_hatch",
+            "aluminium_hub_storage_unit", "stainless_steel_hub_storage_unit", "titanium_hub_storage_unit");
+        for (String id : newSteamComponents) {
+            require(tasks.stream().filter(task -> id.equals(task.id()) && TestLabMetadata.defaultIncluded(task)).count() == 1,
+                "new steam component has one default native case: " + id);
+        }
         require(
             tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases - steamComponentCases
+                - pressureHatchCases - newSteamComponents.size()
                 == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
@@ -315,11 +326,11 @@ public final class TestLabContracts {
                 require(!TestLabMetadata.defaultIncluded(task), "natural followup selected implicitly");
             }
         }
-        require(defaults == 95, "default machine suite changed: " + defaults);
+        require(defaults == 95 + newSteamComponents.size(), "default machine suite changed: " + defaults);
         require(representatives == 6, "explicit performance representatives changed: " + representatives);
         require(
             TestLabUiProbes.tasks()
-                .size() == (centerEnabled ? 120 : 119),
+                .size() == (centerEnabled ? 120 : 119) + newSteamComponents.size(),
             "UI catalog lost cases");
         require(
             TestLabUiProbes.tasks()
@@ -342,7 +353,8 @@ public final class TestLabContracts {
                 == centerEnabled,
             "Ore-center graph TCP must follow the registration switch and require two instances");
         List<TestLabTask> performance = TestLabPerformanceTasks.select("all", null);
-        require(performance.size() == (centerEnabled ? 140 : 139), "performance plan changed: " + performance.size());
+        require(performance.size() == (centerEnabled ? 140 : 139) + newSteamComponents.size(),
+            "performance plan changed: " + performance.size());
         for (TestLabTask task : performance) require(
             !task.id()
                 .contains("followup_"),

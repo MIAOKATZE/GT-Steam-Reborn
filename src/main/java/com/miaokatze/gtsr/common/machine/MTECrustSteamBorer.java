@@ -14,6 +14,7 @@ import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCa
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -21,12 +22,11 @@ import javax.annotation.Nullable;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
-import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -38,6 +38,8 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
@@ -52,9 +54,9 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bwcrossmod.galacticgreg.VoidMinerUtility;
 import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
+import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
@@ -63,15 +65,20 @@ import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.ItemEjectionHelper;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBorer>
-    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, SteamFuelHost {
+
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
 
@@ -88,6 +95,11 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     protected static final int STEAM_L_EUT = 100;
     public static final int WORK_TIME_TICKS = 500;
     public static final int STEAM_PER_SECOND = STEAM_L_EUT * 20;
+    private static final int[] STEAM_RATE = { 100, 100, 450, 1_300, 3_000, 8_000 };
+    private static final int[] COLD_TICKS = { 500, 500, 360, 270, 200, 140 };
+    private static final int[] ORE_DRAWS = { 1, 1, 2, 4, 6, 10 };
+    private final List<ItemStack> pendingOres = new ArrayList<>();
+    private int paidDrawCount = 1;
 
     private static IStructureDefinition<MTECrustSteamBorer> STRUCTURE_DEFINITION = null;
 
@@ -124,14 +136,14 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                 "gtsr.gui.crust_borer.steam_cost",
                 "%,.0f L/s",
                 EnumChatFormatting.RED,
-                () -> STEAM_PER_SECOND));
+                this::baseSteamPerSecond));
         bar.registerEntry(
             GTSRProgressEntry.of(
                 "work_cycle",
                 "gtsr.gui.crust_borer.work_cycle",
                 "%.0fs",
                 EnumChatFormatting.YELLOW,
-                () -> WORK_TIME_TICKS / 20.0));
+                () -> baseCycleTicks() / 20.0));
         bar.registerEntry(
             GTSRProgressEntry
                 .of("heat", "gtsr.gui.crust_borer.heat", "%.1f%%", EnumChatFormatting.GOLD, () -> mHeat * 100)
@@ -149,50 +161,60 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     }
 
     @Override
+    public int steamMaterialRank() {
+        return mSetTier;
+    }
+
+    @Override
+    public int steamCycleGroupKey() {
+        return mCurrentDimId & Integer.MAX_VALUE;
+    }
+
+    @Override
     public boolean isHighPressure() {
-        return mSetTier >= 2;
+        return mSetTier >= 2 && mSetTier <= 6;
     }
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        return null;
+        return OrdinarySteamMaterials.pipeRank(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings3 && meta == 13) return 1;
-        if (block == GregTechAPI.sBlockCasings3 && meta == 14) return 2;
-        return null;
+        return OrdinarySteamMaterials.fireboxRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier >= 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
+    }
+
+    @Override
+    public ITexture getCasingTexture() {
+        return Textures.BlockIcons.getCasingTextureForId(getCasingTextureID());
+    }
+
+    public int baseSteamPerSecond() {
+        return 20 * STEAM_RATE[OrdinarySteamMaterials.index(mSetTier)];
+    }
+
+    public int baseCycleTicks() {
+        return (int) Math.max(1, Math.round(COLD_TICKS[OrdinarySteamMaterials.index(mSetTier)] * (1.0 - .5 * mHeat)));
     }
 
     protected void updateAllHatchTextures() {
@@ -214,11 +236,13 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     }
 
     @Override
-    public void onValueUpdate(byte aValue) {}
+    public void onValueUpdate(byte aValue) {
+        mSetTier = aValue >= 1 && aValue <= 6 ? aValue : -1;
+    }
 
     @Override
     public byte getUpdateData() {
-        return 0;
+        return (byte) (mSetTier >= 1 && mSetTier <= 6 ? mSetTier : 0);
     }
 
     protected boolean hasSuperheatedSteamInHatch() {
@@ -280,9 +304,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                                 MTECrustSteamBorer::onCasingAdded,
                                 ofBlocksTiered(
                                     MTECrustSteamBorer::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
                                     (MTECrustSteamBorer t, Integer tier) -> t.mSetTier = tier,
                                     (MTECrustSteamBorer t) -> t.mSetTier)))))
@@ -292,8 +314,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         MTECrustSteamBorer::onCasingAdded,
                         ofBlocksTiered(
                             MTECrustSteamBorer::getPipeTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                            OrdinarySteamMaterials.pipeChoices(),
                             -1,
                             (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTECrustSteamBorer t) -> t.mSetTier)))
@@ -303,8 +324,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         MTECrustSteamBorer::onCasingAdded,
                         ofBlocksTiered(
                             MTECrustSteamBorer::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            OrdinarySteamMaterials.gearChoices(),
                             -1,
                             (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTECrustSteamBorer t) -> t.mSetTier)))
@@ -315,9 +335,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         FireboxEffects.element(
                             ofBlocksTiered(
                                 MTECrustSteamBorer::getFireboxTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
-                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                                 (MTECrustSteamBorer t) -> t.mSetTier))))
@@ -327,9 +345,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         MTECrustSteamBorer::onCasingAdded,
                         ofBlocksTiered(
                             MTECrustSteamBorer::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTECrustSteamBorer t) -> t.mSetTier)))
@@ -418,6 +434,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        if (aBaseMetaTileEntity.isServerSide() && mMachine && !pendingOres.isEmpty()) flushPaidOres();
         super.onPostTick(aBaseMetaTileEntity, aTick);
         machineVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
         if (aTick % 20 != 0) return;
@@ -433,13 +450,16 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
 
     @Override
     public CheckRecipeResult checkProcessing() {
+        if (!pendingOres.isEmpty()) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
         if (!canMineInCurrentDim) {
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
 
         if (getTotalSteamStored() > 0) {
-            lEUt = -STEAM_L_EUT;
-            mMaxProgresstime = (int) Math.max(1, Math.round(WORK_TIME_TICKS * (1.0d - 0.5d * mHeat)));
+            int material = OrdinarySteamMaterials.index(mSetTier);
+            lEUt = -STEAM_RATE[material];
+            mMaxProgresstime = baseCycleTicks();
+            paidDrawCount = ORE_DRAWS[material];
             // 显式置满效率：自定义 checkProcessing 不经标准流程的 mEfficiency 初始化，
             // 父类 onRunningTick 按 -lEUt*10000/max(1000,mEfficiency) 扣蒸汽，
             // 效率 <=1000 时 10 倍消耗且缺汽停机归零效率形成恶性循环（同热解机 bug）
@@ -456,15 +476,31 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     @Override
     protected void outputAfterRecipe() {
         if (dropMap != null && dropMap.getTotalWeight() > 0) {
-            GTUtility.ItemId oreId = dropMap.nextOre();
-            if (oreId != null) {
-                ItemStack oreStack = oreId.getItemStack();
-                if (oreStack != null) {
-                    addOutputPartial(oreStack);
-                    mLastOreName = oreStack.getDisplayName();
-                }
+            for (int draw = 0; draw < paidDrawCount; draw++) {
+                GTUtility.ItemId oreId = dropMap.nextOre();
+                ItemStack ore = oreId == null ? null : oreId.getItemStack();
+                if (ore == null) continue;
+                pendingOres.add(ore);
+                mLastOreName = ore.getDisplayName();
             }
         }
+        paidDrawCount = 1;
+        flushPaidOres();
+    }
+
+    private void flushPaidOres() {
+        if (pendingOres.isEmpty()) return;
+        var output = new ItemEjectionHelper(this);
+        List<ItemStack> remainder = new ArrayList<>();
+        for (ItemStack paid : pendingOres) {
+            ItemStack copy = paid.copy();
+            output.ejectStack(copy);
+            if (copy.stackSize > 0) remainder.add(copy);
+        }
+        output.commit();
+        pendingOres.clear();
+        pendingOres.addAll(remainder);
+        markDirty();
     }
 
     @Override
@@ -559,6 +595,11 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         aNBT.setInteger("mCurrentDimId", mCurrentDimId);
         aNBT.setBoolean("canMineInCurrentDim", canMineInCurrentDim);
         aNBT.setString("mLastOreName", mLastOreName);
+        aNBT.setInteger("mSetTier", mSetTier);
+        aNBT.setInteger("gtsrPaidBorerDraws", paidDrawCount);
+        var ores = new NBTTagList();
+        for (ItemStack ore : pendingOres) ores.appendTag(ore.writeToNBT(new NBTTagCompound()));
+        if (ores.tagCount() > 0) aNBT.setTag("gtsrPendingBorerOres", ores);
     }
 
     @Override
@@ -567,6 +608,14 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         mCurrentDimId = aNBT.getInteger("mCurrentDimId");
         canMineInCurrentDim = aNBT.getBoolean("canMineInCurrentDim");
         mLastOreName = aNBT.getString("mLastOreName");
+        mSetTier = aNBT.hasKey("mSetTier") ? aNBT.getInteger("mSetTier") : -1;
+        paidDrawCount = Math.max(1, Math.min(ORE_DRAWS[5], aNBT.getInteger("gtsrPaidBorerDraws")));
+        pendingOres.clear();
+        NBTTagList ores = aNBT.getTagList("gtsrPendingBorerOres", 10);
+        for (int index = 0; index < Math.min(ORE_DRAWS[5], ores.tagCount()); index++) {
+            ItemStack ore = ItemStack.loadItemStackFromNBT(ores.getCompoundTagAt(index));
+            if (ore != null && ore.stackSize > 0) pendingOres.add(ore);
+        }
         mHeat = aNBT.hasKey("mHeat") ? aNBT.getDouble("mHeat") : 0.0d;
         if (canMineInCurrentDim) {
             calculateDropMap();
@@ -582,8 +631,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                         + EnumChatFormatting.GOLD
-                        + (mSetTier == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                            : mSetTier == 1 ? StatCollector.translateToLocal("gtsr.gui.tier.bronze") : "None")))
+                        + OrdinarySteamMaterials.displayName(mSetTier)))
             .widget(new FakeSyncWidget.IntegerSyncer(() -> mSetTier, val -> mSetTier = val))
             .widget(new TextWidget().setStringSupplier(() -> {
                 String statusText;
@@ -617,13 +665,13 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.steam_cost")
                         + EnumChatFormatting.RED
-                        + NumberFormatUtil.formatNumber(STEAM_PER_SECOND)
+                         + NumberFormatUtil.formatNumber(baseSteamPerSecond())
                         + " L/s"))
             .widget(
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.work_cycle")
                         + EnumChatFormatting.YELLOW
-                        + (WORK_TIME_TICKS / 20)
+                         + (baseCycleTicks() / 20.0)
                         + "s"));
     }
 
@@ -644,7 +692,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         String oreInfo = mLastOreName != null && !mLastOreName.isEmpty() ? EnumChatFormatting.GREEN + mLastOreName
             : EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.gui.none");
         boolean boosted = hasSuperheatedSteamInHatch();
-        int workTime = boosted ? WORK_TIME_TICKS / 4 : WORK_TIME_TICKS;
+        int workTime = boosted ? baseCycleTicks() / 4 : baseCycleTicks();
         String statusText;
         if (!canMineInCurrentDim) {
             statusText = EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.crust_borer.invalid_dim");
@@ -662,7 +710,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.mining") + oreInfo,
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.steam_cost")
                 + EnumChatFormatting.RED
-                + NumberFormatUtil.formatNumber(STEAM_PER_SECOND)
+                + NumberFormatUtil.formatNumber(baseSteamPerSecond())
                 + " L/s",
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.work_cycle")
                 + EnumChatFormatting.YELLOW

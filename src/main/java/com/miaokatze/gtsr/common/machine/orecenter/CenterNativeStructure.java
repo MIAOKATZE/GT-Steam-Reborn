@@ -51,7 +51,7 @@ final class CenterNativeStructure implements IStructureDefinition<MTEMineralInte
     synchronized Piece piece(String name) {
         Piece result = pieces.get(name);
         if (result != null) return result;
-        if (!name.matches("tower-(service-)?[0-3]|outer-([0-5]|full)|sector-[0-5]"))
+        if (!name.matches("tower-(service-)?[0-5]|outer-([0-5]|full)|sector-[0-5]"))
             throw new NoSuchElementException("Not a physical ore center piece: " + name);
         Shape shape = CenterStructure.optionalShape(name);
         if (shape == null) throw new NoSuchElementException("Missing ore center piece: " + name);

@@ -8,7 +8,6 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureChecks.require;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -36,7 +35,6 @@ import net.minecraftforge.fluids.IFluidHandler;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -49,30 +47,23 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTESteamHubArrayGui;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
-import com.miaokatze.gtsr.common.machine.base.MTEHubStorageUnit;
-import com.miaokatze.gtsr.common.machine.base.MTEOverpressureHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureSteamCacheNode;
-import com.miaokatze.gtsr.common.machine.base.MTEReinforcedHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEReinforcedSteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
-import com.miaokatze.gtsr.common.machine.base.MTESteamStorageUnit;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
-import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.structure.error.StructureError;
-import gregtech.api.util.HatchElementBuilder;
 import gregtech.api.util.IGTHatchAdder;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.misc.GTStructureChannels;
 
@@ -109,17 +100,14 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
             .addElement(
                 'A',
                 ofChain(
-                    storageConstructionHatches().build(),
+                    storageConstructionHatches(MTESteamHubArray.class).build(),
                     onElementPass(
                         MTESteamHubArray::onCasingAdded,
                         withChannel(
                             "casing",
                             ofBlocksTiered(
                                 MTESteamHubArray::getCasingTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                    Pair.of(GregTechAPI.sBlockCasings2, 0),
-                                    Pair.of(GregTechAPI.sBlockCasings4, 0)),
+                                HubMaterial.casingChoices(),
                                 -1,
                                 (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
                                 (MTESteamHubArray t) -> t.mCasingTier)))))
@@ -137,10 +125,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                             "casing",
                             ofBlocksTiered(
                                 MTESteamHubArray::getCasingTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                    Pair.of(GregTechAPI.sBlockCasings2, 0),
-                                    Pair.of(GregTechAPI.sBlockCasings4, 0)),
+                                HubMaterial.casingChoices(),
                                 -1,
                                 (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
                                 (MTESteamHubArray t) -> t.mCasingTier)))))
@@ -150,10 +135,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                     "casing",
                     ofBlocksTiered(
                         MTESteamHubArray::getPipeTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockCasings2, 12),
-                            Pair.of(GregTechAPI.sBlockCasings2, 13),
-                            Pair.of(GregTechAPI.sBlockCasings2, 15)),
+                        HubMaterial.pipeChoices(),
                         -1,
                         (MTESteamHubArray t, Integer tier) -> t.mPipeTier = tier,
                         (MTESteamHubArray t) -> t.mPipeTier)))
@@ -163,10 +145,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                     "casing",
                     ofBlocksTiered(
                         MTESteamHubArray::getGearTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockCasings2, 2),
-                            Pair.of(GregTechAPI.sBlockCasings2, 3),
-                            Pair.of(GregTechAPI.sBlockCasings2, 15)),
+                        HubMaterial.gearChoices(),
                         -1,
                         (MTESteamHubArray t, Integer tier) -> t.mGearTier = tier,
                         (MTESteamHubArray t) -> t.mGearTier)))
@@ -176,10 +155,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                     "casing",
                     ofBlocksTiered(
                         MTESteamHubArray::getFrameTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID),
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.TungstenSteel.mMetaItemSubID)),
+                        HubMaterial.frameChoices(),
                         -1,
                         (MTESteamHubArray t, Integer tier) -> t.mFrameTier = tier,
                         (MTESteamHubArray t) -> t.mFrameTier)))
@@ -188,56 +164,22 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        if (block == GregTechAPI.sBlockCasings4 && meta == 0) return 3;
-        return null;
+        return HubMaterial.casingTier(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 15) return 3;
-        return null;
+        return HubMaterial.pipeTier(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 15) return 3;
-        return null;
+        return HubMaterial.gearTier(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.TungstenSteel.mMetaItemSubID) return 3;
-        return null;
-    }
-
-    private static HatchElementBuilder<MTESteamHubArray> storageConstructionHatches() {
-        HatchElementBuilder<MTESteamHubArray> builder = buildHatchAdder(MTESteamHubArray.class)
-            .anyOf(
-                SteamHubStorageElement.PressureUnit,
-                SteamHubStorageElement.ReinforcedUnit,
-                SteamHubStorageElement.OverpressureUnit)
-            .casingIndex(CASING_INDEX)
-            .hint(2);
-        return builder.hatchItemFilterAnd((controller, trigger) -> {
-            int selectedTier = trigger == null ? 1 : ChannelDataAccessor.getChannelData(trigger, "casing");
-            int casingTier = Math.max(1, Math.min(3, selectedTier));
-            return stack -> {
-                IMetaTileEntity mte = ItemMachines.getMetaTileEntity(stack);
-                return switch (casingTier) {
-                    case 1 -> mte instanceof MTEHubStorageUnit;
-                    case 2 -> mte instanceof MTEReinforcedHubStorageUnit;
-                    default -> mte instanceof MTEOverpressureHubStorageUnit;
-                };
-            };
-        });
+        return HubMaterial.frameTier(block, meta);
     }
 
     private enum SteamHubHatchElement implements IHatchElement<MTESteamHubArray> {
@@ -290,55 +232,9 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         }
     }
 
-    private enum SteamHubStorageElement implements IHatchElement<MTESteamHubArray> {
-
-        PressureUnit(MTESteamHubArray::addPressureUnitToMachineList, MTEHubStorageUnit.class),
-        ReinforcedUnit(MTESteamHubArray::addReinforcedUnitToMachineList, MTEReinforcedHubStorageUnit.class),
-        OverpressureUnit(MTESteamHubArray::addOverpressureUnitToMachineList, MTEOverpressureHubStorageUnit.class);
-
-        private final List<Class<? extends IMetaTileEntity>> mteClasses;
-        private final IGTHatchAdder<MTESteamHubArray> adder;
-
-        @SafeVarargs
-        SteamHubStorageElement(IGTHatchAdder<MTESteamHubArray> adder, Class<? extends IMetaTileEntity>... classes) {
-            this.mteClasses = Collections.unmodifiableList(Arrays.asList(classes));
-            this.adder = adder;
-        }
-
-        @Override
-        public List<? extends Class<? extends IMetaTileEntity>> mteClasses() {
-            return mteClasses;
-        }
-
-        @Override
-        public IGTHatchAdder<? super MTESteamHubArray> adder() {
-            return adder;
-        }
-
-        @Override
-        public String getDescriptionLangKey() {
-            return "gtsr.hatch_element." + name();
-        }
-
-        @Override
-        public String getDisplayName() {
-            return StatCollector.translateToLocal(getDescriptionLangKey());
-        }
-
-        @Override
-        public long count(MTESteamHubArray t) {
-            if (this == PressureUnit) return t.mPressureUnitCount;
-            if (this == ReinforcedUnit) return t.mReinforcedUnitCount;
-            return t.mOverpressureUnitCount;
-        }
-    }
-
     private final ArrayList<MTESteamHubInputHatch> mSteamInputHatches = new ArrayList<>();
     private final ArrayList<MTESteamHubOutputHatch> mSteamOutputHatches = new ArrayList<>();
 
-    public int mPressureUnitCount = 0;
-    public int mReinforcedUnitCount = 0;
-    public int mOverpressureUnitCount = 0;
     private int mCasingAmount = 0;
     private int mGearTier = -1;
     public long mSteamStored = 0;
@@ -362,7 +258,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
             "storage_units",
             "gtsr.gui.steam_hub.storage_units",
             EnumChatFormatting.GOLD,
-            () -> mPressureUnitCount + mReinforcedUnitCount + mOverpressureUnitCount,
+            this::getTotalUnitCount,
             v -> (long) v + "/" + (25 * mStackCount));
         registerEntryCustom(
             "steam_buffer",
@@ -443,9 +339,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     protected void resetFamilyStructureState() {
-        mPressureUnitCount = 0;
-        mReinforcedUnitCount = 0;
-        mOverpressureUnitCount = 0;
         mCasingAmount = 0;
         mGearTier = -1;
         mSteamInputHatches.clear();
@@ -465,21 +358,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     protected boolean areTiersConsistent() {
         return mCasingTier == mPipeTier && mCasingTier == mGearTier && mCasingTier == mFrameTier;
-    }
-
-    @Override
-    protected boolean checkUnitRules(List<StructureError> errors) {
-        if (!require(mSetTier != 1 || (mReinforcedUnitCount <= 0 && mOverpressureUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier != 2 || (mPressureUnitCount <= 0 && mOverpressureUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier < 3 || (mPressureUnitCount <= 0 && mReinforcedUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier < 3 || mOverpressureUnitCount > 0, errors)) return false;
-        return require((mPressureUnitCount + mReinforcedUnitCount + mOverpressureUnitCount) > 0, errors);
     }
 
     @Override
@@ -520,36 +398,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         return false;
     }
 
-    public boolean addPressureUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEHubStorageUnit) {
-            mPressureUnitCount++;
-            return true;
-        }
-        return false;
-    }
-
-    public boolean addReinforcedUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEReinforcedHubStorageUnit) {
-            mReinforcedUnitCount++;
-            return true;
-        }
-        return false;
-    }
-
-    public boolean addOverpressureUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEOverpressureHubStorageUnit) {
-            mOverpressureUnitCount++;
-            return true;
-        }
-        return false;
-    }
-
     @Override
     public int receiveFluid(FluidStack fluid, boolean doFill) {
         return receiveSteam(fluid, doFill);
@@ -562,7 +410,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     public int receiveSteam(FluidStack aFluid, boolean doFill) {
         if (aFluid == null || aFluid.amount <= 0) return 0;
-        boolean isAllowed = mSetTier >= 3 && hasReinforcedChipInstalled()
+        boolean isAllowed = hasReinforcedChipInstalled()
             ? MTESteamHubOutputHatch.isAnySteamFluid(aFluid)
             : MTESteamHubOutputHatch.isSteamFluid(aFluid);
         if (!isAllowed) return 0;
@@ -690,6 +538,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     public String[] getStructureDescription(ItemStack stackSize) {
         return new String[] { StatCollector.translateToLocal("gtsr.structurelib.channel.steam_hub_height.usage"),
+            StatCollector.translateToLocal("gtsr.structurelib.hub_material_channels"),
             StatCollector.translateToLocal("gtsr.structurelib.hub_storage_rule"),
             StatCollector.translateToLocal("gtsr.structurelib.hub_ports_optional") };
     }
@@ -711,9 +560,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     public long getTotalCapacity() {
-        long base = (long) mPressureUnitCount * MTESteamStorageUnit.PRESSURE_CAPACITY
-            + (long) mReinforcedUnitCount * MTESteamStorageUnit.REINFORCED_CAPACITY
-            + (long) mOverpressureUnitCount * MTEOverpressureHubStorageUnit.OVERPRESSURE_CAPACITY;
+        long base = getUnitCapacity(HubMaterial::steamCapacity);
         if (hasReinforcedChipInstalled()) return base * 20;
         return hasHubChipInstalled() ? base * 5 : base;
     }
@@ -723,11 +570,11 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     public int getPressureUnitCount() {
-        return mPressureUnitCount;
+        return getUnitCount(HubMaterial.BRONZE);
     }
 
     public int getReinforcedUnitCount() {
-        return mReinforcedUnitCount;
+        return getUnitCount(HubMaterial.STEEL);
     }
 
     // A04-H3 族差异钩子（服务 tick 骨架见 MTEHubArrayBase.onPostTick：容量钳制→自动输出→同步去重→周期分派）
@@ -888,9 +735,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setLong("mSteamStored", mSteamStored);
-        aNBT.setInteger("mPressureUnitCount", mPressureUnitCount);
-        aNBT.setInteger("mReinforcedUnitCount", mReinforcedUnitCount);
-        aNBT.setInteger("mOverpressureUnitCount", mOverpressureUnitCount);
+        saveUnitCounts(aNBT, "mPressureUnitCount", "mReinforcedUnitCount", "mOverpressureUnitCount");
         aNBT.setInteger("mGearTier", mGearTier);
         aNBT.setLong("mTickCounter", mTickCounter);
         if (mStoredFluidType != null) {
@@ -921,9 +766,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mSteamStored = aNBT.getLong("mSteamStored");
-        mPressureUnitCount = aNBT.getInteger("mPressureUnitCount");
-        mReinforcedUnitCount = aNBT.getInteger("mReinforcedUnitCount");
-        mOverpressureUnitCount = aNBT.getInteger("mOverpressureUnitCount");
+        loadUnitCounts(aNBT, "mPressureUnitCount", "mReinforcedUnitCount", "mOverpressureUnitCount");
         mGearTier = aNBT.getInteger("mGearTier");
         mTickCounter = aNBT.getLong("mTickCounter");
         if (aNBT.hasKey("mStoredFluidType")) {
@@ -959,11 +802,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
-    protected int getTotalUnitCount() {
-        return mPressureUnitCount + mReinforcedUnitCount + mOverpressureUnitCount;
-    }
-
-    @Override
     protected String bufferLangKey() {
         return "gtsr.gui.steam_hub.steam_buffer";
     }
@@ -971,12 +809,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     protected Fluid familyFallbackFluid() {
         return FluidRegistry.getFluid("steam");
-    }
-
-    /** 历史行为保留：Waila 等级行仅两档（tier≥3 显示 bronze 文案，与 GUI/drawTexts 三档不一致为现状）。 */
-    @Override
-    protected String tierDisplayText() {
-        return StatCollector.translateToLocal(mSetTier == 2 ? "gtsr.gui.tier.steel" : "gtsr.gui.tier.bronze");
     }
 
     @Override
@@ -997,11 +829,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     protected void addFamilySyncers(DynamicPositionedColumn screenElements) {
-        screenElements
-            .widget(new FakeSyncWidget.IntegerSyncer(() -> mPressureUnitCount, val -> mPressureUnitCount = val))
-            .widget(new FakeSyncWidget.IntegerSyncer(() -> mReinforcedUnitCount, val -> mReinforcedUnitCount = val))
-            .widget(new FakeSyncWidget.IntegerSyncer(() -> mOverpressureUnitCount, val -> mOverpressureUnitCount = val))
-            .widget(new FakeSyncWidget.LongSyncer(() -> mSteamStored, val -> mSteamStored = val));
+        screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mSteamStored, val -> mSteamStored = val));
     }
 
     @Override

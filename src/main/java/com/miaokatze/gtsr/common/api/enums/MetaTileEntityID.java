@@ -96,6 +96,12 @@ public enum MetaTileEntityID {
     CRITICAL_INPUT_BUS_ME(269),
     CRITICAL_OUTPUT_HATCH_ME(270),
     CRITICAL_OUTPUT_BUS_ME(271),
+    // 272 was used by the old mineral center and remains reserved for its migration.
+    HIGH_PRESSURE_FLUID_COOLING_HATCH(273),
+    ALUMINIUM_HUB_STORAGE_UNIT(274),
+    STAINLESS_STEEL_HUB_STORAGE_UNIT(275),
+    TITANIUM_HUB_STORAGE_UNIT(276),
+    HIGH_PRESSURE_STEAM_HATCH(277),
 
     // --- 集群段 (相对 351-364；蒸汽动力矿物处理物流工程集群：总控1+工作7+增幅5+物流1) ---
     // 全新 ID 段，无旧存档机器。

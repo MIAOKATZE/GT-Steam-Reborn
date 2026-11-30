@@ -25,6 +25,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
@@ -54,7 +55,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 final class TestLabIntegrationCenterMachine implements TestLabTask {
 
     static final String ID = "ore_integration_center.machine";
-    private static final int ORE_COUNT = 8, STEAM_FILL = 4096;
+    private static final int ORE_COUNT = 8, STEAM_FILL = 4096, FUEL_FILL = 512000;
 
     private final boolean useMeForRestart;
     private final List<int[]> positions = new ArrayList<>();
@@ -65,7 +66,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private long buildNanos, initialSequence;
     private IGregTechTileEntity controller, input, output;
     private MTEMineralIntegrationCenter center;
-    private MTEHatchInput steam, ordinaryInput;
+    private MTEHatchHighPressureSteamInput steam;
+    private MTEHatchInput ordinaryInput;
     private MTESteamCoolingHatch cooling;
     private long expectedWater;
     private ItemStack ore, product;
@@ -196,13 +198,13 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 phase = 10;
             } else if (phase == 10 && center.mMachine) {
                 assertFormedWithFourPorts();
-                steam = (MTEHatchInput) TestLabFixtures
+                steam = (MTEHatchHighPressureSteamInput) TestLabFixtures
                     .machine(
                         world,
                         x + 7,
                         y,
                         z,
-                        GTSRItemList.SteamInputHatchGeneric.get(1)
+                        GTSRItemList.HighPressureSteamHatch.get(1)
                             .getItemDamage())
                     .getMetaTileEntity();
                 cooling = (MTESteamCoolingHatch) TestLabFixtures
@@ -229,9 +231,9 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             } else if (phase == 11 && elapsedTicks >= checkHatchesAt && formedAtTier(expectedCasingTier)) {
                 checkHatchTextures(world, expectedCasingTier);
                 ItemStack tower = GTSRItemList.OreIntegrationCenter
-                    .get(expectedCasingTier == 3 ? 1 : expectedCasingTier + 2);
+                    .get(expectedCasingTier == 5 ? 1 : expectedCasingTier + 2);
                 center.construct(tower, false);
-                if (expectedCasingTier == 3) phase = 12;
+                if (expectedCasingTier == 5) phase = 12;
                 else expectedCasingTier++;
             } else if (phase == 12 && formedAtTier(0)) {
                 checkHatchTextures(world, 0);
@@ -319,13 +321,12 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 FluidStack water = cooling.getFluid();
                 coolingAtCheckpoint = water == null ? null : water.copy();
                 require(
-                    checkpoint.getInteger("CenterSteamKind") == SteamGrade.DENSE_STEAM.ordinal(),
+                    checkpoint.getInteger("CenterSteamKind") == SteamGrade.STEAM.ordinal(),
                     "The ordinary input displaced the dedicated steam hatch");
                 require(ordinaryInput.getFluid().amount == STEAM_FILL, "Ordinary input unexpectedly drained");
-                steamAtPause = steam.getFillableStack().amount;
-                withheld = steam.getFillableStack()
-                    .copy();
-                steam.setFillableStack(null);
+                steamAtPause = steam.getFluid().amount;
+                withheld = steam.drain(steamAtPause, true);
+                require(withheld != null && withheld.amount == steamAtPause, "Could not suspend dedicated steam supply");
                 pauseAt = elapsedTicks;
                 phase = 4;
             } else if (phase == 4 && elapsedTicks >= pauseAt + 8) {
@@ -348,7 +349,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 require(
                     center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
                     "NBT restore lost saved progress");
-                steam.setFillableStack(withheld);
+                require(steam.fill(ForgeDirection.UNKNOWN, withheld, true) == withheld.amount,
+                    "Could not restore the withheld dedicated steam supply");
                 pauseAt = elapsedTicks;
                 controllerTicket = TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, controllerChunk);
                 world.theChunkProviderServer
@@ -371,7 +373,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 center = (MTEMineralIntegrationCenter) controller.getMetaTileEntity();
                 input = tile(world, 5);
                 output = tile(world, -5);
-                steam = (MTEHatchInput) tile(world, 7).getMetaTileEntity();
+                steam = (MTEHatchHighPressureSteamInput) tile(world, 7).getMetaTileEntity();
                 ordinaryInput = (MTEHatchInput) tile(world, 3).getMetaTileEntity();
                 cooling = (MTESteamCoolingHatch) tile(world, -7).getMetaTileEntity();
                 require(
@@ -398,8 +400,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                     after.getTagList("CenterItemOutputs", 10)
                         .tagCount() > 0,
                     "Full bus lost pending outputs");
-                long paid = STEAM_FILL - steam.getFillableStack().amount;
-                int density = SteamGrade.DENSE_STEAM.getDivisor();
+                long paid = FUEL_FILL - steam.getFluid().amount;
+                int density = SteamGrade.STEAM.getDivisor();
                 require(
                     paid == (checkpoint.getLong("CenterSteam") + density - 1) / density,
                     "Steam paid is not the frozen batch total");
@@ -516,6 +518,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             case 1 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
             case 2 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 2);
             case 3 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 0);
+            case 4 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 1);
+            case 5 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 1);
             default -> throw new IllegalArgumentException("Unsupported fixture tier " + tier);
         };
         for (IGregTechTileEntity hatch : hatches) {
@@ -680,11 +684,11 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     }
 
     private void supply() {
-        FluidStack dense = FluidRegistry.getFluidStack(SteamGrade.DENSE_STEAM.getFluidName(), STEAM_FILL);
+        FluidStack normal = FluidRegistry.getFluidStack(SteamGrade.STEAM.getFluidName(), FUEL_FILL);
         FluidStack higher = FluidRegistry.getFluidStack(SteamGrade.DENSE_SUPERHEATED_STEAM.getFluidName(), STEAM_FILL);
         require(
-            dense != null && steam.fill(ForgeDirection.UNKNOWN, dense, true) == STEAM_FILL,
-            "Dedicated hatch rejected dense steam");
+            normal != null && steam.fill(ForgeDirection.UNKNOWN, normal, true) == FUEL_FILL,
+            "Dedicated hatch rejected ordinary steam");
         require(
             higher != null && ordinaryInput.fill(ForgeDirection.UNKNOWN, higher, true) == STEAM_FILL,
             "Ordinary input rejected dense superheated steam");
@@ -704,7 +708,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
         if (mePackageChecks != null) mePackageChecks.stop();
         if (restartMeNetwork != null) restartMeNetwork.stop();
         if (controller != null) controller.disableWorking();
-        if (steam != null) steam.setFillableStack(null);
+        if (steam != null) steam.drain(Integer.MAX_VALUE, true);
     }
 
     @Override

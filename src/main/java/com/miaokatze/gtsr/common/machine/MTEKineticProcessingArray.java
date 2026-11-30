@@ -59,10 +59,15 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEKineticProcessingArrayGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
+import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -84,6 +89,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe;
+import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -98,6 +104,7 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.HatchElementBuilder;
 import gregtech.api.util.IGTHatchAdder;
+import gregtech.api.util.VoidProtectionHelper;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.ParallelHelper;
@@ -164,7 +171,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private enum KineticProcessingArrayHatchElement implements IHatchElement<MTEKineticProcessingArray> {
 
         PressureSteamInput("GTSR.HatchElement.PressureSteamInput",
-            MTEKineticProcessingArray::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class) {
+            MTEKineticProcessingArray::addPressureSteamToMachineList, MTEHatchHighPressureSteamInput.class,
+            MTEHatchPressureSteamInput.class) {
 
             @Override
             public long count(MTEKineticProcessingArray t) {
@@ -173,7 +181,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         },
 
         PressureSteamCooling("GTSR.HatchElement.PressureSteamCooling",
-            MTEKineticProcessingArray::addPressureCoolingToMachineList, MTEPressureSteamCoolingHatch.class) {
+            MTEKineticProcessingArray::addPressureCoolingToMachineList, MTEHighPressureFluidCoolingHatch.class,
+            MTEPressureSteamCoolingHatch.class) {
 
             @Override
             public long count(MTEKineticProcessingArray t) {
@@ -223,6 +232,20 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public double mSteamRate = 0;
     public long mSteamPerAmp = 0;
     public long mRealtimeSteamCost = 0;
+    private static final int TIME_PER_TICK = 32;
+    private final SteamFuelAccount steamAccount = new SteamFuelAccount();
+    private SteamFuel recipeFuel;
+    private SteamFuel checkingFuel;
+    private long recipeEnergyBill;
+    private long recipeSteamBill;
+    private long paidEnergy;
+    private long tickEnergy;
+    private long tickSteam;
+    private int timeBudget;
+    private int workDone;
+    private boolean recipeInputsConsumed;
+    private boolean fuelPaymentUncertain;
+    public int mFuelParallelMultiplier = 1;
     public int mParallelCount = 0;
     public String mMachineName = "";
     public long mMaxRecipeVoltage = 0;
@@ -269,7 +292,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             v -> NumberFormatUtil.formatNumber((long) v) + EnumChatFormatting.WHITE
                 + "/"
                 + EnumChatFormatting.YELLOW
-                + NumberFormatUtil.formatNumber(maxParallel));
+                 + NumberFormatUtil.formatNumber(maxParallel)
+                 + (mFuelParallelMultiplier > 1 ? " ×" + mFuelParallelMultiplier : ""));
     }
 
     /** One material channel validates shell, pipe and gear together; legacy fields remain derived mirrors. */
@@ -489,8 +513,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
         if (mCasingTier <= 0 || mCasingTier > 12
             || mGlassTier < mCasingTier
-            || mMaterialTier < 1
-            || mMaterialTier > 3) {
+            || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -667,7 +690,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     public int getSteamConsumptionRate() {
-        return mMaterialTier >= 3 ? 1 : mMaterialTier == 2 ? 2 : 4;
+        return switch (mMaterialTier) {
+            case RebuiltMachineMaterials.TUNGSTEN_STEEL -> 1;
+            case RebuiltMachineMaterials.TITANIUM -> 2;
+            case RebuiltMachineMaterials.ALUMINIUM, RebuiltMachineMaterials.STAINLESS_STEEL -> 3;
+            default -> 4;
+        };
     }
 
     /** The same final EU drain used by the GT running tick, with the int negation performed as long. */
@@ -807,6 +835,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     @Override
     public boolean onRunningTick(ItemStack aStack) {
+        if (recipeFuel != null) return payRecipeWork();
         long steamPerTick = calculateSteamCostPerTick();
         if (!hasSufficientSuperheatedSteam(steamPerTick) || !hasCoolingSteamSpace(steamPerTick)) {
             stopMachine();
@@ -822,6 +851,141 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
         mRealtimeSteamCost = steamPerTick;
         return true;
+    }
+
+    @Override
+    protected void runMachine(IGregTechTileEntity te, long tick) {
+        timeBudget = TIME_PER_TICK;
+        tickEnergy = 0;
+        tickSteam = 0;
+        do {
+            workDone = 0;
+            super.runMachine(te, tick);
+        } while (workDone > 0 && timeBudget > 0 && mMaxProgresstime > 0 && recipeFuel != null);
+        if (steamAccount.fuel() != null) {
+            mRealtimeSteamCost = tickSteam;
+            drainRecipeCooling();
+        }
+    }
+
+    private boolean payRecipeWork() {
+        if (fuelPaymentUncertain) return false;
+        int timePerWork = TIME_PER_TICK / fuelSpeed(recipeFuel);
+        int work = Math.min(timeBudget / timePerWork, mMaxProgresstime - mProgresstime);
+        if (work <= 0) return false;
+        if (mProgresstime + work == mMaxProgresstime && !hasRecipeOutputRoom()) return false;
+        long eu = SteamWorkBudget.charge(recipeEnergyBill, mMaxProgresstime, mProgresstime, work);
+        long steam = SteamWorkBudget.charge(recipeSteamBill, mMaxProgresstime, mProgresstime, work);
+        if (eu > getMaxInputPower() - tickEnergy) return false;
+        long unpaidEnergy = Math.max(0, eu - paidEnergy);
+        var hatches = getExoticAndNormalEnergyHatchList();
+        drainRecipeCooling();
+        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, recipeFuel, steam, mPressureCoolingHatches)
+            || !SteamWorkBudget.hasEnergy(unpaidEnergy, hatches)
+            || !payRecipeSteam(recipeFuel, steam)) return false;
+        if (unpaidEnergy > 0) {
+            paidEnergy += SteamWorkBudget.takeEnergy(unpaidEnergy, hatches);
+            markDirty();
+        }
+        boolean collectCooling = !mPressureCoolingHatches.isEmpty() || !mOutputHatches.isEmpty();
+        if (paidEnergy < eu
+            || steam > 0 && !steamAccount.spend(recipeFuel, steam, recipeFuel.billingDivisor(), collectCooling))
+            return false;
+        paidEnergy -= eu;
+        tickEnergy += eu;
+        workDone = work;
+        timeBudget -= work * timePerWork;
+        drainRecipeCooling();
+        return true;
+    }
+
+    private boolean hasRecipeOutputRoom() {
+        if (!protectsExcessItem() && !protectsExcessFluid()) return true;
+        return new VoidProtectionHelper().setMachine(this)
+            .setItemOutputs(mOutputItems == null ? GTValues.emptyItemStackArray : mOutputItems)
+            .setFluidOutputs(mOutputFluids == null ? GTValues.emptyFluidStackArray : mOutputFluids)
+            .setMaxParallel(1)
+            .build()
+            .getMaxParallel() > 0;
+    }
+
+    private List<MTEHatch> workingSteamHatches() {
+        List<MTEHatch> hatches = new ArrayList<>(mPressureSteamInputs.size() + mInputHatches.size());
+        hatches.addAll(mPressureSteamInputs);
+        hatches.addAll(mInputHatches);
+        return hatches;
+    }
+
+    private boolean hasRecipeSteam(SteamFuel fuel, long needed) {
+        if (needed == 0) return true;
+        if (needed > Integer.MAX_VALUE || fuel.resolveFluid() == null) return false;
+        FluidStack request = new FluidStack(fuel.resolveFluid(), (int) needed);
+        long supplied = GTSRHatchFluidAccess.probeWorkingFluid(workingSteamHatches(), mDualInputHatches, request);
+        return supplied + PipelessSteamSupport.drain(this, request, needed - supplied, true) >= needed;
+    }
+
+    private boolean payRecipeSteam(SteamFuel fuel, long steam) {
+        int divisor = fuel.billingDivisor();
+        long needed = steamAccount.required(fuel, steam, divisor);
+        if (needed == 0) return true;
+        if (needed > Integer.MAX_VALUE || fuel.resolveFluid() == null) return false;
+        FluidStack request = new FluidStack(fuel.resolveFluid(), (int) needed);
+        List<MTEHatch> hatches = workingSteamHatches();
+        int local = GTSRHatchFluidAccess.probeWorkingFluid(hatches, mDualInputHatches, request);
+        if (local + PipelessSteamSupport.drain(this, request, needed - local, true) < needed) return false;
+        try {
+            GTSRHatchFluidAccess.payWorkingFluid(hatches, mDualInputHatches, request, paid -> {
+                steamAccount.credit(fuel, paid, divisor);
+                tickSteam += paid;
+                markDirty();
+            });
+            long outstanding = steamAccount.required(fuel, steam, divisor);
+            if (outstanding > 0) {
+                int paid = (int) PipelessSteamSupport.drain(this, request, outstanding, false);
+                if (paid > 0) {
+                    steamAccount.credit(fuel, paid, divisor);
+                    tickSteam += paid;
+                    markDirty();
+                }
+            }
+        } catch (RuntimeException uncertain) {
+            fuelPaymentUncertain = true;
+            markDirty();
+            return false;
+        }
+        return steamAccount.required(fuel, steam, divisor) == 0;
+    }
+
+    private void drainRecipeCooling() {
+        SteamFuel source = steamAccount.fuel();
+        if (source == null || source.coolant() == null || steamAccount.pendingCoolant() == 0) return;
+        if (mPressureCoolingHatches.isEmpty()) {
+            if (mOutputHatches.isEmpty()) return;
+            int pending = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
+            FluidStack coolant = new FluidStack(source.coolant(), pending);
+            addOutputPartial(coolant);
+            steamAccount.takeCoolant(pending - coolant.amount);
+            if (pending != coolant.amount) markDirty();
+            return;
+        }
+        for (MTEPressureSteamCoolingHatch hatch : mPressureCoolingHatches) {
+            if (!hatch.isValid()) continue;
+            int pending = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
+            int moved = hatch.acceptCoolingFluid(new FluidStack(source.coolant(), pending), true);
+            if (moved > 0) {
+                steamAccount.takeCoolant(moved);
+                markDirty();
+            }
+            if (steamAccount.pendingCoolant() == 0) break;
+        }
+    }
+
+    static int fuelSpeed(SteamFuel fuel) {
+        return fuel.speed() * (fuel.isDense() ? 2 : 1);
+    }
+
+    static int fuelParallelLimit(int base, SteamFuel fuel) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) base * (fuel.isSupercritical() ? 2 : 1));
     }
 
     @Nonnull
@@ -840,12 +1004,28 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         double rate = getSteamConsumptionRate();
         mSteamRate = rate;
         mSteamPerAmp = (long) (rate * effectiveV);
-        CheckRecipeResult result = super.checkProcessing();
-
-        if (result.wasSuccessful()) {
-            mRealtimeSteamCost = calculateSteamCostPerTick();
-            if (processingLogic != null) {
-                mParallelCount = processingLogic.getCurrentParallels();
+        if (fuelPaymentUncertain) return SimpleCheckRecipeResult.ofFailure("insufficient_steam");
+        CheckRecipeResult result = CheckRecipeResultRegistry.NO_RECIPE;
+        int rank = RebuiltMachineMaterials.materialRank(mMaterialTier);
+        for (SteamFuel candidate : SteamFuel.PRIORITY) {
+            if (candidate.speed() == 1 || !candidate.isAllowed(rank) || candidate.resolveFluid() == null) continue;
+            checkingFuel = candidate;
+            recipeInputsConsumed = false;
+            try {
+                CheckRecipeResult attempt = super.checkProcessing();
+                if (attempt.wasSuccessful()) {
+                    recipeFuel = candidate;
+                    recipeEnergyBill = getActualEnergyUsage() * mMaxProgresstime;
+                    recipeSteamBill = steamCostForEUt(recipeEnergyBill);
+                    paidEnergy = 0;
+                    mFuelParallelMultiplier = candidate.isSupercritical() ? 2 : 1;
+                    mParallelCount = processingLogic.getCurrentParallels();
+                    return attempt;
+                }
+                if (recipeInputsConsumed) return attempt;
+                if (attempt != CheckRecipeResultRegistry.NO_RECIPE) result = attempt;
+            } finally {
+                checkingFuel = null;
             }
         }
 
@@ -853,17 +1033,23 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private double getEUtDiscount() {
-        // Material tier: steel 0.6, titanium 0.4, tungstensteel 0.3.
-        if (mMaterialTier >= 3) return 0.3;
-        if (mMaterialTier >= 2) return 0.4;
-        return 0.6;
+        return switch (mMaterialTier) {
+            case RebuiltMachineMaterials.TUNGSTEN_STEEL -> 0.29;
+            case RebuiltMachineMaterials.TITANIUM -> 0.39;
+            case RebuiltMachineMaterials.ALUMINIUM -> 0.53;
+            case RebuiltMachineMaterials.STAINLESS_STEEL -> 0.47;
+            default -> 0.6;
+        };
     }
 
     private double getDurationModifier() {
-        // Pipe tier 1 (or none): 0.5 (2x speed); tier 2: 0.4 (2.5x); tier 3: 1/3 (3x)
-        if (mMaterialTier >= 3) return 1.0 / 3.0;
-        if (mMaterialTier >= 2) return 0.4;
-        return 0.5;
+        return 1 / switch (mMaterialTier) {
+            case RebuiltMachineMaterials.TUNGSTEN_STEEL -> 3.2;
+            case RebuiltMachineMaterials.TITANIUM -> 2.65;
+            case RebuiltMachineMaterials.ALUMINIUM -> 2.2;
+            case RebuiltMachineMaterials.STAINLESS_STEEL -> 2.35;
+            default -> 2.0;
+        };
     }
 
     @Override
@@ -890,6 +1076,27 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 if (calculatedEUt > Integer.MAX_VALUE) return CheckRecipeResultRegistry.POWER_OVERFLOW;
                 int startingEfficiency = 10000 - (getIdealStatus() - getRepairStatus()) * 1000;
                 long actualEUt = calculatedEUt * 10000L / Math.max(1000, startingEfficiency);
+                if (checkingFuel != null) {
+                    int duration = calculator.getDuration();
+                    if (actualEUt > Long.MAX_VALUE / duration / getSteamConsumptionRate())
+                        return CheckRecipeResultRegistry.POWER_OVERFLOW;
+                    int work = Math.min(duration, fuelSpeed(checkingFuel));
+                    if (actualEUt > getMaxInputPower() / work) return CheckRecipeResultRegistry.insufficientPower(
+                        actualEUt * work);
+                    long steamWork = steamCostForEUt(actualEUt) * work;
+                    long needed = steamAccount.required(checkingFuel, steamWork, checkingFuel.billingDivisor());
+                    long recipeSteam = 0;
+                    FluidStack identity = new FluidStack(checkingFuel.resolveFluid(), 1);
+                    if (recipe.mFluidInputs != null) for (FluidStack input : recipe.mFluidInputs) {
+                        if (input != null && input.amount > 0 && input.isFluidEqual(identity))
+                            recipeSteam += (long) input.amount * preview.getCurrentParallel();
+                    }
+                    if (recipeSteam > Integer.MAX_VALUE || !hasRecipeSteam(checkingFuel, needed + recipeSteam))
+                        return SimpleCheckRecipeResult.ofFailure("insufficient_steam");
+                    if (!SteamWorkBudget.hasCoolingRoom(steamAccount, checkingFuel, steamWork, mPressureCoolingHatches))
+                        return SimpleCheckRecipeResult.ofFailure("gtsr.gui.kinetic_array.cooling_full");
+                    return CheckRecipeResultRegistry.SUCCESSFUL;
+                }
                 long neededSteam = steamCostForEUt(actualEUt);
                 if (neededSteam > 0 && !hasSufficientSuperheatedSteam(neededSteam)) {
                     return SimpleCheckRecipeResult.ofFailure("insufficient_steam");
@@ -915,7 +1122,23 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             @Override
             @Nonnull
             protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
-                return super.createParallelHelper(recipe).setAvailableEUt(getMaxInputPower());
+                ParallelHelper helper = super.createParallelHelper(recipe);
+                if (checkingFuel == null) return helper.setAvailableEUt(getMaxInputPower());
+                int work = Math.min(fuelSpeed(checkingFuel), Math.max(1,
+                    (int) Math.ceil(recipe.mDuration * getDurationModifier())));
+                int efficiency = Math.max(1000, 10000 - (getIdealStatus() - getRepairStatus()) * 1000);
+                long available = getMaxInputPower() / work;
+                available = available / 10000 * efficiency + available % 10000 * efficiency / 10000;
+                return helper.setAvailableEUt(available)
+                    .setMaxParallel(fuelParallelLimit(getTrueParallel(), checkingFuel));
+            }
+
+            @Override
+            @Nonnull
+            protected CheckRecipeResult applyRecipe(@Nonnull GTRecipe recipe, @Nonnull ParallelHelper helper,
+                @Nonnull OverclockCalculator calculator, @Nonnull CheckRecipeResult result) {
+                recipeInputsConsumed = true;
+                return super.applyRecipe(recipe, helper, calculator, result);
             }
         }.setMaxParallelSupplier(this::getTrueParallel)
             .setEuModifierSupplier(this::getEUtDiscount);
@@ -964,6 +1187,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mSteamPerAmp, val -> mSteamPerAmp = val));
         screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mRealtimeSteamCost, val -> mRealtimeSteamCost = val));
         screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> maxParallel, val -> maxParallel = val));
+        screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> mFuelParallelMultiplier,
+            val -> mFuelParallelMultiplier = val));
         screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> mParallelCount, val -> mParallelCount = val));
         screenElements.widget(new FakeSyncWidget.StringSyncer(() -> mMachineName, val -> mMachineName = val));
 
@@ -1040,7 +1265,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                         + EnumChatFormatting.GRAY
                         + "/"
                         + EnumChatFormatting.YELLOW
-                        + maxParallel)
+                        + maxParallel
+                        + (mFuelParallelMultiplier > 1 ? " ×" + mFuelParallelMultiplier : ""))
                 .setTextAlignment(Alignment.CenterLeft)
                 .setDefaultColor(COLOR_TEXT_WHITE.get())
                 .setEnabled(w -> mMachine));
@@ -1060,6 +1286,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         aNBT.setLong("mSteamPerAmp", mSteamPerAmp);
         aNBT.setLong("mRealtimeSteamCost", mRealtimeSteamCost);
         aNBT.setInteger("mParallelCount", mParallelCount);
+        if (recipeFuel != null) aNBT.setString("KineticRecipeFuel", recipeFuel.name());
+        aNBT.setLong("KineticRecipeEnergyBill", recipeEnergyBill);
+        aNBT.setLong("KineticRecipeSteamBill", recipeSteamBill);
+        aNBT.setLong("KineticPaidEnergy", paidEnergy);
+        aNBT.setBoolean("KineticFuelPaymentUncertain", fuelPaymentUncertain);
+        aNBT.setTag("KineticSteamAccount", steamAccount.save());
         if (mMachineName != null && !mMachineName.isEmpty()) {
             aNBT.setString("mMachineName", mMachineName);
         }
@@ -1085,6 +1317,13 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         mSteamPerAmp = aNBT.getLong("mSteamPerAmp");
         mRealtimeSteamCost = aNBT.getLong("mRealtimeSteamCost");
         mParallelCount = aNBT.getInteger("mParallelCount");
+        recipeFuel = SteamFuel.load(aNBT.getString("KineticRecipeFuel"));
+        mFuelParallelMultiplier = recipeFuel != null && recipeFuel.isSupercritical() ? 2 : 1;
+        recipeEnergyBill = Math.max(0, aNBT.getLong("KineticRecipeEnergyBill"));
+        recipeSteamBill = Math.max(0, aNBT.getLong("KineticRecipeSteamBill"));
+        paidEnergy = Math.max(0, aNBT.getLong("KineticPaidEnergy"));
+        fuelPaymentUncertain = aNBT.getBoolean("KineticFuelPaymentUncertain");
+        steamAccount.load(aNBT.getCompoundTag("KineticSteamAccount"));
         mMachineName = aNBT.getString("mMachineName");
         if (aNBT.hasKey("internalMachineStack")) {
             internalMachineStack = ItemStack.loadItemStackFromNBT(aNBT.getCompoundTag("internalMachineStack"));
@@ -1174,7 +1413,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private int getCasingTextureIndex() {
-        if (mTextureMaterialTier >= 1 && mTextureMaterialTier <= 3) {
+        if (RebuiltMachineMaterials.materialRank(mTextureMaterialTier) != 0) {
             var casing = SHELL_CHOICES.get(mTextureMaterialTier - 1);
             return GTUtility.getCasingTextureIndex(casing.getLeft(), casing.getRight());
         }
@@ -1218,16 +1457,16 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         int voltageTier = aValue & 0x0F;
         mSyncedCasingTier = voltageTier >= 1 && voltageTier <= 12 ? voltageTier : -1;
         mCasingTier = mSyncedCasingTier;
-        int materialTier = (aValue >>> 4) & 0x03;
-        mTextureMaterialTier = materialTier >= 1 ? materialTier : -1;
+        int materialTier = (aValue >>> 4) & 0x07;
+        mTextureMaterialTier = RebuiltMachineMaterials.materialRank(materialTier) != 0 ? materialTier : -1;
         setMaterialTier(mTextureMaterialTier);
     }
 
     @Override
     public byte getUpdateData() {
         int voltageTier = mCasingTier >= 1 && mCasingTier <= 12 ? mCasingTier : 0;
-        int materialTier = mTextureMaterialTier >= 1 && mTextureMaterialTier <= 3 ? mTextureMaterialTier : 0;
-        // GT reserves the top bit; the voltage cabinet and shell material use six of the seven available bits.
+        int materialTier = RebuiltMachineMaterials.materialRank(mTextureMaterialTier) != 0 ? mTextureMaterialTier : 0;
+        // GT reserves the top bit; voltage uses four bits and the stable material code uses three.
         return (byte) (voltageTier | materialTier << 4);
     }
 
@@ -1370,8 +1609,19 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     @Override
     protected void incrementProgressTime() {
-        super.incrementProgressTime();
+        if (recipeFuel == null) super.incrementProgressTime();
+        else mProgresstime += workDone;
         machineVisualState.advanced(getBaseMetaTileEntity().getTimer());
+    }
+
+    @Override
+    protected void outputAfterRecipe() {
+        super.outputAfterRecipe();
+        recipeFuel = null;
+        mFuelParallelMultiplier = 1;
+        recipeEnergyBill = 0;
+        recipeSteamBill = 0;
+        paidEnergy = 0;
     }
 
     /**

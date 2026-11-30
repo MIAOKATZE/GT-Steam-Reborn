@@ -36,6 +36,7 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -86,7 +87,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     private MTEHatchInput steam;
     private CenterGraph graph;
     private int x, y, z, cursor, module, installedAt, phase, workload, waitSince;
-    private long lastSequence, sampledEU, expectedEU, expectedSteam, initialEU;
+    private long lastSequence, sampledEU, expectedEU, expectedSteam, expectedSteamWork, initialEU;
     private final long[] reagents = new long[4];
     private final int[] initialTanks = new int[5];
     private final Map<String, Long> beginningInputs = new LinkedHashMap<>();
@@ -533,6 +534,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         beginningInputs.clear();
         Arrays.fill(reagents, 0);
         expectedEU = expectedSteam = sampledEU = 0;
+        NBTTagCompound saved = new NBTTagCompound();
+        center.saveNBTData(saved);
+        expectedSteamWork = -saved.getCompoundTag("CenterSteamAccount").getLong("credit");
         lastSequence = center.batchSequence();
         for (int i = 0; i < supplies.length; i++) {
             MTEHatchInput hatch = supplies[i];
@@ -577,11 +581,12 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         waitSince = tick;
         NBTTagCompound batch = new NBTTagCompound();
         center.saveNBTData(batch);
-        int density = SteamGrade.DENSE_SUPERCRITICAL_STEAM.getDivisor();
+        int density = SteamFuel.DENSE_SUPERCRITICAL.billingDivisor();
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
             "Batch selected the wrong steam class");
-        expectedSteam += (batch.getLong("CenterSteam") + density - 1) / density;
+        expectedSteamWork += batch.getLong("CenterSteam");
+        expectedSteam = (Math.max(0, expectedSteamWork) + density - 1) / density;
         expectedEU += batch.getLong("CenterEnergy");
         int[] add = batch.getIntArray("CenterBoostFluids");
         require(add.length == reagents.length, "Missing batch boost costs");

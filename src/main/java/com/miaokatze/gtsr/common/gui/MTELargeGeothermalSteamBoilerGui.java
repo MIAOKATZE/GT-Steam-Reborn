@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.MTELargeGeothermalSteamBoiler;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
@@ -53,7 +54,11 @@ public class MTELargeGeothermalSteamBoilerGui extends MTEMultiBlockBaseGui<MTEEn
     protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager syncManager, ModularPanel parent) {
         ListWidget<IWidget, ?> list = super.createTerminalTextWidget(syncManager, parent);
         // 文本行：芯片等级警告（热量/结垢/蒸汽输出数值行已迁移至 GTSRProgressBar 词条系统）
-        list.child(IKey.dynamic(() -> {
+        list.child(IKey.dynamic(
+            () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
+                + EnumChatFormatting.GOLD
+                + OrdinarySteamMaterials.displayName(mSetTierSync.getValue())).asWidget().marginBottom(2).fullWidth())
+            .child(IKey.dynamic(() -> {
             boolean hasInvalidChip = hasInvalidChip();
             return hasInvalidChip
                 ? EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.geothermal_boiler.chip_tier2_warn")
@@ -73,7 +78,7 @@ public class MTELargeGeothermalSteamBoilerGui extends MTEMultiBlockBaseGui<MTEEn
     }
 
     private boolean hasInvalidChip() {
-        if (mSetTierSync.getValue() == 2) return false;
+        if (mSetTierSync.getValue() >= 2 && mSetTierSync.getValue() <= 6) return false;
         ItemStack stack = boiler.getControllerSlot();
         return stack != null && GTSRItemList.GeothermalOverheatChip.isStackEqual(stack, true, true);
     }

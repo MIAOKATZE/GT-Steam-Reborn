@@ -12,8 +12,11 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizons.modularui.common.widget.FluidSlotWidget;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
+import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 
+import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -25,12 +28,34 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatch
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
 
+    private static final int DEFAULT_CAPACITY = 512_000;
+
     public MTEHatchPressureSteamInput(int aID, String aName, String aNameRegional, int aTier) {
-        super(getSuperheatedSteamFluid(), 512000, aID, aName, aNameRegional, aTier);
+        this(aID, aName, aNameRegional, aTier, DEFAULT_CAPACITY);
     }
 
     public MTEHatchPressureSteamInput(String aName, int aTier, String[] aDescription, ITexture[][][] aTextures) {
-        super(getSuperheatedSteamFluid(), 512000, aName, aTier, aDescription, aTextures);
+        this(aName, aTier, aDescription, aTextures, DEFAULT_CAPACITY);
+    }
+
+    protected MTEHatchPressureSteamInput(int id, String name, String regionalName, int tier, int capacity) {
+        super(getSuperheatedSteamFluid(), capacity, id, name, regionalName, tier);
+        setDefaultCasing();
+    }
+
+    protected MTEHatchPressureSteamInput(String name, int tier, String[] description, ITexture[][][] textures,
+        int capacity) {
+        super(getSuperheatedSteamFluid(), capacity, name, tier, description, textures);
+        setDefaultCasing();
+    }
+
+    private void setDefaultCasing() {
+        int texture = getDefaultCasingTexture();
+        HatchTextureDefaults.set(this, texture >> 7, texture & 127);
+    }
+
+    protected int getDefaultCasingTexture() {
+        return GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     }
 
     private static Fluid getSuperheatedSteamFluid() {
@@ -40,52 +65,38 @@ public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
             .getFluid();
     }
 
-    /**
-     * S8 六种蒸汽白名单（注册名与 {@code ClusterParams.SteamGrade} 一一对应）：
-     * steam / ic2superheatedsteam / supercriticalsteam / densesteam / densesuperheatedsteam /
-     * densesupercriticalsteam。仓侧不做集群 tier 门控（hatch 不感知所属集群），层级适配由
-     * {@code ClusterSteamEconomy} 结算端把关——未接受种类不消耗也不扣。
-     */
-    private boolean isSteamType(String fluidName) {
-        return "steam".equals(fluidName) || "ic2superheatedsteam".equals(fluidName)
-            || "supercriticalsteam".equals(fluidName)
-            || "densesteam".equals(fluidName)
-            || "densesuperheatedsteam".equals(fluidName)
-            || "densesupercriticalsteam".equals(fluidName);
+    protected boolean acceptsSteam(SteamFuel steam) {
+        return steam == SteamFuel.STEAM || steam == SteamFuel.SUPERHEATED;
     }
 
     @Override
     public MetaTileEntity newMetaEntity(IGregTechTileEntity aTileEntity) {
-        return new MTEHatchPressureSteamInput(mName, 0, mDescriptionArray, mTextures);
+        return new MTEHatchPressureSteamInput(mName, mTier, mDescriptionArray, mTextures);
     }
 
     @Override
     public boolean isFluidInputAllowed(FluidStack aFluid) {
-        if (aFluid != null && aFluid.getFluid() != null) {
-            return isSteamType(
-                aFluid.getFluid()
-                    .getName());
-        }
-        return false;
+        return acceptsSteam(SteamFuel.of(aFluid));
     }
 
     @Override
     protected FluidSlotWidget createFluidSlot() {
-        return super.createFluidSlot().setFilter(f -> f != null && isSteamType(f.getName()));
+        return super.createFluidSlot().setFilter(f -> acceptsSteam(SteamFuel.of(f)));
     }
 
     @Override
     public boolean allowPutStack(IGregTechTileEntity aBaseMetaTileEntity, int aIndex, ForgeDirection side,
         ItemStack aStack) {
-        if (side == aBaseMetaTileEntity.getFrontFacing() && aIndex == 0) {
-            FluidStack fs = GTUtility.getFluidForFilledItem(aStack, true);
-            if (fs != null && fs.getFluid() != null) {
-                return isSteamType(
-                    fs.getFluid()
-                        .getName());
-            }
-        }
-        return false;
+        if (side != aBaseMetaTileEntity.getFrontFacing() || aIndex != getInputSlot()) return false;
+        FluidStack fluid = GTUtility.getFluidForFilledItem(aStack, true);
+        if (fluid != null) return isFluidInputAllowed(fluid);
+        return doesFillContainers() && GTUtility.fillFluidContainer(getFluid(), aStack, false, true) != null;
+    }
+
+    @Override
+    public boolean doesFillContainers() {
+        FluidStack stored = getFluid();
+        return stored != null && stored.amount > 0 && !isFluidInputAllowed(stored);
     }
 
     @Override
@@ -126,7 +137,7 @@ public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gtsr.tooltip.pressure_steam_input_hatch.name"),
+        return new String[] { StatCollector.translateToLocal(descriptionKey()),
             EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
                 + EnumChatFormatting.GOLD
                 + String.format("%,d", getCapacity())
@@ -134,8 +145,16 @@ public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
                 + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
             EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.fluid_type")
                 + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_family_six"),
+                + StatCollector.translateToLocal(steamTypesKey()),
             EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_machine_only"),
             GTSRUtils.getAddedByLine() };
+    }
+
+    protected String descriptionKey() {
+        return "gtsr.tooltip.pressure_steam_input_hatch.name";
+    }
+
+    protected String steamTypesKey() {
+        return "gtsr.tooltip.shared.steam_family_basic";
     }
 }

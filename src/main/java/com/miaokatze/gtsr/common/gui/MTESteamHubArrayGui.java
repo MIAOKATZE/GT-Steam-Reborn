@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
+import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
 
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
@@ -27,9 +28,8 @@ public class MTESteamHubArrayGui extends MTEMultiBlockBaseGui<MTEEnhancedMultiBl
     private IntSyncValue mSetTierSync;
     private IntSyncValue mMaxProgresstimeSync;
     private IntSyncValue mStackCountSync;
-    private IntSyncValue mPressureUnitCountSync;
-    private IntSyncValue mReinforcedUnitCountSync;
-    private IntSyncValue mOverpressureUnitCountSync;
+    private IntSyncValue matchingUnitCount;
+    private IntSyncValue totalUnitCount;
     private LongSyncValue mSteamStoredSync;
 
     public MTESteamHubArrayGui(MTEEnhancedMultiBlockBase<?> multiblock) {
@@ -43,21 +43,13 @@ public class MTESteamHubArrayGui extends MTEMultiBlockBaseGui<MTEEnhancedMultiBl
         mSetTierSync = new IntSyncValue(() -> hubArray.mSetTier, val -> hubArray.mSetTier = val);
         mMaxProgresstimeSync = syncManager.findSyncHandler("maxProgressTime", IntSyncValue.class);
         mStackCountSync = new IntSyncValue(() -> hubArray.mStackCount, val -> hubArray.mStackCount = val);
-        mPressureUnitCountSync = new IntSyncValue(
-            () -> hubArray.mPressureUnitCount,
-            val -> hubArray.mPressureUnitCount = val);
-        mReinforcedUnitCountSync = new IntSyncValue(
-            () -> hubArray.mReinforcedUnitCount,
-            val -> hubArray.mReinforcedUnitCount = val);
-        mOverpressureUnitCountSync = new IntSyncValue(
-            () -> hubArray.mOverpressureUnitCount,
-            val -> hubArray.mOverpressureUnitCount = val);
         mSteamStoredSync = new LongSyncValue(() -> hubArray.mSteamStored, val -> hubArray.mSteamStored = val);
         syncManager.syncValue("hubSetTier", mSetTierSync);
         syncManager.syncValue("hubStackCount", mStackCountSync);
-        syncManager.syncValue("hubPressureUnitCount", mPressureUnitCountSync);
-        syncManager.syncValue("hubReinforcedUnitCount", mReinforcedUnitCountSync);
-        syncManager.syncValue("hubOverpressureUnitCount", mOverpressureUnitCountSync);
+        matchingUnitCount = new IntSyncValue(hubArray::getMatchingUnitCount);
+        totalUnitCount = new IntSyncValue(hubArray::getTotalUnitCount);
+        syncManager.syncValue("hubMatchingUnitCount", matchingUnitCount);
+        syncManager.syncValue("hubTotalUnitCount", totalUnitCount);
         syncManager.syncValue("hubSteamStored", mSteamStoredSync);
     }
 
@@ -68,21 +60,12 @@ public class MTESteamHubArrayGui extends MTEMultiBlockBaseGui<MTEEnhancedMultiBl
         HubStorageGuiHelper.appendWarningRows(
             list,
             mSetTierSync::getValue,
-            mPressureUnitCountSync::getValue,
-            mReinforcedUnitCountSync::getValue,
-            mOverpressureUnitCountSync::getValue);
+            matchingUnitCount::getValue,
+            totalUnitCount::getValue);
         list.child(IKey.dynamic(() -> {
-            String tierText;
-            if (mSetTierSync.getValue() >= 3) {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.tungstensteel");
-            } else if (mSetTierSync.getValue() == 2) {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.steel");
-            } else {
-                tierText = StatCollector.translateToLocal("gtsr.gui.tier.bronze");
-            }
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
-                + tierText
+                + hubArray.tierDisplayText()
                 + EnumChatFormatting.RESET;
         })
             .asWidget()
@@ -92,7 +75,7 @@ public class MTESteamHubArrayGui extends MTEMultiBlockBaseGui<MTEEnhancedMultiBl
                 ItemStack chip = hubArray.getControllerSlot();
                 String chipText;
                 if (chip != null && GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(chip, true, true)) {
-                    if (mSetTierSync.getValue() >= 3) {
+                    if (MTEHubArrayBase.supportsReinforcedChip(mSetTierSync.getValue())) {
                         chipText = EnumChatFormatting.GREEN
                             + StatCollector.translateToLocal("gtsr.gui.chip.reinforced_installed");
                     } else {

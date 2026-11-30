@@ -8,7 +8,6 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureChecks.require;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -35,7 +34,6 @@ import net.minecraftforge.fluids.IFluidHandler;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -48,11 +46,9 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEWaterHubArrayGui;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
-import com.miaokatze.gtsr.common.machine.base.MTEHubStorageUnit;
-import com.miaokatze.gtsr.common.machine.base.MTEOverpressureHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureWaterCacheNode;
-import com.miaokatze.gtsr.common.machine.base.MTEReinforcedHubStorageUnit;
 import com.miaokatze.gtsr.common.machine.base.MTEReinforcedWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
@@ -61,16 +57,11 @@ import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
-import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.structure.error.StructureError;
-import gregtech.api.util.HatchElementBuilder;
 import gregtech.api.util.IGTHatchAdder;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.misc.GTStructureChannels;
 
@@ -84,9 +75,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     private static final int DEPTH_OFF_SET = 0;
     /** 自动输出速率：每 tick 64,000 L = 1,280,000 L/s */
     private static final int AUTO_OUTPUT_RATE = 64_000;
-    private static final int HUB_UNIT_CAPACITY = 1_280_000;
-    private static final int REINFORCED_HUB_UNIT_CAPACITY = 5_120_000;
-    private static final int OVERPRESSURE_HUB_UNIT_CAPACITY = 20_480_000;
     private static final int BOUND_TRANSFER_INTERVAL = 20;
 
     private static final IStructureDefinition<MTEWaterHubArray> STRUCTURE_DEFINITION;
@@ -104,17 +92,14 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
             .addElement(
                 'A',
                 ofChain(
-                    storageConstructionHatches().build(),
+                    storageConstructionHatches(MTEWaterHubArray.class).build(),
                     onElementPass(
                         MTEWaterHubArray::onCasingAdded,
                         withChannel(
                             "casing",
                             ofBlocksTiered(
                                 MTEWaterHubArray::getCasingTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                    Pair.of(GregTechAPI.sBlockCasings2, 0),
-                                    Pair.of(GregTechAPI.sBlockCasings4, 0)),
+                                HubMaterial.casingChoices(),
                                 -1,
                                 (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
                                 (MTEWaterHubArray t) -> t.mCasingTier)))))
@@ -132,10 +117,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                             "casing",
                             ofBlocksTiered(
                                 MTEWaterHubArray::getCasingTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                    Pair.of(GregTechAPI.sBlockCasings2, 0),
-                                    Pair.of(GregTechAPI.sBlockCasings4, 0)),
+                                HubMaterial.casingChoices(),
                                 -1,
                                 (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
                                 (MTEWaterHubArray t) -> t.mCasingTier)))))
@@ -145,10 +127,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                     "casing",
                     ofBlocksTiered(
                         MTEWaterHubArray::getPipeTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockCasings2, 12),
-                            Pair.of(GregTechAPI.sBlockCasings2, 13),
-                            Pair.of(GregTechAPI.sBlockCasings2, 15)),
+                        HubMaterial.pipeChoices(),
                         -1,
                         (MTEWaterHubArray t, Integer tier) -> t.mPipeTier = tier,
                         (MTEWaterHubArray t) -> t.mPipeTier)))
@@ -158,10 +137,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                     "casing",
                     ofBlocksTiered(
                         MTEWaterHubArray::getFrameTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID),
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.TungstenSteel.mMetaItemSubID)),
+                        HubMaterial.frameChoices(),
                         -1,
                         (MTEWaterHubArray t, Integer tier) -> t.mFrameTier = tier,
                         (MTEWaterHubArray t) -> t.mFrameTier)))
@@ -170,48 +146,17 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        if (block == GregTechAPI.sBlockCasings4 && meta == 0) return 3;
-        return null;
+        return HubMaterial.casingTier(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 15) return 3;
-        return null;
+        return HubMaterial.pipeTier(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.TungstenSteel.mMetaItemSubID) return 3;
-        return null;
-    }
-
-    private static HatchElementBuilder<MTEWaterHubArray> storageConstructionHatches() {
-        HatchElementBuilder<MTEWaterHubArray> builder = buildHatchAdder(MTEWaterHubArray.class)
-            .anyOf(
-                WaterHubStorageElement.HubUnit,
-                WaterHubStorageElement.ReinforcedHubUnit,
-                WaterHubStorageElement.OverpressureUnit)
-            .casingIndex(CASING_INDEX)
-            .hint(2);
-        return builder.hatchItemFilterAnd((controller, trigger) -> {
-            int selectedTier = trigger == null ? 1 : ChannelDataAccessor.getChannelData(trigger, "casing");
-            int casingTier = Math.max(1, Math.min(3, selectedTier));
-            return stack -> {
-                IMetaTileEntity mte = ItemMachines.getMetaTileEntity(stack);
-                return switch (casingTier) {
-                    case 1 -> mte instanceof MTEHubStorageUnit;
-                    case 2 -> mte instanceof MTEReinforcedHubStorageUnit;
-                    default -> mte instanceof MTEOverpressureHubStorageUnit;
-                };
-            };
-        });
+        return HubMaterial.frameTier(block, meta);
     }
 
     private enum WaterHubHatchElement implements IHatchElement<MTEWaterHubArray> {
@@ -263,55 +208,9 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         }
     }
 
-    private enum WaterHubStorageElement implements IHatchElement<MTEWaterHubArray> {
-
-        HubUnit(MTEWaterHubArray::addHubUnitToMachineList, MTEHubStorageUnit.class),
-        ReinforcedHubUnit(MTEWaterHubArray::addReinforcedHubUnitToMachineList, MTEReinforcedHubStorageUnit.class),
-        OverpressureUnit(MTEWaterHubArray::addOverpressureHubUnitToMachineList, MTEOverpressureHubStorageUnit.class);
-
-        private final List<Class<? extends IMetaTileEntity>> mteClasses;
-        private final IGTHatchAdder<MTEWaterHubArray> adder;
-
-        @SafeVarargs
-        WaterHubStorageElement(IGTHatchAdder<MTEWaterHubArray> adder, Class<? extends IMetaTileEntity>... classes) {
-            this.mteClasses = Collections.unmodifiableList(Arrays.asList(classes));
-            this.adder = adder;
-        }
-
-        @Override
-        public List<? extends Class<? extends IMetaTileEntity>> mteClasses() {
-            return mteClasses;
-        }
-
-        @Override
-        public IGTHatchAdder<? super MTEWaterHubArray> adder() {
-            return adder;
-        }
-
-        @Override
-        public String getDescriptionLangKey() {
-            return "gtsr.hatch_element." + name();
-        }
-
-        @Override
-        public String getDisplayName() {
-            return StatCollector.translateToLocal(getDescriptionLangKey());
-        }
-
-        @Override
-        public long count(MTEWaterHubArray t) {
-            if (this == HubUnit) return t.mHubUnitCount;
-            if (this == ReinforcedHubUnit) return t.mReinforcedHubUnitCount;
-            return t.mOverpressureHubUnitCount;
-        }
-    }
-
     private final ArrayList<MTEWaterHubInputHatch> mWaterInputHatches = new ArrayList<>();
     private final ArrayList<MTEWaterHubOutputHatch> mWaterOutputHatches = new ArrayList<>();
 
-    public int mHubUnitCount = 0;
-    public int mReinforcedHubUnitCount = 0;
-    public int mOverpressureHubUnitCount = 0;
     private int mCasingAmount = 0;
     public long mWaterStored = 0;
     private String mStoredFluidType = null;
@@ -333,7 +232,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
             "storage_units",
             "gtsr.gui.water_hub.storage_units",
             EnumChatFormatting.GOLD,
-            () -> mHubUnitCount + mReinforcedHubUnitCount + mOverpressureHubUnitCount,
+            this::getTotalUnitCount,
             v -> (long) v + "/" + (9 * mStackCount));
         registerEntryCustom(
             "water_buffer",
@@ -414,9 +313,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     protected void resetFamilyStructureState() {
-        mHubUnitCount = 0;
-        mReinforcedHubUnitCount = 0;
-        mOverpressureHubUnitCount = 0;
         mCasingAmount = 0;
         mWaterInputHatches.clear();
         mWaterOutputHatches.clear();
@@ -434,22 +330,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     // 三段互斥（镜像蒸汽枢纽）：tier1 禁耐压/超压单元且需普通单元>0；
     // tier2 禁普通/超压单元且需耐压单元>0；tier≥3 禁普通/耐压单元且需超压单元>0
-    @Override
-    protected boolean checkUnitRules(List<StructureError> errors) {
-        if (!require(mSetTier != 1 || (mReinforcedHubUnitCount <= 0 && mOverpressureHubUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier != 2 || (mHubUnitCount <= 0 && mOverpressureHubUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier < 3 || (mHubUnitCount <= 0 && mReinforcedHubUnitCount <= 0), errors)) {
-            return false;
-        }
-        if (!require(mSetTier != 1 || mHubUnitCount > 0, errors)) return false;
-        if (!require(mSetTier != 2 || mReinforcedHubUnitCount > 0, errors)) return false;
-        return require(mSetTier < 3 || mOverpressureHubUnitCount > 0, errors);
-    }
-
     @Override
     protected void updateHatchTextures(int tierCasingIndex) {
         for (MTEWaterHubInputHatch hatch : mWaterInputHatches) {
@@ -484,36 +364,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
             hatch.updateTexture(aBaseCasingIndex);
             hatch.mController = this;
             return mWaterOutputHatches.add(hatch);
-        }
-        return false;
-    }
-
-    public boolean addHubUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEHubStorageUnit) {
-            mHubUnitCount++;
-            return true;
-        }
-        return false;
-    }
-
-    public boolean addReinforcedHubUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEReinforcedHubStorageUnit) {
-            mReinforcedHubUnitCount++;
-            return true;
-        }
-        return false;
-    }
-
-    public boolean addOverpressureHubUnitToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (aTileEntity == null) return false;
-        IMetaTileEntity aMetaTileEntity = aTileEntity.getMetaTileEntity();
-        if (aMetaTileEntity instanceof MTEOverpressureHubStorageUnit) {
-            mOverpressureHubUnitCount++;
-            return true;
         }
         return false;
     }
@@ -663,6 +513,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     @Override
     public String[] getStructureDescription(ItemStack stackSize) {
         return new String[] { StatCollector.translateToLocal("gtsr.structurelib.channel.water_hub_height.usage"),
+            StatCollector.translateToLocal("gtsr.structurelib.hub_material_channels"),
             StatCollector.translateToLocal("gtsr.structurelib.hub_storage_rule"),
             StatCollector.translateToLocal("gtsr.structurelib.hub_ports_optional") };
     }
@@ -684,9 +535,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     public long getTotalCapacity() {
-        long base = (long) mHubUnitCount * HUB_UNIT_CAPACITY
-            + (long) mReinforcedHubUnitCount * REINFORCED_HUB_UNIT_CAPACITY
-            + (long) mOverpressureHubUnitCount * OVERPRESSURE_HUB_UNIT_CAPACITY;
+        long base = getUnitCapacity(HubMaterial::waterCapacity);
         // 强化芯片 ×20 优先，普通奇点芯片 ×5 兜底（镜像蒸汽枢纽 getTotalCapacity 结构与优先级）
         if (hasReinforcedChipInstalled()) return base * 20;
         return hasHubChipInstalled() ? base * 5 : base;
@@ -697,15 +546,15 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     public int getHubUnitCount() {
-        return mHubUnitCount;
+        return getUnitCount(HubMaterial.BRONZE);
     }
 
     public int getReinforcedHubUnitCount() {
-        return mReinforcedHubUnitCount;
+        return getUnitCount(HubMaterial.STEEL);
     }
 
     public int getOverpressureHubUnitCount() {
-        return mOverpressureHubUnitCount;
+        return getUnitCount(HubMaterial.TUNGSTEN_STEEL);
     }
 
     // A04-H3 族差异钩子（服务 tick 骨架见 MTEHubArrayBase.onPostTick：容量钳制→自动输出→同步去重→周期分派）
@@ -878,9 +727,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
         aNBT.setLong("mWaterStored", mWaterStored);
-        aNBT.setInteger("mHubUnitCount", mHubUnitCount);
-        aNBT.setInteger("mReinforcedHubUnitCount", mReinforcedHubUnitCount);
-        aNBT.setInteger("mOverpressureHubUnitCount", mOverpressureHubUnitCount);
+        saveUnitCounts(aNBT, "mHubUnitCount", "mReinforcedHubUnitCount", "mOverpressureHubUnitCount");
         if (mStoredFluidType != null) {
             aNBT.setString("mStoredFluidType", mStoredFluidType);
         }
@@ -903,9 +750,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mWaterStored = aNBT.getLong("mWaterStored");
-        mHubUnitCount = aNBT.getInteger("mHubUnitCount");
-        mReinforcedHubUnitCount = aNBT.getInteger("mReinforcedHubUnitCount");
-        mOverpressureHubUnitCount = aNBT.getInteger("mOverpressureHubUnitCount");
+        loadUnitCounts(aNBT, "mHubUnitCount", "mReinforcedHubUnitCount", "mOverpressureHubUnitCount");
         if (aNBT.hasKey("mStoredFluidType")) {
             mStoredFluidType = aNBT.getString("mStoredFluidType");
         }
@@ -931,11 +776,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     @Override
     protected int unitsPerStack() {
         return 9;
-    }
-
-    @Override
-    protected int getTotalUnitCount() {
-        return mHubUnitCount + mReinforcedHubUnitCount + mOverpressureHubUnitCount;
     }
 
     @Override
@@ -965,14 +805,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     protected void addFamilySyncers(DynamicPositionedColumn screenElements) {
-        screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> mHubUnitCount, val -> mHubUnitCount = val))
-            .widget(
-                new FakeSyncWidget.IntegerSyncer(() -> mReinforcedHubUnitCount, val -> mReinforcedHubUnitCount = val))
-            .widget(
-                new FakeSyncWidget.IntegerSyncer(
-                    () -> mOverpressureHubUnitCount,
-                    val -> mOverpressureHubUnitCount = val))
-            .widget(new FakeSyncWidget.LongSyncer(() -> mWaterStored, val -> mWaterStored = val));
+        screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mWaterStored, val -> mWaterStored = val));
     }
 
     @Override

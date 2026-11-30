@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTECrustSteamBorer;
 import com.miaokatze.gtsr.common.machine.MTELargeSolarOverpressureArray;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
@@ -96,10 +97,14 @@ final class TestLabMachineTask implements TestLabTask {
     static TestLabTask hatchTask(MetaTileEntityID id) {
         switch (id) {
             case STEAM_INPUT_HATCH_GENERIC:
-            case PRESSURE_STEAM_HATCH:
             case STEAM_COOLING_HATCH:
-            case PRESSURE_STEAM_COOLING_HATCH:
                 return new TestLabMachineTask(id, MetaTileEntityID.AIR_COMPRESSOR, 1);
+            case PRESSURE_STEAM_HATCH:
+            case PRESSURE_STEAM_COOLING_HATCH:
+                return new TestLabMachineTask(id, MetaTileEntityID.AIR_COMPRESSOR, 2);
+            case HIGH_PRESSURE_STEAM_HATCH:
+            case HIGH_PRESSURE_FLUID_COOLING_HATCH:
+                return new TestLabMachineTask(id, MetaTileEntityID.AIR_COMPRESSOR, 4);
             case STEAM_OUTPUT_HATCH_GENERIC:
             case PRESSURE_STEAM_OUTPUT_HATCH:
                 return new TestLabMachineTask(id, MetaTileEntityID.GEAR_STEAM_COMPRESSOR, 1);
@@ -126,6 +131,7 @@ final class TestLabMachineTask implements TestLabTask {
     public String id() {
         if (verifyTurbineReload) return targetId.name()
             .toLowerCase(Locale.ROOT) + "_reload";
+        if (targetId != machineId) return targetId.name().toLowerCase(Locale.ROOT);
         if (targetId == MetaTileEntityID.HEAVY_STEAM_TURBINE && variant == 3) return "heavy_steam_turbine_superheated";
         return targetId.name()
             .toLowerCase(Locale.ROOT) + (variant == 1 ? "" : "_tier" + variant);
@@ -433,6 +439,8 @@ final class TestLabMachineTask implements TestLabTask {
                 || machineId == MetaTileEntityID.SINGULARITY_DRILLING_HUB) fuel = fluid("ic2superheatedsteam");
             if (machineId == MetaTileEntityID.VEIN_STEAM_PYROLYZER || targetId == MetaTileEntityID.PRESSURE_STEAM_HATCH
                 || targetId == MetaTileEntityID.PRESSURE_STEAM_COOLING_HATCH) fuel = fluid("ic2superheatedsteam");
+            if (targetId == MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH) fuel = fluid("densesteam");
+            if (targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH) fuel = fluid("densesuperheatedsteam");
             if (machineId == MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR) fuel = fluid("densesupercriticalsteam");
             if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER) fuel = fluid("supercriticalsteam");
             if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY) {
@@ -543,6 +551,7 @@ final class TestLabMachineTask implements TestLabTask {
         if (targetId == machineId) return;
         if (targetId == MetaTileEntityID.STEAM_COOLING_HATCH
             || targetId == MetaTileEntityID.PRESSURE_STEAM_COOLING_HATCH
+            || targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH
             || targetId == MetaTileEntityID.REDSTONE_HATCH) {
             add(targetId.ID, true, "focused attached hatch", null);
             return;
@@ -559,9 +568,9 @@ final class TestLabMachineTask implements TestLabTask {
                     break;
                 case STEAM_INPUT_HATCH_GENERIC:
                 case PRESSURE_STEAM_HATCH:
+                case HIGH_PRESSURE_STEAM_HATCH:
                 case OVERPRESSURE_TURBINE_INPUT_HATCH:
-                    replace = request.fluid != null && (request.fluid.isFluidEqual(Materials.Steam.getGas(1))
-                        || request.fluid.isFluidEqual(fluid("ic2superheatedsteam")));
+                    replace = SteamFuel.of(request.fluid) != null;
                     break;
                 default:
                     replace = request.fluid == null
@@ -595,7 +604,9 @@ final class TestLabMachineTask implements TestLabTask {
         }
         if (focusedPort.getMetaTileEntity() instanceof MTEHatchOutput) {
             FluidStack stack = ((MTEHatchOutput) focusedPort.getMetaTileEntity()).getFluid();
-            return stack != null && stack.amount > 0;
+            return stack != null && stack.amount > 0
+                && (targetId != MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH
+                    || SteamFuel.of(stack) == SteamFuel.DENSE_STEAM);
         }
         return TestLabSupply.replenished(focusedPort) > 0;
     }

@@ -33,7 +33,7 @@ final class CenterOperationText {
         long steamUnits = ceilDivide(steam, density);
         int tier = state.getInteger("Tier");
         int sectors = Integer.bitCount(state.getInteger("Sectors"));
-        String tierName = tier >= 0 && tier < 4
+        String tierName = tier >= 0 && tier < 6
             ? StatCollector.translateToLocal("gtsr.ore_center.graph.terminal.tier." + tier)
             : "–";
         String white = nativeGui ? EnumChatFormatting.WHITE.toString() : "";

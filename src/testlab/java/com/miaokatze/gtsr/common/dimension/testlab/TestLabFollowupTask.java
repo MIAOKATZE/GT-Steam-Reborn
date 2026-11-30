@@ -7,7 +7,9 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -19,6 +21,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.api.enums.GTSRHatchElement;
@@ -28,8 +31,11 @@ import com.miaokatze.gtsr.common.machine.MTEAmmoniaPlant;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTEGearSteamCompressor;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.mojang.authlib.GameProfile;
@@ -39,6 +45,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.util.GTModHandler;
 
 /** Explicit bounded live-game probes. These do not claim formed-machine recipe or crash-atomicity coverage. */
 public final class TestLabFollowupTask implements TestLabTask {
@@ -49,6 +56,7 @@ public final class TestLabFollowupTask implements TestLabTask {
     private int x, y, z, checks;
     private CriticalMachineState critical;
     private NBTTagCompound criticalBefore;
+    private IGregTechTileEntity oldPressureTile, highPressureTile, highCoolingTile;
 
     public TestLabFollowupTask(String mode) {
         this.mode = mode;
@@ -74,6 +82,11 @@ public final class TestLabFollowupTask implements TestLabTask {
         this.x = x;
         this.y = y;
         this.z = z;
+        if (mode.equals("pressure_hatches")) {
+            oldPressureTile = place(world, MetaTileEntityID.PRESSURE_STEAM_HATCH.ID);
+            highPressureTile = place(world, MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH.ID);
+            highCoolingTile = place(world, MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH.ID);
+        }
     }
 
     private void check(boolean value, String label) {
@@ -104,12 +117,88 @@ public final class TestLabFollowupTask implements TestLabTask {
     public TestLabReport.Result tick(WorldServer world, int ticks) throws Exception {
         if (mode.equals("critical_recovery")) critical(world);
         else if (mode.equals("ammonia_payment")) ammonia(world);
+        else if (mode.equals("pressure_hatches")) {
+            // GT5U gates its sided Forge fill and drain until the actual base tile timer passes five.
+            if (oldPressureTile.getTimer() <= 5 || highPressureTile.getTimer() <= 5 || highCoolingTile.getTimer() <= 5)
+                return null;
+            pressureHatches();
+        }
         else gtnl(world);
         evidence.put("checks", checks);
         evidence.put(
             "scope",
             "Real registered tiles/native fluid IO/Forge event delivery; explicit fixture state, no formed-machine production or disk-crash claim");
         return new TestLabReport.Result(TestLabReport.Status.PASS, id() + " checks=" + checks, evidence);
+    }
+
+    private void pressureHatches() {
+        MTEHatchPressureSteamInput old = (MTEHatchPressureSteamInput) oldPressureTile.getMetaTileEntity();
+        MTEHatchHighPressureSteamInput high = (MTEHatchHighPressureSteamInput) highPressureTile.getMetaTileEntity();
+        MTEHighPressureFluidCoolingHatch cooling = (MTEHighPressureFluidCoolingHatch) highCoolingTile.getMetaTileEntity();
+        pressureCheck("old_capacity", old.getCapacity(), 512_000);
+        pressureCheck("high_capacity", high.getCapacity(), 2_048_000);
+        pressureCheck("cooling_capacity", cooling.getCapacity(), 4_096_000);
+        evidence.put("registeredMetaTileIds", new int[] { oldPressureTile.getMetaTileID(), highPressureTile.getMetaTileID(),
+            highCoolingTile.getMetaTileID() });
+        evidence.put("nativeTileTimers", new long[] { oldPressureTile.getTimer(), highPressureTile.getTimer(),
+            highCoolingTile.getTimer() });
+        ForgeDirection oldSide = oldPressureTile.getFrontFacing();
+        ForgeDirection highSide = highPressureTile.getFrontFacing();
+        ForgeDirection coolingSide = highCoolingTile.getFrontFacing();
+        evidence.put("forgePipeFaces", new String[] { oldSide.name(), highSide.name(), coolingSide.name() });
+        FluidStack water = GTModHandler.getDistilledWater(17);
+        for (SteamFuel fuel : SteamFuel.values()) {
+            var fluid = fuel.resolveFluid();
+            String label = fuel.name().toLowerCase(Locale.ROOT);
+            check(fluid != null, label + "_registered_fluid");
+            FluidStack sample = new FluidStack(fluid, 17);
+            String expectedStock = stock(sample);
+            boolean legacyInput = fuel == SteamFuel.STEAM || fuel == SteamFuel.SUPERHEATED;
+            int legacyAmount = legacyInput ? sample.amount : 0;
+            pressureCheck(label + "_old_mte_filter", old.isFluidInputAllowed(sample), legacyInput);
+            pressureCheck(label + "_old_pipe_fill_simulated", oldPressureTile.fill(oldSide, sample, false), legacyAmount);
+            pressureCheck(label + "_old_pipe_fill_real", oldPressureTile.fill(oldSide, sample, true), legacyAmount);
+            if (!legacyInput) {
+                old.setFillableStack(sample.copy());
+                NBTTagCompound saved = new NBTTagCompound();
+                old.saveNBTData(saved);
+                old.setFillableStack(null);
+                old.loadNBTData(saved);
+                pressureCheck(label + "_old_nbt_stock", stock(old.getFluid()), expectedStock);
+                pressureCheck(label + "_old_container_output_enabled", old.doesFillContainers(), true);
+                pressureCheck(label + "_old_nbt_pipe_refill", oldPressureTile.fill(oldSide, sample, true), 0);
+            }
+            pressureCheck(label + "_old_pipe_drain_simulated", stock(oldPressureTile.drain(oldSide, sample, false)),
+                expectedStock);
+            pressureCheck(label + "_old_pipe_drain_real", stock(oldPressureTile.drain(oldSide, sample, true)),
+                expectedStock);
+            pressureCheck(label + "_high_pipe_fill_simulated", highPressureTile.fill(highSide, sample, false), 17);
+            pressureCheck(label + "_high_pipe_fill_real", highPressureTile.fill(highSide, sample, true), 17);
+            pressureCheck(label + "_high_pipe_drain_real", stock(highPressureTile.drain(highSide, sample, true)),
+                expectedStock);
+            pressureCheck(label + "_cooling_blocked_pipe_fill", highCoolingTile.fill(coolingSide, sample, true), 0);
+            pressureCheck(label + "_cooling_internal_fill_simulated", cooling.acceptCoolingFluid(sample, false), 17);
+            pressureCheck(label + "_cooling_stock_after_simulation", cooling.getFluidAmount(), 0);
+            pressureCheck(label + "_cooling_internal_fill_real", cooling.acceptCoolingFluid(sample, true), 17);
+            pressureCheck(label + "_cooling_single_tank", cooling.acceptCoolingFluid(water, false), 0);
+            pressureCheck(label + "_cooling_pipe_drain_real", stock(highCoolingTile.drain(coolingSide, sample, true)),
+                expectedStock);
+        }
+        pressureCheck("water_high_input_rejected", highPressureTile.fill(highSide, water, false), 0);
+        pressureCheck("water_internal_cooling_fill", cooling.acceptCoolingFluid(water, true), 17);
+        pressureCheck("water_cooling_pipe_drain_real", stock(highCoolingTile.drain(coolingSide, water, true)),
+            stock(water));
+    }
+
+    private void pressureCheck(String label, Object actual, Object expected) {
+        if (!Objects.equals(actual, expected))
+            throw new IllegalStateException(label + " expected=" + expected + " actual=" + actual);
+        evidence.put(label, actual);
+        checks++;
+    }
+
+    private static String stock(FluidStack stack) {
+        return stack == null ? "empty" : stack.getFluid().getName() + " " + stack.amount + " L";
     }
 
     private void critical(WorldServer world) {

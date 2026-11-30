@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine.turbine;
 
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+
 /** Standalone contract for the actual production arithmetic; no game runtime or fabricated machine ticks. */
 public final class HeavySteamTurbineCycleContract {
 
@@ -33,6 +35,20 @@ public final class HeavySteamTurbineCycleContract {
         require(coolantBlocked.steam() == 0, "blocked coolant prevents fuel withdrawal");
         var startup = HeavySteamTurbineCycle.settle(1, false, 0, 0, 16, 256, 512);
         require(startup.steam() == 16 && startup.output() == 0, "zero efficiency still consumes fuel and warms");
+        int[] ratings = { 256, 1024, 4096, 8192, 16384, 32768 };
+        for (int tier = 1; tier <= ratings.length; tier++) {
+            for (SteamFuel fuel : SteamFuel.values()) {
+                int rated = HeavySteamTurbineCycle.ratedSteam(tier, fuel);
+                require(rated == (fuel.isAllowed(tier) ? ratings[tier - 1] * (fuel.condenses() ? 2 : 1) : 0),
+                    "material and temperature flow for " + tier + "/" + fuel);
+                int limit = HeavySteamTurbineCycle.efficiencyLimit(tier, fuel);
+                var full = HeavySteamTurbineCycle.settle(tier, fuel, limit, 0, rated, Long.MAX_VALUE, rated);
+                require(full.output() == ratings[tier - 1] * limit / 100, "full material flow and power");
+            }
+        }
+        require(HeavySteamTurbineCycle.efficiencyLimit(5, SteamFuel.SUPERCRITICAL) == 300, "titanium 49,152 EU/t cap");
+        require(HeavySteamTurbineCycle.efficiencyLimit(6, SteamFuel.DENSE_SUPERCRITICAL) == 325,
+            "tungstensteel 106,496 EU/t cap");
         System.out
             .println("PASS actual production arithmetic: partial/rated flow, warm-up, fuel and credit conservation");
     }

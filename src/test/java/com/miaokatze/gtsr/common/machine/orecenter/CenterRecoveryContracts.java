@@ -170,7 +170,7 @@ public final class CenterRecoveryContracts {
     static Set<String> paletteNames() throws Exception {
         Set<String> names = new TreeSet<>();
         Set<String> keys = new LinkedHashSet<>();
-        for (int tier = 0; tier < 4; tier++) {
+        for (int tier = 0; tier < CenterStructure.TOWER_TIERS; tier++) {
             keys.add("tower-" + tier);
             keys.add("tower-service-" + tier);
         }

@@ -58,6 +58,8 @@ public class MTEKineticProcessingArrayGui extends MTEMultiBlockBaseGui<MTEEnhanc
             () -> kineticArray.mRealtimeSteamCost,
             val -> kineticArray.mRealtimeSteamCost = val);
         maxParallelSync = new IntSyncValue(() -> kineticArray.maxParallel, val -> kineticArray.maxParallel = val);
+        syncManager.syncValue("kineticFuelParallelMultiplier", new IntSyncValue(
+            () -> kineticArray.mFuelParallelMultiplier, val -> kineticArray.mFuelParallelMultiplier = val));
         mParallelCountSync = new IntSyncValue(
             () -> kineticArray.mParallelCount,
             val -> kineticArray.mParallelCount = val);

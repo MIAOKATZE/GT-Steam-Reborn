@@ -12,11 +12,15 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTankInfo;
 
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
 
 import gregtech.api.GregTechAPI;
@@ -74,6 +78,7 @@ public final class KineticArrayContracts {
         oldBudgetBaseline();
         materialBudgets();
         admissionLimits();
+        pressureFuelWork();
         materialSyncAndLegacyNbt();
         System.out.println("PASS kinetic array: " + checks + " checks; GT=.277; game_started=false");
     }
@@ -96,8 +101,9 @@ public final class KineticArrayContracts {
     }
 
     private static void materialBudgets() throws Exception {
-        int[] parallels = { 2, 3, 4 }, ticks = { 60, 48, 40 }, steam = { 116, 58, 29 };
-        for (int tier = 1; tier <= 3; tier++) {
+        int[] parallels = { 2, 3, 4, 2, 2 }, ticks = { 60, 46, 38, 55, 52 };
+        int[] eu = { 29, 29, 28, 26, 23 }, steam = { 116, 58, 28, 78, 69 };
+        for (int tier = 1; tier <= parallels.length; tier++) {
             Machine machine = new Machine(tier);
             ItemStack stock = new ItemStack(input, 8);
             ProcessingLogic logic = machine.logic(stock);
@@ -105,7 +111,7 @@ public final class KineticArrayContracts {
             check(logic.getCurrentParallels() == parallels[tier - 1], "material native parallel " + tier);
             check(stock.stackSize == 8 - parallels[tier - 1], "material native actual consumption " + tier);
             check(logic.getOutputItems()[0].stackSize == parallels[tier - 1], "material native actual output " + tier);
-            check(logic.getCalculatedEut() == 29, "native discounted EU ceil applies to total " + tier);
+            check(logic.getCalculatedEut() == eu[tier - 1], "native discounted EU ceil applies to total " + tier);
             check(logic.getDuration() == ticks[tier - 1], "no overclock; native material speed " + tier);
             check(machine.steamCostForEUt(logic.getCalculatedEut()) == steam[tier - 1], "steam uses actual EU " + tier);
             check(machine.steam.getFluid().amount == 10000, "preview neither consumes nor duplicates steam " + tier);
@@ -119,6 +125,45 @@ public final class KineticArrayContracts {
         check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 4, "ample single supply admits four");
         check(four.stackSize == 0 && logic.getOutputItems()[0].stackSize == 4, "four actual inputs and outputs");
         check(logic.getCalculatedEut() == 58, "four native discounted recipes cost 58 EU/t");
+    }
+
+    private static void pressureFuelWork() throws Exception {
+        SteamFuel[] fuels = { SteamFuel.SUPERHEATED, SteamFuel.DENSE_SUPERHEATED, SteamFuel.SUPERCRITICAL,
+            SteamFuel.DENSE_SUPERCRITICAL };
+        int[] expected = { 4, 8, 16, 32 };
+        for (int i = 0; i < fuels.length; i++) {
+            check(MTEKineticProcessingArray.fuelSpeed(fuels[i]) == expected[i], "kinetic fuel speed " + fuels[i]);
+            check(MTEKineticProcessingArray.fuelParallelLimit(8, fuels[i]) == (i < 2 ? 8 : 16),
+                "kinetic fuel multiplies the configured base parallel once " + fuels[i]);
+        }
+        check(SteamWorkBudget.charge(503, 50, 0, 32) == 321, "first 32 units use the exact frozen work fraction");
+        check(SteamWorkBudget.charge(503, 50, 32, 18) == 182, "last 18 units account for the entire remainder");
+        Fluid supercritical = SteamFuel.SUPERCRITICAL.resolveFluid();
+        if (supercritical == null) {
+            FluidRegistry.registerFluid(new Fluid("supercriticalsteam"));
+            supercritical = SteamFuel.SUPERCRITICAL.resolveFluid();
+        }
+        Machine machine = new Machine(2);
+        machine.power = 16384;
+        machine.setAlwaysMaxParallel(false);
+        machine.setPowerPanelMaxParallel(8);
+        machine.steam.contents(new FluidStack(supercritical, 10000));
+        set(machine, "checkingFuel", SteamFuel.SUPERCRITICAL);
+        for (int stockSize : new int[] { 20, 11 }) {
+            ItemStack stock = new ItemStack(input, stockSize);
+            ProcessingLogic logic = machine.logic(stock);
+            int expectedParallel = Math.min(stockSize, 16);
+            check(logic.process().wasSuccessful() && logic.getCurrentParallels() == expectedParallel,
+                "native supercritical preview and commit use the same scaled limit");
+            check(stock.stackSize == stockSize - expectedParallel
+                && logic.getOutputItems()[0].stackSize == expectedParallel,
+                "native supercritical commitment consumes only actual available recipe portions");
+            check(machine.steam.getFluid().amount == 10000, "native recipe preflight does not debit steam");
+        }
+        machine.steam.contents(new FluidStack(supercritical, 1));
+        ItemStack stock = new ItemStack(input, 20);
+        check(!machine.logic(stock).process().wasSuccessful() && stock.stackSize == 20,
+            "advanced fuel peak admission rejects a shortage before material debit");
     }
 
     private static void admissionLimits() throws Exception {
@@ -162,8 +207,8 @@ public final class KineticArrayContracts {
     private static void materialSyncAndLegacyNbt() throws Exception {
         Method texture = MTEKineticProcessingArray.class.getDeclaredMethod("getCasingTextureIndex");
         texture.setAccessible(true);
-        int[] expected = { 16, 50, 48 };
-        for (int tier = 1; tier <= 3; tier++) {
+        int[] expected = { 16, 50, 48, 17, 49 };
+        for (int tier = 1; tier <= expected.length; tier++) {
             Machine server = new Machine(tier);
             server.mCasingTier = 12;
             set(server, "mTextureMaterialTier", tier);
@@ -273,6 +318,20 @@ public final class KineticArrayContracts {
 
         private void amount(int amount) {
             mFluid = FluidRegistry.getFluidStack("ic2superheatedsteam", amount);
+        }
+
+        private void contents(FluidStack stack) {
+            mFluid = stack;
+        }
+
+        @Override
+        public boolean isValid() {
+            return true;
+        }
+
+        @Override
+        public FluidTankInfo[] getTankInfo(ForgeDirection side) {
+            return new FluidTankInfo[] { new FluidTankInfo(mFluid, getCapacity()) };
         }
     }
 

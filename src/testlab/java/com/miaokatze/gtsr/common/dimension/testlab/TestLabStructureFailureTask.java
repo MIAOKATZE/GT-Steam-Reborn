@@ -473,8 +473,8 @@ final class TestLabStructureFailureTask implements TestLabTask {
     private Map<String, Object> snapshot() throws Exception {
         Map<String, Object> result = new LinkedHashMap<>();
         for (String name : new String[] { "actualCasingCount", "mCasingAmount", "mStackCount", "mCasingTier",
-            "mPipeTier", "mGearTier", "mFrameTier", "mFireboxTier", "mMechanicalCasingCount", "mPressureUnitCount",
-            "mHubUnitCount", "mReinforcedUnitCount", "mOverpressureUnitCount", "mSteamInputHatches",
+            "mPipeTier", "mGearTier", "mFrameTier", "mFireboxTier", "mMechanicalCasingCount",
+            "unitCounts", "mSteamInputHatches",
             "mSteamOutputHatches", "mWaterInputHatches", "mWaterOutputHatches", "mSingularitySteamCompartmentCount",
             "mSingularitySteamOutputCompartmentCount", "mSingularityFluidInputCompartmentCount",
             "mSingularityFluidOutputCompartmentCount", "mInputHatches", "mInputBusses", "mOutputHatches",
@@ -482,7 +482,9 @@ final class TestLabStructureFailureTask implements TestLabTask {
             "mPressureSteamInputs", "eDynamoMulti" }) {
             try {
                 Object value = field(machine, name);
-                if (value instanceof Collection) {
+                if (value instanceof int[] counts) {
+                    result.put(name, java.util.Arrays.stream(counts).boxed().collect(java.util.stream.Collectors.toList()));
+                } else if (value instanceof Collection) {
                     List<String> members = new ArrayList<>();
                     for (Object member : (Collection<?>) value) members.add(identity(member));
                     result.put(name, members);

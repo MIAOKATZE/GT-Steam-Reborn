@@ -28,7 +28,6 @@ import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
-import org.apache.commons.lang3.tuple.Pair;
 
 import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
@@ -42,6 +41,7 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.common.gui.MTELargeCokeOvenGui;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
@@ -82,6 +82,11 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     implements IConstructable, ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
 
+    @Override
+    public boolean supportsBatchMode() {
+        return true;
+    }
+
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_coke_oven", -1, -1, 0, 6, 6, 3);
     private final MachineVisualState workVisualState = new MachineVisualState();
@@ -109,7 +114,6 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     private static final int TICKS_PER_SECOND = 20;
     private static final int TIER_UNKNOWN = -1;
-    private static final int TIER_BRONZE = 1;
     private static final int TIER_STEEL = 2;
     private static final String OUTPUT_PROTECTION_NBT_KEY = "gtsr.cokeOutputProtection";
 
@@ -117,8 +121,9 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     private static final double HEAT_UP_PER_SECOND = 0.0001d; // 运行中：+0.01%/s
     private static final double HEAT_DOWN_PER_SECOND = 0.001d; // 停机时：-0.1%/s
     // 各等级并行数上限
-    private static final int MAX_PARALLEL_T1 = 24; // 青铜
-    private static final int MAX_PARALLEL_T2 = 64; // 钢
+    private static final int[] PARALLEL = { 24, 64, 96, 144, 216, 320 };
+    private static final double[] COLD_DURATION = { 1, .75, .67, .58, .49, .40 };
+    private static final double[] HOT_DURATION = { .50, .25, .23, .20, .17, .14 };
     private static final double STEEL_DURATION_REDUCTION = 0.25d;
     private static final double MAX_HEAT_DURATION_REDUCTION = 0.50d;
     private static final double MAX_TOTAL_DURATION_REDUCTION = 0.75d;
@@ -279,37 +284,27 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        return null;
+        return OrdinarySteamMaterials.pipeRank(block, meta);
     }
 
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings3 && meta == 13) return 1;
-        if (block == GregTechAPI.sBlockCasings3 && meta == 14) return 2;
-        return null;
+        return OrdinarySteamMaterials.fireboxRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == gregtech.api.enums.Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == gregtech.api.enums.Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     @Override
@@ -318,7 +313,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
         return STRUCTURE_DEFINITION;
     }
 
-    /** 所有分级部件共享 mTier，StructureLib 拒绝混用青铜和钢部件。 */
+    /** All tiered parts share one material rank. */
     private static IStructureDefinition<MTELargeCokeOven> createStructureDefinition() {
         final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
@@ -346,8 +341,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                         t -> t.mMechanicalCasingCount++,
                         ofBlocksTiered(
                             MTELargeCokeOven::getCasingTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings1, 10), Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                            OrdinarySteamMaterials.casingChoices(),
                             -1,
                             (MTELargeCokeOven t, Integer tier) -> t.mTier = tier,
                             (MTELargeCokeOven t) -> t.mTier))))
@@ -355,7 +349,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 'C',
                 ofBlocksTiered(
                     MTELargeCokeOven::getPipeTier,
-                    ImmutableList.of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                    OrdinarySteamMaterials.pipeChoices(),
                     -1,
                     (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
                     (MTELargeCokeOven t) -> t.mTier))
@@ -363,7 +357,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 'D',
                 ofBlocksTiered(
                     MTELargeCokeOven::getGearTier,
-                    ImmutableList.of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                    OrdinarySteamMaterials.gearChoices(),
                     -1,
                     (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
                     (MTELargeCokeOven t) -> t.mTier))
@@ -372,8 +366,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 FireboxEffects.element(
                     ofBlocksTiered(
                         MTELargeCokeOven::getFireboxTier,
-                        ImmutableList
-                            .of(Pair.of(GregTechAPI.sBlockCasings3, 13), Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                        OrdinarySteamMaterials.fireboxChoices(),
                         -1,
                         (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
                         (MTELargeCokeOven t) -> t.mTier)))
@@ -382,9 +375,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 'G',
                 ofBlocksTiered(
                     MTELargeCokeOven::getFrameTier,
-                    ImmutableList.of(
-                        Pair.of(GregTechAPI.sBlockFrames, gregtech.api.enums.Materials.Bronze.mMetaItemSubID),
-                        Pair.of(GregTechAPI.sBlockFrames, gregtech.api.enums.Materials.Steel.mMetaItemSubID)),
+                    OrdinarySteamMaterials.frameChoices(),
                     -1,
                     (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
                     (MTELargeCokeOven t) -> t.mTier))
@@ -499,8 +490,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     @Override
     public int getMaxParallelRecipes() {
-        if (mTier == TIER_STEEL) return MAX_PARALLEL_T2;
-        return MAX_PARALLEL_T1;
+        return PARALLEL[OrdinarySteamMaterials.index(mTier)];
     }
 
     @Override
@@ -533,6 +523,10 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     /** 只供 GT5U 在配方检查时采样；已开始批次使用父类最终 mMaxProgresstime。 */
     private double getRecipeDurationMultiplier() {
+        if (mTier > TIER_STEEL) {
+            int material = OrdinarySteamMaterials.index(mTier);
+            return COLD_DURATION[material] + (HOT_DURATION[material] - COLD_DURATION[material]) * getHeat();
+        }
         double tierReduction = mTier == TIER_STEEL ? STEEL_DURATION_REDUCTION : 0.0d;
         double heatReduction = MAX_HEAT_DURATION_REDUCTION * getHeat();
         return 1.0d - Math.min(MAX_TOTAL_DURATION_REDUCTION, tierReduction + heatReduction);
@@ -653,7 +647,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     }
 
     public void setCokeTier(int tier) {
-        mTier = tier == TIER_BRONZE || tier == TIER_STEEL ? tier : TIER_UNKNOWN;
+        mTier = tier >= 1 && tier <= 6 ? tier : TIER_UNKNOWN;
     }
 
     public String getTemperatureText() {
@@ -787,12 +781,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     }
 
     protected int getCasingTextureID() {
-        // v1.10.62：== 2 而非 >= 2——GT5U 字节同步通道 & 0x7F 掩码使未成型值 -1（0xFF）在客户端
-        // 回绕为 127，>= 2 误判为钢外壳（刚放置即显示等级2底材）；== 2 仅真实等级2命中钢贴图
-        if (mTier == 2) {
-            return ((gregtech.common.blocks.BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((gregtech.common.blocks.BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mTier);
     }
 
     /**

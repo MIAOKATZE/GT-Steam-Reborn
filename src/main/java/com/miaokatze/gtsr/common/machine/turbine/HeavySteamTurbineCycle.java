@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine.turbine;
 
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+
 /** Per-tick generation truncates to whole EU. Prepaid whole EU retain the legacy 1/200 EU credit unit. */
 public final class HeavySteamTurbineCycle {
 
@@ -15,16 +17,51 @@ public final class HeavySteamTurbineCycle {
     private HeavySteamTurbineCycle() {}
 
     public static int output(int tier) {
-        return tier == 1 ? BRONZE_OUTPUT_EUT : tier == 2 ? STEEL_OUTPUT_EUT : 0;
+        return switch (tier) {
+            case 1 -> BRONZE_OUTPUT_EUT;
+            case 2 -> STEEL_OUTPUT_EUT;
+            case 3 -> 4_096;
+            case 4 -> 8_192;
+            case 5 -> 16_384;
+            case 6 -> 32_768;
+            default -> 0;
+        };
     }
 
     public static int ratedSteam(int tier, boolean superheated) {
-        if (superheated && tier != 2) return 0;
-        return output(tier) * (superheated ? 1 : 2);
+        return ratedSteam(tier, superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM);
+    }
+
+    public static int ratedSteam(int tier, SteamFuel fuel) {
+        return fuel == null || !fuel.isAllowed(tier) ? 0 : output(tier) * (fuel.condenses() ? 2 : 1);
     }
 
     public static int efficiencyLimit(int tier, boolean superheated) {
-        return tier == 1 ? (superheated ? 0 : 125) : tier == 2 ? (superheated ? 200 : 150) : 0;
+        return efficiencyLimit(tier, superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM);
+    }
+
+    public static int efficiencyLimit(int tier, SteamFuel fuel) {
+        if (fuel == null || !fuel.isAllowed(tier)) return 0;
+        if (fuel.isSupercritical()) return tier == 5 ? 300 : 325;
+        if (fuel.condenses()) {
+            return switch (tier) {
+                case 1 -> 125;
+                case 2 -> 150;
+                case 3 -> 165;
+                case 4 -> 180;
+                case 5 -> 195;
+                case 6 -> 210;
+                default -> 0;
+            };
+        }
+        return switch (tier) {
+            case 2 -> 200;
+            case 3 -> 220;
+            case 4 -> 235;
+            case 5 -> 250;
+            case 6 -> 275;
+            default -> 0;
+        };
     }
 
     public static int warmUp(int efficiency, int limit, boolean fullFlowSecond) {
@@ -39,21 +76,31 @@ public final class HeavySteamTurbineCycle {
     /** Discard sub-EU generation each tick; retain prepaid whole EU from litre rounding or refused output. */
     public static Settlement settle(int tier, boolean superheated, int efficiency, int credit, int availableSteam,
         long outputRoom, int coolantSteamRoom) {
-        int rated = ratedSteam(tier, superheated);
+        return settle(tier, superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM, efficiency, credit,
+            availableSteam, outputRoom, coolantSteamRoom);
+    }
+
+    public static Settlement settle(int tier, SteamFuel fuel, int efficiency, int credit, int availableSteam,
+        long outputRoom, int coolantSteamRoom) {
+        int rated = ratedSteam(tier, fuel);
         int prepaidEU = credit / ENERGY_UNITS_PER_EU;
-        if (rated == 0 || outputRoom <= 0) return new Settlement(0, 0, prepaidEU * ENERGY_UNITS_PER_EU, 0, false);
+        if (outputRoom <= 0) return new Settlement(0, 0, prepaidEU * ENERGY_UNITS_PER_EU, 0, false);
+        if (rated == 0) {
+            int output = (int) Math.min(outputRoom, prepaidEU);
+            return new Settlement(0, output, (prepaidEU - output) * ENERGY_UNITS_PER_EU, 0, false);
+        }
         int flow = Math.min(rated, Math.min(availableSteam, coolantSteamRoom));
-        int limitedEfficiency = Math.min(efficiency, efficiencyLimit(tier, superheated));
-        int unitEnergy = limitedEfficiency * (superheated ? 2 : 1);
+        int limitedEfficiency = Math.min(efficiency, efficiencyLimit(tier, fuel));
+        int unitEnergy = limitedEfficiency * (fuel.condenses() ? 1 : 2);
         long fullFlowOutput = prepaidEU + (long) rated * unitEnergy / ENERGY_UNITS_PER_EU;
         boolean fullFlow = flow == rated && outputRoom >= fullFlowOutput;
         int effectiveEfficiency = fullFlow ? limitedEfficiency : Math.min(100, limitedEfficiency);
-        unitEnergy = effectiveEfficiency * (superheated ? 2 : 1);
+        unitEnergy = effectiveEfficiency * (fuel.condenses() ? 1 : 2);
         if (unitEnergy > 0 && !fullFlow) {
             long demand = Math.max(0L, outputRoom - prepaidEU) * ENERGY_UNITS_PER_EU;
             flow = (int) Math.min(flow, (demand + unitEnergy - 1) / unitEnergy);
         }
-        int energy = prepaidEU + flow * unitEnergy / ENERGY_UNITS_PER_EU;
+        int energy = prepaidEU + (int) ((long) flow * unitEnergy / ENERGY_UNITS_PER_EU);
         int output = (int) Math.min(outputRoom, energy);
         return new Settlement(
             flow,

@@ -34,7 +34,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import org.apache.commons.lang3.tuple.Pair;
 
 import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
@@ -49,6 +48,7 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTSRWorkingFluidPayment;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
@@ -91,7 +91,6 @@ import gregtech.api.util.IGTHatchAdder;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.blocks.BlockCasings1;
-import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
@@ -176,12 +175,10 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
     // v1.8.8 曾误改为 0.01%/tick 试图修 5% 掉热，真正根因是配方重启 1tick 空窗（v1.8.10 已修）
     private static final double HEAT_UP_CHIP = 0.00004d;
 
-    private static final int MAX_OUTPUT_BRONZE = 60_000;
-    private static final int MAX_OUTPUT_STEEL = 150_000;
+    private static final int[] MAX_OUTPUT = { 60_000, 150_000, 256_000, 400_000, 640_000, 960_000 };
 
     private static final int BASE_RECIPE_TIME = 60;
-    private static final int HEATED_RECIPE_TIME_BRONZE = 200;
-    private static final int HEATED_RECIPE_TIME_STEEL = 100;
+    private static final int[] HEATED_RECIPE_TIME = { 200, 100, 64, 40, 24, 12 };
     private static final int OVERHEAT_CHIP_RECIPE_TIME = 80;
 
     private static final int LAVA_PER_RECIPE = 1000;
@@ -333,46 +330,33 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
 
     @Nullable
     public static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings1 && meta == 10) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 2;
-        return null;
+        return OrdinarySteamMaterials.casingRank(block, meta);
     }
 
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Bronze.mMetaItemSubID) return 1;
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 2;
-        return null;
+        return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
     // v1.10.62：齿轮箱/管道/火箱 tier 提取器——配合 ofBlocksTiered 强制同元素同 tier（等级2 全钢，
     // 修复原 ofChain 双分支 + max setter 使青铜混入钢结构也能成型的问题）
     @Nullable
     public static Integer getGearTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 2) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 3) return 2;
-        return null;
+        return OrdinarySteamMaterials.gearRank(block, meta);
     }
 
     @Nullable
     public static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 12) return 1;
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 2;
-        return null;
+        return OrdinarySteamMaterials.pipeRank(block, meta);
     }
 
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings3 && meta == 13) return 1;
-        if (block == GregTechAPI.sBlockCasings3 && meta == 14) return 2;
-        return null;
+        return OrdinarySteamMaterials.fireboxRank(block, meta);
     }
 
     protected int getCasingTextureID() {
-        if (mSetTier == 2) {
-            return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
-        }
-        return ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        return OrdinarySteamMaterials.casingTexture(mSetTier);
     }
 
     protected void updateHatchTexture() {
@@ -393,10 +377,9 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
 
     @Override
     public void onValueUpdate(byte aValue) {
-        // 打包编码（太阳能阵列同款）：GT 事件通道会剥掉 bit7，故 mHeat 用 bit3-6 共 4 bit（精度 1/15≈6.7%），
-        // 编码范围 0~2.0（超压模式热量上限）；mSetTier 1~2 占 bit1-2（0 表示未定级，避免 -1 补码坑），bit0 为运行标志
-        int encodedTier = (aValue >> 1) & 0x03;
-        mSetTier = encodedTier == 0 ? -1 : encodedTier;
+        // GT strips bit 7. The active state is on the base tile, leaving bits 0–2 for all six materials.
+        int encodedTier = aValue & 0x07;
+        mSetTier = encodedTier >= 1 && encodedTier <= 6 ? encodedTier : -1;
         mHeat = ((aValue >> 3) & 0x0F) / 15.0d * 2.0d;
     }
 
@@ -406,10 +389,8 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         int heatQuantized = (int) Math.round(mHeat / 2.0d * 15.0);
         if (heatQuantized < 0) heatQuantized = 0;
         if (heatQuantized > 15) heatQuantized = 15;
-        int encodedTier = mSetTier <= 0 ? 0 : mSetTier;
-        boolean running = mMachine && !GtsrStructureRecovery.isUnknownStructurePause(this)
-            && (mMaxProgresstime > 0 || mHeat > 0.01d);
-        return (byte) ((heatQuantized << 3) | (encodedTier << 1) | (running ? 0x01 : 0x00));
+        int encodedTier = mSetTier >= 1 && mSetTier <= 6 ? mSetTier : 0;
+        return (byte) ((heatQuantized << 3) | encodedTier);
     }
 
     @Override
@@ -447,9 +428,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                                 MTELargeGeothermalSteamBoiler::onCasingAdded,
                                 ofBlocksTiered(
                                     MTELargeGeothermalSteamBoiler::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                    OrdinarySteamMaterials.casingChoices(),
                                     -1,
                                     (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                         if (tier > t.mSetTier) t.mSetTier = tier;
@@ -463,8 +442,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                         MTELargeGeothermalSteamBoiler::onCasingAdded,
                         ofBlocksTiered(
                             MTELargeGeothermalSteamBoiler::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            OrdinarySteamMaterials.gearChoices(),
                             -1,
                             (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                 if (tier > t.mSetTier) t.mSetTier = tier;
@@ -476,8 +454,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                         MTELargeGeothermalSteamBoiler::onCasingAdded,
                         ofBlocksTiered(
                             MTELargeGeothermalSteamBoiler::getPipeTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                            OrdinarySteamMaterials.pipeChoices(),
                             -1,
                             (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                 if (tier > t.mSetTier) t.mSetTier = tier;
@@ -490,9 +467,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                         FireboxEffects.element(
                             ofBlocksTiered(
                                 MTELargeGeothermalSteamBoiler::getFireboxTier,
-                                ImmutableList.of(
-                                    Pair.of(GregTechAPI.sBlockCasings3, 13),
-                                    Pair.of(GregTechAPI.sBlockCasings3, 14)),
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                     if (tier > t.mSetTier) t.mSetTier = tier;
@@ -504,9 +479,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                         MTELargeGeothermalSteamBoiler::onCasingAdded,
                         ofBlocksTiered(
                             MTELargeGeothermalSteamBoiler::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            OrdinarySteamMaterials.frameChoices(),
                             -1,
                             (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                 if (tier > t.mSetTier) t.mSetTier = tier;
@@ -633,13 +606,13 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
     }
 
     private boolean hasOverheatChip() {
-        if (mSetTier != 2) return false;
+        if (mSetTier < 2 || mSetTier > 6) return false;
         ItemStack stack = getControllerSlot();
         return stack != null && GTSRItemList.GeothermalOverheatChip.isStackEqual(stack, true, true);
     }
 
     private boolean hasInvalidChip() {
-        if (mSetTier == 2) return false;
+        if (mSetTier >= 2 && mSetTier <= 6) return false;
         ItemStack stack = getControllerSlot();
         return stack != null && GTSRItemList.GeothermalOverheatChip.isStackEqual(stack, true, true);
     }
@@ -724,13 +697,17 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
     public void endRecipeProcessing() {}
 
     private int calculateActualDuration() {
+        int heatedTime = HEATED_RECIPE_TIME[OrdinarySteamMaterials.index(mSetTier)];
+        if (mSetTier > 2) {
+            double cycleHeat = Math.min(1.0d, Math.max(0.0d, mHeat));
+            return (int) (BASE_RECIPE_TIME + cycleHeat * (heatedTime - BASE_RECIPE_TIME));
+        }
         boolean hasChip = hasOverheatChip();
         if (hasChip) {
             double multiplier = 1.0
                 + mHeat * ((double) (OVERHEAT_CHIP_RECIPE_TIME - BASE_RECIPE_TIME) / BASE_RECIPE_TIME);
             return (int) (BASE_RECIPE_TIME * multiplier);
         }
-        int heatedTime = mSetTier == 1 ? HEATED_RECIPE_TIME_BRONZE : HEATED_RECIPE_TIME_STEEL;
         double multiplier = 1.0 + mHeat * ((double) (heatedTime - BASE_RECIPE_TIME) / BASE_RECIPE_TIME);
         return (int) (BASE_RECIPE_TIME * multiplier);
     }
@@ -820,7 +797,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         // Steam generation from water (independent of lava recipe)
         // 缺水停机（mWaterStop）期间不产蒸汽：即使结构有效、热量仍高，也要等玩家重新开机
         if (aTick % 20 == 0 && mMachine && !mWaterStop && mHeat > 0.01d) {
-            int maxOutput = mSetTier == 1 ? MAX_OUTPUT_BRONZE : MAX_OUTPUT_STEEL;
+            int maxOutput = MAX_OUTPUT[OrdinarySteamMaterials.index(mSetTier)];
             int maxWaterNeeded = maxOutput / STEAM_PER_WATER;
             int consumedWater = (int) (maxWaterNeeded * mHeat * getCalcificationOutputFactor());
 

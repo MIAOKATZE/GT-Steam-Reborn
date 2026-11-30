@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.machine;
 public final class SteamFluidDrillCycle {
 
     public static final int TICKS = 20;
+    private static final int[] WATER_CAPACITY = { 2_000, 8_000, 12_000, 18_000, 28_000, 44_000 };
     private int prepaid;
     private boolean superheated;
     private boolean uncertain;
@@ -35,16 +36,24 @@ public final class SteamFluidDrillCycle {
     }
 
     public void restore(int amount, boolean heated, boolean unresolved, int request) {
-        prepaid = Math.max(0, Math.min(4_000, amount));
-        unresolvedRequest = Math.max(0, Math.min(4_000, request));
-        uncertain = unresolved || request != 0 || amount < 0 || amount > 4_000;
+        restore(amount, heated, unresolved, request, 4_000);
+    }
+
+    void restore(int amount, boolean heated, boolean unresolved, int request, int limit) {
+        prepaid = Math.max(0, Math.min(limit, amount));
+        unresolvedRequest = Math.max(0, Math.min(limit, request));
+        uncertain = unresolved || request != 0 || amount < 0 || amount > limit;
         superheated = heated && (prepaid > 0 || uncertain);
     }
 
     /** An external source may mutate before throwing. Never replay that unknown withdrawal, including after reload. */
     public boolean attemptPayment(int requested, boolean heated, Runnable payment) {
+        return attemptPayment(requested, heated, 4_000, payment);
+    }
+
+    boolean attemptPayment(int requested, boolean heated, int limit, Runnable payment) {
         if (uncertain) return false;
-        if (requested <= 0 || requested > 4_000 || prepaid > 0 && heated != superheated)
+        if (requested <= 0 || requested > limit - prepaid || prepaid > 0 && heated != superheated)
             throw new IllegalArgumentException("Invalid drill payment request");
         superheated = heated;
         unresolvedRequest = requested;
@@ -84,7 +93,7 @@ public final class SteamFluidDrillCycle {
     }
 
     public static int output(int tier, int efficiency, int mode, boolean nether, boolean heated) {
-        int maximum = tier == 1 ? 2_000 : 8_000;
+        int maximum = WATER_CAPACITY[tier >= 1 && tier <= 6 ? tier - 1 : 1];
         int output = (int) (200 + Math.max(0, Math.min(10_000, efficiency)) / 10_000F * (maximum - 200));
         if (mode == 1) output = (int) (output * .20);
         else if (mode == 2) output = (int) (output * .10);

@@ -39,10 +39,13 @@ public final class CenterPlanner {
     static final int MAX_OUTPUTS = 2048, MAX_ROOTS = 4_000_000, MAX_BATCH_ROOTS = 100_000_000;
     private static final int MAX_BATCH_WORK = Integer.MAX_VALUE - 1;
     private static final double BATCH_TICKS = 200;
-    private static final int[] STEAM = { 4000, 24000, 112000, 384000 }, WIDTH = { 24, 48, 64, 128 },
-        VOLTAGE = { 32, 128, 512, 2048 }, CONTROL_EU = { 0, 32, 128, 512 };
-    static final int[] HEAT = { 0, 0, 2700, 4500 };
-    private static final double[] MACHINE_SPEED = { 1, 2.5, 5, 10 }, GRADE_STEAM = { 1, 1.45, 2.1 };
+    // Stable tower IDs: bronze, steel, titanium, tungsten steel, aluminium, stainless steel.
+    private static final int[] STEAM = { 4000, 24000, 112000, 384000, 42000, 72000 },
+        WIDTH = { 24, 48, 72, 136, 56, 60 },
+        BASE_PARALLEL = { 240, 960, 2160, 5440, 1120, 1440 },
+        VOLTAGE = { 32, 128, 512, 2048, 128, 128 }, CONTROL_EU = { 0, 32, 128, 512, 48, 64 };
+    static final int[] HEAT = { 0, 0, 2700, 4500, 0, 0 };
+    private static final double[] MACHINE_SPEED = { 1, 2.5, 5.5, 11, 3, 3.75 }, GRADE_STEAM = { 1, 1.45, 2.1 };
     private static final int[] LOGISTICS_PARALLEL = { 240, 1440, 11520 };
     private static final CenterModule[] MODULES = CenterModule.values();
     private static volatile long startupWarmupNanos = -1;
@@ -669,7 +672,8 @@ public final class CenterPlanner {
         Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
             int sectors, long voltage, long maxEUt, int heat, long seed, boolean ignoreFluids, boolean ignoreEnergy,
             int rootLimit, int batchRounds, RouteCache cache, long routingRevision) {
-            if (tier < 0 || tier > 3 || sectors < 1 || sectors > 6 || configured.size() > CenterGraph.MAX_GRAPHS) {
+            if (tier < 0 || tier >= BASE_PARALLEL.length || sectors < 1 || sectors > 6
+                || configured.size() > CenterGraph.MAX_GRAPHS) {
                 throw new IllegalArgumentException("Invalid center configuration");
             }
             this.tier = tier;
@@ -1369,7 +1373,7 @@ public final class CenterPlanner {
             int module = CenterModule.LOGISTICS.ordinal();
             for (int g = 0; g < 3; g++)
                 if (moduleGradeAccepted(module, g)) logistics += (long) LOGISTICS_PARALLEL[g] * counts[module][g];
-            double base = 10.0 * WIDTH[tier] * (tier + 1) * sectors + logistics;
+            double base = (long) BASE_PARALLEL[tier] * sectors + logistics;
             double boost = (1 + gain[1] / WIDTH[tier]) * (1 + gain[1] / BOOSTS[1].cap)
                 * (1 + 3 * gain[1] / BOOSTS[1].cap);
             return Math.min(MAX_ROOTS, base * boost);

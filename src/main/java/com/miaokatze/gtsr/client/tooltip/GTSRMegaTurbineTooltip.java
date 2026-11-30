@@ -21,6 +21,7 @@ import net.minecraft.util.StatCollector;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicy;
+import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -178,7 +179,9 @@ public final class GTSRMegaTurbineTooltip {
         List<Stage> result = new ArrayList<>();
         for (int step = 0; step < STEP_KEYS.length; step++) {
             int rings = step >= 1 ? 4 : 0;
-            int material = step >= 2 ? 3 : 1;
+            int material = step >= 2 ? RebuiltMachineMaterials.TUNGSTEN_STEEL
+                : fuel.fuel().isSupercritical() ? RebuiltMachineMaterials.TITANIUM
+                    : fuel.fuel().isDense() ? RebuiltMachineMaterials.STAINLESS_STEEL : RebuiltMachineMaterials.STEEL;
             int singularity = step >= 4 ? 2 : step >= 3 ? 1 : 0;
             int efficiency = MegaSteamTurbinePolicy
                 .efficiencyLimit(fuel.maxEfficiency, EXAMPLE_CASING, rings, material, singularity);
@@ -204,7 +207,7 @@ public final class GTSRMegaTurbineTooltip {
 
     static TooltipTable effects() {
         List<List<String>> rows = new ArrayList<>();
-        for (String key : new String[] { "casing", "ring", "load", "titanium", "tungsten", "steam", "heated", "dense",
+        for (String key : new String[] { "casing", "ring", "load", "aluminium", "stainless", "titanium", "tungsten", "steam", "heated", "dense",
             "entangled", "critical", "chip_heated", "chip_critical" }) {
             rows.add(
                 Arrays.asList(

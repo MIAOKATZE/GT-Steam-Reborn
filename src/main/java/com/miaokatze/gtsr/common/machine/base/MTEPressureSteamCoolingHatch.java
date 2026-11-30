@@ -5,7 +5,6 @@ package com.miaokatze.gtsr.common.machine.base;
 
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.IPressureSteamCoolingHatch;
@@ -19,7 +18,7 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.util.GTModHandler;
-import gregtech.common.blocks.BlockCasings2;
+import gregtech.api.util.GTUtility;
 
 // O2-B03②：接入 api 契约接口（pushCoolingSteam 既有公有方法，冷却水侧继承父类 ICoolingHatch 实现），零行为变化
 @IMetaTileEntity.SkipGenerateDescription
@@ -27,7 +26,6 @@ public class MTEPressureSteamCoolingHatch extends MTESteamCoolingHatch implement
 
     private static final int PRESSURE_CAPACITY = 1_024_000;
     private static final int OUTPUT_PER_TICK = 51_200;
-    private static final int DEFAULT_TEXTURE_INDEX = ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
 
     public MTEPressureSteamCoolingHatch(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional, 8);
@@ -40,7 +38,12 @@ public class MTEPressureSteamCoolingHatch extends MTESteamCoolingHatch implement
     }
 
     private void setPressureDefaultTextureIndex() {
-        HatchTextureDefaults.set(this, DEFAULT_TEXTURE_INDEX >> 7, DEFAULT_TEXTURE_INDEX & 127);
+        int texture = getDefaultCasingTexture();
+        HatchTextureDefaults.set(this, texture >> 7, texture & 127);
+    }
+
+    protected int getDefaultCasingTexture() {
+        return GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     }
 
     @Override
@@ -62,7 +65,7 @@ public class MTEPressureSteamCoolingHatch extends MTESteamCoolingHatch implement
     public int pushCoolingSteam(int superheatedSteamConsumed) {
         if (superheatedSteamConsumed <= 0) return 0;
         FluidStack steam = Materials.Steam.getGas(superheatedSteamConsumed);
-        return this.fill(ForgeDirection.UNKNOWN, steam, true);
+        return acceptCoolingFluid(steam, true);
     }
 
     @Override
@@ -72,19 +75,23 @@ public class MTEPressureSteamCoolingHatch extends MTESteamCoolingHatch implement
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gtsr.tooltip.pressure_steam_cooling_hatch.name"),
+        return new String[] { StatCollector.translateToLocal(descriptionKey() + ".name"),
             EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
                 + EnumChatFormatting.GOLD
-                + String.format("%,d", PRESSURE_CAPACITY)
+                + String.format("%,d", getCapacity())
                 + " "
                 + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.pressure_steam_cooling_hatch.desc"),
+            EnumChatFormatting.GREEN + StatCollector.translateToLocal(descriptionKey() + ".desc"),
             EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.output_rate")
                 + EnumChatFormatting.GOLD
-                + String.format("%,d", OUTPUT_PER_TICK * 20)
+                + String.format("%,d", getOutputPerTick() * 20)
                 + " "
                 + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"),
             EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.no_external_input"),
             GTSRUtils.getAddedByLine() };
+    }
+
+    protected String descriptionKey() {
+        return "gtsr.tooltip.pressure_steam_cooling_hatch";
     }
 }

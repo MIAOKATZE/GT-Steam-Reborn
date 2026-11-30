@@ -4,8 +4,13 @@
 package com.miaokatze.gtsr.api.compat;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
@@ -28,6 +33,54 @@ public final class SteamCoolingSupport {
     /** 私有构造器，工具类不可实例化 */
     private SteamCoolingSupport() {
         throw new UnsupportedOperationException("工具类不可实例化");
+    }
+
+    public static void recordFuelPayment(ICoolingHatchHolder holder, SteamFuelAccount account, SteamFuel fuel,
+        int actualAmount, int divisor) {
+        SteamFuel previous = account.fuel();
+        if (!account.credit(fuel, actualAmount, divisor)) return;
+        if (previous == null) {
+            account.importLegacyCooling(holder.gtsr$getAccumulatedSteam(), holder.gtsr$getPendingSuperheatedSteam());
+        }
+        holder.gtsr$setAccumulatedSteam(0);
+        holder.gtsr$setPendingSuperheatedSteam(0);
+    }
+
+    public static boolean hasFuelCoolingReceiver(ICoolingHatchHolder holder, SteamFuel fuel) {
+        if (fuel.condenses() && holder.gtsr$getCoolingHatches().stream().anyMatch(h -> h != null && h.isValid())) {
+            return true;
+        }
+        return holder.gtsr$getPressureHatches().stream().anyMatch(h -> h != null && h.isValid()
+            && (fuel == SteamFuel.SUPERHEATED || h instanceof MTEHighPressureFluidCoolingHatch));
+    }
+
+    /** Flushes a single typed cooling balance; detached ports leave existing obligations in place. */
+    public static boolean flushFuelCooling(ICoolingHatchHolder holder, SteamFuelAccount account) {
+        if (account.pendingCoolant() == 0 || account.fuel() == null) return true;
+        SteamFuel fuel = account.fuel();
+        boolean hasReceiver = false;
+        if (fuel.condenses()) {
+            for (ICoolingHatch hatch : holder.gtsr$getCoolingHatches()) {
+                if (hatch == null || !hatch.isValid()) continue;
+                hasReceiver = true;
+                account.takeCoolant(hatch.pushCoolingWater((int) Math.min(Integer.MAX_VALUE, account.pendingCoolant())));
+                if (account.pendingCoolant() == 0) return true;
+            }
+        }
+        Fluid coolant = fuel.coolant();
+        for (IPressureSteamCoolingHatch hatch : holder.gtsr$getPressureHatches()) {
+            if (hatch == null || !hatch.isValid()) continue;
+            int offered = (int) Math.min(Integer.MAX_VALUE, account.pendingCoolant());
+            if (hatch instanceof MTEHighPressureFluidCoolingHatch high && coolant != null) {
+                hasReceiver = true;
+                account.takeCoolant(high.acceptCoolingFluid(new FluidStack(coolant, offered), true));
+            } else if (fuel == SteamFuel.SUPERHEATED) {
+                hasReceiver = true;
+                account.takeCoolant(hatch.pushCoolingSteam(offered));
+            }
+            if (account.pendingCoolant() == 0) return true;
+        }
+        return !hasReceiver || account.pendingCoolant() == 0;
     }
 
     /**

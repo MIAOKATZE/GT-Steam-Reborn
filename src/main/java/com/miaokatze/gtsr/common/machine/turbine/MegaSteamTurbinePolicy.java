@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine.turbine;
 
+import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
+
 /** Authoritative additive tuning, shared by runtime and the cumulative tooltip examples. */
 public final class MegaSteamTurbinePolicy {
 
@@ -22,7 +24,13 @@ public final class MegaSteamTurbinePolicy {
     public static int efficiencyLimit(int steamBase, int casing, int rings, int material, int singularity) {
         return steamBase + 500 * (casing - 1)
             + 1000 * rings
-            + (material == 3 ? 2000 : material == 2 ? 1000 : 0)
+            + switch (material) {
+                case RebuiltMachineMaterials.ALUMINIUM -> 300;
+                case RebuiltMachineMaterials.STAINLESS_STEEL -> 700;
+                case RebuiltMachineMaterials.TITANIUM -> 1200;
+                case RebuiltMachineMaterials.TUNGSTEN_STEEL -> 2400;
+                default -> 0;
+            }
             + (singularity == 2 ? 10000 : singularity == 1 ? 5000 : 0);
     }
 
@@ -30,7 +38,13 @@ public final class MegaSteamTurbinePolicy {
         return Math.min(
             100,
             Math.max(0, 20 - ((10 - powerParameter) / 2) * 5) + 2 * rings
-                + (material == 3 ? 5 : material == 2 ? 2 : 0)
+                + switch (material) {
+                    case RebuiltMachineMaterials.ALUMINIUM -> 1;
+                    case RebuiltMachineMaterials.STAINLESS_STEEL -> 2;
+                    case RebuiltMachineMaterials.TITANIUM -> 3;
+                    case RebuiltMachineMaterials.TUNGSTEN_STEEL -> 6;
+                    default -> 0;
+                }
                 + (singularity == 2 ? 10 : singularity == 1 ? 5 : 0));
     }
 }

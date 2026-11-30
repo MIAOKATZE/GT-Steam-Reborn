@@ -122,7 +122,7 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
             return steamBase.addToMachineList(te, idx);
         }
         return false;
-    }, () -> ImmutableList.of(steamCoolingHatchClass())) {
+    }, () -> ImmutableList.of(highPressureCoolingHatchClass(), pressureSteamCoolingHatchClass(), steamCoolingHatchClass())) {
 
         @Override
         public long count(MTEMultiBlockBase t) {
@@ -139,12 +139,24 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
             return steamBase.addToMachineList(te, idx);
         }
         return false;
-    }, () -> ImmutableList.of(pressureSteamCoolingHatchClass())) {
+    }, () -> ImmutableList.of(highPressureCoolingHatchClass(), pressureSteamCoolingHatchClass())) {
 
         @Override
         public long count(MTEMultiBlockBase t) {
             return t instanceof ICoolingHatchHolder holder ? holder.gtsr$getPressureHatches()
                 .size() : 0;
+        }
+    },
+
+    HighPressureFluidCoolingHatch("GTSR.HatchElement.HighPressureFluidCoolingHatch", (t, te, idx) -> {
+        return t instanceof MTESteamMultiBlockBase<?> steamBase && steamBase.addToMachineList(te, idx);
+    }, () -> ImmutableList.of(highPressureCoolingHatchClass())) {
+
+        @Override
+        public long count(MTEMultiBlockBase t) {
+            return t instanceof ICoolingHatchHolder holder
+                ? holder.gtsr$getPressureHatches().stream().filter(highPressureCoolingHatchClass()::isInstance).count()
+                : 0;
         }
     },
 
@@ -157,6 +169,7 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
         }
         return false;
     }, () -> ImmutableList.of(
+        highPressureSteamInputHatchClass(),
         pressureSteamInputHatchClass(),
         MTEHatchInput.class,
         MTEHatchCraftingInputME.class,
@@ -180,12 +193,26 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
             }
             return count + PipelessSteamSupport.count(t);
         }
+    },
+
+    HighPressureSteamInputHatch("GTSR.HatchElement.HighPressureSteamInputHatch", (t, te, idx) -> {
+        return t instanceof MTESteamMultiBlockBase<?> steamBase && steamBase.addToMachineList(te, idx);
+    }, () -> ImmutableList.of(highPressureSteamInputHatchClass())) {
+
+        @Override
+        public long count(MTEMultiBlockBase t) {
+            return t instanceof MTESteamMultiBlockBase<?> steamBase
+                ? steamBase.mSteamInputFluids.stream().filter(highPressureSteamInputHatchClass()::isInstance).count()
+                : 0;
+        }
     };
 
     // O2-B03①：machine 具体仓类静态注册表（Init 期灌入，晚绑定取用）
     private static Class<? extends IMetaTileEntity> STEAM_COOLING_HATCH_CLASS;
     private static Class<? extends IMetaTileEntity> PRESSURE_STEAM_COOLING_HATCH_CLASS;
     private static Class<? extends IMetaTileEntity> PRESSURE_STEAM_INPUT_HATCH_CLASS;
+    private static Class<? extends IMetaTileEntity> HIGH_PRESSURE_COOLING_HATCH_CLASS;
+    private static Class<? extends IMetaTileEntity> HIGH_PRESSURE_STEAM_INPUT_HATCH_CLASS;
 
     /**
      * 机器层 Init 期灌入具体仓类（MachineLoader.initMachines() 首行调用；
@@ -193,10 +220,14 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
      */
     public static void registerMachineHatchClasses(Class<? extends IMetaTileEntity> steamCoolingHatchClass,
         Class<? extends IMetaTileEntity> pressureSteamCoolingHatchClass,
-        Class<? extends IMetaTileEntity> pressureSteamInputHatchClass) {
+        Class<? extends IMetaTileEntity> pressureSteamInputHatchClass,
+        Class<? extends IMetaTileEntity> highPressureCoolingHatchClass,
+        Class<? extends IMetaTileEntity> highPressureSteamInputHatchClass) {
         GTSRHatchElement.STEAM_COOLING_HATCH_CLASS = steamCoolingHatchClass;
         GTSRHatchElement.PRESSURE_STEAM_COOLING_HATCH_CLASS = pressureSteamCoolingHatchClass;
         GTSRHatchElement.PRESSURE_STEAM_INPUT_HATCH_CLASS = pressureSteamInputHatchClass;
+        GTSRHatchElement.HIGH_PRESSURE_COOLING_HATCH_CLASS = highPressureCoolingHatchClass;
+        GTSRHatchElement.HIGH_PRESSURE_STEAM_INPUT_HATCH_CLASS = highPressureSteamInputHatchClass;
     }
 
     // 枚举常量初始化器不得直接读后置声明静态字段（JLS 前向引用限制），经静态取值方法中转
@@ -210,6 +241,14 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
 
     private static Class<? extends IMetaTileEntity> pressureSteamInputHatchClass() {
         return PRESSURE_STEAM_INPUT_HATCH_CLASS;
+    }
+
+    private static Class<? extends IMetaTileEntity> highPressureCoolingHatchClass() {
+        return HIGH_PRESSURE_COOLING_HATCH_CLASS;
+    }
+
+    private static Class<? extends IMetaTileEntity> highPressureSteamInputHatchClass() {
+        return HIGH_PRESSURE_STEAM_INPUT_HATCH_CLASS;
     }
 
     private final String translationKey;

@@ -91,7 +91,12 @@ public class MTESteamCoolingHatch extends MTEHatchOutput implements ICoolingHatc
     public int pushCoolingWater(int waterAmount) {
         if (waterAmount <= 0) return 0;
         FluidStack water = GTModHandler.getDistilledWater(waterAmount);
-        return this.fill(ForgeDirection.UNKNOWN, water, true);
+        return acceptCoolingFluid(water, true);
+    }
+
+    public int acceptCoolingFluid(FluidStack fluid, boolean doFill) {
+        if (fluid == null || fluid.amount <= 0) return 0;
+        return fill(ForgeDirection.UNKNOWN, fluid, doFill);
     }
 
     protected int getOutputPerTick() {

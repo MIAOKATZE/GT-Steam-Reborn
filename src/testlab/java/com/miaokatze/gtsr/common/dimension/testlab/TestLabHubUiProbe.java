@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.gui.HubStorageGuiHelper;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
+import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
 import com.miaokatze.gtsr.common.machine.base.MTESteamStorageUnit;
 
 import gregtech.api.GregTechAPI;
@@ -40,7 +42,9 @@ final class TestLabHubUiProbe {
         if (steam) {
             List<Map<String, Object>> units = new ArrayList<>();
             for (MetaTileEntityID id : new MetaTileEntityID[] { MetaTileEntityID.HUB_STORAGE_UNIT,
-                MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT, MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT }) {
+                MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT, MetaTileEntityID.ALUMINIUM_HUB_STORAGE_UNIT,
+                MetaTileEntityID.STAINLESS_STEEL_HUB_STORAGE_UNIT, MetaTileEntityID.TITANIUM_HUB_STORAGE_UNIT,
+                MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT }) {
                 Map<String, Object> unitRow = new LinkedHashMap<>();
                 unitRow.put("registeredMetaTileId", id.ID);
                 if (GregTechAPI.METATILEENTITIES[id.ID] instanceof MTESteamStorageUnit unit) {
@@ -50,21 +54,16 @@ final class TestLabHubUiProbe {
             }
             details.put("registeredHubStorageTextureProbes", units);
         }
-        String[] fieldNames = steam
-            ? new String[] { "mSetTier", "mPressureUnitCount", "mReinforcedUnitCount", "mOverpressureUnitCount" }
-            : new String[] { "mSetTier", "mHubUnitCount", "mReinforcedHubUnitCount", "mOverpressureHubUnitCount" };
-        String[] syncNames = steam
-            ? new String[] { "hubSetTier:0", "hubPressureUnitCount:0", "hubReinforcedUnitCount:0",
-                "hubOverpressureUnitCount:0" }
-            : new String[] { "hubSetTier:0", "hubHubUnitCount:0", "hubReinforcedHubUnitCount:0",
-                "hubOverpressureHubUnitCount:0" };
-        Field[] fields = new Field[4];
-        IntSyncValue[] values = new IntSyncValue[4];
-        int[] originalSource = new int[4], originalCache = new int[4];
-        for (int i = 0; i < 4; i++) {
-            fields[i] = machine.getClass()
-                .getField(fieldNames[i]);
-            originalSource[i] = fields[i].getInt(machine);
+        MTEHubArrayBase<?> hub = (MTEHubArrayBase<?>) machine;
+        String[] syncNames = { "hubSetTier:0", "hubMatchingUnitCount:0", "hubTotalUnitCount:0" };
+        Field unitCountsField = MTEHubArrayBase.class.getDeclaredField("unitCounts");
+        unitCountsField.setAccessible(true);
+        int[] counts = (int[]) unitCountsField.get(hub);
+        int[] originalCounts = counts.clone();
+        int originalTier = hub.mSetTier;
+        IntSyncValue[] values = new IntSyncValue[syncNames.length];
+        int[] originalCache = new int[syncNames.length];
+        for (int i = 0; i < values.length; i++) {
             if (!(manager.handlers.get(syncNames[i]) instanceof IntSyncValue value)) {
                 failures.add("Hub storage diagnostic missing native sync handler " + syncNames[i]);
                 return;
@@ -77,7 +76,7 @@ final class TestLabHubUiProbe {
         List<TextWidget<?>> warnings = new ArrayList<>();
         int beforeFailures = failures.size();
         try {
-            setSource(machine, fields, new int[] { -1, 0, 0, 0 });
+            setSource(hub, counts, new int[] { -1 });
             refresh(values);
             // Identify only our named production widgets. Formatting unrelated native LangKeys
             // can load ClientScreenHandler on a dedicated server before reaching the warnings.
@@ -102,8 +101,8 @@ final class TestLabHubUiProbe {
                 "storage_missing",
                 true,
                 "storage_no_capacity",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -115,8 +114,8 @@ final class TestLabHubUiProbe {
                 "storage_missing_normal",
                 true,
                 "storage_no_capacity",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -128,8 +127,8 @@ final class TestLabHubUiProbe {
                 "",
                 false,
                 "",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -141,8 +140,8 @@ final class TestLabHubUiProbe {
                 "storage_missing_normal",
                 true,
                 "storage_no_capacity",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -154,8 +153,8 @@ final class TestLabHubUiProbe {
                 "storage_missing_reinforced",
                 true,
                 "storage_no_capacity",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -167,8 +166,8 @@ final class TestLabHubUiProbe {
                 "",
                 false,
                 "",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -180,8 +179,8 @@ final class TestLabHubUiProbe {
                 "storage_missing_reinforced",
                 true,
                 "storage_cannot_form",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -193,8 +192,8 @@ final class TestLabHubUiProbe {
                 "storage_missing_overpressure",
                 true,
                 "storage_no_capacity",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -206,8 +205,8 @@ final class TestLabHubUiProbe {
                 "",
                 false,
                 "",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
@@ -219,21 +218,31 @@ final class TestLabHubUiProbe {
                 "storage_missing_overpressure",
                 true,
                 "storage_cannot_form",
-                machine,
-                fields,
+                hub,
+                counts,
                 values,
                 syncNames,
                 warnings,
                 samples,
                 failures);
+            for (int channel = 4; channel <= 6; channel++) {
+                int[] state = new int[counts.length + 1];
+                state[0] = channel;
+                state[1] = 1;
+                sample("channel_" + channel + "_wrong_unit", state, "storage_missing_matching", true,
+                    "storage_cannot_form", hub, counts, values, syncNames, warnings, samples, failures);
+                state[1] = 0;
+                state[channel] = 1;
+                sample("channel_" + channel + "_matching_unit", state, "", false, "", hub, counts, values,
+                    syncNames, warnings, samples, failures);
+            }
         } finally {
-            setSource(machine, fields, originalSource);
+            hub.mSetTier = originalTier;
+            System.arraycopy(originalCounts, 0, counts, 0, counts.length);
             for (int i = 0; i < values.length; i++) values[i].setIntValue(originalCache[i], false, false);
             for (TextWidget<?> warning : warnings) update(warning);
-            boolean restored = true;
-            for (int i = 0; i < fields.length; i++) {
-                restored &= fields[i].getInt(machine) == originalSource[i] && values[i].getValue() == originalCache[i];
-            }
+            boolean restored = hub.mSetTier == originalTier && Arrays.equals(counts, originalCounts);
+            for (int i = 0; i < values.length; i++) restored &= values[i].getValue() == originalCache[i];
             details.put("hubStorageSourceAndSyncRestored", restored);
             if (!restored) failures.add("Hub storage probe did not restore source and native sync caches");
         }
@@ -241,16 +250,19 @@ final class TestLabHubUiProbe {
         details.put(
             "hubStorageWarningEvidence",
             failures.size() == beforeFailures
-                ? "PASS: ten same-tree production text/visibility states with native sync cache and packet-codec checks"
+                ? "PASS: same-tree production text/visibility states for all six tiers with native sync and packet-codec checks"
                 : "FAIL: hub storage production widget/sync assertions");
         details
             .put("hubStorageVisualEvidence", "NOT_RUN: client font metrics, collapse layout, GL and actual textures");
     }
 
     private static void sample(String name, int[] state, String missingKey, boolean visible, String consequenceKey,
-        CommonMetaTileEntity machine, Field[] fields, IntSyncValue[] values, String[] syncNames,
+        MTEHubArrayBase<?> hub, int[] counts, IntSyncValue[] values, String[] syncNames,
         List<TextWidget<?>> warnings, List<Map<String, Object>> samples, List<String> failures) throws Exception {
-        setSource(machine, fields, state);
+        setSource(hub, counts, state);
+        int[] expected = { state[0], state[0] > 0 && state[0] < state.length ? state[state[0]] : 0,
+            Arrays.stream(state, 1, state.length).sum() };
+        int[] nativeSource = { hub.mSetTier, hub.getMatchingUnitCount(), hub.getTotalUnitCount() };
         refresh(values);
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("state", name);
@@ -264,11 +276,11 @@ final class TestLabHubUiProbe {
                 decoded.readOnClient(0, packet);
                 Map<String, Object> sync = new LinkedHashMap<>();
                 sync.put("id", syncNames[i]);
-                sync.put("source", fields[i].getInt(machine));
+                sync.put("source", nativeSource[i]);
                 sync.put("cache", values[i].getValue());
                 sync.put("decoded", decoded.getValue());
                 syncRows.add(sync);
-                if (values[i].getValue() != state[i] || decoded.getValue() != state[i])
+                if (nativeSource[i] != expected[i] || values[i].getValue() != expected[i] || decoded.getValue() != expected[i])
                     failures.add(name + " native storage sync/codec mismatch: " + syncNames[i]);
             } finally {
                 packet.release();
@@ -293,9 +305,10 @@ final class TestLabHubUiProbe {
         samples.add(row);
     }
 
-    private static void setSource(CommonMetaTileEntity machine, Field[] fields, int[] state)
-        throws IllegalAccessException {
-        for (int i = 0; i < fields.length; i++) fields[i].setInt(machine, state[i]);
+    private static void setSource(MTEHubArrayBase<?> hub, int[] counts, int[] state) {
+        hub.mSetTier = state[0];
+        Arrays.fill(counts, 0);
+        System.arraycopy(state, 1, counts, 0, state.length - 1);
     }
 
     private static void refresh(IntSyncValue[] values) {

@@ -12,7 +12,9 @@ import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.ListWidget;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
+import com.miaokatze.gtsr.common.machine.MTESteamFluidDrill;
 
 import gregtech.common.gui.modularui.multiblock.base.MTESteamMultiBlockBaseGui;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
@@ -29,7 +31,7 @@ public class MTESteamFluidDrillGui extends MTESteamMultiBlockBaseGui {
         com.miaokatze.gtsr.common.machine.MTESteamFluidDrill machine = (com.miaokatze.gtsr.common.machine.MTESteamFluidDrill) multiblock;
         syncManager.syncValue("gtsr.tier", new IntSyncValue(() -> machine.mSetTier));
         syncManager.syncValue("gtsr.outputMode", new IntSyncValue(() -> machine.mOutputMode));
-        syncManager.syncValue("gtsr.drillSteamType", new IntSyncValue(() -> machine.isDisplayedSuperheated() ? 1 : 0));
+        syncManager.syncValue("gtsr.drillSteamType", new IntSyncValue(machine::displayedFuelIndex));
     }
 
     @Override
@@ -40,8 +42,7 @@ public class MTESteamFluidDrillGui extends MTESteamMultiBlockBaseGui {
 
         ListWidget<IWidget, ?> list = super.createTerminalTextWidget(syncManager, parent);
         list.child(IKey.dynamic(() -> {
-            String tierText = tierSyncer.getValue() == 2 ? StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                : StatCollector.translateToLocal("gtsr.gui.tier.bronze");
+            String tierText = OrdinarySteamMaterials.displayName(tierSyncer.getValue());
             return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
                 + EnumChatFormatting.GOLD
                 + tierText;
@@ -50,11 +51,9 @@ public class MTESteamFluidDrillGui extends MTESteamMultiBlockBaseGui {
             .marginBottom(2)
             .fullWidth())
             .child(IKey.dynamic(() -> {
-                boolean isSuperheated = steamTypeSyncer.getValue() == 1;
                 return EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.steam_type")
                     + EnumChatFormatting.YELLOW
-                    + (isSuperheated ? StatCollector.translateToLocal("gtsr.gui.steam_type.superheated")
-                        : StatCollector.translateToLocal("gtsr.gui.steam_type.normal"));
+                    + MTESteamFluidDrill.displayedFuelName(steamTypeSyncer.getValue());
             })
                 .asWidget()
                 .marginBottom(2)

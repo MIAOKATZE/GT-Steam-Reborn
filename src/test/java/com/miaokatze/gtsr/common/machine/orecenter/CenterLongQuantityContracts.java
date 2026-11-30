@@ -214,6 +214,8 @@ final class CenterLongQuantityContracts {
     }
 
     private static void productionCoefficients() throws Exception {
+        int baseParallel = 6 * 5440 + 18 * 11520;
+        int expectedParallel = (int) Math.ceil(baseParallel * (1.0 + 48.0 / 136) * 2 * 4);
         // GT .277 Pulverizer: 24/32 same dust. Input identities are detached to avoid full loader side effects.
         Item superconducting = item(true), awakened = item(true), dust = item(false);
         recipe(CenterProcess.CRUSHER, superconducting, 1, 1500, new ItemStack[] { stack(dust, 24) }).mEUt = 80;
@@ -221,7 +223,7 @@ final class CenterLongQuantityContracts {
         CenterGraph crusher = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
         ItemStack[] mixedInput = { stack(superconducting, 50_000_000), stack(awakened, 50_000_000) };
         CenterPlanner.Batch mixed = batch(crusher, mixedInput, 200);
-        check(mixed.roots == 100_000_000 && mixed.parallel == 2_618_880 && mixed.ticks == 200,
+        check(mixed.roots == 100_000_000 && mixed.parallel == expectedParallel && mixed.ticks == 200,
             "six-sector coil witness admits 100m roots using actual P and fixed batch window");
         check(items(mixed.outputs, stack(dust, 1)) == 2_800_000_000L && mixed.outputs.size() == 2,
             "50m of each coil merge to 2.8b same dust without shrinking");
@@ -239,8 +241,8 @@ final class CenterLongQuantityContracts {
         recipe(CenterProcess.FLUID_EXTRACTOR, cinnabar, 1, 128, new ItemStack[0], new FluidStack(mercury, 1000));
         CenterGraph extractor = graph(node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch ordinary = batch(extractor, new ItemStack[] { stack(cinnabar, 100_000_000) }, 1);
-        check(ordinary.roots == 2_618_880 && fluids(ordinary.outputFluids, new FluidStack(mercury, 1))
-            == 2_618_880_000L, "unbatched cinnabar multiplies beyond int at the physical width");
+        check(ordinary.roots == expectedParallel && fluids(ordinary.outputFluids, new FluidStack(mercury, 1))
+            == expectedParallel * 1000L, "unbatched cinnabar multiplies beyond int at the physical width");
         CenterPlanner.Batch batched = batch(extractor, new ItemStack[] { stack(cinnabar, 100_000_000) }, 200);
         check(batched.roots == 100_000_000 && fluids(batched.outputFluids, new FluidStack(mercury, 1))
             == 100_000_000_000L && batched.outputFluids.size() == 47,

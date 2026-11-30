@@ -402,6 +402,8 @@ mapOf(
     "verifyNEIGrouping" to "com.miaokatze.gtsr.client.nei.NEIGroupingContracts",
     "verifyNEILegacyGrouping" to "com.miaokatze.gtsr.client.nei.NEIGroupingContracts",
     "verifySteamFluidDrillCycle" to "com.miaokatze.gtsr.common.machine.SteamFluidDrillCycleContract",
+    "verifySteamFuelAccount" to "com.miaokatze.gtsr.common.steam.SteamFuelAccountContract",
+    "verifyHeavySteamTurbineCycle" to "com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycleContract",
     "verifyKineticArrayContracts" to "com.miaokatze.gtsr.common.machine.KineticArrayContracts",
     "verifySingularityIdentityDrop" to "com.miaokatze.gtsr.common.blocks.SingularityIdentityDropContract",
     "verifyCenterQueueMigration" to "com.miaokatze.gtsr.common.machine.orecenter.CenterQueueMigrationContracts",

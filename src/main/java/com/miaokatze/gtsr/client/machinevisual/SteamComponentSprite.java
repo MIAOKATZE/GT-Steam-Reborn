@@ -81,13 +81,13 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
         }
         int size = Math.max(detail.getWidth(), casing.getWidth());
         BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        // The firebox detail includes the full steel grate and the dark opening near its lower right edge.
-        int right = grate ? 15 : 13;
-        int bottom = grate ? 14 : 13;
+        // Use the steel grate itself and retain the material-specific casing on every side of its frame.
+        int top = grate ? 4 : 3;
+        int bottom = grate ? 12 : 13;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
-                boolean recess = x * 16 >= size * 3 && x * 16 < size * right
-                    && y * 16 >= size * 3
+                boolean recess = x * 16 >= size * 3 && x * 16 < size * 13
+                    && y * 16 >= size * top
                     && y * 16 < size * bottom;
                 BufferedImage source = recess ? detail : casing;
                 image.setRGB(x, y, source.getRGB(x * source.getWidth() / size, y * source.getHeight() / size));
