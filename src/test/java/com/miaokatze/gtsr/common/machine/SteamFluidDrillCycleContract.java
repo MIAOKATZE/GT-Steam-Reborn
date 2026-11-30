@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.machine;
 
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+
 /** Executes the production output and receipt ledger, without launching a game or fabricating native machine ticks. */
 public final class SteamFluidDrillCycleContract {
 
     private static int checks;
 
     public static void main(String[] args) {
-        equal(20, SteamFluidDrillCycle.TICKS, "one-second cycle");
+        fuelCycleSpeeds();
         equal(200, output(1, 0, 0, false, false), "bronze cold water");
         equal(2_000, output(1, 10_000, 0, false, false), "bronze full water");
         equal(4_000, output(1, 10_000, 0, false, true), "bronze superheated full water");
@@ -16,13 +18,13 @@ public final class SteamFluidDrillCycleContract {
         equal(1_600, output(2, 10_000, 2, false, true), "steel superheated salt water");
         equal(80, output(2, 10_000, 3, false, true), "overworld superheated lava");
         equal(800, output(2, 10_000, 3, true, true), "nether superheated lava");
-        // The mode's ordinary whole-litre result is doubled; rounding cannot create a partial-litre bonus.
+        // An unfinished legacy payment retains the historical whole-litre output bonus.
         equal(2, output(2, 1, 3, false, true), "cold lava integer boundary");
         for (int tier = 1; tier <= 2; tier++) for (int efficiency = 0; efficiency <= 10_000; efficiency += 137)
             for (int mode = 0; mode < 4; mode++) for (boolean nether : new boolean[] { false, true }) equal(
                 output(tier, efficiency, mode, nether, false) * 2,
                 output(tier, efficiency, mode, nether, true),
-                "same-condition superheated multiplier");
+                "legacy same-condition superheated multiplier");
 
         SteamFluidDrillCycle payment = new SteamFluidDrillCycle();
         equal(1, payment.select(1_000, 1_000, 1), "one hot sample cannot boost ordinary steam");
@@ -63,6 +65,32 @@ public final class SteamFluidDrillCycleContract {
         equal(0, restored.select(1_000, 0, 0), "three payments cannot fund a fourth cycle");
         uncertainWithdrawal();
         System.out.println("PASS drill production arithmetic and payment ledger: " + checks + " checks");
+    }
+
+    private static void fuelCycleSpeeds() {
+        equal(20, cycleTicks(SteamFuel.STEAM), "ordinary cycle ticks");
+        equal(5, cycleTicks(SteamFuel.SUPERHEATED), "superheated cycle ticks");
+        equal(20, cycleTicks(SteamFuel.SUPERCRITICAL), "supercritical cycle ticks");
+        equal(20, cycleTicks(SteamFuel.DENSE_STEAM), "dense ordinary cycle ticks");
+        equal(5, cycleTicks(SteamFuel.DENSE_SUPERHEATED), "dense superheated cycle ticks");
+        equal(20, cycleTicks(SteamFuel.DENSE_SUPERCRITICAL), "dense supercritical cycle ticks");
+
+        int[] waterPerCycle = { 2_000, 8_000, 12_000, 18_000, 28_000, 44_000 };
+        for (int tier = 1; tier <= waterPerCycle.length; tier++) {
+            equal(waterPerCycle[tier - 1], output(tier, 10_000, 0, false, false), "full water per cycle");
+        }
+
+        equal(1, SteamFluidDrillCycle.restoredWorkPerTick(0, null), "pre-six-tier cycle finishes at one speed");
+        equal(16, SteamFluidDrillCycle.restoredWorkPerTick(0, SteamFuel.SUPERCRITICAL), "old supercritical work");
+        equal(16, SteamFluidDrillCycle.restoredWorkPerTick(0, SteamFuel.DENSE_SUPERCRITICAL), "old dense work");
+        equal(16, SteamFluidDrillCycle.restoredWorkPerTick(16, SteamFuel.SUPERCRITICAL), "resaved old work");
+        equal(1, SteamFluidDrillCycle.restoredWorkPerTick(1, SteamFuel.SUPERCRITICAL), "new supercritical work");
+        equal(1, SteamFluidDrillCycle.restoredWorkPerTick(1, SteamFuel.DENSE_SUPERCRITICAL), "new dense work");
+        equal(4, SteamFluidDrillCycle.restoredWorkPerTick(4, SteamFuel.DENSE_SUPERHEATED), "new hot dense work");
+    }
+
+    private static int cycleTicks(SteamFuel fuel) {
+        return SteamFluidDrillCycle.TICKS / SteamFluidDrillCycle.workPerTick(fuel);
     }
 
     private static void uncertainWithdrawal() {

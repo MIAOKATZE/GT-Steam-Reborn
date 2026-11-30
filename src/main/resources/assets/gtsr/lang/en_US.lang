@@ -1183,7 +1183,7 @@ gtsr.tooltip.geothermal_boiler.lava_rate_chip=With the chip, steel cycles in 80 
 
 # Steam Fluid Drill - NEI & Tooltip
 gtsr.tooltip.fluid_drill.mode_lava=Lava
-gtsr.tooltip.fluid_drill.output_rates=Water mode completes one cycle every 20 ticks with ordinary steam.
+gtsr.tooltip.fluid_drill.output_rates=Full-efficiency water yield is 2,000–44,000 L per cycle.
 gtsr.tooltip.fluid_drill.rate_water=Water starts at 200 L/cycle. Maximum from Bronze to Tungstensteel is 2,000 / 8,000 / 12,000 / 18,000 / 28,000 / 44,000 L/cycle.
 gtsr.tooltip.fluid_drill.rate_distilled=Distilled water yields 20% of the water rate from Steel onwards.
 gtsr.tooltip.fluid_drill.rate_brine=Brine yields 10% of the water rate from Steel onwards.
@@ -1294,7 +1294,7 @@ gtsr.tooltip.atmospheric_centrifuge.optional_cooling=Optional: Steam Cooling Hat
 gtsr.tooltip.fluid_drill.desc2_2=Distilled water mode outputs 20%, brine mode 10%,
 gtsr.tooltip.fluid_drill.desc2_3=lava mode 5% in the Nether, 0.5% elsewhere.
 gtsr.tooltip.fluid_drill.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
-gtsr.tooltip.fluid_drill.superheated=Superheated steam runs cycles four times as fast. Supercritical steam runs them sixteen times as fast.
+gtsr.tooltip.fluid_drill.superheated=Superheated and dense superheated take 5 ticks per cycle. Other fuels take 20 ticks.
 gtsr.tooltip.fluid_drill.cycle_cost=One water cycle uses 1,000 to 12,000 L of ordinary steam, depending on material. Brine and lava use four times as much.
 gtsr.tooltip.fluid_drill.steam_payment=One fuel is tracked at a time. Steel unlocks superheated, stainless steel unlocks dense and titanium unlocks supercritical steam. Fuel changes reset the balance.
 
@@ -5064,7 +5064,7 @@ gtsr.compact.gtsr.critical.solar=§6Heat §8· §fDimensional irradiation; steam
 gtsr.compact.gtsr.critical.turbine=§bInput §8· §fAll §e6§f steam types can mix; each cycle takes the entire input§r|§bEfficiency §8· §f§e100§f–§e2000%§f; base heat §e0.5§f / §e1.5§f / §e2.5§f EU/L by grade§r|§aOutput §8· §fTeam wireless EU; §e1§f L distilled water per §e160§f L non-dense steam equivalent§r
 gtsr.compact.gtsr.critical.sun=§bFunction §8· §fFixed-cycle GT fusion, up to UEV recipes§r|§6Ignition §8· §f§e25,000,000,000§f EU/t for §e20§f s and §e50,000,000§f L helium-§e3§f§r|§6Operation §8· §fUp to §e8196§f parallel; keep supplying power and helium-§e3§f§r
 gtsr.compact.gtsr.critical.battery=§bMode §8· §fCircuits §e2§f–§e9§f select the number of fuel components§r|§bFeed §8· §fMatch component ratios; startup consumes the input fluids§r|§aOutput §8· §fUp to ×§e100§f heat value, EU sent to the team wireless grid§r
-gtsr.compact.gtsr.steam.fluid.drill=Extracts fluids using steam. Full-efficiency water yield is 2,000–44,000 L per cycle. Steel unlocks distilled water, salt water and lava.
+gtsr.compact.gtsr.steam.fluid.drill=Extracts fluids using steam. Full-efficiency water yield is 2,000–44,000 L per cycle. Superheated and dense superheated take 5 ticks. Other fuels take 20 ticks.
 gtsr.compact.gtsr.dense.state.manipulator=§bFluids §8· §fRegular, superheated and supercritical steam plus their dense forms§r|§bRatio §8· §f§e1000§f:§e1§f compression or reverse expansion; singularities last §e200§f s§r|§6Loss §8· §f§e20%§f with a regular singularity; lossless with a critical one§r
 gtsr.compact.gtsr.gear.steam.compressor=§bInput §8· §fRegular steam for mechanical compression§r|§bRatio §8· §f§e4§f units of regular steam make §e1§f unit of superheated steam§r|§aByproduct §8· §fDistilled water from condensation§r
 gtsr.compact.gtsr.atmospheric_centrifuge=Separates Air or Nether Air with steam. The Rare Gas Separation Chip switches recipes from steel onward.
@@ -5410,9 +5410,9 @@ gtsr.ore_center.graph.calc.row.2=Batch energy
 gtsr.ore_center.graph.calc.row.3=Input power
 gtsr.ore_center.graph.calc.row.4=Base P / used / idle
 gtsr.ore_center.graph.calc.formula.0=Unbatched machine time=max(10,ceil(t)); standard short batch window=200t, using raw t for capacity
-gtsr.ore_center.graph.calc.formula.1=Batch steam = processing + maintenance, converted by steam density
+gtsr.ore_center.graph.calc.formula.1=Batch steam = processing + upkeep. Dense steam reduces this by 20% before density conversion.
 gtsr.ore_center.graph.calc.formula.2=Each module sets its processing EU rate. Upkeep is based on the planned time.
-gtsr.ore_center.graph.calc.formula.3=Available EU/t must meet the peak demand at the selected steam speed before work starts.
+gtsr.ore_center.graph.calc.formula.3=Size the power input for the actual peak demand per tick.
 gtsr.ore_center.graph.calc.formula.4=Base P keeps host, logistics and parallel boosts; batching does not increase P
 gtsr.ore_center.graph.source=Inventory / NEI
 gtsr.ore_center.graph.source.return=Back to Properties
@@ -5531,7 +5531,7 @@ gtsr.ore_center.graph.preset.use_outlet=Add to Outlet
 gtsr.ore_center.graph.preset.select_outlet=Select an outlet that accepts filters
 gtsr.ore_center.graph.preset.branch=Branch %s
 gtsr.ore_center.tooltip.terminal=Right-click the controller with a Machine Terminal to open process graphs.
-gtsr.ore_center.tooltip.queue=§aQueue mode§f Waits for a full batch.§r
+gtsr.ore_center.tooltip.queue=§aQueue mode§f Starts when the parallel slots fill.§r
 gtsr.ore_center.tooltip.virtual=Module visuals have no world blocks or collision. Build the real frame and functional ports.
 gtsr.ore_center.status.native.structure=Structure %s · %s · Sectors %s/6
 gtsr.ore_center.status.native.formed=Formed
@@ -5591,7 +5591,7 @@ gtsr.ore_center.graph.calc.formula.7=Maintenance rate x actual ticks, retaining 
 gtsr.ore_center.graph.calc.formula.8=Sum native ticks × process steam rate × runs × module energy factor, then divide by 20 × tower width.
 gtsr.ore_center.graph.calc.formula.9=Host heat + module upkeep; only maintenance keeps boost energy surcharges
 gtsr.ore_center.graph.calc.formula.10=ceil(batch total EU / batch ticks)
-gtsr.ore_center.graph.calc.formula.11=ceil(actual steam volume / batch ticks)
+gtsr.ore_center.graph.calc.formula.11=Live bills show physical steam. Estimates without a selected fuel show steam equivalent.
 gtsr.ore_center.graph.calc.chains=Chains: actual roots / weight / ticks (scroll to view)
 gtsr.ore_center.graph.calc.chain=%s / %s roots / %s%% / %s t
 gtsr.ore_center.status.capacity=Base P %s / used %s / idle %s

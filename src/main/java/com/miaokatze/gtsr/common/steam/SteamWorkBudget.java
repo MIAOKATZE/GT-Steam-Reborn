@@ -48,8 +48,13 @@ public final class SteamWorkBudget {
 
     public static boolean hasCoolingRoom(SteamFuelAccount account, SteamFuel fuel, long work,
         List<? extends MTESteamCoolingHatch> hatches) {
+        return hasCoolingRoom(account, fuel, work, fuel.billingDivisor(), hatches);
+    }
+
+    public static boolean hasCoolingRoom(SteamFuelAccount account, SteamFuel fuel, long work, int divisor,
+        List<? extends MTESteamCoolingHatch> hatches) {
         if (hatches.isEmpty()) return true;
-        long returns = account.predictedCoolant(fuel, work, fuel.billingDivisor());
+        long returns = account.predictedCoolant(fuel, work, divisor);
         if (account.fuel() == fuel) returns += Math.min(Long.MAX_VALUE - returns, account.pendingCoolant());
         if (returns == 0) return true;
         var coolant = fuel.coolant();

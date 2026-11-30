@@ -219,7 +219,7 @@ public final class CenterGraphPreview {
             || !state.getBoolean("Formed")
             || mask == 0
             || tier < 0
-            || tier > 3) return null;
+            || tier >= CenterStructure.TOWER_TIERS) return null;
         CenterModule[] kinds = CenterModule.values();
         int[][] counts = new int[kinds.length][3];
         int[] modules = state.getIntArray("Modules"), grades = state.getIntArray("Grades");

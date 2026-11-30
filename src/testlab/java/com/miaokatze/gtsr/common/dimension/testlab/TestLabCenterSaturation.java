@@ -25,7 +25,6 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
@@ -543,15 +542,16 @@ final class TestLabCenterSaturation implements TestLabTask {
                 + "; P="
                 + parallelLimit);
         require(roots == OFFERED_ROOTS && capacity == OFFERED_ROOTS, "Expected the full 100M-root batch ceiling");
-        int speed = SteamFuel.DENSE_SUPERCRITICAL.speed();
         require(
-            batch.getInteger("CenterBaseWorkTicks") == 200 && center.maxProgresstime() == (200 + speed - 1) / speed
+            batch.getInteger("CenterBaseWorkTicks") == 200 && center.maxProgresstime() == 134
                 && batch.getInteger("CenterBatchModifier") == 200,
             "Combined recipe did not keep the 200-work-tick window while accelerating its execution");
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
             "Wrong paid steam type");
-        long density = SteamFuel.DENSE_SUPERCRITICAL.billingDivisor();
+        long density = 1_250;
+        require(center.operationStatus().getInteger("SteamDensity") == density,
+            "Center dense steam discount must be 20%");
         expectedEnergy += batch.getLong("CenterEnergy");
         expectedSteamWork += batch.getLong("CenterSteam");
         expectedSteam = (expectedSteamWork + density - 1) / density;

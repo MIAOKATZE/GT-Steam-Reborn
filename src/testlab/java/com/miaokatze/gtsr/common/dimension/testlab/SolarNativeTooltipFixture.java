@@ -888,7 +888,8 @@ public final class SolarNativeTooltipFixture {
         int maximum = row.get("maxTooltipWidth").getAsInt();
         require(tooltipWidth <= maximum, "Center tooltip width " + tooltipWidth + " exceeds " + maximum);
         if (tier.equals("QUICK")) {
-            require(text.contains("攒够一整批") && layouts.isEmpty(), "Quick contains the queue rule and no tables");
+            require(text.contains("队列模式") && text.contains("当前并行数") && layouts.isEmpty(),
+                "Quick contains the queue threshold and no tables");
             return;
         }
         int totalRows = 0;
@@ -898,10 +899,13 @@ public final class SolarNativeTooltipFixture {
             totalRows += ((List<?>) table.get("rows")).size();
             headers.add(table.get("headers"));
         }
-        require(totalRows == 6 && headers.size() == 1, "Each expanded center tier presents all six material rows");
-        if (tier.equals("COMMON")) require(text.contains("模块包") && text.contains("致密蒸汽"),
-            "Common shows module installation and compatible fuels");
-        else require(text.contains("耗汽减半") && text.contains("蒸馏水"), "Detail explains billing and steam returns");
+        int expectedTables = tier.equals("COMMON") ? 1 : 2;
+        require(totalRows == 6 * expectedTables && headers.size() == expectedTables,
+            "Each center table presents all six material rows");
+        if (tier.equals("COMMON")) require(text.contains("模块包") && text.contains("图谱分流"),
+            "Common shows module installation and routing");
+        else require(text.contains("优先级") && text.contains("481 件") && text.contains("等效耗汽减 20%"),
+            "Detail explains routing, an actual dose calculation and steam demand");
     }
 
     private static Class<?> pageApi() throws Exception {

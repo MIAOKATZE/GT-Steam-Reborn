@@ -28,9 +28,7 @@ final class CenterOperationText {
 
     private static String line(NBTTagCompound state, int index, boolean nativeGui) {
         int duration = state.getInteger("Duration");
-        long steam = state.getLong("Steam"), energy = state.getLong("Energy");
-        long density = Math.max(1, state.getInteger("SteamDensity"));
-        long steamUnits = ceilDivide(steam, density);
+        long steamUnits = steamUnits(state), energy = state.getLong("Energy");
         int tier = state.getInteger("Tier");
         int sectors = Integer.bitCount(state.getInteger("Sectors"));
         String tierName = tier >= 0 && tier < 6
@@ -58,10 +56,10 @@ final class CenterOperationText {
                         : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
             case 2 -> yellow + local(
                 "steam",
-                white + rate(steamUnits, duration),
+                white + format(peak(state, "SteamPeak", steamUnits)),
                 format(steamUnits),
                 (nativeGui ? EnumChatFormatting.AQUA.toString() : "") + fluidName(state.getString("SteamFluid")));
-            case 3 -> yellow + local("energy", white + rate(energy, duration), format(energy));
+            case 3 -> yellow + local("energy", white + format(peak(state, "EnergyPeak", energy)), format(energy));
             case 8 -> yellow + local(
                 "capacity",
                 white + format(state.getInteger("TotalParallel")),
@@ -119,8 +117,14 @@ final class CenterOperationText {
         return fluid == null ? "-" : fluid.getLocalizedName();
     }
 
-    private static String rate(long total, int duration) {
-        return duration <= 0 ? "0" : format(ceilDivide(total, duration));
+    static long steamUnits(NBTTagCompound state) {
+        return state.hasKey("SteamUnits") ? state.getLong("SteamUnits")
+            : ceilDivide(state.getLong("Steam"), Math.max(1, state.getInteger("SteamDensity")));
+    }
+
+    static long peak(NBTTagCompound state, String key, long total) {
+        int duration = state.getInteger("Duration");
+        return state.hasKey(key) ? state.getLong(key) : duration <= 0 ? 0 : ceilDivide(total, duration);
     }
 
     static long ceilDivide(long total, long divisor) {

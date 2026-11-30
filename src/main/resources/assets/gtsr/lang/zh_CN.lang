@@ -1181,7 +1181,7 @@ gtsr.tooltip.geothermal_boiler.lava_rate_chip=钢装芯片后满温周期为 80 
 
 # Steam Fluid Drill - NEI & Tooltip
 gtsr.tooltip.fluid_drill.mode_lava=岩浆
-gtsr.tooltip.fluid_drill.output_rates=普通蒸汽水模式每 20 tick 完成一个周期。
+gtsr.tooltip.fluid_drill.output_rates=水模式满效产量为每轮 2,000 至 44,000 L。
 gtsr.tooltip.fluid_drill.rate_water=水模式每周期起产 200 L。青铜至钨钢满效每周期依次产出 2,000／8,000／12,000／18,000／28,000／44,000 L。
 gtsr.tooltip.fluid_drill.rate_distilled=钢级及以上的蒸馏水产量为同档水模式的 20%。
 gtsr.tooltip.fluid_drill.rate_brine=钢级及以上的盐水产量为同档水模式的 10%。
@@ -1290,7 +1290,7 @@ gtsr.tooltip.atmospheric_centrifuge.optional_cooling=可选: 蒸汽冷却仓
 gtsr.tooltip.fluid_drill.desc2_2=蒸馏水模式产出为20%，盐水模式为10%，
 gtsr.tooltip.fluid_drill.desc2_3=岩浆模式在下界为5%、其他维度为0.5%。
 gtsr.tooltip.fluid_drill.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
-gtsr.tooltip.fluid_drill.superheated=过热蒸汽的周期推进速度为普通蒸汽的 4 倍，超临界蒸汽为 16 倍。
+gtsr.tooltip.fluid_drill.superheated=过热和致密过热每 5 tick 一轮。其余可用汽种每 20 tick 一轮。
 gtsr.tooltip.fluid_drill.cycle_cost=按材质等级，水模式每周期耗普通蒸汽 1,000 至 12,000 L，盐水与岩浆模式耗汽为其 4 倍。
 gtsr.tooltip.fluid_drill.steam_payment=只记录单一蒸汽的支付。钢起用过热，不锈钢起用致密，钛起用超临界。切换蒸汽时重新结算余量。
 
@@ -5060,7 +5060,7 @@ gtsr.compact.gtsr.critical.solar=§6热源 §8· §f维度辐照热；蒸汽、�
 gtsr.compact.gtsr.critical.turbine=§b投入 §8· §f六种蒸汽可混用，每轮抽尽输入仓中的蒸汽§r|§b效率 §8· §f§e100%§f～§e2000%§f；普通 / 过热 / 超临界为 §e0.5§f / §e1.5§f / §e2.5§f EU/L§r|§a产出 §8· §f电能进入团队无线电网，按每 §e160§f L 普通蒸汽当量回收 §e1§f L 蒸馏水§r
 gtsr.compact.gtsr.critical.sun=§b用途 §8· §f按固定周期执行最高 UEV 的 GT 聚变配方§r|§6点火 §8· §f§e25,000,000,000§f EU/t，持续 §e20§f 秒，消耗 §e50,000,000§f L 氦三§r|§6运行 §8· §f最多 §e8196§f 并行，热态需持续供电和氦三§r
 gtsr.compact.gtsr.critical.battery=§b模式 §8· §f电路 §e2§f～§e9§f 选择燃料组分数§r|§b投料 §8· §f各组分须成比例；启动成功后消耗输入流体§r|§a产出 §8· §f热值倍率最高 ×§e100§f，电能进入团队无线电网§r
-gtsr.compact.gtsr.steam.fluid.drill=以蒸汽抽取流体。满效水模式每周期产 2,000 至 44,000 L。钢起可切换蒸馏水、盐水或岩浆。
+gtsr.compact.gtsr.steam.fluid.drill=以蒸汽抽取流体。满效水模式每轮产 2,000 至 44,000 L。过热和致密过热每轮 5 tick，其余可用汽种每轮 20 tick。
 gtsr.compact.gtsr.dense.state.manipulator=§b流体 §8· §f支持普通、过热、超临界及其致密态§r|§b换算 §8· §f§e1000§f:§e1§f 压缩或反向解压，奇点每颗持续 §e200§f 秒§r|§6损耗 §8· §f普通奇点损失 §e20%§f 产物，临界奇点无损§r
 gtsr.compact.gtsr.gear.steam.compressor=§b投入 §8· §f普通蒸汽，不以电力压缩§r|§b换算 §8· §f§e4§f 份普通蒸汽压缩成 §e1§f 份过热蒸汽§r|§a副产 §8· §f同时冷凝得到蒸馏水§r
 gtsr.compact.gtsr.atmospheric_centrifuge=以蒸汽分离空气或下界空气。钢及以上装稀有气体分离芯片后切换至芯片配方。
@@ -5406,9 +5406,9 @@ gtsr.ore_center.graph.calc.row.2=批次耗电
 gtsr.ore_center.graph.calc.row.3=进线功率
 gtsr.ore_center.graph.calc.row.4=基础 P / 已用 / 空闲
 gtsr.ore_center.graph.calc.formula.0=未合批机器耗时=max(10,ceil(t))；标准短配方合批默认200t，容量仍按原理论t计算
-gtsr.ore_center.graph.calc.formula.1=批次蒸汽 = 加工等效汽 + 维持等效汽，再按汽种密度折算
+gtsr.ore_center.graph.calc.formula.1=批次蒸汽 = 加工等效汽 + 维持等效汽。致密汽先减 20%，再按密度折算实扣。
 gtsr.ore_center.graph.calc.formula.2=加工电量按模块系数计费，维持电量按计算时长单列。
-gtsr.ore_center.graph.calc.formula.3=进线必须覆盖汽种加速后的每刻需电峰值，功率不足时无法开始加工。
+gtsr.ore_center.graph.calc.formula.3=进线功率按实际批次的每刻峰值计算。
 gtsr.ore_center.graph.calc.formula.4=基础P沿用主机、物流与并行增幅；合批容量不会提高P
 gtsr.ore_center.graph.source=物品栏 / NEI
 gtsr.ore_center.graph.source.return=返回工序属性
@@ -5527,7 +5527,7 @@ gtsr.ore_center.graph.preset.use_outlet=加到出口白名单
 gtsr.ore_center.graph.preset.select_outlet=请先选择允许筛选的工序出口
 gtsr.ore_center.graph.preset.branch=分流 %s
 gtsr.ore_center.tooltip.terminal=持机器终端右击主控，打开工艺图谱。
-gtsr.ore_center.tooltip.queue=§a排队模式§f 攒够一整批才加工。§r
+gtsr.ore_center.tooltip.queue=§a队列模式§f 可加工的矿凑满当前并行数才加工。§r
 gtsr.ore_center.tooltip.virtual=模块外观不占用方块、没有碰撞；主体与功能仓口仍需建造。
 gtsr.ore_center.status.native.structure=结构 %s · %s · 扇区 %s/6
 gtsr.ore_center.status.native.formed=已成型
@@ -5587,7 +5587,7 @@ gtsr.ore_center.graph.calc.formula.7=维持功率 × 实际 tick，保留结构�
 gtsr.ore_center.graph.calc.formula.8=各工序的原生 tick × 汽强度 × 执行次数 × 模块加工能耗比例之和，再除以 20 × 档位原宽度。
 gtsr.ore_center.graph.calc.formula.9=机体保温 + 模块维持；只此项保留增幅能源附加费
 gtsr.ore_center.graph.calc.formula.10=⌈整批总 EU / 整批 tick⌉
-gtsr.ore_center.graph.calc.formula.11=⌈汽种实扣量 / 整批 tick⌉
+gtsr.ore_center.graph.calc.formula.11=运行账单按该批汽种给出实际用量。未选汽种的试算显示等效汽量。
 gtsr.ore_center.graph.calc.chains=各链：实际原矿数 · 权重 · 单矿工时（滚轮查看）
 gtsr.ore_center.graph.calc.chain=%s · %s 件 · %s%% · %s t
 gtsr.ore_center.status.capacity=基础P %s · 已用 %s · 空闲 %s

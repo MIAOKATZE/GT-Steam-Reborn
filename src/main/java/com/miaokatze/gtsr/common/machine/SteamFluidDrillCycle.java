@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.machine;
 
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+
 /** One drill cycle uses one steam type. Real partial withdrawals remain prepaid until a cycle can finish paying. */
 public final class SteamFluidDrillCycle {
 
@@ -92,12 +94,23 @@ public final class SteamFluidDrillCycle {
         if (prepaid == 0) superheated = false;
     }
 
+    static int workPerTick(SteamFuel fuel) {
+        return fuel == SteamFuel.SUPERHEATED || fuel == SteamFuel.DENSE_SUPERHEATED ? fuel.speed() : 1;
+    }
+
+    static int restoredWorkPerTick(int savedWorkPerTick, SteamFuel fuel) {
+        // Six-tier saves without this field advanced a committed cycle at the steam's full speed.
+        if (fuel != null && (savedWorkPerTick == 0 || savedWorkPerTick == fuel.speed())) return fuel.speed();
+        return workPerTick(fuel);
+    }
+
     public static int output(int tier, int efficiency, int mode, boolean nether, boolean heated) {
         int maximum = WATER_CAPACITY[tier >= 1 && tier <= 6 ? tier - 1 : 1];
         int output = (int) (200 + Math.max(0, Math.min(10_000, efficiency)) / 10_000F * (maximum - 200));
         if (mode == 1) output = (int) (output * .20);
         else if (mode == 2) output = (int) (output * .10);
         else if (mode == 3) output = (int) (output * (nether ? .05 : .005));
+        // Only the legacy prepaid cycle retains the original superheated output bonus.
         return output * (heated ? 2 : 1);
     }
 }

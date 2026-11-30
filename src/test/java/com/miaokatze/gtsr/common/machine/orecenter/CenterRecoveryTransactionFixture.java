@@ -17,6 +17,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
+import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
+
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
@@ -30,12 +34,85 @@ final class CenterRecoveryTransactionFixture {
     static void run() throws Exception {
         energyAcrossTwoHatchesAndReload();
         workingSteamCreditAndReload();
+        fixedSteamSettlementAndReload();
         fluidOutputAdmission();
         jointItemFluidOutput();
         result.put(
             "nativeBatchTransactions",
             "two real energy hatches, 10EU/3tick exact debit, shortage/NBT recovery, two-fluid and locked-hatch admission, "
                 + "joint item+fluid atomic output and exactly-once retry");
+    }
+
+    private static void fixedSteamSettlementAndReload() throws Exception {
+        int[] expectedTicks = { 80, 67, 54, 80, 67, 54 };
+        for (SteamFuel fuel : SteamFuel.values())
+            check(MTEMineralIntegrationCenter.steamDuration(80, fuel) == expectedTicks[fuel.ordinal()],
+                "center adopts duration 80/67/54 without changing the temperature pairing");
+        SteamFuel fuel = SteamFuel.DENSE_SUPERCRITICAL;
+        int divisor = MTEMineralIntegrationCenter.steamDivisor(fuel, true);
+        check(divisor == 1250 && MTEMineralIntegrationCenter.steamDivisor(fuel, false) == 2000,
+            "new and previous dense batches retain their own billing basis");
+        long batch = 125001L, paid = 0;
+        int duration = MTEMineralIntegrationCenter.steamDuration(80, fuel);
+        var account = new SteamFuelAccount();
+        for (int elapsed = 0; elapsed < duration; elapsed++) {
+            long charge = SteamWorkBudget.charge(batch, duration, elapsed, 1);
+            long needed = account.required(fuel, charge, divisor);
+            paid += needed;
+            account.credit(fuel, needed, divisor);
+            check(charge <= SteamWorkBudget.peak(batch, duration, 1) && account.spend(fuel, charge, divisor),
+                "planned peak bounds each paid tick and does not displace the original bill");
+        }
+        check(paid == 101 && account.available(fuel) == 1249 && account.pendingCoolant() == 100,
+            "physical dense draw, the residual ledger, and completed returns agree with the full bill");
+
+        var previous = new SteamFuelAccount();
+        previous.credit(fuel, 2, 2000);
+        check(previous.spend(fuel, 2500, 2000), "old dense batch spends one full and one partial litre");
+        var rebased = previous.withBillingDivisor(2000, 1250);
+        check(previous.available(fuel) == 1500 && rebased.available(fuel) == 937 && rebased.pendingCoolant() == 1,
+            "requote retains paid physical work proportionally, with existing returns and no preview mutation");
+        check(rebased.spend(fuel, 937, 1250) && rebased.pendingCoolant() == 2,
+            "finishing the carried partial litre makes exactly one additional physical return");
+        check(previous.spend(fuel, 1499, 2000), "old dense credit keeps the last indivisible work unit");
+        var last = previous.withBillingDivisor(2000, 1250);
+        check(last.available(fuel) == 1 && last.spend(fuel, 1, 1250) && last.pendingCoolant() == 2,
+            "requote does not discard the last paid fraction before its physical return");
+
+        for (boolean fixed : new boolean[] { false, true }) {
+            SparseWorld world = world();
+            var machine = center(world);
+            long steam = 83000L;
+            int ticks = fixed ? MTEMineralIntegrationCenter.steamDuration(83, fuel) : 6;
+            int activeDivisor = MTEMineralIntegrationCenter.steamDivisor(fuel, fixed);
+            set(machine, "baseWorkTicks", 83);
+            set(machine, "totalTicks", ticks);
+            set(machine, "elapsed", 4);
+            set(machine, "steamKind", fuel.ordinal());
+            set(machine, "steamTotal", steam);
+            set(machine, "fixedSteamSettlement", fixed);
+            set(machine, "batchSteamUnits", 67L);
+            ((SteamFuelAccount) get(machine, "steamAccount")).credit(fuel, 9, activeDivisor);
+            NBTTagCompound state = new NBTTagCompound();
+            machine.saveNBTData(state);
+            if (!fixed) {
+                state.removeTag("CenterFixedSteamSettlement");
+                state.removeTag("CenterBatchSteamUnits");
+            }
+            var resumed = center(world);
+            resumed.loadNBTData(state);
+            NBTTagCompound bill = resumed.operationStatus();
+            check(bill.getInteger("Duration") == ticks && bill.getInteger("SteamDensity") == activeDivisor
+                && bill.getLong("SteamUnits") == (fixed ? 67 : 42),
+                "each settled model reloads its saved duration, divisor and physical quote");
+            method("payTick", IGregTechTileEntity.class).invoke(resumed, resumed.getBaseMetaTileEntity());
+            long charge = fixed ? SteamWorkBudget.charge(steam, ticks, 4, 1) : 16000L;
+            check((Integer) get(resumed, "elapsed") == 5
+                && ((SteamFuelAccount) get(resumed, "steamAccount")).available(fuel) == 9L * activeDivisor - charge,
+                "first resumed tick charges the saved policy's exact work progression");
+            CenterClaims.unload(world);
+        }
+        result.put("centerSteamSettlement", "80/67/54 t, dense 1250, exact per-tick sums, retained physical credit and historical NBT");
     }
 
     private static void workingSteamCreditAndReload() throws Exception {

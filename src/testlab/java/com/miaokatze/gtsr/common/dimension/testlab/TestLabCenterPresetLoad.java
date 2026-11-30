@@ -36,7 +36,6 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -581,7 +580,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         waitSince = tick;
         NBTTagCompound batch = new NBTTagCompound();
         center.saveNBTData(batch);
-        int density = SteamFuel.DENSE_SUPERCRITICAL.billingDivisor();
+        int density = 1_250;
+        require(center.operationStatus().getInteger("SteamDensity") == density,
+            "Center dense steam discount must be 20%");
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
             "Batch selected the wrong steam class");

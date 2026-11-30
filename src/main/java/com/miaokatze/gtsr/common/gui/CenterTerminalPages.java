@@ -651,13 +651,12 @@ final class CenterTerminalPages {
             return tr("calc.legacy_bill");
         int time = batch != null ? batch.ticks : state.getInteger("Duration");
         long energy = batch != null ? batch.energy : state.getLong("Energy");
-        long steam = batch != null ? batch.steam : state.getLong("Steam");
-        long density = Math.max(1, state.getInteger("SteamDensity"));
+        long steam = batch != null ? batch.steam : CenterOperationText.steamUnits(state);
         int parallel = batch != null ? batch.parallel : state.getInteger("TotalParallel");
         int used = batch != null ? Math.min(batch.roots, parallel) : state.getInteger("UsedParallel");
         return switch (row) {
             case 0 -> (trialRequested ? Integer.toString(time) : state.getInteger("Elapsed") + " / " + time) + " t";
-            case 1 -> CenterOperationText.ceilDivide(steam, density) + " L";
+            case 1 -> steam + (batch != null ? " L eq." : " L");
             case 2 -> energy + " EU";
             case 3 -> state.getLong("Power") + " EU/t";
             case 4 -> parallel + " / " + used + " / " + Math.max(0, parallel - used);
@@ -667,10 +666,10 @@ final class CenterTerminalPages {
             case 7 -> (batch != null ? batch.maintenanceEnergy : state.getLong("MaintenanceEnergy")) + " EU";
             case 8 -> (batch != null ? batch.processingSteam : state.getLong("ProcessingSteam")) + " L eq.";
             case 9 -> (batch != null ? batch.maintenanceSteam : state.getLong("MaintenanceSteam")) + " L eq.";
-            case 10 -> time > 0 ? CenterOperationText.ceilDivide(energy, time) + " EU/t" : "0 EU/t";
-            case 11 -> time > 0
-                ? CenterOperationText.ceilDivide(CenterOperationText.ceilDivide(steam, density), time) + " L/t"
-                : "0 L/t";
+            case 10 -> (batch != null ? CenterOperationText.ceilDivide(energy, time)
+                : CenterOperationText.peak(state, "EnergyPeak", energy)) + " EU/t";
+            case 11 -> batch != null ? CenterOperationText.ceilDivide(steam, time) + " L eq./t"
+                : CenterOperationText.peak(state, "SteamPeak", steam) + " L/t";
             case 12 -> Integer.toString(batch != null ? batch.capacity : state.getInteger("BatchCapacity"));
             case 13 -> Integer.toString(batch != null ? batch.chargedRounds : state.getInteger("BatchRounds"));
             default -> tr(

@@ -3,25 +3,47 @@
     {"id":"machine.OreIntegrationCenter","owner":{"machine":"OreIntegrationCenter"},"tiers":{
       "quick":[
         {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
-        {"type":"line","text":"§aQueue mode§f Waits for a full batch.§r"},
+        {"type":"line","text":"Graphs route ores into shared batches."},
+        {"type":"line","text":"§aQueue mode§f Starts when the parallel slots fill.§r"},
+        {"type":"line","text":"§6Superheated§f +20% speed, §dSC§f +50%.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "common":[
         {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
+        {"type":"line","text":"Graphs route ores into shared batches."},
         {"type":"table","columns":["Tower","Module","Steam"],"rows":[["§6Bronze§r","§7I§r","§7Steam§r"],["§7Steel§r","§7I§r","§6SH§r"],["§fAluminium§r","§7I§r","§6SH§r"],["§3Stainless steel§r","§7I§r","§6SH§r§b*§r"],["§bTitanium§r","§aII§r","§6SH§r / §dSC§r§b*§r"],["§dTungsten steel§r","§dIII§r","§dSC§r§b*§r"]]},
-        {"type":"line","text":"§7SH = superheated, SC = supercritical.§r"},
-        {"type":"line","text":"§b*§7 Also takes dense steam.§r"},
-        {"type":"line","text":"§bModules§f Install from the input bus via terminal.§r"},
+        {"type":"line","text":"§7SH superheated · SC supercritical · §b*§7 dense.§r"},
+        {"type":"line","text":"§bModules§f Put packs in the bus. Fit via Assembly.§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§bRouting§f Graphs with ore rules match first.§r"},
+        {"type":"line","text":"§aQueue mode§f Starts when the parallel slots fill.§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§6Superheated§f +20% speed, §dSC§f +50%.§r"},
+        {"type":"line","text":"§bDense steam§f Uses 20% less steam equivalent.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "detail":[
         {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
+        {"type":"line","text":"Graphs route ores into shared batches."},
+        {"type":"table","columns":["Tower","Module","Steam"],"rows":[["§6Bronze§r","§7I§r","§7Steam§r"],["§7Steel§r","§7I§r","§6SH§r"],["§fAluminium§r","§7I§r","§6SH§r"],["§3Stainless steel§r","§7I§r","§6SH§r§b*§r"],["§bTitanium§r","§aII§r","§6SH§r / §dSC§r§b*§r"],["§dTungsten steel§r","§dIII§r","§dSC§r§b*§r"]]},
+        {"type":"line","text":"§7SH superheated · SC supercritical · §b*§7 dense.§r"},
+        {"type":"line","text":"§bModules§f Put packs in the bus. Fit via Assembly.§r"},
         {"type":"table","columns":["Tower","Parallel","Speed","Upkeep L/s"],"rows":[["§6Bronze§r","§f240§r","§a×1§r","§64,000§r"],["§7Steel§r","§f960§r","§a×2.5§r","§624,000§r"],["§fAluminium§r","§f1,120§r","§a×3§r","§642,000§r"],["§3Stainless steel§r","§f1,440§r","§a×3.75§r","§672,000§r"],["§bTitanium§r","§f2,160§r","§a×5.5§r","§6112,000§r"],["§dTungsten steel§r","§f5,440§r","§a×11§r","§6384,000§r"]]},
-        {"type":"line","text":"§7Figures are for one sector.§r"},
-        {"type":"line","text":"§6Superheated ×4§f, §dSC ×16§f speed and steam/t.§r"},
-        {"type":"line","text":"§bDense§f Same speed, half the steam equivalent.§r"},
-        {"type":"line","text":"§bCooling§f SC → SH → steam → distilled water.§r"},
-        {"type":"line","text":"§7Dense steam stays dense on return.§r"},
+        {"type":"line","text":"§7One sector. Module and recipe costs are extra.§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§bRouting§f Graphs with ore rules match first.§r"},
+        {"type":"line","text":"§7Higher priority first. Ties follow tab order.§r"},
+        {"type":"line","text":"§7Blank rules take leftovers. Rejects go to bus.§r"},
+        {"type":"line","text":"§aQueue mode§f Starts when the parallel slots fill.§r"},
+        {"type":"line","text":"§7Sectors, logistics and boosts set parallel.§r"},
+        {"type":"line","text":"§7One route runs full time. Mixes weight by count.§r"},
+        {"type":"line","text":"§7Base ≥10 t. Batch mode combines ≤200 t / 100M.§r"},
+        {"type":"line","text":"§7One dose per load. At P=480, 481 items use two.§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§6Superheated§f +20% speed, §dSC§f +50%.§r"},
+        {"type":"line","text":"§bDense steam§f Uses 20% less steam equivalent.§r"},
+        {"type":"line","text":"§7One fuel per batch. Size power for peak draw.§r"},
+        {"type":"line","text":"§7The terminal shows recipe costs and upkeep.§r"},
         {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},
@@ -101,15 +123,15 @@
         {"type":"line","text":"Water starts at 200 L per cycle and rises with efficiency. Changing mode resets efficiency. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
-        {"type":"line","text":"Superheated and supercritical steam run cycles at 4× and 16×. Mode and efficiency set the yield per cycle."},
-        {"type":"line","text":"Dense variants retain the speed at half the equivalent steam use."},
+        {"type":"line","text":"§6Superheated and dense superheated§f 5 ticks per cycle. Other fuels take 20 ticks.§r"},
+        {"type":"line","text":"Dense variants halve equivalent steam use."},
         {"type":"line","text":"One steam type is used at a time. Changing type starts a fresh fuel and return balance."}
       ],
       "quick":[
         {"type":"line","text":"Uses [fluid:steam|steam] to extract fluids. Bronze pumps [fluid:water|water] . From steel, a screwdriver selects [fluid:ic2distilledwater|distilled water] , [fluid:saltwater|salt water] or [fluid:lava|lava] ."},
         {"type":"line","text":"At full efficiency, each cycle pumps 2,000–44,000 L of water and uses 1,000–12,000 L of ordinary steam."},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
-        {"type":"line","text":"Superheated and supercritical steam run cycles at 4× and 16×. Mode and efficiency set the yield per cycle."}
+        {"type":"line","text":"§6Superheated and dense superheated§f 5 ticks per cycle. Other fuels take 20 ticks.§r"}
       ]
     }},
     {"id":"machine.CrustSteamBorer","owner":{"machine":"CrustSteamBorer"},"tiers":{

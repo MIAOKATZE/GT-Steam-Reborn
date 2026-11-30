@@ -111,6 +111,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     private SteamFuel cycleFuel, receiptFuel, carryFuel;
     private int receiptPrice, receiptOutput, receiptMode, receiptEfficiency, receiptTier, carryWork;
     private int cycleMode, cycleTier;
+    private int cycleWorkPerTick = 1, receiptWorkPerTick = 1;
     private SteamFuel batchFuel;
     private int batchModeIndex, batchTier, batchCyclesLeft;
     private boolean resetEfficiencyAfterBatch;
@@ -376,12 +377,13 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
 
     public int calculateFinalWaterOutput() {
         if (getBaseMetaTileEntity() != null && getBaseMetaTileEntity().isClientSide()) return syncedOutput;
-        if (mMaxProgresstime > 0 && cycleOutput > 0) {
-            return cycleOutput * (cycleFuel == null ? 1 : cycleFuel.speed());
+        if (mMaxProgresstime > 0 && cycleOutput > 0) return cycleOutput * cycleWorkPerTick;
+        if (receiptFuel != null) return receiptOutput * receiptWorkPerTick;
+        if (steamPayment.prepaid() > 0) return outputForSteam(steamPayment.superheated());
+        if (batchCyclesLeft > 0) {
+            return outputForSteam(batchTier, batchModeIndex, false) * SteamFluidDrillCycle.workPerTick(batchFuel);
         }
-        SteamFuel candidate = receiptFuel != null ? receiptFuel
-            : batchCyclesLeft > 0 ? batchFuel : selectCycleFuel();
-        return outputForSteam(false) * (candidate == null ? 1 : candidate.speed());
+        return outputForSteam(false) * SteamFluidDrillCycle.workPerTick(selectCycleFuel());
     }
 
     private int outputForSteam(boolean heated) {
@@ -396,7 +398,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
 
     public boolean isDisplayedSuperheated() {
         int index = displayedFuelIndex();
-        return index > 0 && SteamFuel.values()[index - 1].speed() > 1;
+        return index > 0 && SteamFluidDrillCycle.workPerTick(SteamFuel.values()[index - 1]) > 1;
     }
 
     public int displayedFuelIndex() {
@@ -406,6 +408,8 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             fuel = cycleFuel == null ? cycleSuperheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM : cycleFuel;
         } else if (receiptFuel != null) {
             fuel = receiptFuel;
+        } else if (steamPayment.prepaid() > 0) {
+            fuel = steamPayment.superheated() ? SteamFuel.SUPERHEATED : SteamFuel.STEAM;
         } else if (batchCyclesLeft > 0) {
             fuel = batchFuel;
         } else {
@@ -552,6 +556,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
 
         if (receiptFuel == null) {
             receiptFuel = candidate;
+            receiptWorkPerTick = SteamFluidDrillCycle.workPerTick(candidate);
             receiptPrice = steamPerCycle(tier, mode);
             receiptOutput = waterOutput;
             receiptMode = mode;
@@ -564,10 +569,11 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             Fluid fluid = candidate.resolveFluid();
             if (fluid == null) return CheckRecipeResultRegistry.NO_RECIPE;
             FluidStack request = new FluidStack(fluid, remaining);
-            boolean paid = steamPayment.attemptPayment(remaining, candidate.speed() > 1, MAX_PHYSICAL_PAYMENT, () -> {
+            boolean heated = !candidate.condenses();
+            boolean paid = steamPayment.attemptPayment(remaining, heated, MAX_PHYSICAL_PAYMENT, () -> {
                 markDirty();
                 GTSRHatchFluidAccess.payWorkingFluid(steamSources(), mDualInputHatches, request, amount -> {
-                    steamPayment.paid(amount, candidate.speed() > 1);
+                    steamPayment.paid(amount, heated);
                     SteamCoolingSupport.recordFuelPayment(cooling, fuelAccount, candidate, amount, divisor);
                     markDirty();
                 });
@@ -586,14 +592,16 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             batchFuel = candidate;
             batchTier = tier;
             batchModeIndex = mode;
-            batchCyclesLeft = Math.max(0, Math.min(128, 128 * candidate.speed() / SteamFluidDrillCycle.TICKS) - 1);
+            batchCyclesLeft = additionalBatchCycles(candidate);
         }
-        int initialWork = candidate == carryFuel && mode == cycleMode && tier == cycleTier ? carryWork : 0;
+        int initialWork = candidate == carryFuel && mode == cycleMode && tier == cycleTier
+            && receiptWorkPerTick == cycleWorkPerTick ? carryWork : 0;
         cycleFuel = candidate;
+        cycleWorkPerTick = receiptWorkPerTick;
         cycleMode = mode;
         cycleTier = tier;
         cycleOutput = waterOutput;
-        cycleSuperheated = candidate.speed() > 1;
+        cycleSuperheated = !candidate.condenses();
         mMaxProgresstime = SteamFluidDrillCycle.TICKS;
         mProgresstime = initialWork;
         mEfficiencyIncrease = receiptEfficiency;
@@ -603,6 +611,10 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         markDirty();
         updateSlots();
         return CheckRecipeResultRegistry.SUCCESSFUL;
+    }
+
+    private static int additionalBatchCycles(SteamFuel fuel) {
+        return 128 * SteamFluidDrillCycle.workPerTick(fuel) / SteamFluidDrillCycle.TICKS - 1;
     }
 
     @Override
@@ -662,6 +674,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         steamPayment.spend(getSteamPerSecond());
         cycleOutput = waterOutput;
         cycleFuel = null;
+        cycleWorkPerTick = 1;
         cycleSuperheated = isSuperheated;
         mMaxProgresstime = SteamFluidDrillCycle.TICKS;
         mEfficiencyIncrease = getEfficiencyIncrease();
@@ -793,6 +806,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         aNBT.setInteger("gtsrDrillCycleOutput", cycleOutput);
         aNBT.setBoolean("gtsrDrillCycleSuperheated", cycleSuperheated);
         if (cycleFuel != null) aNBT.setString("gtsrDrillCycleFuel", cycleFuel.name());
+        aNBT.setInteger("gtsrDrillCycleWorkPerTick", cycleWorkPerTick);
         aNBT.setInteger("gtsrDrillCycleMode", cycleMode);
         aNBT.setInteger("gtsrDrillCycleTier", cycleTier);
         if (batchCyclesLeft > 0 && batchFuel != null) {
@@ -806,6 +820,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         paidCycleOutput.save(aNBT);
         if (receiptFuel != null) {
             aNBT.setString("gtsrDrillReceiptFuel", receiptFuel.name());
+            aNBT.setInteger("gtsrDrillReceiptWorkPerTick", receiptWorkPerTick);
             aNBT.setInteger("gtsrDrillReceiptPrice", receiptPrice);
             aNBT.setInteger("gtsrDrillReceiptOutput", receiptOutput);
             aNBT.setInteger("gtsrDrillReceiptMode", receiptMode);
@@ -820,17 +835,23 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         mSetTier = aNBT.getInteger("mSetTier");
         mOutputMode = aNBT.getInteger("mOutputMode");
         cycleFuel = SteamFuel.load(aNBT.getString("gtsrDrillCycleFuel"));
+        cycleWorkPerTick = SteamFluidDrillCycle.restoredWorkPerTick(
+            aNBT.getInteger("gtsrDrillCycleWorkPerTick"), cycleFuel);
         cycleMode = aNBT.getInteger("gtsrDrillCycleMode");
         cycleTier = aNBT.getInteger("gtsrDrillCycleTier");
         batchFuel = SteamFuel.load(aNBT.getString("gtsrDrillBatchFuel"));
         batchModeIndex = aNBT.getInteger("gtsrDrillBatchMode");
         batchTier = aNBT.getInteger("gtsrDrillBatchTier");
         batchCyclesLeft = batchFuel != null && batchFuel.isAllowed(batchTier) && batchModeIndex >= 0
-            && batchModeIndex <= 3 ? Math.max(0, Math.min(127, aNBT.getInteger("gtsrDrillBatchCyclesLeft"))) : 0;
+            && batchModeIndex <= 3
+                ? Math.max(0, Math.min(additionalBatchCycles(batchFuel), aNBT.getInteger("gtsrDrillBatchCyclesLeft")))
+                : 0;
         resetEfficiencyAfterBatch = aNBT.getBoolean("gtsrDrillResetEfficiency");
         fuelAccount.load(aNBT.getCompoundTag("gtsrDrillFuelAccount"));
         paidCycleOutput.load(aNBT);
         receiptFuel = SteamFuel.load(aNBT.getString("gtsrDrillReceiptFuel"));
+        receiptWorkPerTick = SteamFluidDrillCycle.restoredWorkPerTick(
+            aNBT.getInteger("gtsrDrillReceiptWorkPerTick"), receiptFuel);
         receiptPrice = aNBT.getInteger("gtsrDrillReceiptPrice");
         receiptOutput = aNBT.getInteger("gtsrDrillReceiptOutput");
         receiptMode = aNBT.getInteger("gtsrDrillReceiptMode");
@@ -965,9 +986,9 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     protected void incrementProgressTime() {
         if (cycleFuel == null) super.incrementProgressTime();
         else {
-            int work = Math.min(cycleFuel.speed(), mMaxProgresstime - mProgresstime);
+            int work = Math.min(cycleWorkPerTick, mMaxProgresstime - mProgresstime);
             mProgresstime += work;
-            carryWork = cycleFuel.speed() - work;
+            carryWork = cycleWorkPerTick - work;
             carryFuel = cycleFuel;
         }
         machineVisualState.advanced(getBaseMetaTileEntity().getTimer());

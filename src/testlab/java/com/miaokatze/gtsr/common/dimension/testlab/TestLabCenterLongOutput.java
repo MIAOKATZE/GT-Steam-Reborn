@@ -197,8 +197,10 @@ final class TestLabCenterLongOutput implements TestLabTask {
             require(!paid.getBoolean("CenterDebugFluids") && !paid.getBoolean("CenterDebugEnergy"),
                 "Long-output batch enabled a debug resource exemption");
             billedEnergy = paid.getLong("CenterEnergy");
-            billedSteam = (paid.getLong("CenterSteam") + SteamGrade.DENSE_SUPERCRITICAL_STEAM.getDivisor() - 1)
-                / SteamGrade.DENSE_SUPERCRITICAL_STEAM.getDivisor();
+            NBTTagCompound bill = center.operationStatus();
+            require(bill.getInteger("SteamDensity") == 1_250, "Center dense steam discount must be 20%");
+            billedSteam = (paid.getLong("CenterSteam") + 1_249) / 1_250;
+            require(bill.getLong("SteamUnits") == billedSteam, "Published dense steam bill differs from the batch");
             require(paid.getInteger("CenterBatchRoots") == COILS + GEMS,
                 "Fixture was split into smaller batches and did not exercise the required long products");
             require(items(center.mOutputItems).equals(expectedItems) && fluids(center.mOutputFluids).equals(expectedFluids),

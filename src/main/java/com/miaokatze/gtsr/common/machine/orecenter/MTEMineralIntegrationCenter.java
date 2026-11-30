@@ -180,7 +180,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private long workingSteamCredit;
     private int baseWorkTicks;
     private long workingEnergyCredit;
-    private final SteamFuelAccount steamAccount = new SteamFuelAccount();
+    private boolean fixedSteamSettlement;
+    private long batchSteamUnits;
+    private SteamFuelAccount steamAccount = new SteamFuelAccount();
     private SteamFuel legacyCoolingFuel;
     private final int[] boostFluids = new int[4];
     private int batchModules, batchRounds;
@@ -810,11 +812,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setInteger("Graphs", graphs.size());
         tag.setInteger("Elapsed", elapsed);
         tag.setInteger("Duration", totalTicks);
-        tag.setBoolean("Preprocessing", isPreparing());
+        boolean preparing = isPreparing();
+        tag.setBoolean("Preprocessing", preparing);
         tag.setString("WorkStage", workStage());
         if (admissionFault != null) tag.setBoolean("PaymentFault", true);
         tag.setInteger("PreparationElapsed", preparationElapsed);
-        if (isPreparing()) {
+        if (preparing) {
             tag.setInteger("Elapsed", Math.min(PREPARATION_TICKS - 1, preparationElapsed));
             tag.setInteger("Duration", PREPARATION_TICKS);
         }
@@ -823,12 +826,24 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setInteger("BatchRounds", batchRounds);
         tag.setLong("Steam", steamTotal);
         writeBillDetails(tag, "");
-        if (isPreparing()) {
+        if (preparing) {
             tag.setLong("Energy", 0);
             tag.setLong("Steam", 0);
         }
         SteamGrade steam = STEAMS[steamKind];
-        tag.setInteger("SteamDensity", baseWorkTicks == 0 ? steam.getDivisor() : SteamFuel.values()[steamKind].billingDivisor());
+        SteamFuel fuel = SteamFuel.values()[steamKind];
+        int divisor = baseWorkTicks == 0 ? steam.getDivisor() : steamDivisor(fuel, fixedSteamSettlement);
+        long units = fixedSteamSettlement ? batchSteamUnits : tickCeiling(steamTotal, divisor);
+        tag.setInteger("SteamDensity", divisor);
+        tag.setLong("SteamUnits", preparing ? 0 : units);
+        if (totalTicks > 0 && !preparing) {
+            int paymentTicks = !fixedSteamSettlement && baseWorkTicks > 0 ? baseWorkTicks : totalTicks;
+            int work = !fixedSteamSettlement && baseWorkTicks > 0 ? Math.min(fuel.speed(), paymentTicks) : 1;
+            long peakSteam = baseWorkTicks == 0 ? SteamWorkBudget.peak(units, paymentTicks, 1)
+                : tickCeiling(SteamWorkBudget.peak(steamTotal, paymentTicks, work), divisor);
+            tag.setLong("SteamPeak", peakSteam);
+            tag.setLong("EnergyPeak", SteamWorkBudget.peak(energyTotal, paymentTicks, work));
+        }
         Fluid steamFluid = steam.resolveFluid();
         if (steamFluid != null) tag.setString("SteamFluid", steamFluid.getName());
         tag.setLong("Power", getMaxInputEu());
@@ -1415,20 +1430,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         Map<Slot, Integer> debits = payment.debits;
         Map<FluidSlot, Long> ingredients = payment.ingredients;
+        SteamFuelAccount nextSteamAccount = steamAccount;
+        SteamFuel creditedFuel = steamAccount.fuel();
+        if (!fixedSteamSettlement && creditedFuel != null)
+            nextSteamAccount = steamAccount
+                .withBillingDivisor(steamDivisor(creditedFuel, false), steamDivisor(creditedFuel, true));
         int accepted = 0;
         if (!debugIgnoreFluids) {
             List<FluidSlot> dedicated = steamSlots();
             List<FluidSlot> supply = new ArrayList<>(dedicated);
             supply.addAll(payment.tanks);
-            accepted = chooseSteam(batch, tier, dedicated, ingredients);
-            if (accepted < 0) accepted = chooseSteam(batch, tier, supply, ingredients);
+            accepted = chooseSteam(batch, tier, dedicated, ingredients, nextSteamAccount);
+            if (accepted < 0) accepted = chooseSteam(batch, tier, supply, ingredients, nextSteamAccount);
             if (accepted < 0) return false;
         }
         SteamFuel fuel = SteamFuel.values()[accepted];
-        int speed = fuel.speed();
-        if (!debugIgnoreEnergy
-            && SteamWorkBudget.peak(batch.energy, batch.ticks, Math.min(speed, batch.ticks)) > getMaxInputEu())
-            return false;
+        int duration = steamDuration(batch.ticks, fuel);
+        if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) return false;
         CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_VALIDATION, validationTime);
         long debitTime = CenterTickTiming.begin();
         // AE inventory hooks publish each quantity change. Persist each touched bus once per paid batch.
@@ -1480,10 +1498,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         elapsed = 0;
         if (baseWorkTicks == 0 && coolingSteam > 0) legacyCoolingFuel = SteamFuel.values()[steamKind];
         baseWorkTicks = batch.ticks;
-        totalTicks = (int) tickCeiling(baseWorkTicks, speed);
+        totalTicks = duration;
         steamTotal = debugIgnoreFluids ? 0 : batch.steam;
         energyTotal = debugIgnoreEnergy ? 0 : batch.energy;
         steamKind = accepted;
+        fixedSteamSettlement = true;
+        steamAccount = nextSteamAccount;
+        batchSteamUnits = steamAccount.required(fuel, steamTotal, steamDivisor(fuel, true));
         workingSteamCredit = 0;
         workingEnergyCredit = 0;
         System.arraycopy(batch.boostFluids, 0, boostFluids, 0, boostFluids.length);
@@ -1552,16 +1573,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private int chooseSteam(CenterPlanner.Batch batch, int tier, List<FluidSlot> sources,
-        Map<FluidSlot, ? extends Number> ingredients) {
+        Map<FluidSlot, ? extends Number> ingredients, SteamFuelAccount account) {
         for (int i = STEAMS.length - 1; i >= 0; i--) {
             SteamFuel fuel = SteamFuel.values()[i];
             Fluid fluid = STEAMS[i].resolveFluid();
             if (fluid == null || !acceptsSteam(tier, fuel)) continue;
-            int work = Math.min(fuel.speed(), batch.ticks);
-            if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, batch.ticks, work) > getMaxInputEu()) continue;
-            long charge = SteamWorkBudget.peak(batch.steam, batch.ticks, work);
-            long needed = steamAccount.required(fuel, charge, fuel.billingDivisor());
-            if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, charge, coolingHatches)) continue;
+            int duration = steamDuration(batch.ticks, fuel);
+            if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) continue;
+            long charge = SteamWorkBudget.peak(batch.steam, duration, 1);
+            int divisor = steamDivisor(fuel, true);
+            long needed = account.required(fuel, charge, divisor);
+            if (!SteamWorkBudget.hasCoolingRoom(account, fuel, charge, divisor, coolingHatches)) continue;
             if (needed > Integer.MAX_VALUE) continue;
             if (needed == 0) return i;
             int remaining = (int) needed;
@@ -1573,6 +1595,19 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
         }
         return -1;
+    }
+
+    static int steamDuration(int baseTicks, SteamFuel fuel) {
+        int speed = switch (fuel) {
+            case SUPERHEATED, DENSE_SUPERHEATED -> 12;
+            case SUPERCRITICAL, DENSE_SUPERCRITICAL -> 15;
+            default -> 10;
+        };
+        return (int) tickCeiling(10L * baseTicks, speed);
+    }
+
+    static int steamDivisor(SteamFuel fuel, boolean fixedSettlement) {
+        return fixedSettlement && fuel.isDense() ? 1250 : fuel.billingDivisor();
     }
 
     static int constructionTier(int towerTier) {
@@ -1677,17 +1712,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         te.setActive(false);
         if (admissionFault != null) return;
         SteamFuel fuel = SteamFuel.values()[steamKind];
-        int offset = elapsed * fuel.speed();
-        int work = Math.min(fuel.speed(), baseWorkTicks - offset);
+        int paymentTicks = fixedSteamSettlement ? totalTicks : baseWorkTicks;
+        int step = fixedSteamSettlement ? 1 : fuel.speed();
+        int offset = elapsed * step;
+        int work = Math.min(step, paymentTicks - offset);
         if (work <= 0) return;
-        long steam = SteamWorkBudget.charge(steamTotal, baseWorkTicks, offset, work);
-        long eu = SteamWorkBudget.charge(energyTotal, baseWorkTicks, offset, work);
+        long steam = SteamWorkBudget.charge(steamTotal, paymentTicks, offset, work);
+        long eu = SteamWorkBudget.charge(energyTotal, paymentTicks, offset, work);
+        int divisor = steamDivisor(fuel, fixedSteamSettlement);
         drainCooling(te);
-        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, steam, coolingHatches)) return;
+        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, steam, divisor, coolingHatches)) return;
         long unpaidEnergy = Math.max(0, eu - workingEnergyCredit);
         var energy = Iterables.concat(mEnergyHatches, mExoticEnergyHatches);
         if (!SteamWorkBudget.hasEnergy(unpaidEnergy, energy)) return;
-        long needed = steamAccount.required(fuel, steam, fuel.billingDivisor());
+        long needed = steamAccount.required(fuel, steam, divisor);
         if (needed > Integer.MAX_VALUE) return;
         if (needed > 0) {
             Fluid fluid = STEAMS[steamKind].resolveFluid();
@@ -1699,7 +1737,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             try {
                 for (var debit : money.entrySet()) {
                     int paid = debit.getKey().take(debit.getValue());
-                    if (steamAccount.credit(fuel, paid, fuel.billingDivisor())
+                    if (steamAccount.credit(fuel, paid, divisor)
                         && legacyCoolingFuel != null
                         && legacyCoolingFuel != fuel) {
                         coolingSteam = 0;
@@ -1714,7 +1752,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 te.markDirty();
                 return;
             }
-            if (steamAccount.required(fuel, steam, fuel.billingDivisor()) != 0) return;
+            if (steamAccount.required(fuel, steam, divisor) != 0) return;
         }
         if (unpaidEnergy > 0) {
             workingEnergyCredit += SteamWorkBudget.takeEnergy(unpaidEnergy, energy);
@@ -1722,7 +1760,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         boolean collectCooling = !coolingHatches.isEmpty();
         if (workingEnergyCredit < eu
-            || steam > 0 && !steamAccount.spend(fuel, steam, fuel.billingDivisor(), collectCooling)) return;
+            || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling)) return;
         workingEnergyCredit -= eu;
         if (collectCooling) drainCooling(te);
         elapsed++;
@@ -2513,6 +2551,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setLong("CenterWorkingSteamCredit", workingSteamCredit);
         tag.setInteger("CenterBaseWorkTicks", baseWorkTicks);
         tag.setLong("CenterWorkingEnergyCredit", workingEnergyCredit);
+        tag.setBoolean("CenterFixedSteamSettlement", fixedSteamSettlement);
+        tag.setLong("CenterBatchSteamUnits", batchSteamUnits);
         tag.setTag("CenterSteamAccount", steamAccount.save());
         if (legacyCoolingFuel != null) tag.setString("CenterLegacyCoolingFuel", legacyCoolingFuel.name());
         tag.setIntArray("CenterBoostFluids", boostFluids.clone());
@@ -2600,6 +2640,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         workingSteamCredit = Math.max(0, Math.min(Integer.MAX_VALUE, tag.getLong("CenterWorkingSteamCredit")));
         baseWorkTicks = Math.max(0, Math.min(24000, tag.getInteger("CenterBaseWorkTicks")));
         workingEnergyCredit = Math.max(0, tag.getLong("CenterWorkingEnergyCredit"));
+        fixedSteamSettlement = baseWorkTicks > 0 && tag.getBoolean("CenterFixedSteamSettlement");
+        batchSteamUnits = Math.max(0, tag.getLong("CenterBatchSteamUnits"));
         steamAccount.load(tag.getCompoundTag("CenterSteamAccount"));
         legacyCoolingFuel = SteamFuel.load(tag.getString("CenterLegacyCoolingFuel"));
         int[] fluidCosts = tag.getIntArray("CenterBoostFluids");

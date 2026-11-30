@@ -715,18 +715,18 @@
         {"type":"divider"},
         {"type":"table","title":"满效水模式 · 普通蒸汽每周期 20 tick","columns":["材质","产水（L/周期）","耗汽（L/周期）"],"rows":[["§6青铜§r","2,000","1,000"],["§7钢§r","8,000","1,000"],["§f铝§r","12,000","2,200"],["§3不锈钢§r","18,000","4,000"],["§b钛§r","28,000","7,200"],["§d钨钢§r","44,000","12,000"]]},
         {"type":"table","title":"钢及以上的模式换算","columns":["模式","产量占水模式","周期耗汽"],"rows":[["水","100%","×1"],["蒸馏水","20%","×1"],["盐水","10%","×4"],["岩浆","0.5%","×4"],["下界岩浆","5%","×4"]]},
-        {"type":"line","text":"每周期从基础 200 L 起随效率增长，切换模式后重置效率。 支持批处理。"},
+        {"type":"line","text":"水模式从每轮 200 L 起随效率增长。切换模式重置效率。支持批处理。"},
         {"type":"divider"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
-        {"type":"line","text":"过热与超临界使周期分别加快至 4 倍和 16 倍，每周期产量由模式和效率决定。"},
-        {"type":"line","text":"对应致密蒸汽保持速度，等效耗汽减半。"},
+        {"type":"line","text":"§6过热和致密过热§f 每轮 5 tick，其余可用汽种每轮 20 tick。§r"},
+        {"type":"line","text":"致密汽的等效耗汽量减半。"},
         {"type":"line","text":"每次使用一种蒸汽。换用另一种时重新结算余量与返流。"}
       ],
       "quick":[
         {"type":"line","text":"以 [fluid:steam|蒸汽] 抽取流体。青铜仅抽 [fluid:water|水] ，钢及以上可用螺丝刀切换 [fluid:ic2distilledwater|蒸馏水] 、 [fluid:saltwater|盐水] 或 [fluid:lava|岩浆] 。"},
         {"type":"line","text":"满效每周期产水 2,000 至 44,000 L，普通蒸汽水模式每周期耗 1,000 至 12,000 L。"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
-        {"type":"line","text":"过热与超临界使周期分别加快至 4 倍和 16 倍，每周期产量由模式和效率决定。"}
+        {"type":"line","text":"§6过热和致密过热§f 每轮 5 tick，其余可用汽种每轮 20 tick。§r"}
       ]
     }},
     {"id":"machine.CrustSteamBorer","owner":{"machine":"CrustSteamBorer"},"tiers":{
@@ -2292,24 +2292,47 @@
     {"id":"machine.OreIntegrationCenter","owner":{"machine":"OreIntegrationCenter"},"tiers":{
       "quick":[
         {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击] 主控，§b打开图谱§r。"},
-        {"type":"line","text":"§a排队模式§f 攒够一整批才加工。§r"},
+        {"type":"line","text":"用图谱给矿物分流，多种矿可以同批加工。"},
+        {"type":"line","text":"§a队列模式§f 可加工的矿凑满当前并行数才加工。§r"},
+        {"type":"line","text":"§6过热§f 提速 20%，§d超临界§f 提速 50%。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "common":[
         {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击] 主控，§b打开图谱§r。"},
+        {"type":"line","text":"用图谱给矿物分流，多种矿可以同批加工。"},
         {"type":"table","columns":["主塔","模块上限","可用蒸汽"],"rows":[["§6青铜§r","§7I§r","§7普通§r"],["§7钢§r","§7I§r","§6过热§r"],["§f铝§r","§7I§r","§6过热§r"],["§3不锈钢§r","§7I§r","§6过热§r§b*§r"],["§b钛§r","§aII§r","§6过热§r / §d超临界§r§b*§r"],["§d钨钢§r","§dIII§r","§d超临界§r§b*§r"]]},
         {"type":"line","text":"§b*§7 也可用同温的致密蒸汽。§r"},
-        {"type":"line","text":"§b装模块§f 模块包放进输入总线，在终端安装。§r"},
+        {"type":"line","text":"§b装模块§f 模块包放输入总线，在装配页选机位。§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§b图谱分流§f 有矿词规则的图谱先匹配。§r"},
+        {"type":"line","text":"§a队列模式§f 可加工的矿凑满当前并行数才加工。§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§6过热§f 提速 20%，§d超临界§f 提速 50%。§r"},
+        {"type":"line","text":"§b致密蒸汽§f 等效耗汽减 20%。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "detail":[
         {"type":"line","text":"持 [item:gtsr:HubTerminal@0|机器终端] [right:右击] 主控，§b打开图谱§r。"},
-        {"type":"table","columns":["主塔","并行/扇","速度","维持 L/s"],"rows":[["§6青铜§r","§f240§r","§a×1§r","§64,000§r"],["§7钢§r","§f960§r","§a×2.5§r","§624,000§r"],["§f铝§r","§f1,120§r","§a×3§r","§642,000§r"],["§3不锈钢§r","§f1,440§r","§a×3.75§r","§672,000§r"],["§b钛§r","§f2,160§r","§a×5.5§r","§6112,000§r"],["§d钨钢§r","§f5,440§r","§a×11§r","§6384,000§r"]]},
-        {"type":"line","text":"§7上表按单扇计算。§r"},
-        {"type":"line","text":"§6过热 ×4§f，§d超临界 ×16§f（速度与每刻耗汽）。§r"},
-        {"type":"line","text":"§b致密蒸汽§f 同温同速，折算耗汽减半。§r"},
-        {"type":"line","text":"§b冷却仓§f 超临界 → 过热 → 蒸汽 → 蒸馏水。§r"},
-        {"type":"line","text":"§7致密蒸汽回流后仍是致密。§r"},
+        {"type":"line","text":"用图谱给矿物分流，多种矿可以同批加工。"},
+        {"type":"table","columns":["主塔","模块上限","可用蒸汽"],"rows":[["§6青铜§r","§7I§r","§7普通§r"],["§7钢§r","§7I§r","§6过热§r"],["§f铝§r","§7I§r","§6过热§r"],["§3不锈钢§r","§7I§r","§6过热§r§b*§r"],["§b钛§r","§aII§r","§6过热§r / §d超临界§r§b*§r"],["§d钨钢§r","§dIII§r","§d超临界§r§b*§r"]]},
+        {"type":"line","text":"§b*§7 也可用同温的致密蒸汽。§r"},
+        {"type":"line","text":"§b装模块§f 模块包放输入总线，在装配页选机位。§r"},
+        {"type":"table","columns":["主塔","并行/扇","速度","维持汽 L/s"],"rows":[["§6青铜§r","§f240§r","§a×1§r","§64,000§r"],["§7钢§r","§f960§r","§a×2.5§r","§624,000§r"],["§f铝§r","§f1,120§r","§a×3§r","§642,000§r"],["§3不锈钢§r","§f1,440§r","§a×3.75§r","§672,000§r"],["§b钛§r","§f2,160§r","§a×5.5§r","§6112,000§r"],["§d钨钢§r","§f5,440§r","§a×11§r","§6384,000§r"]]},
+        {"type":"line","text":"§7上表按单扇计算，模块与配方另计。§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§b图谱分流§f 有矿词规则的图谱先匹配。§r"},
+        {"type":"line","text":"§7优先级高的先取矿，同级按标签顺序。§r"},
+        {"type":"line","text":"§7留空接剩下的矿；过滤掉的产物走共享输出。§r"},
+        {"type":"line","text":"§a队列模式§f 可加工的矿凑满当前并行数才加工。§r"},
+        {"type":"line","text":"§7基础并行按扇数累加，再计物流和并行增幅。§r"},
+        {"type":"line","text":"§7同路线少投也要跑完。混跑按投料件数加权。§r"},
+        {"type":"line","text":"§7普通批至少 10 t，合批上限 200 t / 1 亿件。§r"},
+        {"type":"line","text":"§7增幅液按并行计剂。并行 480，合批投 481 件扣两剂。§r"},
+        {"type":"divider"},
+        {"type":"line","text":"§6过热§f 提速 20%，§d超临界§f 提速 50%。§r"},
+        {"type":"line","text":"§b致密蒸汽§f 等效耗汽减 20%。§r"},
+        {"type":"line","text":"§7一批只用一种蒸汽。接电按加速后的峰值。§r"},
+        {"type":"line","text":"§7加工和维持分开计费，终端可试算、查实扣。§r"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ]
     }},

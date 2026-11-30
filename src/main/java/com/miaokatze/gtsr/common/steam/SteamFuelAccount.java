@@ -27,6 +27,21 @@ public final class SteamFuelAccount {
         return candidate == fuel ? credit : 0;
     }
 
+    /** Requote paid fuel in the new work units while keeping already accrued physical returns. */
+    public SteamFuelAccount withBillingDivisor(int previousDivisor, int nextDivisor) {
+        if (fuel == null || previousDivisor == nextDivisor) return this;
+        var rebased = new SteamFuelAccount();
+        rebased.fuel = fuel;
+        rebased.waterRemainder = waterRemainder;
+        rebased.pendingCoolant = pendingCoolant;
+        long whole = credit / previousDivisor;
+        long fraction = credit % previousDivisor;
+        // A partially spent litre still owes one physical return when its last work unit is used.
+        long remaining = fraction == 0 ? 0 : Math.max(1, fraction * nextDivisor / previousDivisor);
+        rebased.credit = Math.addExact(Math.multiplyExact(whole, nextDivisor), remaining);
+        return rebased;
+    }
+
     public int predictedCoolant(SteamFuel candidate, int work, int divisor) {
         return (int) Math.min(Integer.MAX_VALUE, predictedCoolant(candidate, (long) work, divisor));
     }
