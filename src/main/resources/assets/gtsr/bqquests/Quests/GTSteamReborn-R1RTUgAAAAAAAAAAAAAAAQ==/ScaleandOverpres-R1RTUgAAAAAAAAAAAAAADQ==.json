@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Sneak-right-click the controller empty-handed to clear scale. Consider overpressure only at full heat and with reliable water.",
+      "desc:8": "Geothermal output sagging? §6§lShift + right-click§r the controller empty-handed to scrub off scale, then switch to §3distilled water§r so it stays clean.\n\nReady for more steam? Once heat hits §5100%§r, §6right-click§r the controller with a screwdriver to enter overpressure—climbing up to §5200%§r (it drops back out below 100%). Regular water scales rapidly in overpressure, so stabilize distilled water first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lScale and Overpressure§r",
+      "name:8": "Descale and Push Overpressure",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

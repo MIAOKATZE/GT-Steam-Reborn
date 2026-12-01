@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect a filled cell of Waste Sigh from the Rusted Steppe. Condensation and acid separation lead to phosphorus, calcium and other minerals.",
+      "desc:8": "Set an Air Compressor in Prosperity's §3Rusted Steppe§r to harvest §3Waste Sigh§r, then process it back home:\n§6§l1. Sample§r: Bottle Waste Sigh in the Rusted Steppe.\n§6§l2. Condense§r: Run it through a §3Vacuum Freezer§r.\n§6§l3. React§r: Mix condensate and distilled water in a Large Chemical Reactor with separate acid and mineral liquor outlets—the liquor yields §2phosphorus, calcium, and arsenic§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lWaste Sigh Feedstock Cell§r",
+      "name:8": "Condense Waste Sigh",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

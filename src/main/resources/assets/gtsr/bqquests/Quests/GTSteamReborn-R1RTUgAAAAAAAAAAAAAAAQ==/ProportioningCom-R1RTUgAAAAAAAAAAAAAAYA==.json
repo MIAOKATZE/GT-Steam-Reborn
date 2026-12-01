@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Match every component's NEI volume ratio in an isolated test tank. Each batch consumes all connected fluid, including unwanted diluents.",
+      "desc:8": "Once your test works, keep the feed pure: mix a small tank at the exact §6volume ratios§r in NEI.\n\nUnrelated fluids §cget drained anyway§r and drag down yield. Disconnect stray lines, check the output of one §520-second§r batch, then scale up at the same ratio.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lProportioning Compound Fuels§r",
+      "name:8": "Scale Up Fuel Blends Cleanly",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

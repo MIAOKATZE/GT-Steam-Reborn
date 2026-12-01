@@ -9,18 +9,18 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The controller takes steam and lubricant; ore enters and leaves at the logistics module. Form all modules, use a Hub Terminal on the controller, verify Topology, then assign steps under Links. Each chain accepts up to 16 steps.\n\nStart with just the crushing step. Feed a few suitable ores to logistics, leave an outlet for crushed ore, enable the module and supply steam and lubricant. Allow 30 seconds for full heat. Add washing only after the first output arrives. A bad chain prevents starting; losing steam or lubricant mid-batch destroys the work in progress.\n\nOnce output is steady, choose speed or parallel for a backlog, or product boosters for recovery. Change one setting at a time and compare throughput, steam and lubricant. Logistics draws lubricant too.",
+      "desc:8": "With crushing running, add a §6second sector§r to wash ore straight into §2purified crushed ore§r: keep the §3Ore Washer Expansion Module Pack I§r on you until §cthe quest checks off§r, place it in the item input bus, then open Assembly & Status, pick Washer in the new P slot, and click §6Confirm Installation§r (§cthis consumes the pack§r).\n\n§6§lDefault route§r: Washing runs right after crushing, taking §51,000 L water or 200 L distilled water§r per ore through a separate hatch from steam. Still getting crushed ore? Check water. Nothing coming out? Check output space.\n§6§lCustom graph§r: Wire Macerator primary → Ore Washer → Shared output bus and set it Enabled; pick an ore in Validation, then pick that graph in Calculations and click §6Estimate§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 15051,
+        "Damage:2": 3,
         "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
+        "id:8": "gtsr:ore_integration_module"
       },
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lSteam Mineral Processing Cluster Controller and Logistics Module§r",
+      "name:8": "Expand Sector 2 Washing",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -52,21 +52,15 @@
       "consume:1": 0,
       "groupDetect:1": 0,
       "ignoreNBT:1": 1,
-      "index:3": 0,
+      "index:3": 1,
       "partialMatch:1": 1,
       "requireOnlyOneItem:1": 0,
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 15051,
+          "Damage:2": 3,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.blockmachines"
-        },
-        "1:10": {
-          "Count:3": 1,
-          "Damage:2": 15064,
-          "OreDict:8": "",
-          "id:8": "gregtech:gt.blockmachines"
+          "id:8": "gtsr:ore_integration_module"
         }
       },
       "taskID:8": "bq_standard:retrieval"

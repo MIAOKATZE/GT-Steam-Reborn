@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Supply superheated steam to the drilling hub and bind the drilling and mining nodes separately. Check node availability and targets before fitting upgrades.",
+      "desc:8": "Time to link both node types: §6right-click§r the Singularity Drilling Hub with each node at §51 Steam Entangled Singularity§r per first bind.\n\nPlace them on site, stock §3Mining Pipes§r at either type, and keep both chunks loaded. If output halts, check online status, remaining pipes, and—for miners—whether ore remains in that chunk.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lDrilling Hub and Its Two Node Types§r",
+      "name:8": "Bind Remote Drill Nodes",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "On supported GT++ steam multiblocks, superheated steam quarters processing time and quadruples flow per tick. Size the pipe for peak throughput.",
+      "desc:8": "Regular steam feeling sluggish? Hook §3superheated steam§r to a compatible GT++ steam multiblock and cut each batch to about §2a quarter§r of the time.\n\nPer-tick steam draw jumps to §54×§r, though. Watch the inlet buffer tank through a full batch before stacking more parallels.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSuperheated Steam and Throughput§r",
+      "name:8": "Speed Up with Superheated Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

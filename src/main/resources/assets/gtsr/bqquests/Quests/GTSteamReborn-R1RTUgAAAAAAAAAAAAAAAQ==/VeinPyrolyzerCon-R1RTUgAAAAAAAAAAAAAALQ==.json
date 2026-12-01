@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Place the pyrolyzer near a surveyed deposit and fit the T1 range chip. Only matching chunks in scan range take part in extraction and replenishment.",
+      "desc:8": "Refilling one chunk at a time too slow? Fit a §3Vein Pyrolyzer Chip T1§r in the controller to expand coverage to a §22×2 chunk square§r.\n\nProspect for adjacent deposits of the same fluid that still have reserves and place the controller inside that aligned 2×2 grid—its northwest chunk's X and Z coordinates must §5both be even§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lVein Pyrolyzer Controller and T1 Chip§r",
+      "name:8": "Expand Pyrolyzer to 2×2 Chunks",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

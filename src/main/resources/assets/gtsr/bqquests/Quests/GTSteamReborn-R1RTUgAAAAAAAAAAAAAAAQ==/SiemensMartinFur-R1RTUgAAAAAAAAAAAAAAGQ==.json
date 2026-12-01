@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Superheated steam is needed both for preheating and processing. Air is only consumed during a recipe. Check startup flow if the hearth stays cold.",
+      "desc:8": "§4§lLose steam or air mid-batch and every input is destroyed.§r\n\nReady to mass-produce steel? The §3Siemens-Martin Furnace§r delivers—just budget its feeds first: preheating to 100% takes §56,000 L/s of superheated steam§r, and a running batch demands §51,000 L/s of regular air§r.\n\nOnce hot, steam draw eases up to §23,000 L/s§r, and drops to just §21,500 L/s§r at 200% heat.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lSiemens-Martin Furnace§r",
+      "name:8": "Know the Open Hearth's Appetite",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

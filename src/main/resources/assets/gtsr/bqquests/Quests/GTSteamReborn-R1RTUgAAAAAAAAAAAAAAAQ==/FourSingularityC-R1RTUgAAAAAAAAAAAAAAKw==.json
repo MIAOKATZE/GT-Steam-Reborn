@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect both directions of the steam and fluid singularity hatches. Trace the resource path: an online node and a full hub cannot compensate for a reversed hatch.",
+      "desc:8": "Skip placing extra cache blocks next to multiblocks: fit §3Singularity Input or Output Hatches§r directly into the shell—inputs pull from a hub, outputs send products back.\n\nPick steam or general fluid variants and §6right-click§r the matching hub to bind. Steam hatches cost §51 Steam Entangled Singularity§r on first bind; general fluid hatches §2bind for free§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lFour Singularity Compartment Controllers§r",
+      "name:8": "Bind Singularity Hatches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

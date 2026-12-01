@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose a drilling or mining node, bind it to the hub and supply superheated steam. This hub does not get the ordinary superheat processing bonus.",
+      "desc:8": "Spare singularities let you pull remote oil and ore without piping steam across the map: feed superheated steam to a §3Singularity Drilling Hub§r and §6bind§r either node type—§3Drilling Nodes§r for underground fluids or §3Miner Nodes§r for ore.\n\nStock mining pipes at each work site (and prospect mining chunks first); collect everything back at the hub's §6matching outlets§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lSingularity Drilling Hub and Nodes§r",
+      "name:8": "Choose Drilling or Mining Nodes",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

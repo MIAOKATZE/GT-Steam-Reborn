@@ -89,7 +89,9 @@ def main():
     for suite in suites:
         if suite == 'bq':
             folder, classes, ok = compile_suite('bq', BQ, [base / 'crossmod/bq/BqQuestInjector.java',
-                base / 'crossmod/bq/BqCompat.java', tests / 'BqInjectionSafetyRegression.java'])
+                base / 'crossmod/bq/BqCompat.java',
+                base / 'common/dimension/prosperity/fluid/ProsperityFluidContainers.java',
+                tests / 'BqInjectionSafetyRegression.java'])
             if not ok: continue
             absent_jars = []
             for jar in jars:

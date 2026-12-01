@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The pulse core converts up to six steam grades into team wireless EU. Each 20-second batch uses connected steam. Keep the load steady to warm up and reserve enough output capacity for the batch of distilled water.",
+      "desc:8": "Want to turn spare steam straight into massive wireless power? Feed the §3Supercritical Steam Pulse Power Core§r and leave a distilled water outlet.\n\nAll six steam grades mix freely: every §520 seconds§r it drains every usable grade on offer and credits your §2team wireless grid§r. Test with a small tank before hooking up your main line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lPulse Power Core Controller§r",
+      "name:8": "Pulse Core Wireless EU",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 8,
-          "Damage:2": 19305,
+          "Count:3": 64,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

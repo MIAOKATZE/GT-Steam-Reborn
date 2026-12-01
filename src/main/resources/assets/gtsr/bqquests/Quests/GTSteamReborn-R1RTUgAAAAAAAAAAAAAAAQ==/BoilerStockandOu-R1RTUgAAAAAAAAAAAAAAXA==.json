@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The radiation boiler settles every twenty seconds with diminishing returns on working-fluid inventory. Expose only the intended fluids and leave space for the entire batch.",
+      "desc:8": "Once the boiler is steady, tune its output: the water route runs §5one batch every 20 seconds§r, and §6Next batch steam mode§r switches between normal, superheated, supercritical, or any §3dense§r grade.\n\nLeave room for a full batch before feeding extra distilled water (returns taper off). For dust irradiation, load dust through an item bus while keeping coolant and activator topped up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +24,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lBoiler Stock and Output§r",
+      "name:8": "Tune Boiler Grade & Irradiation",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

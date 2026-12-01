@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use the hub terminal to inspect online nodes and edit a bound cache. Travelling to a listed node costs an entangled singularity; editing its settings does not.",
+      "desc:8": "Once hubs and nodes spread out, craft a §3Machine Terminal§r to run everything from one hand. §6Right-click§r a hub to pick any bound node and §6adjust its direction or rate§r; click §6Travel§r in the list to teleport there for §51 Steam Entangled Singularity§r.\n\nRight-click the air for recent machines—and later, use this same terminal on the Integration Center controller to edit its ore chains.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lHub Terminal and Chips§r",
+      "name:8": "Manage Your Plant by Terminal",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The stabilizer uses dense steam to produce critical singularities. Bring the controller and a finished singularity, then put the drop somewhere safe.",
+      "desc:8": "§4§lDropped critical singularities blow up in ~3 seconds and break blocks.§r\n\nRoute your stabilizer's output straight into a chest—never toss §3critical singularities§r on the ground. Keep them in inventories and draw only what you plan to spend when speeding up §2static curing§r on the Mimetic Loom.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lStabilizer Controller and Critical Singularity§r",
+      "name:8": "Store Critical Drops",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

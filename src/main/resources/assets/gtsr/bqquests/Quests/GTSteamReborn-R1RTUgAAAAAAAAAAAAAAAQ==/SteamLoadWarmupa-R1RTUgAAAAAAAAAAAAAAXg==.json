@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feed the pulse core steadily through warm-up before comparing output. Low load and downtime reduce efficiency. Leave room on the condensate return.",
+      "desc:8": "Push the Pulse Core all the way to §22,000% efficiency§r by stepping up batch heat: exceeding §5110%§r of the previous batch §2adds 10 efficiency points§r, while dropping below §590%§r subtracts 10 (range 100%–2,000%).\n\nNormal, superheated, and supercritical steam carry 0.5, 1.5, and 2.5 EU/L (1,000× when §3dense§r). Leave room for §21 L of distilled water§r per 160 L ordinary-volume steam.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +24,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lSteam Load, Warmup and Water Return§r",
+      "name:8": "Climb Pulse Core Efficiency",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

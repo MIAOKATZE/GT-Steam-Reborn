@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose a steam or water hub for your first network. Fit storage and the transfer chip before attaching nodes. Input and output-hatch overflow are separate; keep unneeded overflow off while testing.",
+      "desc:8": "With overflow rules clear, build a §3Steam Hub Array§r for steam or a §3Water Hub Array§r for water, lava, and other fluids. Each hub holds one fluid at a time, so §6drain it completely§r before switching.\n\nOnce formed, §6fit storage units§r and a §3Hub Singularity Upgrade Chip§r so it's ready for cache nodes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lSteam and Water Hub Controllers§r",
+      "name:8": "Build Your First Hub Array",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

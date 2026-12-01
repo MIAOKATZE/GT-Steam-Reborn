@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose the coke oven, reinforced blast furnace or steam borer according to the output you need.",
+      "desc:8": "With smelting and air online, look at your biggest early bottleneck and build for it:\n§6§l1. Steel§r: Raise a §3Reinforced Brick Blast Furnace§r to scale steel output.\n§6§l2. Coke§r: Run coal in a §3Large Coke Oven§r and pipe creosote to its own tank.\n§6§l3. Ore§r: Set up a §3Crust Steam Borer§r in the Overworld or Nether with steam and an open output bus to pull local ores.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lThree Steam Processing Machines§r",
+      "name:8": "Add Key Steam Workstations",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

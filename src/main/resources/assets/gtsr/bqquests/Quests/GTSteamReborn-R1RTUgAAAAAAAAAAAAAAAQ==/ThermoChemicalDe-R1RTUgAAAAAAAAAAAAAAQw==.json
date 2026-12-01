@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fuel flow supplies heat; keep air and distilled water available. The dense-steam chip compresses output volume a thousandfold without increasing heat production.",
+      "desc:8": "Got spare liquid or gas fuel? The §3ThermoChemical Dense Steam Generator§r skips extra boilers: feed fuel, air, and distilled water, and §6Shift + right-click§r the controller with a screwdriver to cap output.\n\nSlot in a §3Dense Steam Chip§r to compress steam to §21/1,000 volume§r for tiny pipes. If output stops, check fuel, water, air, and the outlet.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThermoChemical Dense Steam Generator Controller§r",
+      "name:8": "Burn Fuel for Dense Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

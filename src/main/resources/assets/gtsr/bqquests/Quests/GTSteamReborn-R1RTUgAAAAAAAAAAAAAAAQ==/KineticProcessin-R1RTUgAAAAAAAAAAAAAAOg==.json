@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Insert a supported GT machine. Nine matching tiered casings and the inserted machine jointly cap recipe voltage; glass must meet the casing tier. Connect power, superheated steam and the regular-steam return.",
+      "desc:8": "With the §3Kinetic Processing Array§r formed, slot in a supported single-block machine and connect power, §3superheated steam§r, and a §3cooled-steam return§r. Normally the lower of casing and machine tier caps recipe voltage.\n\nNeed a tier bump? §6Right-click§r the controller with §51 Steam Entangled Singularity§r to raise the inserted machine's limit by §2one tier§r for §520 minutes§r—just make sure the casing can take that tier.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lKinetic Processing Array Controller§r",
+      "name:8": "Run & Overclock Array",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

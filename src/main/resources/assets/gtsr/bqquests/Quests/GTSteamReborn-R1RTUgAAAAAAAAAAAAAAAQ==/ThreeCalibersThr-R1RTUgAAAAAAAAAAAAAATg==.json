@@ -17,7 +17,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Show all three ordinary in-game packs. Partly used packs count and are kept. The following quest offers the mimic-pack choice.",
+      "desc:8": "As your portable gear upgrades, match refills to the right barrel—each calibre has its own §3Assembler§r recipe:\n§57.62 mm§r for the LM12, §520 mm§r for the T20, and §535 mm§r for the QLZ04. Check the matching pack in NEI before crafting.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -28,7 +28,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§lThree Calibers, Three Packs§r",
+      "name:8": "Stock Ammo by Calibre",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

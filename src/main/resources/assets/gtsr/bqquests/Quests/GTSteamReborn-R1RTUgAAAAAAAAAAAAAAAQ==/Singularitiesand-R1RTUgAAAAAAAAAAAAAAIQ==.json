@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Dense steam is a fluid; an entangled singularity is an item. Use compression for transport, and entangling or stabilization for components. Bring eight obsidian plates for the entangler or show a steam entangled singularity.",
+      "desc:8": "§4§lDropped singularities explode.§r\nWith steel and steady steam behind you, the progression leaps into singularities and thousand-fold dense steam:\n\n§6§l1. Ordinary singularities§r: Mine a §3Natural Singularity§r in the wild (drops 1–2, detonates in 10–20 s—grab fast!) or build a §3Steam Singularity Entangler§r (output straight into a chest) for steady §2Steam Entangled Singularities§r, saving some for hub chips.\n§6§l2. Dense steam§r: Feed steam and an ordinary singularity to the §3Dense State Steam Manipulator§r (200 s burn, 20% loss) for §2dense steam§r.\n§6§l3. Go critical§r: Pipe dense steam into the §3Critical Entangled Singularity Stabilizer§r to forge critical singularities.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lSingularities and Steam Grades§r",
+      "name:8": "§3§lEnter Singularities & Dense Steam§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -54,19 +54,13 @@
       "ignoreNBT:1": 1,
       "index:3": 0,
       "partialMatch:1": 1,
-      "requireOnlyOneItem:1": 1,
+      "requireOnlyOneItem:1": 0,
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "gtsr:SteamEntangledSingularity"
-        },
-        "1:10": {
-          "Count:3": 8,
-          "Damage:2": 17804,
-          "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
         }
       },
       "taskID:8": "bq_standard:retrieval"

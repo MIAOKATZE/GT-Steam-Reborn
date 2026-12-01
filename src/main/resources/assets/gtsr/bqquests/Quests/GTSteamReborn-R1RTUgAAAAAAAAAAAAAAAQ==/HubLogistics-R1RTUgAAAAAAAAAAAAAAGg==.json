@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start a hub network with a hub, transfer chip and one bound cache at a real consumer. Expand after it transfers reliably. Set aside four steel plates.",
+      "desc:8": "With steel in hand and workshops spreading out, dragging long steam pipes gets messy fast. From here, §3Steam and Water Hubs§r pair with singularities to beam fluids straight to remote lines.\n\nSplit your effort cleanly: head §6down§r to build hubs and pick cache nodes, and head §6right§r to craft your first §3Steam Entangled Singularity§r for the hub chip. Keep both chunks loaded and test with one small tank first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lHub Logistics§r",
+      "name:8": "§6§lSteel Era: Wireless Fluid Hubs§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

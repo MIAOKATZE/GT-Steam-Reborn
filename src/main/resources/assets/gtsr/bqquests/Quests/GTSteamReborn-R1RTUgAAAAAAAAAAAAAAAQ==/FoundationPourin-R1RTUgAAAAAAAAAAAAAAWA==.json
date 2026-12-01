@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bring a 1,000 L sample of ultra-high-performance concrete. Each 4x4 pad actually needs 50,000 L. After pouring, budget 30 minutes of hot curing at one million L/s of superheated steam, then 24 hours of static curing.",
+      "desc:8": "Stage one is the foundation: each new 4 × 4 cell costs §550,000 L of Ultra High Performance Concrete§r plus NEI items. Cure it with §51,000,000 L/s§r of §3Superheated Steam§r for §530 minutes§r, then let it static-cure for §524 hours§r—keep power running through both.\n\nTo speed up static curing, place §3critical singularities§r in the loom's input bus—§conly load what you're willing to spend§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lFoundation Pouring and Curing§r",
+      "name:8": "Pour and Cure the Foundation",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 8,
-          "Damage:2": 17305,
+          "Count:3": 32,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }
@@ -51,15 +51,25 @@
       "autoConsume:1": 0,
       "consume:1": 0,
       "groupDetect:1": 0,
-      "ignoreNBT:1": 1,
+      "ignoreNBT:1": 0,
       "index:3": 0,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "gtsr.ultra_high_performance_concrete"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "gtsr.ultra_high_performance_concrete"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

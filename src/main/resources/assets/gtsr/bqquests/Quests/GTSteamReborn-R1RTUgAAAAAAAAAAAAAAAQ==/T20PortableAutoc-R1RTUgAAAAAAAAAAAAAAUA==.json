@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The MV assembler unlocks the T20 and its in-game 20 mm pack. Bring the equipment; firing is not required.",
+      "desc:8": "Outgrowing the LM12? Step up to the §3T20§r using an §3MV Assembler§r on §6circuit 24§r.\n\nIt switches to §520 mm ammo packs§r—craft its matching MV refill in NEI, as 7.62 mm packs won't fit.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§lT20 Portable Autocannon§r",
+      "name:8": "Upgrade to the T20",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

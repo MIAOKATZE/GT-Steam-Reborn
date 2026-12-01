@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Install the overlimit chip in the controller after completing all four extensions. It needs five physical ring groups counting the base.",
+      "desc:8": "§4§lOverloading your dynamos still blows up the turbine.§r\n\nOnce all §5five rings§r are complete, slot in the §3Steam Turbine Cycle Overlimit Chip§r to push superheated or supercritical steam harder—boosting power while recovering §2distilled water§r.\n\nPlumb the water outlet and upgrade dynamos for the new peak output first, then start at low power and step up carefully.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lCycle Overlimit Chip§r",
+      "name:8": "Fit the Five-Ring Overlimit Chip",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Give the solar array clear sky and water. Silver tier produces superheated steam. Buffer the output so cloudy days and nights do not stop the workshop.",
+      "desc:8": "With a clear site picked out, §6follow the controller's projection§r: pair gold blocks with bronze casings, or nickel/silver blocks with steel. Feed water to an input hatch and pull steam from an output hatch—give silver tier its own tank for §3superheated steam§r.\n\nGot spare simple or advanced solar boilers sitting around? Drop one into the controller slot for a §2direct output boost§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSolar Array Controller§r",
+      "name:8": "Build the Solar Array",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

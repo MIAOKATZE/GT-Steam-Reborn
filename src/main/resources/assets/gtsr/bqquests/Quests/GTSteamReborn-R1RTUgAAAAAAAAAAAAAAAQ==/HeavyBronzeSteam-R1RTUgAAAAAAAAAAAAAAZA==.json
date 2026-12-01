@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The bronze heavy turbine uses regular steam. At its rated 512 L/t and 100% efficiency it produces 256 EU/t and returns one litre of distilled water per 160 litres of steam. Connect a dynamo and a drain before starting.",
+      "desc:8": "Extra regular steam on the line? Pipe it into a §3Bronze Heavy Steam Turbine§r with a dynamo and water outlet for steady early EU.\n\nAt §5512 L/t§r and 100% efficiency it makes §2256 EU/t§r, climbing to §2125% (320 EU/t)§r when full flow and power export stay clear. Every 160 L returns §21 L of distilled water§r—loop it back to your boiler, as blocking water or power stalls output.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lHeavy Bronze Steam Turbine§r",
+      "name:8": "Turn Spare Steam into Power",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

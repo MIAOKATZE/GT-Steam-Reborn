@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "NEI lists costs per construction step. Feed the next batch shown on the monitor; check supplies, power and loaded chunks before restarting stalled work.",
+      "desc:8": "Once curing finishes, the loom raises the mega-structure round by round: §3base and body§r first, then internal equipment.\n\nNEI only shows a single step's cost—follow §6Missing materials for the next round§r in the terminal to refill smoothly. If work stalls, check power, materials, and loaded chunks.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lStaged Body and Equipment Assembly§r",
+      "name:8": "Raise the Plant in Rounds",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

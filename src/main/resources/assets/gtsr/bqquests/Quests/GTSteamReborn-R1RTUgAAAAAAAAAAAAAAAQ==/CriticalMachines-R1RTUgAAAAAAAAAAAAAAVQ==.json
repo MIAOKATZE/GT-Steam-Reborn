@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The loom builds the plant. Choose between the radiation boiler, pulse generator, chemical generator or fusion star before laying the foundation. Set aside one critical singularity.",
+      "desc:8": "With §3critical singularities§r in hand and Prosperity charted, welcome to GTSR's endgame—§5Critical Engineering§r! Pick your first mega-plant by what your base needs most:\n§6§l1. Steam & wireless EU§r: The §3Irradiance Boiler§r makes §2steam or hot salt§r; the §3Pulse§r and §3Fuel Cores§r feed §2team wireless EU§r.\n§6§l2. Endgame fusion§r: The §3Artificial Star§r spends power to run GT fusion up to UEV.\n\nDecide your target before starting the Mimetic Loom, and hold back a few critical singularities for foundation curing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +24,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lCritical Machines§r",
+      "name:8": "§5§lPick a Critical Plant§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

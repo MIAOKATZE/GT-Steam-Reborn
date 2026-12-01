@@ -3,14 +3,14 @@
     "betterquesting:10": {
       "bg_image:8": "",
       "bg_size:3": 256,
-      "desc:8": "Choose smelting, ore processing, logistics or generation as your steam workshop grows. Learn the ore cluster with one short chain, then follow singularities into Prosperity or critical construction.",
+      "desc:8": "Turn Bronze Age steam into a full-progression industrial backbone.\n§6§lWorkshop Start§r: Lock down your first steam source, run bronze multiblocks, then scale up with superheated steam and hubs.\n§3§lSingularities & Prosperity§r: Craft Steam Entangled Singularities to build the §3Mineral Processing Integration Center§r or venture into Prosperity.\n§5§lCritical Engineering§r: Gather critical singularities, clear a mega-site, and let the Mimetic Loom raise your endgame plants.",
       "icon:10": {
         "Count:3": 1,
         "Damage:2": 0,
         "OreDict:8": "",
         "id:8": "gtsr:SteamEntangledSingularity"
       },
-      "name:8": "§6§lGT Steam Reborn",
+      "name:8": "§6§lGT Steam Reborn§r",
       "visibility:8": "NORMAL"
     }
   },

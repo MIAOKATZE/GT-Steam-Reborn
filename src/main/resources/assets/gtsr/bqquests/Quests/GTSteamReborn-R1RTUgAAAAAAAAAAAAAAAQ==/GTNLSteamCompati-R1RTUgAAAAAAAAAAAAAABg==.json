@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "GTNL steam integration is optional and off by default. Check server settings and machine support before planning superheat or cooling.",
+      "desc:8": "Playing alongside GTNL? Enable either toggle in config/gtsr/gtsr.cfg and restart (both start off):\n\n§6§l1. gtnlEnhancement§r: Supported GTNL steam multiblocks gain GTSR §3cooling hatches§r and run on the full GTSR steam ladder—§24× speed§r on §3superheated§r, up to §216× speed§r on §3supercritical§r, plus all three §3dense steam§r grades (highest grade first; watch inlet buffers when upgrading).\n§6§l2. gtnlPipelessSteam§r: Lets GTSR steam consumers—including Gear Compressors, Kinetic Arrays, Open Hearths, and Ammonia Plants—draw directly from GTNL §3pipeless steam hatches§r while keeping each machine's normal steam grade and cost.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lGTNL Steam Compatibility§r",
+      "name:8": "Full GTNL Steam Compat",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

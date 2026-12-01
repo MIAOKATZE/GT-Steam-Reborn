@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 1
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "One handheld tool ties the whole mid-to-late mod together—meet the §3Machine Terminal§r early (crafted with §58 steel plates§r around §51 Steam Entangled Singularity§r).\n\n§6§l1. Dedicated UIs§r: §6Right-click§r supported GTSR controllers and hubs—singularity machines, hubs and caches, Integration Center, Aggregator, Mimetic Loom, and critical plants—to open their management screens.\n§6§l2. Remote history§r: §6Right-click§r the air to browse your latest §532§r opened machines and manage loaded targets even across dimensions (keep holding the same terminal while operating).\n\n§oYou can't craft it in Bronze yet—keep it in mind until your first singularity arrives.§r",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:HubTerminal"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Meet the Machine Terminal",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 102,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

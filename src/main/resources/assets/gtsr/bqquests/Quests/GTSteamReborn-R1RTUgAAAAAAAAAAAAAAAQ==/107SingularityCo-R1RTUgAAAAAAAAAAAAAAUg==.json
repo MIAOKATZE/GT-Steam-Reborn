@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The EV portable controller uses singularities rather than ordinary packs. Show the controller; there is no need to spend a singularity.",
+      "desc:8": "§4§lDropped singularities explode.§r\n\nTop off your portable arsenal: craft the §3107§r in an §3EV Assembler§r with §6circuit 24§r and §51 Steam Entangled Singularity§r—it fires either regular or critical singularities.\n\nKeep routing singularities straight into chests, and reserve what your machines and travel need before packing ammo.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§l107 Singularity Controller§r",
+      "name:8": "Assemble the 107 Controller",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

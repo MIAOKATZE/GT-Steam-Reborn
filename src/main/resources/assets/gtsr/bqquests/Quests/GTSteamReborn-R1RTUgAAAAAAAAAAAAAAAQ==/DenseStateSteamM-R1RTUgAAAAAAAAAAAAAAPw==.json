@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Compress steam for transport and expand it at the consumer. The ratio is 1,000:1 by volume; compression does not create extra steam.",
+      "desc:8": "Ready to ship dense steam? Feed regular-volume steam into the compressor and pipe the §3matching grade of dense steam§r to an expander at §5tier 2 or higher§r.\n\nLoad singularities on both ends, check modes, and send a small test batch. With a critical singularity, 1 L expands back into §21,000 L§r—size your outlet pipes and tanks generously.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lDense State Steam Manipulator Controller§r",
+      "name:8": "Pair Dense Steam Lines",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

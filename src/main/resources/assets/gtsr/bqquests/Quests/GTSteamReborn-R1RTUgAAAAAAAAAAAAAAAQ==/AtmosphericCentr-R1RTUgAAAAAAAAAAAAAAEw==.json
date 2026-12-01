@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Run ordinary gas recipes first. Rare gases require the steel tier and the separation chip.",
+      "desc:8": "With compressed air banked, feed §510,000 L§r per batch into a steam-fed §3Atmospheric Centrifuge§r for §27,800 L of nitrogen§r and §22,100 L of oxygen§r.\n\n§6Give each gas its own tank§r so a full outlet never stalls the run. Once you reach steel tier, a controller chip unlocks rare gas separation too.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lAtmospheric Centrifuge§r",
+      "name:8": "Split Air into O2 & N2",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

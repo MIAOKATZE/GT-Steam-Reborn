@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with ordinary steam and fluid caches. Binding these costs no singularities. Load both ends and wait for the hub to report them online before setting direction.",
+      "desc:8": "With a §3Hub Singularity Upgrade Chip§r installed, link your first pair for free: §6right-click§r a Steam Hub Array with a §3basic steam cache§r, or a Water Hub Array with a §3standard fluid cache§r—both §2bind without singularities§r on first use.\n\nPlace each cache facing the machine inlet, select §6Input mode§r in the hub list, enable auto output, and keep both chunks loaded.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lStandard Steam and Fluid Cache Nodes§r",
+      "name:8": "Connect Your First Free Caches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

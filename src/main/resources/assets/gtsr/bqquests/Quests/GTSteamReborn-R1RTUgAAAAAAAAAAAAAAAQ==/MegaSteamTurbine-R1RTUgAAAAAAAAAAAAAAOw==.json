@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Scale from the heavy turbine to the twin-row unit. Add up to four rings, twelve blocks each. Size steam flow to the combined dynamo capacity; excess requested output can destroy the machine. Drain the condensate.",
+      "desc:8": "§4§lExceeding dynamo throughput destroys the turbine.§r\n\nWith the mega turbine built, dynamos fitted, and condensate piped away, confirm the controller is dialled down to §6low power (20%)§r with a screwdriver before opening the steam valve.\n\nOnce power and water flow cleanly, re-check full-efficiency output against total dynamo capacity before stepping up each tier.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lMega Steam Turbine Array Controller§r",
+      "name:8": "Test Mega Turbine Low",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

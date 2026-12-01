@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ordinary steam returns distilled water at 160:1. The pressure cooler returns regular steam from superheated steam at 1:1.",
+      "desc:8": "Once superheated steam speeds up your line, don't vent the exhaust—fit the right cooling hatch and recycle it into free feed:\n\n§6§lRegular steam§r through a §3Steam Cooling Hatch§r returns §21 L of distilled water§r per 160 L—§6loop it right back to the boiler§r.\n§6§lSuperheated steam§r through a §3Pressure Steam Cooling Hatch§r cools §21:1 back to regular steam§r. Size the return pipe for full flow and feed a downstream regular-steam machine.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThe Cooling Ledger§r",
+      "name:8": "Recover Water or Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

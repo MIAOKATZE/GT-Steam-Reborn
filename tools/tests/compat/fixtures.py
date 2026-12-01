@@ -12,7 +12,22 @@ BQ = {'BqAbsentCheck.java': 'public class BqAbsentCheck{public static void main(
  'Config.java': 'package com.miaokatze.gtsr.config;public class Config{public static int '
                 'prosperityDimId=78;}',
  'Loader.java': 'package cpw.mods.fml.common;public class Loader{public static boolean '
-                'isModLoaded(String name){return true;}public static Loader instance(){return new Loader();}public ModContainer activeModContainer(){return null;}}',
+                'isModLoaded(String name){return true;}public static Loader instance(){return new Loader();}private static boolean ready;public static void activateFixture(){ready=true;}public ModContainer activeModContainer(){if(!ready)return null;ModMetadata data=new ModMetadata();data.modId="gtsr-fixture";data.version="test-new";return new DummyModContainer(data);}}',
+ # The standalone JVM does not apply Forge's generated event constructor and listener list.
+ 'WorldEvent.java': '''package net.minecraftforge.event.world;
+import net.minecraft.world.World;
+import cpw.mods.fml.common.eventhandler.Event;
+import cpw.mods.fml.common.eventhandler.ListenerList;
+public class WorldEvent extends Event {
+    public final World world;
+    WorldEvent(World world) { this.world = world; }
+    public static class Save extends WorldEvent {
+        private static final ListenerList LISTENERS = new ListenerList();
+        public Save() { this(null); }
+        public Save(World world) { super(world); }
+        @Override public ListenerList getListenerList() { return LISTENERS; }
+    }
+}''',
  'BQ_Settings.java': 'package betterquesting.api.storage;public class BQ_Settings{public static '
                      'java.io.File curWorldDir;}',
  'BetterQuesting.java': 'package betterquesting.core;public class BetterQuesting{public static final org.apache.logging.log4j.Logger logger=org.apache.logging.log4j.LogManager.getLogger("BQ-native-progress");}',

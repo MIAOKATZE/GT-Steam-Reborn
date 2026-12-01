@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Compress for transport and expand at the consumer. Steam volume changes at 1,000:1 without creating extra steam or singularity items.",
+      "desc:8": "§4§lSwitching modes wipes buffered steam and remaining singularity burn time.§r\n\nLong pipes choking on flow? Use the §3Dense State Steam Manipulator§r to shrink steam to §51/1,000§r volume. Each singularity burns 200 seconds: ordinary ones lose 20% in either direction, while §3critical singularities§r preserve the full yield.\n\nMode switching unlocks at tier 2. Stop input, drain processed steam, let the burn finish, then §6right-click§r the controller with a screwdriver.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lDense State Steam Manipulator§r",
+      "name:8": "Compress Steam 1,000× for Shipping",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

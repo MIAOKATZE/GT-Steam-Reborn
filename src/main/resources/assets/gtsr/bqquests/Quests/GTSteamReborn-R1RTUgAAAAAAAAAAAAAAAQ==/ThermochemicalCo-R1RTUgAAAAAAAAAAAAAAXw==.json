@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Select a two-to-nine-component blend with the programmed circuit in the main input bus. Match NEI's volume ratios and isolate a test batch: every 20 seconds all connected fluid is consumed, including unwanted diluents.",
+      "desc:8": "§4§lA matching batch drains every fluid present in the input hatches.§r\n\nDisconnect unrelated lines and start with a dedicated test tank. Pick a blend in NEI and set §6circuit 2–9§r in the input bus (duplicates work; if circuits conflict or no recipe matches, fluids stay put while you fix it).\n\nEach §520-second§r batch credits power to the controller owner's §2team wireless grid§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lThermochemical Core Controller§r",
+      "name:8": "Fuel Core Wireless EU",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 16,
-          "Damage:2": 17305,
+          "Count:3": 64,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

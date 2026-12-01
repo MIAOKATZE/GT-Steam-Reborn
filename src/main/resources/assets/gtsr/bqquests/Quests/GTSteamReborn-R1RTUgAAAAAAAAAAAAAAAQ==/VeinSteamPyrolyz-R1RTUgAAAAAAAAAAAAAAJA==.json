@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Survey the deposit before placing the pyrolyzer and its range chip. Extraction and replenishment apply only to matching chunks in scan range.",
+      "desc:8": "Oil well running dry? Don't pack up yet—§6prospect the chunk§r your well draws from while oil still remains, then build a §3Vein Steam Pyrolyzer§r with its controller in that exact same chunk.\n\nFeed it steam to §2replenish the vein§r while your original well keeps pumping.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lVein Steam Pyrolyzer§r",
+      "name:8": "Replenish a Draining Oil Vein",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

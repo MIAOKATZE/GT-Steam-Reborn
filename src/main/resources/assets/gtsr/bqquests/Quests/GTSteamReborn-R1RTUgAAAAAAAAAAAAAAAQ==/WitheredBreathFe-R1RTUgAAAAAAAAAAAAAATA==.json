@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bring Withered Breath from the dry riverbed. Its condensation, dissolution and extraction chain is useful for gallium, niobium and indium.",
+      "desc:8": "Collect §3Withered Breath§r in the §3Withered Riverbed§r to harvest scarce gallium, niobium, and indium:\n§6§l1. Clean & distill§r: Condense, react with §5distilled water and sodium hydroxide§r in a Large Chemical Reactor, then distill for the mineral cake.\n§6§l2. Gallium & niobium§r: Centrifuge the cake and wash with sulfuric acid for §2gallium and niobium§r.\n§6§l3. Indium§r: Follow NEI to wash the residue with hydrochloric acid and centrifuge again for §2indium§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lWithered Breath Feedstock Cell§r",
+      "name:8": "Refine Withered Breath",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

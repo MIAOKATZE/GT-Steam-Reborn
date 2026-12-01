@@ -6,13 +6,13 @@ package com.miaokatze.gtsr.crossmod.bq;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +24,9 @@ import java.util.stream.Collectors;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.google.gson.Gson;
@@ -38,7 +41,9 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestProgressRecovery;
+import com.miaokatze.miaokatzecore.api.io.AtomicFilePublisher;
 
+import betterquesting.api.properties.NativeProps;
 import betterquesting.api.questing.IQuest;
 import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.storage.BQ_Settings;
@@ -50,6 +55,8 @@ import betterquesting.questing.QuestLine;
 import betterquesting.questing.QuestLineDatabase;
 import betterquesting.questing.QuestLineEntry;
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import gregtech.api.enums.Materials;
 import gregtech.api.util.GTUtility;
 
@@ -74,9 +81,9 @@ import gregtech.api.util.GTUtility;
  * <li>整包预检：逐文件解析、UUID/前置身份与清单一致性校验，再以脱离数据库的实例验证 BQ 定义解析；失败不写库</li>
  * <li>任务与任务线幂等 get-or-create 装载（get(id)==null 才 new + readFromNBT）</li>
  * <li>QuestLineEntry 挂线（未挂才 put）与 QuestLineDatabase.setOrderIndex</li>
- * <li>版本戳对账（世界目录 gtsr-injected.json vs Tags.VERSION）：不一致时执行
+ * <li>版本戳对账（世界目录 gtsr-injected.json vs Tags.VERSION 和定义修订号）：不一致时执行
  * 「定义刷新」——快照进度→重读定义→merge 回填，完成/领取状态保留，
- * 挂线坐标同步替换；老世界无版本戳视为待升级刷一次。
+ * 挂线坐标及章节文案同步更新；原生世界保存后读回定义与坐标，验证通过再写版本戳。
  * 由此实现「新任务覆盖老任务」：发新版只需替换 jar，玩家免手动迁移</li>
  * <li>剪枝（无条件执行）：仅摘除 GTSR 线上已删除的 GTSR 任务；未被任何其他线引用时才
  * 移出任务数据库。外部任务/任务线只做 get-or-create，不覆盖定义、坐标或排序</li>
@@ -94,8 +101,9 @@ public final class BqQuestInjector {
     /** 世界侧版本戳文件名（位于 BQ_Settings.curWorldDir 下），记录最近一次注入所用定义版本 */
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
-    /** Refresh old permissive cell definitions even when upgrading a build with the same mod version. */
-    private static final int DEFINITION_REVISION = 1;
+    /** Refresh bundled definitions even when the Mod version matches. */
+    private static final int DEFINITION_REVISION = 3;
+    private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
     private static final long MANAGED_QUEST_HIGH = 0x4754535200000000L;
@@ -109,7 +117,88 @@ public final class BqQuestInjector {
         0x47544954L // gtit
     };
 
+    private static PendingDefinitionCommit pendingCommit;
+    private static boolean verifierRegistered;
+
     private BqQuestInjector() {}
+
+    /** BQ's NORMAL overworld save handler waits for its writes before LOWEST runs. */
+    public static final class CommitVerifier {
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void saved(WorldEvent.Save event) {
+            if (!event.world.isRemote && event.world.provider.dimensionId == 0) verifyDefinitionCommit();
+        }
+    }
+
+    static void verifyDefinitionCommit() {
+        PendingDefinitionCommit pending = pendingCommit;
+        if (pending == null || !pending.world.equals(BQ_Settings.curWorldDir)) return;
+        Path database = pending.world.toPath()
+            .resolve("QuestDatabase.json");
+        try {
+            if (Files.size(database) > MAX_DATABASE_BYTES) throw new IOException("Oversized BQ database");
+            try (Reader reader = Files.newBufferedReader(database, StandardCharsets.UTF_8)) {
+                NBTTagCompound disk = NBTConverter.JSONtoNBT_Object(
+                    new JsonParser().parse(reader)
+                        .getAsJsonObject(),
+                    new NBTTagCompound(),
+                    true);
+                if (!disk.hasKey("questDatabase", 9) || !disk.hasKey("questLines", 9)
+                    || !pending.expected.equals(snapshot(disk))) {
+                    throw new IOException("Saved BQ database does not contain the pending GTSR definitions");
+                }
+            }
+            writeStamp(Tags.VERSION);
+            pendingCommit = null;
+        } catch (IOException | RuntimeException failure) {
+            // BQ clears dirty after a save attempt even when the disk write did not complete.
+            SaveLoadHandler.INSTANCE.markDirty();
+            GTSteamReborn.LOG.warn("[BQ] GTSR definition stamp pending; retry on world save or restart", failure);
+        }
+    }
+
+    private static NBTTagCompound snapshot(NBTTagCompound database) {
+        NBTTagCompound snapshot = new NBTTagCompound();
+        snapshot.setTag("questDatabase", ownedRecords(database.getTagList("questDatabase", 10)));
+        NBTTagCompound chapters = new NBTTagCompound();
+        NBTTagList lines = database.getTagList("questLines", 10);
+        for (int i = 0; i < lines.tagCount(); i++) {
+            NBTTagCompound line = lines.getCompoundTagAt(i);
+            if (line.getLong("questLineIDHigh") != MANAGED_QUEST_HIGH) continue;
+            NBTTagCompound props = line.getCompoundTag("properties")
+                .getCompoundTag("betterquesting");
+            NBTTagCompound chapter = new NBTTagCompound();
+            chapter.setString("name", props.getString("name"));
+            chapter.setString("desc", props.getString("desc"));
+            chapter.setTag("quests", ownedRecords(line.getTagList("quests", 10)));
+            chapters.setTag(new UUID(MANAGED_QUEST_HIGH, line.getLong("questLineIDLow")).toString(), chapter);
+        }
+        snapshot.setTag("questLines", chapters);
+        return snapshot;
+    }
+
+    private static NBTTagCompound ownedRecords(NBTTagList records) {
+        NBTTagCompound owned = new NBTTagCompound();
+        for (int i = 0; i < records.tagCount(); i++) {
+            NBTTagCompound record = records.getCompoundTagAt(i);
+            if (record.getLong("questIDHigh") == MANAGED_QUEST_HIGH) {
+                owned.setTag(new UUID(MANAGED_QUEST_HIGH, record.getLong("questIDLow")).toString(), record.copy());
+            }
+        }
+        return owned;
+    }
+
+    private static final class PendingDefinitionCommit {
+
+        private final File world;
+        private final NBTTagCompound expected;
+
+        private PendingDefinitionCommit(File world, NBTTagCompound expected) {
+            this.world = world;
+            this.expected = expected;
+        }
+    }
 
     /**
      * 任务注入入口（serverStarted，整波 ServerStarting 结束后、tick 与玩家登录前）。
@@ -127,6 +216,7 @@ public final class BqQuestInjector {
             GTSteamReborn.LOG.warn("[BQ] curWorldDir 未就绪（BQ 世界装载未完成），跳过本次任务注入");
             return;
         }
+        if (pendingCommit != null && !pendingCommit.world.equals(BQ_Settings.curWorldDir)) pendingCommit = null;
         try {
             JsonObject index = readJsonResource(INDEX_RESOURCE);
             if (index == null) {
@@ -174,10 +264,17 @@ public final class BqQuestInjector {
             QuestProgressRecovery.Summary recovery = QuestProgressRecovery
                 .restore(BQ_Settings.curWorldDir, progressTargets);
             GTSteamReborn.LOG.info("[BQ] Progress recovery: {}", recovery);
-            if (refresh) {
-                writeStamp(Tags.VERSION);
-            }
             int frontOrdered = applyFrontOrder();
+            if (refresh) {
+                NBTTagCompound live = new NBTTagCompound();
+                live.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
+                live.setTag("questLines", QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
+                if (!verifierRegistered) {
+                    MinecraftForge.EVENT_BUS.register(new CommitVerifier());
+                    verifierRegistered = true;
+                }
+                pendingCommit = new PendingDefinitionCommit(BQ_Settings.curWorldDir, snapshot(live));
+            }
             // 启动时不排队广播：迟到的全书定义包会清空单机共享任务库的进度。
             // 本机直接共享数据库，远程玩家由 BQ 原生登录同步接收定义与进度。
             SaveLoadHandler.INSTANCE.markDirty();
@@ -233,6 +330,7 @@ public final class BqQuestInjector {
             .getAsInt();
 
         IQuestLine line = QuestLineDatabase.INSTANCE.get(lineId);
+        boolean managedLine = lineId.getMostSignificantBits() == MANAGED_QUEST_HIGH;
         boolean lineCreated = false;
         if (line == null) {
             NBTTagCompound lineTag = resources.get(
@@ -242,9 +340,16 @@ public final class BqQuestInjector {
             line.readFromNBT(lineTag);
             QuestLineDatabase.INSTANCE.put(lineId, line);
             lineCreated = true;
+        } else if (refresh && managedLine) {
+            IQuestLine definition = new QuestLine();
+            definition.readFromNBT(
+                resources.get(
+                    lineSpec.get("lineFile")
+                        .getAsString()));
+            line.setProperty(NativeProps.NAME, definition.getProperty(NativeProps.NAME));
+            line.setProperty(NativeProps.DESC, definition.getProperty(NativeProps.DESC));
         }
         // Existing foreign/custom lines are get-or-create only; do not reorder another pack.
-        boolean managedLine = lineId.getMostSignificantBits() == MANAGED_QUEST_HIGH;
         if (lineCreated || managedLine) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
@@ -387,26 +492,20 @@ public final class BqQuestInjector {
         }
     }
 
-    /**
-     * 写入世界侧版本戳。失败仅告警不阻断：下次启动会多刷一次定义（幂等无害）。
-     */
-    private static void writeStamp(String version) {
-        File f = new File(BQ_Settings.curWorldDir, STAMP_FILE_NAME);
-        JsonObject o = new JsonObject();
-        o.addProperty("version", version);
-        o.addProperty("definitionRevision", DEFINITION_REVISION);
-        try {
-            // BQ may create its world directory only on the first save, after ServerStarted injection.
-            Files.createDirectories(
-                f.toPath()
-                    .toAbsolutePath()
-                    .getParent());
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
-                new Gson().toJson(o, w);
-            }
-        } catch (Exception e) {
-            GTSteamReborn.LOG.warn("[BQ] 版本戳写入失败（下次启动可能重复刷新一次定义）", e);
-        }
+    /** Only the verified save callback publishes this stamp in production. */
+    private static void writeStamp(String version) throws IOException {
+        Path target = BQ_Settings.curWorldDir.toPath()
+            .resolve(STAMP_FILE_NAME);
+        JsonObject stamp = new JsonObject();
+        stamp.addProperty("version", version);
+        stamp.addProperty("definitionRevision", DEFINITION_REVISION);
+        Files.createDirectories(
+            target.toAbsolutePath()
+                .getParent());
+        AtomicFilePublisher.publishAtomic(
+            target,
+            new Gson().toJson(stamp)
+                .getBytes(StandardCharsets.UTF_8));
     }
 
     /**

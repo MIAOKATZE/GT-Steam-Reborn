@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Pick the medium first, then ordinary, reinforced or overpressure tier. Check binding cost and hub chips before upgrading.",
+      "desc:8": "Match cache nodes to what you're shipping: §3steam caches§r come in standard, reinforced, and overpressure tiers, costing §50, 1, or 8§r Steam Entangled Singularities on first bind. All three §3general fluid§r tiers §2bind for free§r.\n\nBoth overpressure tiers require a tungstensteel hub with a §3Reinforced Hub Singularity Upgrade Chip§r. Start your first branch with a standard node.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lSix Cache Node Variants§r",
+      "name:8": "Pick the Right Cache Tier",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

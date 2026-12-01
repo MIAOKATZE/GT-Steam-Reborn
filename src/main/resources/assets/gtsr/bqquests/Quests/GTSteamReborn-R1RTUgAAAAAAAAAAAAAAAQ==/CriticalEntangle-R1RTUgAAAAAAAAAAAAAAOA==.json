@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Provide dense steam and a safe item outlet for critical singularities before starting a continuous run.",
+      "desc:8": "§4§lHitting 1,000% overlimit, or >100% instability or dimension tear, blows up the machine.§r\n\nWith §3dense steam§r ready, feed the §3Critical Entangled Singularity Stabilizer§r and pipe its output bus straight to a chest. It draws the highest grade first and produces §21 critical singularity§r at 100% heat.\n\nSkip pyrotheum on your first run—it spikes overlimit. Watch all three readings in your Machine Terminal and let steady steam finish the batch.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lCritical Entangled Singularity Stabilizer§r",
+      "name:8": "Make Critical Singularities",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

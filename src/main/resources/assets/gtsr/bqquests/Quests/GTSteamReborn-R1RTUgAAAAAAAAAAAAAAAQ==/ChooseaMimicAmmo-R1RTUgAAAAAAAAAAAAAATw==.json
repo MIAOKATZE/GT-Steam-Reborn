@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Keep your normal packs. Choose one mimic pack for the calibre you use; it remains when empty and regenerates after a pause.",
+      "desc:8": "Tired of crafting ammo refills? Switch to a §3Mimic Ammo Pack§r—just §6keep it in your inventory§r even when empty.\n\nAfter §55 seconds§r without firing any portable weapon, it regenerates a little every 2 seconds. Pick the calibre that matches your main gun.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§lChoose a Mimic Ammo Pack§r",
+      "name:8": "Auto-Refill with Mimic Packs",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

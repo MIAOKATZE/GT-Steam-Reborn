@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Show either the calibrator controller or the anchor beacon. For a built portal, supply input hatches rated at least 32,768 EU/t through warm-up and operation. For the altar, locate it with the beacon and bring 50 of each primal vis. Prepare a return point before either trip.",
+      "desc:8": "With your home point marked, choose how you want to enter Prosperity:\n§6§l1. Frequent trips§r: Build the §3Spacetime Singularity Calibration Engineering§r machine (energy hatches rated at least §532,768 EU/t§r). Feed 30,720 EU/t for 30 seconds to charge, then 15,360 EU/t to hold the core open.\n§6§l2. One-off scouting§r: Track down an Overworld altar with your beacon, §6right-click§r its core with a wand holding §550 of each primal vis§r, and wait 10 seconds.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lSpacetime Singularity Calibration Engineering Controller§r",
+      "name:8": "Open the Gate to Prosperity",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

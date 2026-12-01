@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with the base ring and extend in twelve-block sections, up to four more. Check combined dynamo throughput before increasing steam flow.",
+      "desc:8": "§4§lExceed combined dynamo throughput and the mega turbine explodes.§r\n\nStart with the §3base ring§r and extend up to 4 more 12-block rings behind it. Before piping steam, size your dynamos for full-efficiency output at your chosen steam grade and power setting.\n\nNew controllers default to 100%—§6right-click repeatedly with a screwdriver§r (100% → 80% → 60% → 40% → 20%) until it reads §520%§r before testing, and re-check throughput before every step up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lMega Steam Turbine Array§r",
+      "name:8": "Size Dynamos, Set 20%",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

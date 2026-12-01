@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Move bulk smelting to one steam furnace. Separate fuel steam, item input and finished output, then raise parallelism only as far as the supply line allows.",
+      "desc:8": "With your §3Large Steam Furnace§r built and plumbed, §6test a small manual batch§r first—confirm ingots reach the output bus cleanly before hooking up auto input.\n\nWhen you upgrade to steel or switch to superheated steam later, leave extra output slots so fast bursts never jam.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lLarge Steam Furnace Controller§r",
+      "name:8": "Run a Smelting Shakedown",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ignition needs 25 billion EU/t for twenty seconds and fifty million litres of helium-3. Hot standby still uses a million EU/t and 100 litres per tick. Connect the extra helium-plasma outlet.",
+      "desc:8": "The Artificial Star burns resources fast—check all three bills before lighting it:\n§6§l1. Ignition§r: 400 paid ticks (20 s at full feed) at §525B EU/t§r + §5125,000 L/t helium-3§r.\n§6§l2. Sustain§r: §51,000,000 EU/t§r + §5100 L/t helium-3§r before fusion recipe costs.\n§6§l3. Stop the drain§r: Pausing fusion or cutting main power §cleaves sustain running§r—click §6Extinguish§r to truly stop it (restarting requires re-ignition).\n\nHalf the helium-3 spent on ignition and sustain turns into §2helium plasma§r—pipe it out.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lIgnition, Sustain and Fusion§r",
+      "name:8": "Budget Star Ignition & Extinguish",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

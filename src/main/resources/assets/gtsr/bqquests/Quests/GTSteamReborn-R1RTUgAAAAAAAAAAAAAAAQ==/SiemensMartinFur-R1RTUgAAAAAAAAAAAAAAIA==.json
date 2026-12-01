@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Stock superheated steam before preheating the open hearth. Air is needed while processing, not while warming up. Check startup flow first if a cold furnace never reaches temperature.",
+      "desc:8": "§4§lLose steam or air mid-run and the entire batch vanishes.§r\n\nGive your finished Siemens-Martin Furnace §6separate buffer tanks§r for superheated steam and regular air. Watch the steam tank hold §56,000 L/s§r through preheat to 100%—if it drains, expand steam or pipes before loading a single ingot.\n\nRun a small trial batch while watching air hold §51,000 L/s§r. Scale up only when both tanks stay rock-steady.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lSiemens-Martin Furnace Controller§r",
+      "name:8": "Test Both Open Hearth Buffers",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

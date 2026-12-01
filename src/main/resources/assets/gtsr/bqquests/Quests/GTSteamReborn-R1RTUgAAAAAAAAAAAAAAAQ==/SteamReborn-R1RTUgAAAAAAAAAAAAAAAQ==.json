@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose a steam source that fits your base: lava and water, sunlight, or compression of an existing supply. Get one processing machine running before scaling up.",
+      "desc:8": "Tired of slow single-block bronze machines? §3GT Steam Reborn§r turns steam into a full multiblock industrial line—from bronze starters and superheated upgrades to singularities and endgame critical plants.\n\nKeep your opening simple: grab a bucket to learn the workshop basics, pick one reliable steam source, and fire up your first §3Large Steam Furnace§r. Spare steam can go straight into power or superheating.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSteam Reborn§r",
+      "name:8": "§6§lEnter Steam Industry§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

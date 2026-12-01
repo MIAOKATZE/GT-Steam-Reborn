@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use the geared compressor to turn surplus regular steam into a smaller superheated stream. Drain the distilled-water byproduct as well.",
+      "desc:8": "With the compressor built, separate both outlets before starting: take §3superheated steam§r from a fluid output hatch and draw distilled water via a §3Steam Cooling Hatch§r. Leave out a pressure cooling hatch if you want full superheated output—it cools that stream back to regular steam first.\n\nWhen you upgrade to steel, it handles §525,600 L/s§r of regular steam for §26,400 L/s§r superheated steam and §2120 L/s§r distilled water.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lCompressor Controller§r",
+      "name:8": "Pipe Both Compressor Outlets",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

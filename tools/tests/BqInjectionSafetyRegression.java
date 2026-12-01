@@ -13,7 +13,7 @@ import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
 import betterquesting.questing.*;
 
-/** Public inject-path contract, using native BQ 3.8.87 databases, definitions and NBT conversion. */
+/** Public inject-path contract, using native BetterQuesting databases, definitions and NBT conversion. */
 public final class BqInjectionSafetyRegression {
     private static final long HIGH = 0x4754535200000000L;
     private static final UUID LINE = new UUID(HIGH, 1), QUEST = new UUID(HIGH, 1);
@@ -35,6 +35,7 @@ public final class BqInjectionSafetyRegression {
     private static void run(String[] args) throws Exception {
         resources = Paths.get(args[0]);
         net.minecraft.init.Bootstrap.func_151354_b();
+        cpw.mods.fml.common.Loader.activateFixture();
         BqCompat.detect();
         betterquesting.questing.rewards.RewardRegistry.INSTANCE.register(
             bq_standard.rewards.factory.FactoryRewardQuestCompletion.INSTANCE);
@@ -67,8 +68,9 @@ public final class BqInjectionSafetyRegression {
             q.add("preRequisites:9", requirements);
         }));
         invalid("native registered reward parser", i -> edit("quest.json", q -> completionReward(q, "invalid-native-quest-reference-uuid")));
+        definitionStampRegression();
         reset();
-        BqQuestInjector.inject();
+        injectAndSave();
         check("valid pack stamps", stamp());
         check("owned refresh preserves completed/claimed", live.isComplete(PLAYER) && claimed(live));
         check("owned definition refreshed", "replacement".equals(live.getProperty(NativeProps.NAME)));
@@ -88,7 +90,7 @@ public final class BqInjectionSafetyRegression {
         check("existing foreign definition unchanged",before.equals(foreign.writeToNBT(new NBTTagCompound())));
         check("existing foreign progress unchanged",progress.equals(foreign.writeProgressToNBT(new NBTTagCompound(),null)));
 
-        reset(); QuestDatabase.INSTANCE.clear();QuestLineDatabase.INSTANCE.clear();JsonObject custom=index();spec(custom).addProperty("idHigh",FOREIGN.getMostSignificantBits());spec(custom).addProperty("idLow",7);writeIndex(custom);edit("line.json",q->{q.addProperty("questLineIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questLineIDLow:4",7);});edit("quest.json",q->{q.addProperty("questIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questIDLow:4",7);});edit("entry.json",q->{q.addProperty("questIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questIDLow:4",7);});BqQuestInjector.inject();
+        reset(); QuestDatabase.INSTANCE.clear();QuestLineDatabase.INSTANCE.clear();JsonObject custom=index();spec(custom).addProperty("idHigh",FOREIGN.getMostSignificantBits());spec(custom).addProperty("idLow",7);writeIndex(custom);edit("line.json",q->{q.addProperty("questLineIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questLineIDLow:4",7);});edit("quest.json",q->{q.addProperty("questIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questIDLow:4",7);});edit("entry.json",q->{q.addProperty("questIDHigh:4",FOREIGN.getMostSignificantBits());q.addProperty("questIDLow:4",7);});injectAndSave();
         check("custom valid UUID pack get-or-create",QuestDatabase.INSTANCE.get(FOREIGN)!=null && QuestLineDatabase.INSTANCE.get(FOREIGN).get(FOREIGN)!=null && stamp());
         QuestLine customLine=(QuestLine)QuestLineDatabase.INSTANCE.get(FOREIGN);QuestInstance customQuest=(QuestInstance)QuestDatabase.INSTANCE.get(FOREIGN);
         seed(QUEST,customLine);customQuest.setProperty(NativeProps.NAME,"custom-live");
@@ -102,7 +104,7 @@ public final class BqInjectionSafetyRegression {
         reset();QuestLineDatabase.INSTANCE.put(new UUID(0x4754574e00000000L,1),new QuestLine());QuestLineDatabase.INSTANCE.put(new UUID(0x4754495400000000L,1),new QuestLine());BqQuestInjector.inject();
         check("front order GTSR GTSWN GTIT",QuestLineDatabase.INSTANCE.getOrderIndex(LINE)==0 && QuestLineDatabase.INSTANCE.getOrderIndex(new UUID(0x4754574e00000000L,1))==1 && QuestLineDatabase.INSTANCE.getOrderIndex(new UUID(0x4754495400000000L,1))==2);
 
-        reset();JsonObject noLines=new JsonObject();noLines.add("questLines",new JsonArray());writeIndex(noLines);BqQuestInjector.inject();
+        reset();JsonObject noLines=new JsonObject();noLines.add("questLines",new JsonArray());writeIndex(noLines);injectAndSave();
         check("empty index keeps prior no-op semantics",QuestDatabase.INSTANCE.get(QUEST)==live && line.get(QUEST)!=null && stamp());
         reset();
         NBTTagCompound saved = savedProgress(QUEST, true);
@@ -199,7 +201,7 @@ public final class BqInjectionSafetyRegression {
 
         reset();
         edit("quest.json", q -> completionReward(q, QUEST.toString()));
-        BqQuestInjector.inject();
+        injectAndSave();
         check("valid registered native reward survives preflight and refresh", stamp()
             && live.getRewards().getValue(0) instanceof bq_standard.rewards.RewardQuestCompletion
             && claimed(live));
@@ -249,14 +251,14 @@ public final class BqInjectionSafetyRegression {
         NBTTagList requirements = new NBTTagList(); requirements.appendTag(requirement);
         definition.setTag("preRequisites", requirements);
         write("quest.json", NBTConverter.NBTtoJSON_Compound(definition, new JsonObject(), true));
-        BqQuestInjector.inject();
+        injectAndSave();
         check("valid external UUID prerequisite remains accepted", stamp() && live.getRequirements().contains(FOREIGN));
 
         reset();
         NBTTagCompound legacyDefinition = NBTConverter.JSONtoNBT_Object(read("quest.json"), new NBTTagCompound(), true);
         legacyDefinition.setIntArray("preRequisites", new int[] { 42 });
         write("quest.json", NBTConverter.NBTtoJSON_Compound(legacyDefinition, new JsonObject(), true));
-        BqQuestInjector.inject();
+        injectAndSave();
         check("native legacy integer prerequisite format remains accepted", stamp()
             && live.getRequirements().contains(betterquesting.api.utils.UuidConverter.convertLegacyId(42)));
 
@@ -271,6 +273,108 @@ public final class BqInjectionSafetyRegression {
 
         System.out.println("BQ native checks="+checks+" failures="+failures);
         if(failures!=0)throw new AssertionError(failures+" BQ safety regressions");
+    }
+
+    private static void definitionStampRegression() throws Exception {
+        reset();
+        var world = BQ_Settings.curWorldDir.toPath();
+        Path stampFile = world.resolve("gtsr-injected.json");
+        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":2}";
+        Files.writeString(stampFile, previousStamp);
+        line.setProperty(NativeProps.NAME, "old chapter");
+        line.setProperty(NativeProps.DESC, "old description");
+        line.setProperty(NativeProps.BG_SIZE, 512);
+        QuestInstance foreign = seed(FOREIGN, line);
+        NBTTagCompound oldDisk = liveDefinitionDatabase();
+        QuestLine delivered = new QuestLine();
+        delivered.setProperty(NativeProps.NAME, "new chapter");
+        delivered.setProperty(NativeProps.DESC, "new description");
+        delivered.setProperty(NativeProps.BG_SIZE, 64);
+        NBTTagCompound chapter = delivered.writeToNBT(new NBTTagCompound());
+        NBTConverter.UuidValueType.QUEST_LINE.writeId(LINE, chapter);
+        write("line.json", NBTConverter.NBTtoJSON_Compound(chapter, new JsonObject(), true));
+        var subscribe = BqQuestInjector.CommitVerifier.class.getMethod("saved",
+            net.minecraftforge.event.world.WorldEvent.Save.class).getAnnotation(cpw.mods.fml.common.eventhandler.SubscribeEvent.class);
+        check("definition attestation waits for LOWEST world save", subscribe != null
+            && subscribe.priority() == cpw.mods.fml.common.eventhandler.EventPriority.LOWEST);
+        BqQuestInjector.inject();
+        check("same-version revision bump refreshes only chapter text and preserves its existing nodes",
+            QuestLineDatabase.INSTANCE.get(LINE) == line && "new chapter".equals(line.getProperty(NativeProps.NAME))
+                && "new description".equals(line.getProperty(NativeProps.DESC)) && line.getProperty(NativeProps.BG_SIZE) == 512
+                && line.get(FOREIGN) != null && QuestDatabase.INSTANCE.get(FOREIGN) == foreign && line.get(QUEST).getPosX() == 12);
+        check("injection leaves the original valid stamp untouched", Files.readString(stampFile).equals(previousStamp));
+        BqQuestInjector.verifyDefinitionCommit();
+        check("missing disk cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
+        writeProgressFile("QuestDatabase.json", oldDisk);
+        BqQuestInjector.verifyDefinitionCommit();
+        check("a stale native disk snapshot cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
+        Files.writeString(world.resolve("QuestDatabase.json"), "{broken");
+        BqQuestInjector.verifyDefinitionCommit();
+        check("a corrupt native disk snapshot cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
+        var staleCoordinates = liveDefinitionDatabase();
+        var savedEntries = staleCoordinates.getTagList("questLines", 10).getCompoundTagAt(0).getTagList("quests", 10);
+        for (int i = 0; i < savedEntries.tagCount(); i++) {
+            var entry = savedEntries.getCompoundTagAt(i);
+            if (QUEST.equals(NBTConverter.UuidValueType.QUEST.readId(entry))) entry.setInteger("x", 777);
+        }
+        writeProgressFile("QuestDatabase.json", staleCoordinates);
+        BqQuestInjector.verifyDefinitionCommit();
+        check("different saved coordinates cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
+        saveNativeDefinitions();
+        var previousWorld = BQ_Settings.curWorldDir;
+        BQ_Settings.curWorldDir = world.resolve("other-world").toFile();
+        try {
+            BqQuestInjector.verifyDefinitionCommit();
+            check("pending refresh cannot stamp a different world", !stamp());
+        } finally {
+            BQ_Settings.curWorldDir = previousWorld;
+        }
+        Files.delete(stampFile);
+        Files.createDirectory(stampFile);
+        var isDirty = betterquesting.handlers.SaveLoadHandler.class.getDeclaredField("isDirty");
+        isDirty.setAccessible(true);
+        isDirty.setBoolean(betterquesting.handlers.SaveLoadHandler.INSTANCE, false);
+        BqQuestInjector.verifyDefinitionCommit();
+        check("atomic publication failure leaves the destination and re-arms the native save", Files.isDirectory(stampFile)
+            && isDirty.getBoolean(betterquesting.handlers.SaveLoadHandler.INSTANCE));
+        Files.delete(stampFile);
+        Files.writeString(stampFile, previousStamp);
+        BqQuestInjector.verifyDefinitionCommit();
+        JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
+        check("exact native database readback publishes version and definition revision 3",
+            published.get("definitionRevision").getAsInt() == 3 && "test-new".equals(published.get("version").getAsString()));
+        Files.delete(stampFile);
+        BqQuestInjector.verifyDefinitionCommit();
+        check("successful attestation clears same-world pending state", !stamp());
+        Files.writeString(stampFile, published.toString());
+        line.setProperty(NativeProps.NAME, "local chapter");
+        live.setProperty(NativeProps.NAME, "local quest");
+        BqQuestInjector.inject();
+        check("same revision preserves existing chapter and quest edits", "local chapter".equals(line.getProperty(NativeProps.NAME))
+            && "local quest".equals(live.getProperty(NativeProps.NAME)) && live.isComplete(PLAYER) && claimed(live));
+    }
+
+    private static NBTTagCompound liveDefinitionDatabase() {
+        var database = new NBTTagCompound();
+        database.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
+        database.setTag("questLines", QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
+        return database;
+    }
+
+    private static void saveNativeDefinitions() throws Exception {
+        var handler = betterquesting.handlers.SaveLoadHandler.INSTANCE;
+        var location = handler.getClass().getDeclaredField("fileDatabase");
+        location.setAccessible(true);
+        location.set(handler, new java.io.File(BQ_Settings.curWorldDir, "QuestDatabase.json"));
+        var saveConfig = handler.getClass().getDeclaredMethod("saveConfig");
+        saveConfig.setAccessible(true);
+        ((java.util.concurrent.Future<?>) saveConfig.invoke(handler)).get(10, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static void injectAndSave() throws Exception {
+        BqQuestInjector.inject();
+        saveNativeDefinitions();
+        BqQuestInjector.verifyDefinitionCommit();
     }
 
     @SuppressWarnings("unchecked")

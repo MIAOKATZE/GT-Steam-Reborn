@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Count machines that run together, including the compressor feeding an open hearth. Watch a trial batch before deciding whether the boiler or the pipe is the bottleneck. Show any one of the furnace, compressor or atmospheric centrifuge controllers.",
+      "desc:8": "Once your first bronze multiblock is built, §6run a single test batch§r before firing up the whole line. If an air compressor feeds a centrifuge, both machines need steam at the same time.\n\nDiagnose shortages in seconds: an empty §3inlet tank§r with a full boiler means widen that branch pipe; both dropping together means add steam capacity or §6stagger your runs§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lProcessing Matrix Checkpoint§r",
+      "name:8": "Run Your First Bronze Batch",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

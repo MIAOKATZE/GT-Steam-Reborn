@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Place a tank on the steam hatch input face and switch automatic intake and filtering with a screwdriver. Every 100 ticks intake handles at most one item slot or 1,000 L; check that limit before scaling up.",
+      "desc:8": "Skip extra pumps and conveyors on light lines: place a tank flush against a §3fluid input hatch§r or a chest against an item input bus, then §6§lright-click§r with a screwdriver until chat shows “Auto Input: ON.” It cycles recipe filtering too, so double-check that line.\n\nEvery §55 seconds§r, a hatch pulls up to §51,000 L§r and a bus pulls from at most one slot. Pipe heavy consumers directly if they starve.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lAutomatic Input§r",
+      "name:8": "Set Up Auto Input",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

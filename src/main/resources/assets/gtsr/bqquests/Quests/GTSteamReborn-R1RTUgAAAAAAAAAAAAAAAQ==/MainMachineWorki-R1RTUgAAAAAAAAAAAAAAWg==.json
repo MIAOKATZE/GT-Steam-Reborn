@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once construction is finished, connect production hatches to the main machine: one block behind and one above its controller, centred across thirteen positions. The lower row is fixed casing. Loom construction inputs are separate.",
+      "desc:8": "Your mega-plant is standing—wire its work ports to bring it online! New plants have three rear tiers with 20, 32, and 38 slots (§590 total§r).\n\nPlace each item, fluid, energy, or dynamo hatch §6one block above§r a §3Critical Structure Supply Hatch§r, and §ckeep that supply hatch underneath intact§r; spare slots can stay empty. §oOlder builds follow their original projection ports.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lMain-Machine Working Hatches§r",
+      "name:8": "Fit Rear Work Hatches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Compress air with steam and buffer it separately for the open-hearth furnace and atmospheric centrifuge. If production stalls with steam available, check the air outlet.",
+      "desc:8": "Before lighting the open hearth, build your §3Air Compressor§r in the Overworld on steam and §6fill a dedicated buffer tank§r with §2regular air§r, then branch it out to both the furnace and centrifuge.\n\n§oSteam flowing in with no air coming out? Check whether the fluid outlet is blocked or missing an empty tank.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lAir Compressor Controller§r",
+      "name:8": "Bank Air for Workshop",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

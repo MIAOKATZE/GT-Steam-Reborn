@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Run ordinary gas recipes without the chip. Upgrade to steel and fit the separation chip for rare gases; it unlocks recipes rather than boosting speed.",
+      "desc:8": "Once nitrogen and oxygen are steady, fit a §3Rare Gas Separation Chip§r into a steel-tier or better Atmospheric Centrifuge to unlock noble gases:\n\nStock §52,000,000 L of regular air§r per batch for §2argon and helium§r, or §5100,000 L of Nether Air§r for §2radon§r. Leave an outlet for every product shown in NEI—pull the chip anytime to return to basic separation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lRare-Gas Centrifuge Items§r",
+      "name:8": "Extract Rare Gases",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

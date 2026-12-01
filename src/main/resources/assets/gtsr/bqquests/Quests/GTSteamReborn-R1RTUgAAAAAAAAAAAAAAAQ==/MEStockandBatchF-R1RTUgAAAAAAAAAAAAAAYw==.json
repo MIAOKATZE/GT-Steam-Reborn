@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "For large batches, configure the intended fluids in ME hatches. Critical ME inputs can cap individual slots. Reserve room for condensate and products before exposing bulk stock.",
+      "desc:8": "Don't expose your entire ME fluid stock to a critical plant—in each §3Critical Stocking Input Hatch (ME)§r, §6set the fluid and cap per slot§r to just one batch's worth.\n\nWhen two hatches share a fluid on one network, the plant takes the higher limit, so enter the full batch cap in a single hatch rather than splitting it. Leave room for products and condensate; §3Critical Output Hatches (ME)§r buffer while ME is offline and flush on reconnect.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lME Stock and Batch Fluid Transfer§r",
+      "name:8": "Cap Critical ME Inputs",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 8,
-          "Damage:2": 17305,
+          "Count:3": 32,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

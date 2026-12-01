@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Wild generation depends on world settings. Pick up dropped singularities promptly; critical ones can also damage nearby blocks.",
+      "desc:8": "§4§lCritical singularity blasts destroy blocks.§r\n\nWant a head start? Breaking a §3Natural Singularity§r in Survival scatters 1–2 Steam Entangled Singularities—§6pick them up immediately§r, as wild drops detonate in §510–20 seconds§r.\n\nHand-dropped singularities are even shorter-fused: ~§55 seconds§r for normal and ~§53 seconds§r for critical. Always move them through chests or buses.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lWild Singularities and Drop Hazards§r",
+      "name:8": "Grab Wild Singularity Drops Fast",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

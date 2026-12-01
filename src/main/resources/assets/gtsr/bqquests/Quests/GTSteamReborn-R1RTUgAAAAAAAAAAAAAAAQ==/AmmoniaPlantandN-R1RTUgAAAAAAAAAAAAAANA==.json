@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Prepare the ammonia controller and nickel catalyst. Preheat, then supply the gases for the catalyst's recipe. Check heat and catalyst before repiping a stalled plant.",
+      "desc:8": "Need bulk ammonia? Fit a §3Nickel-Based Catalyst§r in the controller and budget all three feed stages:\n§6§l1. Warm-up§r: §58,000 L/s regular steam§r + §5200 L/s refinery gas§r.\n§6§l2. Keep hot§r: §512,000 L/s regular steam§r + §5200 L/s refinery gas§r.\n§6§l3. Production§r: 1,000 L nitrogen + 1,000 L refinery gas per 1,000 L ammonia—total regular steam climbs to §532,000 L/s§r while the 200 L/s heating gas keeps running.\n\nLeave outlets for ammonia and solid byproducts; take §2superheated steam§r via a pressure output hatch or a locked fluid hatch.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lAmmonia Plant and Nickel Catalyst§r",
+      "name:8": "Fire Up the Ammonia Plant",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

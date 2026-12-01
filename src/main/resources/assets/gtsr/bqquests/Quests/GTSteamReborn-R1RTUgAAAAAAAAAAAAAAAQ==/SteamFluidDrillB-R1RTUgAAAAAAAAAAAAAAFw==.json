@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Pick the target fluid and reserve its tank. Output starts low and rises during continuous operation.",
+      "desc:8": "Once your bronze line is humming, buckets and tiny pumps won't keep up—build a §3Steam Fluid Drill§r with steam and an empty tank. Output starts slow and climbs as efficiency builds over cycles.\n\nBronze tier pumps §3water§r to keep early boilers fed; steel tier unlocks switching to distilled water, brine, or lava.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lSteam Fluid Drill Basics§r",
+      "name:8": "Drill Your First Water Well",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

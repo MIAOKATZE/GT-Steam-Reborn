@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Buffer compressed air separately from steam so a full air outlet is easy to distinguish from a starved compressor.",
+      "desc:8": "Both your Atmospheric Centrifuge and the upcoming steel furnace burn through air—an §3Air Compressor§r makes it cheaply on steam alone. It bottles §2regular air§r in the Overworld and §2Nether Air§r in the Nether.\n\nKeep Nether Air in its own dedicated tank for centrifuge recipes later.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lAir Compressor§r",
+      "name:8": "Bottle Air by Dimension",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

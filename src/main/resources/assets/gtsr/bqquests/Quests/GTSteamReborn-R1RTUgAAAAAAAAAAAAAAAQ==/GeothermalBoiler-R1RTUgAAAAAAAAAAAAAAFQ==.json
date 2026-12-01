@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feed lava and water separately. Distilled water avoids scale; sneak-right-click the controller empty-handed to clean it. Steel supports the superheat chip. Secure the water supply before enabling overpressure at full heat.",
+      "desc:8": "Now that you know how to descale and push overpressure, build the §3geothermal boiler§r, plumb lava, water, and steam, then §6switch it on§r. Each heating cycle burns §51,000 L of lava§r.\n\nFrom steel tier onward, drop a §3Geothermal Overheat Chip§r into the controller slot to output superheated steam—just ready its buffer and downstream pipes first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lGeothermal Boiler Controller§r",
+      "name:8": "Fire Up the Geothermal Boiler",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

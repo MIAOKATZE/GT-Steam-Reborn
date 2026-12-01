@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Build the Mimetic Loom first. Connect construction power, items and fluids to the loom and read the next-step shortage in its monitor. NEI's foundation, body and equipment pages list per-step costs, not the full project bill.",
+      "desc:8": "With your plant picked, clear a §5112 × 112§r site, §5180 blocks high§r, and set your projector stack size to 1 for the §3standalone Mimetic Loom§r.\n\nBuild to the projection, §6right-click§r the controller with a Machine Terminal to choose your plant, and keep every site chunk loaded. §cStarting construction locks in the machine type.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lMimetic Loom Controller§r",
+      "name:8": "Site the Mimetic Loom",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 16,
-          "Damage:2": 17305,
+          "Count:3": 32,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

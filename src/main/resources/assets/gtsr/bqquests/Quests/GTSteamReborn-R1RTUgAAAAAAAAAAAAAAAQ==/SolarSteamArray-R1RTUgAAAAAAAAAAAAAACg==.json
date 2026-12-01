@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Give the solar array clear sky and water. Buffer daytime production for the night. Silver produces superheated steam.",
+      "desc:8": "Rather skip lava logistics? A solar array turns open sky and water into hands-free steam—any block overhead cuts into collection, so pick a clear site.\n\n§6Attach a generous steam buffer§r to carry you through nights and rain. Gold and nickel tiers make §3regular steam§r, while silver outputs §3superheated steam§r—ready a matching tank before upgrading.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSolar Steam Array§r",
+      "name:8": "Plan a Solar Array",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

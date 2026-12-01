@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The HV assembler unlocks the QLZ04 and its in-game 35 mm pack. This entry checks the equipment; the pack collection is separate.",
+      "desc:8": "Ready for heavier punch? Build the §3QLZ04§r in an §3HV Assembler§r with §6circuit 24§r.\n\nCraft its dedicated §535 mm ammo packs§r before heading out—don't grab the T20's 20 mm packs by mistake.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§lQLZ04 Portable Grenade Launcher§r",
+      "name:8": "Upgrade to the QLZ04",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

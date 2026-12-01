@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with your bottleneck: smelting, compressed air or fluid extraction. Size shared pipes for the machines that actually run together. Bring four bronze plates.",
+      "desc:8": "With your first steam source settled, it's time to put real multiblocks to work. Start with two early staples:\n§6§l1. Bulk smelting§r: Run a §3Large Steam Furnace§r to clear chests of dusts and bricks in one go.\n§6§l2. Air separation§r: Bottle air with an §3Air Compressor§r and send it to an Atmospheric Centrifuge for oxygen and nitrogen.\n\nBefore running the compressor and centrifuge together, §6check both inlet tanks§r—a full boiler won't warn you if one branch is starved.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lThe Bronze Processing Matrix§r",
+      "name:8": "Launch Bronze Processing",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

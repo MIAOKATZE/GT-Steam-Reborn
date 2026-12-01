@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Sample Thick Grease in the Gearwork Forest. Heat, desulfurize and fractionate it into chemical feedstock; leave an outlet for mineral byproducts.",
+      "desc:8": "Harvest §3Thick Grease§r with an Air Compressor in Prosperity's §3Gearwork Forest§r, then refine it back home:\n§6§l1. Heat & desulfurize§r: Warm it in a §3Fluid Heater§r, then §6hydro-desulfurize§r in a Large Chemical Reactor with a dedicated H₂S outlet.\n§6§l2. Distill§r: Send the cleaned oil to a Distillation Tower with separate hatches for light, heavy, aromatic, and oxygenate cuts.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lThick Grease Feedstock Cell§r",
+      "name:8": "Refine Thick Grease",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

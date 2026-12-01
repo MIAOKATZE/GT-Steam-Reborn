@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The artificial star consumes power to run fusion. Ignition needs 25 billion EU/t for 20 seconds and 50 million L of helium-3. Hot standby still costs one million EU/t and 100 L/t of helium-3. Leave outlets for products and extra helium plasma.",
+      "desc:8": "Endgame pinnacle: the §3Artificial Stellar Confinement Core§r runs GT fusion recipes up to UEV.\n\nConnect power and helium-3, §6right-click§r the controller with a Machine Terminal, and click §6Ignite§r in the top right. Supply fusion inputs per NEI and give the main product and §2helium plasma§r separate outlets.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lArtificial Stellar Core Controller§r",
+      "name:8": "Ignite the Artificial Fusion Star",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 16,
-          "Damage:2": 17305,
+          "Count:3": 64,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

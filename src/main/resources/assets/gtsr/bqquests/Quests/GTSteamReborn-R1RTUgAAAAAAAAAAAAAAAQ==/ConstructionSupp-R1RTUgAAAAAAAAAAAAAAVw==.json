@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feed construction items, fluid and power to the loom. Read its next-step shortage rather than feeding the unfinished main machine. Bring the terminal to inspect construction.",
+      "desc:8": "With the loom shell built and plant locked, place item, fluid, and §3energy inputs§r at the marked shell ports while leaving the controller and internal rails untouched.\n\nCheck §6Missing materials for the next round§r in your Machine Terminal, supply power and materials, and click §6Start construction§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lConstruction Supplies and Power§r",
+      "name:8": "Wire the Loom Construction Ports",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

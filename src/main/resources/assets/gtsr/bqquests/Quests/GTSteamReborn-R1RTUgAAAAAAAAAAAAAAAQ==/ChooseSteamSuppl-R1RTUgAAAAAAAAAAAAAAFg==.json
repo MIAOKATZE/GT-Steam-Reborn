@@ -17,7 +17,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use geothermal for steady lava, solar where daylight helps and compression for surplus regular steam. The three machines need not be connected in series.",
+      "desc:8": "With your steam sources online, §6run your regular machines together§r for two full batches and watch whether their buffers recover. If tanks keep falling, expand geothermal on steady lava or bank more daytime solar steam for night shifts.\n\nShort on §3superheated steam§r alone? §6Branch a line§r from spare regular steam into a compressor, then run another cycle to confirm both tanks refill.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -28,7 +28,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lChoose Steam Supply or Conversion§r",
+      "name:8": "Balance Your Workshop Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

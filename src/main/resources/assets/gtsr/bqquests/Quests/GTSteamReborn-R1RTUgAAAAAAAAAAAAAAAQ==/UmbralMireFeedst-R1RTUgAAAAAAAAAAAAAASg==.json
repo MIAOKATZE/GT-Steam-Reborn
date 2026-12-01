@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Sample Umbral Mire in the Fumarole Swamp. Air homogenization and dissolution separate mineral, organic and fibre routes; plan which fraction you need.",
+      "desc:8": "Harvest §3Umbral Mire§r in the §3Fumarole Swamp§r and clean it in two stages:\n§6§l1. Mix & wash§r: Blend with air in a Large Chemical Reactor on §6circuit 1§r, then follow NEI to wash with §5sulfuric acid, distilled water, and salt water§r—leave a bus slot for salt dust.\n§6§l2. Centrifuge§r: Spin the washed slurry and keep cakes and liquid separate.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lUmbral Mire Feedstock Cell§r",
+      "name:8": "Wash Umbral Mire",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

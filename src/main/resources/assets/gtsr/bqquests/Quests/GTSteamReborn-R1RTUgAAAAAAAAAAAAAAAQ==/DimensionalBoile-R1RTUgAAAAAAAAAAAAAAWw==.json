@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose the water-to-steam or cold-to-hot solar salt route. Both need coolant and activator. Batches take 20 seconds and yield increases with accessible working fluid at diminishing returns. Configure the fluid in the ME hatch.",
+      "desc:8": "§4§lTurning off main power voids the active batch—working fluid, coolant, and activator are not refunded.§r\n\nClick §6Change heating route§r in the Machine Terminal: water route takes §3Distilled Water§r for steam, salt route takes cold solar salt for hot salt, both spending working fluid, coolant, and activator. Leave full batch room before starting.\n\nWhile main power is on, §cthis dimension stays in moonless night§r and only one boiler may run here.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lDimensional Boiler Controller§r",
+      "name:8": "Fire Up the Irradiance Boiler",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -38,10 +38,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 16,
-          "Damage:2": 17305,
+          "Count:3": 64,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.metaitem.01"
+          "id:8": "gtsr:CriticalSteamEntangledSingularity"
         }
       }
     }

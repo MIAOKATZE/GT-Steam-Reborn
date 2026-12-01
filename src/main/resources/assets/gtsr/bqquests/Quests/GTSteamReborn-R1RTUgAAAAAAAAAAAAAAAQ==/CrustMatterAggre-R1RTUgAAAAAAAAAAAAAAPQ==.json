@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose a dimension and ore mode, then filter for what you need. Test a small batch before increasing slots or fortune: both supply and output capacity matter.",
+      "desc:8": "Once your §3Crust Matter Aggregator§r is built, resist filling every slot at once: pick one dimension with the ore you need, drop junk with §6Filter§r, and check the first batch at the output.\n\nAdd more dimension slots or higher Fortune only once you have §5spare steam§r to back them up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lCrust Matter Aggregator Controller§r",
+      "name:8": "Test One Dimension Slot First",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

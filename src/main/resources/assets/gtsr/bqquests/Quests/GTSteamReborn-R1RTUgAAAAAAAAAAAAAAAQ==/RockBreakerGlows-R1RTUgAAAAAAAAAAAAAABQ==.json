@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use circuit 6 to make netherrack in either stone maker. In the Nether, one glowstone dust stays in the input for repeated runs. In every other dimension each block costs one glowstone dust.",
+      "desc:8": "Need bulk stone from across the galaxy? Both the §3Rock Breaker§r and §3Boldarnator§r now generate full regional stones—Overworld granite, basalt, marble, tuff, and deepslate, Netherrack, End Stone, plus Moon, Mars, gas-giant moons, and exoplanet rocks, ices, and glowstones (scaling from §5LV to UV§r).\n\nPlace water and lava against the single-block Rock Breaker (or follow NEI for the Boldarnator): in the §6matching dimension or planet§r, insert 1 sample dust (§2not consumed§r) with the NEI circuit to produce stone endlessly.\n§oNote: Netherrack uses §5circuit 6§r§o + glowstone dust—§2reused in the Nether§r§o, or §51 dust per block§r§o elsewhere.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lRock Breaker Glowstone Input§r",
+      "name:8": "Make Any World's Stone",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

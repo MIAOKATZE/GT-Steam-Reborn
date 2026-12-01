@@ -21,7 +21,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Trace the actual resource path: chip, network binding, hatch direction and online status. Try a small transfer before connecting the full load. Bring a hub singularity chip.",
+      "desc:8": "With hub, terminal, and caches ready, bring your first wireless fluid link live:\nFit the §3Hub Singularity Upgrade Chip§r, bind a consumer cache, and feed a small test tank into the hub. §6Right-click§r the hub with your Machine Terminal, select the node, switch to §6Input mode: Hub -> Node§r, and enable front auto output.\n\n§oConsumer still dry? Check in the terminal whether the node is online and holding fluid.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -32,7 +32,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lHub Network Check§r",
+      "name:8": "Test Your First Hub Link",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
