@@ -178,9 +178,18 @@ public final class OreIntegrationCenterRecipeContracts {
         check(same(recipe.mResearchItem, previous), "research scans the corresponding II pack");
         check(amount(recipe.mInputs, previous) == 1, "line consumes the corresponding II pack");
         check(amount(recipe.mInputs, CenterModuleItems.shell(3)) == 1, "line consumes shell III");
-        if (module == CenterModule.SEPARATOR) check(
-            amount(recipe.mInputs, ItemList.Machine_Multi_IndustrialElectromagneticSeparator.get(1)) == 2,
-            "separator III consumes two identities of the GT industrial electromagnetic separator entry");
+        switch (module) {
+            case CRUSHER -> controllerIngredient(recipe, ItemList.MacerationStack, 1600);
+            case WASHER -> controllerIngredient(recipe, ItemList.OreWashingPlant, 1600);
+            case SIFTER -> controllerIngredient(recipe, ItemList.LargeSifter, 1600);
+            case CENTRIFUGE -> controllerIngredient(recipe, ItemList.IndustrialCentrifuge, 1800);
+            case ELECTROLYZER -> controllerIngredient(recipe, ItemList.IndustrialElectrolyzer, 2000);
+            case THERMAL_CENTRIFUGE -> controllerIngredient(recipe, ItemList.LargeThermalRefinery, 2120);
+            case SEPARATOR -> check(
+                amount(recipe.mInputs, ItemList.Machine_Multi_IndustrialElectromagneticSeparator.get(1)) == 2,
+                "separator III consumes two identities of the GT industrial electromagnetic separator entry");
+            default -> {}
+        }
         check(recipe.mInputs.length >= 4 && recipe.mInputs.length <= 16, "native line item slot bounds");
         check(recipe.mFluidInputs.length >= 1 && recipe.mFluidInputs.length <= 4, "native line fluid slot bounds");
         boolean dryer = module == CenterModule.DRYER;
@@ -199,6 +208,11 @@ public final class OreIntegrationCenterRecipeContracts {
             }
         }
         check(scanRoutes == 1, "one scanner research route per III pack");
+    }
+
+    private static void controllerIngredient(GTRecipe.RecipeAssemblyLine recipe, ItemList controller, int duration) {
+        check(amount(recipe.mInputs, controller.get(1)) == 2, "line consumes two current " + controller);
+        check(recipe.mDuration == duration, "line maintains manufacturing duration for " + controller);
     }
 
     private static void prepareIngredients() throws Exception {
@@ -225,7 +239,8 @@ public final class OreIntegrationCenterRecipeContracts {
             ItemList.Machine_Multi_IndustrialElectromagneticSeparator, ItemList.Machine_Multi_LargeChemicalReactor,
             ItemList.Machine_MV_Electrolyzer, ItemList.Machine_MV_ElectromagneticSeparator,
             ItemList.Machine_MV_ThermalCentrifuge, ItemList.Robot_Arm_HV, ItemList.Robot_Arm_IV, ItemList.Sensor_HV,
-            ItemList.Sensor_IV,
+            ItemList.Sensor_IV, ItemList.MacerationStack, ItemList.OreWashingPlant, ItemList.LargeSifter,
+            ItemList.IndustrialCentrifuge, ItemList.IndustrialElectrolyzer, ItemList.LargeThermalRefinery,
             // Native assembly-line research advertises these data carriers.
             ItemList.Tool_DataStick, ItemList.Tool_DataOrb };
         GregtechItemList[] gtppIngredients = { GregtechItemList.Casing_Adv_BlastFurnace,
@@ -237,9 +252,6 @@ public final class OreIntegrationCenterRecipeContracts {
             GregtechItemList.Controller_SteamMaceratorMulti, GregtechItemList.Controller_SteamWasherMulti,
             GregtechItemList.Controller_Vacuum_Furnace, GregtechItemList.GT_Dehydrator_IV,
             GregtechItemList.Hatch_Input_Bus_Steam, GregtechItemList.Hatch_Output_Bus_Steam,
-            GregtechItemList.Industrial_Centrifuge, GregtechItemList.Industrial_Electrolyzer,
-            GregtechItemList.Industrial_MacerationStack, GregtechItemList.Industrial_Sifter,
-            GregtechItemList.Industrial_ThermalCentrifuge, GregtechItemList.Industrial_WashPlant,
             GregtechItemList.Machine_Adv_BlastFurnace };
         for (ItemList entry : gtIngredients) entry.set(new ItemStack(components, 1, metadata++));
         for (GregtechItemList entry : gtppIngredients) entry.set(new ItemStack(components, 1, metadata++));
@@ -359,7 +371,7 @@ public final class OreIntegrationCenterRecipeContracts {
         check(item.invoke(null, selector, "selector", 0) == selector, "registered zero-size selector remains valid");
         rejected(item, "negative amount", valid, "negative amount", -1);
         invalidEnumStack(ItemList.Sensor_IV);
-        invalidEnumStack(GregtechItemList.Industrial_Centrifuge);
+        invalidEnumStack(GregtechItemList.Controller_Vacuum_Furnace);
         invalidEnumStack(GTSRItemList.KineticProcessingArray);
 
         Method fluid = OreIntegrationCenterRecipes.class

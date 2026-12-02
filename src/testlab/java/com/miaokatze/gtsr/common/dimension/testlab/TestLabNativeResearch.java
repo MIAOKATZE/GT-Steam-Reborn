@@ -3,18 +3,29 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.ShapedOreRecipe;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
@@ -25,6 +36,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import gregtech.api.GregTechAPI;
 import gregtech.api.covers.CoverRegistry;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.MetaTileEntityIDs;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDataAccess;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
@@ -42,6 +54,14 @@ final class TestLabNativeResearch implements TestLabTask {
     static final String ID = "recipes.native_research";
     private static final int DENIAL_TICKS = 120;
     private static final long COMPUTATION_FIXTURE_PER_TICK = 8192;
+    private static final List<CenterController> CENTER_CONTROLLERS = Arrays.asList(
+        new CenterController(CenterModule.CRUSHER, ItemList.MacerationStack, MetaTileEntityIDs.Industrial_MacerationStack),
+        new CenterController(CenterModule.WASHER, ItemList.OreWashingPlant, MetaTileEntityIDs.Industrial_WashPlant),
+        new CenterController(CenterModule.SIFTER, ItemList.LargeSifter, MetaTileEntityIDs.Industrial_Sifter),
+        new CenterController(CenterModule.CENTRIFUGE, ItemList.IndustrialCentrifuge, MetaTileEntityIDs.Industrial_Centrifuge),
+        new CenterController(CenterModule.ELECTROLYZER, ItemList.IndustrialElectrolyzer, MetaTileEntityIDs.Industrial_Electrolyzer),
+        new CenterController(CenterModule.THERMAL_CENTRIFUGE, ItemList.LargeThermalRefinery,
+            MetaTileEntityIDs.Industrial_ThermalCentrifuge));
 
     private Map<String, Object> evidence;
     private BaseMetaTileEntity scannerTile;
@@ -83,6 +103,7 @@ final class TestLabNativeResearch implements TestLabTask {
     @Override
     public void start(WorldServer world, int x, int y, int z) {
         evidence = new LinkedHashMap<>(TestLabResearchStartup.verify());
+        evidence.put("centerControllerRecipes", verifyCenterControllerRecipes());
         RecipeAssemblyLine scan = findRecipe(CenterModuleItems.stack(CenterModule.CRUSHER, 3));
         RecipeAssemblyLine computation = findRecipe(GTSRItemList.CriticalLoom.get(1));
 
@@ -142,6 +163,7 @@ final class TestLabNativeResearch implements TestLabTask {
         evidence.put("tectechStationProducedTargetStick", true);
         evidence.put("ordinaryDataHatchesAuthorizedNativeManufacturing", true);
         evidence.put("nativeAssemblyLinesConsumedInputsAndProducedTargets", true);
+        evidence.put("crusherModuleIIIProduced", true);
         evidence.put("tectechComputingFixturePerTick", COMPUTATION_FIXTURE_PER_TICK);
         return new TestLabReport.Result(TestLabReport.Status.PASS,
             "Checked 22 native recipe pairs at cold start; native scanner and research station produced sticks "
@@ -228,6 +250,80 @@ final class TestLabNativeResearch implements TestLabTask {
         if (indexed.size() != 1) throw new IllegalStateException("Native indexed manufacturing count " + output
             + " = " + indexed.size());
         return indexed.iterator().next();
+    }
+
+    private static List<Map<String, Object>> verifyCenterControllerRecipes() {
+        Item machines = ItemList.MacerationStack.getItem();
+        Set<Integer> currentIds = CENTER_CONTROLLERS.stream()
+            .map(controller -> controller.current.get(1).getItemDamage())
+            .collect(Collectors.toSet());
+        Set<Integer> retiredIds = CENTER_CONTROLLERS.stream()
+            .map(controller -> controller.retired.ID)
+            .collect(Collectors.toSet());
+        Predicate<ItemStack> isRetired = stack -> stack != null && stack.getItem() == machines
+            && retiredIds.contains(stack.getItemDamage());
+        Map<Integer, Integer> directCrafts = new HashMap<>();
+        for (Object raw : CraftingManager.getInstance().getRecipeList()) {
+            if (!(raw instanceof ShapedOreRecipe recipe)) continue;
+            ItemStack output = recipe.getRecipeOutput();
+            if (output == null || output.getItem() != machines || !currentIds.contains(output.getItemDamage())) continue;
+            if (Arrays.stream(recipe.getInput()).filter(Objects::nonNull)
+                .allMatch(ingredient -> hasCurrentCraftingChoice(ingredient, isRetired))) {
+                directCrafts.merge(output.getItemDamage(), 1, Integer::sum);
+            }
+        }
+
+        List<Map<String, Object>> verified = new ArrayList<>();
+        for (CenterController controller : CENTER_CONTROLLERS) {
+            ItemStack expected = controller.current.get(1);
+            int metadata = expected.getItemDamage();
+            RecipeAssemblyLine recipe = findRecipe(CenterModuleItems.stack(controller.module, 3));
+            int amount = Arrays.stream(recipe.mInputs)
+                .filter(input -> input != null && input.getItem() == expected.getItem()
+                    && input.getItemDamage() == metadata)
+                .mapToInt(input -> input.stackSize)
+                .sum();
+            boolean hasRetiredInput = Arrays.stream(recipe.mInputs).anyMatch(isRetired)
+                || recipe.mOreDictAlt != null && Arrays.stream(recipe.mOreDictAlt)
+                    .filter(Objects::nonNull)
+                    .flatMap(Arrays::stream)
+                    .anyMatch(isRetired);
+            int craftingRecipes = directCrafts.getOrDefault(metadata, 0);
+            if (amount != 2 || hasRetiredInput || craftingRecipes == 0) {
+                throw new IllegalStateException("Wrong tier III controller recipe for " + controller.module
+                    + ": expected=" + controller.current + "@" + metadata + ", amount=" + amount
+                    + ", retiredInput=" + hasRetiredInput + ", directCraftingRecipes=" + craftingRecipes);
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("module", controller.module.name());
+            row.put("controller", controller.current.name());
+            row.put("controllerMetadata", metadata);
+            row.put("controllerCount", amount);
+            row.put("retiredControllerMetadata", controller.retired.ID);
+            row.put("retiredControllerInput", false);
+            row.put("directCraftingRecipes", craftingRecipes);
+            verified.add(row);
+        }
+        return verified;
+    }
+
+    private static boolean hasCurrentCraftingChoice(Object ingredient, Predicate<ItemStack> isRetired) {
+        if (ingredient instanceof ItemStack input) return input.getItem() != null && !isRetired.test(input);
+        return ingredient instanceof List<?> options && options.stream()
+            .anyMatch(option -> option instanceof ItemStack input && input.getItem() != null && !isRetired.test(input));
+    }
+
+    private static final class CenterController {
+
+        private final CenterModule module;
+        private final ItemList current;
+        private final MetaTileEntityIDs retired;
+
+        private CenterController(CenterModule module, ItemList current, MetaTileEntityIDs retired) {
+            this.module = module;
+            this.current = current;
+            this.retired = retired;
+        }
     }
 
     private static BaseMetaTileEntity placeMachine(WorldServer world, Position position, ItemStack item,
