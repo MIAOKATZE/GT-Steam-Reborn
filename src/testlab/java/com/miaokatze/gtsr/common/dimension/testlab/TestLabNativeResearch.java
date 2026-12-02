@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,12 +19,10 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.oredict.ShapedOreRecipe;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
@@ -36,14 +33,19 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import gregtech.api.GregTechAPI;
 import gregtech.api.covers.CoverRegistry;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
 import gregtech.api.enums.MetaTileEntityIDs;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDataAccess;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.util.AssemblyLineUtils;
+import gregtech.api.util.GTModHandler;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe.RecipeAssemblyLine;
 import gregtech.common.tileentities.machines.basic.MTEScanner;
 import gregtech.common.tileentities.machines.multi.MTEAssemblyLine;
+import gtPlusPlus.core.material.MaterialsAlloy;
 import tectech.thing.CustomItemList;
 import tectech.thing.metaTileEntity.hatch.MTEHatchCreativeData;
 import tectech.thing.metaTileEntity.multi.MTEResearchStation;
@@ -254,25 +256,13 @@ final class TestLabNativeResearch implements TestLabTask {
 
     private static List<Map<String, Object>> verifyCenterControllerRecipes() {
         Item machines = ItemList.MacerationStack.getItem();
-        Set<Integer> currentIds = CENTER_CONTROLLERS.stream()
-            .map(controller -> controller.current.get(1).getItemDamage())
-            .collect(Collectors.toSet());
         Set<Integer> retiredIds = CENTER_CONTROLLERS.stream()
             .map(controller -> controller.retired.ID)
             .collect(Collectors.toSet());
         Predicate<ItemStack> isRetired = stack -> stack != null && stack.getItem() == machines
             && retiredIds.contains(stack.getItemDamage());
-        Map<Integer, Integer> directCrafts = new HashMap<>();
-        for (Object raw : CraftingManager.getInstance().getRecipeList()) {
-            if (!(raw instanceof ShapedOreRecipe recipe)) continue;
-            ItemStack output = recipe.getRecipeOutput();
-            if (output == null || output.getItem() != machines || !currentIds.contains(output.getItemDamage())) continue;
-            if (Arrays.stream(recipe.getInput()).filter(Objects::nonNull)
-                .allMatch(ingredient -> hasCurrentCraftingChoice(ingredient, isRetired))) {
-                directCrafts.merge(output.getItemDamage(), 1, Integer::sum);
-            }
-        }
 
+        List<String> failures = new ArrayList<>();
         List<Map<String, Object>> verified = new ArrayList<>();
         for (CenterController controller : CENTER_CONTROLLERS) {
             ItemStack expected = controller.current.get(1);
@@ -288,11 +278,17 @@ final class TestLabNativeResearch implements TestLabTask {
                     .filter(Objects::nonNull)
                     .flatMap(Arrays::stream)
                     .anyMatch(isRetired);
-            int craftingRecipes = directCrafts.getOrDefault(metadata, 0);
-            if (amount != 2 || hasRetiredInput || craftingRecipes == 0) {
-                throw new IllegalStateException("Wrong tier III controller recipe for " + controller.module
+            ItemStack[] workbench = controllerWorkbenchInputs(controller.module);
+            boolean validWorkbench = Arrays.stream(workbench).allMatch(input -> input != null && !isRetired.test(input));
+            ItemStack manufactured = validWorkbench ? GTModHandler.getRecipeOutput(workbench) : null;
+            boolean workbenchMatched = manufactured != null && manufactured.getItem() == expected.getItem()
+                && manufactured.getItemDamage() == metadata && manufactured.stackSize == 1;
+            if (amount != 2 || hasRetiredInput || !workbenchMatched) {
+                failures.add(controller.module
                     + ": expected=" + controller.current + "@" + metadata + ", amount=" + amount
-                    + ", retiredInput=" + hasRetiredInput + ", directCraftingRecipes=" + craftingRecipes);
+                    + ", retiredInput=" + hasRetiredInput + ", workbenchResult=" + manufactured
+                    + ", workbenchInputs=" + Arrays.toString(workbench));
+                continue;
             }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("module", controller.module.name());
@@ -301,16 +297,62 @@ final class TestLabNativeResearch implements TestLabTask {
             row.put("controllerCount", amount);
             row.put("retiredControllerMetadata", controller.retired.ID);
             row.put("retiredControllerInput", false);
-            row.put("directCraftingRecipes", craftingRecipes);
+            row.put("workbenchProductMetadata", manufactured.getItemDamage());
             verified.add(row);
+        }
+        if (!failures.isEmpty()) {
+            throw new IllegalStateException("Wrong tier III controller recipe: " + String.join(" | ", failures));
         }
         return verified;
     }
 
-    private static boolean hasCurrentCraftingChoice(Object ingredient, Predicate<ItemStack> isRetired) {
-        if (ingredient instanceof ItemStack input) return input.getItem() != null && !isRetired.test(input);
-        return ingredient instanceof List<?> options && options.stream()
-            .anyMatch(option -> option instanceof ItemStack input && input.getItem() != null && !isRetired.test(input));
+    // Stock GT5U .277 grids from RecipesMachinesMulti and MTERecipeLoader, before any legacy conversions.
+    private static ItemStack[] controllerWorkbenchInputs(CenterModule module) {
+        return switch (module) {
+            case CRUSHER -> {
+                ItemStack plate = GTOreDictUnificator.get(OrePrefixes.plate, Materials.Titanium, 1);
+                ItemStack machine = ItemList.Machine_EV_Macerator.get(1);
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
+                yield new ItemStack[] { plate, machine, plate, machine, circuit, machine, plate, machine, plate };
+            }
+            case WASHER -> {
+                ItemStack plate = MaterialsAlloy.LEAGRISIUM.getPlate(1);
+                ItemStack talonite = MaterialsAlloy.TALONITE.getPlate(1);
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
+                yield new ItemStack[] { plate, plate, plate, talonite, circuit, talonite,
+                    plate, ItemList.Machine_EV_OreWasher.get(1), plate };
+            }
+            case SIFTER -> {
+                ItemStack plate = MaterialsAlloy.EGLIN_STEEL.getPlate(1);
+                ItemStack cable = GTOreDictUnificator.get(OrePrefixes.cableGt04, Materials.Gold, 1);
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitAdvanced", 1);
+                yield new ItemStack[] { plate, circuit, plate, cable, ItemList.Machine_HV_Sifter.get(1), cable,
+                    plate, circuit, plate };
+            }
+            case CENTRIFUGE -> {
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
+                ItemStack pipe = GTOreDictUnificator.get(OrePrefixes.pipeHuge, Materials.StainlessSteel, 1);
+                ItemStack maraging = MaterialsAlloy.MARAGING250.getPlate(1);
+                ItemStack inconel = MaterialsAlloy.INCONEL_792.getPlate(1);
+                yield new ItemStack[] { circuit, pipe, circuit, maraging, ItemList.Machine_EV_Centrifuge.get(1),
+                    maraging, inconel, ItemList.Casing_EV.get(1), inconel };
+            }
+            case ELECTROLYZER -> {
+                ItemStack plate = MaterialsAlloy.STELLITE.getPlate(1);
+                ItemStack hull = ItemList.Casing_IV.get(1);
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitElite", 1);
+                yield new ItemStack[] { plate, circuit, plate, hull, ItemList.Machine_IV_Electrolyzer.get(1), hull,
+                    plate, MaterialsAlloy.STELLITE.getRotor(1), plate };
+            }
+            case THERMAL_CENTRIFUGE -> {
+                ItemStack plate = GTOreDictUnificator.get(OrePrefixes.plate, Materials.RedSteel, 1);
+                ItemStack rod = MaterialsAlloy.TALONITE.getRod(1);
+                ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
+                yield new ItemStack[] { plate, circuit, plate, rod, ItemList.Machine_EV_ThermalCentrifuge.get(1), rod,
+                    plate, MaterialsAlloy.TALONITE.getGear(1), plate };
+            }
+            default -> throw new IllegalArgumentException("No stock controller workbench fixture for " + module);
+        };
     }
 
     private static final class CenterController {
