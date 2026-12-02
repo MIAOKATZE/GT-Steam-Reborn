@@ -3,7 +3,7 @@
   "gtVersion": "5.09.54.277",
   "gtArtifactSha256": "88a0ac96a01e11fa04f738784722ecf27d4c72488973ff41eeb1399a167801e7",
   "sourceHashFormat": "utf8-lf",
-  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. The 2026-11-30 changes add GT registration for standalone steam casings before the existing callback, a separate steam component crafting group, and a visual observer after the center work tick. Multi-amp energy hatch support changes port acceptance, binding, counting, and the pre-debit energy check. The six-grade steam work adds pressure hatch and hub unit registrations around the existing center registry, extends the center tower grades and port acceptance, and snapshots accelerated budgets after native recipe admission. The revised center settlement fixes duration and physical steam quotes at admission and retains saved settlement modes. The follow-up moves only the 17 grade-III assembly lines to Core 0.2.33 native registration. CommonProxy submits in PostInit after local item and machine registration. GT moves its own container to the end of the active mod list during preInit. Core executes the callback at the end of GT postInit through sAfterGTPostload, after provider postInit and before LoadComplete consumers. GT and GT++ ingredients use the reviewed earlier producers. The item/recipe gate, inputs, research and provider definitions stay the same. The first-tick queue still creates the grade-I/II recipes and shells. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope.",
+  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. The 2026-11-30 changes add GT registration for standalone steam casings before the existing callback, a separate steam component crafting group, and a visual observer after the center work tick. Multi-amp energy hatch support changes port acceptance, binding, counting, and the pre-debit energy check. The six-grade steam work adds pressure hatch and hub unit registrations around the existing center registry, extends the center tower grades and port acceptance, and snapshots accelerated budgets after native recipe admission. The revised center settlement fixes duration and physical steam quotes at admission and retains saved settlement modes. The follow-up moves only the 17 grade-III assembly lines to Core 0.2.33 native registration. CommonProxy submits in PostInit after local item and machine registration. GT moves its own container to the end of the active mod list during preInit. Core executes the callback at the end of GT postInit through sAfterGTPostload, after provider postInit and before LoadComplete consumers. GT and GT++ ingredients use the reviewed earlier producers. The item/recipe gate, inputs, research and provider definitions stay the same. The first-tick queue still creates the grade-I/II recipes and shells. The 2026-12-02 recipe update replaces six legacy GT++ grade-III controllers with the factory controllers registered by LoaderMetaTileEntities.registerMultiblockControllers. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope.",
   "noAutomaticRefresh": true,
   "sourceSha256": {
     "src/main/java/com/miaokatze/gtsr/main/CommonProxy.java": "4cee4576949a98dcb6c356786dc4d68ebc655ec95aab11ebd684d98743db2b9f",
@@ -13,7 +13,7 @@
     "src/main/java/com/miaokatze/gtsr/common/api/enums/GTSRItemList.java": "e35da568815a98524b99955cad26f5e89e651684fd147596551fe7d02f83b514",
     "src/main/java/com/miaokatze/gtsr/common/items/CenterModuleItems.java": "952e4e5689ff536b60220f7b27ee54e6a82b74b1529afccabd44f5e03f554f10",
     "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "55a523f65115ecad1ebee87b80399f2aee12b30164bc22ddfc17733c3c958aae",
-    "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "7df8aefbb75bab4ed6cc85ac59c8c9fdf8230cde29013661d0300989491f29e1"
+    "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "86f691184a2f51e332d60c7ec235598a79633aaa31a1307f9325530335e7a8d9"
   },
   "providerClassSha256": {
     "gregtech/GTMod": [
@@ -137,24 +137,6 @@
     ],
     "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechFactoryGradeReplacementMultis": [
       "65e7590debefa8caf6db422972fcfd723f5e6eb96e2486f7622b6e0dcaddff7a"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialCentrifuge": [
-      "29311aebc561dd9a83f73bd9a8ce5a9f8d266b924a254e9135fbf5f2e6dfee6b"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialElectrolyzer": [
-      "9ff0e507b6b9c585afab6afb2cad55fc95cf602810cb1da961c365f7f66a0a99"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialMacerator": [
-      "aff2750599006e36f7003c2bad2a7821157d4977855ba977fa069e19e5450676"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialSifter": [
-      "aa2d3895fcbe09051c43404eac9e7509a9df8c4d634aba7504f4e108ba382d00"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialThermalCentrifuge": [
-      "efa31019e5afe7abf0c5575ef309ac4585d64a44a5a4060737e0fc846ad091fc"
-    ],
-    "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialWashPlant": [
-      "3d9179068a3e22633e12286f7952580bef8792381f105ebbca273dcb08ec081c"
     ],
     "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechSteamMultis": [
       "251ac8fa2f815fb3263def21f31b7c1162325b3304d7cd797b3642fcde3a6e62"
@@ -742,64 +724,64 @@
       "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechSteamMultis.run"
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_MacerationStack",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "MacerationStack",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialMacerator",
-      "providerMethod": "run",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialMaceratorLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialMacerator.run -> run"
+      "producer": "NEW MTEIndustrialMacerator (MTE ID 15539) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_MacerationStack.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_WashPlant",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "OreWashingPlant",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialWashPlant",
-      "providerMethod": "run1",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialWashPlantLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialWashPlant.run -> run1"
+      "producer": "NEW MTEOreWashingPlant (MTE ID 15550) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_WashPlant.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_Sifter",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "LargeSifter",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialSifter",
-      "providerMethod": "run1",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialSifterLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialSifter.run -> run1"
+      "producer": "NEW MTEIndustrialSifter (MTE ID 15542) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_Sifter.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_Centrifuge",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "IndustrialCentrifuge",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialCentrifuge",
-      "providerMethod": "run1",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialCentrifugeLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialCentrifuge.run -> run1"
+      "producer": "NEW MTEIndustrialCentrifuge (MTE ID 15512) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_Centrifuge.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_Electrolyzer",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "IndustrialElectrolyzer",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialElectrolyzer",
-      "providerMethod": "run1",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialElectrolyzerLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialElectrolyzer.run -> run1"
+      "producer": "NEW MTEIndustrialElectrolyzer (MTE ID 15514) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_Electrolyzer.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
-      "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
-      "field": "Industrial_ThermalCentrifuge",
+      "owner": "gregtech/api/enums/ItemList",
+      "field": "LargeThermalRefinery",
       "role": "direct",
-      "providerClass": "gtPlusPlus/xmod/gregtech/registration/gregtech/GregtechIndustrialThermalCentrifuge",
-      "providerMethod": "run1",
+      "providerClass": "gregtech/loaders/preload/LoaderMetaTileEntities",
+      "providerMethod": "registerMultiblockControllers",
       "write": "set",
-      "producer": "Reviewed real MTEIndustrialThermalCentrifugeLegacy construction/build -> getStackForm(1) -> set. Legacy in a type name does not mean the registered controller is absent.",
-      "lifecycle": "GTplusplus.init -> CommonProxy.init -> CompatIntermodStaging.init -> HandlerGT.init -> CompatHandler.registerGregtechMachines; reviewed relevant calls have no config/mod-presence gate. -> GregtechIndustrialThermalCentrifuge.run -> run1"
+      "producer": "NEW MTEIndustrialThermalCentrifuge (MTE ID 15538) -> getStackForm(1) -> ItemList.set. This is the current factory controller replacing GregtechItemList.Industrial_ThermalCentrifuge.",
+      "lifecycle": "GTMod.onPreInitialization runs LoaderGTBlockFluid first, then LoaderMetaTileEntities.run -> registerMultiblockControllers."
     },
     {
       "owner": "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList",
