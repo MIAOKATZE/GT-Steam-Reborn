@@ -9,6 +9,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.screen.ModularPanel;
@@ -18,6 +19,7 @@ import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widget.WidgetTree;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
+import com.miaokatze.gtsr.common.gui.mui2.hub.HubClientText;
 import com.miaokatze.miaoui.core.UiBehaviors;
 import com.miaokatze.miaoui.skin.UiSkin;
 import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
@@ -198,7 +200,9 @@ final class WorkerTerminalLayout {
     }
 
     private static String fluidName(WorkerUiSnapshot snapshot) {
-        return snapshot == null || snapshot.fluidName.isEmpty() ? copy(COPY + "unknown_fluid") : snapshot.fluidName;
+        if (snapshot == null || snapshot.fluidName.isEmpty()) return copy(COPY + "unknown_fluid");
+        return FluidRegistry.getFluid(snapshot.fluidName) == null ? snapshot.fluidName
+            : HubClientText.fluid(snapshot.fluidName);
     }
 
     private static TextWidget<?> label(String name, String key) {

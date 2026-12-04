@@ -4270,6 +4270,7 @@ gtsr.entanglement_terminal.heat=Heat
 gtsr.entanglement_terminal.overlimit=Overlimit
 gtsr.entanglement_terminal.instability=Instability
 gtsr.entanglement_terminal.tear=Dimension Tear
+gtsr.entanglement_terminal.tear_short=Dim. tear
 gtsr.entanglement_terminal.solidified=Dimension Solidified
 gtsr.entanglement_terminal.solid_state=Solidified
 gtsr.entanglement_terminal.no_tear=No dimension tear mechanic

@@ -211,7 +211,7 @@ final class EntanglementLayout {
             int gw = (i == metricCount - 1) ? (inner - i * (gaugeW + gaugeGap)) : gaugeW;
             HeroReadoutCard card = new HeroReadoutCard(skin, "ent7.metric." + idx)
                 .readoutStyle(HeroReadoutCard.ReadoutStyle.BOLD_HERO)
-                .title(() -> tr(METRICS[idx]))
+                .title(() -> tr(!wide && idx == 3 ? "tear_short" : METRICS[idx]))
                 .currentText(() -> session.available() ? formatPercentShort(session.metric(idx)) : "—")
                 .nextText(() -> session.metricNext(idx))
                 .deltaText(() -> session.metricDelta(idx))

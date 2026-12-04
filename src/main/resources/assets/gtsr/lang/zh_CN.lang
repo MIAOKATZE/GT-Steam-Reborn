@@ -4266,6 +4266,7 @@ gtsr.entanglement_terminal.heat=热量
 gtsr.entanglement_terminal.overlimit=奇点超限
 gtsr.entanglement_terminal.instability=结构失稳
 gtsr.entanglement_terminal.tear=维度撕裂
+gtsr.entanglement_terminal.tear_short=维度撕裂
 gtsr.entanglement_terminal.solidified=维度固化
 gtsr.entanglement_terminal.solid_state=已固化
 gtsr.entanglement_terminal.no_tear=无维度撕裂机制

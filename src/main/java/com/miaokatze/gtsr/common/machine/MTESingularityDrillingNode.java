@@ -79,6 +79,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
     private int mExtractionCounter = 0;
 
     private String mLastFluidName = "";
+    private String mLastFluidRegistryName = "";
     private int mLastExtractedAmount = 0;
     private int mDisplayRate = 0;
     private Fluid mLockedFluid = null;
@@ -316,6 +317,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
                 mLastExtractedAmount = totalExtracted;
                 mDisplayRate = mLastExtractedAmount;
                 if (extractedFluid != null) {
+                    mLastFluidRegistryName = extractedFluid.getName();
                     mLastFluidName = new FluidStack(extractedFluid, 0).getLocalizedName();
                 }
                 FluidStack toPush = new FluidStack(mLockedFluid, totalExtracted);
@@ -428,6 +430,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
             mExtractionCounter = 0;
             mHasStarted = false;
             mLastFluidName = "";
+            mLastFluidRegistryName = "";
             mLastExtractedAmount = 0;
             mDisplayRate = 0;
             mLockedFluid = null;
@@ -575,7 +578,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
             false,
             mLastExtractedAmount,
             mDisplayRate,
-            mLastFluidName,
+            mLastFluidRegistryName.isEmpty() ? mLastFluidName : mLastFluidRegistryName,
             getCustomName());
     }
 
@@ -674,6 +677,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
         aNBT.setInteger("mExtractionCounter", mExtractionCounter);
         aNBT.setInteger("mDisplayRate", mDisplayRate);
         aNBT.setString("mLastFluidName", mLastFluidName);
+        aNBT.setString("mLastFluidRegistryName", mLastFluidRegistryName);
         aNBT.setInteger("mLastExtractedAmount", mLastExtractedAmount);
         aNBT.setInteger("mDrillTier", mDrillTier);
         if (mLockedFluid != null) {
@@ -735,6 +739,7 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
         if (aNBT.hasKey("mLastFluidName")) {
             mLastFluidName = aNBT.getString("mLastFluidName");
         }
+        mLastFluidRegistryName = aNBT.getString("mLastFluidRegistryName");
         if (aNBT.hasKey("mLastExtractedAmount")) {
             mLastExtractedAmount = aNBT.getInteger("mLastExtractedAmount");
         }
