@@ -93,14 +93,17 @@ dependencies {
     // No need to declare it manually.
 }
 
-// Shared library API; immutable candidate versions may be supplied for isolated integration builds.
+// Prefer the matching local Core build unless a distribution repository was explicitly requested.
 dependencies {
-    // The two authored machine pages use the shared native page and chart API.
-    // The native assembly line registration API first became available in Core 0.2.33.
-    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "0.2.33"
-    def coreDevJar = project.findProperty("miaokatzeCoreDevJar")
-    if (coreDevJar) {
-        api(files(coreDevJar))
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("0.2.34")
+    def coreDevJar = providers.gradleProperty("miaokatzeCoreDevJar").orNull
+    def siblingDevJar = file("../MIAOKATZE-Core/build/libs/miaokatzecore-v${coreVersion}-dev.jar")
+    if (coreDevJar != null) {
+        def candidate = file(coreDevJar)
+        if (!candidate.isFile()) throw new GradleException("Core development JAR does not exist: " + candidate)
+        api(files(candidate))
+    } else if (!providers.gradleProperty("miaokatzeCoreRepository").isPresent() && siblingDevJar.isFile()) {
+        api(files(siblingDevJar))
     } else {
         api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
     }

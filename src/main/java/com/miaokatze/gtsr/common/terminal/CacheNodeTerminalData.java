@@ -9,6 +9,7 @@ import net.minecraft.network.PacketBuffer;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
+import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -37,8 +38,19 @@ public final class CacheNodeTerminalData {
     }
 
     public static byte[] assembleSnapshot(EntityPlayer player, IGregTechTileEntity base) {
+        return assembleSnapshot(player, base, false);
+    }
+
+    public static byte[] assembleMui2Snapshot(EntityPlayer player, IGregTechTileEntity base) {
+        return assembleSnapshot(player, base, true);
+    }
+
+    private static byte[] assembleSnapshot(EntityPlayer player, IGregTechTileEntity base, boolean identifySteam) {
         if (!canUse(player, base)) return null;
         IHubCacheNode node = (IHubCacheNode) base.getMetaTileEntity();
+        // Use the existing hub type for the base steam node only. The legacy editor keeps its original capability tags.
+        String type = node.supportsCapacityTier() ? "node" : "node_out";
+        if (identifySteam && node instanceof MTESteamCacheNode) type = "steam";
         PacketBuffer pb = new PacketBuffer(Unpooled.buffer());
         pb.writeVarIntToBuffer(1);
         CacheHubTerminalData.write(
@@ -48,7 +60,7 @@ public final class CacheNodeTerminalData {
                 base.getYCoord(),
                 base.getZCoord(),
                 base.getWorld().provider.dimensionId,
-                node.supportsCapacityTier() ? "node" : "node_out",
+                type,
                 node.getCustomName(),
                 node.getStoredFluidName(),
                 node.getStoredFluidAmount(),
@@ -67,34 +79,44 @@ public final class CacheNodeTerminalData {
     }
 
     public static void executeAction(EntityPlayer player, IGregTechTileEntity base, int action, byte[] payload) {
-        if (!canUse(player, base) || payload == null || payload.length < 16) return;
+        tryExecuteAction(player, base, action, payload);
+    }
+
+    /** Returns whether the authorized target accepted this specific action. */
+    public static boolean tryExecuteAction(EntityPlayer player, IGregTechTileEntity base, int action, byte[] payload) {
+        if (!canUse(player, base) || payload == null || payload.length < 16) return false;
         IHubCacheNode node = (IHubCacheNode) base.getMetaTileEntity();
         ByteBuf buf = Unpooled.wrappedBuffer(payload);
         if (buf.readInt() != base.getXCoord() || buf.readInt() != base.getYCoord()
             || buf.readInt() != base.getZCoord()
-            || buf.readInt() != base.getWorld().provider.dimensionId) return;
+            || buf.readInt() != base.getWorld().provider.dimensionId) return false;
         switch (action) {
             case CacheHubTerminalData.ACTION_SET_RATE:
-                if (buf.readableBytes() != 8) return;
+                if (buf.readableBytes() != 8) return false;
                 long rate = buf.readLong();
-                if (rate < 0 || rate > node.getMaximumHubTransferRate()) return;
+                if (rate < 0 || rate > node.getMaximumHubTransferRate()) return false;
                 node.setHubTransferRate(rate);
                 break;
             case CacheHubTerminalData.ACTION_SET_CAPACITY:
-                if (!node.supportsCapacityTier() || buf.readableBytes() != 8) return;
+                if (!node.supportsCapacityTier() || buf.readableBytes() != 8) return false;
                 long capacity = buf.readLong();
-                if (capacity < 1 || capacity > node.getMaximumFluidCapacity()) return;
+                if (capacity < 1 || capacity > node.getMaximumFluidCapacity()) return false;
                 node.setFluidCapacityLimit(capacity);
                 break;
             case CacheHubTerminalData.ACTION_RENAME:
-                if (!buf.isReadable()) return;
+                if (!buf.isReadable()) return false;
                 String name = ByteBufUtils.readUTF8String(buf);
-                if (buf.isReadable()) return;
-                node.setCustomName(MTERemoteWorkerNode.sanitizeCustomName(name));
+                if (buf.isReadable()) return false;
+                String cleaned = MTERemoteWorkerNode.sanitizeCustomName(name);
+                boolean markRenamedSteamDirty = node instanceof MTESteamCacheNode
+                    && !cleaned.equals(node.getCustomName());
+                node.setCustomName(cleaned);
+                if (markRenamedSteamDirty) base.markDirty();
                 break;
             default:
-                return;
+                return false;
         }
         base.issueTileUpdate();
+        return true;
     }
 }

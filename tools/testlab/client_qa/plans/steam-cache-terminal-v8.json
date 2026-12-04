@@ -1,0 +1,3208 @@
+[
+  {
+    "op": "group",
+    "name": "steam-cache-terminal-v8-business"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "server"
+      },
+      "call": "getCommandManager|func_71187_D",
+      "args": []
+    },
+    "method": "executeCommand|func_71556_a",
+    "args": [
+      {
+        "ref": "serverPlayer"
+      },
+      "gtsrtest enter"
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 50
+  },
+  {
+    "op": "assert",
+    "name": "fixture.actual-TestLab-server-dimension",
+    "actual": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "dimension|field_71093_bK"
+    },
+    "expected": 1048577,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "fixture.actual-TestLab-client-dimension",
+    "actual": {
+      "target": {
+        "ref": "player"
+      },
+      "field": "dimension|field_71093_bK"
+    },
+    "expected": 1048577,
+    "side": "client"
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "capabilities|field_71075_bZ"
+    },
+    "field": "isFlying|field_75100_b",
+    "value": true
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "sendPlayerAbilities|func_71016_p",
+    "args": []
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "new": "net.minecraft.nbt.NBTTagList"
+    },
+    "save": "p3NearbyInvNBT"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "writeToNBT|func_70442_a",
+    "args": [
+      {
+        "ref": "p3NearbyInvNBT"
+      }
+    ]
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "serverPlayer"
+        },
+        "field": "inventory|field_71071_by"
+      },
+      "field": "currentItem|field_70461_c"
+    },
+    "save": "p3NearbySlot"
+  },
+  {
+    "op": "clearPlayer",
+    "side": "server"
+  },
+  {
+    "op": "placeGt",
+    "side": "server",
+    "name": "p3BindingHub",
+    "class": "com.miaokatze.gtsr.common.machine.MTESteamHubArray",
+    "x": 720,
+    "y": 70,
+    "z": 16
+  },
+  {
+    "op": "wait",
+    "ticks": 25
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "@com.miaokatze.gtsr.common.api.enums.GTSRItemList"
+        },
+        "field": "HubSingularityChip"
+      },
+      "call": "get",
+      "args": [
+        1
+      ]
+    },
+    "save": "p3BindingChip"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "p3BindingHub"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      {
+        "target": {
+          "ref": "p3BindingHub"
+        },
+        "call": "getControllerSlotIndex",
+        "args": []
+      },
+      {
+        "ref": "p3BindingChip"
+      }
+    ]
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "@com.miaokatze.gtsr.common.api.enums.GTSRItemList"
+        },
+        "field": "SteamCacheNode"
+      },
+      "call": "get",
+      "args": [
+        1
+      ]
+    },
+    "save": "p3UnboundNodeStack"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      {
+        "ref": "p3UnboundNodeStack"
+      }
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "field": "currentItem|field_70461_c",
+    "value": 0
+  },
+  {
+    "op": "wait",
+    "ticks": 25
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "p3BindingHub"
+    },
+    "method": "tryHandleNodeBindClick",
+    "args": [
+      {
+        "ref": "p3BindingHubHost"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      true
+    ],
+    "save": "p3BindingHandled"
+  },
+  {
+    "op": "assert",
+    "name": "p3.binding-business-click-handled",
+    "actual": {
+      "ref": "p3BindingHandled"
+    },
+    "expected": true,
+    "side": "server"
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "call": "getHeldItem|func_70694_bm",
+      "args": []
+    },
+    "save": "p3BoundNodeStack"
+  },
+  {
+    "op": "assert",
+    "name": "p3.binding-produced-hub-tag",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "p3BoundNodeStack"
+        },
+        "call": "getTagCompound|func_77978_p",
+        "args": []
+      },
+      "call": "hasKey|func_74764_b",
+      "args": [
+        "gtsr.hubPos"
+      ]
+    },
+    "expected": true,
+    "side": "server"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "world"
+      },
+      "call": "getChunkProvider|func_72863_F",
+      "args": []
+    },
+    "method": "loadChunk|func_73158_c",
+    "args": [
+      45,
+      1
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlock|func_147465_d",
+    "args": [
+      724,
+      69,
+      16,
+      {
+        "target": {
+          "ref": "@net.minecraft.init.Blocks"
+        },
+        "field": "stone|field_150348_b"
+      },
+      0,
+      3
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 724.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 25
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3BoundNodeStack"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "placeBlockAt",
+    "args": [
+      {
+        "ref": "p3BoundNodeStack"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "world"
+      },
+      724,
+      70,
+      16,
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      0
+    ],
+    "save": "p3BoundNodePlaced"
+  },
+  {
+    "op": "assert",
+    "name": "p3.bound-node-actual-GT-item-placement",
+    "actual": {
+      "ref": "p3BoundNodePlaced"
+    },
+    "expected": true,
+    "side": "server"
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "ref": "world"
+      },
+      "call": "getTileEntity|func_147438_o",
+      "args": [
+        724,
+        70,
+        16
+      ]
+    },
+    "save": "p3BoundNodeHost"
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "ref": "p3BoundNodeHost"
+      },
+      "call": "getMetaTileEntity",
+      "args": []
+    },
+    "save": "p3BoundNode"
+  },
+  {
+    "op": "wait",
+    "ticks": 40
+  },
+  {
+    "op": "assert",
+    "name": "p3.bound-node-loaded-binding",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "isBoundToHub",
+      "args": []
+    },
+    "expected": true,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "p3.bound-node-registers-with-real-hub",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "p3BindingHub"
+        },
+        "call": "getCacheNodeListTag",
+        "args": []
+      },
+      "call": "tagCount|func_74745_c",
+      "args": []
+    },
+    "expected": 1,
+    "side": "server"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      {
+        "target": {
+          "target": {
+            "ref": "@com.miaokatze.gtsr.common.api.enums.GTSRItemList"
+          },
+          "field": "HubTerminal"
+        },
+        "call": "get",
+        "args": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "field": "currentItem|field_70461_c",
+    "value": 0
+  },
+  {
+    "op": "wait",
+    "ticks": 25
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "call": "getHeldItem|func_70694_bm",
+      "args": []
+    },
+    "save": "p3NearbyTerminal"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3NearbyTerminal"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "onItemUse|func_77648_a",
+    "args": [
+      {
+        "ref": "p3NearbyTerminal"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "world"
+      },
+      724,
+      70,
+      16,
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ],
+    "save": "p3NearbyUse"
+  },
+  {
+    "op": "assert",
+    "name": "p3.nearby-held-terminal-use-route",
+    "actual": {
+      "ref": "p3NearbyUse"
+    },
+    "expected": true,
+    "side": "server"
+  },
+  {
+    "op": "expectScreen",
+    "name": "p3NearbyInitial",
+    "panel": "cache_node_editor",
+    "slots": 36
+  },
+  {
+    "op": "wait",
+    "ticks": 15
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.real-fixture-class",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "p3BoundNode"
+        },
+        "call": "getClass",
+        "args": []
+      },
+      "call": "getName",
+      "args": []
+    },
+    "expected": "com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode"
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "clientSync",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "screen"
+        },
+        "call": "getSyncManager",
+        "args": []
+      },
+      "call": "getSyncHandler",
+      "args": [
+        "cache_node_editor",
+        "hub_session:0"
+      ]
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "serverSync",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getSyncManager",
+        "args": []
+      },
+      "call": "getSyncHandler",
+      "args": [
+        "cache_node_editor",
+        "hub_session:0"
+      ]
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.legacy-packet-type",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "ref": "@com.miaokatze.gtsr.common.terminal.CacheHubTerminalData"
+          },
+          "call": "readList",
+          "args": [
+            {
+              "target": {
+                "ref": "@com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData"
+              },
+              "call": "assembleSnapshot",
+              "args": [
+                {
+                  "ref": "serverPlayer"
+                },
+                {
+                  "ref": "p3BoundNodeHost"
+                }
+              ]
+            }
+          ]
+        },
+        "call": "get",
+        "args": [
+          0
+        ]
+      },
+      "field": "type"
+    },
+    "expected": "node"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.MUI2-packet-type",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "ref": "clientSync"
+          },
+          "field": "view"
+        },
+        "call": "selectedRow",
+        "args": []
+      },
+      "call": "type",
+      "args": []
+    },
+    "expected": "steam"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.node-dimension",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "key"
+      },
+      "field": "dim"
+    },
+    "expected": 1048577
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.node-coordinate-x",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "key"
+      },
+      "field": "x"
+    },
+    "expected": 724
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.node-coordinate-y",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "key"
+      },
+      "field": "y"
+    },
+    "expected": 70
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.node-coordinate-z",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "key"
+      },
+      "field": "z"
+    },
+    "expected": 16
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.server-open-anchor",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getGuiData",
+        "args": []
+      },
+      "call": "getTileEntity",
+      "args": []
+    },
+    "expected": {
+      "ref": "p3BoundNodeHost"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-wide.nei-container-x",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiLeft|field_147003_i"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "x"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-wide.nei-container-y",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiTop|field_147009_r"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "y"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-wide.nei-container-width",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "xSize|field_146999_f"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "width"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-wide.nei-container-height",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "ySize|field_147000_g"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "height"
+    }
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-v8-native-wide"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "saveAllChunks|func_73044_a",
+    "args": [
+      true,
+      null
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "world"
+      },
+      "call": "getSaveHandler|func_72860_G",
+      "args": []
+    },
+    "method": "flush|func_75759_a|func_73041_k",
+    "args": []
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.before-rename.name",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": ""
+  },
+  {
+    "op": "text",
+    "widget": "cache8.name",
+    "text": "Pilot Steam"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.rename"
+  },
+  {
+    "op": "wait",
+    "ticks": 20
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.rename-client-single-submission",
+    "actual": {
+      "target": {
+        "ref": "clientSync"
+      },
+      "field": "clientSequence"
+    },
+    "expected": 1
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.rename-server-single-action",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledSequence"
+    },
+    "expected": 1
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.rename-applied.name",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 724.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 35
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3NearbyTerminal"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "onItemUse|func_77648_a",
+    "args": [
+      {
+        "ref": "p3NearbyTerminal"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "world"
+      },
+      724,
+      70,
+      16,
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ],
+    "save": "p3NearbyUse"
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.direct-reopen",
+    "panel": "cache_node_editor"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.close-reopen-retains-name",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "wait",
+    "ticks": 14
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "clientSync",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "screen"
+        },
+        "call": "getSyncManager",
+        "args": []
+      },
+      "call": "getSyncHandler",
+      "args": [
+        "cache_node_editor",
+        "hub_session:0"
+      ]
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "serverSync",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getSyncManager",
+        "args": []
+      },
+      "call": "getSyncHandler",
+      "args": [
+        "cache_node_editor",
+        "hub_session:0"
+      ]
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "oldRate",
+    "value": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "oldCapacity",
+    "value": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "p3BoundNode"
+    },
+    "method": "fill",
+    "args": [
+      {
+        "target": {
+          "ref": "@net.minecraftforge.fluids.FluidRegistry"
+        },
+        "call": "getFluidStack",
+        "args": [
+          "steam",
+          2000000
+        ]
+      },
+      true
+    ],
+    "save": "seededSteam"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.production-fill-input",
+    "actual": {
+      "ref": "seededSteam"
+    },
+    "expected": 2000000
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.live-readback-stored",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "cache"
+      },
+      "field": "stored"
+    },
+    "expected": 2000000
+  },
+  {
+    "op": "resize",
+    "width": 760,
+    "height": 480,
+    "scale": 2
+  },
+  {
+    "op": "wait",
+    "ticks": 10
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-narrow.nei-container-x",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiLeft|field_147003_i"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "x"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-narrow.nei-container-y",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiTop|field_147009_r"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "y"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-narrow.nei-container-width",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "xSize|field_146999_f"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "width"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-narrow.nei-container-height",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "ySize|field_147000_g"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "height"
+    }
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-v8-native-narrow"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.rate"
+  },
+  {
+    "op": "wait",
+    "ticks": 7
+  },
+  {
+    "op": "text",
+    "widget": "cache8.numeric",
+    "text": "2000001"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.confirm"
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.over-limit-local-submit-count",
+    "actual": {
+      "target": {
+        "ref": "clientSync"
+      },
+      "field": "clientSequence"
+    },
+    "expected": 0
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.over-limit-local-draft-retained",
+    "actual": {
+      "target": {
+        "widget": "cache8.numeric"
+      },
+      "call": "getText",
+      "args": []
+    },
+    "expected": "2000001"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.over-limit-local-rate-unchanged",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": {
+      "ref": "oldRate"
+    }
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-v8-native-ineligible-value"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.cancel"
+  },
+  {
+    "op": "wait",
+    "ticks": 7
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "invalidRangeBuffer",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "position",
+      "args": [
+        {
+          "new": "com.miaokatze.gtsr.common.gui.mui2.hub.HubNodeKey",
+          "args": [
+            724,
+            70,
+            16,
+            1048577
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "invalidRangeBuffer"
+    },
+    "method": "writeLong",
+    "args": [
+      {
+        "long": 2000001
+      }
+    ]
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "invalidRange",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "bytes",
+      "args": [
+        {
+          "ref": "invalidRangeBuffer"
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "invalidRangeBuffer"
+    },
+    "method": "release",
+    "args": []
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "clientSync"
+    },
+    "method": "submit",
+    "args": [
+      7,
+      {
+        "ref": "invalidRange"
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 18
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.over-limit-server-received-command",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledSequence"
+    },
+    "expected": 1
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.over-limit-server-rejected-command",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledStatus"
+    },
+    "expected": 2
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.over-limit-server-keeps-rate",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": {
+      "ref": "oldRate"
+    }
+  },
+  {
+    "op": "click",
+    "widget": "cache8.rate"
+  },
+  {
+    "op": "wait",
+    "ticks": 7
+  },
+  {
+    "op": "text",
+    "widget": "cache8.numeric",
+    "text": "123457"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.confirm"
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.rate-client-single-submission",
+    "actual": {
+      "target": {
+        "ref": "clientSync"
+      },
+      "field": "clientSequence"
+    },
+    "expected": 2
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.rate-server-single-action",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledSequence"
+    },
+    "expected": 2
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.rate-applied.rate",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": 123457
+  },
+  {
+    "op": "click",
+    "widget": "cache8.capacity"
+  },
+  {
+    "op": "wait",
+    "ticks": 7
+  },
+  {
+    "op": "text",
+    "widget": "cache8.numeric",
+    "text": "1234567"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.cancel"
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.cancel-keeps-rate-and-capacity",
+    "actual": {
+      "target": {
+        "ref": "clientSync"
+      },
+      "field": "clientSequence"
+    },
+    "expected": 2
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.cancel-keeps-capacity",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    },
+    "expected": {
+      "ref": "oldCapacity"
+    }
+  },
+  {
+    "op": "click",
+    "widget": "cache8.capacity"
+  },
+  {
+    "op": "wait",
+    "ticks": 7
+  },
+  {
+    "op": "text",
+    "widget": "cache8.numeric",
+    "text": "1234567"
+  },
+  {
+    "op": "click",
+    "widget": "cache8.confirm"
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.capacity-client-single-submission",
+    "actual": {
+      "target": {
+        "ref": "clientSync"
+      },
+      "field": "clientSequence"
+    },
+    "expected": 3
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.capacity-server-single-action",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledSequence"
+    },
+    "expected": 3
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.capacity-applied.name",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.capacity-applied.rate",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.capacity-applied.capacity",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.lower-limit-keeps-existing-steam",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getStoredFluidAmount",
+      "args": []
+    },
+    "expected": 2000000
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.lower-limit-refuses-new-steam",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "fill",
+      "args": [
+        {
+          "target": {
+            "ref": "@net.minecraftforge.fluids.FluidRegistry"
+          },
+          "call": "getFluidStack",
+          "args": [
+            "steam",
+            64
+          ]
+        },
+        false
+      ]
+    },
+    "expected": 0
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "wrongDimensionBuffer",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "position",
+      "args": [
+        {
+          "new": "com.miaokatze.gtsr.common.gui.mui2.hub.HubNodeKey",
+          "args": [
+            724,
+            70,
+            16,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "wrongDimensionBuffer"
+    },
+    "method": "writeLong",
+    "args": [
+      {
+        "long": 23456
+      }
+    ]
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "wrongDimension",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "bytes",
+      "args": [
+        {
+          "ref": "wrongDimensionBuffer"
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "wrongDimensionBuffer"
+    },
+    "method": "release",
+    "args": []
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "clientSync"
+    },
+    "method": "submit",
+    "args": [
+      7,
+      {
+        "ref": "wrongDimension"
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.wrong-dimension-server-rejected",
+    "actual": {
+      "target": {
+        "ref": "serverSync"
+      },
+      "field": "handledStatus"
+    },
+    "expected": 2
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.wrong-dimension-unchanged.rate",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.wrong-dimension-unchanged.capacity",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 738.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 24
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.direct-distance-gate",
+    "actual": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData"
+      },
+      "call": "canUse",
+      "args": [
+        {
+          "ref": "serverPlayer"
+        },
+        {
+          "ref": "p3BoundNodeHost"
+        }
+      ]
+    },
+    "expected": false
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3NearbyTerminal"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "onItemRightClick|func_77659_a",
+    "args": [
+      {
+        "ref": "p3NearbyTerminal"
+      },
+      {
+        "ref": "world"
+      },
+      {
+        "ref": "serverPlayer"
+      }
+    ]
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.terminal-history",
+    "panel": "machine_terminal_history"
+  },
+  {
+    "op": "wait",
+    "ticks": 18
+  },
+  {
+    "op": "click",
+    "widget": "machine_history_row_0"
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.selected-history-reopen",
+    "panel": "cache_node_editor"
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "clientSync",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "screen"
+        },
+        "call": "getSyncManager",
+        "args": []
+      },
+      "call": "getSyncHandler",
+      "args": [
+        "cache_node_editor",
+        "hub_session:0"
+      ]
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.history-factory-actual-target",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getGuiData",
+        "args": []
+      },
+      "call": "getTileEntity",
+      "args": []
+    },
+    "expected": {
+      "ref": "p3BoundNodeHost"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.history-object-is-remote",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getGuiData",
+        "args": []
+      },
+      "field": "remote"
+    },
+    "expected": true
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.history-has-granted-access",
+    "actual": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData"
+      },
+      "call": "canUse",
+      "args": [
+        {
+          "ref": "serverPlayer"
+        },
+        {
+          "ref": "p3BoundNodeHost"
+        }
+      ]
+    },
+    "expected": true
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.history-uses-same-steam-snapshot",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "ref": "clientSync"
+          },
+          "field": "view"
+        },
+        "call": "selectedRow",
+        "args": []
+      },
+      "call": "type",
+      "args": []
+    },
+    "expected": "steam"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.history-readback-name",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "ref": "clientSync"
+          },
+          "field": "view"
+        },
+        "call": "selectedRow",
+        "args": []
+      },
+      "call": "name",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.history-readback-rate",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "cache"
+      },
+      "field": "actualRate"
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.history-readback-capacity",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "ref": "clientSync"
+            },
+            "field": "view"
+          },
+          "call": "selectedRow",
+          "args": []
+        },
+        "field": "cache"
+      },
+      "field": "cap"
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-history.nei-container-x",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiLeft|field_147003_i"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "x"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-history.nei-container-y",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "guiTop|field_147009_r"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "y"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-history.nei-container-width",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "xSize|field_146999_f"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "width"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam-v8-native-history.nei-container-height",
+    "actual": {
+      "target": {
+        "ref": "gui"
+      },
+      "field": "ySize|field_147000_g"
+    },
+    "expected": {
+      "target": {
+        "target": {
+          "ref": "panel"
+        },
+        "call": "getArea",
+        "args": []
+      },
+      "field": "height"
+    }
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-v8-native-history"
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-v8-native-history-position-tooltip",
+    "hover": "cache8.details"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.history-full-coordinates-on-hover",
+    "actual": {
+      "call": "getAsStrings",
+      "target": {
+        "call": "getRichText",
+        "target": {
+          "call": "getTooltip",
+          "target": {
+            "widget": "cache8.details"
+          },
+          "args": []
+        },
+        "args": []
+      },
+      "args": []
+    },
+    "expected": "[1048577 · 724,70,16]"
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "permissionDeniedBuffer",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "position",
+      "args": [
+        {
+          "new": "com.miaokatze.gtsr.common.gui.mui2.hub.HubNodeKey",
+          "args": [
+            724,
+            70,
+            16,
+            1048577
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "permissionDeniedBuffer"
+    },
+    "method": "writeLong",
+    "args": [
+      {
+        "long": 42000
+      }
+    ]
+  },
+  {
+    "op": "evaluate",
+    "side": "client",
+    "save": "permissionDenied",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalViewState"
+      },
+      "call": "bytes",
+      "args": [
+        {
+          "ref": "permissionDeniedBuffer"
+        }
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "client",
+    "target": {
+      "ref": "permissionDeniedBuffer"
+    },
+    "method": "release",
+    "args": []
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      null
+    ]
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.terminal-grant-revoked-without-item",
+    "actual": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData"
+      },
+      "call": "canUse",
+      "args": [
+        {
+          "ref": "serverPlayer"
+        },
+        {
+          "ref": "p3BoundNodeHost"
+        }
+      ]
+    },
+    "expected": false
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData"
+    },
+    "method": "tryExecuteAction",
+    "args": [
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "p3BoundNodeHost"
+      },
+      7,
+      {
+        "ref": "permissionDenied"
+      }
+    ],
+    "save": "deniedResult"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.authoritative-operation-denied-without-grant",
+    "actual": {
+      "ref": "deniedResult"
+    },
+    "expected": false
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.permission-denial-keeps-values.name",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.permission-denial-keeps-values.rate",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.permission-denial-keeps-values.capacity",
+    "actual": {
+      "target": {
+        "ref": "p3BoundNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 723.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      {
+        "target": {
+          "target": {
+            "ref": "@com.miaokatze.gtsr.common.api.enums.GTSRItemList"
+          },
+          "field": "ReinforcedSteamCacheNode"
+        },
+        "call": "get",
+        "args": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      1,
+      {
+        "target": {
+          "target": {
+            "ref": "@com.miaokatze.gtsr.common.api.enums.GTSRItemList"
+          },
+          "field": "SteamEntangledSingularity"
+        },
+        "call": "get",
+        "args": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 10
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "target": {
+          "ref": "world"
+        },
+        "call": "getTileEntity|func_147438_o",
+        "args": [
+          720,
+          70,
+          16
+        ]
+      },
+      "call": "getMetaTileEntity",
+      "args": []
+    },
+    "method": "tryHandleNodeBindClick",
+    "args": [
+      {
+        "target": {
+          "ref": "world"
+        },
+        "call": "getTileEntity|func_147438_o",
+        "args": [
+          720,
+          70,
+          16
+        ]
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      true
+    ],
+    "save": "reinforcedBound"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-binding-handled",
+    "actual": {
+      "ref": "reinforcedBound"
+    },
+    "expected": true
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-binding-charged-singularity",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "serverPlayer"
+        },
+        "field": "inventory|field_71071_by"
+      },
+      "call": "getStackInSlot|func_70301_a",
+      "args": [
+        1
+      ]
+    },
+    "expected": null
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "reinforcedItem",
+    "value": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "call": "getHeldItem|func_70694_bm",
+      "args": []
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-binding-wrote-target",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "reinforcedItem"
+        },
+        "call": "getTagCompound|func_77978_p",
+        "args": []
+      },
+      "call": "hasKey|func_74764_b",
+      "args": [
+        "gtsr.hubPos"
+      ]
+    },
+    "expected": true
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlock|func_147465_d",
+    "args": [
+      728,
+      69,
+      16,
+      {
+        "target": {
+          "ref": "@net.minecraft.init.Blocks"
+        },
+        "field": "stone|field_150348_b"
+      },
+      0,
+      3
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 728.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "reinforcedItem"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "placeBlockAt",
+    "args": [
+      {
+        "ref": "reinforcedItem"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "world"
+      },
+      728,
+      70,
+      16,
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      0
+    ],
+    "save": "reinforcedPlaced"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-placed-from-bound-item",
+    "actual": {
+      "ref": "reinforcedPlaced"
+    },
+    "expected": true
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "reinforcedHost",
+    "value": {
+      "target": {
+        "ref": "world"
+      },
+      "call": "getTileEntity|func_147438_o",
+      "args": [
+        728,
+        70,
+        16
+      ]
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      {
+        "ref": "p3NearbyTerminal"
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 15
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3NearbyTerminal"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "onItemUse|func_77648_a",
+    "args": [
+      {
+        "ref": "p3NearbyTerminal"
+      },
+      {
+        "ref": "serverPlayer"
+      },
+      {
+        "ref": "world"
+      },
+      728,
+      70,
+      16,
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.reinforced-direct-control",
+    "panel": "cache_node_editor"
+  },
+  {
+    "op": "wait",
+    "ticks": 14
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.reinforced-direct-type-keeps-legacy",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "target": {
+                "ref": "screen"
+              },
+              "call": "getSyncManager",
+              "args": []
+            },
+            "call": "getSyncHandler",
+            "args": [
+              "cache_node_editor",
+              "hub_session:0"
+            ]
+          },
+          "field": "view"
+        },
+        "call": "selectedRow",
+        "args": []
+      },
+      "call": "type",
+      "args": []
+    },
+    "expected": "node"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-direct-control-is-real",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getGuiData",
+        "args": []
+      },
+      "call": "getTileEntity",
+      "args": []
+    },
+    "expected": {
+      "ref": "reinforcedHost"
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 738.5
+      },
+      {
+        "double": 71
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "p3NearbyTerminal"
+      },
+      "call": "getItem|func_77973_b",
+      "args": []
+    },
+    "method": "onItemRightClick|func_77659_a",
+    "args": [
+      {
+        "ref": "p3NearbyTerminal"
+      },
+      {
+        "ref": "world"
+      },
+      {
+        "ref": "serverPlayer"
+      }
+    ]
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.reinforced-terminal-history",
+    "panel": "machine_terminal_history"
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "click",
+    "widget": "machine_history_row_0"
+  },
+  {
+    "op": "expectScreen",
+    "name": "steam.reinforced-selected-history-control",
+    "panel": "cache_node_editor"
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.reinforced-history-real-target",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getGuiData",
+        "args": []
+      },
+      "call": "getTileEntity",
+      "args": []
+    },
+    "expected": {
+      "ref": "reinforcedHost"
+    }
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.reinforced-history-type-keeps-legacy",
+    "actual": {
+      "target": {
+        "target": {
+          "target": {
+            "target": {
+              "target": {
+                "ref": "screen"
+              },
+              "call": "getSyncManager",
+              "args": []
+            },
+            "call": "getSyncHandler",
+            "args": [
+              "cache_node_editor",
+              "hub_session:0"
+            ]
+          },
+          "field": "view"
+        },
+        "call": "selectedRow",
+        "args": []
+      },
+      "call": "type",
+      "args": []
+    },
+    "expected": "node"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "steam.reinforced-history-legacy-widget-present",
+    "actual": {
+      "target": {
+        "widget": "hub_name"
+      },
+      "call": "getName",
+      "args": []
+    },
+    "expected": "hub_name"
+  },
+  {
+    "op": "screenshot",
+    "name": "steam-reinforced-native-history-control"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 16
+  },
+  {
+    "op": "group",
+    "name": "steam-cache-terminal-v8-disk-readback"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "saveAllChunks|func_73044_a",
+    "args": [
+      true,
+      null
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "world"
+      },
+      "call": "getSaveHandler|func_72860_G",
+      "args": []
+    },
+    "method": "flush|func_75759_a|func_73041_k",
+    "args": []
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "freshAnvilLoader",
+    "value": {
+      "target": {
+        "target": {
+          "ref": "world"
+        },
+        "call": "getSaveHandler|func_72860_G",
+        "args": []
+      },
+      "call": "getChunkLoader|func_75763_a",
+      "args": [
+        {
+          "target": {
+            "ref": "world"
+          },
+          "field": "provider|field_73011_w"
+        }
+      ]
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "diskChunk",
+    "value": {
+      "target": {
+        "ref": "freshAnvilLoader"
+      },
+      "call": "loadChunk|func_75815_a",
+      "args": [
+        {
+          "ref": "world"
+        },
+        45,
+        1
+      ]
+    }
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "steamDiskHost",
+    "value": {
+      "target": {
+        "ref": "diskChunk"
+      },
+      "call": "getTileEntityUnsafe",
+      "args": [
+        4,
+        70,
+        0
+      ]
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-rebuilt-independent-gt-tile",
+    "actual": {
+      "target": {
+        "ref": "steamDiskHost"
+      },
+      "call": "equals",
+      "args": [
+        {
+          "ref": "p3BoundNodeHost"
+        }
+      ]
+    },
+    "expected": false
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "save": "diskNode",
+    "value": {
+      "target": {
+        "ref": "steamDiskHost"
+      },
+      "call": "getMetaTileEntity",
+      "args": []
+    }
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-node-class",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "diskNode"
+        },
+        "call": "getClass",
+        "args": []
+      },
+      "call": "getName",
+      "args": []
+    },
+    "expected": "com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-node-name",
+    "actual": {
+      "target": {
+        "ref": "diskNode"
+      },
+      "call": "getCustomName",
+      "args": []
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-node-rate",
+    "actual": {
+      "target": {
+        "ref": "diskNode"
+      },
+      "call": "getEffectiveHubTransferRate",
+      "args": []
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-node-capacity",
+    "actual": {
+      "target": {
+        "ref": "diskNode"
+      },
+      "call": "getFluidCapacityLong",
+      "args": []
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-node-stored",
+    "actual": {
+      "target": {
+        "ref": "diskNode"
+      },
+      "call": "getStoredFluidAmount",
+      "args": []
+    },
+    "expected": 2000000
+  },
+  {
+    "op": "snapshotNbt",
+    "side": "server",
+    "target": {
+      "ref": "steamDiskHost"
+    },
+    "save": "steamDiskNbt"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-gt-nbt-name",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "steamDiskNbt"
+        },
+        "call": "getCompoundTag|func_74775_l",
+        "args": [
+          "display"
+        ]
+      },
+      "call": "getString|func_74779_i",
+      "args": [
+        "Name"
+      ]
+    },
+    "expected": "Pilot Steam"
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-gt-nbt-rate",
+    "actual": {
+      "target": {
+        "ref": "steamDiskNbt"
+      },
+      "call": "getLong|func_74763_f",
+      "args": [
+        "gtsr.transferRate"
+      ]
+    },
+    "expected": 123457
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-gt-nbt-capacity",
+    "actual": {
+      "target": {
+        "ref": "steamDiskNbt"
+      },
+      "call": "getLong|func_74763_f",
+      "args": [
+        "gtsr.capacityLimit"
+      ]
+    },
+    "expected": 1234567
+  },
+  {
+    "op": "assert",
+    "side": "server",
+    "name": "steam.disk-gt-nbt-bound-dimension",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "steamDiskNbt"
+        },
+        "call": "getCompoundTag|func_74775_l",
+        "args": [
+          "gtsr.hubPos"
+        ]
+      },
+      "call": "getInteger|func_74762_e",
+      "args": [
+        "dim"
+      ]
+    },
+    "expected": 1048577
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "method": "readFromNBT|func_70443_b",
+    "args": [
+      {
+        "ref": "p3NearbyInvNBT"
+      }
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventory|field_71071_by"
+    },
+    "field": "currentItem|field_70461_c",
+    "value": {
+      "ref": "p3NearbySlot"
+    }
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "method": "detectAndSendChanges|func_75142_b",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 20
+  }
+]

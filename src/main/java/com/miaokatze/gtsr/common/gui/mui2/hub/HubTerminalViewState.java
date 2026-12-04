@@ -147,6 +147,10 @@ public final class HubTerminalViewState {
         if (selectedRow() != null) names.put(selected, text);
     }
 
+    void clearNameDraft() {
+        names.remove(selected);
+    }
+
     public void edit(int action) {
         Row row = selectedRow();
         if (row == null || row.cache == null || !row.online() || (action == 8 && !row.capacity())) return;

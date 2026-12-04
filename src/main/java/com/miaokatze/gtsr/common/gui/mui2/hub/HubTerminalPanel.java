@@ -31,6 +31,8 @@ import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
+import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
+import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 
@@ -44,7 +46,9 @@ public final class HubTerminalPanel {
         PanelSyncManager manager) {
         HubTerminalSession session = new HubTerminalSession(factory, data, machine);
         manager.syncValue(HubTerminalSession.SYNC_KEY, session);
-        return new View(factory, session).build();
+        boolean canShowSteamPilot = manager.isClient() && factory.type == TerminalUiType.CACHE_NODE
+            && (machine == null || machine instanceof MTESteamCacheNode);
+        return new View(factory, session, canShowSteamPilot).build();
     }
 
     private static final class View {
@@ -52,14 +56,16 @@ public final class HubTerminalPanel {
         final HubTerminalFactory factory;
         final HubTerminalSession session;
         final HubTerminalViewState view;
+        final boolean canShowSteamPilot;
         final PagedWidget.Controller pages = new PagedWidget.Controller();
         TextFieldWidget numberField;
         String language = "";
 
-        View(HubTerminalFactory factory, HubTerminalSession session) {
+        View(HubTerminalFactory factory, HubTerminalSession session, boolean canShowSteamPilot) {
             this.factory = factory;
             this.session = session;
             this.view = session.view;
+            this.canShowSteamPilot = canShowSteamPilot;
             this.view.searchText = row -> HubClientText.name(row) + " "
                 + row.type()
                 + (row.cache == null ? "" : " " + HubClientText.fluid(row.cache.fluid) + " " + row.cache.fluid);
@@ -331,7 +337,15 @@ public final class HubTerminalPanel {
                         .widthRelOffset(1f, -16)
                         .heightRelOffset(1f, -6))
                 .onUpdateListener(panel -> {
+                    boolean firstSteamCandidate = canShowSteamPilot && view.revision == 0;
                     session.consume(view);
+                    if (firstSteamCandidate && view.revision != 0) {
+                        HubTerminalViewState.Row row = view.selectedRow();
+                        if (row != null && "steam".equals(row.type())) {
+                            SteamCacheTerminalPanel.install(panel, session);
+                            return;
+                        }
+                    }
                     String nextLanguage = HubClientText.language();
                     if (!language.equals(nextLanguage)) {
                         language = nextLanguage;
@@ -755,7 +769,7 @@ public final class HubTerminalPanel {
     }
 
     /** Native text input semantics with explicit Enter/escape draft handling; never edits a server value. */
-    private static final class CommandField extends TextFieldWidget {
+    static final class CommandField extends TextFieldWidget {
 
         private final Runnable enter, escape;
 

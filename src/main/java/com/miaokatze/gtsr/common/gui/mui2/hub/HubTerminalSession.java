@@ -19,6 +19,7 @@ import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2SessionGate;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
+import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.CacheHubTerminalData;
 import com.miaokatze.gtsr.common.terminal.CacheNodeTerminalData;
@@ -77,7 +78,7 @@ public final class HubTerminalSession extends SyncHandler<HubTerminalSession> {
     private byte[] assemble() {
         switch (factory.type) {
             case CACHE_NODE:
-                return CacheNodeTerminalData.assembleSnapshot(data.getPlayer(), (IGregTechTileEntity) tile);
+                return CacheNodeTerminalData.assembleMui2Snapshot(data.getPlayer(), (IGregTechTileEntity) tile);
             case SINGULARITY_HUB:
                 return SingularityHubTerminalData.assembleSnapshot((MTESingularityDrillingHub) machine);
             default:
@@ -175,7 +176,9 @@ public final class HubTerminalSession extends SyncHandler<HubTerminalSession> {
             if (check.readInt() != data.getX() || check.readInt() != data.getY()
                 || check.readInt() != data.getZ()
                 || check.readInt() != data.getWorld().provider.dimensionId) return REJECTED;
-            CacheNodeTerminalData.executeAction(data.getPlayer(), (IGregTechTileEntity) tile, action, payload);
+            boolean applied = CacheNodeTerminalData
+                .tryExecuteAction(data.getPlayer(), (IGregTechTileEntity) tile, action, payload);
+            if (!applied && machine instanceof MTESteamCacheNode) return REJECTED;
         } else if (factory.type == TerminalUiType.SINGULARITY_HUB) {
             // Deliberately preserve the legacy 64-block ordinary-action range. Teleport has its own 8-block check.
             SingularityHubTerminalData
