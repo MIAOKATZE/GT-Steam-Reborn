@@ -30,8 +30,15 @@ final class CriticalLoomTerminalLayout {
         "ui.terminal.tab.engineering", "tab.inventory" };
     private static final String[] CONTROLLER_TABS = { "ui.terminal.tab.overview", "ui.terminal.tab.runtime",
         "tab.inventory" };
+    private static final int MAX_PANEL_WIDTH = 485;
+    private static final int WIDE_CONTENT_HEIGHT = 330;
+    static final int NARROW_CONTENT_HEIGHT = 350;
 
     private CriticalLoomTerminalLayout() {}
+
+    static int contentHeight(int viewportWidth) {
+        return viewportWidth - 12 < MAX_PANEL_WIDTH ? NARROW_CONTENT_HEIGHT : WIDE_CONTENT_HEIGHT;
+    }
 
     public static void mount(ModularPanel panel, UiSkin.Context skin, boolean loom, int viewportWidth,
         int viewportHeight) {
@@ -55,7 +62,7 @@ final class CriticalLoomTerminalLayout {
         if (!content.remove(navigation) || !previousRoot.remove(viewport)) {
             throw new IllegalStateException("Could not move Critical viewport content");
         }
-        int width = Math.min(485, viewportWidth - 12);
+        int width = Math.min(MAX_PANEL_WIDTH, viewportWidth - 12);
         int height = Math.min(356, viewportHeight - 4);
         int[] pageIndices = loom ? new int[] { 0, 1, 2, 3 } : new int[] { 0, 1, 3 };
         String[] labels = loom ? LOOM_TABS : CONTROLLER_TABS;
@@ -70,7 +77,7 @@ final class CriticalLoomTerminalLayout {
             String key = "gtsr.critical." + labels[i];
             folder.addTab(prefix + pageIndices[i], () -> StatCollector.translateToLocal(key), null);
         }
-        boolean narrow = width < 485;
+        boolean narrow = width < MAX_PANEL_WIDTH;
         if (narrow) fitControls(content, width - 27, loom);
         viewport.pos(5, 22)
             .size(width - 10, height - (narrow ? 44 : 26))
@@ -114,7 +121,7 @@ final class CriticalLoomTerminalLayout {
                     .icon("arrow_down")
                     .action(
                         () -> area.getScrollY()
-                            .scrollTo(area, 350))
+                            .scrollTo(area, NARROW_CONTENT_HEIGHT))
                     .pos(width - 24, height - 19)
                     .size(17, 15));
         }

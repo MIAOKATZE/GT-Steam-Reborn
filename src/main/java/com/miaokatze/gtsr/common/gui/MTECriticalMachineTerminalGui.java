@@ -81,17 +81,21 @@ public final class MTECriticalMachineTerminalGui {
         viewer = data.getPlayer();
         registerSyncValues(manager);
         ModularPanel panel = getBasePanel(data, manager, settings);
-        panel.child(createMainColumn(panel, manager));
         if (manager.isClient()) {
             boolean loom = multiblock != null ? multiblock.isKindSelector()
                 : data instanceof RemoteTerminalGuiData remote && remote.loomController;
             var skin = V9MachineUi.industrial();
             var viewport = V9MachineUi.viewport();
+            int loomHeight = loom ? CriticalLoomTerminalLayout.contentHeight(viewport.getScaledWidth())
+                : CriticalLoomTerminalLayout.NARROW_CONTENT_HEIGHT;
+            panel.child(createMainColumn(manager, loomHeight));
             if (loom) CriticalLoomTerminalLayout
                 .mount(panel, skin, true, viewport.getScaledWidth(), viewport.getScaledHeight());
             else CriticalTerminalTelemetry
                 .mount(panel, manager, skin, viewport.getScaledWidth(), viewport.getScaledHeight(), () -> armedAction);
             V9MachineUi.skin(panel, skin);
+        } else {
+            panel.child(createMainColumn(panel, manager));
         }
         return panel;
     }
@@ -128,6 +132,10 @@ public final class MTECriticalMachineTerminalGui {
     }
 
     public Flow createMainColumn(ModularPanel panel, PanelSyncManager manager) {
+        return createMainColumn(manager, CriticalLoomTerminalLayout.NARROW_CONTENT_HEIGHT);
+    }
+
+    private Flow createMainColumn(PanelSyncManager manager, int contentHeight) {
         // Every page and handler exists on both sides; navigation only changes local presentation.
         PagedWidget<?> pages = new PagedWidget<>().name("critical_pages")
             .size(463, 252)
@@ -174,7 +182,7 @@ public final class MTECriticalMachineTerminalGui {
         }
         Flow content = Flow.column()
             .pos(0, 0)
-            .size(475, 350)
+            .size(475, contentHeight)
             .padding(6)
             .child(statusHeader(manager))
             .child(tabs)
@@ -182,7 +190,7 @@ public final class MTECriticalMachineTerminalGui {
             .child(actionBar(manager));
         return Flow.column()
             .child(
-                TerminalViewport.wrapExact("critical_terminal_viewport", content, 475, 350)
+                TerminalViewport.wrapExact("critical_terminal_viewport", content, 475, contentHeight)
                     .sizeRel(1f));
     }
 

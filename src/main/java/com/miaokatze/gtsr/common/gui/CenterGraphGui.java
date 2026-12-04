@@ -495,7 +495,8 @@ public final class CenterGraphGui {
                         .right(4)
                         .top(201)
                         .size(32, 13));
-            nodeDetails.child(label(() -> "NC", 5, 221, 24, 14).setEnabledIf(w -> hasCircuit()));
+            nodeDetails
+                .child(label(() -> tr("terminal.circuit_short"), 5, 221, 24, 14).setEnabledIf(w -> hasCircuit()));
             nodeDetails.child(
                 circuit.pos(31, 221)
                     .size(25, 13)
@@ -1925,7 +1926,7 @@ public final class CenterGraphGui {
             }
             if (node.process.hasCircuitSlot()) {
                 int line = y + portOffset(node) - 12;
-                caption(context, "NC", x + 2, line, 25, 12, 0xFFC8C2B2);
+                caption(context, tr("terminal.circuit_short"), x + 2, line, 25, 12, 0xFFC8C2B2);
                 TerminalUiStyle.SLOT_FRAME.draw(context, x + 32, line, 14, 12, theme);
                 if (node.circuit > 0)
                     caption(context, Integer.toString(node.circuit), x + 33, line, 15, 12, 0xFFE2CA9E);

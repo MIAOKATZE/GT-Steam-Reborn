@@ -4940,6 +4940,7 @@ gtsr.gui.critical_me.limit=每槽上限
 gtsr.gui.critical_me.available=当前可用：%s
 
 # v2.1.5 cluster processing and terminal layouts
+gtsr.critical.ui.terminal.legend.title=状态指示灯
 gtsr.critical.ui.terminal.tab.progress=施工概览
 gtsr.critical.ui.terminal.tab.materials=物料账本
 gtsr.critical.ui.terminal.tab.engineering=工程配置
@@ -5288,6 +5289,7 @@ item.ore_integration_module.secondary-3.name=副产物增幅拓展模块包 III 
 item.ore_integration_module.logistics-3.name=物流拓展模块包 III 级
 item.ore_integration_module.invalid.name=无效的拓展模块包
 
+gtsr.ore_center.graph.terminal.circuit_short=档位
 gtsr.ore_center.graph.title=矿物加工集成中心工程 · 工艺图谱
 gtsr.ore_center.graph.tabs.help=单击标签切换图谱。拖动标签改变相同优先级下的分流顺序。
 gtsr.ore_center.graph.machine=机器控制
@@ -5854,6 +5856,13 @@ gtsr.critical.terminal.incomplete=未完成
 gtsr.critical.terminal.waiting=等待机器回传
 gtsr.critical.terminal.confirm_again=再点一次确认
 
+gtsr.aggregator_config.workbench.title=地壳物质聚合器
+gtsr.aggregator_config.workbench.setup=维度与矿池
+gtsr.aggregator_config.workbench.settings=模式与消耗
+gtsr.aggregator_config.workbench.controller=控制器与插件槽
+gtsr.aggregator_config.workbench.slot_help=左上角是控制器槽。放入维度显示物品，按「刷新」更新矿池。
+gtsr.aggregator_config.workbench.weight_cost=权重增耗
+gtsr.aggregator_config.workbench.inventory=玩家背包
 gtsr.aggregator_config.deluxe.steam=蒸汽消耗 L/s
 gtsr.aggregator_config.deluxe.costs=额外消耗
 gtsr.aggregator_config.deluxe.dimension=维度增耗

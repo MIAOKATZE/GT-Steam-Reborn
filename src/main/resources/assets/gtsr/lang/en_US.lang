@@ -4944,6 +4944,7 @@ gtsr.gui.critical_me.limit=Per-slot limit
 gtsr.gui.critical_me.available=Available: %s
 
 # v2.1.5 cluster processing and terminal layouts
+gtsr.critical.ui.terminal.legend.title=Status lights
 gtsr.critical.ui.terminal.tab.progress=Construction
 gtsr.critical.ui.terminal.tab.materials=Materials
 gtsr.critical.ui.terminal.tab.engineering=Engineering
@@ -5292,6 +5293,7 @@ item.ore_integration_module.secondary-3.name=Byproduct Booster Expansion Module 
 item.ore_integration_module.logistics-3.name=Logistics Expansion Module Pack III
 item.ore_integration_module.invalid.name=Invalid Expansion Module Pack
 
+gtsr.ore_center.graph.terminal.circuit_short=IC
 gtsr.ore_center.graph.title=Mineral integration center · Process graphs
 gtsr.ore_center.graph.tabs.help=Click a graph to edit it. Drag tabs to change dispatch order at equal priority.
 gtsr.ore_center.graph.machine=Machine controls
@@ -5858,6 +5860,13 @@ gtsr.critical.terminal.incomplete=Incomplete
 gtsr.critical.terminal.waiting=Waiting for machine data
 gtsr.critical.terminal.confirm_again=Click again to confirm
 
+gtsr.aggregator_config.workbench.title=Crustal Matter Aggregator
+gtsr.aggregator_config.workbench.setup=Dimensions & ores
+gtsr.aggregator_config.workbench.settings=Modes & costs
+gtsr.aggregator_config.workbench.controller=Controller & plugins
+gtsr.aggregator_config.workbench.slot_help=Top left is the controller slot. Insert dimension items, then refresh the ore pool.
+gtsr.aggregator_config.workbench.weight_cost=Weight cost
+gtsr.aggregator_config.workbench.inventory=Player inventory
 gtsr.aggregator_config.deluxe.steam=Steam (L/s)
 gtsr.aggregator_config.deluxe.costs=Extra costs
 gtsr.aggregator_config.deluxe.dimension=Dim. cost
