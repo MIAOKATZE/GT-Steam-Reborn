@@ -20,9 +20,6 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
-import com.miaokatze.gtsr.common.gui.mui2.inventory.UnsealedChestFactory;
-
 /** Breakable reward vessel. Every removal spills contents, and never drops the vessel itself. */
 public final class BlockUnsealedChest extends BlockContainer {
 
@@ -79,16 +76,11 @@ public final class BlockUnsealedChest extends BlockContainer {
 
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float a, float b,
         float c) {
-        if (!world.isRemote && !world.isSideSolid(x, y + 1, z, net.minecraftforge.common.util.ForgeDirection.DOWN)) {
-            TileEntity tile = world.getTileEntity(x, y, z);
-            if (tile instanceof TileEntityUnsealedChest) {
-                ((TileEntityUnsealedChest) tile).recordStory(player);
-                if (Mui2TerminalRoutes.unsealedChest) {
-                    UnsealedChestFactory.open(player, (TileEntityUnsealedChest) tile);
-                } else {
-                    player.displayGUIChest((TileEntityUnsealedChest) tile);
-                }
-            }
+        if (!world.isRemote && world.getTileEntity(x, y, z) instanceof TileEntityUnsealedChest chest
+            && chest.isUseableByPlayer(player)
+            && !world.isSideSolid(x, y + 1, z, net.minecraftforge.common.util.ForgeDirection.DOWN)) {
+            chest.recordStory(player);
+            player.displayGUIChest(chest);
         }
         return true;
     }

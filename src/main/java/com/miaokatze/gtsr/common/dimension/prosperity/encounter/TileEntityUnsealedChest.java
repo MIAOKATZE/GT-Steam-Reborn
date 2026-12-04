@@ -15,6 +15,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.gui.mui2.inventory.UnsealedChestModularContainer;
 
@@ -126,7 +127,12 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
     }
 
     public boolean isUseableByPlayer(EntityPlayer player) {
-        return worldObj.getTileEntity(xCoord, yCoord, zCoord) == this
+        return worldObj != null && player != null
+            && player.worldObj == worldObj
+            && player.isEntityAlive()
+            && !(player instanceof FakePlayer)
+            && !isInvalid()
+            && worldObj.getTileEntity(xCoord, yCoord, zCoord) == this
             && player.getDistanceSq(xCoord + .5, yCoord + .5, zCoord + .5) <= 64;
     }
 

@@ -1,0 +1,938 @@
+[
+  {
+    "op": "group",
+    "name": "unsealed-chest-vanilla-route"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "server"
+      },
+      "call": "getCommandManager|func_71187_D",
+      "args": []
+    },
+    "method": "executeCommand|func_71556_a",
+    "args": [
+      {
+        "ref": "serverPlayer"
+      },
+      "gtsrtest enter"
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 50
+  },
+  {
+    "op": "assert",
+    "name": "fixture.actual-TestLab-server-dimension",
+    "actual": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "dimension|field_71093_bK"
+    },
+    "expected": 1048577,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "fixture.actual-TestLab-client-dimension",
+    "actual": {
+      "target": {
+        "ref": "player"
+      },
+      "field": "dimension|field_71093_bK"
+    },
+    "expected": 1048577,
+    "side": "client"
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "capabilities|field_71075_bZ"
+    },
+    "field": "isFlying|field_75100_b",
+    "value": true
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "sendPlayerAbilities|func_71016_p",
+    "args": []
+  },
+  {
+    "op": "clearPlayer",
+    "side": "server"
+  },
+  {
+    "op": "evaluate",
+    "side": "server",
+    "value": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+      },
+      "field": "unsealedChest"
+    },
+    "save": "originalUnsealedChestRoute"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlock|func_147465_d",
+    "args": [
+      240,
+      69,
+      16,
+      {
+        "target": {
+          "ref": "@net.minecraft.init.Blocks"
+        },
+        "field": "stone|field_150348_b"
+      },
+      0,
+      3
+    ]
+  },
+  {
+    "op": "placeBlock",
+    "side": "server",
+    "block": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "x": 240,
+    "y": 70,
+    "z": 16,
+    "save": "inventoryChest"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 240.5
+      },
+      {
+        "double": 71.5
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 20
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.persistent-inventory-54",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getSizeInventory|func_70302_i_",
+      "args": []
+    },
+    "expected": 54,
+    "side": "server"
+  },
+  {
+    "op": "stack",
+    "side": "server",
+    "save": "v9ChestPaper0",
+    "count": 4,
+    "id": "minecraft:paper"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "inventoryChest"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      {
+        "ref": "v9ChestPaper0"
+      }
+    ]
+  },
+  {
+    "op": "stack",
+    "side": "server",
+    "save": "v9ChestPaper53",
+    "count": 7,
+    "id": "minecraft:paper"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "inventoryChest"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      53,
+      {
+        "ref": "v9ChestPaper53"
+      }
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+    },
+    "field": "unsealedChest",
+    "value": true
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "method": "onBlockActivated|func_149727_a",
+    "args": [
+      {
+        "ref": "world"
+      },
+      240,
+      70,
+      16,
+      {
+        "ref": "serverPlayer"
+      },
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "expectGuiClass",
+    "name": "unsealed.true.actual-GuiChest",
+    "class": "net.minecraft.client.gui.inventory.GuiChest"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.true.actual-ContainerChest",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getClass",
+        "args": []
+      },
+      "call": "getName",
+      "args": []
+    },
+    "expected": "net.minecraft.inventory.ContainerChest",
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.true.server-54-plus-36",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "field": "inventorySlots|field_75151_b"
+      },
+      "call": "size",
+      "args": []
+    },
+    "expected": 90,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.true.one-viewer",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 1,
+    "side": "server"
+  },
+  {
+    "op": "screenshot",
+    "name": "gtsr-v9-unsealed-chest-true"
+  },
+  {
+    "op": "windowClick",
+    "slot": 53,
+    "button": 1,
+    "mode": 0
+  },
+  {
+    "op": "wait",
+    "ticks": 10
+  },
+  {
+    "op": "windowClick",
+    "slot": 0,
+    "button": 0,
+    "mode": 0
+  },
+  {
+    "op": "wait",
+    "ticks": 10
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.native-slot-0-count",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "inventoryChest"
+        },
+        "call": "getStackInSlot|func_70301_a",
+        "args": [
+          0
+        ]
+      },
+      "field": "stackSize|field_77994_a"
+    },
+    "expected": 8,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.native-slot-53-count",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "inventoryChest"
+        },
+        "call": "getStackInSlot|func_70301_a",
+        "args": [
+          53
+        ]
+      },
+      "field": "stackSize|field_77994_a"
+    },
+    "expected": 3,
+    "side": "server"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "closeScreen|func_71053_j",
+    "args": []
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.close.server-container-closed",
+    "actual": {
+      "ref": "container"
+    },
+    "expected": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.close.viewer-count-zero",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 0,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "unsealed.close.client-screen-closed",
+    "actual": {
+      "target": {
+        "ref": "mc"
+      },
+      "field": "currentScreen|field_71462_r"
+    },
+    "expected": null
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+    },
+    "field": "unsealedChest",
+    "value": false
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "method": "onBlockActivated|func_149727_a",
+    "args": [
+      {
+        "ref": "world"
+      },
+      240,
+      70,
+      16,
+      {
+        "ref": "serverPlayer"
+      },
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "expectGuiClass",
+    "name": "unsealed.false.actual-GuiChest",
+    "class": "net.minecraft.client.gui.inventory.GuiChest"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.false.actual-ContainerChest",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "call": "getClass",
+        "args": []
+      },
+      "call": "getName",
+      "args": []
+    },
+    "expected": "net.minecraft.inventory.ContainerChest",
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.false.server-54-plus-36",
+    "actual": {
+      "target": {
+        "target": {
+          "ref": "container"
+        },
+        "field": "inventorySlots|field_75151_b"
+      },
+      "call": "size",
+      "args": []
+    },
+    "expected": 90,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.false.one-viewer",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 1,
+    "side": "server"
+  },
+  {
+    "op": "screenshot",
+    "name": "gtsr-v9-unsealed-chest-false"
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 272.5
+      },
+      {
+        "double": 71.5
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 25
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.distance.server-container-closed",
+    "actual": {
+      "ref": "container"
+    },
+    "expected": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.distance.viewer-count-zero",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 0,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "unsealed.distance.client-screen-closed",
+    "actual": {
+      "target": {
+        "ref": "mc"
+      },
+      "field": "currentScreen|field_71462_r"
+    },
+    "expected": null
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "method": "onBlockActivated|func_149727_a",
+    "args": [
+      {
+        "ref": "world"
+      },
+      240,
+      70,
+      16,
+      {
+        "ref": "serverPlayer"
+      },
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.distance-reject.server-container-closed",
+    "actual": {
+      "ref": "container"
+    },
+    "expected": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.distance-reject.viewer-count-zero",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 0,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "unsealed.distance-reject.client-screen-closed",
+    "actual": {
+      "target": {
+        "ref": "mc"
+      },
+      "field": "currentScreen|field_71462_r"
+    },
+    "expected": null
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "serverPlayer"
+    },
+    "method": "setPositionAndUpdate|func_70634_a",
+    "args": [
+      {
+        "double": 240.5
+      },
+      {
+        "double": 71.5
+      },
+      {
+        "double": 18.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 15
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlock|func_147465_d",
+    "args": [
+      240,
+      71,
+      16,
+      {
+        "target": {
+          "ref": "@net.minecraft.init.Blocks"
+        },
+        "field": "stone|field_150348_b"
+      },
+      0,
+      3
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+    },
+    "field": "unsealedChest",
+    "value": true
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "method": "onBlockActivated|func_149727_a",
+    "args": [
+      {
+        "ref": "world"
+      },
+      240,
+      70,
+      16,
+      {
+        "ref": "serverPlayer"
+      },
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.covered-true.server-container-closed",
+    "actual": {
+      "ref": "container"
+    },
+    "expected": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.covered-true.viewer-count-zero",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 0,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "unsealed.covered-true.client-screen-closed",
+    "actual": {
+      "target": {
+        "ref": "mc"
+      },
+      "field": "currentScreen|field_71462_r"
+    },
+    "expected": null
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+    },
+    "field": "unsealedChest",
+    "value": false
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry"
+      },
+      "field": "unsealedChest"
+    },
+    "method": "onBlockActivated|func_149727_a",
+    "args": [
+      {
+        "ref": "world"
+      },
+      240,
+      70,
+      16,
+      {
+        "ref": "serverPlayer"
+      },
+      1,
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      },
+      {
+        "float": 0.5
+      }
+    ]
+  },
+  {
+    "op": "wait",
+    "ticks": 12
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.covered-false.server-container-closed",
+    "actual": {
+      "ref": "container"
+    },
+    "expected": {
+      "target": {
+        "ref": "serverPlayer"
+      },
+      "field": "inventoryContainer|field_71069_bz"
+    },
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.covered-false.viewer-count-zero",
+    "actual": {
+      "target": {
+        "ref": "inventoryChest"
+      },
+      "call": "getViewerCount",
+      "args": []
+    },
+    "expected": 0,
+    "side": "server"
+  },
+  {
+    "op": "assert",
+    "side": "client",
+    "name": "unsealed.covered-false.client-screen-closed",
+    "actual": {
+      "target": {
+        "ref": "mc"
+      },
+      "field": "currentScreen|field_71462_r"
+    },
+    "expected": null
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "inventoryChest"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      0,
+      null
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "inventoryChest"
+    },
+    "method": "setInventorySlotContents|func_70299_a",
+    "args": [
+      53,
+      null
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlockToAir|func_147468_f",
+    "args": [
+      240,
+      71,
+      16
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlockToAir|func_147468_f",
+    "args": [
+      240,
+      70,
+      16
+    ]
+  },
+  {
+    "op": "invoke",
+    "side": "server",
+    "target": {
+      "ref": "world"
+    },
+    "method": "setBlockToAir|func_147468_f",
+    "args": [
+      240,
+      69,
+      16
+    ]
+  },
+  {
+    "op": "setField",
+    "side": "server",
+    "target": {
+      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+    },
+    "field": "unsealedChest",
+    "value": {
+      "ref": "originalUnsealedChestRoute"
+    }
+  },
+  {
+    "op": "assert",
+    "name": "unsealed.config-gate-restored",
+    "actual": {
+      "target": {
+        "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
+      },
+      "field": "unsealedChest"
+    },
+    "expected": {
+      "ref": "originalUnsealedChestRoute"
+    },
+    "side": "server"
+  }
+]
