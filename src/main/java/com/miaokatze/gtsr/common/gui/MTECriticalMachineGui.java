@@ -9,18 +9,22 @@ import net.minecraft.util.StatCollector;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
+import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
+import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.utils.Alignment.MainAxis;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
+import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
@@ -36,6 +40,54 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
         super(machine);
         state = machine.getCriticalState();
         loomController = machine.isKindSelector();
+    }
+
+    @Override
+    public ModularPanel build(PosGuiData data, PanelSyncManager manager, UISettings settings) {
+        ModularPanel panel = super.build(data, manager, settings);
+        if (manager.isClient() && loomController) {
+            var skin = V9MachineUi.industrial();
+            var viewport = V9MachineUi.viewport();
+            CriticalLoomMachineLayout.mount(
+                panel,
+                skin,
+                viewport.getScaledWidth(),
+                viewport.getScaledHeight(),
+                multiblock::getLocalName,
+                tr("inventory"));
+            V9MachineUi.skin(panel, skin);
+        }
+        return panel;
+    }
+
+    @Override
+    public Flow createMainColumn(ModularPanel panel, PanelSyncManager manager) {
+        Flow main = super.createMainColumn(panel, manager);
+        if (!loomController) return main;
+        main.name("loom-machine-column");
+        int count = main.getChildren()
+            .size();
+        Flow terminalRow = (Flow) main.getChildren()
+            .get(0);
+        ParentWidget<?> terminal = (ParentWidget<?>) terminalRow.getChildren()
+            .get(0);
+        Flow toolbar = (Flow) main.getChildren()
+            .get(count - 2);
+        Flow inventory = (Flow) main.getChildren()
+            .get(count - 1);
+        Flow buttons = (Flow) inventory.getChildren()
+            .get(
+                inventory.getChildren()
+                    .size() - 1);
+        terminal.name("loom-machine-terminal");
+        ((Widget<?>) terminal.getChildren()
+            .get(0)).name("loom-machine-feed");
+        toolbar.name("loom-machine-toolbar");
+        inventory.name("loom-machine-inventory");
+        buttons.name("loom-machine-actions");
+        if (count == 4) ((Widget<?>) main.getChildren()
+            .get(1)).name("loom-machine-muffler");
+        return main;
     }
 
     @Override

@@ -48,6 +48,7 @@ import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtsr.client.gui.CenterTerminalClient;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
+import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
@@ -92,8 +93,17 @@ public final class CenterGraphGui {
         CenterGraphSync sync = new CenterGraphSync(machine, manager, data.getPlayer());
         manager.syncValue("ore_center.graph", sync.allowC2S());
         Editor editor = new Editor(sync);
-        var presets = manager
-            .syncedPanel("ore_center.generator", true, (child, handler) -> editor.presetPanel(handler::closePanel));
+        var presets = manager.syncedPanel("ore_center.generator", true, (child, handler) -> {
+            ModularPanel dialog = editor.presetPanel(handler::closePanel);
+            if (child.isClient()) {
+                var viewport = V9MachineUi.viewport();
+                dialog.size(
+                    Math.min(387, viewport.getScaledWidth() - 12),
+                    Math.min(224, viewport.getScaledHeight() - 12));
+                V9MachineUi.skin(dialog, V9MachineUi.industrial());
+            }
+            return dialog;
+        });
         editor.openPresets = presets::openPanel;
         CenterTerminalPages pages = new CenterTerminalPages(
             sync,
@@ -165,10 +175,20 @@ public final class CenterGraphGui {
                 .top(3)
                 .size(27, 13)
                 .background(TerminalUiStyle.CHIP_ACTIVE)
-                .setEnabledIf(w -> header.getArea().width < 535
-                    && sync.terminal().hasKey("Tier") && sync.terminal().getInteger("Tier") >= 0)
-                .child(CriticalGuiStyle.fitted(() -> tr("terminal.tier." + sync.terminal().getInteger("Tier")),
-                    () -> 0xFFC0C9C8, Alignment.CENTER).asWidget().sizeRel(1f)));
+                .setEnabledIf(
+                    w -> header.getArea().width < 535 && sync.terminal()
+                        .hasKey("Tier")
+                        && sync.terminal()
+                            .getInteger("Tier") >= 0)
+                .child(
+                    CriticalGuiStyle.fitted(
+                        () -> tr(
+                            "terminal.tier." + sync.terminal()
+                                .getInteger("Tier")),
+                        () -> 0xFFC0C9C8,
+                        Alignment.CENTER)
+                        .asWidget()
+                        .sizeRel(1f)));
         header.child(
             button(
                 "exit",
@@ -208,6 +228,12 @@ public final class CenterGraphGui {
                 .top(0)
                 .height(10));
         panel.child(footer);
+        if (manager.isClient()) {
+            var skin = V9MachineUi.industrial();
+            var viewport = V9MachineUi.viewport();
+            CenterTerminalLayout.mount(panel, skin, viewport.getScaledWidth(), viewport.getScaledHeight());
+            V9MachineUi.skin(panel, skin);
+        }
         return panel;
     }
 

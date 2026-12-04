@@ -18,9 +18,11 @@ import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
+import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubClientText;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.InventorySlots;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.PureInventorySlot;
+import com.miaokatze.gtsr.common.machine.MTESingularityMinerNode;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 
 /** Three existing machine slots plus the real player inventory. There is no temporary UI-owned storage. */
@@ -202,12 +204,25 @@ public final class RemoteWorkerNodePanel {
             .child(
                 InventorySlots.playerWidgets()
                     .pos(39, 190));
-        return ModularPanel.defaultPanel(PANEL_NAME, 240, 274)
+        ModularPanel panel = ModularPanel.defaultPanel(PANEL_NAME, 240, 274)
             .background(TerminalUiStyle.PANEL)
             .child(
                 TerminalViewport.wrap("worker_viewport", body, 240, 274)
                     .sizeRel(1f))
-            .onUpdateListener(panel -> session.consume());
+            .onUpdateListener(ignored -> session.consume());
+        if (manager.isClient()) {
+            var skin = V9MachineUi.industrial();
+            WorkerTerminalLayout.mount(
+                panel,
+                skin,
+                V9MachineUi.viewport()
+                    .getScaledWidth(),
+                () -> session.snapshot == null ? machine instanceof MTESingularityMinerNode : session.snapshot.miner,
+                () -> session.snapshot,
+                () -> session.receiptKey);
+            V9MachineUi.skin(panel, skin);
+        }
+        return panel;
     }
 
     private static String roman(int tier) {

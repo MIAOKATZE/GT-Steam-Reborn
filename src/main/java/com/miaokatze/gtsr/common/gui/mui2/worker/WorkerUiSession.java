@@ -29,11 +29,14 @@ import io.netty.buffer.Unpooled;
 public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
 
     public static final String SYNC_KEY = "worker_session";
+    private static final int REQUEST_MINED_BLOCKS = 3;
+    private static final int MINER_SNAPSHOT = 4;
     private final PosGuiData data;
     private final MTERemoteWorkerNode machine;
     private final TileEntity tile;
     private final NetHandlerPlayServer connection;
     private final AtomicBoolean pending = new AtomicBoolean();
+    private final AtomicBoolean sendMinedBlocks = new AtomicBoolean();
     private final AtomicReference<Incoming> incoming = new AtomicReference<>();
     private final AtomicReference<Reply> reply = new AtomicReference<>();
     public WorkerUiSnapshot snapshot;
@@ -43,6 +46,7 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
     private byte[] lastSnapshot;
     private int sequence, handledSequence;
     private boolean handledResult;
+    private boolean requestedMinedBlocks;
 
     public WorkerUiSession(PosGuiData data, MTERemoteWorkerNode machine) {
         this.data = data;
@@ -79,14 +83,20 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
         if (!active()) return;
         WorkerUiSnapshot current = machine.getWorkerUiSnapshot();
         if (current == null) return;
+        boolean includeMinedBlocks = current.miner && sendMinedBlocks.get();
         PacketBuffer encoded = new PacketBuffer(Unpooled.buffer());
-        current.write(encoded);
-        byte[] bytes = new byte[encoded.readableBytes()];
-        encoded.readBytes(bytes);
+        byte[] bytes;
+        try {
+            current.write(encoded, includeMinedBlocks);
+            bytes = new byte[encoded.readableBytes()];
+            encoded.readBytes(bytes);
+        } finally {
+            encoded.release();
+        }
         if (!init && Arrays.equals(bytes, lastSnapshot)) return;
         lastSnapshot = bytes;
         long rev = ++revision;
-        syncToClient(0, out -> {
+        syncToClient(includeMinedBlocks ? MINER_SNAPSHOT : 0, out -> {
             out.writeLong(rev);
             out.writeInt(bytes.length);
             out.writeBytes(bytes);
@@ -106,6 +116,10 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
         if (update != null && update.revision > clientRevision) {
             clientRevision = update.revision;
             snapshot = update.snapshot;
+            if (snapshot.miner && !requestedMinedBlocks && isValid() && getSyncManager().isClient()) {
+                requestedMinedBlocks = true;
+                sync(REQUEST_MINED_BLOCKS);
+            }
         }
         Reply result = reply.getAndSet(null);
         if (result != null && result.sequence == sequence) {
@@ -116,6 +130,11 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
 
     @Override
     public void readOnServer(int id, PacketBuffer in) throws IOException {
+        if (id == REQUEST_MINED_BLOCKS) {
+            // This only selects an encoding. detectAndSendChanges still checks active() before sending.
+            if (!in.isReadable()) sendMinedBlocks.set(true);
+            return;
+        }
         if (id != 1 || in.readableBytes() != 4) return;
         int seq = in.readInt();
         if (seq <= 0 || !pending.compareAndSet(false, true)) return;
@@ -145,14 +164,14 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
 
     @Override
     public void readOnClient(int id, PacketBuffer in) throws IOException {
-        if (id == 0) {
+        if (id == 0 || id == MINER_SNAPSHOT) {
             if (in.readableBytes() < 12) return;
             long rev = in.readLong();
             int length = in.readInt();
             if (length < 0 || length > 4096 || length != in.readableBytes()) return;
             try {
-                WorkerUiSnapshot value = WorkerUiSnapshot.read(in);
-                if (in.isReadable()) return;
+                WorkerUiSnapshot value = WorkerUiSnapshot.read(in, id == MINER_SNAPSHOT);
+                if (in.isReadable() || (id == MINER_SNAPSHOT && !value.miner)) return;
                 Incoming next = new Incoming(rev, value);
                 incoming.accumulateAndGet(
                     next,

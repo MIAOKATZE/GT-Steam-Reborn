@@ -51,6 +51,7 @@ public final class EntanglementTerminalPanel {
     public static ModularPanel build(PosGuiData data, MTESingularityMachineBase machine, PanelSyncManager manager) {
         EntanglementTerminalSession session = new EntanglementTerminalSession(data, machine);
         manager.syncValue(SYNC_KEY, session);
+        if (manager.isClient()) return new EntanglementTerminalView(session);
         ParentWidget<?> body = new ParentWidget<>().name("entanglement_body")
             .size(604, 332)
             .pos(0, 0);
@@ -274,7 +275,7 @@ public final class EntanglementTerminalPanel {
         return new double[] { forecast.heat, forecast.overlimit, forecast.instability, forecast.tear }[index];
     }
 
-    private static String metricDelta(EntanglementTerminalSession session, int index) {
+    static String metricDelta(EntanglementTerminalSession session, int index) {
         EntanglementSnapshot snapshot = session.snapshot();
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null) return "—";
@@ -331,7 +332,7 @@ public final class EntanglementTerminalPanel {
         return row == null ? "" : tr(row.kind < 3 ? "rule_1" : row.kind == 5 ? "rule_9" : "rule_5");
     }
 
-    private static String heatEquation(EntanglementTerminalSession session) {
+    static String heatEquation(EntanglementTerminalSession session) {
         EntanglementSnapshot snapshot = session.snapshot();
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null) return tr("syncing");
@@ -347,7 +348,7 @@ public final class EntanglementTerminalPanel {
         return equation + " §7= " + (forecast.heatGain > 0 ? "§a" : "§7") + "§l+" + number(forecast.heatGain) + "%/s";
     }
 
-    private static String saturationEquation(EntanglementTerminalSession session) {
+    static String saturationEquation(EntanglementTerminalSession session) {
         EntanglementSnapshot snapshot = session.snapshot();
         if (snapshot == null) return tr("syncing");
         long[] requested = session.requested();
@@ -363,28 +364,28 @@ public final class EntanglementTerminalPanel {
             + number(amount / (amount + (double) half));
     }
 
-    private static String metricName(EntanglementTerminalSession session, int index) {
+    static String metricName(EntanglementTerminalSession session, int index) {
         return tr(new String[] { "heat", "overlimit", "instability", "tear" }[index]);
     }
 
-    private static double value(EntanglementSnapshot snapshot, int index) {
+    static double value(EntanglementSnapshot snapshot, int index) {
         return new double[] { snapshot.heat, snapshot.overlimit, snapshot.instability, snapshot.tear }[index];
     }
 
-    private static String metricValue(EntanglementTerminalSession session, int index) {
+    static String metricValue(EntanglementTerminalSession session, int index) {
         EntanglementSnapshot snapshot = session.snapshot();
         if (snapshot == null) return "—";
         if (index == 3 && !snapshot.critical) return tr("solidified");
         return String.format(Locale.ROOT, "%.2f%%", value(snapshot, index));
     }
 
-    private static double progress(EntanglementTerminalSession session, int index) {
+    static double progress(EntanglementTerminalSession session, int index) {
         EntanglementSnapshot snapshot = session.snapshot();
         if (snapshot == null || index == 3 && !snapshot.critical) return 0;
         return value(snapshot, index) / (index == 1 ? snapshot.critical ? 1000 : 500 : 100);
     }
 
-    private static String metricNext(EntanglementTerminalSession session, int index) {
+    static String metricNext(EntanglementTerminalSession session, int index) {
         EntanglementSnapshot snapshot = session.snapshot();
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null) return "—";
@@ -402,18 +403,18 @@ public final class EntanglementTerminalPanel {
                 : new String[] { "heat_cap", "overlimit_cap_sse", "instability_cap", "tear_cap" }[index]);
     }
 
-    private static String fluidName(EntanglementTerminalSession session, int slot) {
+    static String fluidName(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
         EntanglementSnapshot snapshot = session.snapshot();
         return row == null ? "" : tr((row.kind < 3 && snapshot.critical ? "dense_" : "fluid_") + row.kind);
     }
 
-    private static String position(EntanglementTerminalSession session, int slot) {
+    static String position(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
         return row == null ? "" : tr("hatch") + " [" + row.x + ", " + row.y + ", " + row.z + "]";
     }
 
-    private static String effect(EntanglementTerminalSession session, int slot) {
+    static String effect(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
         EntanglementMath.Forecast forecast = session.forecast();
         EntanglementSnapshot snapshot = session.snapshot();
@@ -438,7 +439,7 @@ public final class EntanglementTerminalPanel {
                         : snapshot.cycling || EntanglementMath.grade(snapshot.amounts) >= 0 ? "running" : "idle");
     }
 
-    private static String warning(EntanglementTerminalSession session) {
+    static String warning(EntanglementTerminalSession session) {
         EntanglementSnapshot snapshot = session.snapshot();
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null) return tr("syncing");

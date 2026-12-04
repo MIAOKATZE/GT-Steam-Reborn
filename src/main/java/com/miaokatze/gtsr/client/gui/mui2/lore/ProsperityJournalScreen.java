@@ -4,26 +4,26 @@
 package com.miaokatze.gtsr.client.gui.mui2.lore;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.util.StatCollector;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.factory.ClientGUI;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.ButtonWidget;
-import com.cleanroommc.modularui.widgets.ListWidget;
-import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalCatalog;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalChapter;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalEntry;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalTab;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreNetwork;
+import com.miaokatze.miaoui.skin.BuiltinSkins;
+import com.miaokatze.miaoui.skin.UiSkin;
+import com.miaokatze.miaoui.skin.V8Skins;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -63,39 +63,27 @@ public final class ProsperityJournalScreen extends ModularScreen {
             close();
             return;
         }
-        model.restoreScroll();
+        model.layout.restoreScroll();
     }
 
     @Override
     public void onResize(int width, int height) {
-        getMainPanel().size(Math.max(1, Math.min(490, width - 12)), Math.max(1, Math.min(300, height - 12)));
+        model.layout.resize(width, height);
         super.onResize(width, height);
     }
 
     @Override
     public boolean onKeyPressed(char key, int code) {
-        if (code == 203 || code == 205) {
-            LoreWidgets.scroll(model.body, code == 203 ? -1 : 1);
-        } else if (code == 200 || code == 208) {
-            List<JournalEntry> entries = JournalCatalog.entries(model.tab);
-            int next = Math
-                .max(0, Math.min(entries.size() - 1, model.selections[model.tab.ordinal()] + (code == 200 ? -1 : 1)));
-            model.selectEntry(entries.get(next).id);
-        } else if (key >= '1' && key <= '4') model.selectTab(JournalTab.values()[key - '1']);
-        else return super.onKeyPressed(key, code);
-        return true;
+        return model.layout.keyPressed(key, code) || super.onKeyPressed(key, code);
     }
 
-    public static final class Model {
+    public static final class Model implements JournalLayout.Session {
 
         private boolean kingUnlocked, appendix;
         private int progress, sceneEntries, sceneBattles;
         private JournalTab tab = JournalTab.CHAPTERS;
         private final int[] selections = new int[JournalTab.values().length];
-        private ListWidget<IWidget, ?> directory, body;
-        private ButtonWidget<?> appendixButton;
-        private int restoreBodyScroll = -1, restoreAfterUpdates;
-        private int directorySelectionUpdates;
+        private JournalLayout layout;
 
         public Model(boolean kingUnlocked, int progress, int sceneEntries, int sceneBattles) {
             this.kingUnlocked = kingUnlocked;
@@ -124,27 +112,23 @@ public final class ProsperityJournalScreen extends ModularScreen {
             progress = newProgress;
             sceneEntries = entries;
             sceneBattles = battles;
-            int scroll = body == null ? 0 : body.getScrollY();
-            refreshBody();
-            restoreBodyScroll = scroll;
-            restoreAfterUpdates = 2;
+            if (layout != null) layout.refreshArticle(true);
         }
 
         public void selectTab(JournalTab selected) {
             tab = selected;
             appendix = false;
-            refreshDirectory();
-            refreshBody();
-            directorySelectionUpdates = 2;
+            if (layout != null) layout.selectionChanged(true);
         }
 
+        @Override
         public void selectEntry(String id) {
             List<JournalEntry> entries = JournalCatalog.entries(tab);
-            for (int i = 0; i < entries.size(); i++) if (entries.get(i).id.equals(id)) {
+            for (int i = 0; i < entries.size(); i++) {
+                if (!entries.get(i).id.equals(id)) continue;
                 selections[tab.ordinal()] = i;
                 appendix = false;
-                refreshBody();
-                directorySelectionUpdates = 2;
+                if (layout != null) layout.selectionChanged(false);
                 return;
             }
         }
@@ -180,7 +164,7 @@ public final class ProsperityJournalScreen extends ModularScreen {
         public void toggleAppendix() {
             if (!currentEntry().isGiantTree()) return;
             appendix = !appendix;
-            refreshBody();
+            if (layout != null) layout.refreshArticle(false);
         }
 
         private String titleKey() {
@@ -190,132 +174,118 @@ public final class ProsperityJournalScreen extends ModularScreen {
         }
 
         public ModularPanel buildPanel() {
-            ModularPanel panel = new ModularPanel(PANEL).size(490, 300)
-                .background(LoreUiStyle.JOURNAL_PANEL);
-            directory = new ListWidget<>().name("journal.directory")
-                .width(112)
-                .heightRel(1f)
-                .scrollDirection(new VerticalScrollData());
-            body = new ListWidget<>().name("journal.paragraphs")
-                .widthRel(1f)
-                .heightRelOffset(1f, -24)
-                .scrollDirection(new VerticalScrollData());
-            Flow tabs = Flow.row()
-                .widthRel(1f)
-                .height(22)
-                .childPadding(3);
-            for (JournalTab value : JournalTab.values()) tabs.child(
-                LoreWidgets
-                    .action(
-                        LoreUiStyle.button(IKey.lang(value.titleKey()), () -> tab == value),
-                        "journal.tab." + value.id,
-                        () -> { if (tab != value) selectTab(value); })
-                    .expanded());
-            appendixButton = LoreWidgets.button(
-                "journal.appendix",
-                IKey.lang(
-                    () -> appendix ? "lore.appendix.return" : kingUnlocked ? "lore.appendix" : "lore.appendix.locked"),
-                this::toggleAppendix)
-                .width(86);
-            Flow article = Flow.col()
-                .expanded()
-                .heightRel(1f)
-                .background(LoreUiStyle.JOURNAL_PAPER)
-                .childPadding(4)
-                .child(
-                    Flow.row()
-                        .widthRel(1f)
-                        .height(20)
-                        .child(
-                            IKey.lang(this::titleKey)
-                                .asWidget()
-                                .color(LoreUiStyle.JOURNAL_ARTICLE_TITLE)
-                                .shadow(false)
-                                .expanded())
-                        .child(appendixButton))
-                .child(body);
-            Flow footer = Flow.row()
-                .widthRel(1f)
-                .height(20)
-                .childPadding(5)
-                .child(
-                    LoreWidgets.button("journal.previous", "<", () -> LoreWidgets.scroll(body, -1))
-                        .width(25))
-                .child(
-                    LoreWidgets.button("journal.close", "gui.done", LoreWidgets::close)
-                        .expanded())
-                .child(
-                    LoreWidgets.button("journal.next", ">", () -> LoreWidgets.scroll(body, 1))
-                        .width(25));
-            panel.child(
-                Flow.col()
-                    .sizeRel(1f)
-                    .padding(8)
-                    .childPadding(5)
-                    .child(
-                        IKey.lang("lore.book.title")
-                            .asWidget()
-                            .color(LoreUiStyle.JOURNAL_TITLE)
-                            .shadow(false)
-                            .widthRel(1f)
-                            .height(18))
-                    .child(tabs)
-                    .child(
-                        Flow.row()
-                            .widthRel(1f)
-                            .expanded()
-                            .childPadding(7)
-                            .child(directory)
-                            .child(article))
-                    .child(footer));
-            refreshDirectory();
-            refreshBody();
+            UiSkin.Context skin = new UiSkin.Context(V8Skins.of(BuiltinSkins.INDUSTRIAL));
+            var font = Minecraft.getMinecraft().fontRenderer;
+            var palette = skin.skin()
+                .palette();
+            layout = new JournalLayout(
+                skin,
+                this,
+                font::listFormattedStringToWidth,
+                font.FONT_HEIGHT + 1,
+                palette.textBody(),
+                palette.textTitle(),
+                palette.textShadowOnSurface(),
+                640,
+                360);
+            ModularPanel panel = layout.panel();
+            skin.attachPanel(panel);
+            panel.background(
+                skin.skin()
+                    .surfaces()
+                    .panelBackground());
             return panel;
         }
 
-        private void refreshDirectory() {
-            if (directory == null) return;
-            directory.removeAll();
-            List<JournalEntry> entries = JournalCatalog.entries(tab);
-            for (int index = 0; index < entries.size(); index++) {
-                JournalEntry entry = entries.get(index);
-                final int number = index + 1;
-                directory.child(
-                    LoreWidgets
-                        .action(
-                            LoreUiStyle.forestEntry(
-                                IKey.dynamic(
-                                    () -> number + " · "
-                                        + net.minecraft.util.StatCollector.translateToLocal(entry.titleKey())),
-                                () -> currentEntry().id.equals(entry.id)),
-                            "journal.entry." + entry.id,
-                            () -> selectEntry(entry.id))
-                        .widthRel(1f)
-                        .height(27)
-                        .tooltipBuilder(t -> t.addLine(IKey.lang(entry.titleKey()))));
+        @Override
+        public List<String> tabs() {
+            return Arrays.stream(JournalTab.values())
+                .map(value -> value.id)
+                .collect(Collectors.toList());
+        }
+
+        @Override
+        public String tabTitle(String id) {
+            return tr("lore.tab." + id);
+        }
+
+        @Override
+        public String selectedTab() {
+            return tab.id;
+        }
+
+        @Override
+        public List<String> entries() {
+            return JournalCatalog.entries(tab)
+                .stream()
+                .map(entry -> entry.id)
+                .collect(Collectors.toList());
+        }
+
+        @Override
+        public String entryTitle(String id) {
+            return JournalCatalog.entries(tab)
+                .stream()
+                .filter(entry -> entry.id.equals(id))
+                .findFirst()
+                .map(entry -> tr(entry.titleKey()))
+                .orElse("");
+        }
+
+        @Override
+        public String selectedEntry() {
+            return currentEntry().id;
+        }
+
+        @Override
+        public void selectTab(String id) {
+            for (JournalTab option : JournalTab.values()) {
+                if (option.id.equals(id)) {
+                    selectTab(option);
+                    return;
+                }
             }
         }
 
-        private void refreshBody() {
-            if (body == null) return;
-            restoreBodyScroll = -1;
-            LoreWidgets.paragraphs(body, paragraphKeys(), LoreUiStyle.JOURNAL_TEXT);
-            body.getScrollData()
-                .scrollTo(body.getScrollArea(), 0);
-            appendixButton.setEnabled(currentEntry().isGiantTree());
+        @Override
+        public String bookTitle() {
+            return tr("lore.book.title");
         }
 
-        private void restoreScroll() {
-            if (directorySelectionUpdates > 0 && --directorySelectionUpdates == 0) {
-                int top = selections[tab.ordinal()] * 27;
-                if (top < directory.getScrollY() || top + 27 > directory.getScrollY() + directory.getArea().height)
-                    directory.getScrollData()
-                        .scrollTo(directory.getScrollArea(), top);
-            }
-            if (restoreBodyScroll < 0 || --restoreAfterUpdates > 0) return;
-            body.getScrollData()
-                .scrollTo(body.getScrollArea(), restoreBodyScroll);
-            restoreBodyScroll = -1;
+        @Override
+        public String articleTitle() {
+            return tr(titleKey());
+        }
+
+        @Override
+        public List<String> paragraphs() {
+            return paragraphKeys().stream()
+                .map(Model::tr)
+                .collect(Collectors.toList());
+        }
+
+        @Override
+        public boolean hasAppendix() {
+            return currentEntry().isGiantTree();
+        }
+
+        @Override
+        public String appendixTitle() {
+            return tr(appendix ? "lore.appendix.return" : kingUnlocked ? "lore.appendix" : "lore.appendix.locked");
+        }
+
+        @Override
+        public String closeTitle() {
+            return tr("gui.done");
+        }
+
+        @Override
+        public String readingModeTitle(boolean reading) {
+            return tr(reading ? "lore.book.contents" : "lore.book.expand");
+        }
+
+        private static String tr(String key) {
+            return StatCollector.translateToLocal(key);
         }
     }
 }

@@ -7,6 +7,7 @@ import static gregtech.api.metatileentity.BaseTileEntity.TOOLTIP_DELAY;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.block.Block;
@@ -65,6 +66,8 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
     private static final int[] SINGULARITY_COST = { 0, 16, 32, 64, 256 };
     private static final int[] MINER_NODE_STEAM_COST = { 5_000, 10_000, 20_000, 80_000, 240_000 };
     private static final int EMPTY_SCAN_RETRY_TICKS = 100;
+    private static final String MINED_BLOCKS_NBT = "gtsr.minedBlocksThisRun";
+    private static final long UNKNOWN_MINED_BLOCKS = -1L;
 
     private static final int STATUS_OK = 0;
     private static final int STATUS_NO_PIPE = 1;
@@ -85,6 +88,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
     private int mStatus = STATUS_OK;
     private boolean mLastAllowedToWork = true;
     private int mCycleTimer = 0;
+    private long mMinedBlocksThisRun;
     private int mEmptyScanRetryTicks = 0;
     private int mEmptyScanTier = -1;
     private int mEmptyScanTipDepth = Integer.MIN_VALUE;
@@ -249,7 +253,8 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             0,
             0,
             "",
-            getCustomName());
+            getCustomName(),
+            mMinedBlocksThisRun == UNKNOWN_MINED_BLOCKS ? OptionalLong.empty() : OptionalLong.of(mMinedBlocksThisRun));
     }
 
     @Override
@@ -502,8 +507,12 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             }
         }
 
-        // Remove the block from the world
-        world.setBlockToAir(oreX, oreY, oreZ);
+        if (!world.setBlockToAir(oreX, oreY, oreZ)) return;
+        if (mMinedBlocksThisRun >= 0 && mMinedBlocksThisRun < Long.MAX_VALUE) {
+            mMinedBlocksThisRun++;
+            // The ore may have been in a different chunk than the node.
+            aBaseMetaTileEntity.markDirty();
+        }
 
         if (drops != null) {
             for (ItemStack drop : drops) {
@@ -805,6 +814,10 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
 
         boolean currentlyAllowed = aBaseMetaTileEntity.isAllowedToWork();
         if (currentlyAllowed && !mLastAllowedToWork) {
+            if (mTipDepth == 0 && mMinedBlocksThisRun != 0) {
+                mMinedBlocksThisRun = 0;
+                aBaseMetaTileEntity.markDirty();
+            }
             mSoftDisabled = false;
             mDisabled = false;
             mHasStarted = false;
@@ -986,6 +999,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         aNBT.setInteger("mCycleTimer", mCycleTimer);
         aNBT.setInteger("mMinerTier", mMinerTier);
         aNBT.setBoolean("mCrushedMode", mCrushedMode);
+        aNBT.setLong(MINED_BLOCKS_NBT, mMinedBlocksThisRun);
         savePendingItems(aNBT);
     }
 
@@ -1018,9 +1032,8 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         mDisabled = aNBT.getBoolean("mDisabled");
         mRetractDone = aNBT.getBoolean("mRetractDone");
         mNeedsDescend = aNBT.getBoolean("mNeedsDescend");
-        if (aNBT.hasKey("mSoftDisabled")) {
-            mSoftDisabled = aNBT.getBoolean("mSoftDisabled");
-        }
+        mSoftDisabled = aNBT.getBoolean("mSoftDisabled");
+        mLastAllowedToWork = !mSoftDisabled;
         if (aNBT.hasKey("mForcedRetract")) {
             mForcedRetract = aNBT.getBoolean("mForcedRetract");
         }
@@ -1038,6 +1051,12 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         }
         if (aNBT.hasKey("mCrushedMode")) {
             mCrushedMode = aNBT.getBoolean("mCrushedMode");
+        }
+        if (aNBT.hasKey(MINED_BLOCKS_NBT, 4)) {
+            mMinedBlocksThisRun = Math.max(UNKNOWN_MINED_BLOCKS, aNBT.getLong(MINED_BLOCKS_NBT));
+        } else {
+            // World saves predate this counter. An item placed as a new node starts at zero.
+            mMinedBlocksThisRun = aNBT.hasKey("mTipDepth") ? UNKNOWN_MINED_BLOCKS : 0;
         }
         // v1.10.61：pending 掉落余量恢复（loadItemStackFromNBT 对无效数据返回 null）
         mPendingItems.clear();

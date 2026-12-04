@@ -7,6 +7,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.network.PacketBuffer;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
+import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
+import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
@@ -45,12 +47,15 @@ public final class CacheNodeTerminalData {
         return assembleSnapshot(player, base, true);
     }
 
-    private static byte[] assembleSnapshot(EntityPlayer player, IGregTechTileEntity base, boolean identifySteam) {
+    private static byte[] assembleSnapshot(EntityPlayer player, IGregTechTileEntity base, boolean identifyModel) {
         if (!canUse(player, base)) return null;
         IHubCacheNode node = (IHubCacheNode) base.getMetaTileEntity();
-        // Use the existing hub type for the base steam node only. The legacy editor keeps its original capability tags.
         String type = node.supportsCapacityTier() ? "node" : "node_out";
-        if (identifySteam && node instanceof MTESteamCacheNode) type = "steam";
+        if (identifyModel) {
+            String model = MTESteamHubArray.steamNodeType(node);
+            if (model.isEmpty()) model = MTEWaterHubArray.waterNodeType(node);
+            if (!model.isEmpty()) type = model;
+        }
         PacketBuffer pb = new PacketBuffer(Unpooled.buffer());
         pb.writeVarIntToBuffer(1);
         CacheHubTerminalData.write(

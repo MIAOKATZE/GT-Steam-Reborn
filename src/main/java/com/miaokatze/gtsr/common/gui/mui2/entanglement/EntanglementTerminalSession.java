@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.gui.mui2.entanglement;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -134,14 +135,15 @@ public final class EntanglementTerminalSession extends SyncHandler<EntanglementT
     public EntanglementMath.Forecast forecast() {
         EntanglementSnapshot current = snapshot();
         Map<String, Long> changes = parsed();
-        return current == null ? null : current.forecast(changes == null ? new LinkedHashMap<>() : changes, defaults);
+        return current == null ? null
+            : current.forecast(changes == null ? Collections.emptyMap() : changes, changes != null && defaults);
     }
 
     public long[] requested() {
         EntanglementSnapshot current = snapshot();
         Map<String, Long> changes = parsed();
         return current == null ? new long[6]
-            : current.requested(changes == null ? new LinkedHashMap<>() : changes, defaults);
+            : current.requested(changes == null ? Collections.emptyMap() : changes, changes != null && defaults);
     }
 
     public long planned(int slot) {
@@ -149,8 +151,9 @@ public final class EntanglementTerminalSession extends SyncHandler<EntanglementT
         EntanglementMath.Forecast forecast = forecast();
         if (row == null || forecast == null || !snapshot.formed || !snapshot.allowed) return 0;
         if (row.kind < 3 && row.kind != forecast.grade) return 0;
-        Long limit = parse(draft(slot));
-        return limit == null ? 0 : row.requested(limit);
+        Map<String, Long> changes = parsed();
+        long limit = changes == null ? row.limit : changes.getOrDefault(row.key(), defaults ? -1L : row.limit);
+        return row.requested(limit);
     }
 
     public boolean dirty() {

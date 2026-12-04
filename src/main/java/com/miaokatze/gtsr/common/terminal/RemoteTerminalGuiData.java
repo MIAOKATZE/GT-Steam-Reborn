@@ -15,6 +15,7 @@ public class RemoteTerminalGuiData extends PosGuiData {
     public final boolean remote;
     public final int targetDimension;
     public final MachineTerminalHistory.Kind terminalKind;
+    public final boolean loomController;
     private final MachineTerminalHistory.Grant grant;
 
     public RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z) {
@@ -22,15 +23,22 @@ public class RemoteTerminalGuiData extends PosGuiData {
         remote = false;
         targetDimension = player.dimension;
         terminalKind = null;
+        loomController = false;
         grant = null;
     }
 
     RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z, int dimension, MachineTerminalHistory.Kind kind,
         MachineTerminalHistory.Grant grant) {
+        this(player, x, y, z, dimension, kind, grant, false);
+    }
+
+    RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z, int dimension, MachineTerminalHistory.Kind kind,
+        MachineTerminalHistory.Grant grant, boolean loomController) {
         super(player, x, y, z);
         remote = true;
         targetDimension = dimension;
         terminalKind = kind;
+        this.loomController = loomController;
         this.grant = grant;
     }
 
@@ -39,6 +47,7 @@ public class RemoteTerminalGuiData extends PosGuiData {
         remote = source.remote;
         targetDimension = source.targetDimension;
         terminalKind = source.terminalKind;
+        loomController = source.loomController;
         grant = source.grant;
     }
 

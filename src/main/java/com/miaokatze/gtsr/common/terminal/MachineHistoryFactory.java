@@ -18,8 +18,6 @@ import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.common.util.FakePlayer;
 
 import com.cleanroommc.modularui.api.UIFactory;
-import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.factory.GuiData;
 import com.cleanroommc.modularui.factory.GuiManager;
 import com.cleanroommc.modularui.screen.ModularPanel;
@@ -27,14 +25,12 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.SyncHandler;
-import com.cleanroommc.modularui.widget.ParentWidget;
-import com.cleanroommc.modularui.widgets.ButtonWidget;
-import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
-import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
-import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
+import com.miaokatze.gtsr.common.gui.mui2.ResponsiveTerminalPanel;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
+import com.miaokatze.miaoui.skin.BuiltinSkins;
+import com.miaokatze.miaoui.skin.UiSkin;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.relauncher.Side;
@@ -101,132 +97,67 @@ public final class MachineHistoryFactory implements UIFactory<MachineHistoryFact
         settings.canInteractWith(player -> data.valid(player));
         Session session = new Session(data);
         manager.syncValue("machine_history", session);
-        ParentWidget<?> content = new ParentWidget<>().size(384, 234);
-        content.child(
-            IKey.lang("gtsr.terminal.history.title")
-                .asWidget()
-                .pos(0, 4)
-                .size(384, 14)
-                .color(GtsrGuiPalette.TEXT_TITLE));
-        content.child(
-            IKey.lang("gtsr.terminal.history.hint")
-                .asWidget()
-                .pos(0, 20)
-                .size(384, 12)
-                .scale(.75f)
-                .color(GtsrGuiPalette.TEXT_MUTED));
-        for (int row = 0; row < 6; row++) {
-            final int offset = row;
-            ButtonWidget<?> button = new ButtonWidget<>().name("machine_history_row_" + row)
-                .pos(0, 36 + row * 27)
-                .size(352, 25)
-                .background(TerminalUiStyle.CARD)
-                .hoverBackground(TerminalUiStyle.ROW_HOVER)
-                .setEnabledIf(
-                    widget -> session.index(offset) < data.entries.size() && !session.deleted(session.index(offset)))
-                .onMousePressed(mouse -> {
-                    if (mouse == 0) session.request(0, session.index(offset));
-                    return true;
-                });
-            ParentWidget<?> cells = new ParentWidget<>().size(352, 25);
-            cells.child(
-                IKey.dynamic(() -> com.miaokatze.gtsr.common.gui.mui2.hub.HubClientText.clip(session.name(offset), 340))
-                    .asWidget()
-                    .name("machine_history_name_" + row)
-                    .pos(5, 1)
-                    .size(342, 11)
-                    .color(GtsrGuiPalette.TEXT_BODY));
-            cells.child(
-                IKey.dynamic(() -> session.description(offset))
-                    .asWidget()
-                    .name("machine_history_position_" + row)
-                    .pos(5, 13)
-                    .size(342, 10)
-                    .scale(.7f)
-                    .color(GtsrGuiPalette.TEXT_MUTED));
-            button.child(cells);
-            button.addTooltipLine(IKey.dynamic(() -> session.name(offset)))
-                .addTooltipLine(IKey.dynamic(() -> session.description(offset)))
-                .tooltipAutoUpdate(true);
-            content.child(button);
-            content.child(
-                TerminalUiStyle.button("gtsr.terminal.history.delete")
-                    .name("machine_history_delete_" + row)
-                    .pos(355, 36 + row * 27)
-                    .size(29, 25)
-                    .overlay(IKey.str("x"))
-                    .setEnabledIf(
-                        widget -> session.index(offset) < data.entries.size()
-                            && !session.deleted(session.index(offset)))
-                    .onMousePressed(mouse -> {
-                        if (mouse == 0) session.request(1, session.index(offset));
-                        return true;
-                    })
-                    .addTooltipLine(IKey.lang("gtsr.terminal.history.delete")));
+        return manager.isClient() ? new HistoryPanel(session) : ModularPanel.defaultPanel("machine_terminal_history");
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static final class HistoryPanel extends ResponsiveTerminalPanel implements HistoryLayout.Session {
+
+        private final Session session;
+        private HistoryLayout history;
+        private String[] displayedStatuses;
+
+        HistoryPanel(Session session) {
+            super("machine_terminal_history", 400, 240, BuiltinSkins.INDUSTRIAL);
+            this.session = session;
+            onUpdateListener(panel -> { if (displayedStatuses != session.statuses) history.refresh(); });
         }
-        content.child(
-            IKey.lang("gtsr.terminal.history.empty")
-                .asWidget()
-                .pos(8, 50)
-                .size(368, 16)
-                .color(GtsrGuiPalette.TEXT_MUTED)
-                .setEnabledIf(widget -> session.remaining() == 0));
-        content.child(
-            TerminalUiStyle.button("gtsr.mui2.hub.previous")
-                .name("machine_history_previous")
-                .pos(0, 202)
-                .size(60, 18)
-                .overlay(
-                    IKey.str("<")
-                        .color(() -> session.page > 0 ? GtsrGuiPalette.TEXT_BODY : GtsrGuiPalette.TEXT_MUTED))
-                .background(
-                    new DynamicDrawable(() -> session.page > 0 ? TerminalUiStyle.BUTTON : TerminalUiStyle.DISABLED))
-                .hoverBackground(
-                    new DynamicDrawable(() -> session.page > 0 ? TerminalUiStyle.HOVER : TerminalUiStyle.DISABLED))
-                .onMousePressed(mouse -> {
-                    if (mouse == 0 && session.page > 0) session.page--;
-                    return true;
-                }));
-        content.child(
-            IKey.dynamic(() -> (session.page + 1) + " / " + session.pages())
-                .asWidget()
-                .pos(70, 204)
-                .size(240, 14)
-                .color(GtsrGuiPalette.TEXT_LABEL));
-        content.child(
-            TerminalUiStyle.button("gtsr.mui2.hub.next")
-                .name("machine_history_next")
-                .pos(324, 202)
-                .size(60, 18)
-                .overlay(
-                    IKey.str(">")
-                        .color(
-                            () -> session.page + 1 < session.pages() ? GtsrGuiPalette.TEXT_BODY
-                                : GtsrGuiPalette.TEXT_MUTED))
-                .background(
-                    new DynamicDrawable(
-                        () -> session.page + 1 < session.pages() ? TerminalUiStyle.BUTTON : TerminalUiStyle.DISABLED))
-                .hoverBackground(
-                    new DynamicDrawable(
-                        () -> session.page + 1 < session.pages() ? TerminalUiStyle.HOVER : TerminalUiStyle.DISABLED))
-                .onMousePressed(mouse -> {
-                    if (mouse == 0 && session.page + 1 < session.pages()) session.page++;
-                    return true;
-                }));
-        content.child(
-            IKey.dynamicKey(() -> IKey.lang("gtsr.terminal.history." + session.receipt))
-                .asWidget()
-                .pos(0, 222)
-                .size(384, 11)
-                .scale(.7f)
-                .color(GtsrGuiPalette.TEXT_ACCENT));
-        return ModularPanel.defaultPanel("machine_terminal_history", 400, 240)
-            .background(TerminalUiStyle.HUB_PANEL)
-            .child(
-                TerminalViewport.wrapExact("machine_history_viewport", content, 384, 234)
-                    .pos(8, 0)
-                    .widthRelOffset(1f, -16)
-                    .heightRelOffset(1f, -6));
+
+        @Override
+        protected void layout(UiSkin.Context skin, int width, int height) {
+            int page = history == null ? 1 : history.page();
+            removeAll();
+            var colors = skin.skin()
+                .palette();
+            history = new HistoryLayout(
+                this,
+                skin,
+                this,
+                width,
+                colors.textBody(),
+                colors.textMuted(),
+                colors.textTitle());
+            history.restorePage(page);
+        }
+
+        @Override
+        public List<HistoryLayout.Entry> visibleEntries() {
+            String[] statuses = session.statuses;
+            java.util.ArrayList<HistoryLayout.Entry> entries = new java.util.ArrayList<>(statuses.length);
+            for (int index = 0; index < statuses.length; index++) {
+                if ("deleted".equals(statuses[index])) continue;
+                MachineTerminalHistory.Entry entry = session.data.entries.get(index);
+                String position = entry.dimension + " | " + entry.x + ", " + entry.y + ", " + entry.z;
+                entries.add(new HistoryLayout.Entry(index, entry.name, position, statuses[index]));
+            }
+            displayedStatuses = statuses;
+            return entries;
+        }
+
+        @Override
+        public String receipt() {
+            return session.receipt;
+        }
+
+        @Override
+        public void open(int index) {
+            session.request(0, index);
+        }
+
+        @Override
+        public void removeEntry(int index) {
+            session.request(1, index);
+        }
     }
 
     @SideOnly(Side.CLIENT)
@@ -301,7 +232,6 @@ public final class MachineHistoryFactory implements UIFactory<MachineHistoryFact
         volatile String receipt = "ready";
         final boolean[] deleted;
         long lastPoll = Long.MIN_VALUE, lastAction = Long.MIN_VALUE;
-        int page;
 
         Session(Data data) {
             this.data = data;
@@ -309,53 +239,6 @@ public final class MachineHistoryFactory implements UIFactory<MachineHistoryFact
             Arrays.fill(statuses, "offline");
             deleted = new boolean[data.entries.size()];
             allowC2S();
-        }
-
-        int remaining() {
-            int count = 0;
-            for (String status : statuses) if (!"deleted".equals(status)) count++;
-            return count;
-        }
-
-        int index(int row) {
-            page = Math.min(page, pages() - 1);
-            int visible = 0, requested = page * 6 + row;
-            String[] snapshot = statuses;
-            for (int original = 0; original < snapshot.length; original++) {
-                if ("deleted".equals(snapshot[original])) continue;
-                if (visible++ == requested) return original;
-            }
-            return data.entries.size();
-        }
-
-        int pages() {
-            return Math.max(1, (remaining() + 5) / 6);
-        }
-
-        boolean deleted(int index) {
-            return index >= 0 && index < statuses.length && "deleted".equals(statuses[index]);
-        }
-
-        String name(int row) {
-            int index = index(row);
-            return index >= data.entries.size() ? ""
-                : IKey.lang(data.entries.get(index).name)
-                    .getFormatted();
-        }
-
-        String description(int row) {
-            int index = index(row);
-            if (index >= data.entries.size()) return "";
-            MachineTerminalHistory.Entry entry = data.entries.get(index);
-            return entry.dimension + " | "
-                + entry.x
-                + ", "
-                + entry.y
-                + ", "
-                + entry.z
-                + " | "
-                + IKey.lang("gtsr.terminal.history.status." + statuses[index])
-                    .getFormatted();
         }
 
         boolean active() {

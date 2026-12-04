@@ -53,8 +53,9 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
         if (!"ready".equals(MachineTerminalHistory.status(player, entry))) return false;
         IGregTechTileEntity base = MachineTerminalHistory.resolve(entry);
         MachineTerminalHistory.Grant grant = new MachineTerminalHistory.Grant(player, entry, base);
+        boolean loom = base.getMetaTileEntity() instanceof MTECriticalMachine machine && machine.isKindSelector();
         ClusterGuiData data = new ClusterGuiData(
-            new RemoteTerminalGuiData(player, entry.x, entry.y, entry.z, entry.dimension, entry.kind, grant));
+            new RemoteTerminalGuiData(player, entry.x, entry.y, entry.z, entry.dimension, entry.kind, grant, loom));
         if (!data.canUseRemote(player)) return false;
         Object previous = player.openContainer;
         GuiManager.open(INSTANCE, data, player);
@@ -109,10 +110,12 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
     @Override
     public ModularScreen createScreen(ClusterGuiData data, ModularPanel panel) {
         return switch (data.terminalKind) {
-            case CRITICAL, AGGREGATOR -> new BoundedTerminalScreen("gtsr", panel, 475, 350, 5);
+            case CRITICAL, AGGREGATOR -> new ModularScreen("gtsr", panel);
             case CLUSTER, ENTANGLEMENT -> new BoundedTerminalScreen("gtsr", panel, 620, 340);
-            case WORKER -> new BoundedTerminalScreen("gtsr", panel, 240, 274);
-            default -> new BoundedTerminalScreen("gtsr", panel, 400, 240);
+            case WORKER -> new ModularScreen("gtsr", panel);
+            case CACHE_NODE -> new BoundedTerminalScreen("gtsr", panel, 436, 218, 9);
+            case TCDS -> new BoundedTerminalScreen("gtsr", panel, 556, 282);
+            default -> new BoundedTerminalScreen("gtsr", panel, 616, 304);
         };
     }
 
@@ -124,6 +127,7 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
         buffer.writeInt(data.targetDimension);
         buffer.writeByte(data.terminalKind.ordinal());
         buffer.writeLong(data.epoch);
+        if (data.terminalKind == MachineTerminalHistory.Kind.CRITICAL) buffer.writeBoolean(data.loomController);
     }
 
     @Override
@@ -131,11 +135,12 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
         int x = buffer.readInt(), y = buffer.readInt(), z = buffer.readInt(), dimension = buffer.readInt();
         int kind = buffer.readUnsignedByte();
         long epoch = buffer.readLong();
-        if (kind >= MachineTerminalHistory.Kind.values().length || buffer.isReadable())
+        if (kind >= MachineTerminalHistory.Kind.values().length)
             throw new IllegalArgumentException("Invalid remote terminal descriptor");
+        MachineTerminalHistory.Kind terminal = MachineTerminalHistory.Kind.values()[kind];
+        boolean loom = terminal == MachineTerminalHistory.Kind.CRITICAL && buffer.isReadable() && buffer.readBoolean();
+        if (buffer.isReadable()) throw new IllegalArgumentException("Trailing remote terminal descriptor");
         // A C2S UIFactory open packet receives no grant and cannot bind server slots/actions.
-        return new ClusterGuiData(
-            new RemoteTerminalGuiData(player, x, y, z, dimension, MachineTerminalHistory.Kind.values()[kind], null),
-            epoch);
+        return new ClusterGuiData(new RemoteTerminalGuiData(player, x, y, z, dimension, terminal, null, loom), epoch);
     }
 }

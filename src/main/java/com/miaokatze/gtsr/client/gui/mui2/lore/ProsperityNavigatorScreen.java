@@ -5,24 +5,20 @@ package com.miaokatze.gtsr.client.gui.mui2.lore;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.util.StatCollector;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.factory.ClientGUI;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
-import com.cleanroommc.modularui.utils.Alignment;
-import com.cleanroommc.modularui.value.StringValue;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.ListWidget;
-import com.cleanroommc.modularui.widgets.layout.Flow;
-import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtsr.common.commands.RuinLocateCommand;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork;
+import com.miaokatze.miaoui.skin.BuiltinSkins;
+import com.miaokatze.miaoui.skin.UiSkin;
+import com.miaokatze.miaoui.skin.V8Skins;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -81,18 +77,20 @@ public final class ProsperityNavigatorScreen extends ModularScreen {
 
     @Override
     public void onResize(int width, int height) {
-        getMainPanel().size(Math.max(1, Math.min(440, width - 16)), Math.max(1, Math.min(330, height - 16)));
+        model.layout(getMainPanel(), width, height);
         super.onResize(width, height);
     }
 
-    public static final class Model {
+    public static final class Model implements NavigatorLayout.Session {
 
         private final List<String> ids = RuinLocateCommand.names();
         private String query = "", statusKey = "gtsr.navigator.hint", language = "";
         private int selected = -1, requestSerial, requestedIndex = -1, x, z, distance;
         private long requestedAt;
         private boolean pending;
-        private ListWidget<IWidget, ?> directory;
+        private final UiSkin.Context skin = new UiSkin.Context(V8Skins.of(BuiltinSkins.INDUSTRIAL));
+        private Runnable refreshDirectory = () -> {};
+        private int panelWidth, panelHeight;
 
         public boolean pending() {
             return pending;
@@ -121,7 +119,7 @@ public final class ProsperityNavigatorScreen extends ModularScreen {
         public void search(String value) {
             if (query.equals(value)) return;
             query = value;
-            refreshDirectory();
+            refreshDirectory.run();
         }
 
         public void select(int index) {
@@ -158,107 +156,84 @@ public final class ProsperityNavigatorScreen extends ModularScreen {
             String currentLanguage = Minecraft.getMinecraft().gameSettings.language;
             if (!language.equals(currentLanguage)) {
                 language = currentLanguage;
-                refreshDirectory();
+                refreshDirectory.run();
             }
         }
 
         public ModularPanel buildPanel() {
-            ModularPanel panel = new ModularPanel(PANEL).size(440, 330)
-                .background(LoreUiStyle.NAVIGATOR_PANEL);
-            directory = new ListWidget<>().name("navigator.directory")
-                .widthRel(1f)
-                .expanded()
-                .scrollDirection(new VerticalScrollData());
-            TextFieldWidget search = new TextFieldWidget().name("navigator.search")
-                .widthRel(1f)
-                .height(20)
-                .background(LoreUiStyle.NAVIGATOR_SEARCH)
-                .hoverBackground(LoreUiStyle.NAVIGATOR_SEARCH)
-                .setTextColor(0xFFE0E0E0)
-                .value(new StringValue.Dynamic(() -> query, this::search))
-                .setMaxLength(64)
-                .autoUpdateOnChange(true)
-                .setFocusOnGuiOpen(true);
-            panel.child(
-                Flow.col()
-                    .sizeRel(1f)
-                    .padding(10)
-                    .childPadding(6)
-                    .child(
-                        IKey.lang("gtsr.navigator.title")
-                            .asWidget()
-                            .color(LoreUiStyle.NAVIGATOR_TITLE)
-                            .shadow(true)
-                            .widthRel(1f)
-                            .height(18))
-                    .child(search)
-                    .child(directory)
-                    .child(
-                        IKey.dynamic(
-                            () -> "gtsr.navigator.coordinates".equals(statusKey)
-                                ? StatCollector.translateToLocalFormatted(statusKey, x, z, distance)
-                                : StatCollector.translateToLocal(statusKey))
-                            .asWidget()
-                            .color(LoreUiStyle.NAVIGATOR_TITLE)
-                            .shadow(false)
-                            .name("navigator.status")
-                            .widthRel(1f)
-                            .textAlign(Alignment.TopLeft))
-                    .child(
-                        Flow.row()
-                            .widthRel(1f)
-                            .height(20)
-                            .childPadding(4)
-                            .child(
-                                LoreWidgets.button("navigator.previous", "<", () -> LoreWidgets.scroll(directory, -1))
-                                    .width(24))
-                            .child(
-                                LoreWidgets.button("navigator.query", "gtsr.navigator.query", this::request)
-                                    .expanded()
-                                    .setEnabledIf(w -> selected >= 0 && !pending))
-                            .child(
-                                LoreWidgets.button("navigator.next", ">", () -> LoreWidgets.scroll(directory, 1))
-                                    .width(24))
-                            .child(
-                                LoreWidgets.button("navigator.close", "gui.done", LoreWidgets::close)
-                                    .width(60))));
-            language = Minecraft.getMinecraft().gameSettings.language;
-            refreshDirectory();
+            ModularPanel panel = new ModularPanel(PANEL);
+            skin.attachPanel(panel);
+            panel.background(
+                skin.skin()
+                    .surfaces()
+                    .panelBackground());
+            layout(panel, 640, 360);
             return panel;
         }
 
-        private void refreshDirectory() {
-            if (directory == null) return;
-            directory.removeAll();
+        private void layout(ModularPanel panel, int width, int height) {
+            int w = Math.max(1, Math.min(420, width - 20));
+            int h = Math.max(1, Math.min(318, height - 20));
+            if (w == panelWidth && h == panelHeight) return;
+            panelWidth = w;
+            panelHeight = h;
+            panel.removeAll();
+            panel.size(w, h);
+            refreshDirectory = NavigatorLayout.attach(panel, skin, this, w, h);
+        }
+
+        @Override
+        public List<String> results() {
             String filter = query.trim()
                 .toLowerCase(Locale.ROOT);
-            int found = 0;
-            for (int index = 0; index < ids.size(); index++) {
-                final int identity = index;
-                String id = ids.get(index);
-                if (!id.contains(filter) && !RuinLocateCommand.displayName(id)
-                    .toLowerCase(Locale.ROOT)
-                    .contains(filter)) continue;
-                found++;
-                directory.child(
-                    LoreWidgets
-                        .button(
-                            "navigator.entry." + id,
-                            IKey.dynamic(
-                                () -> (selected == identity ? "§e● " : "") + RuinLocateCommand.displayName(id)),
-                            () -> select(identity))
-                        .widthRel(1f)
-                        .height(27)
-                        .tooltipBuilder(t -> t.addLine(IKey.dynamic(() -> RuinLocateCommand.displayName(id)))));
-            }
-            if (found == 0) directory.child(
-                IKey.lang("gtsr.navigator.no_match")
-                    .asWidget()
-                    .color(LoreUiStyle.NAVIGATOR_MUTED)
-                    .shadow(true)
-                    .widthRel(1f));
-            directory.getScrollData()
-                .scrollTo(directory.getScrollArea(), 0);
+            return ids.stream()
+                .filter(
+                    id -> id.contains(filter) || name(id).toLowerCase(Locale.ROOT)
+                        .contains(filter))
+                .collect(Collectors.toList());
+        }
+
+        @Override
+        public String name(String id) {
+            return RuinLocateCommand.displayName(id);
+        }
+
+        @Override
+        public boolean isSelected(String id) {
+            return selected >= 0 && id.equals(ids.get(selected));
+        }
+
+        @Override
+        public void select(String id) {
+            select(ids.indexOf(id));
+        }
+
+        @Override
+        public boolean canLocate() {
+            return selected >= 0 && !pending;
+        }
+
+        @Override
+        public void locate() {
+            request();
+        }
+
+        @Override
+        public String status() {
+            return "gtsr.navigator.coordinates".equals(statusKey)
+                ? StatCollector.translateToLocalFormatted(statusKey, x, z, distance)
+                : StatCollector.translateToLocal(statusKey);
+        }
+
+        @Override
+        public String selectedName() {
+            return selected < 0 ? "" : name(ids.get(selected));
+        }
+
+        @Override
+        public void close() {
+            ModularScreen current = ModularScreen.getCurrent();
+            if (current != null) current.close();
         }
     }
 }

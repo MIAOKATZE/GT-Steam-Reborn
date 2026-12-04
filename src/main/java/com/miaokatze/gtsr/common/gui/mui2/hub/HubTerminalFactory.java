@@ -169,7 +169,8 @@ public final class HubTerminalFactory implements UIFactory<PosGuiData> {
     @SideOnly(Side.CLIENT)
     @Override
     public ModularScreen createScreen(PosGuiData data, ModularPanel panel) {
-        return new BoundedTerminalScreen("gtsr", panel, 400, 240);
+        if (type == TerminalUiType.CACHE_NODE) return new BoundedTerminalScreen("gtsr", panel, 436, 218, 9);
+        return new BoundedTerminalScreen("gtsr", panel, 616, 304);
     }
 
     @Override

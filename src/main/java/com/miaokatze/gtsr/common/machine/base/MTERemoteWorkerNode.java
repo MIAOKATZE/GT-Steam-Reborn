@@ -597,7 +597,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     @Override
     public com.cleanroommc.modularui.screen.ModularScreen createScreen(
         com.cleanroommc.modularui.factory.PosGuiData data, com.cleanroommc.modularui.screen.ModularPanel mainPanel) {
-        return new com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen("gregtech", mainPanel, 240, 274)
+        return new com.cleanroommc.modularui.screen.ModularScreen("gregtech", mainPanel)
             .useTheme(getGuiTheme().getId());
     }
 

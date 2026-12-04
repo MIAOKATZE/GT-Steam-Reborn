@@ -14,6 +14,8 @@ import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.tileentity.TileEntity;
 
+import org.lwjgl.input.Keyboard;
+
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
@@ -35,6 +37,9 @@ import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.TcdsTerminalData;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 import com.miaokatze.gtsr.common.util.GtsrNumFormat;
+import com.miaokatze.miaoui.skin.BuiltinSkins;
+import com.miaokatze.miaoui.skin.UiSkin;
+import com.miaokatze.miaoui.widget.MiaoCharts.MiaoFunctionChart;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -50,6 +55,7 @@ public final class TcdsTerminalPanel {
         PanelSyncManager manager) {
         Session session = new Session(data, machine);
         manager.syncValue(SYNC_KEY, session);
+        if (manager.isClient()) return new ConsoleView(session);
         TextFieldWidget input = new TextFieldWidget().name("tcds_flow_input")
             .size(140, 14)
             .setMaxLength(11)
@@ -258,6 +264,150 @@ public final class TcdsTerminalPanel {
     private static boolean running(Session session) {
         return session.snapshot != null
             && (session.snapshot.airConsumption > 0 || session.snapshot.waterConsumption > 0);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static final class ConsoleView extends ResponsiveTerminalPanel implements TcdsFlowConsole.Session {
+
+        private final Session session;
+        private boolean formula;
+        private int chartFlow = Integer.MIN_VALUE;
+        private TcdsFlowConsole console;
+        private java.util.List<MiaoFunctionChart.Series> curve;
+
+        ConsoleView(Session session) {
+            super("tcds_terminal", 556, 282, BuiltinSkins.INDUSTRIAL);
+            this.session = session;
+            onUpdateListener(panel -> {
+                session.consumeResult();
+                if (chartFlow != flow()) {
+                    chartFlow = flow();
+                    console.acceptSetpoint(chartFlow);
+                }
+                console.syncInput();
+            });
+        }
+
+        @Override
+        protected void layout(UiSkin.Context skin, int width, int height) {
+            int color = skin.skin()
+                .palette()
+                .textAccent();
+            curve = java.util.Collections.singletonList(
+                new MiaoFunctionChart.Series(
+                    translated("mui2.efficiency"),
+                    "%",
+                    color,
+                    color,
+                    flow -> 100d * MTEThermoChemicalDenseSteamGenerator.flowEfficiency((int) Math.round(flow))));
+            console = new TcdsFlowConsole(this, skin, this, width, height);
+        }
+
+        @Override
+        public boolean onKeyPressed(char typedChar, int keyCode) {
+            if (keyCode == Keyboard.KEY_ESCAPE && formula) {
+                formula = false;
+                return true;
+            }
+            return super.onKeyPressed(typedChar, keyCode);
+        }
+
+        @Override
+        public String metric(TcdsFlowConsole.Metric metric) {
+            TcdsTerminalData.Snapshot snapshot = session.snapshot;
+            if (snapshot == null) return metric == TcdsFlowConsole.Metric.STATUS ? translated("mui2.waiting") : "—";
+            return switch (metric) {
+                case FLOW -> amount(snapshot.flow);
+                case CAP -> snapshot.heatCap;
+                case HEAT -> number(snapshot.heat) + "%";
+                case ACTUAL -> amount((long) inlet(true) + inlet(false));
+                case EFFICIENCY -> number(snapshot.efficiency * 100) + "%";
+                case OUTPUT -> amount(snapshot.output);
+                case GAS -> amount(familyTerm(snapshot, true));
+                case LIQUID -> amount(familyTerm(snapshot, false));
+                case AIR -> amount(snapshot.airConsumption);
+                case WATER -> amount(snapshot.waterConsumption);
+                case STATUS -> translated(running() ? "status_ok" : "status_stopped");
+                case CHIP -> amount(snapshot.output / 1000);
+            };
+        }
+
+        @Override
+        public String equation(boolean gas) {
+            return familyEquation(session.snapshot, gas);
+        }
+
+        @Override
+        public double efficiency() {
+            return session.snapshot == null ? 0 : session.snapshot.efficiency;
+        }
+
+        @Override
+        public int flow() {
+            return session.snapshot == null ? 1 : session.snapshot.flow;
+        }
+
+        @Override
+        public java.util.List<MiaoFunctionChart.Series> efficiencyCurve() {
+            return curve;
+        }
+
+        @Override
+        public boolean formulaPage() {
+            return formula;
+        }
+
+        @Override
+        public void formulaPage(boolean show) {
+            formula = show;
+        }
+
+        @Override
+        public boolean familyActive(boolean gas) {
+            return TcdsTerminalPanel.familyActive(session.snapshot, gas);
+        }
+
+        @Override
+        public boolean running() {
+            return TcdsTerminalPanel.running(session);
+        }
+
+        @Override
+        public String draft() {
+            return session.draft();
+        }
+
+        @Override
+        public void edit(String value) {
+            if (session.draft()
+                .equals(value)) return;
+            session.draft = value;
+            session.edited = true;
+        }
+
+        @Override
+        public void submit(String value) {
+            session.submit(value);
+        }
+
+        @Override
+        public TcdsFlowConsole.Receipt receipt() {
+            String suffix = session.receiptKey.substring(session.receiptKey.lastIndexOf('.') + 1);
+            return TcdsFlowConsole.Receipt.valueOf(suffix.toUpperCase(Locale.ROOT));
+        }
+
+        @Override
+        public int inlet(boolean gas) {
+            return session.snapshot == null ? 0 : familyFlow(session.snapshot, gas);
+        }
+
+        private static String amount(long value) {
+            return GtsrNumFormat.grouped(value) + " L/t";
+        }
+
+        private static String translated(String key) {
+            return net.minecraft.util.StatCollector.translateToLocal("gtsr.tcds_terminal." + key);
+        }
     }
 
     private static String fuelFlow(TcdsTerminalData.Snapshot snapshot) {

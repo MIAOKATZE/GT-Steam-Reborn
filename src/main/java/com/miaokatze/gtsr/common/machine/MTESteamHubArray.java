@@ -46,8 +46,8 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTESteamHubArrayGui;
-import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
+import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureSteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEReinforcedSteamCacheNode;
@@ -410,8 +410,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     public int receiveSteam(FluidStack aFluid, boolean doFill) {
         if (aFluid == null || aFluid.amount <= 0) return 0;
-        boolean isAllowed = hasReinforcedChipInstalled()
-            ? MTESteamHubOutputHatch.isAnySteamFluid(aFluid)
+        boolean isAllowed = hasReinforcedChipInstalled() ? MTESteamHubOutputHatch.isAnySteamFluid(aFluid)
             : MTESteamHubOutputHatch.isSteamFluid(aFluid);
         if (!isAllowed) return 0;
         if (mStoredFluidType != null && !mStoredFluidType.isFluidEqual(aFluid)) return 0;
@@ -702,6 +701,10 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
      */
     @Override
     protected String resolveNodeType(IHubCacheNode node) {
+        return steamNodeType(node);
+    }
+
+    public static String steamNodeType(IHubCacheNode node) {
         if (node instanceof MTEOverpressureSteamCacheNode) return "overpressure_steam";
         if (node instanceof MTEReinforcedSteamCacheNode) return "reinforced_steam";
         if (node instanceof MTESteamCacheNode) return "steam";

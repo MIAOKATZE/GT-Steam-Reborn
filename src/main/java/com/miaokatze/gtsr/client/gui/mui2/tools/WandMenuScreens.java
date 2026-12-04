@@ -3,195 +3,184 @@
 
 package com.miaokatze.gtsr.client.gui.mui2.tools;
 
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.StatCollector;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.api.widget.IWidget;
+import org.lwjgl.input.Keyboard;
+
 import com.cleanroommc.modularui.factory.ClientGUI;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
-import com.cleanroommc.modularui.utils.Alignment;
-import com.cleanroommc.modularui.widgets.ButtonWidget;
-import com.cleanroommc.modularui.widgets.ListWidget;
-import com.cleanroommc.modularui.widgets.layout.Flow;
-import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
+import com.cleanroommc.modularui.widget.ParentWidget;
 import com.miaokatze.gtsr.common.debug.MachineDebugRegistry;
 import com.miaokatze.gtsr.common.debug.MachineDebugRegistry.Option;
-import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
+import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
+import com.miaokatze.gtsr.common.gui.mui2.ResponsiveTerminalPanel;
+import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
 import com.miaokatze.gtsr.common.items.SingularityTuningWand;
 import com.miaokatze.gtsr.common.network.WandNet;
+import com.miaokatze.miaoui.skin.BuiltinSkins;
+import com.miaokatze.miaoui.skin.UiSkin;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** Client presentation only. Every edit keeps the original validated wand protocol. */
+/** The server continues to authorize target profiles and to validate every profile update. */
 @SideOnly(Side.CLIENT)
-public final class WandMenuScreens extends ModularScreen {
+public final class WandMenuScreens {
 
     public static final String FAMILIES = "wand_families", PROFILE = "wand_profile";
-    private final boolean profile;
+    private static final int WIDTH = 432, HEIGHT = 300;
 
-    private WandMenuScreens(ModularPanel panel, boolean profile) {
-        super("gtsr", panel);
-        this.profile = profile;
-        pausesGame(false);
-    }
+    private WandMenuScreens() {}
 
     public static void openFamilies() {
-        ClientGUI.open(new WandMenuScreens(familiesPanel(), false));
+        open(familiesPanel());
     }
 
     public static void openProfile(int token, String family, Option[] options, int[] values, boolean air) {
-        ClientGUI.open(new WandMenuScreens(profilePanel(token, family, options, values, air), true));
+        open(profilePanel(token, family, options, values, air));
+    }
+
+    private static void open(ModularPanel panel) {
+        ClientGUI.open(new BoundedTerminalScreen("gtsr", panel, WIDTH, HEIGHT).pausesGame(false));
     }
 
     public static ModularPanel familiesPanel() {
-        ModularPanel panel = new ModularPanel(FAMILIES).size(320, 260)
-            .background(TerminalUiStyle.PANEL);
-        ListWidget<IWidget, ?> families = new ListWidget<>().name("wand.family.list")
-            .widthRel(1f)
-            .expanded();
-        for (String family : MachineDebugRegistry.families()) {
-            families.child(
-                TerminalUiStyle.button("gtsr.wand.debug.family." + family)
-                    .name("wand.family." + family)
-                    .widthRel(1f)
-                    .height(24)
-                    .onMousePressed(button -> {
-                        if (button != 0) return false;
-                        Minecraft mc = Minecraft.getMinecraft();
-                        if (mc.thePlayer == null) return true;
-                        var held = mc.thePlayer.getHeldItem();
-                        if (held == null || !(held.getItem() instanceof SingularityTuningWand)) return true;
-                        var adapter = MachineDebugRegistry.findFamily(family);
-                        if (adapter != null) {
-                            int[] values = MachineDebugRegistry.readProfile(held, adapter, null);
-                            WandNet.sendMode(family);
-                            openProfile(0, family, adapter.options(null), values, true);
-                        }
-                        return true;
-                    }));
-        }
-        families.child(
-            IKey.lang("gtsr.wand.debug.air_hint")
-                .asWidget()
-                .color(GtsrGuiPalette.TEXT_BODY)
-                .widthRel(1f)
-                .textAlign(Alignment.TopLeft)
-                .marginTop(5));
-        panel.child(
-            Flow.col()
-                .sizeRel(1f)
-                .padding(10)
-                .childPadding(5)
-                .child(
-                    IKey.lang("gtsr.wand.debug.title")
-                        .asWidget()
-                        .color(GtsrGuiPalette.TEXT_TITLE)
-                        .widthRel(1f)
-                        .height(20))
-                .child(families)
-                .child(done(false)));
-        return panel;
+        return new Menu(FAMILIES, new Profile(0, "", new Option[0], new int[0], true));
     }
 
     public static ModularPanel profilePanel(int token, String family, Option[] options, int[] initial, boolean air) {
-        int[] values = initial.clone();
-        ModularPanel panel = new ModularPanel(PROFILE).size(360, 300)
-            .background(TerminalUiStyle.PANEL);
-        ListWidget<IWidget, ?> rows = new ListWidget<>().name("wand.profile.options")
-            .widthRel(1f)
-            .expanded();
-        for (int i = 0; i < options.length; i++) {
-            final int index = i;
-            if (values[index] < 0 || values[index] >= options[index].values().length) values[index] = 0;
-            rows.child(
-                Flow.col()
-                    .name("wand.option." + options[i].key())
-                    .widthRel(1f)
-                    .coverChildrenHeight()
-                    .child(
-                        IKey.lang("gtsr.wand.debug.option." + options[i].key())
-                            .asWidget()
-                            .color(GtsrGuiPalette.TEXT_LABEL)
-                            .widthRel(1f))
-                    .child(
-                        new ButtonWidget<>().name("wand.choice." + options[i].key())
-                            .background(TerminalUiStyle.BUTTON)
-                            .hoverBackground(TerminalUiStyle.HOVER)
-                            .widthRel(1f)
-                            .height(24)
-                            .overlay(
-                                IKey.dynamic(
-                                    () -> StatCollector.translateToLocal(options[index].values()[values[index]]))
-                                    .color(GtsrGuiPalette.TEXT_BODY))
-                            .onMousePressed(button -> {
-                                if (button != 0) return false;
-                                values[index] = (values[index] + 1) % options[index].values().length;
-                                if (air) WandNet.sendAirProfile(family, values);
-                                else WandNet.sendProfile(token, values);
-                                return true;
-                            })));
+        return new Menu(PROFILE, new Profile(token, family, options, initial, air));
+    }
+
+    private static final class Menu extends ResponsiveTerminalPanel {
+
+        private final Profile profile;
+
+        Menu(String name, Profile profile) {
+            super(name, WIDTH, HEIGHT, BuiltinSkins.INDUSTRIAL);
+            this.profile = profile;
         }
-        rows.child(
-            IKey.lang(
-                air ? "gtsr.wand.debug.air_hint"
-                    : "construction".equals(family) ? "gtsr.wand.debug.construction_immediate" : "gtsr.wand.debug.hint")
-                .asWidget()
-                .color(GtsrGuiPalette.TEXT_BODY)
-                .widthRel(1f)
-                .marginTop(6)
-                .textAlign(Alignment.TopLeft));
-        if ("construction".equals(family)) rows.child(
-            IKey.lang("gtsr.wand.debug.scope")
-                .asWidget()
-                .color(GtsrGuiPalette.TEXT_MUTED)
-                .widthRel(1f)
-                .marginTop(6)
-                .textAlign(Alignment.TopLeft));
-        Flow content = Flow.col()
-            .sizeRel(1f)
-            .padding(10)
-            .childPadding(5)
-            .child(
-                IKey.lang("gtsr.wand.debug.title")
-                    .asWidget()
-                    .color(GtsrGuiPalette.TEXT_TITLE)
-                    .widthRel(1f)
-                    .height(18))
-            .child(
-                IKey.lang("gtsr.wand.debug.family." + family)
-                    .asWidget()
-                    .color(GtsrGuiPalette.TEXT_LABEL)
-                    .widthRel(1f)
-                    .height(16))
-            .child(rows);
-        panel.child(content.child(done(air)));
-        return panel;
-    }
 
-    private static ButtonWidget<?> done(boolean back) {
-        return TerminalUiStyle.button("gtsr.wand.ui.done")
-            .name("wand.done")
-            .widthRel(1f)
-            .height(20)
-            .onMousePressed(button -> {
-                if (button != 0) return false;
-                if (back) openFamilies();
-                else {
-                    ModularScreen screen = ModularScreen.getCurrent();
-                    if (screen != null) screen.close();
-                }
+        @Override
+        protected void layout(UiSkin.Context skin, int width, int height) {
+            removeAll();
+            ParentWidget<?> body = new ParentWidget<>().pos(0, 0)
+                .width(width);
+            int contentHeight = WandLayout.attach(body, skin, profile, width);
+            body.height(contentHeight);
+            height(Math.min(height, contentHeight));
+            if (height >= contentHeight) child(body);
+            else child(
+                TerminalViewport.wrapExact("wand.viewport", body, width, contentHeight)
+                    .sizeRel(1f));
+        }
+
+        @Override
+        public boolean onKeyPressed(char typedChar, int keyCode) {
+            if (keyCode == Keyboard.KEY_ESCAPE && PROFILE.equals(getName()) && profile.air()) {
+                profile.done();
                 return true;
-            });
+            }
+            return super.onKeyPressed(typedChar, keyCode);
+        }
     }
 
-    @Override
-    public void onResize(int width, int height) {
-        getMainPanel().size(
-            Math.max(1, Math.min(profile ? 360 : 320, width - 12)),
-            Math.max(1, Math.min(profile ? 300 : 260, height - 12)));
-        super.onResize(width, height);
+    private static final class Profile implements WandLayout.Session {
+
+        private final int token;
+        private final String family;
+        private final Option[] options;
+        private final int[] values;
+        private final boolean air;
+        private final Map<String, Integer> indices = new LinkedHashMap<>();
+
+        Profile(int token, String family, Option[] options, int[] initial, boolean air) {
+            this.token = token;
+            this.family = family;
+            this.options = options;
+            this.values = Arrays.copyOf(initial, options.length);
+            this.air = air;
+            for (int i = 0; i < values.length; i++) {
+                indices.put(options[i].key(), i);
+                if (values[i] < 0 || values[i] >= options[i].values().length) values[i] = 0;
+            }
+        }
+
+        @Override
+        public String family() {
+            return family;
+        }
+
+        @Override
+        public boolean air() {
+            return air;
+        }
+
+        @Override
+        public List<String> families() {
+            return Arrays.asList(MachineDebugRegistry.families());
+        }
+
+        @Override
+        public List<String> keys() {
+            return new java.util.ArrayList<>(indices.keySet());
+        }
+
+        @Override
+        public List<String> choices(String key) {
+            return Arrays.stream(options[indices.get(key)].values())
+                .map(StatCollector::translateToLocal)
+                .collect(Collectors.toList());
+        }
+
+        @Override
+        public int selected(String key) {
+            return values[indices.get(key)];
+        }
+
+        @Override
+        public String choice(String key) {
+            int i = indices.get(key);
+            return StatCollector.translateToLocal(options[i].values()[values[i]]);
+        }
+
+        @Override
+        public void select(String selectedFamily) {
+            var player = Minecraft.getMinecraft().thePlayer;
+            var held = player == null ? null : player.getHeldItem();
+            if (held == null || !(held.getItem() instanceof SingularityTuningWand)) return;
+            var adapter = MachineDebugRegistry.findFamily(selectedFamily);
+            if (adapter == null) return;
+            int[] saved = MachineDebugRegistry.readProfile(held, adapter, null);
+            WandNet.sendMode(selectedFamily);
+            openProfile(0, selectedFamily, adapter.options(null), saved, true);
+        }
+
+        @Override
+        public void choose(String key, int choice) {
+            int index = indices.get(key);
+            if (choice < 0 || choice >= options[index].values().length || values[index] == choice) return;
+            values[index] = choice;
+            if (air) WandNet.sendAirProfile(family, values);
+            else WandNet.sendProfile(token, values);
+        }
+
+        @Override
+        public void done() {
+            if (!family.isEmpty() && air) {
+                openFamilies();
+            } else {
+                ModularScreen screen = ModularScreen.getCurrent();
+                if (screen != null) screen.close();
+            }
+        }
     }
 }

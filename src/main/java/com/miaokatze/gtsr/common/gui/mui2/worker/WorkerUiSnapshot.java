@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.gui.mui2.worker;
 
+import java.util.OptionalLong;
+
 import net.minecraft.network.PacketBuffer;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -13,9 +15,26 @@ public final class WorkerUiSnapshot {
     public final boolean miner, flag, crushed;
     public final String statusKey, fluidName, title;
     public final int depth, tier, extracted, displayRate;
+    public final OptionalLong minedBlocks;
 
     public WorkerUiSnapshot(boolean miner, String statusKey, int depth, boolean flag, int tier, boolean crushed,
         int extracted, int displayRate, String fluidName, String title) {
+        this(
+            miner,
+            statusKey,
+            depth,
+            flag,
+            tier,
+            crushed,
+            extracted,
+            displayRate,
+            fluidName,
+            title,
+            OptionalLong.empty());
+    }
+
+    public WorkerUiSnapshot(boolean miner, String statusKey, int depth, boolean flag, int tier, boolean crushed,
+        int extracted, int displayRate, String fluidName, String title, OptionalLong minedBlocks) {
         this.miner = miner;
         this.statusKey = statusKey;
         this.depth = depth;
@@ -26,9 +45,14 @@ public final class WorkerUiSnapshot {
         this.displayRate = displayRate;
         this.fluidName = fluidName;
         this.title = title;
+        this.minedBlocks = minedBlocks;
     }
 
     public void write(PacketBuffer out) {
+        write(out, false);
+    }
+
+    void write(PacketBuffer out, boolean includeMinedBlocks) {
         out.writeBoolean(miner);
         ByteBufUtils.writeUTF8String(out, statusKey);
         out.writeInt(depth);
@@ -39,9 +63,14 @@ public final class WorkerUiSnapshot {
         out.writeInt(displayRate);
         ByteBufUtils.writeUTF8String(out, fluidName);
         ByteBufUtils.writeUTF8String(out, title);
+        if (includeMinedBlocks) out.writeLong(minedBlocks.orElse(-1L));
     }
 
     public static WorkerUiSnapshot read(PacketBuffer in) {
+        return read(in, false);
+    }
+
+    static WorkerUiSnapshot read(PacketBuffer in, boolean includeMinedBlocks) {
         return new WorkerUiSnapshot(
             in.readBoolean(),
             ByteBufUtils.readUTF8String(in),
@@ -52,6 +81,13 @@ public final class WorkerUiSnapshot {
             in.readInt(),
             in.readInt(),
             ByteBufUtils.readUTF8String(in),
-            ByteBufUtils.readUTF8String(in));
+            ByteBufUtils.readUTF8String(in),
+            includeMinedBlocks ? readMinedBlocks(in) : OptionalLong.empty());
+    }
+
+    private static OptionalLong readMinedBlocks(PacketBuffer in) {
+        long count = in.readLong();
+        if (count < -1L) throw new IllegalArgumentException("Invalid mined block count");
+        return count == -1L ? OptionalLong.empty() : OptionalLong.of(count);
     }
 }

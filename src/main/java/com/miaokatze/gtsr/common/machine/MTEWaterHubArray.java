@@ -45,8 +45,8 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEWaterHubArrayGui;
-import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
+import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEReinforcedWaterCacheNode;
@@ -696,6 +696,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
      */
     @Override
     protected String resolveNodeType(IHubCacheNode node) {
+        return waterNodeType(node);
+    }
+
+    public static String waterNodeType(IHubCacheNode node) {
         if (node instanceof MTEOverpressureWaterCacheNode) return "overpressure_water";
         if (node instanceof MTEReinforcedWaterCacheNode) return "reinforced_water";
         if (node instanceof MTEWaterCacheNode) return "water";

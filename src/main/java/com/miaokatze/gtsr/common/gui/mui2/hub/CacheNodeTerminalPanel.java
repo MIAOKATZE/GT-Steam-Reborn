@@ -22,13 +22,12 @@ import com.cleanroommc.modularui.widget.sizer.Unit;
 import com.cleanroommc.modularui.widgets.Dialog;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
-import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
+import com.miaokatze.gtsr.common.gui.mui2.ResponsiveTerminalPanel;
 import com.miaokatze.gtsr.common.terminal.CacheHubTerminalData;
 import com.miaokatze.gtsr.common.terminal.CacheHubTerminalData.CacheNodeInfo;
 import com.miaokatze.miaoui.core.UiBehaviors;
 import com.miaokatze.miaoui.skin.BuiltinSkins;
 import com.miaokatze.miaoui.skin.UiSkin;
-import com.miaokatze.miaoui.skin.V8Skins;
 import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
 
 import codegt.mui2.v7.modules.AnnunciatorLampBank;
@@ -47,48 +46,40 @@ import codegt.mui2.v7.modules.V7ModuleSkinAssets;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 
-/** The base steam node's client-side controls. The existing session owns its position, state, and actions. */
+/** Mechanical Terminal for cache nodes and singularity compartments. */
 @SideOnly(Side.CLIENT)
-final class SteamCacheTerminalPanel {
+final class CacheNodeTerminalPanel {
 
-    private static final int WIDTH = 436;
-    private static final int HEIGHT = 218;
     private static final int MARGIN = 8;
     private static final int RATE_ACCENT = 0xFFFFBA55;
-    private static final int STEAM_ACCENT = 0xFFB6D9EB;
+    private static final int STOCK_ACCENT = 0xFFB6D9EB;
 
     private final ModularPanel panel;
     private final UiSkin.Context skin;
     private final HubTerminalSession session;
     private final HubTerminalViewState view;
     private final IPanelHandler editor;
+    private final IMetaTileEntity localMachine;
     private byte[] draftPayload;
     private Long draftNumber;
     private DockTone feedback = DockTone.READY;
 
-    static void install(ModularPanel panel, HubTerminalSession session) {
-        new SteamCacheTerminalPanel(panel, session).build();
+    static void install(ModularPanel panel, HubTerminalSession session, IMetaTileEntity localMachine) {
+        new CacheNodeTerminalPanel(panel, session, localMachine).build();
     }
 
-    private SteamCacheTerminalPanel(ModularPanel panel, HubTerminalSession session) {
+    private CacheNodeTerminalPanel(ModularPanel panel, HubTerminalSession session, IMetaTileEntity localMachine) {
         this.panel = panel;
         this.session = session;
         this.view = session.view;
-        UiSkin selected = V8Skins.fromTheme(
-            panel.getTheme()
-                .getId());
-        skin = new UiSkin.Context(selected == null ? V8Skins.of(BuiltinSkins.INDUSTRIAL) : selected);
+        this.localMachine = localMachine;
+        skin = ResponsiveTerminalPanel.attachSkin(panel, BuiltinSkins.INDUSTRIAL);
         editor = IPanelHandler.simple(panel, (owner, player) -> editorPanel(), true);
     }
 
     private void build() {
-        panel.removeAll();
-        skin.attachPanel(panel);
-        panel.background(
-            skin.skin()
-                .surfaces()
-                .panelBackground());
         MiaoCard identity = new MiaoCard(skin).left(MARGIN)
             .right(MARGIN)
             .top(MARGIN)
@@ -99,8 +90,7 @@ final class SteamCacheTerminalPanel {
                 .top(2)
                 .height(10));
         identity.child(
-            label("machine", () -> StatCollector.translateToLocal("gt.blockmachines.gtsr.steam.cache.node.name"), true)
-                .left(7)
+            label("machine", this::machineName, true).left(7)
                 .right(7)
                 .top(13)
                 .height(13));
@@ -132,8 +122,8 @@ final class SteamCacheTerminalPanel {
                 .addLamp("flow", () -> copy(row() != null && row().out ? "receive" : "send"), () -> LampState.INFO)
                 .addLamp(
                     "auto",
-                    () -> copy(autoOutput() ? "auto_on" : "auto_off"),
-                    () -> autoOutput() ? LampState.OK : LampState.OFF)
+                    () -> copy(directionLocked() ? "direction_locked" : autoOutput() ? "auto_on" : "auto_off"),
+                    () -> directionLocked() ? LampState.INFO : autoOutput() ? LampState.OK : LampState.OFF)
                 .right(MARGIN)
                 .top(112)
                 .widthRelOffset(.40f, -10)
@@ -175,7 +165,9 @@ final class SteamCacheTerminalPanel {
                 .top(168)
                 .size(70, 19));
         panel.child(
-            button("capacity", "edit_cap", this::canWrite, () -> beginEdit(Setting.CAPACITY)).right(MARGIN)
+            button("capacity", "edit_cap", () -> canWrite() && adjustableCapacity(), () -> beginEdit(Setting.CAPACITY))
+                .label(() -> copy(row() != null && !adjustableCapacity() ? "fixed_cap" : "edit_cap"))
+                .right(MARGIN)
                 .top(168)
                 .size(88, 19));
         panel.child(
@@ -185,9 +177,8 @@ final class SteamCacheTerminalPanel {
                 .right(MARGIN)
                 .top(193)
                 .height(17));
+        consume();
         panel.onUpdateListener(ignored -> consume());
-        if (panel.getScreen() instanceof BoundedTerminalScreen screen) screen.setPreferredBounds(WIDTH, HEIGHT, 9);
-        else panel.scheduleResize();
     }
 
     private HeroReadoutCard readout(boolean rate) {
@@ -198,7 +189,7 @@ final class SteamCacheTerminalPanel {
             .nextText(
                 () -> copy(rate ? "maximum" : "limit") + " "
                     + amount(rate ? maximum(setting) : saved(setting), setting))
-            .barColor(() -> rate ? RATE_ACCENT : STEAM_ACCENT)
+            .barColor(() -> rate ? RATE_ACCENT : STOCK_ACCENT)
             .ratio(() -> {
                 long limit = rate ? maximum(setting) : saved(setting);
                 return limit > 0 ? (double) (rate ? saved(setting) : stored()) / limit : 0;
@@ -356,7 +347,11 @@ final class SteamCacheTerminalPanel {
 
     private void consume() {
         boolean wasAwaiting = session.awaiting;
+        boolean wasEditing = view.editing != null;
+        long revision = view.revision;
         session.consume(view);
+        if (wasEditing && view.editing == null && editor.isPanelOpen()) editor.closePanel();
+        if (revision != view.revision && view.editing != null) validateDraft();
         if (!wasAwaiting || session.awaiting) return;
         // The action result belongs to this sequence. A newer snapshot may already include another player's change.
         boolean applied = session.receiptKey.endsWith(".processed");
@@ -373,6 +368,26 @@ final class SteamCacheTerminalPanel {
     private CacheNodeInfo row() {
         HubTerminalViewState.Row selected = view.selectedRow();
         return selected != null && selected.online() ? selected.cache : null;
+    }
+
+    private String machineName() {
+        CacheNodeInfo current = row();
+        if (localMachine != null) return StatCollector.translateToLocal(localMachine.getLocalNameKey());
+        if (current != null) {
+            var stack = HubClientText.icon(current.type);
+            if (stack != null) return stack.getDisplayName();
+        }
+        return copy(current == null ? "unavailable" : "node");
+    }
+
+    private boolean adjustableCapacity() {
+        HubTerminalViewState.Row selected = view.selectedRow();
+        return selected != null && selected.capacity();
+    }
+
+    private boolean directionLocked() {
+        CacheNodeInfo current = row();
+        return current != null && current.modeLocked;
     }
 
     private String position() {
