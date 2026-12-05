@@ -42,6 +42,7 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEWaterHubArrayGui;
@@ -53,6 +54,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEReinforcedWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubOutputHatch;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
@@ -78,6 +80,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     private static final int BOUND_TRANSFER_INTERVAL = 20;
 
     private static final IStructureDefinition<MTEWaterHubArray> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTEWaterHubArray> REVIEWED_DEFINITION;
 
     static {
         STRUCTURE_DEFINITION = StructureDefinition.<MTEWaterHubArray>builder()
@@ -280,7 +283,15 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     public IStructureDefinition<MTEWaterHubArray> getStructureDefinition() {
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.WATER_HUB_ARRAY.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                hub -> hub.mCasingTier);
+        }
+        return REVIEWED_DEFINITION;
     }
 
     // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→tier 一致→
@@ -468,6 +479,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            constructReviewed(reviewed, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 1);
+            return;
+        }
         buildPiece(STRUCTURE_PIECE_BASE, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
         int tTotalHeight = getConstructTotalHeight(stackSize);
         int stackCount = tTotalHeight - 1;
@@ -480,6 +495,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            int height = getConstructTotalHeight(stackSize) - 1;
+            return survivalConstructReviewed(reviewed, stackSize, height, elementBudget, env);
+        }
         int built = survivalBuildPiece(
             STRUCTURE_PIECE_BASE,
             stackSize,

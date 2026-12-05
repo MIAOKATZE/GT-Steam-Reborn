@@ -8,11 +8,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 
-/** The enum is the coverage authority: new registered IDs automatically appear in the lab. */
+/** Default processing fixtures use the original geometry and ports. */
 public final class TestLabCatalog {
 
     private TestLabCatalog() {}
@@ -20,13 +21,10 @@ public final class TestLabCatalog {
     public static List<TestLabTask> tasks() {
         List<TestLabTask> tasks = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
-            if (id == MetaTileEntityID.ORE_INTEGRATION_CENTER) {
+            if (id == MetaTileEntityID.ORE_INTEGRATION_CENTER || ControllerRevision.isNewMeta(id.ID)) {
                 continue;
             }
-            if (id == MetaTileEntityID.CRITICAL_LOOM || Arrays.stream(CriticalMachineKind.values())
-                .anyMatch(
-                    kind -> id.name()
-                        .equals("CRITICAL_" + kind.name()))) {
+            if (isCriticalMegastructure(id)) {
                 tasks.add(
                     new TestLabCriticalTask(
                         id.name()
@@ -108,6 +106,13 @@ public final class TestLabCatalog {
         }
         tasks.add(TestLabStructureContractTask.steamComponents());
         return Collections.unmodifiableList(tasks);
+    }
+
+    static boolean isCriticalMegastructure(MetaTileEntityID id) {
+        return id == MetaTileEntityID.CRITICAL_LOOM || Arrays.stream(CriticalMachineKind.values())
+            .anyMatch(
+                kind -> id.name()
+                    .equals("CRITICAL_" + kind.name()));
     }
 
     public static boolean isExplicitRegression(String id) {

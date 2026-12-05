@@ -18,6 +18,20 @@ public interface MachineVisualHost extends IMetaTileEntity, IMTERenderer {
 
     MachineVisualDefinition visualDefinition();
 
+    default MachineVisualDefinition renderDefinition() {
+        MachineVisualDefinition nativeShape = visualDefinition();
+        return com.miaokatze.gtsr.common.api.enums.ControllerRevision.isNew(getMetaName()) ? nativeShape.reviewed()
+            : nativeShape;
+    }
+
+    default boolean hasReviewedRotor() {
+        return false;
+    }
+
+    default boolean rotorRenderingEnabled() {
+        return true;
+    }
+
     ExtendedFacing getExtendedFacing();
 
     default ExtendedFacing visualFacing() {
@@ -36,7 +50,7 @@ public interface MachineVisualHost extends IMetaTileEntity, IMTERenderer {
 
     @Override
     default AxisAlignedBB getRenderBoundingBox(int x, int y, int z) {
-        MachineVisualDefinition d = visualDefinition();
+        MachineVisualDefinition d = renderDefinition();
         double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
         double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
         for (int a = 0; a < 8; a++) {

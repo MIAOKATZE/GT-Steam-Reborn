@@ -10,7 +10,7 @@ BQ = {'BqAbsentCheck.java': 'public class BqAbsentCheck{public static void main(
  'Tags.java': 'package com.miaokatze.gtsr;public class Tags{public static final String '
               'VERSION="test-new";}',
  'Config.java': 'package com.miaokatze.gtsr.config;public class Config{public static int '
-                'prosperityDimId=78;}',
+                'prosperityDimId=78,metaIdOffset;}',
  'Loader.java': 'package cpw.mods.fml.common;public class Loader{public static boolean '
                 'isModLoaded(String name){return true;}public static Loader instance(){return new Loader();}private static boolean ready;public static void activateFixture(){ready=true;}public ModContainer activeModContainer(){if(!ready)return null;ModMetadata data=new ModMetadata();data.modId="gtsr-fixture";data.version="test-new";return new DummyModContainer(data);}}',
  # The standalone JVM does not apply Forge's generated event constructor and listener list.

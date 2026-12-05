@@ -30,14 +30,19 @@ import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRSingularityDimSolidifyEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityDimTearEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityOverlimitEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityStructCollapseEvent;
 import com.miaokatze.gtsr.common.gui.MTECriticalSingularityCompressorGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -82,6 +87,8 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
     private static final String UU_MATTER_FLUID_NAME_LEGACY = "uumatter";
 
     private static IStructureDefinition<MTECriticalSingularityCompressor> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTECriticalSingularityCompressor> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static Block TIER2_FRAME_BLOCK;
     private static Integer TIER2_FRAME_META;
     private static Block TIER2_GLASS_BLOCK;
@@ -583,23 +590,38 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
         if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) STRUCTURE_DEFINITION;
+        IStructureDefinition<MTECriticalSingularityCompressor> selected = STRUCTURE_DEFINITION;
+        if (ControllerRevision.isNew(mName)) {
+            if (REVIEWED_DEFINITION == null) {
+                REVIEWED_DEFINITION = ReviewedStructure
+                    .create(ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR.designId(), STRUCTURE_DEFINITION);
+            }
+            selected = REVIEWED_DEFINITION;
+        }
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -613,8 +635,9 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
         mPressureSteamInputs.clear();
         mTier = getRequiredTier();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
-        if (mCasingCount < MIN_CASINGS) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -644,7 +667,8 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
         // T6 状态化颜色（v1.1 §2.6）：撕裂积累条件成立 → purple，解除 → gray；
         // 颜色随 spec 变化由基类自愈分支（参数比对不符即 setParams 重应用）自动落到机内奇点
         String color = isTearAccumulating() ? "purple" : "gray";
-        return new EntanglementSpec(off.get0(), off.get1(), off.get2(), 9.0D, 0.0D, 0.0D, -1, -1, color, 40.0D);
+        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.COMPRESSOR_LOCK : null;
+        return new EntanglementSpec(off.get0(), off.get1(), off.get2(), 9.0D, 0.0D, 0.0D, -1, -1, color, 40.0D, visual);
     }
 
     @Override
@@ -665,26 +689,26 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
         // T6 三值机制说明（用户拍板追加）：在既有描述之后、结构段之前追加，键未配置时零输出
         addOverlimitTooltipLines(tt, keyPrefix);
         tt.addSeparator()
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(27, 21, 27, false)
-            .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.critical_singularity_compressor.steam_input_hatch"),
-                StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                1);
-        tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
-        tt.addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1);
-        tt.addStructureInfo("");
-        for (String row : GTSplit.splitLocalized(keyPrefix + "desc6"))
-            tt.addStructureInfo(EnumChatFormatting.DARK_GRAY + row);
-        for (String row : GTSplit.splitLocalized(keyPrefix + "tier1_blocks"))
-            tt.addStructureInfo(EnumChatFormatting.DARK_PURPLE + row);
-        tt.addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)) {
+            tt.beginStructureBlock(27, 21, 27, false)
+                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
+                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.critical_singularity_compressor.steam_input_hatch"),
+                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
+                    1);
+            tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
+            tt.addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1);
+            tt.addStructureInfo("");
+            for (String row : GTSplit.splitLocalized(keyPrefix + "desc6"))
+                tt.addStructureInfo(EnumChatFormatting.DARK_GRAY + row);
+            for (String row : GTSplit.splitLocalized(keyPrefix + "tier1_blocks"))
+                tt.addStructureInfo(EnumChatFormatting.DARK_PURPLE + row);
+            tt.addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

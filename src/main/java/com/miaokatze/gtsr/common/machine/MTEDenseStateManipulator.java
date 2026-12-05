@@ -13,6 +13,7 @@ import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singulari
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -35,8 +36,13 @@ import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.gui.MTEDenseStateManipulatorGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -76,6 +82,8 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     private static final long DENSE_COMPRESSION_RATIO = 1000L;
 
     private static IStructureDefinition<MTEDenseStateManipulator> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTEDenseStateManipulator> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static Block TIER2_FRAME_BLOCK;
     private static Integer TIER2_FRAME_META;
     private static Block TIER2_GLASS_BLOCK;
@@ -351,23 +359,38 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
         if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) STRUCTURE_DEFINITION;
+        IStructureDefinition<MTEDenseStateManipulator> selected = STRUCTURE_DEFINITION;
+        if (ControllerRevision.isNew(mName)) {
+            if (REVIEWED_DEFINITION == null) {
+                REVIEWED_DEFINITION = ReviewedStructure
+                    .create(ControllerRevision.DENSE_STATE_MANIPULATOR.designId(), STRUCTURE_DEFINITION);
+            }
+            selected = REVIEWED_DEFINITION;
+        }
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -381,8 +404,9 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         mPressureSteamInputs.clear();
         mTier = getRequiredTier();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
-        if (mCasingCount < MIN_CASINGS) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -408,13 +432,32 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         // 左白（range 14，fxRadius 30）/右灰（range 8，fxRadius 10）双失控节点动画（nullplus 无电弧，吸积盘 3+辉光）。
         Vec3Impl left = getExtendedFacing().getWorldOffset(new Vec3Impl(0, -3, 9));
         Vec3Impl right = getExtendedFacing().getWorldOffset(new Vec3Impl(14, -3, 9));
-        List<EntanglementSpec> list = new ArrayList<>();
-        list.add(
-            new EntanglementSpec(left.get0(), left.get1(), left.get2(), 14.0D, 0.0D, 0.0D, -1, -3, "white", 30.0D));
-        list.add(
-            new EntanglementSpec(right.get0(), right.get1(), right.get2(), 8.0D, 0.0D, 0.0D, -1, -3, "gray", 10.0D)); // attributeId=-3=ATTRIBUTE_NULL_PLUS（null
-                                                                                                                      // 基础上无电弧无粒子，光片/辉光保留）
-        return list;
+        boolean newLayout = ControllerRevision.isNew(mName);
+        return Arrays.asList(
+            new EntanglementSpec(
+                left.get0(),
+                left.get1(),
+                left.get2(),
+                14.0D,
+                0.0D,
+                0.0D,
+                -1,
+                -3,
+                "white",
+                30.0D,
+                newLayout ? SingularityPreset.DENSE_DRIVER : null),
+            new EntanglementSpec(
+                right.get0(),
+                right.get1(),
+                right.get2(),
+                8.0D,
+                0.0D,
+                0.0D,
+                -1,
+                -3,
+                "gray",
+                10.0D,
+                newLayout ? SingularityPreset.DENSE_ANVIL : null));
     }
 
     @Override
@@ -423,41 +466,41 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         MultiblockTooltipBuilder tt = super.createTooltip();
         tt.addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"));
         tt.addSeparator()
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(30, 11, 21, false)
-            .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.steam_input_hatch"),
-                StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                1);
-        if (requiresInputBus()) {
-            tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.DENSE_STATE_MANIPULATOR)) {
+            tt.beginStructureBlock(30, 11, 21, false)
+                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
+                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.steam_input_hatch"),
+                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
+                    1);
+            if (requiresInputBus()) {
+                tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
+            }
+            if (requiresOutputHatch()) {
+                tt.addOutputHatch(StatCollector.translateToLocal(keyPrefix + "output_hatch"), 1);
+            }
+            tt.addStructureInfo("")
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_GRAY
+                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_GRAY
+                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_2"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_GRAY
+                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_3"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_PURPLE
+                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_PURPLE
+                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks_2"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.dense_ports"))
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
         }
-        if (requiresOutputHatch()) {
-            tt.addOutputHatch(StatCollector.translateToLocal(keyPrefix + "output_hatch"), 1);
-        }
-        tt.addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.DARK_GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_2"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_3"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks_2"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.dense_ports"))
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+        return tt.toolTipFinisher();
     }
 
     @Override

@@ -12,8 +12,8 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
-import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
 import com.miaokatze.gtsr.common.blocks.TileSpacetimeSingularity;
@@ -73,11 +73,9 @@ public final class SpacetimeAuditCommand extends CommandBase {
                         && !block.canDropFromExplosion(null),
                     "Protected fixture block: " + id);
             }
-            require(
-                GregTechAPI.METATILEENTITIES[MetaTileEntityID.SPACETIME_CALIBRATION.ID] instanceof MTESpacetimeCalibration,
-                "Controller registry");
-            MTESpacetimeCalibration prototype = (MTESpacetimeCalibration) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SPACETIME_CALIBRATION.ID];
-            require(prototype.getStructureDefinition() != null, "Runtime structure materials and shape");
+            ControllerRevision calibration = ControllerRevision.SPACETIME_CALIBRATION;
+            requireCalibrationStructure(calibration.oldId());
+            requireCalibrationStructure(calibration.newId());
             ItemStack beacon = GTSRItemList.SpacetimeAnchorBeacon.get(1)
                 .copy();
             require(beacon.getItem() instanceof SpacetimeAnchorBeacon, "Beacon registry");
@@ -165,6 +163,13 @@ public final class SpacetimeAuditCommand extends CommandBase {
                     + ","
                     + point[2]
                     + " stable_block=true cold_nbt=true"));
+    }
+
+    private static void requireCalibrationStructure(int id) {
+        if (!(GregTechAPI.METATILEENTITIES[id] instanceof MTESpacetimeCalibration prototype)) {
+            throw new IllegalStateException("Calibration controller registry at " + id);
+        }
+        require(prototype.getStructureDefinition() != null, "Runtime calibration structure at " + id);
     }
 
     private static void require(boolean valid, String message) {

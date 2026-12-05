@@ -33,12 +33,17 @@ import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.TileSpacetimeSingularity;
 import com.miaokatze.gtsr.common.dimension.prosperity.portal.SpacetimeGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeEffects;
 import com.miaokatze.gtsr.common.gui.MTESpacetimeCalibrationGui;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import bartworks.system.material.WerkstoffLoader;
@@ -76,7 +81,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     implements ISurvivalConstructable {
 
     private static IStructureDefinition<MTESpacetimeCalibration> definition;
+    private static ReviewedStructure<MTESpacetimeCalibration> REVIEWED_DEFINITION;
     private static final int OFFSET_X = 21, OFFSET_Y = 43, OFFSET_Z = 1;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(OFFSET_X, OFFSET_Y, OFFSET_Z);
     // C includes the two marked utility-port positions; all remain interchangeable.
     private static final int MIN_CASINGS = minimumCasings(824);
     private int mCasingCount;
@@ -146,28 +153,41 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
                 .addElement('S', coreElement())
                 .build();
         }
-        return definition;
+        if (!ControllerRevision.isNew(mName)) return definition;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.SPACETIME_CALIBRATION.designId(), definition);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) return reviewed.offsets("main");
+        return LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stack, boolean hintsOnly) {
-        if (legalFacing()) buildPiece("main", stack, hintsOnly, OFFSET_X, OFFSET_Y, OFFSET_Z);
+        Offsets offsets = mainOffsets();
+        if (legalFacing()) buildPiece("main", stack, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stack, int budget, ISurvivalBuildEnvironment env) {
         if (mMachine || !legalFacing()) return -1;
-        return survivalBuildPiece("main", stack, OFFSET_X, OFFSET_Y, OFFSET_Z, budget, env, false, true);
+        Offsets offsets = mainOffsets();
+        return survivalBuildPiece("main", stack, offsets.a(), offsets.b(), offsets.c(), budget, env, false, true);
     }
 
     @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         mCasingCount = 0;
+        Offsets offsets = mainOffsets();
         boolean footprintLoaded = chunksLoaded();
         if (!footprintLoaded) GtsrStructureRecovery.markUnknown(this);
         if (!legalFacing() || !footprintLoaded
-            || !checkPiece("main", OFFSET_X, OFFSET_Y, OFFSET_Z, errors)
-            || mCasingCount < MIN_CASINGS
+            || !checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)
+            || mCasingCount < minimumCasings(getStructureDefinition(), "main", MIN_CASINGS)
             || (mEnergyHatches.isEmpty() && mExoticEnergyHatches.isEmpty())
             || mMaintenanceHatches.isEmpty()
             || getExoticAndNormalEnergyHatchList().stream()
@@ -179,7 +199,22 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     private boolean chunksLoaded() {
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         // Check corners and all covering chunks without loading any; partial unload disables attraction immediately.
-        Vec3 a = localToWorld(2, 0, 0), b = localToWorld(45, 46, 9);
+        Vec3 a;
+        Vec3 b;
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            var bounds = reviewed.summary()
+                .minimum();
+            Offsets offsets = bounds.offsets();
+            a = reviewedCorner(tile, -offsets.a(), -offsets.b(), -offsets.c());
+            b = reviewedCorner(
+                tile,
+                bounds.width() - 1 - offsets.a(),
+                bounds.height() - 1 - offsets.b(),
+                bounds.depth() - 1 - offsets.c());
+        } else {
+            a = localToWorld(2, 0, 0);
+            b = localToWorld(45, 46, 9);
+        }
         if (Math.min(a.yCoord, b.yCoord) < 0 || Math.max(a.yCoord, b.yCoord) > tile.getWorld()
             .getHeight()) return false;
         int minX = ((int) Math.floor(Math.min(a.xCoord, b.xCoord))) >> 4;
@@ -190,6 +225,11 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             .getChunkProvider()
             .chunkExists(x, z)) return false;
         return true;
+    }
+
+    private Vec3 reviewedCorner(IGregTechTileEntity tile, int a, int b, int c) {
+        return getExtendedFacing().getWorldOffset(Vec3.createVectorHelper(a, b, c))
+            .addVector(tile.getXCoord() + .5, tile.getYCoord() + .5, tile.getZCoord() + .5);
     }
 
     @Override
@@ -238,8 +278,8 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             return;
         }
         core.updateCalibration(tile, getExtendedFacing().getDirection(), preheatTicks, portalActive);
-        if (tick % 20 == 0 || !lastPublishedVisible || portalActive != wasActive)
-            publish(portalActive, localToWorld(23.5, 24.5, 4.5));
+        if (!ControllerRevision.isNew(mName) && (tick % 20 == 0 || !lastPublishedVisible || portalActive != wasActive))
+            publish(portalActive, coreCentre());
     }
 
     private void stopWithState(int state) {
@@ -438,7 +478,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     private boolean ensureCore() {
-        Vec3 centre = localToWorld(23.5, 24.5, 4.5);
+        Vec3 centre = coreCentre();
         int x = (int) Math.floor(centre.xCoord), y = (int) Math.floor(centre.yCoord),
             z = (int) Math.floor(centre.zCoord);
         if (corePositionKnown && (coreX != x || coreY != y || coreZ != z)) {
@@ -446,13 +486,14 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             if (corePositionKnown) return false;
         }
         World world = getBaseMetaTileEntity().getWorld();
+        if (!world.blockExists(x, y, z)) return false;
         if (ownedCore(x, y, z) == null) {
             if (!world.isAirBlock(x, y, z) || !world.setBlock(x, y, z, BlocksGTSR.spacetimeSingularity, 0, 3))
                 return false;
             TileEntity placed = world.getTileEntity(x, y, z);
-            if (!(placed instanceof TileSpacetimeSingularity)) return false;
-            ((TileSpacetimeSingularity) placed)
-                .updateCalibration(getBaseMetaTileEntity(), getExtendedFacing().getDirection(), 0, false);
+            if (!(placed instanceof TileSpacetimeSingularity core)) return false;
+            if (ControllerRevision.isNew(mName)) core.setVisualPreset(SingularityPreset.CALIBRATOR_PHASE);
+            core.updateCalibration(getBaseMetaTileEntity(), getExtendedFacing().getDirection(), 0, false);
             if (ownedCore(x, y, z) == null) return false;
         }
         boolean newlyTracked = !corePositionKnown;
@@ -486,11 +527,19 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     private boolean ownsSingularityAtCurrentCentre() {
-        Vec3 centre = localToWorld(23.5, 24.5, 4.5);
+        Vec3 centre = coreCentre();
         return ownsSingularity(
             (int) Math.floor(centre.xCoord),
             (int) Math.floor(centre.yCoord),
             (int) Math.floor(centre.zCoord));
+    }
+
+    public double coreLocalZ() {
+        return ControllerRevision.isNew(mName) ? 1.5 : 4.5;
+    }
+
+    private Vec3 coreCentre() {
+        return localToWorld(23.5, 24.5, coreLocalZ());
     }
 
     public boolean isPortalActive() {
@@ -589,20 +638,23 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder().addMachineType(StatCollector.translateToLocal("gtsr.spacetime.type"))
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder()
+            .addMachineType(StatCollector.translateToLocal("gtsr.spacetime.type"))
             .addInfo(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.spacetime.preheat"))
             .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.spacetime.maintain"))
             .addInfo(StatCollector.translateToLocal("gtsr.spacetime.safety"))
             .addSeparator()
-            .beginStructureBlock(43, 46, 9, false)
-            .addController(StatCollector.translateToLocal("gtsr.spacetime.controller"))
-            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings.6.name"), MIN_CASINGS, false)
-            .addEnergyHatch(StatCollector.translateToLocal("gtsr.spacetime.energy"), 1)
-            .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.spacetime.maintenance"), 1)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.spacetime.materials"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.spacetime.optional_io"))
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SPACETIME_CALIBRATION)) {
+            tt.beginStructureBlock(43, 46, 9, false)
+                .addController(StatCollector.translateToLocal("gtsr.spacetime.controller"))
+                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings.6.name"), MIN_CASINGS, false)
+                .addEnergyHatch(StatCollector.translateToLocal("gtsr.spacetime.energy"), 1)
+                .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.spacetime.maintenance"), 1)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.spacetime.materials"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.spacetime.optional_io"));
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

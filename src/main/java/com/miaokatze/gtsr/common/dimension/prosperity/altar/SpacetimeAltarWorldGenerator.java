@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.altar;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -20,8 +21,10 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 
+import com.github.bsideup.jabel.Desugar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import cpw.mods.fml.common.IWorldGenerator;
@@ -33,7 +36,43 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
 
     private static final int SPACING = 32, SEPARATION = 8;
     private static final long CANDIDATE_SALT = 0x414C544152L, CHANCE_SALT = 0x5649533530L;
-    private static List<Cell> cells;
+    private static final Layout LEGACY = new Layout(
+        14,
+        15,
+        14,
+        new Position(6, 8, 6),
+        new Position(4, 3, 3),
+        new Position(9, 3, 3));
+    private static Model model;
+
+    @Desugar
+    record Position(int x, int y, int z) {
+
+        static Position read(JsonArray value) {
+            return new Position(
+                value.get(0)
+                    .getAsInt(),
+                value.get(1)
+                    .getAsInt(),
+                value.get(2)
+                    .getAsInt());
+        }
+
+        boolean matchesFromCore(Position core, SpacetimeAltarIndex.Entry entry, TileEntity tile) {
+            return tile.xCoord == entry.x - core.x + x && tile.yCoord == entry.y - core.y + y
+                && tile.zCoord == entry.z - core.z + z;
+        }
+    }
+
+    @Desugar
+    record Layout(int width, int height, int depth, Position core, Position board, Position chest) {}
+
+    @Desugar
+    private record Model(Layout layout, List<Cell> cells, Cell support) {}
+
+    static Layout layout(boolean newLayout) {
+        return newLayout ? model().layout : LEGACY;
+    }
 
     private static boolean eligible(World world) {
         return !world.isRemote && world.provider.dimensionId == 0
@@ -113,37 +152,60 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
             : null;
     }
 
-    private static List<Cell> model() {
-        if (cells != null) return cells;
-        List<Cell> resolved = new ArrayList<>();
+    private static Model model() {
+        if (model != null) return model;
         try (InputStreamReader reader = new InputStreamReader(
             SpacetimeAltarWorldGenerator.class.getResourceAsStream("/assets/gtsr/structures/spacetime_altar.json"),
             StandardCharsets.UTF_8)) {
-            for (JsonElement element : new JsonParser().parse(reader)
-                .getAsJsonArray()) {
+            JsonObject modelData = new JsonParser().parse(reader)
+                .getAsJsonObject();
+            Position dimensions = Position.read(modelData.getAsJsonArray("size"));
+            Layout layout = new Layout(
+                dimensions.x,
+                dimensions.y,
+                dimensions.z,
+                Position.read(modelData.getAsJsonArray("core")),
+                Position.read(modelData.getAsJsonArray("board")),
+                Position.read(modelData.getAsJsonArray("chest")));
+            if (layout.width < 1 || layout.width > 15
+                || layout.depth < 1
+                || layout.depth > 15
+                || layout.height < 1
+                || layout.height >= 255) throw new IllegalStateException("Invalid altar bounds");
+            List<Cell> resolved = new ArrayList<>(layout.width * layout.height * layout.depth);
+            boolean[] seen = new boolean[layout.width * layout.height * layout.depth];
+            Cell support = null;
+            for (JsonElement element : modelData.getAsJsonArray("blocks")) {
                 JsonArray row = element.getAsJsonArray();
+                Position position = Position.read(row);
+                int x = position.x, y = position.y, z = position.z;
+                if (x < 0 || x >= layout.width || y < 0 || y >= layout.height || z < 0 || z >= layout.depth)
+                    throw new IllegalStateException("Altar cell outside the model " + position);
+                int index = (y * layout.depth + z) * layout.width + x;
+                if (seen[index]) throw new IllegalStateException("Duplicate altar cell " + position);
+                seen[index] = true;
                 String name = row.get(3)
                     .getAsString();
                 int colon = name.indexOf(':');
                 Block block = GameRegistry.findBlock(name.substring(0, colon), name.substring(colon + 1));
                 if (block == null) throw new IllegalStateException("Missing altar block " + name);
-                resolved.add(
-                    new Cell(
-                        row.get(0)
-                            .getAsInt(),
-                        row.get(1)
-                            .getAsInt(),
-                        row.get(2)
-                            .getAsInt(),
-                        block,
-                        row.get(4)
-                            .getAsInt()));
+                Cell cell = new Cell(
+                    x,
+                    y,
+                    z,
+                    block,
+                    row.get(4)
+                        .getAsInt());
+                if (x == layout.board.x && y == layout.board.y - 1 && z == layout.board.z) support = cell;
+                resolved.add(cell);
             }
+            if (resolved.size() != seen.length || support == null || support.block == Blocks.air)
+                throw new IllegalStateException("Incomplete altar volume or missing foundation material");
+            model = new Model(layout, Collections.unmodifiableList(resolved), support);
         } catch (Exception failure) {
             throw new IllegalStateException("Cannot bind altar voxel model", failure);
         }
-        cells = resolved;
-        return cells;
+        return model;
     }
 
     @Override
@@ -157,8 +219,10 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
         List<Original> originals = new ArrayList<>();
         boolean success = false, writing = false;
         try {
+            Model model = model();
+            Layout layout = model.layout;
             // The platform follows solid terrain and water, ignoring foliage and canopy gaps.
-            for (int dx = 0; dx < 14; dx++) for (int dz = 0; dz < 14; dz++) {
+            for (int dx = 0; dx < layout.width; dx++) for (int dz = 0; dz < layout.depth; dz++) {
                 int px = x + dx, pz = z + dz, surface = -1;
                 for (int y = Math.min(255, world.getHeightValue(px, pz) - 1); y >= 1; y--) {
                     Block old = world.getBlock(px, y, pz);
@@ -183,13 +247,9 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
                 if (surface < 1) throw new PlacementRefused("No supported terrain");
                 base = Math.max(base, surface);
             }
-            // Extreme natural peaks can be cut within the unchanged full air-inclusive model.
-            base = Math.min(base, 241);
-            List<Cell> model = model();
+            base = Math.min(base, 256 - layout.height);
             List<Cell> foundation = new ArrayList<>();
-            Block support = com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime
-                .resolve("Thaumcraft:blockCosmeticSolid");
-            for (Cell cell : model) if (cell.y == 0 && cell.block != Blocks.air) {
+            for (Cell cell : model.cells) if (cell.y == 0 && cell.block != Blocks.air) {
                 int px = x + cell.x, pz = z + cell.z;
                 boolean anchored = false;
                 for (int y = base - 1; y >= 1; y--) {
@@ -203,12 +263,12 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
                     }
                     if (world.getTileEntity(px, y, pz) != null) throw new PlacementRefused("Protected foundation tile");
                     if (!replaceable(world, px, y, pz)) throw new PlacementRefused("Unsafe foundation");
-                    foundation.add(new Cell(cell.x, y - base, cell.z, support, 7));
+                    foundation.add(new Cell(cell.x, y - base, cell.z, model.support.block, model.support.meta));
                 }
                 if (!anchored) throw new PlacementRefused("No foundation anchor");
             }
             List<Cell> placement = new ArrayList<>(foundation);
-            placement.addAll(model);
+            placement.addAll(model.cells);
             // Capture the whole transaction before the first write, including core/story/chest cells.
             for (Cell cell : placement) {
                 int px = x + cell.x, py = base + cell.y, pz = z + cell.z;
@@ -222,17 +282,14 @@ public final class SpacetimeAltarWorldGenerator implements IWorldGenerator {
                     if (!world.setBlock(px, py, pz, cell.block, cell.meta, 2))
                         throw new PlacementRefused("Altar placement refused");
             }
-            if (!world.setBlock(x + 6, base + 8, z + 6, SpacetimeAltarBlocks.core, 0, 2))
-                throw new PlacementRefused("Altar core refused");
-            TileEntity tile = world.getTileEntity(x + 6, base + 8, z + 6);
-            if (!(tile instanceof TileSpacetimeAltar)) throw new PlacementRefused("Altar core tile missing");
-            ((TileSpacetimeAltar) tile).bind(id);
-            if (!SpacetimeAltarStory.place(world, x, base, z, id))
+            int coreX = x + layout.core.x, coreY = base + layout.core.y, coreZ = z + layout.core.z;
+            if (!(world.getTileEntity(coreX, coreY, coreZ) instanceof TileSpacetimeAltar core))
+                throw new PlacementRefused("Altar core tile missing");
+            if (!SpacetimeAltarStory.bindPlaced(world, x, base, z, layout, id))
                 throw new PlacementRefused("Altar story/chest refused");
-            index.add(id, x + 6, base + 8, z + 6);
-            SpacetimeAltarIndex.Entry entry = index.find(id);
-            success = entry != null && entry.valid && entry.x == x + 6 && entry.y == base + 8 && entry.z == z + 6;
-            if (!success) throw new PlacementRefused("Altar index refused");
+            core.bindNew(id);
+            if (!index.add(id, coreX, coreY, coreZ)) throw new PlacementRefused("Altar index refused");
+            success = true;
         } catch (RuntimeException failure) {
             if (failure instanceof PlacementRefused && !writing) index.reject(id);
             com.miaokatze.gtsr.main.GTSteamReborn.LOG

@@ -26,7 +26,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
-
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -38,16 +37,20 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -102,6 +105,8 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     private int paidDrawCount = 1;
 
     private static IStructureDefinition<MTECrustSteamBorer> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTECrustSteamBorer> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     protected int mCountCasing = 0;
     public int mSetTier = -1;
@@ -351,7 +356,17 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                             (MTECrustSteamBorer t) -> t.mSetTier)))
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.CRUST_STEAM_BORER.designId(), STRUCTURE_DEFINITION);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -360,18 +375,20 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -384,11 +401,13 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         mCountCasing = 0;
         mSetTier = -1;
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             mSetTier = -1;
             return;
         }
-        if (mMechanicalCasingCount < MIN_MECHANICAL_CASINGS) {
+        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -553,35 +572,36 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                     + " 2000 L/s")
             .addInfo(
                 EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.superheated_quadruples"))
-            .beginStructureBlock(9, 11, 9, false)
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                MIN_MECHANICAL_CASINGS,
-                false)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.CrustSteamBorer.hatches"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.crust_borer.ctrl"))
-            .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.crust_borer.output_bus"), 1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.crust_borer.steam_input"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addStructureInfo("")
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 48, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 43, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 8, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 11, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 4, false)
-            .addStructureInfo(
-                EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
-                    + ": "
-                    + EnumChatFormatting.GOLD
-                    + "1")
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addStructureHint("gtsr.tooltip.shared.optional_cooling")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.CRUST_STEAM_BORER)) {
+            tt.beginStructureBlock(9, 11, 9, false)
+                .addCasingInfoMin(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
+                    MIN_MECHANICAL_CASINGS,
+                    false)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.CrustSteamBorer.hatches"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.crust_borer.ctrl"))
+                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.crust_borer.output_bus"), 1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.crust_borer.steam_input"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addStructureInfo("")
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 48, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 43, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 8, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 11, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 4, false)
+                .addStructureInfo(
+                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
+                        + ": "
+                        + EnumChatFormatting.GOLD
+                        + "1")
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addStructureHint("gtsr.tooltip.shared.optional_cooling");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override
@@ -666,13 +686,13 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.steam_cost")
                         + EnumChatFormatting.RED
-                         + NumberFormatUtil.formatNumber(baseSteamPerSecond())
+                        + NumberFormatUtil.formatNumber(baseSteamPerSecond())
                         + " L/s"))
             .widget(
                 new TextWidget().setStringSupplier(
                     () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.crust_borer.work_cycle")
                         + EnumChatFormatting.YELLOW
-                         + (baseCycleTicks() / 20.0)
+                        + (baseCycleTicks() / 20.0)
                         + "s"));
     }
 

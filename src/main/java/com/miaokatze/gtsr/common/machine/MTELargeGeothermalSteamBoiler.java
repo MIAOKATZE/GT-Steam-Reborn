@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.fillReviewedWater;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
@@ -34,7 +35,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-
 import com.google.common.collect.ImmutableList;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
@@ -48,10 +48,10 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
-import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTSRWorkingFluidPayment;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
@@ -63,6 +63,10 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
@@ -154,6 +158,8 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         { " E   E ", "EBDDDBE", " DDDDD ", " DDDDD ", " DDDDD ", "EBDDDBE", " E   E " } };
 
     private static IStructureDefinition<MTELargeGeothermalSteamBoiler> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTELargeGeothermalSteamBoiler> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static final NumberFormat numberFormat = NumberFormat.getNumberInstance();
 
     static {
@@ -495,7 +501,20 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                 .addElement('-', isAir())
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                t -> t.mSetTier);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -544,18 +563,20 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -570,12 +591,14 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         mSteamOutputHatches.clear();
         mPressureSteamOutputHatches.clear();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             // checkPiece 扫描可能已把 mSetTier 置 2，失败时必须重置
             mSetTier = -1;
             return;
         }
-        if (mMechanicalCasingCount < MIN_MECHANICAL_CASINGS) {
+        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -759,18 +782,16 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         }
 
         if (mMachine && !GtsrStructureRecovery.isUnknownStructurePause(this) && needsWaterFill && aTick % 20 == 0) {
-            // 注水轴序：fillStructureWithWater 假定结构布局为 [深度][层][列]（洗矿机手写布局），
-            // 本结构 GTUDK 布局为 [层][行][列]，须传 transpose 后的形状（数组=行/深度、串=层/垂直）。
-            if (GTStructureUtility.fillStructureWithWater(
-                aBaseMetaTileEntity,
-                getExtendedFacing(),
-                transpose(SHAPE_MAIN),
-                HORIZONTAL_OFF_SET,
-                VERTICAL_OFF_SET,
-                DEPTH_OFF_SET,
-                'F')) {
-                needsWaterFill = false;
-            }
+            needsWaterFill = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+                ? !fillReviewedWater(reviewed, STRUCTURE_PIECE_MAIN, aBaseMetaTileEntity, getExtendedFacing(), 'F')
+                : !GTStructureUtility.fillStructureWithWater(
+                    aBaseMetaTileEntity,
+                    getExtendedFacing(),
+                    transpose(SHAPE_MAIN),
+                    HORIZONTAL_OFF_SET,
+                    VERTICAL_OFF_SET,
+                    DEPTH_OFF_SET,
+                    'F');
         }
 
         if (aTick % 20 == 0) {
@@ -1053,41 +1074,42 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
             .addInfo(
                 EnumChatFormatting.GRAY
                     + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.lava_rate_chip"))
-            .beginStructureBlock(7, 8, 7, false)
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                MIN_MECHANICAL_CASINGS,
-                false)
-            .addStructureInfo(
-                StatCollector.translateToLocal("gtsr.tooltip.structure.LargeGeothermalSteamBoiler.hatches"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.ctrl"))
-            .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.input_hatch"), 1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.steam_output"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.output_bus"), 1)
-            .addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.shared.bronze_steel_tier"))
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 70, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 21, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 12, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 8, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 53, false)
-            .addStructureInfo(
-                EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip")
-                    + ": "
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_desc"))
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
             .addInfo(
                 EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.overpressure.enable"))
             .addInfo(
                 EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.overpressure.effects"))
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER)) {
+            tt.beginStructureBlock(7, 8, 7, false)
+                .addCasingInfoMin(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
+                    MIN_MECHANICAL_CASINGS,
+                    false)
+                .addStructureInfo(
+                    StatCollector.translateToLocal("gtsr.tooltip.structure.LargeGeothermalSteamBoiler.hatches"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.ctrl"))
+                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.input_hatch"), 1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.steam_output"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.output_bus"), 1)
+                .addStructureInfo("")
+                .addStructureInfo(
+                    EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.shared.bronze_steel_tier"))
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 70, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 21, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 12, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 8, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 53, false)
+                .addStructureInfo(
+                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip")
+                        + ": "
+                        + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_desc"))
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

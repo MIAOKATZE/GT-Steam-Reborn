@@ -35,7 +35,7 @@ public class GTSRSingularityFX extends GTSRFXParticle {
     private double initRSq;
     private float shrinkFactor = 0.98F;
     private float darkScale = 1.0F;
-    private boolean arrived; // mode 2 吸收粒子：到达中心后吸附坠入
+    private float absorbBrightness;
     private double spawnR; // mode 0 吸积盘出生半径（消散钳制基准）
     private int durationTicks; // mode 0 消散感知：奇点持续 tick 数（-1 表示永不消散）
     private int spawnElapsed; // mode 0 消散感知：粒子出生时已流逝的 tick 数
@@ -76,12 +76,14 @@ public class GTSRSingularityFX extends GTSRFXParticle {
      * 向心粒子：出生点 -> 目标点（吸积）。
      */
     private GTSRSingularityFX(World world, double fromX, double fromY, double fromZ, double toX, double toY, double toZ,
-        int mode) {
+        int point, float brightness) {
         super(world, fromX, fromY, fromZ);
-        this.mode = mode;
+        this.mode = 2;
         this.centerX = toX;
         this.centerY = toY;
         this.centerZ = toZ;
+        this.absorbBrightness = brightness;
+        this.alpha = brightness;
         this.particleGravity = 0.0F;
         double dx = toX - fromX;
         double dy = toY - fromY;
@@ -90,12 +92,15 @@ public class GTSRSingularityFX extends GTSRFXParticle {
         if (len < 1.0E-4D) {
             len = 1.0E-4D;
         }
-        double speed = 0.12D + this.rand.nextDouble() * 0.08D;
+        double speed = (.31 + .08 * point) / 5;
         this.motionX = dx / len * speed;
         this.motionY = dy / len * speed;
         this.motionZ = dz / len * speed;
-        this.particleScale = 0.12F + this.rand.nextFloat() * 0.1F;
-        this.particleMaxAge = 25 + this.rand.nextInt(15);
+        this.posX += .08 - .17 * point;
+        this.posY += .18 + .09 * point;
+        this.posZ += .06;
+        this.particleScale = .077F - .018F * point;
+        this.particleMaxAge = 5;
         this.prevPosX = this.posX;
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
@@ -142,10 +147,21 @@ public class GTSRSingularityFX extends GTSRFXParticle {
     }
 
     public static void spawnAbsorb(World world, double fx, double fy, double fz, double tx, double ty, double tz) {
-        int count = 1 + world.rand.nextInt(3);
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.renderViewEntity == null || mc.renderViewEntity.getDistanceSq(fx, fy, fz) > 32 * 32
+            || !world.blockExists((int) Math.floor(tx), (int) Math.floor(ty), (int) Math.floor(tz))) return;
+        if (!(world.getTileEntity(
+            (int) Math.floor(tx),
+            (int) Math.floor(ty),
+            (int) Math.floor(tz)) instanceof TileRunawaySingularity node)
+            || node.getType() == TileRunawaySingularity.SingularityType.STABLE) return;
+        float brightness = node.visual()
+            .absorption();
+        if (brightness <= 0 || activeCount >= 384) return;
+        int count = node.isRogue() ? 2 : 1;
         for (int i = 0; i < count; i++) {
-            GTSRSingularityFX particle = new GTSRSingularityFX(world, fx, fy, fz, tx, ty, tz, 2);
-            Minecraft.getMinecraft().effectRenderer.addEffect(particle);
+            GTSRSingularityFX particle = new GTSRSingularityFX(world, fx, fy, fz, tx, ty, tz, i, brightness);
+            mc.effectRenderer.addEffect(particle);
         }
     }
 
@@ -176,12 +192,12 @@ public class GTSRSingularityFX extends GTSRFXParticle {
      * 避免 Minecraft/WorldClient 引用泄漏进服务端类加载链（1.7.10 SideTransformer 会在链接时抛异常）。
      */
     public static void spawnAbsorbScheduled(int fx, int fy, int fz, int tx, int ty, int tz) {
-        Minecraft.getMinecraft()
-            .func_152344_a(() -> {
-                World w = Minecraft.getMinecraft().theWorld;
-                if (w != null) {
-                    spawnAbsorb(w, fx + 0.5, fy + 0.5, fz + 0.5, tx + 0.5, ty + 0.5, tz + 0.5);
-                }
+        Minecraft mc = Minecraft.getMinecraft();
+        World world = mc.theWorld;
+        mc.func_152344_a(
+            () -> {
+                if (world != null && world == mc.theWorld)
+                    spawnAbsorb(world, fx + .5, fy + .5, fz + .5, tx + .5, ty + .5, tz + .5);
             });
     }
 
@@ -239,38 +255,18 @@ public class GTSRSingularityFX extends GTSRFXParticle {
                 return;
             }
         } else {
-            if (!this.arrived) {
-                double dx = this.centerX - this.posX;
-                double dy = this.centerY - this.posY;
-                double dz = this.centerZ - this.posZ;
-                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (dist <= 0.12D) { // 到达中心：吸附并坠入
-                    this.arrived = true;
-                    this.posX = this.centerX;
-                    this.posY = this.centerY;
-                    this.posZ = this.centerZ;
-                    this.motionX = 0.0D;
-                    this.motionY = 0.0D;
-                    this.motionZ = 0.0D;
-                }
-            }
-            if (this.arrived) {
-                this.particleScale *= 0.7F;
-                this.alpha -= 0.25F;
-                if (this.alpha <= 0.0F) {
-                    this.setDead();
-                    return;
-                }
-            } else {
-                this.posX += this.motionX;
-                this.posZ += this.motionZ;
-                this.posY += this.motionY + Math.sin((double) this.particleAge * 0.2D) * 0.01D;
-            }
+            this.posX += this.motionX;
+            this.posY += this.motionY;
+            this.posZ += this.motionZ;
+            this.particleScale *= .92F;
+            float lifetime = (this.particleAge + 1F) / this.particleMaxAge;
+            this.alpha = this.absorbBrightness * (1 - lifetime * lifetime * (3 - 2 * lifetime));
         }
         // 纯白 × darkScale，不随时间变色
         this.particleRed = 1.0F * this.darkScale;
         this.particleGreen = 1.0F * this.darkScale;
         this.particleBlue = 1.0F * this.darkScale;
+        if (this.mode == 2) this.setRBGColorF(.91F, .94F, .96F);
         this.particleAge++;
         if (this.particleAge >= this.particleMaxAge) {
             this.setDead();

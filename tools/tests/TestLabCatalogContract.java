@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.dimension.testlab.TestLabCatalog;
 import com.miaokatze.gtsr.common.dimension.testlab.TestLabCriticalTask;
@@ -19,6 +20,10 @@ public final class TestLabCatalogContract {
         }
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
             String key = id.name().toLowerCase(Locale.ROOT);
+            if (ControllerRevision.isNewMeta(id.ID)) {
+                if (byId.containsKey(key)) throw new AssertionError("Legacy fixture selected for new layout: " + id);
+                continue;
+            }
             if (!byId.containsKey(key)) throw new AssertionError("Missing registered machine: " + id);
         }
         requireCritical(byId, "critical_loom");

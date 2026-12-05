@@ -43,6 +43,7 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTESteamHubArrayGui;
@@ -54,6 +55,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEReinforcedSteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
@@ -79,6 +81,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     private static final int AUTO_OUTPUT_RATE = 1_000_000;
 
     private static final IStructureDefinition<MTESteamHubArray> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTESteamHubArray> REVIEWED_DEFINITION;
 
     static {
         STRUCTURE_DEFINITION = StructureDefinition.<MTESteamHubArray>builder()
@@ -306,7 +309,12 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     public IStructureDefinition<MTESteamHubArray> getStructureDefinition() {
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.STEAM_HUB_ARRAY.designId(), STRUCTURE_DEFINITION);
+        }
+        return REVIEWED_DEFINITION;
     }
 
     // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→CAP→tier 一致→
@@ -480,6 +488,10 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            constructReviewed(reviewed, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 2);
+            return;
+        }
         buildPiece(STRUCTURE_PIECE_CAP, stackSize, hintsOnly, HORIZONTAL_OFF_SET, -1, DEPTH_OFF_SET);
         buildPiece(STRUCTURE_PIECE_BASE, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
         int tTotalHeight = getConstructTotalHeight(stackSize);
@@ -493,6 +505,10 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            int height = getConstructTotalHeight(stackSize) - 2;
+            return survivalConstructReviewed(reviewed, stackSize, height, elementBudget, env);
+        }
         int built = survivalBuildPiece(
             STRUCTURE_PIECE_BASE,
             stackSize,

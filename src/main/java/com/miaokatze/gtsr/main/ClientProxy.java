@@ -36,6 +36,12 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void emitReviewedExhaust(gregtech.api.interfaces.metatileentity.IMetaTileEntity owner,
+        com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing, long tick, boolean working) {
+        com.miaokatze.gtsr.client.workeffects.ReviewedExhaust.tick(owner, facing, tick, -1, working, 0);
+    }
+
+    @Override
     public void renderMachineVisual(com.miaokatze.gtsr.common.machinevisual.MachineVisualHost host, double x, double y,
         double z, float partialTick) {
         com.miaokatze.gtsr.client.machinevisual.MachineVisualRenderer.render(host, x, y, z, partialTick);
@@ -103,6 +109,7 @@ public class ClientProxy extends CommonProxy {
         com.miaokatze.gtsr.client.encounter.EncounterClient.register();
         com.miaokatze.gtsr.client.encounter.LifeDisintegrationHud.register();
         com.miaokatze.gtsr.client.echo.CombatEffectsClient.register();
+        com.miaokatze.gtsr.client.singularity.SingularityRenderer.register();
 
         FMLCommonHandler.instance()
             .bus()

@@ -35,6 +35,7 @@ import com.gtnewhorizons.modularui.common.fluid.FluidStackTank;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.gui.cluster.MTEClusterUnitNativeGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 
@@ -946,6 +947,7 @@ public abstract class MTEClusterUnitBase<T extends MTEClusterUnitBase<T>> extend
         }
         tt.addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(UNIT_DESC_2_KEY));
         addUnitTooltipInfo(tt);
+        ControllerTooltips.addDeprecation(tt, ControllerTooltips.Conversion.MODULE);
         tt.beginStructureBlock(getUnitSizeX(), getUnitSizeY(), getUnitSizeZ(), false)
             .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal(UNIT_CTRL_KEY))
             .addCasingInfoMin(

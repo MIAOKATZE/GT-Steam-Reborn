@@ -67,7 +67,7 @@ public final class MachineVisualState {
             MachineVisualNetwork.session(),
             0,
             generation,
-            host.visualDefinition().revision,
+            host.renderDefinition().revision,
             ++sequence,
             tick,
             workSequence,

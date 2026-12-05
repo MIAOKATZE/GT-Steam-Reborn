@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.machine;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -25,14 +26,12 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEHeavySteamTurbineGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
-import com.miaokatze.gtsr.common.steam.SteamFuel;
-import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
-import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycle;
 import com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycle.Settlement;
@@ -42,6 +41,12 @@ import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamTyp
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
@@ -52,8 +57,6 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
-import gregtech.common.tileentities.machines.MTEHatchCraftingInputME;
-import gregtech.common.tileentities.machines.MTEHatchCraftingInputSlave;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
@@ -68,6 +71,8 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
+import gregtech.common.tileentities.machines.MTEHatchCraftingInputME;
+import gregtech.common.tileentities.machines.MTEHatchCraftingInputSlave;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 
 /** Independent, non-stacking turbine. All conversion arithmetic lives in HeavySteamTurbineCycle. */
@@ -78,6 +83,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     public static final int HORIZONTAL_OFF_SET = 2;
     public static final int VERTICAL_OFF_SET = 7;
     public static final int DEPTH_OFF_SET = 1;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+    private static ReviewedStructure<MTEHeavySteamTurbine> REVIEWED_DEFINITION;
     public int mMaterialTier = -1;
     private final List<MTEHatchDynamoMulti> multiDynamos = new ArrayList<>();
     private final List<MTEHatchPressureSteamInput> pressureInputs = new ArrayList<>();
@@ -102,14 +109,17 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         @Override
         public List<? extends Class<? extends IMetaTileEntity>> mteClasses() {
             return this == OUTPUT ? ImmutableList.of(MTEHatchDynamo.class, MTEHatchDynamoMulti.class)
-                : ImmutableList.of(MTEHatchInput.class, MTEHatchCraftingInputME.class, MTEHatchCraftingInputSlave.class,
-                    MTEHatchPressureSteamInput.class, com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput.class);
+                : ImmutableList.of(
+                    MTEHatchInput.class,
+                    MTEHatchCraftingInputME.class,
+                    MTEHatchCraftingInputSlave.class,
+                    MTEHatchPressureSteamInput.class,
+                    com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput.class);
         }
 
         @Override
         public IGTHatchAdder<? super MTEHeavySteamTurbine> adder() {
-            return this == OUTPUT ? MTEHeavySteamTurbine::addDynamoToMachineList
-                : MTEHeavySteamTurbine::addFuelHatch;
+            return this == OUTPUT ? MTEHeavySteamTurbine::addDynamoToMachineList : MTEHeavySteamTurbine::addFuelHatch;
         }
 
         @Override
@@ -219,23 +229,39 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     public IStructureDefinition<MTEHeavySteamTurbine> getStructureDefinition() {
-        return HeavySteamTurbineStructureDef.definition();
+        IStructureDefinition<MTEHeavySteamTurbine> legacy = HeavySteamTurbineStructureDef.definition();
+        if (!ControllerRevision.isNew(mName)) return legacy;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.HEAVY_STEAM_TURBINE.designId(),
+                legacy,
+                Collections.emptyMap(),
+                turbine -> turbine.mMaterialTier);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets("main")
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stack, boolean hintsOnly) {
-        buildPiece("main", stack, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece("main", stack, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stack, int budget, ISurvivalBuildEnvironment environment) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             "main",
             stack,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             budget,
             environment,
             false,
@@ -247,7 +273,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         mMaterialTier = -1;
         multiDynamos.clear();
         pressureInputs.clear();
-        if (!checkPiece("main", HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
+        Offsets offsets = mainOffsets();
+        if (!checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)) return;
         if (mMaterialTier < 1
             || (pressureInputs.isEmpty() && mInputHatches.isEmpty()
                 && !GTSRHatchFluidAccess.hasWorkingFluidDualInput(mDualInputHatches))
@@ -315,7 +342,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     private long outputRoom() {
         long room = 0;
         long needed = (long) HeavySteamTurbineCycle.output(mMaterialTier) * 325 / 100
-            + energyCredit / HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU + 1;
+            + energyCredit / HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU
+            + 1;
         for (MTEHatch hatch : dynamos()) {
             room += Math.min(needed - room, availableOutput(hatch));
             if (room == needed) break;
@@ -332,7 +360,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         }
         for (FluidStack fluid : stored) {
             if (SteamFuel.of(fluid) != fuel) continue;
-            if (inputs.stream().noneMatch(fluid::isFluidEqual)) inputs.add(fluid);
+            if (inputs.stream()
+                .noneMatch(fluid::isFluidEqual)) inputs.add(fluid);
         }
         return inputs;
     }
@@ -350,8 +379,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         List<MTEHatch> sources = fuelSources();
         for (FluidStack fluid : steamInputs(fuel)) {
             if (available >= rawLimit) break;
-            available += GTSRHatchFluidAccess.probeWorkingFluid(
-                sources, mDualInputHatches, new FluidStack(fluid, rawLimit - available));
+            available += GTSRHatchFluidAccess
+                .probeWorkingFluid(sources, mDualInputHatches, new FluidStack(fluid, rawLimit - available));
         }
         return (int) Math.min(limit, steamAccount.available(fuel) + (long) available * fuel.density());
     }
@@ -361,8 +390,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             int available = availableSteam(fuel, HeavySteamTurbineCycle.ratedSteam(mMaterialTier, fuel));
             if (available == 0) return null;
             int coolingRoom = fuel == blockedCooling ? 0 : coolantSteamRoom(fuel);
-            return HeavySteamTurbineCycle.settle(mMaterialTier, fuel, turbineEfficiency, energyCredit, available,
-                outputRoom, coolingRoom);
+            return HeavySteamTurbineCycle
+                .settle(mMaterialTier, fuel, turbineEfficiency, energyCredit, available, outputRoom, coolingRoom);
         });
     }
 
@@ -378,7 +407,10 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         for (FluidStack fluid : steamInputs(fuel)) {
             if (remaining <= 0) break;
             long previous = steamAccount.available(fuel);
-            GTSRHatchFluidAccess.payWorkingFluid(sources, mDualInputHatches, new FluidStack(fluid, remaining),
+            GTSRHatchFluidAccess.payWorkingFluid(
+                sources,
+                mDualInputHatches,
+                new FluidStack(fluid, remaining),
                 paid -> recordSteam(fuel, paid));
             remaining -= (int) ((steamAccount.available(fuel) - previous) / fuel.density());
         }
@@ -388,7 +420,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         SteamFuel previous = steamAccount.fuel();
         if (steamAccount.credit(fuel, paid, fuel.density())) {
             if (previous == null) steamAccount.importLegacyCooling(
-                (long) pendingWater * HeavySteamTurbineCycle.STEAM_PER_WATER + excessWater, pendingSteam);
+                (long) pendingWater * HeavySteamTurbineCycle.STEAM_PER_WATER + excessWater,
+                pendingSteam);
             pendingWater = 0;
             pendingSteam = 0;
             excessWater = 0;
@@ -415,7 +448,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
                 steamAccount.takeCoolant(fillCoolant(hatch, new FluidStack(coolant, amount), true));
             }
         }
-        if (waterBefore != pendingWater || steamBefore != pendingSteam || coolantBefore != steamAccount.pendingCoolant()) {
+        if (waterBefore != pendingWater || steamBefore != pendingSteam
+            || coolantBefore != steamAccount.pendingCoolant()) {
             markDirty();
         }
         return pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0;
@@ -466,8 +500,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         if (outputRoom == 0) return ENERGY_OUTPUT_FULL;
         SteamFuel blockedCooling = flushPendingBeforePayment();
         SteamFuel type = selectSteam(outputRoom, blockedCooling);
-        if (blockedCooling != null && (type == null || type == blockedCooling)) return blockedCooling.condenses()
-            ? WATER_OUTPUT_FULL : STEAM_OUTPUT_FULL;
+        if (blockedCooling != null && (type == null || type == blockedCooling))
+            return blockedCooling.condenses() ? WATER_OUTPUT_FULL : STEAM_OUTPUT_FULL;
         if (type == null && energyCredit < HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU)
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
         int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
@@ -553,7 +587,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     public String[] getInfoData() {
-        return new String[] { StatCollector.translateToLocal("gt.blockmachines.gtsr.heavy.steam.turbine.name"),
+        return new String[] { StatCollector.translateToLocal(getLocalNameKey()),
             StatCollector.translateToLocal("gtsr.gui.heavy_turbine.actual_output") + actualOutput + " EU/t",
             StatCollector.translateToLocal("gtsr.gui.heavy_turbine.efficiency") + effectiveEfficiency + "%",
             StatCollector.translateToLocal("gtsr.gui.heavy_turbine.rotor_efficiency") + turbineEfficiency + "%" };
@@ -598,8 +632,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder()
-            .addMachineType(StatCollector.translateToLocal("gt.blockmachines.gtsr.heavy.steam.turbine.name"))
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder()
+            .addMachineType(StatCollector.translateToLocal("gt.blockmachines.gtsr.heavy.steam.turbine.new.name"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.description"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.rating"))
             .addInfo(
@@ -619,21 +653,64 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.generation"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.cooling"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.output"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.rounding"))
-            .beginStructureBlock(12, 10, 8, false)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.heavy_steam_material_levels"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.controller"))
-            .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-            .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-            .addDynamoHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_material"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_required"))
-            .toolTipFinisher();
+            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.rounding"));
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.HEAVY_STEAM_TURBINE)) {
+            tt.beginStructureBlock(12, 10, 8, false)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.heavy_steam_material_levels"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.controller"))
+                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
+                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
+                .addDynamoHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_material"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_required"));
+        }
+        return tt.toolTipFinisher();
+    }
+
+    private boolean stopAllRendering;
+
+    @Override
+    public boolean hasReviewedRotor() {
+        return ControllerRevision.isNew(mName);
+    }
+
+    @Override
+    public boolean rotorRenderingEnabled() {
+        return !stopAllRendering;
+    }
+
+    @Override
+    public void writeToStream(io.netty.buffer.ByteBuf buffer) {
+        super.writeToStream(buffer);
+        if (hasReviewedRotor()) buffer.writeBoolean(stopAllRendering);
+    }
+
+    @Override
+    public void readFromStream(io.netty.buffer.ByteBuf buffer) {
+        super.readFromStream(buffer);
+        if (hasReviewedRotor()) stopAllRendering = buffer.readBoolean();
+    }
+
+    @Override
+    public void onScrewdriverRightClick(ForgeDirection side, net.minecraft.entity.player.EntityPlayer aPlayer, float aX,
+        float aY, float aZ, ItemStack aTool) {
+        if (hasReviewedRotor() && aPlayer.isSneaking()) {
+            if (!aPlayer.worldObj.isRemote) {
+                stopAllRendering = !stopAllRendering;
+                GTUtility
+                    .sendChatTrans(aPlayer, stopAllRendering ? "GT5U.chat.rendering.off" : "GT5U.chat.rendering.on");
+                getBaseMetaTileEntity().issueTileUpdate();
+                getBaseMetaTileEntity().markDirty();
+            }
+            return;
+        }
+        super.onScrewdriverRightClick(side, aPlayer, aX, aY, aZ, aTool);
     }
 
     @Override
     public void saveNBTData(NBTTagCompound nbt) {
         super.saveNBTData(nbt);
+        if (hasReviewedRotor()) nbt.setBoolean("stopAllRendering", stopAllRendering);
         nbt.setInteger("energyCredit", energyCredit);
         nbt.setTag("steamFuelAccount", steamAccount.save());
         nbt.setInteger("paidSteam", paidSteam);
@@ -651,6 +728,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public void loadNBTData(NBTTagCompound nbt) {
         super.loadNBTData(nbt);
+        if (hasReviewedRotor()) stopAllRendering = nbt.getBoolean("stopAllRendering");
         energyCredit = nbt.getInteger("energyCredit");
         steamAccount.load(nbt.getCompoundTag("steamFuelAccount"));
         paidSteam = nbt.getInteger("paidSteam");

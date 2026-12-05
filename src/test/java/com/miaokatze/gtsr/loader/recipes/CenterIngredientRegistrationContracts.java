@@ -25,14 +25,17 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import com.google.common.io.ByteStreams;
 import com.google.gson.GsonBuilder;
@@ -40,6 +43,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
+import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
@@ -52,6 +57,15 @@ public final class CenterIngredientRegistrationContracts {
     private static final String GT_ITEMS = "gregtech/api/enums/ItemList";
     private static final String GTPP_ITEMS = "gtPlusPlus/xmod/gregtech/api/enums/GregtechItemList";
     private static final String GTSR_ITEMS = "com/miaokatze/gtsr/common/api/enums/GTSRItemList";
+    private static final String REVISION = "com/miaokatze/gtsr/common/api/enums/ControllerRevision";
+    private static final String MACHINE_LOADER = "com/miaokatze/gtsr/loader/MachineLoader";
+    private static final String CONTROLLER_FACTORY = MACHINE_LOADER + "$ControllerFactory";
+    private static final String CONTROLLER_ARGUMENTS = "(ILjava/lang/String;Ljava/lang/String;)";
+    private static final String MTE = "Lgregtech/api/interfaces/metatileentity/IMetaTileEntity;";
+    private static final String REGISTER_CONTROLLER = "(L" + REVISION
+        + ";Ljava/lang/String;Ljava/lang/String;L"
+        + CONTROLLER_FACTORY
+        + ";)V";
     private static final String MATERIALS = "gregtech/api/enums/Materials";
     private static final String PREFIXES = "gregtech/api/enums/OrePrefixes";
     private static final String STACK = "Lnet/minecraft/item/ItemStack;";
@@ -109,6 +123,7 @@ public final class CenterIngredientRegistrationContracts {
             report.add("selectedProviderSha256", selectedProviders);
             legacyPlaceholderNegative(snapshot);
             fingerprintNegatives(snapshot);
+            controllerRegistrationNegative();
             report.addProperty("status", "PASS");
             report.addProperty("checks", checks);
             writeReport();
@@ -264,31 +279,161 @@ public final class CenterIngredientRegistrationContracts {
             check(
                 node.name.equals(provider),
                 "reviewed provider resource has the expected class identity: " + provider);
-            boolean field = false, writer = false, methodFound = false;
             String write = text(entry, "write");
             check(
                 Arrays.asList("set", "register", "setAndRegister")
                     .contains(write),
                 "recognized reviewed write/helper");
-            for (MethodNode method : node.methods) {
-                if (!(method.name.equals(selected) || (method.name + method.desc).equals(selected))) continue;
-                methodFound = true;
-                for (AbstractInsnNode instruction : method.instructions.toArray()) {
-                    if (instruction instanceof FieldInsnNode) {
-                        FieldInsnNode reference = (FieldInsnNode) instruction;
-                        field |= reference.getOpcode() == Opcodes.GETSTATIC
-                            && reference.owner.equals(text(entry, "owner"))
-                            && reference.name.equals(text(entry, "field"));
-                    } else if (instruction instanceof MethodInsnNode)
-                        writer |= ((MethodInsnNode) instruction).name.equals(write);
-                }
+            if (entry.has("controllerRevision")) {
+                controllerRegistration(node, selected, entry);
+            } else {
+                directRegistration(node, selected, write, entry);
             }
-            check(
-                methodFound && field && writer,
-                "reviewed provider structure changed: " + provider + "#" + selected + " -> " + enumKey(entry));
             text(entry, "producer");
             text(entry, "lifecycle");
         }
+    }
+
+    private void directRegistration(ClassNode node, String selected, String write, JsonObject entry) {
+        boolean field = false, writer = false, methodFound = false;
+        for (MethodNode method : node.methods) {
+            if (!(method.name.equals(selected) || (method.name + method.desc).equals(selected))) continue;
+            methodFound = true;
+            for (AbstractInsnNode instruction : method.instructions.toArray()) {
+                if (instruction instanceof FieldInsnNode) {
+                    FieldInsnNode reference = (FieldInsnNode) instruction;
+                    field |= reference.getOpcode() == Opcodes.GETSTATIC && reference.owner.equals(text(entry, "owner"))
+                        && reference.name.equals(text(entry, "field"));
+                } else if (instruction instanceof MethodInsnNode)
+                    writer |= ((MethodInsnNode) instruction).name.equals(write);
+            }
+        }
+        check(
+            methodFound && field && writer,
+            "reviewed provider structure changed: " + node.name + "#" + selected + " -> " + enumKey(entry));
+    }
+
+    private void controllerRegistration(ClassNode node, String selected, JsonObject entry) {
+        String revisionName = text(entry, "controllerRevision");
+        ControllerRevision revision = ControllerRevision.valueOf(revisionName);
+        check(
+            MACHINE_LOADER.equals(node.name) && "registerAllMachines".equals(selected)
+                && GTSR_ITEMS.equals(text(entry, "owner"))
+                && "set".equals(text(entry, "write"))
+                && revision.activeItem()
+                    .name()
+                    .equals(text(entry, "field"))
+                && revision.oldId() == MetaTileEntityID.valueOf(revisionName).ID
+                && revision.newId() == MetaTileEntityID.valueOf(revisionName + "_NEW").ID
+                && revision.oldId() != revision.newId(),
+            "reviewed controller revision binds the registered item and distinct OLD/NEW IDs: " + enumKey(entry));
+        MethodNode register = method(node, selected, "()V");
+        String constructorOwner = text(entry, "controllerConstructor");
+        int calls = 0;
+        for (AbstractInsnNode instruction : register.instructions.toArray()) {
+            if (!calls(instruction, Opcodes.INVOKESTATIC, MACHINE_LOADER, "registerController", REGISTER_CONTROLLER))
+                continue;
+            AbstractInsnNode factory = previous(instruction);
+            AbstractInsnNode regionalName = previous(factory), registryName = previous(regionalName);
+            AbstractInsnNode pair = previous(registryName);
+            if (!(pair instanceof FieldInsnNode) || !((FieldInsnNode) pair).name.equals(revisionName)) continue;
+            check(
+                pair.getOpcode() == Opcodes.GETSTATIC && ((FieldInsnNode) pair).owner.equals(REVISION)
+                    && ((FieldInsnNode) pair).desc.equals("L" + REVISION + ";")
+                    && registryName instanceof LdcInsnNode
+                    && ((LdcInsnNode) registryName).cst instanceof String
+                    && regionalName instanceof LdcInsnNode
+                    && ((LdcInsnNode) regionalName).cst instanceof String
+                    && constructorReference(factory, constructorOwner),
+                "reviewed controller revision and concrete constructor feed MachineLoader: " + enumKey(entry));
+            calls++;
+        }
+        check(calls == 1, "reviewed controller revision is registered exactly once: " + enumKey(entry));
+        controllerAssignment(node);
+    }
+
+    private MethodInsnNode controllerAssignment(ClassNode node) {
+        MethodNode register = method(node, "registerController", REGISTER_CONTROLLER);
+        MethodInsnNode id = null;
+        boolean newName = false;
+        for (AbstractInsnNode instruction : register.instructions.toArray()) {
+            if (local(instruction, Opcodes.ASTORE, 4)) {
+                AbstractInsnNode conversion = previous(instruction);
+                check(
+                    !newName
+                        && calls(
+                            conversion,
+                            Opcodes.INVOKESTATIC,
+                            REVISION,
+                            "newName",
+                            "(Ljava/lang/String;)Ljava/lang/String;")
+                        && local(previous(conversion), Opcodes.ALOAD, 1),
+                    "reviewed controller factory name derives from the original name via ControllerRevision.newName");
+                newName = true;
+            }
+            if (!calls(
+                instruction,
+                Opcodes.INVOKEVIRTUAL,
+                GTSR_ITEMS,
+                "set",
+                "(" + MTE + ")Lcom/miaokatze/gtsr/register/IItemContainer;")) continue;
+            AbstractInsnNode create = previous(instruction), region = previous(create), name = previous(region);
+            AbstractInsnNode newId = previous(name), revision = previous(newId), factory = previous(revision);
+            AbstractInsnNode activeItem = previous(factory);
+            check(
+                id == null && newName
+                    && calls(create, Opcodes.INVOKEINTERFACE, CONTROLLER_FACTORY, "create", CONTROLLER_ARGUMENTS + MTE)
+                    && local(region, Opcodes.ALOAD, 2)
+                    && local(name, Opcodes.ALOAD, 4)
+                    && calls(newId, Opcodes.INVOKEVIRTUAL, REVISION, "newId", "()I")
+                    && local(revision, Opcodes.ALOAD, 0)
+                    && local(factory, Opcodes.ALOAD, 3)
+                    && calls(activeItem, Opcodes.INVOKEVIRTUAL, REVISION, "activeItem", "()L" + GTSR_ITEMS + ";")
+                    && local(previous(activeItem), Opcodes.ALOAD, 0),
+                "reviewed NEW controller assignment must set activeItem from the factory using newId and newName");
+            id = (MethodInsnNode) newId;
+        }
+        check(id != null, "reviewed NEW controller assignment must write to GTSRItemList.set");
+        return id;
+    }
+
+    private static boolean constructorReference(AbstractInsnNode instruction, String owner) {
+        if (!(instruction instanceof InvokeDynamicInsnNode)) return false;
+        InvokeDynamicInsnNode factory = (InvokeDynamicInsnNode) instruction;
+        if (!factory.name.equals("create") || !factory.desc.equals("()L" + CONTROLLER_FACTORY + ";")
+            || !factory.bsm.getOwner()
+                .equals("java/lang/invoke/LambdaMetafactory")
+            || !factory.bsm.getName()
+                .equals("metafactory")
+            || factory.bsmArgs.length != 3
+            || !(factory.bsmArgs[1] instanceof Handle)) return false;
+        Handle constructor = (Handle) factory.bsmArgs[1];
+        return constructor.getTag() == Opcodes.H_NEWINVOKESPECIAL && constructor.getOwner()
+            .equals(owner)
+            && constructor.getName()
+                .equals("<init>")
+            && constructor.getDesc()
+                .equals(CONTROLLER_ARGUMENTS + "V");
+    }
+
+    private static MethodNode method(ClassNode owner, String name, String descriptor) {
+        for (MethodNode method : owner.methods) {
+            if (method.name.equals(name) && method.desc.equals(descriptor)) return method;
+        }
+        throw new AssertionError("Missing reviewed controller method: " + owner.name + "#" + name + descriptor);
+    }
+
+    private static boolean calls(AbstractInsnNode instruction, int opcode, String owner, String name, String desc) {
+        if (!(instruction instanceof MethodInsnNode)) return false;
+        MethodInsnNode call = (MethodInsnNode) instruction;
+        return call.getOpcode() == opcode && call.owner.equals(owner)
+            && call.name.equals(name)
+            && call.desc.equals(desc);
+    }
+
+    private static boolean local(AbstractInsnNode instruction, int opcode, int index) {
+        return instruction instanceof VarInsnNode && instruction.getOpcode() == opcode
+            && ((VarInsnNode) instruction).var == index;
     }
 
     private void dependencies(JsonObject manifest, ClassNode production) {
@@ -431,6 +576,17 @@ public final class CenterIngredientRegistrationContracts {
             "changed local lifecycle/source bytes require fresh review",
             "reviewed source/lifecycle fingerprint changed",
             () -> gate(snapshot, read(snapshot.production), snapshot.providers, sources));
+    }
+
+    private void controllerRegistrationNegative() throws Exception {
+        try (InputStream input = resource(MACHINE_LOADER + ".class").openStream()) {
+            ClassNode changed = read(ByteStreams.toByteArray(input));
+            controllerAssignment(changed).name = "oldId";
+            rejected(
+                "OLD controller cannot be assigned to the active recipe item",
+                "reviewed NEW controller assignment must set activeItem from the factory using newId and newName",
+                () -> controllerAssignment(changed));
+        }
     }
 
     private void rejected(String name, String reason, CheckedCall operation) throws Exception {

@@ -16,11 +16,12 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarWorldGenerator.Layout;
+import com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarWorldGenerator.Position;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
-import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
 /** Reading evidence is scoped to one generated altar. There is no client request that records a read. */
@@ -51,18 +52,18 @@ public final class SpacetimeAltarStory {
             });
     }
 
-    public static boolean place(World world, int x, int y, int z, String id) {
+    static boolean bindPlaced(World world, int x, int y, int z, Layout layout, String id) {
         if (world.isRemote || world.provider.dimensionId != 0) return false;
-        net.minecraft.block.Block support = RemasterRuntime.resolve("Thaumcraft:blockCosmeticSolid");
-        if (!world.setBlock(x + 4, y + 2, z + 3, support, 7, 2) || !world.setBlock(x + 9, y + 2, z + 3, support, 7, 2)
-            || !world.setBlock(x + 4, y + 3, z + 3, RemasterBlocks.get("gtsr:draft_pressure_console"), 0, 2)
-            || !world.setBlock(x + 9, y + 3, z + 3, ForgottenLakeEncounterRegistry.sealedChest, 0, 2)) return false;
+        Position story = layout.board(), sealed = layout.chest();
+        int storyX = x + story.x(), storyY = y + story.y(), storyZ = z + story.z();
+        if (world.getBlock(storyX, storyY, storyZ) != RemasterBlocks.get("gtsr:draft_pressure_console") || !(world
+            .getTileEntity(x + sealed.x(), y + sealed.y(), z + sealed.z()) instanceof TileEntitySealedChest chest))
+            return false;
         TileSpacetimeAltarStory board = new TileSpacetimeAltarStory();
-        world.setTileEntity(x + 4, y + 3, z + 3, board);
+        world.setTileEntity(storyX, storyY, storyZ, board);
+        if (world.getTileEntity(storyX, storyY, storyZ) != board) return false;
         board.bind(id);
-        TileEntity tile = world.getTileEntity(x + 9, y + 3, z + 3);
-        if (!(tile instanceof TileEntitySealedChest)) return false;
-        ((TileEntitySealedChest) tile).initializeAltar(id);
+        chest.initializeAltar(id);
         return true;
     }
 
@@ -91,10 +92,11 @@ public final class SpacetimeAltarStory {
     public static boolean inRange(EntityPlayer player, String id) {
         if (!playerValid(player)) return false;
         SpacetimeAltarIndex.Entry entry = owner(player.worldObj, id);
-        return entry != null && Math.abs(player.posX - (entry.x + .5)) <= 7
-            && Math.abs(player.posZ - (entry.z + .5)) <= 7
-            && player.posY >= entry.y - 8
-            && player.posY <= entry.y + 7;
+        return entry != null && core(player.worldObj, entry).inFootprint(player);
+    }
+
+    private static TileSpacetimeAltar core(World world, SpacetimeAltarIndex.Entry entry) {
+        return (TileSpacetimeAltar) world.getTileEntity(entry.x, entry.y, entry.z);
     }
 
     public static void enter(EntityPlayerMP player, String id) {
@@ -125,9 +127,10 @@ public final class SpacetimeAltarStory {
             || board.getWorldObj() != player.worldObj
             || player.getDistanceSq(board.xCoord + .5, board.yCoord + .5, board.zCoord + .5) > 64) return false;
         SpacetimeAltarIndex.Entry entry = owner(player.worldObj, board.instanceId());
-        return entry != null && board.xCoord == entry.x - 2
-            && board.yCoord == entry.y - 5
-            && board.zCoord == entry.z - 3
+        if (entry == null) return false;
+        Layout layout = core(player.worldObj, entry).layout();
+        return layout.board()
+            .matchesFromCore(layout.core(), entry, board)
             && player.worldObj.getTileEntity(board.xCoord, board.yCoord, board.zCoord) == board
             && player.worldObj.getBlock(board.xCoord, board.yCoord, board.zCoord)
                 == RemasterBlocks.get("gtsr:draft_pressure_console");
@@ -135,10 +138,10 @@ public final class SpacetimeAltarStory {
 
     public static boolean chestReady(TileEntitySealedChest chest) {
         SpacetimeAltarIndex.Entry entry = owner(chest.getWorldObj(), chest.getAltarInstance());
-        return entry != null && entry.storyRead
-            && chest.xCoord == entry.x + 3
-            && chest.yCoord == entry.y - 5
-            && chest.zCoord == entry.z - 3
+        if (entry == null || !entry.storyRead) return false;
+        Layout layout = core(chest.getWorldObj(), entry).layout();
+        return layout.chest()
+            .matchesFromCore(layout.core(), entry, chest)
             && chest.getWorldObj()
                 .getTileEntity(chest.xCoord, chest.yCoord, chest.zCoord) == chest
             && chest.getWorldObj()
@@ -165,8 +168,7 @@ public final class SpacetimeAltarStory {
             || session.expires < player.worldObj.getTotalWorldTime()
             || !validBoard(player, board)) return;
         SpacetimeAltarIndex.Entry entry = owner(player.worldObj, board.instanceId());
-        if (entry != null)
-            ((TileSpacetimeAltar) player.worldObj.getTileEntity(entry.x, entry.y, entry.z)).activate(player);
+        if (entry != null) core(player.worldObj, entry).activate(player);
     }
 
     private static final class Session {

@@ -39,7 +39,7 @@ public final class MachineVisualRenderer {
             clearMesh(entry);
             return;
         }
-        boolean animating = MachineVisualClient.isAnimating(host);
+        boolean animating = host.hasReviewedRotor() || MachineVisualClient.isAnimating(host);
         long decorativeTime = animating ? MachineVisualClient.decorativeTime(entry, partialTick) : 0;
         Minecraft.getMinecraft()
             .getTextureManager()
@@ -92,8 +92,13 @@ public final class MachineVisualRenderer {
                                 geometry.axis[2] * value);
                         }
                     }
-                    if (entry.meshCache.draw(index, entry.meshRevisions[index], () -> drawGroup(entry, binding)))
-                        MachineVisualClient.motionMeshReplays++;
+                    boolean meshReady = group.mesh != null && (ready & bit) != 0 && (entry.restoringMask & bit) == 0;
+                    if (entry.definition.id.startsWith("reviewed_") && !meshReady) GL11.glEnable(GL11.GL_CULL_FACE);
+                    else GL11.glDisable(GL11.GL_CULL_FACE);
+                    if (entry.meshCache.draw(index, entry.meshRevisions[index] * 2 + (meshReady ? 1 : 0), () -> {
+                        if (meshReady) ReviewedRotorRenderer.draw(entry, group, binding);
+                        else drawGroup(entry, binding);
+                    })) MachineVisualClient.motionMeshReplays++;
                     else MachineVisualClient.motionMeshCompiles++;
                 } finally {
                     GL11.glPopMatrix();
@@ -145,46 +150,52 @@ public final class MachineVisualRenderer {
     /** Same-group face omission from StructureVBO, retaining native world positions and ISBRH materials. */
     private static final class NativeGroupBlocks extends RenderBlocks {
 
-        private final java.util.Set<String> opaque = new java.util.HashSet<>();
+        private final java.util.Map<String, MachineVisualVisibility.CellEntry> solids = new java.util.HashMap<>();
+        private final boolean reviewed;
 
         NativeGroupBlocks(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding) {
             super(entry.world);
+            reviewed = entry.definition.id.startsWith("reviewed_");
             for (MachineVisualVisibility.CellEntry cell : binding)
-                if (cell.uploaded && cell.uploadedHidden && cell.block.isOpaqueCube()) opaque.add(cell.key);
+                if (cell.uploaded && cell.uploadedHidden) solids.put(cell.key, cell);
         }
 
-        private boolean covered(double x, double y, double z) {
-            return opaque.contains((int) x + ":" + (int) y + ":" + (int) z);
+        private boolean covered(Block block, double x, double y, double z, int dx, int dy, int dz) {
+            int bx = (int) x, by = (int) y, bz = (int) z;
+            MachineVisualVisibility.CellEntry other = solids.get((bx + dx) + ":" + (by + dy) + ":" + (bz + dz));
+            return other != null && (other.block.isOpaqueCube() || reviewed && other.block == block
+                && block.getMaterial() == net.minecraft.block.material.Material.glass
+                && other.metadata == blockAccess.getBlockMetadata(bx, by, bz));
         }
 
         @Override
         public void renderFaceYNeg(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMinY > 0 || !covered(x, y - 1, z)) super.renderFaceYNeg(block, x, y, z, icon);
+            if (renderMinY > 0 || !covered(block, x, y, z, 0, -1, 0)) super.renderFaceYNeg(block, x, y, z, icon);
         }
 
         @Override
         public void renderFaceYPos(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMaxY < 1 || !covered(x, y + 1, z)) super.renderFaceYPos(block, x, y, z, icon);
+            if (renderMaxY < 1 || !covered(block, x, y, z, 0, 1, 0)) super.renderFaceYPos(block, x, y, z, icon);
         }
 
         @Override
         public void renderFaceZNeg(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMinZ > 0 || !covered(x, y, z - 1)) super.renderFaceZNeg(block, x, y, z, icon);
+            if (renderMinZ > 0 || !covered(block, x, y, z, 0, 0, -1)) super.renderFaceZNeg(block, x, y, z, icon);
         }
 
         @Override
         public void renderFaceZPos(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMaxZ < 1 || !covered(x, y, z + 1)) super.renderFaceZPos(block, x, y, z, icon);
+            if (renderMaxZ < 1 || !covered(block, x, y, z, 0, 0, 1)) super.renderFaceZPos(block, x, y, z, icon);
         }
 
         @Override
         public void renderFaceXNeg(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMinX > 0 || !covered(x - 1, y, z)) super.renderFaceXNeg(block, x, y, z, icon);
+            if (renderMinX > 0 || !covered(block, x, y, z, -1, 0, 0)) super.renderFaceXNeg(block, x, y, z, icon);
         }
 
         @Override
         public void renderFaceXPos(Block block, double x, double y, double z, IIcon icon) {
-            if (renderMaxX < 1 || !covered(x + 1, y, z)) super.renderFaceXPos(block, x, y, z, icon);
+            if (renderMaxX < 1 || !covered(block, x, y, z, 1, 0, 0)) super.renderFaceXPos(block, x, y, z, icon);
         }
     }
 

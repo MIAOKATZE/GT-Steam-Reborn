@@ -101,7 +101,13 @@ public class BlockRunawaySingularity extends BlockContainer {
         if (!(te instanceof TileRunawaySingularity) || stack == null) {
             return;
         }
-        initializePlacedNode((TileRunawaySingularity) te, ItemBlockRunawaySingularity.variantIndex(stack));
+        TileRunawaySingularity node = (TileRunawaySingularity) te;
+        initializePlacedNode(node, ItemBlockRunawaySingularity.variantIndex(stack));
+        if (!world.isRemote && getClass() == BlockRunawaySingularity.class && stack.hasTagCompound()) {
+            var data = stack.getTagCompound()
+                .getCompoundTag("gtsrSingularity");
+            if (data.hasKey("visual", 10)) node.setVisual(data.getCompoundTag("visual"));
+        }
         te.markDirty();
         world.markBlockForUpdate(x, y, z);
     }

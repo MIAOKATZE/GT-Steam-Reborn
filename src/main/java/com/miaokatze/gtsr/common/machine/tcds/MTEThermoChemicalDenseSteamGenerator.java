@@ -47,11 +47,15 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEThermoChemicalDenseSteamGeneratorGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -189,6 +193,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     }
 
     private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTEThermoChemicalDenseSteamGenerator> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     // 'e' 蒸汽粒子动画位偏移缓存（20 个，惰性扫描 SHAPE_MAIN，勿硬编码；集群 collectAirFxOffsets 同范式）
     private static List<int[]> mFxOffsets = null;
 
@@ -424,15 +430,27 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
                 .addElement('-', isAir())
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.TCDS_CONTROLLER.designId(), STRUCTURE_DEFINITION);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         mCasingCount = 0;
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         // 保留现行缺仓接受集合；四类仓室没有独立的全局数量断言。
-        if (mCasingCount < MIN_CASINGS) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
+        if (mCasingCount < requiredCasings) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
     }
 
     /** Matches the existing standard fluid-input adder without narrowing its world acceptance. */
@@ -472,18 +490,20 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     // NEI/投影：单 piece（无档位通道，集群 construct/survivalConstruct 简化版）
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -803,6 +823,11 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isClientSide()) {
             // 工作态（bit0）驱动 'e' 位蒸汽粒子：边沿登记/清理候选位，工作时每 tick 喷粒
+            if (ControllerRevision.isNew(mName)) {
+                com.miaokatze.gtsr.main.GTSteamReborn.proxy
+                    .emitReviewedExhaust(this, getExtendedFacing(), aTick, mWorkingForFX);
+                return;
+            }
             updateClientFxCandidates();
             if (mWorkingForFX) {
                 TcdsParticleFxClient.spawnParticles(this);
@@ -1196,20 +1221,21 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
             .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.tcds.chip_info"))
             .addSeparator()
             // [GT-compat] beta 兼容层（beta1/beta2/beta3）：beta-3 起始参数序为 (w,h,l)，实参按 beta-3 语义排列
-            .beginStructureBlock(12, 11, 28, false)
-            .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.ctrl"))
-            .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_maintenance"))
-            .addMufflerHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_muffler"))
-            .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_input"), 1)
-            .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_output"), 1)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_ports"))
-            .addStructureInfo("")
-            .addCasingInfoMin(StatCollector.translateToLocal("gtsr.tooltip.tcds.casing"), MIN_CASINGS, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.tcds.frame"), 218, false)
             .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.tcds.chip_desc"))
-            .addSeparator()
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.TCDS_CONTROLLER)) {
+            tt.beginStructureBlock(12, 11, 28, false)
+                .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.ctrl"))
+                .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_maintenance"))
+                .addMufflerHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_muffler"))
+                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_input"), 1)
+                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_output"), 1)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_ports"))
+                .addStructureInfo("")
+                .addCasingInfoMin(StatCollector.translateToLocal("gtsr.tooltip.tcds.casing"), MIN_CASINGS, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.tcds.frame"), 218, false)
+                .addSeparator();
+        }
+        return tt.toolTipFinisher();
     }
 }

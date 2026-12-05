@@ -42,6 +42,7 @@ import com.gtnewhorizon.structurelib.structure.IItemSource;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
@@ -136,6 +137,8 @@ final class TestLabStructureContractTask implements TestLabTask {
         }
         List<TestLabTask> all = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
+            if (ControllerRevision.isNewMeta(id.ID)) continue; // This task's fixture coordinates describe the old
+                                                               // layouts.
             Object prototype = GregTechAPI.METATILEENTITIES[id.ID];
             if (!(prototype instanceof MTEMultiBlockBase) || prototype instanceof MTECriticalMachine) continue;
             all.add(
@@ -1051,7 +1054,8 @@ final class TestLabStructureContractTask implements TestLabTask {
             } catch (NoSuchFieldException ignored) {}
         }
         evidence.put("nativeTiers", observed);
-        int formedCasing = hub() ? HubMaterial.fromConstructionLevel(casing).channel() : casing;
+        int formedCasing = hub() ? HubMaterial.fromConstructionLevel(casing)
+            .channel() : casing;
         int formedParts = rebuiltMachine() ? switch (pipe) {
             case 1 -> RebuiltMachineMaterials.STEEL;
             case 2 -> RebuiltMachineMaterials.ALUMINIUM;

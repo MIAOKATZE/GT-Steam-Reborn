@@ -90,6 +90,8 @@ def main():
         if suite == 'bq':
             folder, classes, ok = compile_suite('bq', BQ, [base / 'crossmod/bq/BqQuestInjector.java',
                 base / 'crossmod/bq/BqCompat.java',
+                base / 'common/api/enums/ControllerRevision.java',
+                base / 'common/api/enums/MetaTileEntityID.java',
                 base / 'common/dimension/prosperity/fluid/ProsperityFluidContainers.java',
                 tests / 'BqInjectionSafetyRegression.java'])
             if not ok: continue

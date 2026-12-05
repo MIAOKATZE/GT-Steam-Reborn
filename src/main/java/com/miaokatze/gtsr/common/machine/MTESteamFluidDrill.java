@@ -25,10 +25,9 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
-
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
@@ -41,19 +40,23 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.steam.SteamFuel;
-import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -117,6 +120,8 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     private boolean resetEfficiencyAfterBatch;
 
     private static IStructureDefinition<MTESteamFluidDrill> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTESteamFluidDrill> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCountCasing = 0;
     public int mSetTier = -1;
@@ -295,7 +300,17 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                             (MTESteamFluidDrill t) -> t.mSetTier)))
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.STEAM_FLUID_DRILL.designId(), STRUCTURE_DEFINITION);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -304,18 +319,20 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -328,11 +345,13 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         mCountCasing = 0;
         mSetTier = -1;
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             mSetTier = -1;
             return;
         }
-        if (mMechanicalCasingCount < MIN_MECHANICAL_CASINGS) {
+        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -460,8 +479,9 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         Fluid fluid = fuel.resolveFluid();
         if (fluid == null) return false;
         int required = (int) fuelAccount.required(fuel, cost, fuel.billingDivisor());
-        return required == 0 || GTSRHatchFluidAccess.probeWorkingFluid(
-            sources, mDualInputHatches, new FluidStack(fluid, required)) >= required;
+        return required == 0
+            || GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, new FluidStack(fluid, required))
+                >= required;
     }
 
     private FluidStack[] getOutputFluid(int amount) {
@@ -581,8 +601,8 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             markDirty();
             if (!paid) return uncertainPaymentResult();
         }
-        if (!fuelAccount.spend(
-            candidate, receiptPrice, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(cooling, candidate))) {
+        if (!fuelAccount
+            .spend(candidate, receiptPrice, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(cooling, candidate))) {
             if (steamPayment.prepaid() == 0) receiptFuel = null;
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
@@ -594,7 +614,8 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             batchModeIndex = mode;
             batchCyclesLeft = additionalBatchCycles(candidate);
         }
-        int initialWork = candidate == carryFuel && mode == cycleMode && tier == cycleTier
+        int initialWork = candidate == carryFuel && mode == cycleMode
+            && tier == cycleTier
             && receiptWorkPerTick == cycleWorkPerTick ? carryWork : 0;
         cycleFuel = candidate;
         cycleWorkPerTick = receiptWorkPerTick;
@@ -626,7 +647,10 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     }
 
     private boolean outputBlocked(FluidStack[] output) {
-        return new VoidProtectionHelper().setMachine(this).setFluidOutputs(output).build().isFluidFull();
+        return new VoidProtectionHelper().setMachine(this)
+            .setFluidOutputs(output)
+            .build()
+            .isFluidFull();
     }
 
     /** A withdrawal started by a pre-upgrade save retains its original steam identity and output rule. */
@@ -755,38 +779,39 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.cycle_cost"))
             .addInfo(EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.superheated"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.steam_payment"))
-            .beginStructureBlock(5, 6, 5, false)
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                MIN_MECHANICAL_CASINGS,
-                false)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.SteamFluidDrill.hatches"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.ctrl"))
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.steam_input"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.output_hatch"), 1)
-            .addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.BLUE + "Bronze"
-                    + EnumChatFormatting.DARK_PURPLE
-                    + "/"
-                    + EnumChatFormatting.BLUE
-                    + "Steel "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + "Tier")
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 11, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 3, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 4, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addStructureHint("gtsr.tooltip.fluid_drill.hint_bronze")
-            .addStructureHint("gtsr.tooltip.shared.optional_cooling")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.STEAM_FLUID_DRILL)) {
+            tt.beginStructureBlock(5, 6, 5, false)
+                .addCasingInfoMin(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
+                    MIN_MECHANICAL_CASINGS,
+                    false)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.SteamFluidDrill.hatches"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.ctrl"))
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.steam_input"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.output_hatch"), 1)
+                .addStructureInfo("")
+                .addStructureInfo(
+                    EnumChatFormatting.BLUE + "Bronze"
+                        + EnumChatFormatting.DARK_PURPLE
+                        + "/"
+                        + EnumChatFormatting.BLUE
+                        + "Steel "
+                        + EnumChatFormatting.DARK_PURPLE
+                        + "Tier")
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 11, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 3, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 4, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addStructureHint("gtsr.tooltip.fluid_drill.hint_bronze")
+                .addStructureHint("gtsr.tooltip.shared.optional_cooling");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override
@@ -835,14 +860,15 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         mSetTier = aNBT.getInteger("mSetTier");
         mOutputMode = aNBT.getInteger("mOutputMode");
         cycleFuel = SteamFuel.load(aNBT.getString("gtsrDrillCycleFuel"));
-        cycleWorkPerTick = SteamFluidDrillCycle.restoredWorkPerTick(
-            aNBT.getInteger("gtsrDrillCycleWorkPerTick"), cycleFuel);
+        cycleWorkPerTick = SteamFluidDrillCycle
+            .restoredWorkPerTick(aNBT.getInteger("gtsrDrillCycleWorkPerTick"), cycleFuel);
         cycleMode = aNBT.getInteger("gtsrDrillCycleMode");
         cycleTier = aNBT.getInteger("gtsrDrillCycleTier");
         batchFuel = SteamFuel.load(aNBT.getString("gtsrDrillBatchFuel"));
         batchModeIndex = aNBT.getInteger("gtsrDrillBatchMode");
         batchTier = aNBT.getInteger("gtsrDrillBatchTier");
-        batchCyclesLeft = batchFuel != null && batchFuel.isAllowed(batchTier) && batchModeIndex >= 0
+        batchCyclesLeft = batchFuel != null && batchFuel.isAllowed(batchTier)
+            && batchModeIndex >= 0
             && batchModeIndex <= 3
                 ? Math.max(0, Math.min(additionalBatchCycles(batchFuel), aNBT.getInteger("gtsrDrillBatchCyclesLeft")))
                 : 0;
@@ -850,15 +876,18 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         fuelAccount.load(aNBT.getCompoundTag("gtsrDrillFuelAccount"));
         paidCycleOutput.load(aNBT);
         receiptFuel = SteamFuel.load(aNBT.getString("gtsrDrillReceiptFuel"));
-        receiptWorkPerTick = SteamFluidDrillCycle.restoredWorkPerTick(
-            aNBT.getInteger("gtsrDrillReceiptWorkPerTick"), receiptFuel);
+        receiptWorkPerTick = SteamFluidDrillCycle
+            .restoredWorkPerTick(aNBT.getInteger("gtsrDrillReceiptWorkPerTick"), receiptFuel);
         receiptPrice = aNBT.getInteger("gtsrDrillReceiptPrice");
         receiptOutput = aNBT.getInteger("gtsrDrillReceiptOutput");
         receiptMode = aNBT.getInteger("gtsrDrillReceiptMode");
         receiptTier = aNBT.getInteger("gtsrDrillReceiptTier");
         receiptEfficiency = aNBT.getInteger("gtsrDrillReceiptEfficiency");
         boolean invalidReceipt = receiptFuel != null && (receiptPrice <= 0 || receiptPrice > MAX_PHYSICAL_PAYMENT
-            || receiptOutput <= 0 || receiptMode < 0 || receiptMode > 3 || !receiptFuel.isAllowed(receiptTier)
+            || receiptOutput <= 0
+            || receiptMode < 0
+            || receiptMode > 3
+            || !receiptFuel.isAllowed(receiptTier)
             || receiptEfficiency <= 0);
         steamPayment.restore(
             aNBT.getInteger("gtsrDrillPaidSteam"),

@@ -59,6 +59,7 @@ public final class GTSRMegaTurbineTooltip {
         if (meta instanceof ISecondaryDescribable secondary && secondary.isDisplaySecondaryDescription()) return false;
         Presentation view = presentation();
         NativeTooltipPage page = NativeTooltipPage.forItem(stack);
+        GTSRTooltipHandler.addTransitionWarning(page, meta);
         boolean detail = page.tier() == NativeTooltipPage.Tier.DETAIL;
         boolean quick = page.tier() == NativeTooltipPage.Tier.QUICK;
         page.line("§f" + view.text("purpose"));
@@ -123,8 +124,7 @@ public final class GTSRMegaTurbineTooltip {
             fuels = Collections.unmodifiableList(labels);
             fuelEffects = fuelEffects(fuels);
             for (String key : new String[] { "purpose", "formula", "fuel_flow", "conditions", "supply", "cooling",
-                "risk", "sample", "control" })
-                messages.put(key, GTSRMegaTurbineTooltip.text(key));
+                "risk", "sample", "control" }) messages.put(key, GTSRMegaTurbineTooltip.text(key));
         }
 
         String text(String key) {
@@ -168,8 +168,7 @@ public final class GTSRMegaTurbineTooltip {
         List<List<String>> rows = new ArrayList<>();
         for (int i = 0; i < stages.size(); i++) {
             Stage stage = stages.get(i);
-            String step = i == 0
-                ? StatCollector.translateToLocalFormatted(PREFIX + "step.base", stage.material.label())
+            String step = i == 0 ? StatCollector.translateToLocalFormatted(PREFIX + "step.base", stage.material.label())
                 : text("step." + STEP_KEYS[i]);
             List<String> row = new ArrayList<>(
                 Arrays.asList(
@@ -186,7 +185,9 @@ public final class GTSRMegaTurbineTooltip {
     static List<Stage> stages(SteamType fuel) {
         List<Stage> result = new ArrayList<>();
         MaterialEffect baseMaterial = MATERIALS.stream()
-            .filter(material -> fuel.fuel().isAllowed(RebuiltMachineMaterials.materialRank(material.tier)))
+            .filter(
+                material -> fuel.fuel()
+                    .isAllowed(RebuiltMachineMaterials.materialRank(material.tier)))
             .findFirst()
             .orElseThrow(IllegalStateException::new);
         MaterialEffect tungsten = MATERIALS.get(MATERIALS.size() - 1);
@@ -224,7 +225,8 @@ public final class GTSRMegaTurbineTooltip {
             int savings = MegaSteamTurbinePolicy.savingsPercent(2, 0, material.tier, 0);
             rows.add(Arrays.asList(material.label(), "—", bonus(efficiency), bonus(savings)));
         }
-        for (String key : new String[] { "entangled", "critical", "chip_heated", "chip_critical" }) rows.add(effect(key));
+        for (String key : new String[] { "entangled", "critical", "chip_heated", "chip_critical" })
+            rows.add(effect(key));
         return leftAligned(
             TooltipTable.of(
                 "",
@@ -238,7 +240,8 @@ public final class GTSRMegaTurbineTooltip {
 
     private static List<String> effect(String key) {
         String prefix = "effect." + key;
-        return Arrays.asList(text(prefix), text(prefix + ".power"), text(prefix + ".efficiency"), text(prefix + ".savings"));
+        return Arrays
+            .asList(text(prefix), text(prefix + ".power"), text(prefix + ".efficiency"), text(prefix + ".savings"));
     }
 
     private static String bonus(int points) {
@@ -250,11 +253,22 @@ public final class GTSRMegaTurbineTooltip {
         DecimalFormat number = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.US));
         for (int i = 0; i < FUELS.length; i++) {
             SteamType type = FUELS[i];
-            rows.add(Arrays.asList(labels.get(i), "×" + number.format(type.steamEffFactor), number.format(type.euPerL),
-                type.maxEfficiency / 100 + "%"));
+            rows.add(
+                Arrays.asList(
+                    labels.get(i),
+                    "×" + number.format(type.steamEffFactor),
+                    number.format(type.euPerL),
+                    type.maxEfficiency / 100 + "%"));
         }
-        return leftAligned(TooltipTable.of("", Arrays.asList(
-            text("column.fuel"), text("column.fuel_factor"), text("column.fuel_value"), text("column.fuel_cap")), rows));
+        return leftAligned(
+            TooltipTable.of(
+                "",
+                Arrays.asList(
+                    text("column.fuel"),
+                    text("column.fuel_factor"),
+                    text("column.fuel_value"),
+                    text("column.fuel_cap")),
+                rows));
     }
 
     private static TooltipTable leftAligned(TooltipTable table) {

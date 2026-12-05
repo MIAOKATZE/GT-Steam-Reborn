@@ -213,7 +213,16 @@ public final class MachineVisualClient {
             if (entry.lastRequest == Long.MIN_VALUE || tick - entry.lastRequest >= 40) requests.add(entry);
             boolean fresh = quality != Quality.OFF && entry.fresh(now);
             entry.previousDecorativeMs = entry.decorativeMs;
-            if (fresh && isAnimating(entry.host)) {
+            boolean rotor = entry.host.hasReviewedRotor();
+            if (rotor) {
+                double elapsed = Math.min(100, Math.max(0, (now - entry.lastClock) / 1000000D));
+                boolean turning = fresh && entry.host.rotorRenderingEnabled() && isAnimating(entry.host);
+                double previous = entry.rotorSpeed;
+                double ramp = Math.min(elapsed, (turning ? 1 - previous : previous) * 1500);
+                entry.rotorSpeed = Math.max(0, Math.min(1, previous + (turning ? ramp : -ramp) / 1500));
+                entry.rotorTime += ramp * (previous + entry.rotorSpeed) * .5 + (elapsed - ramp) * entry.rotorSpeed;
+                entry.decorativeMs = (long) entry.rotorTime;
+            } else if (fresh && isAnimating(entry.host)) {
                 entry.decorativeMs += Math.min(100, Math.max(0, (now - entry.lastClock) / 1000000L));
             } else entry.previousDecorativeMs = entry.decorativeMs = entry.sampledDecorativeMs = 0;
             entry.lastClock = now;
@@ -222,6 +231,12 @@ public final class MachineVisualClient {
                 entry.snapshot,
                 entry.definition.groups.size(),
                 entry.restoringMask);
+            if (rotor) {
+                entry.candidateMask = fresh && entry.host.rotorRenderingEnabled()
+                    && entry.snapshot.formed()
+                    && entry.snapshot.motionShape() ? entry.rotorMask & ~entry.restoringMask : 0;
+                if (quality == Quality.LOW) entry.candidateMask &= entry.turningMask;
+            }
             if (entry.candidateMask != 0) entry.lastWorkingMotion = tick;
             else if (entry.mask != 0 && canRetainMotion(entry, fresh)) {
                 entry.candidateMask = entry.mask & ~entry.restoringMask;
@@ -265,7 +280,7 @@ public final class MachineVisualClient {
         while (iterator.hasNext()) {
             Entry entry = iterator.next();
             IGregTechTileEntity tile = entry.tile;
-            if (entry.retired || entry.definition != entry.host.visualDefinition()
+            if (entry.retired || entry.definition != entry.host.renderDefinition()
                 || entry.facing != entry.host.visualFacing()
                 || ((net.minecraft.tileentity.TileEntity) tile).isInvalid()
                 || tile.getMetaTileEntity() != entry.host
@@ -550,12 +565,14 @@ public final class MachineVisualClient {
         final com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing;
         final int originX, originY, originZ;
         final MachineVisualClearance.Plan geometry;
+        final int rotorMask, turningMask;
         final long registeredAt = tick;
         final long nonce = NONCES.incrementAndGet();
         MachineVisualSnapshot snapshot;
         long receivedAt, advanceUntil, decorativeMs, previousDecorativeMs, sampledDecorativeMs,
             lastClock = System.nanoTime(), lastRequest = Long.MIN_VALUE, changedAtTick,
             lastRenderFrame = Long.MIN_VALUE;
+        double rotorSpeed, rotorTime;
         volatile int mask;
         int candidateMask;
         long lastMotionGrant = Long.MIN_VALUE, lastCandidateScan = Long.MIN_VALUE, motionLeaseUntil,
@@ -568,7 +585,12 @@ public final class MachineVisualClient {
 
         Entry(MachineVisualHost host) {
             this.host = host;
-            definition = host.visualDefinition();
+            definition = host.renderDefinition();
+            rotorMask = (1 << definition.groups.size()) - 1;
+            int blades = 0;
+            for (int i = 0; i < definition.groups.size(); i++)
+                if (definition.groups.get(i).kind.startsWith("rotate_")) blades |= 1 << i;
+            turningMask = blades;
             tile = host.getBaseMetaTileEntity();
             world = tile.getWorld();
             facing = host.visualFacing();
@@ -585,7 +607,7 @@ public final class MachineVisualClient {
         }
 
         boolean fresh(long now) {
-            return !retired && definition == host.visualDefinition()
+            return !retired && definition == host.renderDefinition()
                 && snapshot != null
                 && snapshot.formed()
                 && now - receivedAt <= 2000000000L

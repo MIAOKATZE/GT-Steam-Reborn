@@ -35,6 +35,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.Tags;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidContainers;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -102,7 +103,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 3;
+    private static final int DEFINITION_REVISION = 4;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
@@ -483,6 +484,8 @@ public final class BqQuestInjector {
                 .getAsJsonObject();
             if (!o.has("definitionRevision") || o.get("definitionRevision")
                 .getAsInt() != DEFINITION_REVISION) return null;
+            if (!o.has("metaIdOffset") || o.get("metaIdOffset")
+                .getAsInt() != Config.metaIdOffset) return null;
             return o.has("version") && o.get("version")
                 .isJsonPrimitive() ? o.get("version")
                     .getAsString() : null;
@@ -499,6 +502,7 @@ public final class BqQuestInjector {
         JsonObject stamp = new JsonObject();
         stamp.addProperty("version", version);
         stamp.addProperty("definitionRevision", DEFINITION_REVISION);
+        stamp.addProperty("metaIdOffset", Config.metaIdOffset);
         Files.createDirectories(
             target.toAbsolutePath()
                 .getParent());
@@ -531,12 +535,21 @@ public final class BqQuestInjector {
         QuestDefinitionPreflight.validateJsonIds(element);
     }
 
-    /** Resolve only GTSR's six explicitly marked targets, preserving their quest/task identities. */
+    /** Resolve GTSR's bundled fluid, dimension and new-controller targets before BQ reads the definition. */
     private static void resolveRuntimeTargets(JsonElement element) {
         if (element.isJsonArray()) {
             for (JsonElement child : element.getAsJsonArray()) resolveRuntimeTargets(child);
         } else if (element.isJsonObject()) {
             JsonObject object = element.getAsJsonObject();
+            if (object.has("id:8") && object.has("Damage:2")
+                && "gregtech:gt.blockmachines".equals(
+                    object.get("id:8")
+                        .getAsString())) {
+                int meta = object.get("Damage:2")
+                    .getAsInt();
+                int configuredMeta = ControllerRevision.configuredNewMeta(meta);
+                if (meta != configuredMeta) object.addProperty("Damage:2", configuredMeta);
+            }
             if (object.has("taskID:8") && "bq_standard:retrieval".equals(
                 object.get("taskID:8")
                     .getAsString())

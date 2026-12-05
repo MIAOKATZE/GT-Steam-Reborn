@@ -31,6 +31,20 @@ public final class WorkEffectParticles {
         if (host instanceof MTELargeSolarOverpressureArray) solarClientTicks++;
         if (host instanceof MTELargeGeothermalSteamBoiler) geothermalClientTicks++;
         if (!MachineVisualClient.isFresh(host)) return;
+        if (com.miaokatze.gtsr.common.api.enums.ControllerRevision.isNew(host.getMetaName())) {
+            if (!MachineVisualClient.snapshot(host)
+                .formed()) return;
+            double heat = host instanceof MTELargeSolarOverpressureArray solar ? solar.mHeat
+                : host instanceof MTELargeGeothermalSteamBoiler geothermal ? geothermal.mHeat : 0;
+            ReviewedExhaust.tick(
+                host,
+                host.getExtendedFacing(),
+                tick,
+                MachineVisualClient.decorativeTime(host),
+                MachineVisualClient.isAnimating(host),
+                heat);
+            return;
+        }
         WorkEffectDefinition definition = WorkEffectDefinitions.forHost(host);
         if (definition == null || definition.emitters()
             .isEmpty()) return;

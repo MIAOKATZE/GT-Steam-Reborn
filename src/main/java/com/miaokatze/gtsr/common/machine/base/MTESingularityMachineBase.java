@@ -31,6 +31,7 @@ import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityStructChillEvent;
@@ -743,19 +744,24 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         IGregTechTileEntity base = getBaseMetaTileEntity();
         EntanglementSpec spec = getEntanglementSpec();
         if (base != null && spec != null) {
-            TileRunawaySingularity.spawnSingularity(
-                base.getWorld(),
-                base.getXCoord() + spec.dx,
-                base.getYCoord() + spec.dy,
-                base.getZCoord() + spec.dz,
-                range,
-                speed,
-                damage,
-                duration,
-                attributeId,
-                color,
-                fxRadius,
-                TileRunawaySingularity.SingularityType.RUNAWAY); // 脱管失控分型：机器管理逻辑零触碰，独立存活至自毁
+            World world = base.getWorld();
+            int x = base.getXCoord() + spec.dx, y = base.getYCoord() + spec.dy, z = base.getZCoord() + spec.dz;
+            if (spec.visual == null
+                || world.blockExists(x, y, z) && (world.isAirBlock(x, y, z) || ownedSeat(base, x, y, z) != null)) {
+                TileRunawaySingularity.spawnSingularity(
+                    world,
+                    x,
+                    y,
+                    z,
+                    range,
+                    speed,
+                    damage,
+                    duration,
+                    attributeId,
+                    color,
+                    fxRadius,
+                    TileRunawaySingularity.SingularityType.RUNAWAY);
+            }
         }
         event.setBroadcast(true)
             .sendChat(); // 聊天先于爆炸发送
@@ -811,6 +817,10 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
             int z = aBaseMetaTileEntity.getZCoord() + spec.dz;
             if (!world.getChunkProvider()
                 .chunkExists(x >> 4, z >> 4)) continue;
+            if (spec.visual != null) {
+                updateOwnedSeat(aBaseMetaTileEntity, spec, x, y, z, working);
+                continue;
+            }
             if (working) {
                 Block block = world.getBlock(x, y, z);
                 // 惰性生成：仅当定位点为空气才放置（不覆盖已有奇点 NBT，无比持久化）
@@ -834,6 +844,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
                     // 类型门：NATURAL/RUNAWAY（含与 spec 位置重合的自然奇点）一律跳过，防止误改写
                     if (world.getTileEntity(x, y, z) instanceof TileRunawaySingularity t
                         && t.getType() == TileRunawaySingularity.SingularityType.STABLE
+                        && t.getManagedSeat() == null
                         && (t.getRange() != spec.range || t.getSpeed() != spec.speed
                             || t.getDamage() != spec.damage
                             || t.getDuration() != spec.duration
@@ -853,12 +864,82 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
                 }
             } else if (world.getBlock(x, y, z) == BlocksGTSR.runawaySingularity
                 && world.getTileEntity(x, y, z) instanceof TileRunawaySingularity t
-                && t.getType() == TileRunawaySingularity.SingularityType.STABLE) {
+                && t.getType() == TileRunawaySingularity.SingularityType.STABLE
+                && t.getManagedSeat() == null) {
                     // 立即惰性移除：关闭/挂机/结构破坏后下一次检查即消失（重载豁免见上方 getmStartUpCheck 门）；
                     // 类型门：仅移除 STABLE，NATURAL/RUNAWAY（含位置重合的自然奇点）保留
                     world.setBlockToAir(x, y, z);
                 }
         }
+    }
+
+    private void updateOwnedSeat(IGregTechTileEntity owner, EntanglementSpec spec, int x, int y, int z,
+        boolean functional) {
+        World world = owner.getWorld();
+        TileRunawaySingularity seat = ownedSeat(owner, x, y, z);
+        if (!mMachine) {
+            if (seat != null) world.setBlockToAir(x, y, z);
+            return;
+        }
+        if (seat == null) {
+            if (!world.isAirBlock(x, y, z)) return;
+            TileRunawaySingularity.spawnSingularity(
+                world,
+                x,
+                y,
+                z,
+                spec.range,
+                spec.speed,
+                spec.damage,
+                spec.duration,
+                spec.attributeId,
+                spec.color,
+                spec.fxRadius,
+                false,
+                TileRunawaySingularity.SingularityType.STABLE);
+            if (!(world.getTileEntity(x, y, z) instanceof TileRunawaySingularity placed)) return;
+            seat = placed;
+        }
+        SingularityPreset peer = spec.visual.transferPeer();
+        seat.updateMachineSeat(
+            owner,
+            spec.visual,
+            getExtendedFacing().getDirection(),
+            peer == null ? null : peer.offset(getExtendedFacing()),
+            functional && owner.isActive(),
+            functional);
+        if (seat.getRange() != spec.range || seat.getSpeed() != spec.speed
+            || seat.getDamage() != spec.damage
+            || seat.getDuration() != spec.duration
+            || seat.getAttributeId() != spec.attributeId
+            || !spec.color.equals(seat.getColor())
+            || seat.getFxRadius() != spec.fxRadius) {
+            seat.setParams(
+                spec.range,
+                spec.speed,
+                spec.damage,
+                spec.duration,
+                spec.attributeId,
+                spec.color,
+                spec.fxRadius);
+        }
+    }
+
+    private static TileRunawaySingularity ownedSeat(IGregTechTileEntity owner, int x, int y, int z) {
+        World world = owner.getWorld();
+        return world.getBlock(x, y, z) == BlocksGTSR.runawaySingularity
+            && world.getTileEntity(x, y, z) instanceof TileRunawaySingularity seat
+            && seat.isManagedBy(owner) ? seat : null;
+    }
+
+    public final boolean hasManagedSingularity(SingularityPreset preset, int x, int y, int z) {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        for (EntanglementSpec spec : getEntanglementSpecs()) {
+            if (spec.visual == preset && base.getXCoord() + spec.dx == x
+                && base.getYCoord() + spec.dy == y
+                && base.getZCoord() + spec.dz == z) return true;
+        }
+        return false;
     }
 
     @Override
@@ -882,11 +963,17 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
             if (!base.getWorld()
                 .getChunkProvider()
                 .chunkExists(x >> 4, z >> 4)) continue;
+            if (spec.visual != null) {
+                if (ownedSeat(base, x, y, z) != null) base.getWorld()
+                    .setBlockToAir(x, y, z);
+                continue;
+            }
             if (base.getWorld()
                 .getBlock(x, y, z) == BlocksGTSR.runawaySingularity
                 && base.getWorld()
                     .getTileEntity(x, y, z) instanceof TileRunawaySingularity t
-                && t.getType() == TileRunawaySingularity.SingularityType.STABLE) {
+                && t.getType() == TileRunawaySingularity.SingularityType.STABLE
+                && t.getManagedSeat() == null) {
                 // 类型门：仅清理 STABLE，NATURAL/RUNAWAY（含位置重合的自然奇点）保留
                 base.getWorld()
                     .setBlockToAir(x, y, z);
@@ -1047,9 +1134,16 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         public final int attributeId;
         public final String color;
         public final double fxRadius;
+        @Nullable
+        public final SingularityPreset visual;
 
         public EntanglementSpec(int dx, int dy, int dz, double range, double speed, double damage, int duration,
             int attributeId, String color, double fxRadius) {
+            this(dx, dy, dz, range, speed, damage, duration, attributeId, color, fxRadius, null);
+        }
+
+        public EntanglementSpec(int dx, int dy, int dz, double range, double speed, double damage, int duration,
+            int attributeId, String color, double fxRadius, SingularityPreset visual) {
             this.dx = dx;
             this.dy = dy;
             this.dz = dz;
@@ -1060,6 +1154,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
             this.attributeId = attributeId;
             this.color = color;
             this.fxRadius = fxRadius;
+            this.visual = visual;
         }
     }
 

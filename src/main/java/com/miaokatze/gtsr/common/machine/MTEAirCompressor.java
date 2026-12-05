@@ -15,6 +15,7 @@ import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -27,7 +28,6 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 
-
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -38,12 +38,11 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.ProsperityAirLookup;
@@ -51,6 +50,11 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuelHost;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.miaokatze.gtsr.config.Config;
@@ -104,6 +108,8 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     private static final int DEPTH_OFF_SET = 0;
 
     private static IStructureDefinition<MTEAirCompressor> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTEAirCompressor> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public int mSetTier = -1;
     protected int mCasingCount = 0;
@@ -292,7 +298,20 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                     ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.AIR_COMPRESSOR.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                t -> t.mSetTier);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -301,12 +320,30 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
+        if (ControllerRevision.isNew(mName)) {
+            Offsets offsets = mainOffsets();
+            buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
+            return;
+        }
         buildPiece("motion", stackSize, hintsOnly, 1, 2, 0);
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        if (ControllerRevision.isNew(mName)) {
+            Offsets offsets = mainOffsets();
+            return survivalBuildPiece(
+                STRUCTURE_PIECE_MAIN,
+                stackSize,
+                offsets.a(),
+                offsets.b(),
+                offsets.c(),
+                elementBudget,
+                env,
+                false,
+                true);
+        }
         return survivalBuildPiece("motion", stackSize, 1, 2, 0, elementBudget, env, false, true);
     }
 
@@ -315,20 +352,29 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         mMechanicalCasingCount = 0;
         mSetTier = -1;
         mCasingCount = 0;
-        mMotionShape = checkPiece("motion", 1, 2, 0, new ArrayList<>());
-        if (!mMotionShape) {
-            // A failed candidate pass may have collected partial hatch/casing facts.
-            clearHatches();
-            mMechanicalCasingCount = 0;
-            mSetTier = -1;
-            mCasingCount = 0;
-            if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        if (ControllerRevision.isNew(mName)) {
+            Offsets offsets = mainOffsets();
+            mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
+            if (!mMotionShape) {
                 mSetTier = -1;
                 return;
             }
+        } else {
+            mMotionShape = checkPiece("motion", 1, 2, 0, new ArrayList<>());
+            if (!mMotionShape) {
+                // A failed candidate pass may have collected partial hatch/casing facts.
+                clearHatches();
+                mMechanicalCasingCount = 0;
+                mSetTier = -1;
+                mCasingCount = 0;
+                if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+                    mSetTier = -1;
+                    return;
+                }
+            }
         }
-        if (mMechanicalCasingCount
-            < (mMotionShape ? minimumCasings(visualDefinition().countToken('B')) : MIN_MECHANICAL_CASINGS)) {
+        int legacyMinimum = mMotionShape ? minimumCasings(visualDefinition().countToken('B')) : MIN_MECHANICAL_CASINGS;
+        if (mMechanicalCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, legacyMinimum)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -495,66 +541,66 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.superheated_quadruples"))
             .addInfo(
                 EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.nether"))
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.AIR_COMPRESSOR)) {
+            tt.beginStructureBlock(
                 visualDefinition().size(0),
                 visualDefinition().size(1),
                 visualDefinition().size(2),
                 false)
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                minimumCasings(visualDefinition().countToken('B')),
-                false)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.AirCompressor.hatches"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.ctrl"))
-            .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.output_hatch"), 1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.air_compressor.steam_input"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addStructureInfo("")
-            .addCasingInfoExactly(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.casing"),
-                visualDefinition().countToken('B'),
-                false)
-            .addCasingInfoExactly(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"),
-                visualDefinition().countToken('C'),
-                false)
-            .addCasingInfoExactly(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"),
-                visualDefinition().countToken('D'),
-                false)
-            .addCasingInfoExactly(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.frame"),
-                visualDefinition().countToken('E'),
-                false)
-            .addCasingInfoExactly(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"),
-                visualDefinition().countToken('G'),
-                false)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.legacy_structure"))
-            .addStructureInfo(
-                EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
-                    + ": "
-                    + EnumChatFormatting.GOLD
-                    + "1"
-                    + EnumChatFormatting.GRAY
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
-                    + ")"
-                    + EnumChatFormatting.GOLD
-                    + "/4"
-                    + EnumChatFormatting.GRAY
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                    + ")")
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addStructureHint("gtsr.tooltip.air_compressor.optional_cooling")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+                .addCasingInfoMin(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
+                    minimumCasings(visualDefinition().countToken('B')),
+                    false)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.AirCompressor.hatches"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.ctrl"))
+                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.output_hatch"), 1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.air_compressor.steam_input"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addStructureInfo("")
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.casing"),
+                    visualDefinition().countToken('B'),
+                    false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"),
+                    visualDefinition().countToken('C'),
+                    false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"),
+                    visualDefinition().countToken('D'),
+                    false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.frame"),
+                    visualDefinition().countToken('E'),
+                    false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"),
+                    visualDefinition().countToken('G'),
+                    false)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.legacy_structure"))
+                .addStructureInfo(
+                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
+                        + ": "
+                        + EnumChatFormatting.GOLD
+                        + "1"
+                        + EnumChatFormatting.GRAY
+                        + " ("
+                        + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
+                        + ")"
+                        + EnumChatFormatting.GOLD
+                        + "/4"
+                        + EnumChatFormatting.GRAY
+                        + " ("
+                        + StatCollector.translateToLocal("gtsr.gui.tier.steel")
+                        + ")")
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addStructureHint("gtsr.tooltip.air_compressor.optional_cooling");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

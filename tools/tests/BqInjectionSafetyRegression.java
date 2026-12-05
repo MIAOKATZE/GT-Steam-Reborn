@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import com.google.gson.*;
+import com.miaokatze.gtsr.config.Config;
 import betterquesting.api.properties.NativeProps;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
@@ -35,6 +36,7 @@ public final class BqInjectionSafetyRegression {
     private static void run(String[] args) throws Exception {
         resources = Paths.get(args[0]);
         net.minecraft.init.Bootstrap.func_151354_b();
+        Config.metaIdOffset = 37;
         cpw.mods.fml.common.Loader.activateFixture();
         BqCompat.detect();
         betterquesting.questing.rewards.RewardRegistry.INSTANCE.register(
@@ -69,6 +71,7 @@ public final class BqInjectionSafetyRegression {
         }));
         invalid("native registered reward parser", i -> edit("quest.json", q -> completionReward(q, "invalid-native-quest-reference-uuid")));
         definitionStampRegression();
+        controllerTargetOffsetRegression();
         reset();
         injectAndSave();
         check("valid pack stamps", stamp());
@@ -279,7 +282,7 @@ public final class BqInjectionSafetyRegression {
         reset();
         var world = BQ_Settings.curWorldDir.toPath();
         Path stampFile = world.resolve("gtsr-injected.json");
-        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":2}";
+        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":3}";
         Files.writeString(stampFile, previousStamp);
         line.setProperty(NativeProps.NAME, "old chapter");
         line.setProperty(NativeProps.DESC, "old description");
@@ -341,8 +344,9 @@ public final class BqInjectionSafetyRegression {
         Files.writeString(stampFile, previousStamp);
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
-        check("exact native database readback publishes version and definition revision 3",
-            published.get("definitionRevision").getAsInt() == 3 && "test-new".equals(published.get("version").getAsString()));
+        check("exact native database readback publishes version, definition revision and controller offset",
+            published.get("definitionRevision").getAsInt() == 4 && "test-new".equals(published.get("version").getAsString())
+                && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();
         check("successful attestation clears same-world pending state", !stamp());
@@ -359,6 +363,27 @@ public final class BqInjectionSafetyRegression {
         database.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
         database.setTag("questLines", QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
         return database;
+    }
+
+    private static void controllerTargetOffsetRegression() throws Exception {
+        JsonObject root = new JsonObject();
+        root.add("icon:10", new JsonParser().parse(
+            "{\"id:8\":\"gregtech:gt.blockmachines\",\"Damage:2\":14814,\"Count:3\":1}"));
+        root.add("other:10", new JsonParser().parse(
+            "{\"id:8\":\"gregtech:gt.blockmachines\",\"Damage:2\":14904,\"Count:3\":2}"));
+        root.add("foreign:10", new JsonParser().parse(
+            "{\"id:8\":\"anothermod:machine\",\"Damage:2\":14814,\"Count:3\":1}"));
+        var resolve = BqQuestInjector.class.getDeclaredMethod("resolveRuntimeTargets", JsonElement.class);
+        resolve.setAccessible(true);
+        resolve.invoke(null, root);
+        NBTTagCompound definition = NBTConverter.JSONtoNBT_Object(root, new NBTTagCompound(), true);
+        check("bundled controller resolves to the new meta ID plus the installation offset",
+            definition.getCompoundTag("icon").getInteger("Damage") == 14851
+                && definition.getCompoundTag("icon").getInteger("Count") == 1);
+        check("unrelated stacks keep their literal meta IDs and counts",
+            definition.getCompoundTag("other").getInteger("Damage") == 14904
+                && definition.getCompoundTag("other").getInteger("Count") == 2
+                && definition.getCompoundTag("foreign").getInteger("Damage") == 14814);
     }
 
     private static void saveNativeDefinitions() throws Exception {

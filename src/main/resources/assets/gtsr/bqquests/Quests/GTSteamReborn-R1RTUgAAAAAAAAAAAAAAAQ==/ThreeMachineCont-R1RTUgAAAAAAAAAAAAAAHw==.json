@@ -64,13 +64,13 @@
         },
         "1:10": {
           "Count:3": 1,
-          "Damage:2": 14852,
+          "Damage:2": 14861,
           "OreDict:8": "",
           "id:8": "gregtech:gt.blockmachines"
         },
         "2:10": {
           "Count:3": 1,
-          "Damage:2": 14801,
+          "Damage:2": 14811,
           "OreDict:8": "",
           "id:8": "gregtech:gt.blockmachines"
         }

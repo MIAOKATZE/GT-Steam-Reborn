@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.fillReviewedWater;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
@@ -17,6 +18,7 @@ import static gregtech.api.util.GTStructureUtility.ofAnyWater;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -58,6 +60,7 @@ import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTSRWorkingFluidPayment;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
 import com.miaokatze.gtsr.common.gui.MTELargeSolarOverpressureArrayGui;
@@ -68,6 +71,9 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import cpw.mods.fml.relauncher.Side;
@@ -210,9 +216,11 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAA", " DAAAAAAAAAAAAAAAAAAAAAAAAD" } };
 
     // 顶面方块形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码数量）
-    private static List<int[]> mTopSurfaceOffsets = null;
+    private static List<Offsets> mTopSurfaceOffsets = null;
 
     private static IStructureDefinition<MTELargeSolarOverpressureArray> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTELargeSolarOverpressureArray> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static final NumberFormat numberFormat = NumberFormat.getNumberInstance();
 
     static {
@@ -511,7 +519,20 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 .addElement('-', isAir())
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                t -> t.tierCasing);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
@@ -526,10 +547,12 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         tierFrame = -1;
         needsWaterFill = false;
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        if (mMechanicalCasingCount < MIN_MECHANICAL_CASINGS) {
+        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -574,15 +597,15 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
 
     // 顶面方块形状偏移列表：对每个 (列 a, 行 c) 取 slice 索引最小（最高）的非空格/非'-'/非'~' 字符位置，
     // 记录形状差 (a-3, b-4, c-1)（相对控制器），惰性缓存（共 694 个顶面位置，勿硬编码）。
-    private static List<int[]> getTopSurfaceOffsets() {
+    private static List<Offsets> getTopSurfaceOffsets() {
         if (mTopSurfaceOffsets == null) {
-            List<int[]> offsets = new ArrayList<>();
+            List<Offsets> offsets = new ArrayList<>();
             for (int c = 0; c < SHAPE_MAIN[0].length; c++) {
                 for (int a = 0; a < SHAPE_MAIN[0][c].length(); a++) {
                     for (int b = 0; b < SHAPE_MAIN.length; b++) {
                         char ch = SHAPE_MAIN[b][c].charAt(a);
                         if (ch == ' ' || ch == '-' || ch == '~') continue;
-                        offsets.add(new int[] { a - HORIZONTAL_OFF_SET, b - VERTICAL_OFF_SET, c - DEPTH_OFF_SET });
+                        offsets.add(new Offsets(a - HORIZONTAL_OFF_SET, b - VERTICAL_OFF_SET, c - DEPTH_OFF_SET));
                         break;
                     }
                 }
@@ -597,7 +620,9 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
      * 用 canBlockSeeTheSky(wy + 1) 判定可见性（y+1 防止顶面方块自身遮挡；1.7.10 heightMap O(1) 查询）。
      */
     private void calculateSunRatio() {
-        List<int[]> offsets = getTopSurfaceOffsets();
+        List<Offsets> offsets = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+            ? reviewed.topSurface(STRUCTURE_PIECE_MAIN)
+            : getTopSurfaceOffsets();
         if (offsets.isEmpty()) {
             mSunRatio = 1.0d;
             return;
@@ -608,8 +633,8 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         int cy = base.getYCoord();
         int cz = base.getZCoord();
         int visible = 0;
-        for (int[] off : offsets) {
-            Vec3Impl worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off[0], off[1], off[2]));
+        for (Offsets off : offsets) {
+            Vec3Impl worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off.a(), off.b(), off.c()));
             if (world.canBlockSeeTheSky(cx + worldOff.get0(), cy + worldOff.get1() + 1, cz + worldOff.get2())) {
                 visible++;
             }
@@ -660,18 +685,16 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         }
 
         if (needsWaterFill && aTick % 20 == 0) {
-            // 注水轴序：fillStructureWithWater 假定结构布局为 [深度][层][列]（洗矿机手写布局），
-            // 本结构 GTUDK 布局为 [层][行][列]，须传 transpose 后的形状（数组=行/深度、串=层/垂直）。
-            if (GTStructureUtility.fillStructureWithWater(
-                aBaseMetaTileEntity,
-                getExtendedFacing(),
-                transpose(SHAPE_MAIN),
-                HORIZONTAL_OFF_SET,
-                VERTICAL_OFF_SET,
-                DEPTH_OFF_SET,
-                'E')) {
-                needsWaterFill = false;
-            }
+            needsWaterFill = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+                ? !fillReviewedWater(reviewed, STRUCTURE_PIECE_MAIN, aBaseMetaTileEntity, getExtendedFacing(), 'E')
+                : !GTStructureUtility.fillStructureWithWater(
+                    aBaseMetaTileEntity,
+                    getExtendedFacing(),
+                    transpose(SHAPE_MAIN),
+                    HORIZONTAL_OFF_SET,
+                    VERTICAL_OFF_SET,
+                    DEPTH_OFF_SET,
+                    'E');
         }
 
         if (aTick % 20 == 0) {
@@ -899,43 +922,49 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                     + " ("
                     + StatCollector.translateToLocal("gtsr.tooltip.solar_array.superheated_steam")
                     + ")")
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(27, 7, 30, false)
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                MIN_MECHANICAL_CASINGS,
-                false)
-            .addStructureInfo(
-                StatCollector.translateToLocal("gtsr.tooltip.structure.LargeSolarOverpressureArray.hatches"))
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.solar_array.ctrl"))
-            .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.solar_array.input_hatch"), 1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.solar_array.steam_output"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.solar_array.three_tier"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc3"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc4"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc5"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc6"))
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.casing"), 1306, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 281, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 255, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.metal"), 381, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.glass"), 381, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 113, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.water_block"), 130, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.particle_block"), 9, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.air_block"), 18, false)
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addSeparator()
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.overpressure.enable"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.overpressure.effects"))
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY)) {
+            tt.beginStructureBlock(27, 7, 30, false)
+                .addCasingInfoMin(
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
+                    MIN_MECHANICAL_CASINGS,
+                    false)
+                .addStructureInfo(
+                    StatCollector.translateToLocal("gtsr.tooltip.structure.LargeSolarOverpressureArray.hatches"))
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.solar_array.ctrl"))
+                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.solar_array.input_hatch"), 1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.steam_output"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addStructureInfo("")
+                .addStructureInfo(
+                    EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.solar_array.three_tier"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc3"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc4"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc5"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc6"))
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.casing"), 1306, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 281, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 255, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.metal"), 381, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.glass"), 381, false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 113, false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.water_block"),
+                    130,
+                    false)
+                .addCasingInfoExactly(
+                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.particle_block"),
+                    9,
+                    false)
+                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.air_block"), 18, false)
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addSeparator();
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override
@@ -1184,18 +1213,20 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             true,

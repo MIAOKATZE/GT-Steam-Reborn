@@ -10,7 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -23,6 +26,8 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
+import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.debug.MachineDebugRegistry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
@@ -229,43 +234,72 @@ public final class TestLabContracts {
         require(
             preparationCases == (centerEnabled ? 1 : 0),
             "exactly one explicit saturation sizing case follows registration");
-        long coldCases = tasks.stream().filter(task -> TestLabCenterSaturation.COLD_ID.equals(task.id())).count();
+        long coldCases = tasks.stream()
+            .filter(task -> TestLabCenterSaturation.COLD_ID.equals(task.id()))
+            .count();
         require(coldCases == (centerEnabled ? 1 : 0), "cold saturation reproduction follows registration");
-        long longOutputCases = tasks.stream().filter(task -> TestLabCenterLongOutput.ID.equals(task.id())).count();
+        long longOutputCases = tasks.stream()
+            .filter(task -> TestLabCenterLongOutput.ID.equals(task.id()))
+            .count();
         require(longOutputCases == (centerEnabled ? 1 : 0), "long output case follows registration");
         long nativeResearchCases = tasks.stream()
             .filter(task -> TestLabNativeResearch.ID.equals(task.id()) && !TestLabMetadata.defaultIncluded(task))
             .count();
-        require(nativeResearchCases == (centerEnabled ? 1 : 0), "native research has one explicit case when the center is enabled");
-        String steamComponentId = "structure.steam_components";
-        long steamComponentCases = tasks.stream().filter(task -> steamComponentId.equals(task.id())).count();
-        require(steamComponentCases == 1, "exactly one native steam component registration case");
         require(
-            TestLabCatalog.isExplicitRegression(steamComponentId),
-            "steam components run by explicit selection");
+            nativeResearchCases == (centerEnabled ? 1 : 0),
+            "native research has one explicit case when the center is enabled");
+        String steamComponentId = "structure.steam_components";
+        long steamComponentCases = tasks.stream()
+            .filter(task -> steamComponentId.equals(task.id()))
+            .count();
+        require(steamComponentCases == 1, "exactly one native steam component registration case");
+        require(TestLabCatalog.isExplicitRegression(steamComponentId), "steam components run by explicit selection");
         List<TestLabTask> routed = TestLabStructureContractTask.select(steamComponentId);
-        require(routed.size() == 1 && steamComponentId.equals(routed.get(0).id()), "steam components use native structure routing");
+        require(
+            routed.size() == 1 && steamComponentId.equals(
+                routed.get(0)
+                    .id()),
+            "steam components use native structure routing");
         String pressureHatchesId = "followup_pressure_hatches";
-        long pressureHatchCases = tasks.stream().filter(task -> pressureHatchesId.equals(task.id())).count();
-        require(pressureHatchCases == 1 && TestLabCatalog.isExplicitRegression(pressureHatchesId),
+        long pressureHatchCases = tasks.stream()
+            .filter(task -> pressureHatchesId.equals(task.id()))
+            .count();
+        require(
+            pressureHatchCases == 1 && TestLabCatalog.isExplicitRegression(pressureHatchesId),
             "pressure hatches run in exactly one explicit native case");
-        List<String> supercriticalFixtures = Arrays.asList(TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
+        List<String> supercriticalFixtures = Arrays.asList(
+            TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
             TestLabMachineTask.DENSE_SUPERCRITICAL_AIR_COMPRESSOR);
         for (String id : supercriticalFixtures) {
-            require(tasks.stream().filter(task -> id.equals(task.id()) && !TestLabMetadata.defaultIncluded(task)).count() == 1,
+            require(
+                tasks.stream()
+                    .filter(task -> id.equals(task.id()) && !TestLabMetadata.defaultIncluded(task))
+                    .count() == 1,
                 "supercritical fuel has one explicit native compressor case: " + id);
         }
-        List<String> newSteamComponents = Arrays.asList("high_pressure_steam_hatch", "high_pressure_fluid_cooling_hatch",
-            "aluminium_hub_storage_unit", "stainless_steel_hub_storage_unit", "titanium_hub_storage_unit");
+        List<String> newSteamComponents = Arrays.asList(
+            "high_pressure_steam_hatch",
+            "high_pressure_fluid_cooling_hatch",
+            "aluminium_hub_storage_unit",
+            "stainless_steel_hub_storage_unit",
+            "titanium_hub_storage_unit");
         for (String id : newSteamComponents) {
-            require(tasks.stream().filter(task -> id.equals(task.id()) && TestLabMetadata.defaultIncluded(task)).count() == 1,
+            require(
+                tasks.stream()
+                    .filter(task -> id.equals(task.id()) && TestLabMetadata.defaultIncluded(task))
+                    .count() == 1,
                 "new steam component has one default native case: " + id);
         }
         require(
-            tasks.size() - recoveryCases - preparationCases - coldCases - longOutputCases - steamComponentCases
-                - pressureHatchCases - supercriticalFixtures.size() - newSteamComponents.size()
-                - nativeResearchCases
-                == (centerEnabled ? 115 : 109),
+            tasks.size() - recoveryCases
+                - preparationCases
+                - coldCases
+                - longOutputCases
+                - steamComponentCases
+                - pressureHatchCases
+                - supercriticalFixtures.size()
+                - newSteamComponents.size()
+                - nativeResearchCases == (centerEnabled ? 115 : 109),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {
@@ -339,10 +373,22 @@ public final class TestLabContracts {
         }
         require(defaults == 95 + newSteamComponents.size(), "default machine suite changed: " + defaults);
         require(representatives == 6, "explicit performance representatives changed: " + representatives);
+        Set<String> uiIds = TestLabUiProbes.tasks()
+            .stream()
+            .map(TestLabTask::id)
+            .collect(Collectors.toSet());
+        int reviewedControls = 0;
+        for (MetaTileEntityID id : MetaTileEntityID.values()) {
+            if (!ControllerRevision.isNewMeta(id.ID)) continue;
+            String probe = "ui." + id.name()
+                .toLowerCase(Locale.ROOT);
+            require(uiIds.contains(probe) && !uiIds.contains(probe + ".terminal"), "New controller UI probe: " + probe);
+            reviewedControls++;
+        }
         require(
-            TestLabUiProbes.tasks()
-                .size() == (centerEnabled ? 120 : 119) + newSteamComponents.size(),
-            "UI catalog lost cases");
+            reviewedControls == 24
+                && uiIds.size() == (centerEnabled ? 120 : 119) + newSteamComponents.size() + reviewedControls,
+            "UI catalog lost or duplicated cases: " + uiIds.size());
         require(
             TestLabUiProbes.tasks()
                 .stream()
@@ -364,7 +410,8 @@ public final class TestLabContracts {
                 == centerEnabled,
             "Ore-center graph TCP must follow the registration switch and require two instances");
         List<TestLabTask> performance = TestLabPerformanceTasks.select("all", null);
-        require(performance.size() == (centerEnabled ? 140 : 139) + newSteamComponents.size(),
+        require(
+            performance.size() == (centerEnabled ? 140 : 139) + newSteamComponents.size() + reviewedControls,
             "performance plan changed: " + performance.size());
         for (TestLabTask task : performance) require(
             !task.id()
@@ -377,8 +424,10 @@ public final class TestLabContracts {
         boolean centerEnabled) throws IOException {
         if (!centerEnabled) return;
         require(
-            TestLabRuntime.originX(TestLabCenterSaturation.COLD_ID) == TestLabRuntime.originX(TestLabCenterSaturation.ID)
-                && TestLabRuntime.originZ(TestLabCenterSaturation.COLD_ID) == TestLabRuntime.originZ(TestLabCenterSaturation.ID),
+            TestLabRuntime.originX(TestLabCenterSaturation.COLD_ID)
+                == TestLabRuntime.originX(TestLabCenterSaturation.ID)
+                && TestLabRuntime.originZ(TestLabCenterSaturation.COLD_ID)
+                    == TestLabRuntime.originZ(TestLabCenterSaturation.ID),
             "cold and full-pressure reproduction must reuse the physical station and random seed");
         TestLabTask prepare = tasks.stream()
             .filter(

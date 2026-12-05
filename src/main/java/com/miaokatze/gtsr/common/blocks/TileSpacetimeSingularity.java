@@ -71,6 +71,21 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
     }
 
     @Override
+    public ForgeDirection visualFacing() {
+        return front;
+    }
+
+    @Override
+    protected SingularityPreset defaultVisual() {
+        return SingularityPreset.STABLE_LENS;
+    }
+
+    @Override
+    public boolean usesLegacyVisual() {
+        return !hasExplicitVisual();
+    }
+
+    @Override
     public int getAttributeId() {
         return ATTRIBUTE_NULL_PLUS;
     }

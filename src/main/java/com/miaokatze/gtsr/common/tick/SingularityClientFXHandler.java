@@ -75,7 +75,7 @@ public class SingularityClientFXHandler {
                 continue;
             }
             TileRunawaySingularity t = (TileRunawaySingularity) obj;
-            if (t.isInvalid()) {
+            if (t.isInvalid() || !t.usesLegacyVisual()) {
                 continue;
             }
             boolean altar = t instanceof com.miaokatze.gtsr.common.dimension.prosperity.altar.TileSpacetimeAltar;

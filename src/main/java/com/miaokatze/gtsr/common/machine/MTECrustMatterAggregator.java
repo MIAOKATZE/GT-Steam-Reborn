@@ -48,14 +48,19 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.gui.OreEntryInfo;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
 import com.miaokatze.gtsr.common.gui.MTECrustMatterAggregatorGui;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.terminal.AggregatorGuiHandler;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -222,6 +227,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     private static java.lang.reflect.Method getDimensionMethod = null;
 
     private static IStructureDefinition<MTECrustMatterAggregator> STRUCTURE_DEFINITION = null;
+    private static ReviewedStructure<MTECrustMatterAggregator> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     // 结构特殊位形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码）
     private static List<int[]> mSingularityOffsets = null;
@@ -485,23 +492,38 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
         if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) STRUCTURE_DEFINITION;
+        IStructureDefinition<MTECrustMatterAggregator> selected = STRUCTURE_DEFINITION;
+        if (ControllerRevision.isNew(mName)) {
+            if (REVIEWED_DEFINITION == null) {
+                REVIEWED_DEFINITION = ReviewedStructure
+                    .create(ControllerRevision.SINGULARITY_CRUST_STEAM_BORER.designId(), STRUCTURE_DEFINITION);
+            }
+            selected = REVIEWED_DEFINITION;
+        }
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -515,8 +537,9 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         mPressureSteamInputs.clear();
         mTier = getRequiredTier();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
-        if (mCasingCount < MIN_CASINGS) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -1446,10 +1469,18 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     }
 
     @Override
+    public boolean needsClientTick() {
+        return ControllerRevision.isNew(mName) || super.needsClientTick();
+    }
+
+    @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isClientSide()) {
-            spawnParticles(aBaseMetaTileEntity);
+            if (ControllerRevision.isNew(mName)) {
+                com.miaokatze.gtsr.main.GTSteamReborn.proxy
+                    .emitReviewedExhaust(this, getExtendedFacing(), aTick, aBaseMetaTileEntity.isActive());
+            } else spawnParticles(aBaseMetaTileEntity);
             return;
         }
         // 时运钳位（即时，v1.10.56）：超过奇点模式上限（无奇点7/奇点11/临界15）的档位每 tick 自动降档——
@@ -1488,10 +1519,15 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     @Override
     protected List<EntanglementSpec> getEntanglementSpecs() {
-        List<int[]> fOffsets = getSingularityOffsets();
-        if (fOffsets.isEmpty()) return Collections.emptyList();
-        int[] off = fOffsets.get(0);
-        Vec3Impl worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off[0], off[1], off[2]));
+        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.AGGREGATE_INTAKE : null;
+        Vec3Impl worldOff;
+        if (visual != null) worldOff = visual.offset(getExtendedFacing());
+        else {
+            List<int[]> fOffsets = getSingularityOffsets();
+            if (fOffsets.isEmpty()) return Collections.emptyList();
+            int[] off = fOffsets.get(0);
+            worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off[0], off[1], off[2]));
+        }
         double range;
         double damage;
         double fxRadius;
@@ -1523,7 +1559,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 -1,
                 -2,
                 mDirectionalMode ? "purple" : "black",
-                fxRadius));
+                fxRadius,
+                visual));
     }
 
     // —— 粒子（客户端，太阳能锅炉同款）——
@@ -1711,25 +1748,25 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                     + " L/s ("
                     + StatCollector.translateToLocal(keyPrefix + "steam_cost_dense")
                     + ")")
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(26, 8, 26, false)
-            .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings2.0.name"), MIN_CASINGS, false)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.steam_input_hatch"),
-                StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                1)
-            .addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1)
-            .addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1)
-            .addStructureInfo("")
-            .addStructureInfo(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(keyPrefix + "desc6"))
-            .addStructureInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.crust_ports"))
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addStructureHint(keyPrefix + "hint_dimension")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)) {
+            tt.beginStructureBlock(26, 8, 26, false)
+                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
+                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings2.0.name"), MIN_CASINGS, false)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.steam_input_hatch"),
+                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
+                    1)
+                .addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1)
+                .addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1)
+                .addStructureInfo("")
+                .addStructureInfo(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(keyPrefix + "desc6"))
+                .addStructureInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.crust_ports"))
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addStructureHint(keyPrefix + "hint_dimension");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

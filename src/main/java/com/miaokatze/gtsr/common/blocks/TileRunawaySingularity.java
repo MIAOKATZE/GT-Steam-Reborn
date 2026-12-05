@@ -23,8 +23,15 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.structurelib.util.Vec3Impl;
+import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.network.GTSRFXNet;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /**
  * 失控奇点方块实体
@@ -111,7 +118,7 @@ public class TileRunawaySingularity extends TileEntity {
      * 是否为合法的 16 原版染料色（大小写不敏感）
      */
     public static boolean isValidColor(String name) {
-        return name != null && COLOR_RGB.containsKey(name.toLowerCase());
+        return name != null && COLOR_RGB.containsKey(name.toLowerCase(java.util.Locale.ROOT));
     }
 
     /**
@@ -140,6 +147,13 @@ public class TileRunawaySingularity extends TileEntity {
     private int elapsedTicks = 0; // 服务端与客户端各自递增
     private SingularityType type = SingularityType.STABLE; // 三分类；字段缺省 STABLE，旧档加载时按 attribute 派生覆盖
     private long[] absorbTargets = SingularityScanOrder.EMPTY;
+    private NBTTagCompound visualTag;
+    private SingularityVisual cachedVisual;
+    private SingularityPreset machineSeat;
+    private int ownerX, ownerY, ownerZ, ownerMetaId, peerX, peerY, peerZ;
+    private ForgeDirection visualFacing = ForgeDirection.SOUTH;
+    private long workingSince = -1, heartbeat = Long.MIN_VALUE;
+    private boolean managedPhysics;
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
@@ -178,6 +192,26 @@ public class TileRunawaySingularity extends TileEntity {
             // 旧档兼容：无 type 键按 attribute 派生——-4 nature → NATURAL，其余（含 SSE 稳定奇点 -1）一律 → STABLE
             this.type = deriveTypeFromAttribute(this.attributeId);
         }
+        visualTag = data.hasKey("visual", 10) ? SingularityVisual.normalize(data.getCompoundTag("visual")) : null;
+        cachedVisual = null;
+        NBTTagCompound owner = tag.getCompoundTag("gtsrSingularityOwner");
+        machineSeat = type == SingularityType.STABLE ? SingularityPreset.named(owner.getString("seat")) : null;
+        if (machineSeat != null) {
+            ownerX = owner.getInteger("x");
+            ownerY = owner.getInteger("y");
+            ownerZ = owner.getInteger("z");
+            ownerMetaId = owner.getInteger("controller");
+            peerX = owner.getInteger("peerX");
+            peerY = owner.getInteger("peerY");
+            peerZ = owner.getInteger("peerZ");
+            visualFacing = ForgeDirection.getOrientation(owner.getInteger("facing"));
+            workingSince = worldObj != null && worldObj.isRemote ? owner.getLong("workingSince") : -1;
+        } else {
+            workingSince = -1;
+            visualFacing = ForgeDirection.SOUTH;
+        }
+        heartbeat = Long.MIN_VALUE;
+        managedPhysics = false;
     }
 
     @Override
@@ -194,7 +228,24 @@ public class TileRunawaySingularity extends TileEntity {
         data.setBoolean("destroyBlocks", this.destroyBlocks);
         data.setInteger("elapsed", this.elapsedTicks);
         data.setString("type", this.type.name()); // 第 10 键：三分类（NATURAL/STABLE/RUNAWAY），随 getDescriptionPacket 同步客户端
+        if (visualTag != null) data.setTag("visual", visualTag.copy());
         tag.setTag("gtsrSingularity", data);
+        if (machineSeat != null) {
+            NBTTagCompound owner = new NBTTagCompound();
+            owner.setString("seat", machineSeat.key());
+            owner.setInteger("x", ownerX);
+            owner.setInteger("y", ownerY);
+            owner.setInteger("z", ownerZ);
+            owner.setInteger("controller", ownerMetaId);
+            owner.setInteger("peerX", peerX);
+            owner.setInteger("peerY", peerY);
+            owner.setInteger("peerZ", peerZ);
+            owner.setInteger("facing", visualFacing.ordinal());
+            owner.setLong("workingSince", workingSince);
+            tag.setTag("gtsrSingularityOwner", owner);
+        } else {
+            tag.removeTag("gtsrSingularityOwner");
+        }
     }
 
     /**
@@ -249,8 +300,15 @@ public class TileRunawaySingularity extends TileEntity {
     }
 
     public void setType(SingularityType type) {
-        if (type != null) {
+        if (type != null && type != this.type) {
+            if (machineSeat != null && type != SingularityType.STABLE) {
+                machineSeat = null;
+                visualTag = null;
+                workingSince = -1;
+                visualFacing = ForgeDirection.SOUTH;
+            }
             this.type = type; // 服务端逻辑字段；客户端同步走 getDescriptionPacket 全量 NBT（含 type 键）
+            cachedVisual = null;
         }
     }
 
@@ -268,8 +326,156 @@ public class TileRunawaySingularity extends TileEntity {
      * 当前颜色 RGB（0~1），返回副本；未知名回退 white 的 RGB
      */
     public float[] getColorRGB() {
-        float[] rgb = COLOR_RGB.get(normalizeColor(color).toLowerCase());
+        float[] rgb = colorRGB(color);
         return new float[] { rgb[0], rgb[1], rgb[2] };
+    }
+
+    static float[] colorRGB(String color) {
+        return COLOR_RGB.get(normalizeColor(color).toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public void setVisualPreset(SingularityPreset preset) {
+        setVisual(preset.visual());
+    }
+
+    public void setVisual(NBTTagCompound visual) {
+        NBTTagCompound next = SingularityVisual.normalize(visual);
+        if (next.equals(visualTag)) return;
+        visualTag = next;
+        cachedVisual = null;
+        syncParameters();
+    }
+
+    protected SingularityPreset defaultVisual() {
+        if (machineSeat != null) return machineSeat;
+        return switch (type) {
+            case NATURAL -> SingularityPreset.NATURAL_WELL;
+            case STABLE -> SingularityPreset.STABLE_WELL;
+            case RUNAWAY -> SingularityPreset.RUNAWAY_PULSAR;
+        };
+    }
+
+    public SingularityVisual visual() {
+        if (cachedVisual == null) cachedVisual = SingularityVisual.read(this, visualTag, defaultVisual());
+        return cachedVisual;
+    }
+
+    protected final boolean hasExplicitVisual() {
+        return visualTag != null;
+    }
+
+    public boolean usesLegacyVisual() {
+        return false;
+    }
+
+    public double getVisualZOffset() {
+        return .5;
+    }
+
+    public boolean isVisualWorking() {
+        return machineSeat == null ? getActiveFactor() > 0 : workingSince >= 0;
+    }
+
+    public float visualSeconds(float partialTick) {
+        long now = worldObj.getTotalWorldTime();
+        long ticks = machineSeat != null && workingSince >= 0 ? Math.max(0, now - workingSince)
+            : isInfinite() ? now : elapsedTicks;
+        return (ticks % 2_400_000 + partialTick) / 20F;
+    }
+
+    public ForgeDirection visualFacing() {
+        return visualFacing;
+    }
+
+    public SingularityPreset getManagedSeat() {
+        return machineSeat;
+    }
+
+    public boolean isManagedBy(IGregTechTileEntity owner) {
+        return type == SingularityType.STABLE && machineSeat != null
+            && owner != null
+            && owner.getWorld() == worldObj
+            && owner.getXCoord() == ownerX
+            && owner.getYCoord() == ownerY
+            && owner.getZCoord() == ownerZ
+            && owner.getMetaTileID() == ownerMetaId;
+    }
+
+    /** Only the paired seat of the same controller can receive a visual pressure packet. */
+    @SideOnly(Side.CLIENT)
+    public TileRunawaySingularity visualPeer() {
+        if (machineSeat == null || machineSeat.transferPeer() == null || !worldObj.blockExists(peerX, peerY, peerZ))
+            return null;
+        return worldObj.getTileEntity(peerX, peerY, peerZ) instanceof TileRunawaySingularity peer
+            && peer.machineSeat == machineSeat.transferPeer()
+            && peer.ownerMetaId == ownerMetaId
+            && peer.ownerX == ownerX
+            && peer.ownerY == ownerY
+            && peer.ownerZ == ownerZ ? peer : null;
+    }
+
+    public void updateMachineSeat(IGregTechTileEntity owner, SingularityPreset seat, ForgeDirection facing,
+        Vec3Impl peerOffset, boolean working, boolean physics) {
+        if (type != SingularityType.STABLE || machineSeat != null && !isManagedBy(owner)) return;
+        long now = worldObj.getTotalWorldTime();
+        boolean changed = machineSeat != seat || visualFacing != facing || working != (workingSince >= 0);
+        if (machineSeat != seat) {
+            machineSeat = seat;
+            visualTag = seat.visual();
+            cachedVisual = null;
+        }
+        ownerX = owner.getXCoord();
+        ownerY = owner.getYCoord();
+        ownerZ = owner.getZCoord();
+        ownerMetaId = owner.getMetaTileID();
+        visualFacing = facing;
+        if (peerOffset != null) {
+            peerX = ownerX + peerOffset.get0();
+            peerY = ownerY + peerOffset.get1();
+            peerZ = ownerZ + peerOffset.get2();
+        }
+        managedPhysics = physics;
+        heartbeat = now;
+        if (!working) workingSince = -1;
+        else if (workingSince < 0) workingSince = now;
+        if (changed) syncParameters();
+    }
+
+    private boolean liveMachineSeat() {
+        long now = worldObj.getTotalWorldTime();
+        if (heartbeat != Long.MIN_VALUE && now - heartbeat <= 40) return managedPhysics;
+        if (workingSince >= 0) {
+            workingSince = -1;
+            syncParameters();
+        }
+        if (now % 20 == 0 && worldObj.blockExists(ownerX, ownerY, ownerZ)) {
+            TileEntity tile = worldObj.getTileEntity(ownerX, ownerY, ownerZ);
+            if (!(tile instanceof IGregTechTileEntity owner && isManagedBy(owner)
+                && owner.getMetaTileEntity() instanceof MTESingularityMachineBase machine
+                && machine.hasManagedSingularity(machineSeat, xCoord, yCoord, zCoord)))
+                worldObj.setBlockToAir(xCoord, yCoord, zCoord);
+        }
+        return false;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        double extent = Math.max(2, visual().extent() * 1.2);
+        return AxisAlignedBB.getBoundingBox(
+            xCoord + .5 - extent,
+            yCoord + .5 - extent,
+            zCoord + .5 - extent,
+            xCoord + .5 + extent,
+            yCoord + .5 + extent,
+            zCoord + .5 + extent);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public double getMaxRenderDistanceSquared() {
+        double distance = Math.min(160, Math.max(48, visual().extent() * 2.65));
+        return distance * distance;
     }
 
     public boolean isInfinite() {
@@ -282,6 +488,12 @@ public class TileRunawaySingularity extends TileEntity {
 
     public void setParams(double range, double speed, double damage, int duration, int attributeId, String color,
         double fxRadius) {
+        applyParams(range, speed, damage, duration, attributeId, color, fxRadius);
+        syncParameters();
+    }
+
+    protected final void applyParams(double range, double speed, double damage, int duration, int attributeId,
+        String color, double fxRadius) {
         this.range = Math.max(0.5D, Math.min(128.0D, range));
         this.speed = Math.max(0.0D, Math.min(100.0D, speed));
         this.damage = Math.max(0.0D, Math.min(1000.0D, damage));
@@ -305,7 +517,11 @@ public class TileRunawaySingularity extends TileEntity {
             this.duration = Math.max(1, Math.min(360000, duration));
         }
         this.color = normalizeColor(color);
-        if (worldObj != null) {
+        cachedVisual = null;
+    }
+
+    private void syncParameters() {
+        if (worldObj != null && !worldObj.isRemote) {
             worldObj.markTileEntityChunkModified(xCoord, yCoord, zCoord, this);
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord); // 触发 getDescriptionPacket，同步 NBT 到客户端
         }
@@ -411,8 +627,9 @@ public class TileRunawaySingularity extends TileEntity {
             elapsedTicks++;
         }
         if (worldObj.isRemote) {
-            return; // 客户端粒子由 SingularityClientFXHandler 生成（另一切片）
+            return;
         }
+        if (machineSeat != null && !liveMachineSeat()) return;
         if (!isInfinite() && elapsedTicks >= duration) {
             worldObj.setBlockToAir(xCoord, yCoord, zCoord); // 时间耗尽，奇点销毁，事件结束
             return;
@@ -492,8 +709,7 @@ public class TileRunawaySingularity extends TileEntity {
             double f = speedFactor(d, scanRange);
             double jitter = 0.5D + worldObj.rand.nextDouble();
             double p = Math.min(1.0D, speed * factor * f * jitter * SCAN_INTERVAL / 20.0D);
-            if (worldObj.rand.nextDouble() < p) {
-                worldObj.setBlockToAir(wx, wy, wz);
+            if (worldObj.rand.nextDouble() < p && worldObj.setBlockToAir(wx, wy, wz)) {
                 GTSRFXNet.sendAbsorb(worldObj, wx, wy, wz, xCoord, yCoord, zCoord);
                 count++;
                 if (count >= cap) {

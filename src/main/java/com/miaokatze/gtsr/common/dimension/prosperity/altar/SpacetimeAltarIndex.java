@@ -59,11 +59,11 @@ public final class SpacetimeAltarIndex extends WorldSavedData {
         return nearest;
     }
 
-    public void add(String id, int x, int y, int z) {
-        if (rejected.contains(id)) return;
-        for (Entry entry : entries) if (entry.id.equals(id)) return;
+    public boolean add(String id, int x, int y, int z) {
+        if (rejected.contains(id) || find(id) != null) return false;
         entries.add(new Entry(id, x, y, z, true));
         markDirty();
+        return true;
     }
 
     public Entry find(String id) {

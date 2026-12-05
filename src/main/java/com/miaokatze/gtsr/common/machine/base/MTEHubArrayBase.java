@@ -3,10 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
-
 import static com.miaokatze.gtsr.common.structure.GTSRStructureChecks.require;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.hasMinimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,12 +29,18 @@ import net.minecraftforge.fluids.FluidRegistry;
 
 import org.apache.commons.lang3.tuple.Pair;
 
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
+import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
-import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
+import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
@@ -48,13 +53,14 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
-import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.IHatchElement;
+import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
+import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.HatchElementBuilder;
 import gregtech.api.util.IGTHatchAdder;
@@ -132,7 +138,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     protected final ArrayList<BoundCacheNode> mBoundNodes = new ArrayList<>();
     public boolean mOverflowInput = false;
     public int mSetTier = -1;
-    private final int[] unitCounts = new int[HubMaterial.channels().size()];
+    private final int[] unitCounts = new int[HubMaterial.channels()
+        .size()];
     public int mStackCount = 0;
     protected int mCasingTier = -1;
     protected int mPipeTier = -1;
@@ -944,7 +951,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     protected abstract int unitsPerStack();
 
     public final int getTotalUnitCount() {
-        return Arrays.stream(unitCounts).sum();
+        return Arrays.stream(unitCounts)
+            .sum();
     }
 
     public final int getMatchingUnitCount() {
@@ -1245,36 +1253,38 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.screwdriver_overflow"))
             .addInfo(
                 EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.shared.overflow_input_desc"))
-            .beginStructureBlock(dims[0], dims[1], dims[2], false)
-            .addController(StatCollector.translateToLocal(prefix + ".ctrl"))
-            .addOtherStructurePart(
-                StatCollector.translateToLocal(prefix + ".hub_input"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal(prefix + ".hub_output"),
-                StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal(prefix + ".storage"),
-                StatCollector.translateToLocal(prefix + ".storage"),
-                2)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.hub_array.material_levels"));
-        addFamilyStructureInfo(tt);
-        tt.addStructureHint(prefix + ".height")
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addStructureHint(prefix + ".hint_tier1")
-            .addStructureHint(prefix + ".hint_tier2")
-            .addStructureHint(prefix + ".hint_tier4")
-            .addStructureHint(prefix + ".hint_tier5")
-            .addStructureHint(prefix + ".hint_tier6")
-            .addStructureHint(prefix + ".hint_tier3")
-            .addStructureHint("gtsr.tooltip.shared.hub_singularity_cost")
-            .addStructureHint("gtsr.tooltip.shared.overflow_input_screwdriver")
-            .addStructureHint(prefix + ".hint_status")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        ControllerRevision revision = ControllerRevision.byMeta(getBaseMetaTileEntity().getMetaTileID());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, revision)) {
+            tt.beginStructureBlock(dims[0], dims[1], dims[2], false)
+                .addController(StatCollector.translateToLocal(prefix + ".ctrl"))
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal(prefix + ".hub_input"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal(prefix + ".hub_output"),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
+                    1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal(prefix + ".storage"),
+                    StatCollector.translateToLocal(prefix + ".storage"),
+                    2)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.hub_array.material_levels"));
+            addFamilyStructureInfo(tt);
+            tt.addStructureHint(prefix + ".height")
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addStructureHint(prefix + ".hint_tier1")
+                .addStructureHint(prefix + ".hint_tier2")
+                .addStructureHint(prefix + ".hint_tier4")
+                .addStructureHint(prefix + ".hint_tier5")
+                .addStructureHint(prefix + ".hint_tier6")
+                .addStructureHint(prefix + ".hint_tier3")
+                .addStructureHint("gtsr.tooltip.shared.hub_singularity_cost")
+                .addStructureHint("gtsr.tooltip.shared.overflow_input_screwdriver")
+                .addStructureHint(prefix + ".hint_status");
+        }
+        return tt.toolTipFinisher();
     }
 
     // 结构探偏移钩子（探高模板参数化）：蒸汽 4/0/1、蓄水 3/0/0。
@@ -1349,6 +1359,35 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return true;
     }
 
+    protected final void constructReviewed(ReviewedStructure<?> reviewed, ItemStack trigger, boolean hintsOnly,
+        int height) {
+        String piece = reviewed.piece(height);
+        Offsets offsets = reviewed.offsets(piece);
+        buildPiece(piece, trigger, hintsOnly, offsets.a(), offsets.b(), offsets.c());
+    }
+
+    protected final int survivalConstructReviewed(ReviewedStructure<?> reviewed, ItemStack trigger, int height,
+        int budget, ISurvivalBuildEnvironment env) {
+        String piece = reviewed.piece(height);
+        Offsets offsets = reviewed.offsets(piece);
+        return survivalBuildPiece(piece, trigger, offsets.a(), offsets.b(), offsets.c(), budget, env, false, true);
+    }
+
+    private boolean checkReviewedStructure(ReviewedStructure<?> reviewed, List<StructureError> errors) {
+        ReviewedStructure.Detection detected = reviewed.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
+        if (detected.length() == 0 && detected.unloaded()) {
+            GtsrStructureRecovery.markUnknown(this);
+            errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
+            return false;
+        }
+        String piece = reviewed.piece(Math.max(1, detected.length()));
+        Offsets offsets = reviewed.offsets(piece);
+        if (!checkPiece(piece, offsets.a(), offsets.b(), offsets.c(), errors)) return false;
+        if (!require(detected.length() > 0, errors)) return false;
+        mStackCount = detected.length();
+        return true;
+    }
+
     /**
      * checkMachine 骨架（reset→BASE→探高→CAP→tier 一致→三段互斥→贴图→issueTileUpdate）：
      * 失败分支的复位动作时序逐字保留；piece 序列与 tier 字段集差异经钩子参数化
@@ -1360,27 +1399,25 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         resetCommonStructureState();
         resetFamilyStructureState();
 
-        if (!checkPiece(STRUCTURE_PIECE_BASE, horizontalOffset(), verticalOffset(), depthOffset(), errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
-            return;
+        int requiredCasings;
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            if (!checkReviewedStructure(reviewed, errors)) {
+                getBaseMetaTileEntity().issueTileUpdate();
+                return;
+            }
+            requiredCasings = minimumCasings(reviewed, reviewed.piece(mStackCount), 0);
+        } else {
+            if (!checkPiece(STRUCTURE_PIECE_BASE, horizontalOffset(), verticalOffset(), depthOffset(), errors)
+                || !probeStackLayers(errors)
+                || !require(mStackCount > 0, errors)
+                || !checkCapPiece(errors)) {
+                getBaseMetaTileEntity().issueTileUpdate();
+                return;
+            }
+            requiredCasings = minimumCasings(getMechanicalCasingSlots());
         }
 
-        if (!probeStackLayers(errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
-            return;
-        }
-
-        if (!require(mStackCount > 0, errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
-            return;
-        }
-
-        if (!checkCapPiece(errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
-            return;
-        }
-
-        if (!require(hasMinimumCasings(getMechanicalCasingCount(), getMechanicalCasingSlots()), errors)) {
+        if (!require(getMechanicalCasingCount() >= requiredCasings, errors)) {
             getBaseMetaTileEntity().issueTileUpdate();
             return;
         }

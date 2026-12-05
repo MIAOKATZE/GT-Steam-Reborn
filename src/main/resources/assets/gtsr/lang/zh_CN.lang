@@ -59,10 +59,12 @@ gtsr.tooltip.reinforced_hub_storage_unit.info=枢纽阵列的结构组件
 gtsr.tooltip.reinforced_hub_storage_unit.tier2_only=适用于钢制蒸汽枢纽阵列与蓄水枢纽阵列
 
 # Steam Hub Array
-gt.blockmachines.gtsr.steam.hub.array.name=蒸汽枢纽阵列
+gt.blockmachines.gtsr.steam.hub.array.name=[OLD] 蒸汽枢纽阵列
+gt.blockmachines.gtsr.steam.hub.array.new.name=蒸汽枢纽阵列
 
 # Steam Fluid Drill
-gt.blockmachines.gtsr.steam.fluid.drill.name=蒸汽流体钻井
+gt.blockmachines.gtsr.steam.fluid.drill.name=[OLD] 蒸汽流体钻井
+gt.blockmachines.gtsr.steam.fluid.drill.new.name=蒸汽流体钻井
 gtsr.recipe.steam_fluid_drill=蒸汽流体钻井
 gtsr.efficiency=效率
 gtsr.current_output=当前产出
@@ -71,9 +73,11 @@ gtsr.current_output=当前产出
 gt.blockmachines.gtsr.pressure.steam.hatch.name=耐压蒸汽仓
 
 # Crust Steam Borer
-gt.blockmachines.gtsr.crust.steam.borer.name=地壳蒸汽掘进机
+gt.blockmachines.gtsr.crust.steam.borer.name=[OLD] 地壳蒸汽掘进机
+gt.blockmachines.gtsr.crust.steam.borer.new.name=地壳蒸汽掘进机
 
-gt.blockmachines.gtsr.crust.matter.aggregator.name=地壳物质聚合器
+gt.blockmachines.gtsr.crust.matter.aggregator.name=[OLD] 地壳物质聚合器
+gt.blockmachines.gtsr.crust.matter.aggregator.new.name=地壳物质聚合器
 gtsr.tooltip.crust_matter_agg.type=地壳物质聚合器, CMA
 gtsr.tooltip.crust_matter_agg.desc=借助蒸汽纠缠奇点的力量，可以直接汇聚地壳中的物质！
 gtsr.tooltip.crust_matter_agg.desc2=通过配置GT NEI Ore Plugin可以连接到其他维度！
@@ -184,7 +188,8 @@ gtsr.aggregator_config.clear_config.chat=已清除当前模式配置
 gt.blockmachines.gtsr.singularity.crust.steam.borer.name=奇点地壳蒸汽掘进机
 
 # Vein Steam Pyrolyzer
-gt.blockmachines.gtsr.vein.steam.pyrolyzer.name=地脉蒸汽热解机
+gt.blockmachines.gtsr.vein.steam.pyrolyzer.name=[OLD] 地脉蒸汽热解机
+gt.blockmachines.gtsr.vein.steam.pyrolyzer.new.name=地脉蒸汽热解机
 
 # Pyrolyzer Chips
 item.VeinPyrolyzerChip_T1.name=地脉热解机芯片T1
@@ -192,7 +197,8 @@ item.VeinPyrolyzerChip_T2.name=地脉热解机芯片T2
 item.VeinPyrolyzerChip_T3.name=地脉热解机芯片T3
 
 # Large Steam Furnace
-gt.blockmachines.gtsr.large.steam.furnace.name=大型蒸汽熔炉
+gt.blockmachines.gtsr.large.steam.furnace.name=[OLD] 大型蒸汽熔炉
+gt.blockmachines.gtsr.large.steam.furnace.new.name=大型蒸汽熔炉
 
 # Steam Output Hatch
 gt.blockmachines.gtsr.steam.output.hatch.name=蒸汽输出仓
@@ -214,7 +220,8 @@ gtsr.tooltip.pressure_steam_output_hatch.name=耐压蒸汽输出仓
 gtsr.tooltip.pressure_steam_input_hatch.name=耐压蒸汽仓
 
 # Large Solar Overpressure Array
-gt.blockmachines.gtsr.large.solar.overpressure.array.name=大型太阳能超压阵列
+gt.blockmachines.gtsr.large.solar.overpressure.array.name=[OLD] 大型太阳能超压阵列
+gt.blockmachines.gtsr.large.solar.overpressure.array.new.name=大型太阳能超压阵列
 
 # Solar Array Tooltip
 gtsr.tooltip.solar_array.ctrl=顶层正面中央
@@ -259,7 +266,8 @@ gtsr.tooltip.distilled_water_hatch.usage.1=放置后立即补满，此后每 500
 gtsr.tooltip.distilled_water_hatch.usage.2=蒸馏水不会引起钙化，可供给太阳能阵列/地热锅炉等机器
 
 # Large Geothermal Steam Boiler
-gt.blockmachines.gtsr.large.geothermal.steam.boiler.name=大型地热蒸汽锅炉
+gt.blockmachines.gtsr.large.geothermal.steam.boiler.name=[OLD] 大型地热蒸汽锅炉
+gt.blockmachines.gtsr.large.geothermal.steam.boiler.new.name=大型地热蒸汽锅炉
 gtsr.tooltip.geothermal_boiler.ctrl=中层正面中心
 
 # Geothermal Overheat Chip
@@ -302,10 +310,12 @@ gtsr.tooltip.geothermal_boiler.chip=过热芯片: 放入控制器槽位，切换
 gtsr.info.geothermal_boiler.running=运行中
 
 # Steam Singularity Entangler
-gt.blockmachines.gtsr.steam.singularity.entangler.name=蒸汽奇点纠缠装置
+gt.blockmachines.gtsr.steam.singularity.entangler.name=[OLD] 蒸汽奇点纠缠装置
+gt.blockmachines.gtsr.steam.singularity.entangler.new.name=蒸汽奇点纠缠装置
 
 # Critical Singularity Compressor
-gt.blockmachines.gtsr.critical.singularity.compressor.name=临界纠缠奇点稳定装置
+gt.blockmachines.gtsr.critical.singularity.compressor.name=[OLD] 临界纠缠奇点稳定装置
+gt.blockmachines.gtsr.critical.singularity.compressor.new.name=临界纠缠奇点稳定装置
 gtsr.tooltip.critical_singularity_compressor.type=临界纠缠奇点稳定装置, CSC
 gtsr.tooltip.critical_singularity_compressor.desc=超越蒸汽纠缠奇点，将磅礴的物质与能量约束在临界纠缠奇点内，
 gtsr.tooltip.critical_singularity_compressor.desc7=专用于产出临界蒸汽纠缠奇点的装置。
@@ -339,7 +349,8 @@ gtsr.gui.critical_singularity_compressor.instability=结构失稳程度:
 gtsr.gui.critical_singularity_compressor.tear=维度撕裂程度:
 
 # Dense State Manipulator
-gt.blockmachines.gtsr.dense.state.manipulator.name=致密态蒸汽操控装置
+gt.blockmachines.gtsr.dense.state.manipulator.name=[OLD] 致密态蒸汽操控装置
+gt.blockmachines.gtsr.dense.state.manipulator.new.name=致密态蒸汽操控装置
 gtsr.tooltip.dense_state_manipulator.type=致密态蒸汽操控装置, DSM
 gtsr.tooltip.dense_state_manipulator.desc=在普通蒸汽与致密蒸汽之间进行压缩或解压的等级2蒸汽机器。
 gtsr.tooltip.dense_state_manipulator.desc2=按1000:1压缩普通蒸汽，或按1:1000将致密蒸汽解压为普通蒸汽。
@@ -402,7 +413,8 @@ gtsr.tooltip.overpressure_hub_storage_unit.tier3_only=适用于钨钢制蒸汽�
 gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=蒸汽枢纽 20,480,000,000 L；蓄水枢纽 20,480,000 L
 
 # Water Hub Array
-gt.blockmachines.gtsr.water.hub.array.name=蓄水枢纽阵列
+gt.blockmachines.gtsr.water.hub.array.name=[OLD] 蓄水枢纽阵列
+gt.blockmachines.gtsr.water.hub.array.new.name=蓄水枢纽阵列
 gtsr.recipe.water_hub_array=蓄水枢纽阵列
 
 # Water Hub Output Hatch
@@ -485,7 +497,8 @@ gtsr.binding.debug_invalid=失效
 gtsr.binding.bound_to=已绑定到
 
 # Singularity Drilling Hub
-gt.blockmachines.gtsr.singularity.drilling.hub.name=奇点钻井枢纽
+gt.blockmachines.gtsr.singularity.drilling.hub.name=[OLD] 奇点钻井枢纽
+gt.blockmachines.gtsr.singularity.drilling.hub.new.name=奇点钻井枢纽
 gtsr.recipe.singularity_drilling_hub=奇点钻井枢纽
 
 # Singularity Miner Node
@@ -620,7 +633,8 @@ gtsr.node.yes=是
 gtsr.node.no=否
 
 # Large Coke Oven
-gt.blockmachines.gtsr.large.coke.oven.name=大型焦炉
+gt.blockmachines.gtsr.large.coke.oven.name=[OLD] 大型焦炉
+gt.blockmachines.gtsr.large.coke.oven.new.name=大型焦炉
 gtsr.recipe.large_coke_oven=大型焦炉
 
 # Large Coke Oven GUI/Info
@@ -628,12 +642,15 @@ gtsr.gui.coke_oven.temperature=炉温:
 gtsr.gui.coke_oven.recipe_time=配方时间: 
 
 # Siemens-Martin Furnace (平炉)
-gt.blockmachines.gtsr.siemens.martin.furnace.name=平炉
+gt.blockmachines.gtsr.siemens.martin.furnace.name=[OLD] 平炉
+gt.blockmachines.gtsr.siemens.martin.furnace.new.name=平炉
 gtsr.recipe.siemens_martin_furnace=平炉
 
 # Mega Steam Turbine Array (巨型蒸汽轮机机组)
-gt.blockmachines.gtsr.mega.steam.turbine.array.name=巨型蒸汽轮机机组
-gt.blockmachines.gtsr.heavy.steam.turbine.name=重型蒸汽轮机
+gt.blockmachines.gtsr.mega.steam.turbine.array.name=[OLD] 巨型蒸汽轮机机组
+gt.blockmachines.gtsr.mega.steam.turbine.array.new.name=巨型蒸汽轮机机组
+gt.blockmachines.gtsr.heavy.steam.turbine.name=[OLD] 重型蒸汽轮机
+gt.blockmachines.gtsr.heavy.steam.turbine.new.name=重型蒸汽轮机
 gtsr.gui.heavy_turbine.efficiency=当前发电效率：
 gtsr.gui.heavy_turbine.rated_output=100%基准发电：
 gtsr.gui.heavy_turbine.steam_rate=实际耗汽：
@@ -649,12 +666,14 @@ gtsr.recipe.mega_steam_turbine_array=巨型蒸汽轮机
 GT5U.gui.text.recipe_result.gtsr.gui.siemens_martin.temperature_low=炉温未达到100%
 
 # Kinetic Processing Array (动力加工阵列)
-gt.blockmachines.gtsr.kinetic.processing.array.name=动力加工阵列
+gt.blockmachines.gtsr.kinetic.processing.array.name=[OLD] 动力加工阵列
+gt.blockmachines.gtsr.kinetic.processing.array.new.name=动力加工阵列
 
 # Mega Steam Turbine Array - Cooling Hatch (巨型蒸汽轮机机组-冷却仓)
 
 # Ammonia Plant
-gt.blockmachines.gtsr.ammonia.plant.name=制氨工厂
+gt.blockmachines.gtsr.ammonia.plant.name=[OLD] 制氨工厂
+gt.blockmachines.gtsr.ammonia.plant.new.name=制氨工厂
 gtsr.tooltip.ammonia_plant.input_hatch=输入仓
 gtsr.tooltip.ammonia_plant.output_bus=输出总线
 gtsr.tooltip.ammonia_plant.output_hatch=输出仓
@@ -681,13 +700,15 @@ gtsr.gui.ammonia_plant.standby=待机
 gtsr.gui.ammonia_plant.running=运行中
 gtsr.recipe.ammonia_plant=制氨工厂
 
-gt.blockmachines.gtsr.air_compressor.name=空气压缩机
+gt.blockmachines.gtsr.air_compressor.name=[OLD] 空气压缩机
+gt.blockmachines.gtsr.air_compressor.new.name=空气压缩机
 gtsr.tooltip.air_compressor.ctrl=正面中央
 gtsr.tooltip.air_compressor.input_hatch=输入仓(蒸汽)
 gtsr.tooltip.air_compressor.output_hatch=输出仓(空气)
 gtsr.recipe.air_compressor=空气压缩机
 
-gt.blockmachines.gtsr.atmospheric_centrifuge.name=大气离心机
+gt.blockmachines.gtsr.atmospheric_centrifuge.name=[OLD] 大气离心机
+gt.blockmachines.gtsr.atmospheric_centrifuge.new.name=大气离心机
 gtsr.tooltip.atmospheric_centrifuge.ctrl=正面中央
 gtsr.tooltip.atmospheric_centrifuge.input_hatch=输入仓
 gtsr.tooltip.atmospheric_centrifuge.output_hatch=输出仓
@@ -696,7 +717,8 @@ gtsr.recipe.atmospheric_centrifuge=大气离心机
 item.RareGasSeparationChip.name=稀有气体分离芯片
 
 # Gear Steam Compressor
-gt.blockmachines.gtsr.gear.steam.compressor.name=自驱式机械蒸汽压缩机
+gt.blockmachines.gtsr.gear.steam.compressor.name=[OLD] 自驱式机械蒸汽压缩机
+gt.blockmachines.gtsr.gear.steam.compressor.new.name=自驱式机械蒸汽压缩机
 gtsr.recipe.gear_steam_compressor=自驱式机械蒸汽压缩机
 
 # ===== v1.1.0 Tooltip & GUI Shared Keys =====
@@ -2028,7 +2050,8 @@ gtsr.tooltip.cluster.unit.logistics.segment_time=按模块结构档位：物流�
 gtsr.tooltip.cluster.unit.logistics.lubricant=按模块结构档位：WIP 润滑 %s
 
 # TCDS 热化学致密蒸汽发生系统 (ThermoChemical Dense Steam Generator)
-gt.blockmachines.gtsr.tcds.dense.steam.generator.name=热化学致密蒸汽发生系统
+gt.blockmachines.gtsr.tcds.dense.steam.generator.name=[OLD] 热化学致密蒸汽发生系统
+gt.blockmachines.gtsr.tcds.dense.steam.generator.new.name=热化学致密蒸汽发生系统
 item.TcdsBoostChip.name=致密蒸汽芯片
 gtsr.tooltip.chip.tcds_dense_steam=装入热化学致密蒸汽发生系统控制器槽位：产出切换为致密蒸汽 / 致密过热蒸汽
 gtsr.tooltip.tcds.type=热化学致密蒸汽发生系统, TCDS
@@ -3269,7 +3292,8 @@ gtsr.cache_hub_status.direction_out=输出：枢纽 → 节点
 
 # Spacetime engineering and prosperity industrial materials (v1.20.83)
 item.SpacetimeAnchorBeacon.name=时空锚定信标
-gt.blockmachines.gtsr.spacetime.calibration.name=时空奇点校准工程
+gt.blockmachines.gtsr.spacetime.calibration.name=[OLD] 时空奇点校准工程
+gt.blockmachines.gtsr.spacetime.calibration.new.name=时空奇点校准工程
 gtsr.anchor.marked=已将当前位置标记为时空锚点。
 gtsr.anchor.cooldown=时空锚定信标仍在冷却中。
 gtsr.anchor.unmarked=尚未标记锚点：按住Alt右击标记当前位置。
@@ -5882,3 +5906,46 @@ gtsr.aggregator_config.deluxe.controller_slot=左上角是控制器槽。
 gtsr.aggregator_config.deluxe.ore_mode=矿石模式
 gtsr.aggregator_config.deluxe.fortune=时运
 gtsr.aggregator_config.deluxe.directional=定向模式
+
+# Controller structure transition
+gtsr.tooltip.transition.removal=此控制器将在 GTSR 下个版本移除。
+gtsr.tooltip.transition.nei.controller=§4在 NEI 查看工作台换新配方。
+gtsr.tooltip.transition.nei.cluster=§4在 NEI 查看矿物处理集成中心的换新配方。
+gtsr.tooltip.transition.nei.module=§4在 NEI 查看对应模块包的换新配方。
+gtsr.tooltip.transition.structure.anchor=从正面左下角向右 %1$d 格、向上 %2$d 格、向内 %3$d 格。
+gtsr.tooltip.transition.structure.ports_count=%s 个外壳仓位可装仓室或总线。
+gtsr.tooltip.transition.structure.hub_slots=%1$s 个储存单元位，%2$s 个枢纽仓位。
+gtsr.tooltip.transition.structure.retained_casings=结构至少保留 %s 块机械外壳。
+gtsr.tooltip.transition.structure.glass_tiered=观察窗用玻璃档位为青铜 HV、钢至钛 EV、钨钢 IV。
+gtsr.tooltip.transition.structure.glass_steel=观察窗用玻璃档位为钢至钛 EV、钨钢 IV。
+gtsr.tooltip.transition.structure.glass_solar=观察窗用玻璃档位为青铜 HV、钢 EV。
+gtsr.tooltip.transition.structure.air=投影标出的 %s 个空气格留空。
+gtsr.tooltip.transition.structure.focus=投影标出的奇点位留空。
+gtsr.tooltip.transition.structure.double_focus=投影标出的两个奇点位留空。
+gtsr.tooltip.transition.structure.hub_layers=在投影仪的 height 信道选择 %1$d～%2$d 层。
+gtsr.tooltip.transition.structure.turbine_rings=在投影仪的 lenght 信道选 %1$d～%2$d 组轮环。每多一组加深 12 格。
+gtsr.tooltip.transition.structure.glass_fixed=观察窗可用任意 %s 玻璃。
+gtsr.tooltip.transition.structure.steam_hub_array=外壳、管道、齿轮箱、框架和储存单元用同一档材料，青铜至钨钢均可。|至少装一个同档储存单元、蒸汽枢纽输入仓和输出仓。
+gtsr.tooltip.transition.structure.water_hub_array=外壳、管道、框架和储存单元用同一档材料，青铜至钨钢均可。|至少装一个同档储存单元、流体枢纽输入仓和输出仓。
+gtsr.tooltip.transition.structure.singularity_drilling_hub=用钢制外壳、管道、齿轮箱、燃烧室和框架。|装供汽仓、输出总线和流体输出仓。可加蒸汽冷却仓。
+gtsr.tooltip.transition.structure.steam_fluid_drill=机械外壳、管道方块、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓和流体输出仓。可加蒸汽冷却仓。
+gtsr.tooltip.transition.structure.crust_steam_borer=机械外壳、管道方块、齿轮箱、燃烧室和框架用同一档材料，青铜至钨钢均可。|装供汽仓和输出总线。可加蒸汽冷却仓。
+gtsr.tooltip.transition.structure.singularity_crust_steam_borer=用钢制外壳、管道、齿轮箱和框架。|装供汽仓、输入总线和输出总线。可加蒸汽冷却仓。|井底保持贯通，仓口前留两格净空。
+gtsr.tooltip.transition.structure.vein_steam_pyrolyzer=机械外壳、齿轮箱、燃烧室和框架用同一档材料，青铜至钨钢均可。|装供汽仓。可加输出总线或冷却仓来收集产物或回流。
+gtsr.tooltip.transition.structure.large_steam_furnace=机械外壳、燃烧室和框架用同一档材料，青铜至钨钢均可。|装供汽仓、输入总线或双输入仓，以及输出总线。
+gtsr.tooltip.transition.structure.air_compressor=机械外壳、管道方块、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓和流体输出仓。可加蒸汽冷却仓。
+gtsr.tooltip.transition.structure.atmospheric_centrifuge=机械外壳、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓和 1～10 个流体输出仓。最多可装 10 个流体输入仓，也可加冷却仓。
+gtsr.tooltip.transition.structure.large_geothermal_steam_boiler=外壳、齿轮箱、燃烧室和框架用同一档材料，青铜至钨钢均可。|装进水仓，以及蒸汽或流体输出仓。|运行前给投影标出的水槽注水。
+gtsr.tooltip.transition.structure.large_solar_overpressure_array=外壳、齿轮箱、管道和框架用同档青铜或钢。蓄水槽的封装金属与玻璃按档位配齐。|装进水仓和流体输出仓。|按投影注水，集热板上方留空见天。
+gtsr.tooltip.transition.structure.tcds_controller=用洁净不锈钢机械方块和不锈钢框架。|装维护仓、消声仓、流体输入仓和流体输出仓。输入端接燃料、空气和水。
+gtsr.tooltip.transition.structure.mega_steam_turbine_array=机体用同一档材料，钢至钨钢均可。机器外壳选同档 LV～UV。轴罩玻璃至少与外壳同档。|装供汽仓、流体输出仓或冷却仓，以及动力仓。仓位至少留一块机器外壳。
+gtsr.tooltip.transition.structure.kinetic_processing_array=机体用同档钢至钨钢材料。锤头下装九块同档 LV～UMV 机器外壳。|装过热蒸汽输入仓、能源仓、配方输入端和输出端。|观察窗玻璃至少与机器外壳同档。
+gtsr.tooltip.transition.structure.large_coke_oven=外壳、管道、齿轮箱、燃烧室和框架用同一档材料，青铜至钨钢均可。耐火砖按投影摆放。|装输入总线或双输入仓，以及输出总线。接流体输出仓收集杂酚油。
+gtsr.tooltip.transition.structure.siemens_martin_furnace=用钢制外壳、管道、齿轮箱和框架，燃烧室与耐火砖按投影摆放。|装输入总线或双输入仓、输出总线和过热蒸汽输入仓。
+gtsr.tooltip.transition.structure.ammonia_plant=用实心钢制机械方块、钢管、燃烧室和钢框架，化工厂外壳按投影摆放。|装流体输入仓或双输入仓、输出总线和流体输出仓。两种外壳仓位均可安装。
+gtsr.tooltip.transition.structure.gear_steam_compressor=机械外壳、管道方块、齿轮箱和框架用同档青铜或钢。|装供汽仓或流体输入仓，再装流体输出仓或冷却仓。
+gtsr.tooltip.transition.structure.heavy_steam_turbine=机械外壳、管道方块、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓、流体输出仓和动力仓。两类外壳仓位均可接多安动力仓。
+gtsr.tooltip.transition.structure.critical_singularity_compressor=按投影摆放约束外壳、硼硅玻璃和两种框架。|装致密蒸汽输入仓、输入和输出总线。可加回流仓收集废汽。
+gtsr.tooltip.transition.structure.dense_state_manipulator=按投影摆放约束外壳、硼硅玻璃和镀铑钯框架。|装蒸汽输入仓、燃料与配方输入端以及产出端。可加回流仓收集废汽。
+gtsr.tooltip.transition.structure.steam_singularity_entangler=用实心钢制机械方块、钢管和钢框架。|装蒸汽输入仓、输入和输出总线。可加回流仓收集废汽。
+gtsr.tooltip.transition.structure.spacetime_calibration=按投影摆放强化方块、硼硅玻璃、机器外壳和镀铑钯框架。|装维护仓，能源仓合计至少可输入 32,768 EU/t。

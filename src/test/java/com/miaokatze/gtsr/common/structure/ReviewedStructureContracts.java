@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.structure;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldProvider;
+import net.minecraft.world.chunk.IChunkProvider;
+
+import org.apache.commons.lang3.tuple.Pair;
+
+import com.gtnewhorizon.structurelib.CommonProxy;
+import com.gtnewhorizon.structurelib.StructureLib;
+import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
+import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizon.structurelib.structure.StructureUtility;
+import com.gtnewhorizon.structurelib.util.Vec3Impl;
+import com.miaokatze.gtsr.common.structure.ReviewedGeometry.BlockState;
+import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Piece;
+import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Rule;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+
+import cpw.mods.fml.common.registry.GameData;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.util.GlassTier;
+import sun.misc.Unsafe;
+
+/** Runs the original StructureLib walker in a sparse world, without a Minecraft client or server. */
+public final class ReviewedStructureContracts {
+
+    private static final int Y = 100;
+    private static final ExtendedFacing[] FACINGS = { ExtendedFacing.NORTH_NORMAL_NONE, ExtendedFacing.EAST_NORMAL_NONE,
+        ExtendedFacing.SOUTH_NORMAL_NONE, ExtendedFacing.WEST_NORMAL_NONE };
+    private static int blockId = 1000;
+    private static Unsafe allocator;
+
+    public static void main(String[] names) throws ReflectiveOperationException {
+        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
+        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
+        enter.setAccessible(true);
+        if (!(Boolean) enter.invoke(null, ReviewedStructureContracts.class.getName(), names)) return;
+        if (names.length == 0) {
+            names = java.util.Arrays.stream(com.miaokatze.gtsr.common.api.enums.ControllerRevision.values())
+                .map(com.miaokatze.gtsr.common.api.enums.ControllerRevision::designId)
+                .toArray(String[]::new);
+        }
+        require(names.length == 24, "Expected all reviewed multiblocks");
+        Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        allocator = (Unsafe) unsafe.get(null);
+        Field proxy = StructureLib.class.getDeclaredField("proxy");
+        proxy.setAccessible(true);
+        proxy.set(null, allocator.allocateInstance(HintRecorder.class));
+        GlassTier.addCustomGlass(Blocks.stained_glass, 15, 8, 31);
+        for (String name : names) register(ReviewedGeometry.forDesign(name));
+        int walked = 0;
+        for (String name : names) walked += verify(ReviewedGeometry.forDesign(name));
+        require(walked == 344, "Expected 86 structure pieces in four facings, got " + walked);
+        System.out.println("ReviewedStructureContracts passed " + walked + " native walks");
+    }
+
+    private static void register(ReviewedGeometry geometry) throws ReflectiveOperationException {
+        for (Rule rule : geometry.rules) {
+            if (!rule.role.equals("controller")) register(rule.block);
+            if (rule.selection != null) for (BlockState state : rule.selection.choices) register(state);
+        }
+        if (geometry.glass != null) for (var grade : geometry.glass.grades) {
+            register(grade.block);
+            GlassTier.addCustomGlass(grade.block.block(), grade.block.meta, grade.tier, 0);
+        }
+    }
+
+    private static void register(BlockState state) throws ReflectiveOperationException {
+        if (state == null || state.block() != null) return;
+        Object registry = GameData.getBlockRegistry();
+        Method add = registry.getClass()
+            .getDeclaredMethod("addObjectRaw", int.class, String.class, Object.class);
+        add.setAccessible(true);
+        add.invoke(registry, blockId++, state.registry, new Block(Material.iron) {
+
+            @Override
+            public int getDamageValue(World world, int x, int y, int z) {
+                return world.getBlockMetadata(x, y, z);
+            }
+        });
+    }
+
+    private static int verify(ReviewedGeometry data) throws ReflectiveOperationException {
+        Map<Character, Rule> symbols = new HashMap<>();
+        Set<Character> portLetters = new HashSet<>();
+        for (Rule rule : data.rules) {
+            if (rule.role.startsWith("port:")) portLetters.add(rule.role.charAt(rule.role.length() - 1));
+            if (rule.role.contains(":") && !rule.decorated) symbols.put(rule.role.charAt(rule.role.length() - 1), rule);
+        }
+        StructureDefinition.Builder<Machine> builder = StructureDefinition.<Machine>builder()
+            .addShape("legacy", new String[][] { { "~" } });
+        for (var entry : symbols.entrySet()) {
+            char symbol = entry.getKey();
+            IStructureElement<Machine> casing = StructureUtility
+                .onElementPass(machine -> machine.grade = machine.target, entry.getValue().block.element());
+            IStructureElementCheckOnly<Machine> hatch = (machine, world, x, y, z) -> {
+                if (world.getBlock(x, y, z) != Blocks.hopper) return false;
+                machine.hatches++;
+                return true;
+            };
+            builder.addElement(symbol, portLetters.contains(symbol) ? StructureUtility.ofChain(hatch, casing) : casing);
+        }
+        ReviewedStructure<Machine> structure = ReviewedStructure
+            .create(data.id, builder.build(), Collections.emptyMap(), machine -> machine.grade);
+        int walked = 0;
+        for (int size = data.minLength; size <= data.maxLength; size++) {
+            Piece piece = data.piece(structure.piece(size));
+            require(data.dynamicChannel.isEmpty() || piece.witnesses.length > 0, data.id + " missing length witnesses");
+            for (ExtendedFacing facing : FACINGS) {
+                Machine machine = new Machine();
+                SparseWorld world = sparseWorld();
+                Vec3Impl glass = null, optionalPort = null, solid = null, explicitAir = null;
+                for (int[] run : piece.runs) for (int index = run[0]; index < run[0] + run[1]; index++) {
+                    Rule rule = data.rules[run[2]];
+                    Offsets location = piece.relative(index);
+                    Vec3Impl xyz = position(facing, location);
+                    require(
+                        structure.isContainedInStructure(piece.name, piece.a(index), piece.b(index), piece.c(index)),
+                        data.id + " missing occupied cell " + xyz);
+                    if (rule.role.equals("air")) explicitAir = xyz;
+                    else if (rule.role.equals("glass")) glass = xyz;
+                    else if (rule.role.startsWith("port:")) optionalPort = xyz;
+                    else if (rule.role.equals("decoration")) solid = xyz;
+                    if (rule.role.equals("air") || rule.role.equals("singularity") || rule.role.equals("controller"))
+                        continue;
+                    BlockState block = rule.selection != null ? rule.selection.choices[0]
+                        : rule.role.equals("glass") ? data.glass.grades[0].block : rule.block;
+                    world.cells.put(xyz, Pair.of(block.block(), block.meta));
+                }
+                IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(
+                    IGregTechTileEntity.class.getClassLoader(),
+                    new Class<?>[] { IGregTechTileEntity.class },
+                    (proxy, method, args) -> switch (method.getName()) {
+                    case "getWorld" -> world;
+                    case "getXCoord", "getZCoord" -> 0;
+                    case "getYCoord" -> (short) Y;
+                    default -> throw new AssertionError(method);
+                    });
+                require(
+                    structure.detectLength(tile, facing)
+                        .length() == size,
+                    data.id + " actual witness does not detect " + size + " facing " + facing);
+                if (!data.dynamicChannel.isEmpty()) {
+                    world.loaded = false;
+                    ReviewedStructure.Detection detection = structure.detectLength(tile, facing);
+                    require(
+                        detection.length() == 0 && detection.unloaded(),
+                        data.id + " treats an unloaded shape as absent");
+                    world.loaded = true;
+                }
+                if (!check(structure, machine, piece, world, facing)) {
+                    diagnose(structure, machine, data, piece, world, facing);
+                    throw new AssertionError(data.id + " rejects its reviewed geometry");
+                }
+                require(machine.grade == machine.target, data.id + " lost native role callbacks");
+                verifyConstruction(structure, machine, piece, world, facing);
+                if (optionalPort != null) {
+                    Pair<Block, Integer> original = world.cells.put(optionalPort, Pair.of(Blocks.hopper, 0));
+                    require(
+                        check(structure, machine, piece, world, facing) && machine.hatches == 1,
+                        data.id + " native hatch branch must run exactly once");
+                    world.cells.put(optionalPort, original);
+                }
+                if (solid != null) {
+                    Pair<Block, Integer> original = world.cells.put(solid, Pair.of(Blocks.hopper, 0));
+                    require(
+                        !check(structure, machine, piece, world, facing),
+                        data.id + " accepted hatch in decoration");
+                    world.cells.put(solid, original);
+                }
+                if (explicitAir != null) {
+                    world.cells.put(explicitAir, Pair.of(Blocks.stone, 0));
+                    require(
+                        !check(structure, machine, piece, world, facing),
+                        data.id + " accepted blocked explicit air");
+                    world.cells.remove(explicitAir);
+                }
+                if (glass != null) {
+                    Pair<Block, Integer> original = world.cells.put(glass, Pair.of(Blocks.stained_glass, 15));
+                    require(!check(structure, machine, piece, world, facing), data.id + " accepted incorrect glass");
+                    world.cells.put(glass, original);
+                }
+                walked++;
+            }
+        }
+        return walked;
+    }
+
+    private static boolean check(ReviewedStructure<Machine> structure, Machine machine, Piece piece, SparseWorld world,
+        ExtendedFacing facing) {
+        machine.grade = 0;
+        machine.hatches = 0;
+        Offsets offset = structure.offsets(piece.name);
+        return structure.check(machine, piece.name, world, facing, 0, Y, 0, offset.a(), offset.b(), offset.c(), true);
+    }
+
+    private static void verifyConstruction(ReviewedStructure<Machine> structure, Machine machine, Piece piece,
+        SparseWorld expected, ExtendedFacing facing) throws InstantiationException {
+        Offsets offset = structure.offsets(piece.name);
+        SparseWorld built = sparseWorld();
+        ItemStack trigger = new ItemStack(Blocks.stone);
+        require(
+            structure.build(machine, trigger, piece.name, built, facing, 0, Y, 0, offset.a(), offset.b(), offset.c()),
+            "Creative build failed");
+        require(built.cells.equals(expected.cells), piece.name + " creative placement differs from the reviewed grid");
+
+        EntityPlayerMP actor = (EntityPlayerMP) allocator.allocateInstance(EntityPlayerMP.class);
+        actor.worldObj = built;
+        ISurvivalBuildEnvironment environment = ISurvivalBuildEnvironment.create(
+            (predicate, simulate, amount) -> {
+                throw new AssertionError("A complete structure attempted to consume items");
+            },
+            actor);
+        int placed = structure.survivalBuild(
+            machine,
+            trigger,
+            piece.name,
+            built,
+            facing,
+            0,
+            Y,
+            0,
+            offset.a(),
+            offset.b(),
+            offset.c(),
+            1,
+            environment,
+            false);
+        require(placed == -1, piece.name + " survival walk did not recognize the completed structure");
+
+        built.isRemote = true;
+        require(
+            structure.hints(machine, trigger, piece.name, built, facing, 0, Y, 0, offset.a(), offset.b(), offset.c()),
+            "Hint walk failed");
+        require(
+            built.hints.containsAll(expected.cells.keySet())
+                && built.hints.size() == expected.cells.size() + structure.count(piece.name, "air"),
+            piece.name + " hints differ from the reviewed solid and air grid");
+    }
+
+    private static void diagnose(ReviewedStructure<Machine> structure, Machine machine, ReviewedGeometry data,
+        Piece piece, SparseWorld world, ExtendedFacing facing) {
+        machine.grade = 0;
+        Offsets offset = structure.offsets(piece.name);
+        structure.iterate(
+            piece.name,
+            world,
+            facing,
+            0,
+            Y,
+            0,
+            offset.a(),
+            offset.b(),
+            offset.c(),
+            (element, w, x, y, z, a, b, c) -> {
+                if (element.check(machine, w, x, y, z)) return true;
+                int id = piece.at(a + offset.a(), b + offset.b(), c + offset.c());
+                Rule rule = data.rules[id];
+                throw new AssertionError(
+                    data.id + ' '
+                        + piece.name
+                        + ' '
+                        + facing
+                        + ' '
+                        + rule.role
+                        + ' '
+                        + rule.block.registry
+                        + '@'
+                        + rule.block.meta
+                        + " rejects "
+                        + w.getBlock(x, y, z)
+                        + '@'
+                        + w.getBlockMetadata(x, y, z)
+                        + " at ABC "
+                        + a
+                        + ','
+                        + b
+                        + ','
+                        + c);
+            });
+    }
+
+    private static Vec3Impl position(ExtendedFacing facing, Offsets offsets) {
+        int[] xyz = new int[3];
+        facing.getWorldOffset(new int[] { offsets.a(), offsets.b(), offsets.c() }, xyz);
+        return new Vec3Impl(xyz[0], Y + xyz[1], xyz[2]);
+    }
+
+    private static SparseWorld sparseWorld() throws InstantiationException {
+        SparseWorld world = (SparseWorld) allocator.allocateInstance(SparseWorld.class);
+        world.cells = new HashMap<>();
+        world.hints = new HashSet<>();
+        world.loaded = true;
+        return world;
+    }
+
+    private static void require(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private static final class Machine {
+
+        final int target = 1;
+        int grade;
+        int hatches;
+    }
+
+    private static final class HintRecorder extends CommonProxy {
+
+        @Override
+        public void hintParticle(World world, int x, int y, int z, Block block, int meta) {
+            require(((SparseWorld) world).hints.add(new Vec3Impl(x, y, z)), "Duplicate structure hint");
+        }
+    }
+
+    private static final class SparseWorld extends World {
+
+        Map<Vec3Impl, Pair<Block, Integer>> cells;
+        Set<Vec3Impl> hints;
+        boolean loaded;
+
+        SparseWorld() {
+            super(null, "reviewed", (WorldProvider) null, null, null);
+        }
+
+        @Override
+        public Block getBlock(int x, int y, int z) {
+            Pair<Block, Integer> cell = cells.get(new Vec3Impl(x, y, z));
+            return cell == null ? Blocks.air : cell.getLeft();
+        }
+
+        @Override
+        public int getBlockMetadata(int x, int y, int z) {
+            Pair<Block, Integer> cell = cells.get(new Vec3Impl(x, y, z));
+            return cell == null ? 0 : cell.getRight();
+        }
+
+        @Override
+        public boolean setBlock(int x, int y, int z, Block block, int meta, int flags) {
+            Vec3Impl position = new Vec3Impl(x, y, z);
+            if (block == Blocks.air) cells.remove(position);
+            else cells.put(position, Pair.of(block, meta));
+            return true;
+        }
+
+        @Override
+        public boolean blockExists(int x, int y, int z) {
+            return loaded;
+        }
+
+        @Override
+        public int getHeight() {
+            return 256;
+        }
+
+        @Override
+        public Entity getEntityByID(int id) {
+            return null;
+        }
+
+        @Override
+        protected IChunkProvider createChunkProvider() {
+            return null;
+        }
+
+        @Override
+        protected int func_152379_p() {
+            return 0;
+        }
+    }
+}

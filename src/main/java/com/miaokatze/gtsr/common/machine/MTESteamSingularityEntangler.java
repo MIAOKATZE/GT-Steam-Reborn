@@ -13,6 +13,7 @@ import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singulari
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -32,12 +33,17 @@ import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRSingularityOverlimitEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityStructCollapseEvent;
 import com.miaokatze.gtsr.common.gui.MTESteamSingularityEntanglerGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -71,6 +77,8 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     private static final double INSTABILITY_COLLAPSE_THRESHOLD = 100.0d;
 
     private static IStructureDefinition<MTESteamSingularityEntangler> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTESteamSingularityEntangler> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCasingTierA = -1;
     private int mCasingTierB = -1;
@@ -580,23 +588,42 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
         if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) STRUCTURE_DEFINITION;
+        IStructureDefinition<MTESteamSingularityEntangler> selected = STRUCTURE_DEFINITION;
+        if (ControllerRevision.isNew(mName)) {
+            if (REVIEWED_DEFINITION == null) {
+                REVIEWED_DEFINITION = ReviewedStructure.create(
+                    ControllerRevision.STEAM_SINGULARITY_ENTANGLER.designId(),
+                    STRUCTURE_DEFINITION,
+                    Collections.emptyMap(),
+                    t -> 1,
+                    t -> t.mCasingTierD = 1);
+            }
+            selected = REVIEWED_DEFINITION;
+        }
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -614,8 +641,9 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
         mPressureSteamInputs.clear();
         mTier = getRequiredTier();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) return;
-        if (mCasingCount < MIN_CASINGS) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -640,7 +668,19 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     protected EntanglementSpec getEntanglementSpec() {
         // D 定位块：形状偏移 (a+15, b-8, c+10)，经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）
         Vec3Impl off = getExtendedFacing().getWorldOffset(new Vec3Impl(15, -8, 10));
-        return new EntanglementSpec(off.get0(), off.get1(), off.get2(), 9.0D, 0.0D, 0.0D, -1, -1, "white", 40.0D);
+        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.ENTANGLER_CORONA : null;
+        return new EntanglementSpec(
+            off.get0(),
+            off.get1(),
+            off.get2(),
+            9.0D,
+            0.0D,
+            0.0D,
+            -1,
+            -1,
+            "white",
+            40.0D,
+            visual);
     }
 
     @Override
@@ -650,27 +690,27 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
         // T5 超限/失稳机制说明（用户拍板追加）：在既有描述之后、结构段之前追加，键未配置时零输出
         addOverlimitTooltipLines(tt, keyPrefix);
         tt.addSeparator()
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(30, 23, 24, false)
-            .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings2.0.name"), MIN_CASINGS, false)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.entangler.steam_input_hatch"),
-                StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                1)
-            .addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1)
-            .addStructureInfo("")
-            .addStructureInfo(
-                EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("gtsr.tooltip.entangler.desc6"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("gtsr.tooltip.entangler.desc6_2"))
-            .addStructureInfo(
-                EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "tier1_blocks"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
-            .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.STEAM_SINGULARITY_ENTANGLER)) {
+            tt.beginStructureBlock(30, 23, 24, false)
+                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
+                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings2.0.name"), MIN_CASINGS, false)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.entangler.steam_input_hatch"),
+                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
+                    1)
+                .addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1)
+                .addStructureInfo("")
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("gtsr.tooltip.entangler.desc6"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("gtsr.tooltip.entangler.desc6_2"))
+                .addStructureInfo(
+                    EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "tier1_blocks"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
+                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

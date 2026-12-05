@@ -59,10 +59,12 @@ gtsr.tooltip.reinforced_hub_storage_unit.info=Structural component for Hub Array
 gtsr.tooltip.reinforced_hub_storage_unit.tier2_only=Fits steel Steam Hub and Water Hub Arrays
 
 # Steam Hub Array
-gt.blockmachines.gtsr.steam.hub.array.name=Steam Hub Array
+gt.blockmachines.gtsr.steam.hub.array.name=[OLD] Steam Hub Array
+gt.blockmachines.gtsr.steam.hub.array.new.name=Steam Hub Array
 
 # Steam Fluid Drill
-gt.blockmachines.gtsr.steam.fluid.drill.name=Steam Fluid Drill
+gt.blockmachines.gtsr.steam.fluid.drill.name=[OLD] Steam Fluid Drill
+gt.blockmachines.gtsr.steam.fluid.drill.new.name=Steam Fluid Drill
 gtsr.recipe.steam_fluid_drill=Steam Fluid Drill
 gtsr.efficiency=Efficiency
 gtsr.current_output=Current Output
@@ -71,9 +73,11 @@ gtsr.current_output=Current Output
 gt.blockmachines.gtsr.pressure.steam.hatch.name=Pressure Steam Hatch
 
 # Crust Steam Borer
-gt.blockmachines.gtsr.crust.steam.borer.name=Crust Steam Borer
+gt.blockmachines.gtsr.crust.steam.borer.name=[OLD] Crust Steam Borer
+gt.blockmachines.gtsr.crust.steam.borer.new.name=Crust Steam Borer
 
-gt.blockmachines.gtsr.crust.matter.aggregator.name=Crust Matter Aggregator
+gt.blockmachines.gtsr.crust.matter.aggregator.name=[OLD] Crust Matter Aggregator
+gt.blockmachines.gtsr.crust.matter.aggregator.new.name=Crust Matter Aggregator
 gtsr.tooltip.crust_matter_agg.type=Crust Matter Aggregator, CMA
 gtsr.tooltip.crust_matter_agg.desc=With the power of steam-entangled singularities, it gathers matter directly from the crust!
 gtsr.tooltip.crust_matter_agg.desc2=Configure a GT NEI Ore Plugin to connect to other dimensions!
@@ -184,7 +188,8 @@ gtsr.aggregator_config.clear_config.chat=Current mode config cleared
 gt.blockmachines.gtsr.singularity.crust.steam.borer.name=Singularity Crust Steam Borer
 
 # Vein Steam Pyrolyzer
-gt.blockmachines.gtsr.vein.steam.pyrolyzer.name=Vein Steam Pyrolyzer
+gt.blockmachines.gtsr.vein.steam.pyrolyzer.name=[OLD] Vein Steam Pyrolyzer
+gt.blockmachines.gtsr.vein.steam.pyrolyzer.new.name=Vein Steam Pyrolyzer
 
 # Pyrolyzer Chips
 item.VeinPyrolyzerChip_T1.name=Vein Pyrolyzer Chip T1
@@ -192,7 +197,8 @@ item.VeinPyrolyzerChip_T2.name=Vein Pyrolyzer Chip T2
 item.VeinPyrolyzerChip_T3.name=Vein Pyrolyzer Chip T3
 
 # Large Steam Furnace
-gt.blockmachines.gtsr.large.steam.furnace.name=Large Steam Furnace
+gt.blockmachines.gtsr.large.steam.furnace.name=[OLD] Large Steam Furnace
+gt.blockmachines.gtsr.large.steam.furnace.new.name=Large Steam Furnace
 
 # Steam Output Hatch
 gt.blockmachines.gtsr.steam.output.hatch.name=Steam Output Hatch
@@ -214,7 +220,8 @@ gtsr.tooltip.pressure_steam_output_hatch.name=Pressure Steam Output Hatch
 gtsr.tooltip.pressure_steam_input_hatch.name=Pressure Steam Hatch
 
 # Large Solar Overpressure Array
-gt.blockmachines.gtsr.large.solar.overpressure.array.name=Large Solar Overpressure Array
+gt.blockmachines.gtsr.large.solar.overpressure.array.name=[OLD] Large Solar Overpressure Array
+gt.blockmachines.gtsr.large.solar.overpressure.array.new.name=Large Solar Overpressure Array
 
 # Solar Array Tooltip
 gtsr.tooltip.solar_array.ctrl=Front top center
@@ -259,7 +266,8 @@ gtsr.tooltip.distilled_water_hatch.usage.1=Fills instantly on placement, then re
 gtsr.tooltip.distilled_water_hatch.usage.2=Distilled water does not cause scaling; can supply solar arrays, geothermal boilers, etc.
 
 # Large Geothermal Steam Boiler
-gt.blockmachines.gtsr.large.geothermal.steam.boiler.name=Large Geothermal Steam Boiler
+gt.blockmachines.gtsr.large.geothermal.steam.boiler.name=[OLD] Large Geothermal Steam Boiler
+gt.blockmachines.gtsr.large.geothermal.steam.boiler.new.name=Large Geothermal Steam Boiler
 gtsr.tooltip.geothermal_boiler.ctrl=Front center of middle layer
 
 # Geothermal Overheat Chip
@@ -302,10 +310,12 @@ gtsr.tooltip.geothermal_boiler.chip=Overheat Chip: Place in controller slot to o
 gtsr.info.geothermal_boiler.running=Running
 
 # Steam Singularity Entangler
-gt.blockmachines.gtsr.steam.singularity.entangler.name=Steam Singularity Entangler
+gt.blockmachines.gtsr.steam.singularity.entangler.name=[OLD] Steam Singularity Entangler
+gt.blockmachines.gtsr.steam.singularity.entangler.new.name=Steam Singularity Entangler
 
 # Critical Singularity Compressor
-gt.blockmachines.gtsr.critical.singularity.compressor.name=Critical Entangled Singularity Stabilizer
+gt.blockmachines.gtsr.critical.singularity.compressor.name=[OLD] Critical Entangled Singularity Stabilizer
+gt.blockmachines.gtsr.critical.singularity.compressor.new.name=Critical Entangled Singularity Stabilizer
 gtsr.tooltip.critical_singularity_compressor.type=Critical Entangled Singularity Stabilizer, CSC
 gtsr.tooltip.critical_singularity_compressor.desc=Transcending the Steam Entangled Singularity, binding vast matter and energy within a critical entangled singularity,
 gtsr.tooltip.critical_singularity_compressor.desc7=Dedicated to producing Critical Steam Entangled Singularities.
@@ -339,7 +349,8 @@ gtsr.gui.critical_singularity_compressor.instability=Structural Instability:
 gtsr.gui.critical_singularity_compressor.tear=Dimension Tear:
 
 # Dense State Manipulator
-gt.blockmachines.gtsr.dense.state.manipulator.name=Dense State Steam Manipulator
+gt.blockmachines.gtsr.dense.state.manipulator.name=[OLD] Dense State Steam Manipulator
+gt.blockmachines.gtsr.dense.state.manipulator.new.name=Dense State Steam Manipulator
 gtsr.tooltip.dense_state_manipulator.type=Dense State Steam Manipulator, DSM
 gtsr.tooltip.dense_state_manipulator.desc=Tier 2 steam machine that compresses or decompresses normal and dense steam.
 gtsr.tooltip.dense_state_manipulator.desc2=Compresses normal steam at 1000:1, or decompresses dense steam at 1:1000.
@@ -402,7 +413,8 @@ gtsr.tooltip.overpressure_hub_storage_unit.tier3_only=Fits tungstensteel Steam H
 gtsr.tooltip.overpressure_hub_storage_unit.dual_hub_note=Steam Hub 20,480,000,000 L; Water Hub 20,480,000 L
 
 # Water Hub Array
-gt.blockmachines.gtsr.water.hub.array.name=Water Hub Array
+gt.blockmachines.gtsr.water.hub.array.name=[OLD] Water Hub Array
+gt.blockmachines.gtsr.water.hub.array.new.name=Water Hub Array
 gtsr.recipe.water_hub_array=Water Hub Array
 
 # Water Hub Output Hatch
@@ -485,7 +497,8 @@ gtsr.binding.debug_invalid=Invalid
 gtsr.binding.bound_to=Bound to
 
 # Singularity Drilling Hub
-gt.blockmachines.gtsr.singularity.drilling.hub.name=Singularity Drilling Hub
+gt.blockmachines.gtsr.singularity.drilling.hub.name=[OLD] Singularity Drilling Hub
+gt.blockmachines.gtsr.singularity.drilling.hub.new.name=Singularity Drilling Hub
 gtsr.recipe.singularity_drilling_hub=Singularity Drilling Hub
 
 # Singularity Miner Node
@@ -620,7 +633,8 @@ gtsr.node.yes=Yes
 gtsr.node.no=No
 
 # Large Coke Oven
-gt.blockmachines.gtsr.large.coke.oven.name=Large Coke Oven
+gt.blockmachines.gtsr.large.coke.oven.name=[OLD] Large Coke Oven
+gt.blockmachines.gtsr.large.coke.oven.new.name=Large Coke Oven
 gtsr.recipe.large_coke_oven=Large Coke Oven
 
 # Large Coke Oven GUI/Info
@@ -628,12 +642,15 @@ gtsr.gui.coke_oven.temperature=Temperature:
 gtsr.gui.coke_oven.recipe_time=Recipe Time: 
 
 # Siemens-Martin Furnace
-gt.blockmachines.gtsr.siemens.martin.furnace.name=Siemens-Martin Furnace
+gt.blockmachines.gtsr.siemens.martin.furnace.name=[OLD] Siemens-Martin Furnace
+gt.blockmachines.gtsr.siemens.martin.furnace.new.name=Siemens-Martin Furnace
 gtsr.recipe.siemens_martin_furnace=Siemens-Martin Furnace
 
 # Mega Steam Turbine Array
-gt.blockmachines.gtsr.mega.steam.turbine.array.name=Mega Steam Turbine Array
-gt.blockmachines.gtsr.heavy.steam.turbine.name=Heavy Steam Turbine
+gt.blockmachines.gtsr.mega.steam.turbine.array.name=[OLD] Mega Steam Turbine Array
+gt.blockmachines.gtsr.mega.steam.turbine.array.new.name=Mega Steam Turbine Array
+gt.blockmachines.gtsr.heavy.steam.turbine.name=[OLD] Heavy Steam Turbine
+gt.blockmachines.gtsr.heavy.steam.turbine.new.name=Heavy Steam Turbine
 gtsr.gui.heavy_turbine.efficiency=Effective generating efficiency:
 gtsr.gui.heavy_turbine.rated_output=Output at 100%:
 gtsr.gui.heavy_turbine.steam_rate=Actual steam consumption:
@@ -649,12 +666,14 @@ gtsr.recipe.mega_steam_turbine_array=Mega Steam Turbine
 GT5U.gui.text.recipe_result.gtsr.gui.siemens_martin.temperature_low=Temperature below 100%
 
 # Kinetic Processing Array
-gt.blockmachines.gtsr.kinetic.processing.array.name=Kinetic Processing Array
+gt.blockmachines.gtsr.kinetic.processing.array.name=[OLD] Kinetic Processing Array
+gt.blockmachines.gtsr.kinetic.processing.array.new.name=Kinetic Processing Array
 
 # Mega Steam Turbine Array - Cooling Hatch
 
 # Ammonia Plant
-gt.blockmachines.gtsr.ammonia.plant.name=Ammonia Plant
+gt.blockmachines.gtsr.ammonia.plant.name=[OLD] Ammonia Plant
+gt.blockmachines.gtsr.ammonia.plant.new.name=Ammonia Plant
 gtsr.tooltip.ammonia_plant.type=Ammonia Plant, AP
 gtsr.tooltip.ammonia_plant.input_hatch=Input Hatch
 gtsr.tooltip.ammonia_plant.output_bus=Output Bus
@@ -682,13 +701,15 @@ gtsr.gui.ammonia_plant.standby=Standby
 gtsr.gui.ammonia_plant.running=Running
 gtsr.recipe.ammonia_plant=Ammonia Plant
 
-gt.blockmachines.gtsr.air_compressor.name=Air Compressor
+gt.blockmachines.gtsr.air_compressor.name=[OLD] Air Compressor
+gt.blockmachines.gtsr.air_compressor.new.name=Air Compressor
 gtsr.tooltip.air_compressor.ctrl=Front Center
 gtsr.tooltip.air_compressor.input_hatch=Input Hatch (Steam)
 gtsr.tooltip.air_compressor.output_hatch=Output Hatch (Air)
 gtsr.recipe.air_compressor=Air Compressor
 
-gt.blockmachines.gtsr.atmospheric_centrifuge.name=Atmospheric Centrifuge
+gt.blockmachines.gtsr.atmospheric_centrifuge.name=[OLD] Atmospheric Centrifuge
+gt.blockmachines.gtsr.atmospheric_centrifuge.new.name=Atmospheric Centrifuge
 gtsr.tooltip.atmospheric_centrifuge.ctrl=Front Center
 gtsr.tooltip.atmospheric_centrifuge.input_hatch=Input Hatch
 gtsr.tooltip.atmospheric_centrifuge.output_hatch=Output Hatch
@@ -697,7 +718,8 @@ gtsr.recipe.atmospheric_centrifuge=Atmospheric Centrifuge
 item.RareGasSeparationChip.name=Rare Gas Separation Chip
 
 # Gear Steam Compressor
-gt.blockmachines.gtsr.gear.steam.compressor.name=Gear Steam Compressor
+gt.blockmachines.gtsr.gear.steam.compressor.name=[OLD] Gear Steam Compressor
+gt.blockmachines.gtsr.gear.steam.compressor.new.name=Gear Steam Compressor
 gtsr.recipe.gear_steam_compressor=Gear Steam Compressor
 
 # Shared Tooltip Keys
@@ -2033,7 +2055,8 @@ gtsr.tooltip.cluster.unit.logistics.segment_time=By module structure tier: logis
 gtsr.tooltip.cluster.unit.logistics.lubricant=By module structure tier: WIP lubricant %s
 
 # TCDS ThermoChemical Dense Steam Generator
-gt.blockmachines.gtsr.tcds.dense.steam.generator.name=ThermoChemical Dense Steam Generator
+gt.blockmachines.gtsr.tcds.dense.steam.generator.name=[OLD] ThermoChemical Dense Steam Generator
+gt.blockmachines.gtsr.tcds.dense.steam.generator.new.name=ThermoChemical Dense Steam Generator
 item.TcdsBoostChip.name=Dense Steam Chip
 gtsr.tooltip.chip.tcds_dense_steam=Insert into the ThermoChemical Dense Steam Generator controller slot: switches output to Dense Steam or Dense Superheated Steam
 gtsr.tooltip.tcds.type=ThermoChemical Dense Steam Generator, TCDS
@@ -3274,7 +3297,8 @@ gtsr.cache_hub_status.direction_out=Output: hub -> node
 
 # Spacetime engineering and prosperity industrial materials (v1.20.83)
 item.SpacetimeAnchorBeacon.name=Spacetime Anchor Beacon
-gt.blockmachines.gtsr.spacetime.calibration.name=Spacetime Singularity Calibration Engineering
+gt.blockmachines.gtsr.spacetime.calibration.name=[OLD] Spacetime Singularity Calibration Engineering
+gt.blockmachines.gtsr.spacetime.calibration.new.name=Spacetime Singularity Calibration Engineering
 gtsr.anchor.marked=Current position saved as the spacetime anchor.
 gtsr.anchor.cooldown=The spacetime anchor is still cooling down.
 gtsr.anchor.unmarked=No anchor saved: hold Alt and right-click to mark your position.
@@ -5886,3 +5910,46 @@ gtsr.aggregator_config.deluxe.controller_slot=Top left is the controller slot.
 gtsr.aggregator_config.deluxe.ore_mode=Ore mode
 gtsr.aggregator_config.deluxe.fortune=Fortune
 gtsr.aggregator_config.deluxe.directional=Directional mode
+
+# Controller structure transition
+gtsr.tooltip.transition.removal=This controller will be removed in the next GTSR release.
+gtsr.tooltip.transition.nei.controller=§4See NEI for the workbench conversion.
+gtsr.tooltip.transition.nei.cluster=§4See NEI to make a Mineral Processing Integration Center.
+gtsr.tooltip.transition.nei.module=§4See NEI for the matching module pack.
+gtsr.tooltip.transition.structure.anchor=%1$d from the left, %2$d above the base, %3$d behind the front edge.
+gtsr.tooltip.transition.structure.ports_count=%s casing slots can take hatches or buses.
+gtsr.tooltip.transition.structure.hub_slots=%1$s storage-unit slots and %2$s hatch slots.
+gtsr.tooltip.transition.structure.retained_casings=Leave at least %s machine casings in the structure.
+gtsr.tooltip.transition.structure.glass_tiered=Observation windows take HV glass with bronze, EV with steel through titanium, or IV with tungsten steel.
+gtsr.tooltip.transition.structure.glass_steel=Observation windows take EV glass with steel through titanium, or IV with tungsten steel.
+gtsr.tooltip.transition.structure.glass_solar=Observation windows take HV glass with bronze or EV with steel.
+gtsr.tooltip.transition.structure.air=Keep the %s air cells shown by the projector clear.
+gtsr.tooltip.transition.structure.focus=Leave the projected singularity space empty.
+gtsr.tooltip.transition.structure.double_focus=Leave both projected singularity spaces empty.
+gtsr.tooltip.transition.structure.hub_layers=Set projector channel height to %1$d–%2$d layers.
+gtsr.tooltip.transition.structure.turbine_rings=Set projector channel lenght to %1$d–%2$d ring groups. Each extra group adds 12 blocks of depth.
+gtsr.tooltip.transition.structure.glass_fixed=Observation windows accept any %s glass.
+gtsr.tooltip.transition.structure.steam_hub_array=Match the casings, pipes, gearboxes, frames and storage units from bronze through tungsten steel.|Fit at least one matching storage unit, a steam hub input and a steam hub output hatch.
+gtsr.tooltip.transition.structure.water_hub_array=Match the casings, pipes, frames and storage units from bronze through tungsten steel.|Fit at least one matching storage unit, a fluid hub input and a fluid hub output hatch.
+gtsr.tooltip.transition.structure.singularity_drilling_hub=Use steel casings, pipes, gears, fireboxes and frames.|Fit a steam inlet, an output bus and a fluid output hatch. Cooling hatches are optional.
+gtsr.tooltip.transition.structure.steam_fluid_drill=Match the mechanical casings, pipes, gearboxes and frames from bronze through tungsten steel.|Fit a steam inlet and a fluid output hatch. Cooling hatches are optional.
+gtsr.tooltip.transition.structure.crust_steam_borer=Match the mechanical casings, pipes, gears, fireboxes and frames from bronze through tungsten steel.|Fit a steam inlet and an output bus. Cooling hatches are optional.
+gtsr.tooltip.transition.structure.singularity_crust_steam_borer=Use steel casings, pipes, gearboxes and frames.|Fit a steam inlet and input and output buses. Cooling hatches are optional.|Keep the bottom of the well open and leave two blocks clear in front of the ports.
+gtsr.tooltip.transition.structure.vein_steam_pyrolyzer=Match the mechanical casings, gearboxes, fireboxes and frames from bronze through tungsten steel.|Fit a steam inlet. Add an output bus or cooling hatch to collect items or steam return.
+gtsr.tooltip.transition.structure.large_steam_furnace=Match the mechanical casings, fireboxes and frames from bronze through tungsten steel.|Fit a steam inlet, an input bus or dual input hatch, and an output bus.
+gtsr.tooltip.transition.structure.air_compressor=Match the mechanical casings, pipes, gearboxes and frames from bronze through tungsten steel.|Fit a steam inlet and a fluid output hatch. Cooling hatches are optional.
+gtsr.tooltip.transition.structure.atmospheric_centrifuge=Match the mechanical casings, gearboxes and frames from bronze through tungsten steel.|Fit a steam inlet and 1–10 fluid outputs. You can add up to 10 fluid inputs plus cooling hatches.
+gtsr.tooltip.transition.structure.large_geothermal_steam_boiler=Match the casings, gearboxes, fireboxes and frames from bronze through tungsten steel.|Fit a water inlet and a steam or fluid output hatch.|Fill the projected water cells before running.
+gtsr.tooltip.transition.structure.large_solar_overpressure_array=Match bronze or steel casings, gears, pipes and frames. Match the basin's metal and glass to its tier.|Fit a water inlet and a fluid output hatch.|Fill the projected water cells and leave open sky above the collectors.
+gtsr.tooltip.transition.structure.tcds_controller=Use clean stainless steel machine casings, stainless steel frames.|Fit a maintenance hatch, muffler, fluid inputs for fuel, air and water, and a fluid outlet.
+gtsr.tooltip.transition.structure.mega_steam_turbine_array=Match the body material from steel through tungsten steel. Use one LV–UV casing tier. Shaft glass must meet that tier.|Fit a steam inlet, a fluid output or cooling hatch, and a dynamo. Leave one voltage casing in the hatch bank.
+gtsr.tooltip.transition.structure.kinetic_processing_array=Match the body from steel through tungsten steel. Fit nine same-tier LV–UMV casings below the hammer.|Fit a superheated steam inlet, an energy hatch, a recipe input and an output.|The windows must meet the voltage casing tier.
+gtsr.tooltip.transition.structure.large_coke_oven=Match the casings, pipes, gears, fireboxes and frames from bronze through tungsten steel. Use the projected firebricks.|Fit an input bus or dual input hatch and an output bus. Add a fluid output for creosote.
+gtsr.tooltip.transition.structure.siemens_martin_furnace=Use steel casings, pipes, gearboxes and frames with the projected fireboxes and firebricks.|Fit an input bus or dual input hatch, an output bus and a superheated steam inlet.
+gtsr.tooltip.transition.structure.ammonia_plant=Use solid steel casings, steel pipes, fireboxes and frames with the chemical plant casings shown by the projector.|Fit a fluid input or dual input hatch, an output bus and a fluid output. Both casing banks accept ports.
+gtsr.tooltip.transition.structure.gear_steam_compressor=Match the mechanical casings, pipes, gearboxes and frames in bronze or steel.|Fit a steam or fluid inlet plus a fluid output or cooling hatch.
+gtsr.tooltip.transition.structure.heavy_steam_turbine=Match the mechanical casings, pipes, gearboxes and frames from bronze through tungsten steel.|Fit a steam inlet, a fluid output and a dynamo. Both casing banks accept multi-amp dynamos.
+gtsr.tooltip.transition.structure.critical_singularity_compressor=Use the projected containment casings, borosilicate glass and the two specified frame materials.|Fit a dense steam inlet and input and output buses. Add a return hatch for spent steam.
+gtsr.tooltip.transition.structure.dense_state_manipulator=Use the projected containment casings, borosilicate glass and rhodium-plated palladium frames.|Fit a steam inlet, fuel and recipe inputs, and output ports. Add a return hatch for spent steam.
+gtsr.tooltip.transition.structure.steam_singularity_entangler=Use solid steel casings, steel pipes, steel frames.|Fit a steam inlet and input and output buses. Add a return hatch for spent steam.
+gtsr.tooltip.transition.structure.spacetime_calibration=Use the projected reinforced blocks, borosilicate glass, casings and rhodium-plated palladium frames.|Fit a maintenance hatch and power input rated for at least 32,768 EU/t combined.

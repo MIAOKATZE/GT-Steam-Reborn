@@ -24,16 +24,19 @@ import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace;
 import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.compat.IGTSRRedstoneHatchCheck;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchCheck;
 import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchLimitError;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 
 import appeng.me.helpers.IGridProxyable;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.structure.error.PositionedStructureError;
 import gregtech.api.structure.error.StructureError;
@@ -97,6 +100,11 @@ public abstract class StructureCheckerMixin {
         if (te instanceof IGregTechTileEntity) {
             IMetaTileEntity mte = ((IGregTechTileEntity) te).getMetaTileEntity();
             if (mte instanceof MTEGTSRRedstoneHatch) {
+                if (instance instanceof MTEEnhancedMultiBlockBase<?>controller
+                    && GtsrStructureRecovery.applies(controller)
+                    && ControllerRevision.isNew(controller.mName)
+                    && controller.getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+                    && !reviewed.isPort(element)) return;
                 MTEGTSRRedstoneHatch hatch = (MTEGTSRRedstoneHatch) mte;
                 GTSRRedstoneHatchCheck check = instance instanceof IGTSRRedstoneHatchCheck
                     ? ((IGTSRRedstoneHatchCheck) instance).getGTSRRedstoneHatchCheck()
@@ -119,7 +127,7 @@ public abstract class StructureCheckerMixin {
                     hatch.setController((IMetaTileEntity) instance);
                     gtsr$boundRedstoneHatches.add(hatch);
                 }
-                // 解析结果显式返回；解析失败不否决结构，确保红石仓仍可替换任意结构位。
+                // 底材贴图解析失败不影响红石仓通过结构校验。
                 applyStructureTexture(element, world, x, y, z, hatch);
                 cir.setReturnValue(true);
             }

@@ -396,6 +396,8 @@ val verifySolarTooltipContracts = tasks.register<JavaExec>("verifySolarTooltipCo
 }
 
 mapOf(
+    "verifyReviewedStructures" to "com.miaokatze.gtsr.common.structure.ReviewedStructureContracts",
+    "verifyReviewedEffects" to "com.miaokatze.gtsr.common.machinevisual.ReviewedEffectsContract",
     "verifyMegaTurbinePolicy" to "com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicyContract",
     "verifyMegaTurbineTooltip" to "com.miaokatze.gtsr.client.tooltip.MegaTurbineTooltipContract",
     "verifyReviewedTooltipCatalog" to "com.miaokatze.gtsr.client.tooltip.ReviewedTooltipCatalogContract",

@@ -509,7 +509,10 @@ public final class MachineVisualVisibility {
             Block block = entry.world.getBlock(x, y, z);
             int metadata = entry.world.getBlockMetadata(x, y, z);
             if (!group.members.get(i)
-                .matches(block, metadata)) return null;
+                .matches(block, metadata)
+                && !group.members.get(i)
+                    .matches(block, block.getDamageValue(entry.world, x, y, z)))
+                return null;
             CellEntry prior = CELLS.get(key(x, y, z));
             if (prior != null && prior.owner != entry
                 && ((prior.owner.mask | prior.owner.restoringMask) & prior.groupBit) != 0) return null;

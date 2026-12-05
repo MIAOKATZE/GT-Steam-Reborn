@@ -12,7 +12,9 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
+import com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarWorldGenerator.Layout;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 
 import thaumcraft.api.aspects.Aspect;
@@ -23,7 +25,7 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
 
     public static final int ACTIVATION_TICKS = 200;
     private String instance = "";
-    private boolean paid;
+    private boolean paid, newLayout;
     private int activationTicks;
 
     public TileSpacetimeAltar() {
@@ -38,6 +40,59 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
     public void bind(String id) {
         instance = id;
         sync();
+    }
+
+    void bindNew(String id) {
+        newLayout = true;
+        setVisualPreset(SingularityPreset.ALTAR_LENS);
+        bind(id);
+    }
+
+    Layout layout() {
+        return SpacetimeAltarWorldGenerator.layout(newLayout);
+    }
+
+    boolean inFootprint(EntityPlayer player) {
+        if (!newLayout) return Math.abs(player.posX - (xCoord + .5)) <= 7 && Math.abs(player.posZ - (zCoord + .5)) <= 7
+            && player.posY >= yCoord - 8
+            && player.posY <= yCoord + 7;
+        Layout layout = layout();
+        double px = player.posX - xCoord
+            + layout.core()
+                .x();
+        double py = player.posY - yCoord
+            + layout.core()
+                .y();
+        double pz = player.posZ - zCoord
+            + layout.core()
+                .z();
+        return px >= 0 && px < layout.width() && py >= 0 && py <= layout.height() && pz >= 0 && pz < layout.depth();
+    }
+
+    @Override
+    public double getVisualZOffset() {
+        return newLayout ? .5 : .9;
+    }
+
+    @Override
+    protected SingularityPreset defaultVisual() {
+        return SingularityPreset.ALTAR_LENS;
+    }
+
+    @Override
+    public boolean usesLegacyVisual() {
+        return !newLayout && !hasExplicitVisual();
+    }
+
+    @Override
+    public boolean isVisualWorking() {
+        return paid;
+    }
+
+    @Override
+    public float visualSeconds(float partialTick) {
+        return activationTicks < ACTIVATION_TICKS ? (activationTicks + partialTick) / 20F
+            : super.visualSeconds(partialTick);
     }
 
     public boolean isPaid() {
@@ -106,16 +161,14 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
         if (worldObj.getTotalWorldTime() % 20 == 0) {
             for (Object object : worldObj.playerEntities) {
                 EntityPlayerMP player = (EntityPlayerMP) object;
-                if (Math.abs(player.posX - (xCoord + .5)) <= 7 && Math.abs(player.posZ - (zCoord + .5)) <= 7
-                    && player.posY >= yCoord - 8
-                    && player.posY <= yCoord + 7) SpacetimeAltarStory.enter(player, instance);
+                if (inFootprint(player)) SpacetimeAltarStory.enter(player, instance);
             }
         }
         if (isActive()) attract();
     }
 
     private void attract() {
-        double cx = xCoord + .5, cy = yCoord + .5, cz = zCoord + .9;
+        double cx = xCoord + .5, cy = yCoord + .5, cz = zCoord + getVisualZOffset();
         List<?> nearby = worldObj.getEntitiesWithinAABB(
             EntityPlayerMP.class,
             AxisAlignedBB.getBoundingBox(cx - 4, cy - 8, cz - 6, cx + 4, cy + 5, cz + 6));
@@ -178,6 +231,7 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
         tag.setString("altarInstance", instance);
         tag.setBoolean("altarPaid", paid);
         tag.setInteger("altarTicks", activationTicks);
+        tag.setBoolean("altarNewLayout", newLayout);
     }
 
     @Override
@@ -186,7 +240,8 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
         instance = tag.getString("altarInstance");
         paid = tag.getBoolean("altarPaid");
         activationTicks = Math.max(0, Math.min(ACTIVATION_TICKS, tag.getInteger("altarTicks")));
-        setParams(12, 0, 0, -1, ATTRIBUTE_NULL_PLUS, "light_blue", 12);
+        newLayout = tag.getBoolean("altarNewLayout");
+        applyParams(12, 0, 0, -1, ATTRIBUTE_NULL_PLUS, "light_blue", 12);
         setDestroyBlocks(false);
     }
 }

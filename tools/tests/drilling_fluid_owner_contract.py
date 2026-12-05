@@ -50,7 +50,7 @@ class SourceNode extends FixtureParent {
  FluidStack mPendingFluid;int mDrillTier=2;
  int mTipDepth,mStatus,mCycleTimer,mExtractionCounter,mDisplayRate,mLastExtractedAmount;
  boolean mAtBedrock,mDisabled,mHasStarted,mSoftDisabled,mRetractDone,mForcedRetract;
- String mLastFluidName;Object mLockedFluid;
+ String mLastFluidName, mLastFluidRegistryName = "";Object mLockedFluid;
  __NODE__
  void retry(MTESingularityDrillingHub hub){__RETRY__}
 }

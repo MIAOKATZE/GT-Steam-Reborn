@@ -77,6 +77,9 @@ public class CommonProxy {
         return null;
     }
 
+    public void emitReviewedExhaust(gregtech.api.interfaces.metatileentity.IMetaTileEntity owner,
+        com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing, long tick, boolean working) {}
+
     public void renderMachineVisual(com.miaokatze.gtsr.common.machinevisual.MachineVisualHost host, double x, double y,
         double z, float partialTick) {}
 

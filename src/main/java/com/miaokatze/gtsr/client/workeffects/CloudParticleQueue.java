@@ -50,6 +50,7 @@ public final class CloudParticleQueue {
         private final int count;
         private final float scale;
         private final boolean eachEmitter;
+        private List<ReviewedExhaust.Puff> reviewed;
 
         private Request(IMetaTileEntity owner, ExtendedFacing facing, List<Emitter> emitters, int count, float scale,
             boolean eachEmitter) {
@@ -88,6 +89,10 @@ public final class CloudParticleQueue {
         submit(owner, facing, emitters, count, scale, false);
     }
 
+    static void submitReviewed(IMetaTileEntity owner, ExtendedFacing facing, List<ReviewedExhaust.Puff> puffs) {
+        submit(new Request(owner, facing, java.util.Collections.emptyList(), puffs.size(), 1F, false), puffs);
+    }
+
     /** One particle per outlet, subject to the same owner and global budgets. */
     public static void submitEach(IMetaTileEntity owner, ExtendedFacing facing, List<Emitter> emitters, float scale) {
         submit(owner, facing, emitters, emitters.size(), scale, true);
@@ -95,6 +100,14 @@ public final class CloudParticleQueue {
 
     private static void submit(IMetaTileEntity owner, ExtendedFacing facing, List<Emitter> emitters, int count,
         float scale, boolean eachEmitter) {
+        if (emitters.isEmpty()) return;
+        submit(new Request(owner, facing, emitters, Math.min(MAX_PER_OWNER, count), scale, eachEmitter), null);
+    }
+
+    private static void submit(Request request, List<ReviewedExhaust.Puff> puffs) {
+        IMetaTileEntity owner = request.owner();
+        int count = request.count();
+        request.reviewed = puffs;
         Minecraft mc = Minecraft.getMinecraft();
         World world = mc.theWorld;
         if (world != requestWorld) {
@@ -104,7 +117,6 @@ public final class CloudParticleQueue {
         }
         if (MachineVisualClient.quality() == MachineVisualClient.Quality.OFF || mc.gameSettings.particleSetting == 2
             || count <= 0
-            || emitters.isEmpty()
             || !isLive(owner, world)) return;
         IGregTechTileEntity base = owner.getBaseMetaTileEntity();
         if (mc.renderViewEntity == null
@@ -115,7 +127,7 @@ public final class CloudParticleQueue {
             dropped += count;
             return;
         }
-        REQUESTS.put(owner, new Request(owner, facing, emitters, Math.min(MAX_PER_OWNER, count), scale, eachEmitter));
+        REQUESTS.put(owner, request);
     }
 
     public static boolean isLive(IMetaTileEntity owner, World world) {
@@ -166,6 +178,10 @@ public final class CloudParticleQueue {
 
     private static boolean spawn(Request request, World world, int round) {
         if (!isLive(request.owner(), world)) return false;
+        if (request.reviewed != null) {
+            Minecraft.getMinecraft().effectRenderer.addEffect(new ReviewedCloudFX(world, request.reviewed.get(round)));
+            return true;
+        }
         Emitter emitter = request.emitters()
             .get(
                 request.eachEmitter ? round

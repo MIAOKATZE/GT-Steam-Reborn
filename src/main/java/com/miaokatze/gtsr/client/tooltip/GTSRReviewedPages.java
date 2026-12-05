@@ -29,6 +29,7 @@ import net.minecraft.util.ResourceLocation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
 import com.miaokatze.gtsr.common.machine.MTESingularityCompartmentBase;
@@ -170,13 +171,16 @@ public final class GTSRReviewedPages {
                         .appendReplacement(resolved, "[item:gregtech:gt.blockmachines@" + registration.getMeta() + "|");
                 }
                 matcher.appendTail(resolved);
-                Entry entry = new Entry(
-                    machine,
-                    new JsonParser().parse(resolved.toString())
-                        .getAsJsonObject());
-                if (owners.computeIfAbsent(target, ignored -> new HashMap<>())
-                    .put(damage, entry) != null)
+                JsonObject localized = new JsonParser().parse(resolved.toString())
+                    .getAsJsonObject();
+                Map<Integer, Entry> entries = owners.computeIfAbsent(target, ignored -> new HashMap<>());
+                if (entries.put(damage, new Entry(machine, localized)) != null)
                     throw new IllegalArgumentException("Duplicate reviewed item " + o.get("id"));
+                ControllerRevision revision = machine ? ControllerRevision.byMeta(damage) : null;
+                if (revision != null && revision.newId() == damage
+                    && entries.put(revision.oldId(), new Entry(true, localized)) != null) {
+                    throw new IllegalArgumentException("Duplicate legacy reviewed item " + o.get("id"));
+                }
             }
         } catch (FileNotFoundException unavailableTranslation) {
             // The reviewed catalog ships in its authored language; legacy resource keys cover other locales.
@@ -203,6 +207,7 @@ public final class GTSRReviewedPages {
             else if (!tiers.has("detail")) page.twoTiers();
             NativeTooltipPage.Tier tier = page.tier();
             if (fixed.containsKey(tier)) return fixed.get(tier);
+            GTSRTooltipHandler.addTransitionWarning(page, meta);
             boolean cache = !(stack.getItem() instanceof PortableWeapons.AmmoItem
                 || stack.getItem() instanceof SpacetimeAnchorBeacon);
             for (JsonElement e : tiers.getAsJsonArray(

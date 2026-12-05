@@ -27,8 +27,11 @@ public enum MetaTileEntityID {
     STEAM_HUB_ARRAY(50),
     WATER_HUB_ARRAY(51),
     SINGULARITY_DRILLING_HUB(52),
+    STEAM_HUB_ARRAY_NEW(53),
+    WATER_HUB_ARRAY_NEW(54),
+    SINGULARITY_DRILLING_HUB_NEW(55),
 
-    // --- 多方块机器: 蒸汽基类段 (相对 100-109) ---
+    // --- 多方块机器: 蒸汽基类段 (相对 100-119) ---
     STEAM_FLUID_DRILL(100),
     CRUST_STEAM_BORER(101),
     SINGULARITY_CRUST_STEAM_BORER(102),
@@ -42,6 +45,16 @@ public enum MetaTileEntityID {
     // （15065-15082+，随版本增长），即 BASE=14700 下本 mod 可用相对 ID 上限 364；
     // 相对 365/366 已被 GT5U 占用、禁用（v1.20.2 曾占用 366 与 GT5U 无线能量仓注册冲突的教训）。
     TCDS_CONTROLLER(109),
+    STEAM_FLUID_DRILL_NEW(110),
+    CRUST_STEAM_BORER_NEW(111),
+    SINGULARITY_CRUST_STEAM_BORER_NEW(112),
+    VEIN_STEAM_PYROLYZER_NEW(113),
+    LARGE_STEAM_FURNACE_NEW(114),
+    AIR_COMPRESSOR_NEW(115),
+    ATMOSPHERIC_CENTRIFUGE_NEW(116),
+    LARGE_GEOTHERMAL_STEAM_BOILER_NEW(117),
+    LARGE_SOLAR_OVERPRESSURE_ARRAY_NEW(118),
+    TCDS_CONTROLLER_NEW(119),
 
     // --- 多方块机器: 工作机器段 (相对 150-199) ---
     MEGA_STEAM_TURBINE_ARRAY(150),
@@ -53,6 +66,13 @@ public enum MetaTileEntityID {
     REINFORCED_BRICK_BLAST_FURNACE(156),
     HEAVY_STEAM_TURBINE(157),
     ORE_INTEGRATION_CENTER(158),
+    MEGA_STEAM_TURBINE_ARRAY_NEW(159),
+    KINETIC_PROCESSING_ARRAY_NEW(160),
+    LARGE_COKE_OVEN_NEW(161),
+    SIEMENS_MARTIN_FURNACE_NEW(162),
+    AMMONIA_PLANT_NEW(163),
+    GEAR_STEAM_COMPRESSOR_NEW(164),
+    HEAVY_STEAM_TURBINE_NEW(165),
 
     // --- 多方块机器: 临界段 (相对 200-249) ---
     CRITICAL_SINGULARITY_COMPRESSOR(200),
@@ -69,6 +89,10 @@ public enum MetaTileEntityID {
     CRITICAL_BATTERY(211),
     CRITICAL_ASSEMBLY(212),
     CRITICAL_ACCELERATOR(213),
+    CRITICAL_SINGULARITY_COMPRESSOR_NEW(214),
+    DENSE_STATE_MANIPULATOR_NEW(215),
+    STEAM_SINGULARITY_ENTANGLER_NEW(216),
+    SPACETIME_CALIBRATION_NEW(217),
 
     // --- 仓室段 (相对 250-350) ---
     STEAM_INPUT_HATCH_GENERIC(250),
@@ -123,18 +147,20 @@ public enum MetaTileEntityID {
     ;
 
     public final int ID;
+    final int defaultId;
 
     private static final int BASE = 14700;
 
     /**
      * 新段位规则（BASE = 14700）：
-     * 单方块 0-49 / 枢纽 50-99 / 蒸汽基类 100-109（TCDS 控制器 = 109，绝对 14809）/ 工作机器 150-199 / 临界 200-249 / 仓室 250-350。
+     * 单方块 0-49 / 枢纽 50-99 / 蒸汽基类 100-119（TCDS 控制器 = 109，绝对 14809）/ 工作机器 150-199 / 临界 200-249 / 仓室 250-350。
      * 集群段 351-364：蒸汽动力矿物处理物流工程集群（总控 1 + 工作 7 + 增幅 5 + 物流 1）。
      * 硬边界：相对 365+ = 绝对 15065+ 属 GT5U（.133 起 EV*AWirelessEnergyHatch 连续占用区 15065-15082+，随版本增长），本 mod 禁用。
      * 教训：v1.20.2 曾将 TCDS 控制器置于相对 366，落入上述 GT5U 占用区引发注册冲突，v1.20.3 迁至蒸汽基类段 109。
      */
     MetaTileEntityID(int relative) {
-        this.ID = BASE + Config.metaIdOffset + relative;
+        this.defaultId = BASE + relative;
+        this.ID = defaultId + Config.metaIdOffset;
     }
 
 }

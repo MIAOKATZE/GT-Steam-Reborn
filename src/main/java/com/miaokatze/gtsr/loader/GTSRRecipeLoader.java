@@ -9,6 +9,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndus
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.loader.recipes.AbyssalObsessionRecipes;
 import com.miaokatze.gtsr.loader.recipes.ClusterRecipes;
+import com.miaokatze.gtsr.loader.recipes.ControllerConversionRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMEHatchRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMachineRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalManufacturingRecipes;
@@ -41,7 +42,9 @@ public class GTSRRecipeLoader implements Runnable {
     /** Register native research and manufacturing pairs before downstream assembly line consumers build their maps. */
     public static void registerNativeAssemblyLineRecipes() {
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
-            registerGroup("OreIntegrationCenterResearch", OreIntegrationCenterRecipes::registerResearchAssemblyLineRecipes);
+            registerGroup(
+                "OreIntegrationCenterResearch",
+                OreIntegrationCenterRecipes::registerResearchAssemblyLineRecipes);
         }
         registerGroup("CriticalMachineResearch", CriticalManufacturingRecipes::registerResearchAssemblyLineRecipes);
     }
@@ -92,6 +95,7 @@ public class GTSRRecipeLoader implements Runnable {
         registerGroup("Implosion", MiscRecipes::registerImplosionRecipes); // 聚爆压缩机：2 临界奇点 → 8 普通奇点
         registerGroup("DenseStateManipulatorDisplay", DisplayRecipes::registerDenseStateManipulatorDisplayRecipes);
         registerGroup("ReinforcedBrickBlastFurnace", MiscRecipes::registerReinforcedBrickBlastFurnaceRecipe);
+        registerGroup("ControllerConversions", ControllerConversionRecipes::register);
         registerGroup("Cluster", ClusterRecipes::addRecipes); // One-way legacy machine migration.
         registerGroup("ProsperityIndustrial", ProsperityIndustrialRecipes::registerAll);
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {

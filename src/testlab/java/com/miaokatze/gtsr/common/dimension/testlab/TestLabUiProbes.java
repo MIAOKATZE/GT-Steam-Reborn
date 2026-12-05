@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 
@@ -21,7 +22,7 @@ public final class TestLabUiProbes {
             if (id == MetaTileEntityID.ORE_INTEGRATION_CENTER && !MTEMineralIntegrationCenter.REGISTRATION_ENABLED)
                 continue;
             tasks.add(new TestLabUiTask(id, false));
-            if (id.name()
+            if (!ControllerRevision.isNewMeta(id.ID) && id.name()
                 .startsWith("CRITICAL_") && id != MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR) {
                 tasks.add(new TestLabUiTask(id, true));
             }

@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,12 +20,15 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.recipe.CriticalShellCatalog;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
@@ -36,13 +40,16 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.MetaTileEntityIDs;
 import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.TierEU;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDataAccess;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.AssemblyLineUtils;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe.RecipeAssemblyLine;
+import gregtech.api.util.GTShapelessRecipe;
 import gregtech.common.tileentities.machines.basic.MTEScanner;
 import gregtech.common.tileentities.machines.multi.MTEAssemblyLine;
 import gtPlusPlus.core.material.MaterialsAlloy;
@@ -57,12 +64,23 @@ final class TestLabNativeResearch implements TestLabTask {
     private static final int DENIAL_TICKS = 120;
     private static final long COMPUTATION_FIXTURE_PER_TICK = 8192;
     private static final List<CenterController> CENTER_CONTROLLERS = Arrays.asList(
-        new CenterController(CenterModule.CRUSHER, ItemList.MacerationStack, MetaTileEntityIDs.Industrial_MacerationStack),
+        new CenterController(
+            CenterModule.CRUSHER,
+            ItemList.MacerationStack,
+            MetaTileEntityIDs.Industrial_MacerationStack),
         new CenterController(CenterModule.WASHER, ItemList.OreWashingPlant, MetaTileEntityIDs.Industrial_WashPlant),
         new CenterController(CenterModule.SIFTER, ItemList.LargeSifter, MetaTileEntityIDs.Industrial_Sifter),
-        new CenterController(CenterModule.CENTRIFUGE, ItemList.IndustrialCentrifuge, MetaTileEntityIDs.Industrial_Centrifuge),
-        new CenterController(CenterModule.ELECTROLYZER, ItemList.IndustrialElectrolyzer, MetaTileEntityIDs.Industrial_Electrolyzer),
-        new CenterController(CenterModule.THERMAL_CENTRIFUGE, ItemList.LargeThermalRefinery,
+        new CenterController(
+            CenterModule.CENTRIFUGE,
+            ItemList.IndustrialCentrifuge,
+            MetaTileEntityIDs.Industrial_Centrifuge),
+        new CenterController(
+            CenterModule.ELECTROLYZER,
+            ItemList.IndustrialElectrolyzer,
+            MetaTileEntityIDs.Industrial_Electrolyzer),
+        new CenterController(
+            CenterModule.THERMAL_CENTRIFUGE,
+            ItemList.LargeThermalRefinery,
             MetaTileEntityIDs.Industrial_ThermalCentrifuge));
 
     private Map<String, Object> evidence;
@@ -106,10 +124,14 @@ final class TestLabNativeResearch implements TestLabTask {
     public void start(WorldServer world, int x, int y, int z) {
         evidence = new LinkedHashMap<>(TestLabResearchStartup.verify());
         evidence.put("centerControllerRecipes", verifyCenterControllerRecipes());
+        evidence.put("gtsrControllerTransition", verifyControllerTransition());
         RecipeAssemblyLine scan = findRecipe(CenterModuleItems.stack(CenterModule.CRUSHER, 3));
         RecipeAssemblyLine computation = findRecipe(GTSRItemList.CriticalLoom.get(1));
 
-        scannerTile = placeMachine(world, new Position(x + 16, y, z + 12), ItemList.ScannerLuV.get(1),
+        scannerTile = placeMachine(
+            world,
+            new Position(x + 16, y, z + 12),
+            ItemList.ScannerLuV.get(1),
             ForgeDirection.NORTH);
         scanner = (MTEScanner) scannerTile.getMetaTileEntity();
         power(scannerTile);
@@ -126,8 +148,7 @@ final class TestLabNativeResearch implements TestLabTask {
     public TestLabReport.Result tick(WorldServer world, int elapsedTicks) {
         sawScannerProgress |= scanner.mProgresstime > 0;
         sawComputationProgress |= station.computationRemaining > 0;
-        if (scannedStick == null)
-            scannedStick = takeStick(scannerTile, scanner.getOutputSlot(), scanLine.recipe);
+        if (scannedStick == null) scannedStick = takeStick(scannerTile, scanner.getOutputSlot(), scanLine.recipe);
         if (computedStick == null) computedStick = takeStick(stationOutput, -1, computationLine.recipe);
 
         if (elapsedTicks >= DENIAL_TICKS && !checkedWithoutFlash) {
@@ -167,7 +188,8 @@ final class TestLabNativeResearch implements TestLabTask {
         evidence.put("nativeAssemblyLinesConsumedInputsAndProducedTargets", true);
         evidence.put("crusherModuleIIIProduced", true);
         evidence.put("tectechComputingFixturePerTick", COMPUTATION_FIXTURE_PER_TICK);
-        return new TestLabReport.Result(TestLabReport.Status.PASS,
+        return new TestLabReport.Result(
+            TestLabReport.Status.PASS,
             "Checked 22 native recipe pairs at cold start; native scanner and research station produced sticks "
                 + "that authorized both real assembly lines through ordinary data access hatches",
             evidence);
@@ -185,11 +207,18 @@ final class TestLabNativeResearch implements TestLabTask {
     @Override
     public String debug(WorldServer world) {
         return "scannerProgress=" + (scanner == null ? 0 : scanner.mProgresstime)
-            + ", computationRemaining=" + (station == null ? 0 : station.computationRemaining)
-            + ", scanned=" + (scannedStick != null) + ", computed=" + (computedStick != null)
-            + ", authorized=" + authorized
-            + ", scanLine=" + (scanLine == null ? "missing" : scanLine.controller.mProgresstime)
-            + ", computationLine=" + (computationLine == null ? "missing" : computationLine.controller.mProgresstime);
+            + ", computationRemaining="
+            + (station == null ? 0 : station.computationRemaining)
+            + ", scanned="
+            + (scannedStick != null)
+            + ", computed="
+            + (computedStick != null)
+            + ", authorized="
+            + authorized
+            + ", scanLine="
+            + (scanLine == null ? "missing" : scanLine.controller.mProgresstime)
+            + ", computationLine="
+            + (computationLine == null ? "missing" : computationLine.controller.mProgresstime);
     }
 
     private void buildStation(WorldServer world, Position position) {
@@ -206,26 +235,43 @@ final class TestLabNativeResearch implements TestLabTask {
             }
         }
         station.construct(researchStation, false);
-        BaseMetaTileEntity holder = placeMachine(world, position.offset(alignment, 0, 0, -3),
-            CustomItemList.holder_Hatch.get(1), ForgeDirection.SOUTH);
-        BaseMetaTileEntity energy = placeMachine(world, position.offset(alignment, -1, -1, 2),
-            ItemList.Hatch_Energy_UHV.get(1), ForgeDirection.SOUTH);
+        BaseMetaTileEntity holder = placeMachine(
+            world,
+            position.offset(alignment, 0, 0, -3),
+            CustomItemList.holder_Hatch.get(1),
+            ForgeDirection.SOUTH);
+        BaseMetaTileEntity energy = placeMachine(
+            world,
+            position.offset(alignment, -1, -1, 2),
+            ItemList.Hatch_Energy_UHV.get(1),
+            ForgeDirection.SOUTH);
         power(energy);
-        placeMachine(world, position.offset(alignment, 0, -1, 2), ItemList.Hatch_Maintenance.get(1), ForgeDirection.SOUTH);
-        computationSource = placeMachine(world, position.offset(alignment, 1, -1, 2),
-            CustomItemList.hatch_CreativeData.get(1), ForgeDirection.SOUTH);
+        placeMachine(
+            world,
+            position.offset(alignment, 0, -1, 2),
+            ItemList.Hatch_Maintenance.get(1),
+            ForgeDirection.SOUTH);
+        computationSource = placeMachine(
+            world,
+            position.offset(alignment, 1, -1, 2),
+            CustomItemList.hatch_CreativeData.get(1),
+            ForgeDirection.SOUTH);
         MTEHatchCreativeData computations = (MTEHatchCreativeData) computationSource.getMetaTileEntity();
         NBTTagCompound fixtureSettings = new NBTTagCompound();
         computations.saveNBTData(fixtureSettings);
         fixtureSettings.setLong("computation", COMPUTATION_FIXTURE_PER_TICK);
         computations.loadNBTData(fixtureSettings);
         computationSource.enableWorking();
-        stationOutput = placeMachine(world, position.offset(alignment, -1, 0, 2), ItemList.Hatch_Output_Bus_LV.get(1),
+        stationOutput = placeMachine(
+            world,
+            position.offset(alignment, -1, 0, 2),
+            ItemList.Hatch_Output_Bus_LV.get(1),
             ForgeDirection.SOUTH);
         stationOutput.disableWorking();
         placeMachine(world, position.offset(alignment, 1, 0, 2), ItemList.Hatch_Input_LuV.get(1), ForgeDirection.SOUTH);
         station.fixAllIssues();
-        if (!station.checkStructure(true, stationTile)) throw new IllegalStateException("Native research station did not form");
+        if (!station.checkStructure(true, stationTile))
+            throw new IllegalStateException("Native research station did not form");
         holder.setInventorySlotContents(0, CriticalShellCatalog.shell("v2_loom_controller", 1));
         stationTile.setInventorySlotContents(station.getControllerSlotIndex(), ItemList.Tool_DataStick.get(1));
         stationTile.enableWorking();
@@ -238,7 +284,8 @@ final class TestLabNativeResearch implements TestLabTask {
             ItemStack stick = source.getStackInSlot(i);
             if (stick == null) continue;
             if (!ItemList.Tool_DataStick.isStackEqual(stick, false, true)
-                || !AssemblyLineUtils.findALRecipeFromDataStick(stick).contains(recipe)) {
+                || !AssemblyLineUtils.findALRecipeFromDataStick(stick)
+                    .contains(recipe)) {
                 throw new IllegalStateException("Real research produced the wrong stick for " + recipe.mOutput);
             }
             source.setInventorySlotContents(i, null);
@@ -249,9 +296,10 @@ final class TestLabNativeResearch implements TestLabTask {
 
     private static RecipeAssemblyLine findRecipe(ItemStack output) {
         Collection<RecipeAssemblyLine> indexed = AssemblyLineUtils.findALRecipeByOutput(output);
-        if (indexed.size() != 1) throw new IllegalStateException("Native indexed manufacturing count " + output
-            + " = " + indexed.size());
-        return indexed.iterator().next();
+        if (indexed.size() != 1)
+            throw new IllegalStateException("Native indexed manufacturing count " + output + " = " + indexed.size());
+        return indexed.iterator()
+            .next();
     }
 
     private static List<Map<String, Object>> verifyCenterControllerRecipes() {
@@ -269,25 +317,38 @@ final class TestLabNativeResearch implements TestLabTask {
             int metadata = expected.getItemDamage();
             RecipeAssemblyLine recipe = findRecipe(CenterModuleItems.stack(controller.module, 3));
             int amount = Arrays.stream(recipe.mInputs)
-                .filter(input -> input != null && input.getItem() == expected.getItem()
-                    && input.getItemDamage() == metadata)
+                .filter(
+                    input -> input != null && input.getItem() == expected.getItem()
+                        && input.getItemDamage() == metadata)
                 .mapToInt(input -> input.stackSize)
                 .sum();
-            boolean hasRetiredInput = Arrays.stream(recipe.mInputs).anyMatch(isRetired)
+            boolean hasRetiredInput = Arrays.stream(recipe.mInputs)
+                .anyMatch(isRetired)
                 || recipe.mOreDictAlt != null && Arrays.stream(recipe.mOreDictAlt)
                     .filter(Objects::nonNull)
                     .flatMap(Arrays::stream)
                     .anyMatch(isRetired);
             ItemStack[] workbench = controllerWorkbenchInputs(controller.module);
-            boolean validWorkbench = Arrays.stream(workbench).allMatch(input -> input != null && !isRetired.test(input));
+            boolean validWorkbench = Arrays.stream(workbench)
+                .allMatch(input -> input != null && !isRetired.test(input));
             ItemStack manufactured = validWorkbench ? GTModHandler.getRecipeOutput(workbench) : null;
             boolean workbenchMatched = manufactured != null && manufactured.getItem() == expected.getItem()
-                && manufactured.getItemDamage() == metadata && manufactured.stackSize == 1;
+                && manufactured.getItemDamage() == metadata
+                && manufactured.stackSize == 1;
             if (amount != 2 || hasRetiredInput || !workbenchMatched) {
-                failures.add(controller.module
-                    + ": expected=" + controller.current + "@" + metadata + ", amount=" + amount
-                    + ", retiredInput=" + hasRetiredInput + ", workbenchResult=" + manufactured
-                    + ", workbenchInputs=" + Arrays.toString(workbench));
+                failures.add(
+                    controller.module + ": expected="
+                        + controller.current
+                        + "@"
+                        + metadata
+                        + ", amount="
+                        + amount
+                        + ", retiredInput="
+                        + hasRetiredInput
+                        + ", workbenchResult="
+                        + manufactured
+                        + ", workbenchInputs="
+                        + Arrays.toString(workbench));
                 continue;
             }
             Map<String, Object> row = new LinkedHashMap<>();
@@ -306,6 +367,127 @@ final class TestLabNativeResearch implements TestLabTask {
         return verified;
     }
 
+    private static Map<String, Object> verifyControllerTransition() {
+        List<?> crafts = CraftingManager.getInstance()
+            .getRecipeList();
+        Set<Integer> retiredIds = new HashSet<>();
+        Item machine = GTSRItemList.CrustSteamBorer.getItem();
+        for (ControllerRevision pair : ControllerRevision.values()) {
+            verifyControllerConversion(pair, crafts);
+            retiredIds.add(pair.oldId());
+        }
+        Predicate<ItemStack> retired = stack -> stack != null && stack.getItem() == machine
+            && retiredIds.contains(stack.getItemDamage());
+        if (crafts.stream()
+            .anyMatch(raw -> raw instanceof IRecipe recipe && retired.test(recipe.getRecipeOutput()))
+            || RecipeMaps.assemblerRecipes.getAllRecipes()
+                .stream()
+                .anyMatch(
+                    recipe -> Arrays.stream(recipe.mOutputs)
+                        .anyMatch(retired))
+            || RecipeAssemblyLine.sAssemblylineRecipes.stream()
+                .anyMatch(recipe -> retired.test(recipe.mOutput))) {
+            throw new IllegalStateException("Regular machine manufacturing still outputs a retired GTSR controller");
+        }
+
+        ItemStack casing = ItemList.Casing_BronzePlatedBricks.get(1);
+        ItemStack gear = transitionOre(OrePrefixes.gearGt, Materials.Bronze, 1);
+        ItemStack pipe = transitionOre(OrePrefixes.pipeLarge, Materials.Bronze, 1);
+        ItemStack frame = MaterialsAlloy.TUMBAGA.getFrameBox(1);
+        if (frame == null) frame = transitionOre(OrePrefixes.frameGt, Materials.RoseGold, 1);
+        ItemStack borer = GTModHandler.getRecipeOutput(casing, gear, casing, gear, frame, gear, gear, pipe, gear);
+        ControllerRevision borerPair = ControllerRevision.CRUST_STEAM_BORER;
+        if (!hasController(borer, machine, borerPair.newId())) {
+            throw new IllegalStateException(
+                "The normal borer workbench recipe did not produce the new controller: " + borer);
+        }
+
+        ItemStack[] inputs = { GTSRItemList.SteamEntangledSingularity.get(8), borer,
+            transitionOre(OrePrefixes.plateTriple, Materials.Steel, 8),
+            transitionOre(OrePrefixes.frameGt, Materials.Steel, 2), transitionOre(OrePrefixes.circuit, Materials.LV, 2),
+            ItemList.Electric_Piston_LV.get(4) };
+        FluidStack solder = Materials.SolderingAlloy.getMolten(576);
+        int aggregatorId = ControllerRevision.SINGULARITY_CRUST_STEAM_BORER.newId();
+        boolean matched = RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(inputs)
+            .fluids(solder)
+            .voltage(TierEU.RECIPE_LV)
+            .findAll()
+            .anyMatch(
+                recipe -> recipe.mOutputs.length == 1 && hasController(recipe.mOutputs[0], machine, aggregatorId));
+        inputs[1] = GregTechAPI.METATILEENTITIES[borerPair.oldId()].getStackForm(1);
+        boolean matchedOld = RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(inputs)
+            .fluids(solder)
+            .voltage(TierEU.RECIPE_LV)
+            .findAll()
+            .anyMatch(
+                recipe -> recipe.mOutputs.length == 1 && hasController(recipe.mOutputs[0], machine, aggregatorId));
+        if (!matched || matchedOld) {
+            throw new IllegalStateException("Aggregator assembly did not require the new borer controller");
+        }
+        Map<String, Object> verified = new LinkedHashMap<>();
+        verified.put("oneToOneConversions", retiredIds.size());
+        verified.put("craftingPositionsCheckedPerConversion", 9);
+        verified.put("namedAndUpgradedControllerTagPreserved", true);
+        verified.put("regularOldControllerOutputs", 0);
+        verified.put("newBorerWorkbenchOutput", borer.getItemDamage());
+        verified.put("newAggregatorAssemblerOutput", aggregatorId);
+        return verified;
+    }
+
+    private static void verifyControllerConversion(ControllerRevision pair, List<?> crafts) {
+        ItemStack old = GregTechAPI.METATILEENTITIES[pair.oldId()].getStackForm(1);
+        Item item = old.getItem();
+        long conversions = crafts.stream()
+            .filter(
+                raw -> raw instanceof GTShapelessRecipe recipe
+                    && hasController(recipe.getRecipeOutput(), item, pair.newId())
+                    && recipe.getInput()
+                        .size() == 1
+                    && recipe.getInput()
+                        .get(0) instanceof ItemStack ingredient
+                    && hasController(ingredient, item, pair.oldId()))
+            .count();
+        if (conversions != 1) throw new IllegalStateException("Expected one workbench conversion for " + pair);
+
+        old.setStackDisplayName("Named GTSR test controller");
+        NBTTagCompound tag = (NBTTagCompound) old.getTagCompound()
+            .copy();
+        tag.setBoolean("mMuffler", true);
+        tag.setBoolean("mSteamConverter", true);
+        tag.setByte("mColor", (byte) 4);
+        old.setTagCompound((NBTTagCompound) tag.copy());
+        old.stackSize = 3;
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) {
+            grid[slot] = old;
+            ItemStack product = GTModHandler.getRecipeOutput(grid);
+            if (!hasController(product, item, pair.newId()) || !tag.equals(product.getTagCompound())
+                || old.stackSize != 3
+                || !tag.equals(old.getTagCompound())) {
+                throw new IllegalStateException(
+                    "Wrong converted stack, NBT or input at workbench slot " + slot + " for " + pair);
+            }
+            grid[slot] = null;
+        }
+        ItemStack other = GTSRItemList.CrustSteamBorer.get(1);
+        ItemStack multiple = GTModHandler.getRecipeOutput(old, other);
+        if (hasController(multiple, item, pair.newId())) {
+            throw new IllegalStateException("Conversion accepts an extra machine for " + pair);
+        }
+    }
+
+    private static boolean hasController(ItemStack stack, Item item, int metadata) {
+        return stack != null && stack.getItem() == item && stack.getItemDamage() == metadata && stack.stackSize == 1;
+    }
+
+    private static ItemStack transitionOre(OrePrefixes prefix, Materials material, int count) {
+        ItemStack stack = GTOreDictUnificator.get(prefix, material, count);
+        if (stack == null) throw new IllegalStateException("Missing controller recipe ingredient " + prefix + material);
+        return stack;
+    }
+
     // Stock GT5U .277 grids from RecipesMachinesMulti and MTERecipeLoader, before any legacy conversions.
     private static ItemStack[] controllerWorkbenchInputs(CenterModule module) {
         return switch (module) {
@@ -319,15 +501,15 @@ final class TestLabNativeResearch implements TestLabTask {
                 ItemStack plate = MaterialsAlloy.LEAGRISIUM.getPlate(1);
                 ItemStack talonite = MaterialsAlloy.TALONITE.getPlate(1);
                 ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
-                yield new ItemStack[] { plate, plate, plate, talonite, circuit, talonite,
-                    plate, ItemList.Machine_EV_OreWasher.get(1), plate };
+                yield new ItemStack[] { plate, plate, plate, talonite, circuit, talonite, plate,
+                    ItemList.Machine_EV_OreWasher.get(1), plate };
             }
             case SIFTER -> {
                 ItemStack plate = MaterialsAlloy.EGLIN_STEEL.getPlate(1);
                 ItemStack cable = GTOreDictUnificator.get(OrePrefixes.cableGt04, Materials.Gold, 1);
                 ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitAdvanced", 1);
-                yield new ItemStack[] { plate, circuit, plate, cable, ItemList.Machine_HV_Sifter.get(1), cable,
-                    plate, circuit, plate };
+                yield new ItemStack[] { plate, circuit, plate, cable, ItemList.Machine_HV_Sifter.get(1), cable, plate,
+                    circuit, plate };
             }
             case CENTRIFUGE -> {
                 ItemStack circuit = GTOreDictUnificator.getFirstOre("circuitData", 1);
@@ -370,8 +552,8 @@ final class TestLabNativeResearch implements TestLabTask {
 
     private static BaseMetaTileEntity placeMachine(WorldServer world, Position position, ItemStack item,
         ForgeDirection facing) {
-        BaseMetaTileEntity tile = (BaseMetaTileEntity) TestLabFixtures.machine(world, position.x, position.y,
-            position.z, item.getItemDamage());
+        BaseMetaTileEntity tile = (BaseMetaTileEntity) TestLabFixtures
+            .machine(world, position.x, position.y, position.z, item.getItemDamage());
         tile.setFrontFacing(facing);
         return tile;
     }
@@ -382,7 +564,8 @@ final class TestLabNativeResearch implements TestLabTask {
     }
 
     private static void power(BaseMetaTileEntity tile) {
-        tile.attachCover(CoverRegistry.buildCover(ItemList.Cover_Wireless_Energy_Debug.get(1), ForgeDirection.UP, tile));
+        tile.attachCover(
+            CoverRegistry.buildCover(ItemList.Cover_Wireless_Energy_Debug.get(1), ForgeDirection.UP, tile));
     }
 
     private static final class Position {
@@ -416,7 +599,10 @@ final class TestLabNativeResearch implements TestLabTask {
 
         NativeLine(WorldServer world, Position origin, RecipeAssemblyLine recipe) {
             this.recipe = recipe;
-            controllerTile = placeMachine(world, origin, ItemList.Machine_Multi_Assemblyline.get(1),
+            controllerTile = placeMachine(
+                world,
+                origin,
+                ItemList.Machine_Multi_Assemblyline.get(1),
                 ForgeDirection.NORTH);
             controller = (MTEAssemblyLine) controllerTile.getMetaTileEntity();
             ExtendedFacing alignment = controller.getExtendedFacing();
@@ -432,30 +618,48 @@ final class TestLabNativeResearch implements TestLabTask {
                 placeBlock(world, origin.offset(alignment, i, 1, 2), Blocks.glass, 0);
                 placeBlock(world, origin.offset(alignment, i, 2, 0), GregTechAPI.sBlockCasings2, 0);
                 placeBlock(world, origin.offset(alignment, i, 2, 2), GregTechAPI.sBlockCasings2, 0);
-                buses[i] = placeMachine(world, origin.offset(alignment, i, 2, 1), ItemList.Hatch_Input_Bus_LuV.get(1),
+                buses[i] = placeMachine(
+                    world,
+                    origin.offset(alignment, i, 2, 1),
+                    ItemList.Hatch_Input_Bus_LuV.get(1),
                     ForgeDirection.DOWN);
             }
             for (int i = 0; i < fluids.length; i++) {
-                fluids[i] = placeMachine(world, origin.offset(alignment, i, 2, 0), ItemList.Hatch_Input_UHV.get(1),
+                fluids[i] = placeMachine(
+                    world,
+                    origin.offset(alignment, i, 2, 0),
+                    ItemList.Hatch_Input_UHV.get(1),
                     ForgeDirection.DOWN);
             }
-            output = placeMachine(world, origin.offset(alignment, buses.length - 1, 2, 0),
-                ItemList.Hatch_Output_Bus_LV.get(1), ForgeDirection.DOWN);
+            output = placeMachine(
+                world,
+                origin.offset(alignment, buses.length - 1, 2, 0),
+                ItemList.Hatch_Output_Bus_LV.get(1),
+                ForgeDirection.DOWN);
             output.disableWorking();
-            placeMachine(world, origin.offset(alignment, 0, 2, 2), ItemList.Hatch_Maintenance.get(1), ForgeDirection.DOWN);
-            BaseMetaTileEntity dataTile = placeMachine(world, origin.offset(alignment, 1, 0, 2), ItemList.Hatch_DataAccess_EV.get(1),
+            placeMachine(
+                world,
+                origin.offset(alignment, 0, 2, 2),
+                ItemList.Hatch_Maintenance.get(1),
+                ForgeDirection.DOWN);
+            BaseMetaTileEntity dataTile = placeMachine(
+                world,
+                origin.offset(alignment, 1, 0, 2),
+                ItemList.Hatch_DataAccess_EV.get(1),
                 ForgeDirection.NORTH);
             data = (MTEHatchDataAccess) dataTile.getMetaTileEntity();
-            BaseMetaTileEntity energy = placeMachine(world, origin.offset(alignment, 0, -1, 1),
-                ItemList.Hatch_Energy_UHV.get(1), ForgeDirection.UP);
+            BaseMetaTileEntity energy = placeMachine(
+                world,
+                origin.offset(alignment, 0, -1, 1),
+                ItemList.Hatch_Energy_UHV.get(1),
+                ForgeDirection.UP);
             power(energy);
             controller.fixAllIssues();
             if (!controller.checkStructure(true, controllerTile) || controller.mInputBusses.size() != buses.length
                 || controller.mInputHatches.size() != fluids.length) {
                 throw new IllegalStateException("Native assembly line failed to form for " + recipe.mOutput);
             }
-            for (int i = 0; i < buses.length; i++)
-                buses[i].setInventorySlotContents(0, recipe.mInputs[i].copy());
+            for (int i = 0; i < buses.length; i++) buses[i].setInventorySlotContents(0, recipe.mInputs[i].copy());
             for (int i = 0; i < fluids.length; i++) {
                 FluidStack fluid = recipe.mFluidInputs[i].copy();
                 MTEHatchInput hatch = (MTEHatchInput) fluids[i].getMetaTileEntity();
@@ -471,7 +675,8 @@ final class TestLabNativeResearch implements TestLabTask {
             }
             for (int i = 0; i < buses.length; i++) {
                 ItemStack stock = buses[i].getStackInSlot(0);
-                if (!TestLabResearchStartup.same(stock, recipe.mInputs[i]) || stock.stackSize != recipe.mInputs[i].stackSize)
+                if (!TestLabResearchStartup.same(stock, recipe.mInputs[i])
+                    || stock.stackSize != recipe.mInputs[i].stackSize)
                     throw new IllegalStateException("Assembly line removed item " + i + " " + condition);
             }
             for (int i = 0; i < fluids.length; i++) {
@@ -483,17 +688,20 @@ final class TestLabNativeResearch implements TestLabTask {
         }
 
         void install(ItemStack flash, boolean shouldAuthorize) {
-            data.getInventoryHandler().setStackInSlot(0, flash.copy());
-            if (data.getAssemblyLineRecipes().contains(recipe) != shouldAuthorize) {
-                throw new IllegalStateException("Ordinary data access hatch authorization mismatch for " + recipe.mOutput);
+            data.getInventoryHandler()
+                .setStackInSlot(0, flash.copy());
+            if (data.getAssemblyLineRecipes()
+                .contains(recipe) != shouldAuthorize) {
+                throw new IllegalStateException(
+                    "Ordinary data access hatch authorization mismatch for " + recipe.mOutput);
             }
         }
 
         boolean hasProduct() {
             for (int i = 0; i < output.getSizeInventory(); i++) {
                 ItemStack product = output.getStackInSlot(i);
-                if (TestLabResearchStartup.same(product, recipe.mOutput) && product.stackSize == recipe.mOutput.stackSize)
-                    return true;
+                if (TestLabResearchStartup.same(product, recipe.mOutput)
+                    && product.stackSize == recipe.mOutput.stackSize) return true;
             }
             return false;
         }

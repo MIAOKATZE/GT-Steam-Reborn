@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.loader;
 
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRHatchElement;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
@@ -38,9 +39,9 @@ import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTESteamSingularityEntangler;
 import com.miaokatze.gtsr.common.machine.MTEVeinSteamPyrolyzer;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
+import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.MTEDistilledWaterHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
-import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
@@ -87,6 +88,9 @@ import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalOutputME
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.register.CreativeTabManager;
+
+import gregtech.api.GregTechAPI;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 
 public class MachineLoader {
 
@@ -228,32 +232,38 @@ public class MachineLoader {
                 MetaTileEntityID.SINGULARITY_DRILLING_NODE.ID,
                 "gtsr.singularity.drilling.node",
                 "Singularity Drilling Node"));
-        GTSRItemList.SteamSingularityEntangler.set(
-            new MTESteamSingularityEntangler(
-                MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER.ID,
-                "gtsr.steam.singularity.entangler",
-                "Steam Singularity Entangler"));
-        GTSRItemList.CriticalSingularityCompressor.set(
-            new MTECriticalSingularityCompressor(
-                MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR.ID,
-                "gtsr.critical.singularity.compressor",
-                "Critical Singularity Compressor"));
-        GTSRItemList.SpacetimeCalibration.set(
-            new MTESpacetimeCalibration(
-                MetaTileEntityID.SPACETIME_CALIBRATION.ID,
-                "gtsr.spacetime.calibration",
-                "Spacetime Singularity Calibration Engineering"));
-        GTSRItemList.DenseStateManipulator.set(
-            new MTEDenseStateManipulator(
-                MetaTileEntityID.DENSE_STATE_MANIPULATOR.ID,
-                "gtsr.dense.state.manipulator",
-                "Dense State Manipulator"));
+        registerController(
+            ControllerRevision.STEAM_SINGULARITY_ENTANGLER,
+            "gtsr.steam.singularity.entangler",
+            "Steam Singularity Entangler",
+            MTESteamSingularityEntangler::new);
+        registerController(
+            ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR,
+            "gtsr.critical.singularity.compressor",
+            "Critical Singularity Compressor",
+            MTECriticalSingularityCompressor::new);
+        registerController(
+            ControllerRevision.SPACETIME_CALIBRATION,
+            "gtsr.spacetime.calibration",
+            "Spacetime Singularity Calibration Engineering",
+            MTESpacetimeCalibration::new);
+        registerController(
+            ControllerRevision.DENSE_STATE_MANIPULATOR,
+            "gtsr.dense.state.manipulator",
+            "Dense State Manipulator",
+            MTEDenseStateManipulator::new);
 
         // --- 多方块机器: 存储枢纽及其仓室和模块 ---
-        GTSRItemList.SteamHubArray
-            .set(new MTESteamHubArray(MetaTileEntityID.STEAM_HUB_ARRAY.ID, "gtsr.steam.hub.array", "Steam Hub Array"));
-        GTSRItemList.WaterHubArray
-            .set(new MTEWaterHubArray(MetaTileEntityID.WATER_HUB_ARRAY.ID, "gtsr.water.hub.array", "Water Hub Array"));
+        registerController(
+            ControllerRevision.STEAM_HUB_ARRAY,
+            "gtsr.steam.hub.array",
+            "Steam Hub Array",
+            MTESteamHubArray::new);
+        registerController(
+            ControllerRevision.WATER_HUB_ARRAY,
+            "gtsr.water.hub.array",
+            "Water Hub Array",
+            MTEWaterHubArray::new);
         GTSRItemList.SteamHubInputHatch.set(
             new MTESteamHubInputHatch(
                 MetaTileEntityID.STEAM_HUB_INPUT_HATCH.ID,
@@ -280,22 +290,33 @@ public class MachineLoader {
                 "gtsr.overpressure.turbine.input.hatch",
                 "Mega Overpressure Steam Input Hatch"));
         GTSRItemList.HubStorageUnit.set(
-            new MTEHubStorageUnit(MetaTileEntityID.HUB_STORAGE_UNIT.ID, "gtsr.hub.storage.unit",
+            new MTEHubStorageUnit(
+                MetaTileEntityID.HUB_STORAGE_UNIT.ID,
+                "gtsr.hub.storage.unit",
                 "Bronze Hub Storage Unit"));
         GTSRItemList.ReinforcedHubStorageUnit.set(
             new MTEReinforcedHubStorageUnit(
                 MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT.ID,
                 "gtsr.reinforced.hub.storage.unit",
                 "Steel Hub Storage Unit"));
-        GTSRItemList.AluminiumHubStorageUnit.set(new MTEMaterialHubStorageUnit(
-            MetaTileEntityID.ALUMINIUM_HUB_STORAGE_UNIT.ID, "gtsr.aluminium.hub.storage.unit",
-            "Aluminium Hub Storage Unit", HubMaterial.ALUMINIUM));
-        GTSRItemList.StainlessSteelHubStorageUnit.set(new MTEMaterialHubStorageUnit(
-            MetaTileEntityID.STAINLESS_STEEL_HUB_STORAGE_UNIT.ID, "gtsr.stainless_steel.hub.storage.unit",
-            "Stainless Steel Hub Storage Unit", HubMaterial.STAINLESS_STEEL));
-        GTSRItemList.TitaniumHubStorageUnit.set(new MTEMaterialHubStorageUnit(
-            MetaTileEntityID.TITANIUM_HUB_STORAGE_UNIT.ID, "gtsr.titanium.hub.storage.unit",
-            "Titanium Hub Storage Unit", HubMaterial.TITANIUM));
+        GTSRItemList.AluminiumHubStorageUnit.set(
+            new MTEMaterialHubStorageUnit(
+                MetaTileEntityID.ALUMINIUM_HUB_STORAGE_UNIT.ID,
+                "gtsr.aluminium.hub.storage.unit",
+                "Aluminium Hub Storage Unit",
+                HubMaterial.ALUMINIUM));
+        GTSRItemList.StainlessSteelHubStorageUnit.set(
+            new MTEMaterialHubStorageUnit(
+                MetaTileEntityID.STAINLESS_STEEL_HUB_STORAGE_UNIT.ID,
+                "gtsr.stainless_steel.hub.storage.unit",
+                "Stainless Steel Hub Storage Unit",
+                HubMaterial.STAINLESS_STEEL));
+        GTSRItemList.TitaniumHubStorageUnit.set(
+            new MTEMaterialHubStorageUnit(
+                MetaTileEntityID.TITANIUM_HUB_STORAGE_UNIT.ID,
+                "gtsr.titanium.hub.storage.unit",
+                "Titanium Hub Storage Unit",
+                HubMaterial.TITANIUM));
         GTSRItemList.OverpressureSteamCacheNode.set(
             new MTEOverpressureSteamCacheNode(
                 MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE.ID,
@@ -303,95 +324,104 @@ public class MachineLoader {
                 "Overpressure Steam Cache Node"));
 
         // --- 多方块机器: 蒸汽生产 ---
-        GTSRItemList.LargeSolarOverpressureArray.set(
-            new MTELargeSolarOverpressureArray(
-                MetaTileEntityID.LARGE_SOLAR_OVERPRESSURE_ARRAY.ID,
-                "gtsr.large.solar.overpressure.array",
-                "Large Solar Overpressure Array"));
-        GTSRItemList.LargeGeothermalSteamBoiler.set(
-            new MTELargeGeothermalSteamBoiler(
-                MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER.ID,
-                "gtsr.large.geothermal.steam.boiler",
-                "Large Geothermal Steam Boiler"));
+        registerController(
+            ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY,
+            "gtsr.large.solar.overpressure.array",
+            "Large Solar Overpressure Array",
+            MTELargeSolarOverpressureArray::new);
+        registerController(
+            ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER,
+            "gtsr.large.geothermal.steam.boiler",
+            "Large Geothermal Steam Boiler",
+            MTELargeGeothermalSteamBoiler::new);
 
         // --- 多方块机器: 蒸汽产电 ---
-        GTSRItemList.HeavySteamTurbine.set(
-            new MTEHeavySteamTurbine(
-                MetaTileEntityID.HEAVY_STEAM_TURBINE.ID,
-                "gtsr.heavy.steam.turbine",
-                "Heavy Steam Turbine"));
-        GTSRItemList.MegaSteamTurbineArray.set(
-            new MTEMegaSteamTurbineArray(
-                MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY.ID,
-                "gtsr.mega.steam.turbine.array",
-                "Mega Steam Turbine Array"));
+        registerController(
+            ControllerRevision.HEAVY_STEAM_TURBINE,
+            "gtsr.heavy.steam.turbine",
+            "Heavy Steam Turbine",
+            MTEHeavySteamTurbine::new);
+        registerController(
+            ControllerRevision.MEGA_STEAM_TURBINE_ARRAY,
+            "gtsr.mega.steam.turbine.array",
+            "Mega Steam Turbine Array",
+            MTEMegaSteamTurbineArray::new);
 
         // --- 多方块机器: 工作机器 ---
-        GTSRItemList.SteamFluidDrill.set(
-            new MTESteamFluidDrill(
-                MetaTileEntityID.STEAM_FLUID_DRILL.ID,
-                "gtsr.steam.fluid.drill",
-                "Steam Fluid Drill"));
-        GTSRItemList.CrustSteamBorer.set(
-            new MTECrustSteamBorer(
-                MetaTileEntityID.CRUST_STEAM_BORER.ID,
-                "gtsr.crust.steam.borer",
-                "Crust Steam Borer"));
-        GTSRItemList.CrustMatterAggregator.set(
-            new MTECrustMatterAggregator(
-                MetaTileEntityID.SINGULARITY_CRUST_STEAM_BORER.ID,
-                "gtsr.crust.matter.aggregator",
-                "Crust Matter Aggregator"));
-        GTSRItemList.VeinSteamPyrolyzer.set(
-            new MTEVeinSteamPyrolyzer(
-                MetaTileEntityID.VEIN_STEAM_PYROLYZER.ID,
-                "gtsr.vein.steam.pyrolyzer",
-                "Vein Steam Pyrolyzer"));
-        GTSRItemList.LargeSteamFurnace.set(
-            new MTELargeSteamFurnace(
-                MetaTileEntityID.LARGE_STEAM_FURNACE.ID,
-                "gtsr.large.steam.furnace",
-                "Large Steam Furnace"));
-        GTSRItemList.AirCompressor
-            .set(new MTEAirCompressor(MetaTileEntityID.AIR_COMPRESSOR.ID, "gtsr.air_compressor", "Air Compressor"));
-        GTSRItemList.AtmosphericCentrifuge.set(
-            new MTEAtmosphericCentrifuge(
-                MetaTileEntityID.ATMOSPHERIC_CENTRIFUGE.ID,
-                "gtsr.atmospheric_centrifuge",
-                "Atmospheric Centrifuge"));
-        GTSRItemList.KineticProcessingArray.set(
-            new MTEKineticProcessingArray(
-                MetaTileEntityID.KINETIC_PROCESSING_ARRAY.ID,
-                "gtsr.kinetic.processing.array",
-                "Kinetic Processing Array"));
+        registerController(
+            ControllerRevision.STEAM_FLUID_DRILL,
+            "gtsr.steam.fluid.drill",
+            "Steam Fluid Drill",
+            MTESteamFluidDrill::new);
+        registerController(
+            ControllerRevision.CRUST_STEAM_BORER,
+            "gtsr.crust.steam.borer",
+            "Crust Steam Borer",
+            MTECrustSteamBorer::new);
+        registerController(
+            ControllerRevision.SINGULARITY_CRUST_STEAM_BORER,
+            "gtsr.crust.matter.aggregator",
+            "Crust Matter Aggregator",
+            MTECrustMatterAggregator::new);
+        registerController(
+            ControllerRevision.VEIN_STEAM_PYROLYZER,
+            "gtsr.vein.steam.pyrolyzer",
+            "Vein Steam Pyrolyzer",
+            MTEVeinSteamPyrolyzer::new);
+        registerController(
+            ControllerRevision.LARGE_STEAM_FURNACE,
+            "gtsr.large.steam.furnace",
+            "Large Steam Furnace",
+            MTELargeSteamFurnace::new);
+        registerController(
+            ControllerRevision.AIR_COMPRESSOR,
+            "gtsr.air_compressor",
+            "Air Compressor",
+            MTEAirCompressor::new);
+        registerController(
+            ControllerRevision.ATMOSPHERIC_CENTRIFUGE,
+            "gtsr.atmospheric_centrifuge",
+            "Atmospheric Centrifuge",
+            MTEAtmosphericCentrifuge::new);
+        registerController(
+            ControllerRevision.KINETIC_PROCESSING_ARRAY,
+            "gtsr.kinetic.processing.array",
+            "Kinetic Processing Array",
+            MTEKineticProcessingArray::new);
 
         // --- 多方块机器: 特殊机器 ---
-        GTSRItemList.SingularityDrillingHub.set(
-            new MTESingularityDrillingHub(
-                MetaTileEntityID.SINGULARITY_DRILLING_HUB.ID,
-                "gtsr.singularity.drilling.hub",
-                "Singularity Drilling Hub"));
+        registerController(
+            ControllerRevision.SINGULARITY_DRILLING_HUB,
+            "gtsr.singularity.drilling.hub",
+            "Singularity Drilling Hub",
+            MTESingularityDrillingHub::new);
 
         // --- 多方块机器: 非典型蒸汽机 ---
-        GTSRItemList.LargeCokeOven
-            .set(new MTELargeCokeOven(MetaTileEntityID.LARGE_COKE_OVEN.ID, "gtsr.large.coke.oven", "Large Coke Oven"));
-        GTSRItemList.SiemensMartinFurnace.set(
-            new MTESiemensMartinFurnace(
-                MetaTileEntityID.SIEMENS_MARTIN_FURNACE.ID,
-                "gtsr.siemens.martin.furnace",
-                "Siemens-Martin Furnace"));
+        registerController(
+            ControllerRevision.LARGE_COKE_OVEN,
+            "gtsr.large.coke.oven",
+            "Large Coke Oven",
+            MTELargeCokeOven::new);
+        registerController(
+            ControllerRevision.SIEMENS_MARTIN_FURNACE,
+            "gtsr.siemens.martin.furnace",
+            "Siemens-Martin Furnace",
+            MTESiemensMartinFurnace::new);
         GTSRItemList.ReinforcedBrickBlastFurnace.set(
             new MTEReinforcedBrickBlastFurnace(
                 MetaTileEntityID.REINFORCED_BRICK_BLAST_FURNACE.ID,
                 "gtsr.reinforced.brick.blast.furnace",
                 "Reinforced Brick Blast Furnace"));
-        GTSRItemList.AmmoniaPlant
-            .set(new MTEAmmoniaPlant(MetaTileEntityID.AMMONIA_PLANT.ID, "gtsr.ammonia.plant", "Ammonia Plant"));
-        GTSRItemList.GearSteamCompressor.set(
-            new MTEGearSteamCompressor(
-                MetaTileEntityID.GEAR_STEAM_COMPRESSOR.ID,
-                "gtsr.gear.steam.compressor",
-                "Gear Steam Compressor"));
+        registerController(
+            ControllerRevision.AMMONIA_PLANT,
+            "gtsr.ammonia.plant",
+            "Ammonia Plant",
+            MTEAmmoniaPlant::new);
+        registerController(
+            ControllerRevision.GEAR_STEAM_COMPRESSOR,
+            "gtsr.gear.steam.compressor",
+            "Gear Steam Compressor",
+            MTEGearSteamCompressor::new);
 
         // --- 仓室 ---
         GTSRItemList.SteamInputHatchGeneric.set(
@@ -550,11 +580,42 @@ public class MachineLoader {
                 "[OLD] Cluster Logistics Unit"));
 
         // --- 多方块机器: 热化学致密蒸汽发生系统（全新 ID 109，无旧存档机器）---
-        GTSRItemList.TcdsController.set(
-            new MTEThermoChemicalDenseSteamGenerator(
-                MetaTileEntityID.TCDS_CONTROLLER.ID,
-                "gtsr.tcds.dense.steam.generator",
-                "ThermoChemical Dense Steam Generator"));
+        registerController(
+            ControllerRevision.TCDS_CONTROLLER,
+            "gtsr.tcds.dense.steam.generator",
+            "ThermoChemical Dense Steam Generator",
+            MTEThermoChemicalDenseSteamGenerator::new);
+    }
+
+    @FunctionalInterface
+    private interface ControllerFactory {
+
+        IMetaTileEntity create(int id, String name, String regionalName);
+    }
+
+    private static void registerController(ControllerRevision revision, String name, String regionalName,
+        ControllerFactory factory) {
+        requireFreeControllerId(revision.oldId(), name);
+        String newName = ControllerRevision.newName(name);
+        requireFreeControllerId(revision.newId(), newName);
+        factory.create(revision.oldId(), name, "[OLD] " + regionalName);
+        revision.activeItem()
+            .set(factory.create(revision.newId(), newName, regionalName));
+    }
+
+    private static void requireFreeControllerId(int id, String name) {
+        if (id <= 0 || id >= GregTechAPI.METATILEENTITIES.length) {
+            throw new IllegalStateException("GTSR controller " + name + " has out-of-range meta tile ID " + id);
+        }
+        IMetaTileEntity occupant = GregTechAPI.METATILEENTITIES[id];
+        if (occupant != null) {
+            throw new IllegalStateException(
+                "GTSR controller " + name
+                    + " cannot use meta tile ID "
+                    + id
+                    + " occupied by "
+                    + occupant.getMetaName());
+        }
     }
 
     /**

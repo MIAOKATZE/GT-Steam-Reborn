@@ -37,6 +37,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTESteamInputHatchGeneric;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
 import com.miaokatze.gtsr.common.terminal.ClusterTerminalData;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
@@ -1783,6 +1784,7 @@ public class MTESteamMineralLogisticsCluster extends MTEGTSRMultiBlockBase<MTESt
                     gold(String.format("%d", ClusterTopology.MAX_SEGMENTS))))
             .addSeparator()
             // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
+            .pipe(builder -> ControllerTooltips.addDeprecation(builder, ControllerTooltips.Conversion.CLUSTER))
             .beginStructureBlock(29, 15, ClusterParams.SEGMENT_DEPTH_MAIN, false)
             .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.cluster.ctrl"))
             .addCasingInfoMin(

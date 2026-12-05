@@ -85,7 +85,7 @@ public final class SpacetimeAttraction {
             Vec3 local = machine.worldToLocal(entity.posX, entity.posY, entity.posZ);
             // The front entry corridor intersects the spherical range; arbitrary side/back entities stay untouched.
             double halfWidth = entity.width / 2.0;
-            if (Math.abs(local.xCoord - 23.5) > 4 + halfWidth || local.zCoord + halfWidth < 3.5
+            if (Math.abs(local.xCoord - 23.5) > 4 + halfWidth || local.zCoord + halfWidth < machine.coreLocalZ() - 1
                 || local.zCoord - halfWidth > 17
                 || local.yCoord + entity.height < 1
                 || local.yCoord > 26) continue;
@@ -118,7 +118,7 @@ public final class SpacetimeAttraction {
             }
             if (stage == 2) {
                 ty = 24.5;
-                tz = 4.5;
+                tz = machine.coreLocalZ();
             }
             Vec3 target = machine.localToWorld(tx, ty, tz);
             double dx = target.xCoord - entity.posX, dz = target.zCoord - entity.posZ;

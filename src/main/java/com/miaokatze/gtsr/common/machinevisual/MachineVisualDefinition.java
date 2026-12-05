@@ -84,7 +84,14 @@ public final class MachineVisualDefinition {
             if (data.get("schema")
                 .getAsInt() != 1) throw new IllegalArgumentException("Machine motion schema");
             List<Group> groups = new ArrayList<>();
-            for (JsonElement group : data.getAsJsonArray("groups")) groups.add(new Group(group.getAsJsonObject()));
+            List<java.util.Set<String>> materials = new ArrayList<>();
+            if (data.has("materials")) for (JsonElement row : data.getAsJsonArray("materials")) {
+                java.util.Set<String> choices = new java.util.HashSet<>();
+                for (JsonElement value : row.getAsJsonArray()) choices.add(value.getAsString());
+                materials.add(Collections.unmodifiableSet(choices));
+            }
+            for (JsonElement group : data.getAsJsonArray("groups"))
+                groups.add(new Group(group.getAsJsonObject(), materials));
             if (groups.size() > 8) throw new IllegalArgumentException("Machine group limit");
             JsonArray bounds = data.getAsJsonArray("bounds");
             long revision = java.nio.ByteBuffer.wrap(
@@ -115,6 +122,32 @@ public final class MachineVisualDefinition {
         }
     }
 
+    private static final class Reviewed {
+
+        private static final String DIRECTORY = "/assets/gtsr/machinevisual/reviewed/";
+        private static final java.util.Set<String> NAMES = new java.util.HashSet<>();
+        private static final Map<String, MachineVisualDefinition> MOTIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+        static {
+            try (InputStream stream = MachineVisualDefinition.class.getResourceAsStream(DIRECTORY + "index.json");
+                InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                for (JsonElement element : new JsonParser().parse(reader)
+                    .getAsJsonArray()) {
+                    String name = element.getAsString();
+                    NAMES.add(name);
+                }
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("Unable to read reviewed motion index", error);
+            }
+        }
+    }
+
+    public MachineVisualDefinition reviewed() {
+        return Reviewed.NAMES.contains(id)
+            ? Reviewed.MOTIONS.computeIfAbsent(id, name -> decorative(Reviewed.DIRECTORY + name + ".json"))
+            : this;
+    }
+
     public String[][] shapeLayers() {
         String[][] copy = new String[shape.length][];
         for (int i = 0; i < shape.length; i++) copy[i] = shape[i].clone();
@@ -141,7 +174,10 @@ public final class MachineVisualDefinition {
         public final int x, y, z;
         public final String material;
 
-        Cell(int x, int y, int z, String material) {
+        private final java.util.Set<String> accepted;
+
+        Cell(int x, int y, int z, String material, java.util.Set<String> choices) {
+            accepted = choices;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -150,6 +186,7 @@ public final class MachineVisualDefinition {
 
         public boolean matches(Block block, int meta) {
             return switch (material) {
+                case "reviewed" -> accepted.contains(Block.blockRegistry.getNameForObject(block) + "@" + meta);
                 case "gear" -> (block == GregTechAPI.sBlockCasings2 && meta == 2)
                     || com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials.gearTier(block, meta) != null;
                 case "pipe" -> block == GregTechAPI.sBlockCasings2 && (meta == 12 || meta == 13);
@@ -171,10 +208,25 @@ public final class MachineVisualDefinition {
         public final String id, kind, axis;
         public final double travel, pivotX, pivotY, pivotZ;
         public final long periodMs;
+        public final int rotationSign;
+        public final String mesh;
+        public final int[] meshPalette;
         public final List<Cell> members;
         private final AnimationV1.Document curve;
 
         Group(JsonObject json) {
+            this(json, Collections.emptyList());
+        }
+
+        Group(JsonObject json, List<java.util.Set<String>> materials) {
+            rotationSign = json.has("rotationSign") ? json.get("rotationSign")
+                .getAsInt() : 1;
+            mesh = json.has("mesh") ? json.get("mesh")
+                .getAsString() : null;
+            JsonArray palette = json.getAsJsonArray("palette");
+            meshPalette = new int[palette == null ? 0 : palette.size()];
+            for (int i = 0; i < meshPalette.length; i++) meshPalette[i] = palette.get(i)
+                .getAsInt();
             id = json.get("id")
                 .getAsString();
             kind = json.get("kind")
@@ -211,10 +263,14 @@ public final class MachineVisualDefinition {
                     cell.get("z")
                         .getAsInt(),
                     cell.get("material")
-                        .getAsString());
+                        .getAsString(),
+                    cell.has("accepted") ? materials.get(
+                        cell.get("accepted")
+                            .getAsInt())
+                        : Collections.emptySet());
                 if (Math.abs(c.x) > 128 || Math.abs(c.y) > 128
                     || Math.abs(c.z) > 128
-                    || !Arrays.asList("gear", "pipe", "frame", "shell", "shaft")
+                    || !Arrays.asList("gear", "pipe", "frame", "shell", "shaft", "reviewed")
                         .contains(c.material)
                     || !unique.add(c.x + ":" + c.y + ":" + c.z))
                     throw new IllegalArgumentException("Machine member " + id);
@@ -279,7 +335,7 @@ public final class MachineVisualDefinition {
         public double sample(long decorativeMs) {
             double scalar = Sampler.sample(curve, Math.floorMod(decorativeMs, periodMs))
                 .value("motion");
-            return kind.startsWith("rotate_") ? Math.toRadians(scalar) : scalar;
+            return kind.startsWith("rotate_") ? rotationSign * Math.toRadians(scalar) : scalar;
         }
     }
 

@@ -55,11 +55,12 @@ import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEKineticProcessingArrayGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
-import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
@@ -68,8 +69,11 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -104,10 +108,10 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.HatchElementBuilder;
 import gregtech.api.util.IGTHatchAdder;
-import gregtech.api.util.VoidProtectionHelper;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.ParallelHelper;
+import gregtech.api.util.VoidProtectionHelper;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.misc.GTStructureChannels;
@@ -131,6 +135,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     private static final List<Pair<Block, Integer>> SHELL_CHOICES = RebuiltMachineMaterials.shellChoices();
     private static IStructureDefinition<MTEKineticProcessingArray> STRUCTURE_DEFINITION;
+    private static ReviewedStructure<MTEKineticProcessingArray> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCasingAmount = 0;
     public int mCasingTier = -1;
@@ -292,8 +298,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             v -> NumberFormatUtil.formatNumber((long) v) + EnumChatFormatting.WHITE
                 + "/"
                 + EnumChatFormatting.YELLOW
-                 + NumberFormatUtil.formatNumber(maxParallel)
-                 + (mFuelParallelMultiplier > 1 ? " ×" + mFuelParallelMultiplier : ""));
+                + NumberFormatUtil.formatNumber(maxParallel)
+                + (mFuelParallelMultiplier > 1 ? " ×" + mFuelParallelMultiplier : ""));
     }
 
     /** One material channel validates shell, pipe and gear together; legacy fields remain derived mirrors. */
@@ -410,7 +416,17 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                             t -> t.mMaterialTier)))
                 .build();
         }
-        return STRUCTURE_DEFINITION;
+        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.KINETIC_PROCESSING_ARRAY.designId(), STRUCTURE_DEFINITION);
+        }
+        return REVIEWED_DEFINITION;
+    }
+
+    private Offsets mainOffsets() {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
+            : LEGACY_OFFSETS;
     }
 
     private static Block TIER6_FRAME_BLOCK;
@@ -508,7 +524,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         mPressureSteamInputs.clear();
         mPressureCoolingHatches.clear();
 
-        if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+        Offsets offsets = mainOffsets();
+        if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
         if (mCasingTier <= 0 || mCasingTier > 12
@@ -772,7 +789,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private void outputCoolingSteam(long steamAmount) {
         SteamFuel fuel = SteamFuel.SUPERHEATED;
         steamAccount.credit(fuel, steamAmount, fuel.billingDivisor());
-        steamAccount.spend(fuel, steamAmount, fuel.billingDivisor(),
+        steamAccount.spend(
+            fuel,
+            steamAmount,
+            fuel.billingDivisor(),
             !mPressureCoolingHatches.isEmpty() || !mOutputHatches.isEmpty());
         tickSteam += steamAmount;
         drainRecipeCooling();
@@ -823,9 +843,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         if (recipeFuel != null) return payRecipeWork();
         long steamPerTick = calculateSteamCostPerTick();
         drainRecipeCooling();
-        if (!hasSufficientSuperheatedSteam(steamPerTick)
-            || !SteamWorkBudget.hasCoolingRoom(steamAccount, SteamFuel.SUPERHEATED, steamPerTick,
-                mPressureCoolingHatches)) {
+        if (!hasSufficientSuperheatedSteam(steamPerTick) || !SteamWorkBudget
+            .hasCoolingRoom(steamAccount, SteamFuel.SUPERHEATED, steamPerTick, mPressureCoolingHatches)) {
             stopMachine();
             return false;
         }
@@ -1071,8 +1090,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                     if (actualEUt > Long.MAX_VALUE / duration / getSteamConsumptionRate())
                         return CheckRecipeResultRegistry.POWER_OVERFLOW;
                     int work = Math.min(duration, fuelSpeed(checkingFuel));
-                    if (actualEUt > getMaxInputPower() / work) return CheckRecipeResultRegistry.insufficientPower(
-                        actualEUt * work);
+                    if (actualEUt > getMaxInputPower() / work)
+                        return CheckRecipeResultRegistry.insufficientPower(actualEUt * work);
                     long steamWork = steamCostForEUt(actualEUt) * work;
                     long needed = steamAccount.required(checkingFuel, steamWork, checkingFuel.billingDivisor());
                     long recipeSteam = 0;
@@ -1114,8 +1133,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
                 ParallelHelper helper = super.createParallelHelper(recipe);
                 if (checkingFuel == null) return helper.setAvailableEUt(getMaxInputPower());
-                int work = Math.min(fuelSpeed(checkingFuel), Math.max(1,
-                    (int) Math.ceil(recipe.mDuration * getDurationModifier())));
+                int work = Math.min(
+                    fuelSpeed(checkingFuel),
+                    Math.max(1, (int) Math.ceil(recipe.mDuration * getDurationModifier())));
                 int efficiency = Math.max(1000, 10000 - (getIdealStatus() - getRepairStatus()) * 1000);
                 long available = getMaxInputPower() / work;
                 available = available / 10000 * efficiency + available % 10000 * efficiency / 10000;
@@ -1177,8 +1197,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mSteamPerAmp, val -> mSteamPerAmp = val));
         screenElements.widget(new FakeSyncWidget.LongSyncer(() -> mRealtimeSteamCost, val -> mRealtimeSteamCost = val));
         screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> maxParallel, val -> maxParallel = val));
-        screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> mFuelParallelMultiplier,
-            val -> mFuelParallelMultiplier = val));
+        screenElements.widget(
+            new FakeSyncWidget.IntegerSyncer(() -> mFuelParallelMultiplier, val -> mFuelParallelMultiplier = val));
         screenElements.widget(new FakeSyncWidget.IntegerSyncer(() -> mParallelCount, val -> mParallelCount = val));
         screenElements.widget(new FakeSyncWidget.StringSyncer(() -> mMachineName, val -> mMachineName = val));
 
@@ -1413,18 +1433,20 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
+        Offsets offsets = mainOffsets();
         return survivalBuildPiece(
             STRUCTURE_PIECE_MAIN,
             stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -1565,22 +1587,23 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc3"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc3_2"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc2_3"))
-            .beginStructureBlock(8, 9, 9, true)
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.ctrl"))
-            .addEnergyHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.energy"), 1)
-            .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.steam_input"), 1)
-            .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.input"), 1)
-            .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output"), 1)
-            .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output_hatch"), 1)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_casings"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_glass"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_material"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_required"))
-            .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-            .addStructureHint("gtsr.structurelib.channel.material.usage")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.KINETIC_PROCESSING_ARRAY)) {
+            tt.beginStructureBlock(8, 9, 9, true)
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.ctrl"))
+                .addEnergyHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.energy"), 1)
+                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.steam_input"), 1)
+                .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.input"), 1)
+                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output"), 1)
+                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output_hatch"), 1)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_casings"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_glass"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_material"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_required"))
+                .addSubChannelUsage(GTStructureChannels.TIER_CASING)
+                .addStructureHint("gtsr.structurelib.channel.material.usage");
+        }
+        return tt.toolTipFinisher();
     }
 
     @Override

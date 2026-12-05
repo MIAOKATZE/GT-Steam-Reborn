@@ -9,6 +9,7 @@ import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructur
 import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.VERTICAL_OFFSET;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -41,10 +42,11 @@ import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEMegaSteamTurbineArrayGui;
-import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
@@ -59,7 +61,10 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -92,6 +97,9 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEMegaSteamTurbineArray>
     implements IConstructable, ISurvivalConstructable, MachineVisualHost, IAdditionalSteamSourceHolder {
+
+    private static ReviewedStructure<MTEMegaSteamTurbineArray> REVIEWED_DEFINITION;
+    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET);
 
     private final List<MTEHatch> additionalSteamSources = new ArrayList<>();
 
@@ -551,7 +559,16 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public IStructureDefinition<MTEMegaSteamTurbineArray> getStructureDefinition() {
-        return MegaSteamTurbineStructureDef.definition();
+        IStructureDefinition<MTEMegaSteamTurbineArray> legacy = MegaSteamTurbineStructureDef.definition();
+        if (!ControllerRevision.isNew(mName)) return legacy;
+        if (REVIEWED_DEFINITION == null) {
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.MEGA_STEAM_TURBINE_ARRAY.designId(),
+                legacy,
+                Collections.emptyMap(),
+                turbine -> RebuiltMachineMaterials.materialRank(turbine.mMaterialTier) - 1);
+        }
+        return REVIEWED_DEFINITION;
     }
 
     /**
@@ -632,9 +649,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         eDynamoMulti.clear();
     }
 
-    @Override
-    public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
-        boolean accepted = false;
+    private boolean checkLegacyStructure(List<StructureError> errors) {
         // Each candidate is the complete approved axial model, including its own relocated rear equipment.
         // Reset the hatch lifecycle between probes so a rejected longer candidate cannot leave registrations.
         for (int count = MAX_EXTRA_STACKS; count >= 0; count--) {
@@ -646,17 +661,42 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
                 DEPTH_OFFSET,
                 null)) {
                 mStackCount = count;
-                accepted = true;
-                break;
+                return true;
             }
         }
-        if (!accepted) {
-            resetStructureRegistration();
-            checkPiece(MegaSteamTurbineStructureDef.piece(0), HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET, errors);
-            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
-            return;
+        resetStructureRegistration();
+        checkPiece(MegaSteamTurbineStructureDef.piece(0), HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET, errors);
+        errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+        return false;
+    }
+
+    private boolean checkReviewedStructure(ReviewedStructure<?> reviewed, List<StructureError> errors) {
+        resetStructureRegistration();
+        ReviewedStructure.Detection detected = reviewed.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
+        if (detected.length() == 0 && detected.unloaded()) {
+            GtsrStructureRecovery.markUnknown(this);
+            errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
+            return false;
         }
-        if (mCasingAmount < 1 || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
+        String piece = reviewed.piece(Math.max(1, detected.length()));
+        Offsets offsets = reviewed.offsets(piece);
+        if (!checkPiece(piece, offsets.a(), offsets.b(), offsets.c(), errors)) return false;
+        if (detected.length() == 0) {
+            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            return false;
+        }
+        mStackCount = detected.length() - 1;
+        return true;
+    }
+
+    @Override
+    public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
+        int requiredCasings = 1;
+        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+            if (!checkReviewedStructure(reviewed, errors)) return;
+            requiredCasings += reviewed.count(reviewed.piece(mStackCount + 1), "fixed:U");
+        } else if (!checkLegacyStructure(errors)) return;
+        if (mCasingAmount < requiredCasings || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
             || mGlassTier < mCasingTier
             || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
@@ -833,7 +873,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         }
 
         int materialRank = RebuiltMachineMaterials.materialRank(mMaterialTier);
-        availableTypes.removeIf(type -> !type.fuel().isAllowed(materialRank));
+        availableTypes.removeIf(
+            type -> !type.fuel()
+                .isAllowed(materialRank));
 
         SteamType selectedType = SteamType.NONE;
         long baseEUt = 0;
@@ -937,6 +979,16 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void onScrewdriverRightClick(ForgeDirection side, EntityPlayer aPlayer, float aX, float aY, float aZ,
         ItemStack aTool) {
+        if (hasReviewedRotor() && aPlayer.isSneaking()) {
+            if (!aPlayer.worldObj.isRemote) {
+                stopAllRendering = !stopAllRendering;
+                GTUtility
+                    .sendChatTrans(aPlayer, stopAllRendering ? "GT5U.chat.rendering.off" : "GT5U.chat.rendering.on");
+                getBaseMetaTileEntity().issueTileUpdate();
+                getBaseMetaTileEntity().markDirty();
+            }
+            return;
+        }
         int idx = 0;
         for (int i = 0; i < POWER_PARAMETERS.length; i++) {
             if (POWER_PARAMETERS[i] == mPowerParameter) {
@@ -1228,9 +1280,34 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         return info.toArray(new String[0]);
     }
 
+    private boolean stopAllRendering;
+
+    @Override
+    public boolean hasReviewedRotor() {
+        return ControllerRevision.isNew(mName);
+    }
+
+    @Override
+    public boolean rotorRenderingEnabled() {
+        return !stopAllRendering;
+    }
+
+    @Override
+    public void writeToStream(io.netty.buffer.ByteBuf buffer) {
+        super.writeToStream(buffer);
+        if (hasReviewedRotor()) buffer.writeBoolean(stopAllRendering);
+    }
+
+    @Override
+    public void readFromStream(io.netty.buffer.ByteBuf buffer) {
+        super.readFromStream(buffer);
+        if (hasReviewedRotor()) stopAllRendering = buffer.readBoolean();
+    }
+
     @Override
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
+        if (hasReviewedRotor()) aNBT.setBoolean("stopAllRendering", stopAllRendering);
         aNBT.setInteger("excessWater", excessWater);
         aNBT.setInteger("lastCoolingFuel", lastCoolingFuel.ordinal());
         aNBT.setInteger("mCasingTier", mCasingTier);
@@ -1251,9 +1328,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
+        if (hasReviewedRotor()) stopAllRendering = aNBT.getBoolean("stopAllRendering");
         excessWater = aNBT.getInteger("excessWater");
-        int previousFuel = aNBT.hasKey("lastCoolingFuel")
-            ? aNBT.getInteger("lastCoolingFuel")
+        int previousFuel = aNBT.hasKey("lastCoolingFuel") ? aNBT.getInteger("lastCoolingFuel")
             : aNBT.getInteger("mSteamType");
         lastCoolingFuel = SteamType.values()[Math.max(0, Math.min(previousFuel, SteamType.values().length - 1))];
         mCasingTier = aNBT.getInteger("mCasingTier");
@@ -1358,30 +1435,34 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
         if (!MegaSteamTurbineStructureDef.supportsConstruction(stackSize)) return;
-        buildPiece(
-            MegaSteamTurbineStructureDef.piece(getConstructExtraStackCount(stackSize)),
-            stackSize,
-            hintsOnly,
-            HORIZONTAL_OFFSET,
-            VERTICAL_OFFSET,
-            DEPTH_OFFSET);
+        String piece = constructionPiece(stackSize);
+        Offsets offsets = structureOffsets(piece);
+        buildPiece(piece, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
-    private static int getConstructExtraStackCount(ItemStack stackSize) {
-        // The one-based lenght channel selects k=0..4 with values 1..5.
-        return MegaSteamTurbineStructureDef.constructExtraStacks(stackSize);
+    private String constructionPiece(ItemStack stackSize) {
+        int extraStacks = MegaSteamTurbineStructureDef.constructExtraStacks(stackSize);
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.piece(extraStacks + 1)
+            : MegaSteamTurbineStructureDef.piece(extraStacks);
+    }
+
+    private Offsets structureOffsets(String piece) {
+        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(piece)
+            : LEGACY_OFFSETS;
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
         if (!MegaSteamTurbineStructureDef.supportsConstruction(stackSize)) return 0;
+        String piece = constructionPiece(stackSize);
+        Offsets offsets = structureOffsets(piece);
         return survivalBuildPiece(
-            MegaSteamTurbineStructureDef.piece(getConstructExtraStackCount(stackSize)),
+            piece,
             stackSize,
-            HORIZONTAL_OFFSET,
-            VERTICAL_OFFSET,
-            DEPTH_OFFSET,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
             elementBudget,
             env,
             false,
@@ -1490,29 +1571,30 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             .addInfo(
                 EnumChatFormatting.GREEN
                     + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.cycle_overlimit_chip_3"))
-            .beginVariableStructureBlock(51, 51, 25, 25, 79, 127, true)
-            .addController(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.ctrl"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_size"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_casings"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_glass"))
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatches"),
-                StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
-                1)
-            .addOtherStructurePart(
-                StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_cooling_hatches"),
-                StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
-                1)
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_required"))
-            .addStructureInfo(
-                EnumChatFormatting.BLUE
-                    + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_material"))
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.height_channel"))
-            .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-            .addStructureHint("gtsr.structurelib.channel.material.usage")
-            .addInfo(GTSRUtils.getAddedByLine())
-            .toolTipFinisher();
-        return tt;
+            .addInfo(GTSRUtils.getAddedByLine());
+        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.MEGA_STEAM_TURBINE_ARRAY)) {
+            tt.beginVariableStructureBlock(51, 51, 25, 25, 79, 127, true)
+                .addController(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.ctrl"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_size"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_casings"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_glass"))
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatches"),
+                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
+                    1)
+                .addOtherStructurePart(
+                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_cooling_hatches"),
+                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
+                    1)
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_required"))
+                .addStructureInfo(
+                    EnumChatFormatting.BLUE
+                        + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_material"))
+                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.height_channel"))
+                .addSubChannelUsage(GTStructureChannels.TIER_CASING)
+                .addStructureHint("gtsr.structurelib.channel.material.usage");
+        }
+        return tt.toolTipFinisher();
     }
 
     private int getCasingTextureIndex() {
