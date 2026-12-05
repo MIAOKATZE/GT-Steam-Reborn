@@ -12,6 +12,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.cleanroommc.modularui.drawable.text.TextRenderer;
 import com.cleanroommc.modularui.network.NetworkUtils;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 
@@ -31,6 +32,22 @@ public final class HubClientText {
     private static String clientClip(String text, int width) {
         if (Minecraft.getMinecraft().fontRenderer.getStringWidth(text) <= width) return text;
         return Minecraft.getMinecraft().fontRenderer.trimStringToWidth(text, Math.max(0, width - 9)) + "...";
+    }
+
+    static String headerLine(String value, int width) {
+        String line = value.replace('\n', ' ')
+            .replace('\r', ' ');
+        return NetworkUtils.isDedicatedClient() ? clientHeaderLine(line, width) : line;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static String clientHeaderLine(String line, int width) {
+        var font = TextRenderer.getFontRenderer();
+        if (font.getStringWidth(line) <= width) return line;
+        String ellipsis = "\u2026";
+        int ellipsisWidth = font.getStringWidth(ellipsis);
+        if (ellipsisWidth > width) return "";
+        return font.trimStringToWidth(line, width - ellipsisWidth) + ellipsis;
     }
 
     public static String language() {

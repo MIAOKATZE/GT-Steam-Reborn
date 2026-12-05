@@ -347,6 +347,12 @@ final class HubWorkspace {
             .tooltipAutoUpdate(true);
     }
 
+    private TextWidget<?> selectedHeader(String id, Supplier<String> value, int width) {
+        return label(id, () -> HubClientText.headerLine(value.get(), width - 2)).size(width, 16)
+            .addTooltipLine(IKey.dynamic(() -> session.hasSelection() ? value.get() : ""))
+            .tooltipAutoUpdate(true);
+    }
+
     private ParentWidget<?> framedIcon(String name, int size, Supplier<ItemStack> stack) {
         ParentWidget<?> frame = new ParentWidget<>().name(name + ".frame")
             .size(size)
@@ -371,13 +377,14 @@ final class HubWorkspace {
             .size(width, height);
         controls.child(framedIcon("hub7.selected-icon", 16, session::selectedIcon).pos(5, 1));
         controls.child(
-            label("selected-node", () -> session.hasSelection() ? session.rowName() : copy("selected")).pos(24, 1)
-                .size(Math.max(1, inner / 2 - 18), 16)
-                .color(session::titleColor));
+            selectedHeader(
+                "selected-node",
+                () -> session.hasSelection() ? session.rowName() : copy("selected"),
+                Math.max(1, inner / 2 - 18)).pos(24, 1)
+                    .color(session::titleColor));
         controls.child(
-            label("selection", () -> session.hasSelection() ? session.selection() : "").right(6)
+            selectedHeader("selection", () -> session.hasSelection() ? session.selection() : "", inner / 2).right(6)
                 .top(1)
-                .size(inner / 2, 16)
                 .textAlign(Alignment.CenterRight)
                 .color(session::mutedColor));
 
