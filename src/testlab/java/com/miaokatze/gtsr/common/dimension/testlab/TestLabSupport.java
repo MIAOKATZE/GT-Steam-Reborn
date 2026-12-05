@@ -78,6 +78,7 @@ public final class TestLabSupport implements LabModule {
                 false,
                 false));
         for (TestLabTask task : TestLabUiProbes.tasks()) result.add(TestLabMetadata.describe(task));
+        result.add(TestLabMetadata.describe(new TestLabNativeTerminalOpen()));
         for (TestLabTask task : TestLabStructureContractTask.select("all")) result.add(TestLabMetadata.describe(task));
         result.add(
             new LabCase(

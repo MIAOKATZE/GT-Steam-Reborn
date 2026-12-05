@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,13 @@ import gregtech.api.metatileentity.CommonMetaTileEntity;
 
 /** Production window inventory separate from the historical 78 machine / 10 critical builders. */
 final class TestLabUiTerminalCatalog {
+
+    static final List<MetaTileEntityID> CACHE_NODES = Collections.unmodifiableList(
+        Arrays.asList(MetaTileEntityID.STEAM_CACHE_NODE, MetaTileEntityID.REINFORCED_STEAM_CACHE_NODE,
+            MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE, MetaTileEntityID.WATER_CACHE_NODE,
+            MetaTileEntityID.REINFORCED_WATER_CACHE_NODE, MetaTileEntityID.OVERPRESSURE_WATER_CACHE_NODE,
+            MetaTileEntityID.SINGULARITY_STEAM_COMPARTMENT, MetaTileEntityID.SINGULARITY_STEAM_OUTPUT_COMPARTMENT,
+            MetaTileEntityID.SINGULARITY_FLUID_INPUT_COMPARTMENT, MetaTileEntityID.SINGULARITY_FLUID_OUTPUT_COMPARTMENT));
 
     private TestLabUiTerminalCatalog() {}
 
@@ -165,12 +174,7 @@ final class TestLabUiTerminalCatalog {
             MetaTileEntityID.SINGULARITY_DRILLING_HUB,
             TerminalUiType.SINGULARITY_HUB,
             HubTerminalFactory.DRILLING_FACTORY);
-        for (MetaTileEntityID node : new MetaTileEntityID[] { MetaTileEntityID.STEAM_CACHE_NODE,
-            MetaTileEntityID.REINFORCED_STEAM_CACHE_NODE, MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE,
-            MetaTileEntityID.WATER_CACHE_NODE, MetaTileEntityID.REINFORCED_WATER_CACHE_NODE,
-            MetaTileEntityID.OVERPRESSURE_WATER_CACHE_NODE, MetaTileEntityID.SINGULARITY_STEAM_COMPARTMENT,
-            MetaTileEntityID.SINGULARITY_STEAM_OUTPUT_COMPARTMENT, MetaTileEntityID.SINGULARITY_FLUID_INPUT_COMPARTMENT,
-            MetaTileEntityID.SINGULARITY_FLUID_OUTPUT_COMPARTMENT }) {
+        for (MetaTileEntityID node : CACHE_NODES) {
             hub(
                 tasks,
                 "node_editor." + node.name()

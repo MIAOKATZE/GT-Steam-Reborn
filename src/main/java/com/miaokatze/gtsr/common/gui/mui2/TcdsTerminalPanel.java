@@ -55,7 +55,7 @@ public final class TcdsTerminalPanel {
         PanelSyncManager manager) {
         Session session = new Session(data, machine);
         manager.syncValue(SYNC_KEY, session);
-        if (manager.isClient()) return new ConsoleView(session);
+        if (manager.isClient()) return createClientPanel(session);
         TextFieldWidget input = new TextFieldWidget().name("tcds_flow_input")
             .size(140, 14)
             .setMaxLength(11)
@@ -259,6 +259,11 @@ public final class TcdsTerminalPanel {
                     .pos(8, 0)
                     .widthRelOffset(1f, -16)
                     .heightRelOffset(1f, -8));
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static ModularPanel createClientPanel(Session session) {
+        return new ConsoleView(session);
     }
 
     private static boolean running(Session session) {

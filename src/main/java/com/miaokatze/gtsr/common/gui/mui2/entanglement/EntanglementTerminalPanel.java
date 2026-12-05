@@ -51,7 +51,7 @@ public final class EntanglementTerminalPanel {
     public static ModularPanel build(PosGuiData data, MTESingularityMachineBase machine, PanelSyncManager manager) {
         EntanglementTerminalSession session = new EntanglementTerminalSession(data, machine);
         manager.syncValue(SYNC_KEY, session);
-        if (manager.isClient()) return new EntanglementTerminalView(session);
+        if (manager.isClient()) return createClientPanel(session);
         ParentWidget<?> body = new ParentWidget<>().name("entanglement_body")
             .size(604, 332)
             .pos(0, 0);
@@ -230,6 +230,11 @@ public final class EntanglementTerminalPanel {
                     .pos(8, 0)
                     .widthRelOffset(1f, -16)
                     .heightRelOffset(1f, -8));
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static ModularPanel createClientPanel(EntanglementTerminalSession session) {
+        return new EntanglementTerminalView(session);
     }
 
     private static ButtonWidget<?> button(String key, Runnable action) {

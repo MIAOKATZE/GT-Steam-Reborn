@@ -43,6 +43,16 @@ final class TestLabMetadata {
     private TestLabMetadata() {}
 
     static LabCase describe(TestLabTask task) {
+        if (task instanceof TestLabNativeTerminalOpen) {
+            return new LabCase(
+                task.id(),
+                task.displayName(),
+                "server",
+                new LinkedHashSet<>(Arrays.asList("gui:mui2", "in-process-test-player", "input:no-os-input",
+                    "mutation:owned-fixtures")),
+                false,
+                false);
+        }
         if (task instanceof TestLabRecipeConflicts) {
             return new LabCase(
                 task.id(),

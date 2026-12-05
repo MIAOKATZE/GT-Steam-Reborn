@@ -191,6 +191,10 @@ public final class TestLabRuntime {
     }
 
     public void runUi(String requested, ICommandSender sender) {
+        if (TestLabNativeTerminalOpen.ID.equals(requested)) {
+            begin(java.util.Collections.singletonList(new TestLabNativeTerminalOpen()), requested, "UI", sender);
+            return;
+        }
         List<TestLabTask> selected = new ArrayList<>();
         for (TestLabTask task : TestLabUiProbes.tasks()) if ("all".equals(requested) || task.id()
             .equals(requested)
@@ -271,6 +275,10 @@ public final class TestLabRuntime {
                     ? "BOUNDED_MODULE_REPRESENTATIVES_AND_SERVER_UI; NOT_EXHAUSTIVE_MACHINE_COVERAGE; BACKGROUND_NOT_STRICT_ATTRIBUTION"
                     : "UI".equals(category) ? "SERVER_UI_MODEL_AND_SYNC_PROBES; CLIENT_GL_AND_FONT_RENDER_NOT_EXECUTED"
                         : "REAL_SERVER_WORLD_TICKS";
+        if (TestLabNativeTerminalOpen.ID.equals(requested)) {
+            report.executionScope = "DEDICATED_SERVER_MUI2_CONTAINER_AND_SYNC; IN_PROCESS_TEST_PLAYER";
+            report.cleanupScope = "OWNED_GT_FIXTURES_REMOVED; TEST_PLAYER_AND_SYNC_RESOURCES_RELEASED; JOURNAL_RETAINED";
+        }
         report.runId = System.currentTimeMillis() + "-"
             + UUID.randomUUID()
                 .toString()
