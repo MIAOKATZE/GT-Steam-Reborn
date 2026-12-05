@@ -140,7 +140,12 @@ final class HubWorkspace {
 
     private static final int MARGIN = 8;
     private static final int GAP = 6;
-    private static final int ROW_HEIGHT = 32;
+    private static final int ROW_HEIGHT = 43;
+    private static final int COMPACT_ROW_HEIGHT = 56;
+    private static final int ROW_GAP = 3;
+    private static final int ROW_INSET = 7;
+    private static final int ROW_ICON_SIZE = 20;
+    private static final int ROW_LABEL_X = ROW_INSET + ROW_ICON_SIZE + 5;
     private static final int BODY_TOP = 50;
     private static final int FOOTER_HEIGHT = 20;
     private static final String[] CACHE_ACTIONS = { "rate", "capacity", "mode", "auto", "teleport" };
@@ -247,13 +252,17 @@ final class HubWorkspace {
             .pos(3, 16)
             .size(width - 6, height - 19);
         int rowWidth = width - 18;
-        ParentWidget<?> rows = new ParentWidget<>().size(rowWidth, Math.max(1, session.count()) * ROW_HEIGHT);
+        int rowHeight = compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
+        int rowPitch = rowHeight + ROW_GAP;
+        ParentWidget<?> rows = new ParentWidget<>().size(rowWidth, Math.max(1, session.count()) * rowPitch - ROW_GAP);
         rows.onUpdateListener(widget -> {
-            int required = Math.max(1, session.count()) * ROW_HEIGHT;
+            int required = Math.max(1, session.count()) * rowPitch - ROW_GAP;
             if (widget.getArea().height != required) widget.height(required)
                 .scheduleResize();
         });
-        for (int row = 0; row < session.pageSize(); row++) rows.child(directoryRow(row, rowWidth, compact));
+        for (int row = 0; row < session.pageSize(); row++) {
+            rows.child(directoryRow(row, rowWidth, rowHeight, compact));
+        }
         list.addRow(rows);
         list.setEnabledIf(widget -> session.count() > 0);
         frame.child(list);
@@ -273,9 +282,11 @@ final class HubWorkspace {
         panel.child(frame);
     }
 
-    private MiaoButton directoryRow(int row, int width, boolean compact) {
-        int metricWidth = compact ? (session.drilling() ? 58 : 71) : Math.min(114, width * 44 / 100);
-        int leftWidth = width - metricWidth - 29;
+    private MiaoButton directoryRow(int row, int width, int height, boolean compact) {
+        int contentRight = width - ROW_INSET;
+        int metricWidth = Math.min(114, width * 44 / 100);
+        int labelRight = compact ? contentRight : contentRight - metricWidth - GAP;
+        int labelWidth = labelRight - ROW_LABEL_X;
         MiaoButton line = new MiaoButton(skin).name("hub7.row." + row)
             .variant(MiaoButton.Variant.ROW)
             .selectedIf(() -> session.selected(row))
@@ -283,39 +294,62 @@ final class HubWorkspace {
                 session.select(row);
                 rename.setTextSilent(session.field());
             });
-        line.pos(0, row * ROW_HEIGHT)
-            .size(width, ROW_HEIGHT - 1)
+        line.pos(0, row * (height + ROW_GAP))
+            .size(width, height)
             .setEnabledIf(widget -> row < session.count());
-        ParentWidget<?> fields = new ParentWidget<>().size(width, ROW_HEIGHT - 1);
-        fields.child(framedIcon("hub7.icon." + row, 20, () -> session.icon(row)).pos(2, 5));
+        ParentWidget<?> fields = new ParentWidget<>().size(width, height);
         fields.child(
-            label("name." + row, () -> session.rowLabel(row, 0, leftWidth)).pos(24, 0)
-                .size(leftWidth, 12));
+            framedIcon("hub7.icon." + row, ROW_ICON_SIZE, () -> session.icon(row))
+                .pos(ROW_INSET, compact ? 5 : (height - ROW_ICON_SIZE) / 2));
         fields.child(
-            label("address." + row, () -> session.rowLabel(row, 1, leftWidth)).pos(24, 11)
-                .size(leftWidth, 10)
+            label("name." + row, () -> session.rowLabel(row, 0, labelWidth)).pos(ROW_LABEL_X, 4)
+                .size(labelWidth, 11));
+        fields.child(
+            label("address." + row, () -> session.rowLabel(row, 1, labelWidth)).pos(ROW_LABEL_X, 16)
+                .size(labelWidth, 11)
                 .color(session::mutedColor));
+        int coordinatesX = compact ? ROW_INSET : ROW_LABEL_X;
+        int coordinatesWidth = contentRight - coordinatesX;
         fields.child(
-            label("coordinates." + row, () -> session.rowLabel(row, 3, width - 30)).pos(24, 21)
-                .size(width - 30, 9)
+            label("coordinates." + row, () -> session.rowLabel(row, 3, coordinatesWidth)).pos(coordinatesX, 28)
+                .size(coordinatesWidth, 10)
                 .color(session::mutedColor));
-        fields.child(
-            new DirectoryMetric("numbers." + row, () -> session.columnValue(row, 0)).right(5)
-                .top(1)
-                .size(metricWidth, 11));
-        fields.child(
-            new DirectoryMetric("secondary." + row, () -> session.columnValue(row, 1)).right(5)
-                .top(12)
-                .size(metricWidth, 10));
+        if (compact) {
+            int available = contentRight - ROW_INSET - GAP;
+            int primaryWidth = available * 58 / 100;
+            int secondaryWidth = available - primaryWidth;
+            fields.child(
+                new DirectoryMetric("numbers." + row, () -> session.columnValue(row, 0), Alignment.CenterLeft)
+                    .pos(ROW_INSET, 41)
+                    .size(primaryWidth, 11));
+            fields.child(
+                new DirectoryMetric("secondary." + row, () -> session.columnValue(row, 1), Alignment.CenterRight)
+                    .right(ROW_INSET)
+                    .top(41)
+                    .size(secondaryWidth, 11));
+        } else {
+            fields.child(
+                new DirectoryMetric("numbers." + row, () -> session.columnValue(row, 0), Alignment.CenterRight)
+                    .right(ROW_INSET)
+                    .top(4)
+                    .size(metricWidth, 11));
+            fields.child(
+                new DirectoryMetric("secondary." + row, () -> session.columnValue(row, 1), Alignment.CenterRight)
+                    .right(ROW_INSET)
+                    .top(16)
+                    .size(metricWidth, 11));
+        }
         line.child(fields);
         return line.addTooltipLine(IKey.dynamic(() -> session.row(row, 0)))
             .addTooltipLine(IKey.dynamic(() -> session.row(row, 1)))
+            .addTooltipLine(IKey.dynamic(() -> session.row(row, 3)))
             .addTooltipLine(IKey.dynamic(() -> session.row(row, 4)))
             .tooltipAutoUpdate(true);
     }
 
     private ParentWidget<?> framedIcon(String name, int size, Supplier<ItemStack> stack) {
-        ParentWidget<?> frame = new ParentWidget<>().size(size)
+        ParentWidget<?> frame = new ParentWidget<>().name(name + ".frame")
+            .size(size)
             .background(V8ControlSurfaces.texture(skin, V8ControlSurfaces.Surface.SLOT_RIM))
             .setEnabledIf(widget -> stack.get() != null);
         frame.child(
@@ -507,8 +541,11 @@ final class HubWorkspace {
 
     private final class DirectoryMetric extends TextWidget<DirectoryMetric> {
 
-        DirectoryMetric(String id, Supplier<String> caption) {
+        private final Alignment alignment;
+
+        DirectoryMetric(String id, Supplier<String> caption, Alignment alignment) {
             super(IKey.dynamic(caption::get));
+            this.alignment = alignment;
             name("hub7." + id);
         }
 
@@ -522,7 +559,7 @@ final class HubWorkspace {
                 getArea().height,
                 session.titleColor(),
                 false,
-                Alignment.CenterRight,
+                alignment,
                 false);
         }
     }
