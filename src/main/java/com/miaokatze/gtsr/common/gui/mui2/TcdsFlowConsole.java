@@ -204,7 +204,8 @@ final class TcdsFlowConsole {
         int rightX = 6 + left + gap, right = width - 6 - rightX;
         int heroH = narrow ? 56 : 70;
         root.child(
-            new HeroReadoutCard(skin, "tcds_output_value").title(() -> tr(narrow ? "v8.steamShort" : "v8.steam"))
+            new HeroReadoutCard(skin, "tcds_output_value")
+                .title(() -> tr(narrow ? "console.steamShort" : "console.steam"))
                 .currentText(() -> rateNumber(Metric.OUTPUT))
                 .nextText(() -> tr("mui2.chip_output") + " " + data.metric(Metric.CHIP))
                 .hoverSummary(() -> tr("formula_output"))
