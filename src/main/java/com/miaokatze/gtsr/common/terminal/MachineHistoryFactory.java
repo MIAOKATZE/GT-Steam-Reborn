@@ -97,7 +97,12 @@ public final class MachineHistoryFactory implements UIFactory<MachineHistoryFact
         settings.canInteractWith(player -> data.valid(player));
         Session session = new Session(data);
         manager.syncValue("machine_history", session);
-        return manager.isClient() ? new HistoryPanel(session) : ModularPanel.defaultPanel("machine_terminal_history");
+        return manager.isClient() ? createClientPanel(session) : ModularPanel.defaultPanel("machine_terminal_history");
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static ModularPanel createClientPanel(Session session) {
+        return new HistoryPanel(session);
     }
 
     @SideOnly(Side.CLIENT)
