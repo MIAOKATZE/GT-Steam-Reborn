@@ -10,10 +10,12 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.input.Keyboard;
 
 import com.miaokatze.gtsr.common.gui.mui2.ResponsiveTerminalPanel;
+import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementInputs;
 import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementMath;
 import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementSnapshot;
 import com.miaokatze.gtsr.common.util.GtsrNumFormat;
@@ -324,6 +326,12 @@ final class EntanglementTerminalView extends ResponsiveTerminalPanel implements 
     public int fluidKind(int row) {
         EntanglementSnapshot.Row input = session.row(row);
         return input == null ? 0 : input.kind;
+    }
+
+    @Override
+    public FluidStack fluidStack(int row) {
+        EntanglementSnapshot.Row input = session.row(row);
+        return input == null ? null : EntanglementInputs.fluid(critical(), input.kind);
     }
 
     private String fluidForKind(int kind) {

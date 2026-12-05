@@ -198,7 +198,15 @@ final class HubWorkspacePanel extends ResponsiveTerminalPanel implements HubWork
 
     @Override
     public ItemStack icon(int index) {
-        HubTerminalViewState.Row row = view.row(index);
+        return iconFor(view.row(index));
+    }
+
+    @Override
+    public ItemStack selectedIcon() {
+        return iconFor(view.selectedRow());
+    }
+
+    private static ItemStack iconFor(HubTerminalViewState.Row row) {
         if (row == null) return null;
         if (row.worker == null) return HubClientText.icon(row.type());
         return (row.worker.isMiner ? GTSRItemList.SingularityMinerNode : GTSRItemList.SingularityDrillingNode).get(1);

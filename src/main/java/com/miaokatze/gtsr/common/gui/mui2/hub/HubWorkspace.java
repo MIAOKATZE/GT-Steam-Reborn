@@ -40,6 +40,7 @@ import codegt.mui2.v7.modules.EmptyTelemetryState;
 import codegt.mui2.v7.modules.HeroReadoutCard;
 import codegt.mui2.v7.modules.StatusFooterDock;
 import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /** Hub directory and controls for the selected node. Each row uses its own online state and permission gates. */
 final class HubWorkspace {
@@ -51,6 +52,8 @@ final class HubWorkspace {
         String title();
 
         ItemStack icon(int index);
+
+        ItemStack selectedIcon();
 
         String rowName();
 
@@ -284,14 +287,7 @@ final class HubWorkspace {
             .size(width, ROW_HEIGHT - 1)
             .setEnabledIf(widget -> row < session.count());
         ParentWidget<?> fields = new ParentWidget<>().size(width, ROW_HEIGHT - 1);
-        fields.child(
-            new ItemDisplayWidget().name("hub7.icon." + row)
-                .pos(4, 7)
-                .size(16)
-                .background(IDrawable.EMPTY)
-                .disableThemeBackground(true)
-                .item(new ObjectValue.Dynamic<>(ItemStack.class, () -> session.icon(row), ignored -> {}))
-                .setEnabledIf(widget -> session.icon(row) != null));
+        fields.child(framedIcon("hub7.icon." + row, 20, () -> session.icon(row)).pos(2, 5));
         fields.child(
             label("name." + row, () -> session.rowLabel(row, 0, leftWidth)).pos(24, 0)
                 .size(leftWidth, 12));
@@ -318,6 +314,20 @@ final class HubWorkspace {
             .tooltipAutoUpdate(true);
     }
 
+    private ParentWidget<?> framedIcon(String name, int size, Supplier<ItemStack> stack) {
+        ParentWidget<?> frame = new ParentWidget<>().size(size)
+            .background(V8ControlSurfaces.texture(skin, V8ControlSurfaces.Surface.SLOT_RIM))
+            .setEnabledIf(widget -> stack.get() != null);
+        frame.child(
+            new ItemDisplayWidget().name(name)
+                .pos(1, 1)
+                .size(size - 2)
+                .background(IDrawable.EMPTY)
+                .disableThemeBackground(true)
+                .item(new ObjectValue.Dynamic<>(ItemStack.class, stack, ignored -> {})));
+        return frame;
+    }
+
     private void controls(int x, int width, int height, boolean compact) {
         int inner = width - 12;
         int displayHeight = compact ? 58 : 70;
@@ -325,9 +335,10 @@ final class HubWorkspace {
         MiaoCard controls = new MiaoCard(skin).name("hub7.controls")
             .pos(x, BODY_TOP)
             .size(width, height);
+        controls.child(framedIcon("hub7.selected-icon", 16, session::selectedIcon).pos(5, 1));
         controls.child(
-            label("selected-node", () -> session.hasSelection() ? session.rowName() : copy("selected")).pos(6, 1)
-                .size(inner / 2, 16)
+            label("selected-node", () -> session.hasSelection() ? session.rowName() : copy("selected")).pos(24, 1)
+                .size(Math.max(1, inner / 2 - 18), 16)
                 .color(session::titleColor));
         controls.child(
             label("selection", () -> session.hasSelection() ? session.selection() : "").right(6)

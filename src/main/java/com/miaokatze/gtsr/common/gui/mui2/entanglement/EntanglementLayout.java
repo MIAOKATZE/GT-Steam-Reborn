@@ -8,9 +8,11 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.drawable.GuiDraw;
+import com.cleanroommc.modularui.drawable.UITexture;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.StringValue;
@@ -27,8 +29,10 @@ import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoScrollList;
 import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoTextField;
 
 import codegt.mui2.v7.modules.ConsequenceTelemetryBar;
+import codegt.mui2.v7.modules.EquipmentMaterialRow;
 import codegt.mui2.v7.modules.HeroReadoutCard;
 import codegt.mui2.v7.modules.V7ModuleSkinAssets;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /** The shared layout for the two entanglement terminals. */
 final class EntanglementLayout {
@@ -84,6 +88,8 @@ final class EntanglementLayout {
         int ruleCount();
 
         String fluid(int row);
+
+        FluidStack fluidStack(int row);
 
         String hatch(int row);
 
@@ -519,6 +525,8 @@ final class EntanglementLayout {
                 .setEnabledIf(widget -> session.ruleCount() == 0));
 
         MiaoTextField[] fields = new MiaoTextField[session.rowCapacity()];
+        UITexture iconFrame = V8ControlSurfaces.texture(skin, V8ControlSurfaces.Surface.SLOT_RIM);
+        int iconSize = wide ? 20 : 16;
         for (int i = 0; i < fields.length; i++) {
             final int row = i;
             ParentWidget<?> line = new ParentWidget<>().pos(0, i * ROW_HEIGHT)
@@ -537,14 +545,26 @@ final class EntanglementLayout {
                     }
                     int fluid = fluidColor(session.fluidKind(row));
                     GuiDraw.drawRect(rowX + 2, rowY + 4, 3, ch - 9, invalid ? tk.statusError : fluid);
-                    GuiDraw.drawRect(rowX + 7, rowY + 6, 9, 10, tk.outline);
-                    GuiDraw.drawRect(rowX + 8, rowY + 7, 7, 8, fluid);
-                    GuiDraw.drawRect(rowX + 8, rowY + 7, 3, 2, 0x77FFFFFF);
                 });
 
+            line.child(MiaoDraw.canvas((ctx, cw, ch, theme) -> {
+                FluidStack stack = session.fluidStack(row);
+                if (stack == null || stack.getFluid() == null
+                    || (stack.getFluid()
+                        .getIcon(stack) == null
+                        && stack.getFluid()
+                            .getStillIcon() == null))
+                    return;
+                iconFrame.draw(ctx, 0, 0, cw, ch, theme);
+                EquipmentMaterialRow.drawNativeFluidIcon(stack, 2, 2, cw - 4);
+            })
+                .name("ent7.fluid-icon." + row)
+                .pos(6, (ROW_HEIGHT - iconSize) / 2)
+                .size(iconSize));
+
             line.child(
-                text("fluid." + i, IKey.dynamic(() -> session.fluid(row))).pos(x[0] + 15, 0)
-                    .size(Math.max(24, w[0] - 16), ROW_HEIGHT)
+                text("fluid." + i, IKey.dynamic(() -> session.fluid(row))).pos(x[0] + iconSize + 4, 0)
+                    .size(Math.max(24, w[0] - iconSize - 5), ROW_HEIGHT)
                     .scale(wide ? 1f : 0.88f)
                     .addTooltipLine(IKey.dynamic(() -> session.hatch(row)))
                     .tooltipAutoUpdate(true));
