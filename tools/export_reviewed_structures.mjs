@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { reviewedEdition } from './reviewed_workbench_editions.mjs';
 
 const designs = [
     'steam-hub-array-new', 'water-hub-array-new', 'singularity-drilling-hub-new-r2',
@@ -18,7 +19,7 @@ const designs = [
     'critical-singularity-compressor-new', 'dense-state-manipulator-dev',
     'steam-singularity-entangler-dev', 'spacetime-calibration-dev11',
 ];
-const acceptedWithAltar = '256c28e254343a10cf52469e46d698bdee6f7e7a69a2279a52211f583328bd00';
+const acceptedWithAltar = 'b86ca07d841bf1533d5b393fc4cd03028c7e800f0d3ed15814db549fe8ba3e10';
 const output = new URL('../src/main/resources/assets/gtsr/structures/reviewed/', import.meta.url);
 const digest = data => createHash('sha256').update(data).digest('hex');
 const runKey = coord => coord.join(',');
@@ -38,7 +39,7 @@ const approachPolicies = {
     'gtsr/steam-hub-array-new': { examplesOnly: true, portCount: 2, controller: true },
     'gtsr/water-hub-array-new': { examplesOnly: true, portCount: 4 },
     'gtsr/vein-steam-pyrolyzer-dev10': { portCount: 8, controller: true },
-    'gtsr/thermo-chemical-dense-steam-generator-dev': { portCount: 160 },
+    'gtsr/thermo-chemical-dense-steam-generator-new-r2': { portCount: 160 },
 };
 
 function assert(condition, message) {
@@ -56,9 +57,10 @@ const { reviewMaterialContext } = await import(pathToFileURL(resolve(workbench, 
 const catalog = new Map(JSON.parse(readFileSync(resolve(materialDir, 'materials.json'))).map(entry => [entry.id, entry.native]));
 const sources = new Map();
 for (const name of [...designs, 'spacetime-altar-dev2']) {
-    const bytes = gunzipSync(readFileSync(resolve(materialDir, 'review', `${name}.json.gz`)));
+    const edition = reviewedEdition(name);
+    const bytes = gunzipSync(readFileSync(resolve(materialDir, 'review', `${edition}.json.gz`)));
     const doc = JSON.parse(bytes);
-    assert(doc.id === `gtsr/${name}`, `Unexpected review source ${doc.id} for ${name}`);
+    assert(doc.id === `gtsr/${edition}`, `Unexpected review source ${doc.id} for ${name}`);
     sources.set(name, { doc, digest: digest(bytes) });
 }
 const approved = [...sources.values()].sort((a, b) => a.doc.id < b.doc.id ? -1 : 1)

@@ -15,6 +15,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Dyes;
+import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures.BlockIcons;
 import gregtech.common.blocks.MaterialCasings;
 
@@ -98,7 +99,18 @@ public class BlockSteamComponent extends Block {
     @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister register) {
         String iconName = "gtsr:machine_casing_" + shape.texturePart + "_" + palette.textureSuffix;
-        blockIcon = SteamComponentSprite.register(register, iconName, casingTexture(), shape);
+        blockIcon = SteamComponentSprite.register(register, iconName, casingTexture(), shape, materialColor());
+    }
+
+    @SideOnly(Side.CLIENT)
+    private int materialColor() {
+        Materials material = switch (palette) {
+            case ALUMINIUM -> Materials.Aluminium;
+            case STAINLESS_STEEL -> Materials.StainlessSteel;
+            case TUNGSTEN_STEEL -> Materials.TungstenSteel;
+        };
+        short[] color = material.getRGBA();
+        return (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
     }
 
     @SideOnly(Side.CLIENT)

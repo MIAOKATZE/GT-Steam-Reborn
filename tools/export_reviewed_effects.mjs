@@ -6,6 +6,7 @@ import { resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { reviewedEdition } from './reviewed_workbench_editions.mjs';
 
 const directory = resolve(process.argv[2]);
 const check = process.argv.includes('--check');
@@ -40,8 +41,10 @@ const clouds = {};
 const uniqueMeshes = new Set();
 
 for (const id of designs) {
-    const bytes = gunzipSync(readFileSync(resolve(directory, 'review', id + '.json.gz')));
+    const edition = reviewedEdition(id);
+    const bytes = gunzipSync(readFileSync(resolve(directory, 'review', edition + '.json.gz')));
     const doc = JSON.parse(bytes);
+    if (doc.id !== 'gtsr/' + edition) throw Error('Unexpected motion source ' + doc.id + ' for ' + id);
     const source = { doc, digest: hash(bytes) };
     const defaults = doc.defaults.channels;
     const config = channels => ({ ...doc.defaults, channels, facing:'south' });
