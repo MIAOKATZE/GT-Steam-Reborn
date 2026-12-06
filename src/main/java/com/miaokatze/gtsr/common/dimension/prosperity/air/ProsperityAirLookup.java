@@ -22,7 +22,7 @@ import gregtech.api.enums.Materials;
  * <li>黄铜荒漠 brassWastes → MetalGrit 金属风沙</li>
  * <li>起雾沼泽 fumaroleSwamp → UmbralMire 至暗泥泞</li>
  * <li>遗忘之川 sanzuRiver（v1.20.39 T5，plan §3.4 第五气）→ SanzuResidualSteam 三途余汽
- * （产出 800 L×并行档与四气同构，{@code MTEAirCompressor} 的 dim78 分支天然覆盖）</li>
+ * （产量与其他气源一样，由空气压缩机的材料档位决定）</li>
  * <li>枯竭河床 witheredRiverbed（v1.20.48 P25 第七气，用户裁定）→ WitheredBreath 枯竭气息
  * （产出与四气同构，{@code MTEAirCompressor} 的 dim78 分支同样天然覆盖；身份判定走
  * {@code GTSRVoronoiRiverField.isDryRiverColumn}（D6），与 sanzu 支的 isSanzuColumn 互斥）</li>

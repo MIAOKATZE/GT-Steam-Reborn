@@ -476,15 +476,7 @@ public class GuiTcdsTerminalScreen extends GuiTerminalBase {
 
         // G3 消耗与状态
         rows.add(
-            headerRow(
-                "gtsr.tcds_terminal.group_consumption",
-                lines(
-                    tr("gtsr.tcds_terminal.formula_consumption") + " = "
-                        + fuelDisp
-                        + " + air "
-                        + snap.airConsumption
-                        + " + water "
-                        + snap.waterConsumption)));
+            headerRow("gtsr.tcds_terminal.group_consumption", lines(tr("gtsr.tcds_terminal.formula_consumption"))));
         rows.add(kvRow("gtsr.tcds_terminal.kv_fuel", fuelDisp, GtsrGuiPalette.TEXT_BODY, null));
         rows.add(
             kvRow(

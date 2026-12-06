@@ -149,12 +149,10 @@ public final class AggregatorConfigPanel {
                 .name("aggregator_player_inventory")
                 .pos(303, 264));
         panel.child(
-            text("aggregator_dimension_cost", () -> tr("dim_text." + (view.directional() ? "directional" : "filtered")))
-                .pos(18, 172)
+            text("aggregator_dimension_cost", () -> tr("dim_text")).pos(18, 172)
                 .size(158, 10)
                 .scale(.85f)
-                .addTooltipLine(
-                    IKey.dynamic(() -> tr("dim_text." + (view.directional() ? "directional" : "filtered")))));
+                .addTooltipLine(IKey.lang(PREFIX + "dim_tip")));
         panel.child(
             action("aggregator_directional", () -> tr("directional." + (view.directional() ? "on" : "off")), session, 5)
                 .pos(18, 184)
@@ -229,7 +227,8 @@ public final class AggregatorConfigPanel {
                 surfaces.tabActive(),
                 () -> session.snapshot() != null,
                 () -> session.snapshot() != null && !session.snapshot().ores.isEmpty(),
-                session::receiptKey);
+                session::receiptKey,
+                view::steamDetail);
             V9MachineUi.skin(window, skin);
             return window;
         }
@@ -574,12 +573,7 @@ public final class AggregatorConfigPanel {
         private String steamDetail() {
             AggregatorTerminalData.Snapshot s = session.snapshot();
             if (s == null) return "—";
-            double mode = 1 + MTECrustMatterAggregator.ORE_MODE_STEAM_BONUS[Math.max(0, Math.min(2, s.oreMode))]
-                + MTECrustMatterAggregator.FORTUNE_STEAM_BONUS[Math.max(0, Math.min(6, (s.fortune - 3) / 2))];
-            return s.directionalMode
-                ? tr("steam_cost.detail_dir")
-                    + String.format(Locale.ROOT, "%.2f × %.2f × %.2f", mode, 1 + s.dimIncrease / 100, s.uuMult / mode)
-                : tr("steam_cost.detail") + String.format(Locale.ROOT, "%.2f × %.2f", mode, s.steamMult / mode);
+            return tr(s.directionalMode ? "steam_cost.detail_dir" : "steam_cost.detail") + " " + s.steamFactors();
         }
 
         private String uuLabel() {

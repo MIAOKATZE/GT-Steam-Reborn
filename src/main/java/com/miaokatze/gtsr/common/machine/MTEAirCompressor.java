@@ -28,6 +28,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -89,9 +90,13 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         return true;
     }
 
-    private static final int[] OUTPUT_PER_CYCLE = { 800, 3_200, 6_400, 9_600, 14_400, 22_400 };
-    private static final int[] CYCLE_TICKS = { 20, 20, 12, 8, 5, 3 };
-    private static final int[] STEAM_RATE = { 20, 60, 240, 680, 1_800, 5_600 };
+    public static final int BRONZE_OUTPUT_PER_CYCLE = 1_600;
+    public static final int BRONZE_CYCLE_TICKS = 20;
+    public static final int BRONZE_STEAM_RATE = 20;
+
+    private static final int[] OUTPUT_PER_CYCLE = { BRONZE_OUTPUT_PER_CYCLE, 6_400, 12_800, 19_200, 28_800, 44_800 };
+    private static final int[] CYCLE_TICKS = { BRONZE_CYCLE_TICKS, 20, 12, 8, 5, 3 };
+    private static final int[] STEAM_RATE = { BRONZE_STEAM_RATE, 60, 240, 680, 1_800, 5_600 };
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private final SteamCycleFluidOutput paidCycleOutput = new SteamCycleFluidOutput();
@@ -417,11 +422,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         if (getTotalSteamStored() <= 0) {
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
-        // dim1 S3：维度分派查表化（原二值三目 isNether，plan S3 ②）。
-        // 三分支：繁荣维度（非禁用态）→ ProsperityAirLookup 按四群系出对应四气，未命中/注册降级回落 Air；
-        // 下界 → NetherAir.getFluid；其余（含主世界）→ Air.getGas——0/-1 与其他维度行为与改前逐字节一致。
-        // v1.20.48 P25（用户裁定）：第七气 withered_breath（枯竭河床 → 枯竭气息）经
-        // ProsperityAirLookup 泛型覆盖（case WITHERED_RIVERBED），本分支零改即天然产出。
+        // 繁荣维度按群系选气，未命中时回落普通空气；下界产出下界空气。
         final World world = getBaseMetaTileEntity().getWorld();
         final int dimensionId = world.provider.dimensionId;
         int material = OrdinarySteamMaterials.index(mSetTier);
@@ -479,7 +480,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
 
     @Override
     public int getMaxParallelRecipes() {
-        return OUTPUT_PER_CYCLE[OrdinarySteamMaterials.index(mSetTier)] / OUTPUT_PER_CYCLE[0];
+        return OUTPUT_PER_CYCLE[OrdinarySteamMaterials.index(mSetTier)] / BRONZE_OUTPUT_PER_CYCLE;
     }
 
     @Override
@@ -526,6 +527,13 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc"))
             .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc_2"))
             .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc_3"))
+            .addInfo(
+                StatCollector.translateToLocalFormatted(
+                    "gtsr.tooltip.air_compressor.cycle_span",
+                    CYCLE_TICKS[0],
+                    NumberFormatUtil.formatNumber(OUTPUT_PER_CYCLE[0]),
+                    CYCLE_TICKS[CYCLE_TICKS.length - 1],
+                    NumberFormatUtil.formatNumber(OUTPUT_PER_CYCLE[OUTPUT_PER_CYCLE.length - 1])))
             .addSeparator()
             .addInfo(
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")

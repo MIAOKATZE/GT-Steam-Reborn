@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -160,7 +161,7 @@ public class TcdsReceiptRegression {
   static void scenario(String name,Runnable test){try{test.run();System.out.println("PASS "+name);}catch(AssertionError e){failures++;System.out.println("FAIL "+name+": "+e.getMessage());}}
   public static void main(String[] args){
     for(String failed:new String[]{"gas","liquid","air","water"}) scenario("short-"+failed,()->{
-      TcdsFixture f=new TcdsFixture();f.dual=true;f.mSteamEquivalentBuffer=123;f.mMaxProgresstime=1;f.mCurrentOutputEquivalent=999;
+      TcdsFixture f=new TcdsFixture();f.hasLiquid=true;f.mSteamEquivalentBuffer=123;f.mMaxProgresstime=1;f.mCurrentOutputEquivalent=999;
       f.inputs.shortFluid=failed;
       CheckRecipeResult result=f.checkProcessing();
       check(result==CheckRecipeResultRegistry.NO_RECIPE,"short "+failed+" receipt must fail production");
@@ -176,7 +177,7 @@ public class TcdsReceiptRegression {
       check(f.inputs.calls.size()==1&&f.inputs.paid.get("gas")==0,"zero-paid prefix stops later extraction");
     });
     scenario("shared-power-runs-out",()->{
-      TcdsFixture f=new TcdsFixture();f.dual=true;f.inputs.power=150;
+      TcdsFixture f=new TcdsFixture();f.hasLiquid=true;f.inputs.power=150;
       check(f.checkProcessing()==CheckRecipeResultRegistry.NO_RECIPE&&f.mSteamEquivalentBuffer==0,"independent stock previews do not share an infinite power budget");
       check(f.inputs.paid.get("gas")==100&&f.inputs.paid.get("liquid")==50,"known partial prefix remains consumed, no fictitious refund");
     });
@@ -184,16 +185,38 @@ public class TcdsReceiptRegression {
       TcdsFixture f=new TcdsFixture();
       check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL,"fully paid single fuel remains successful");
       check(f.mSteamEquivalentBuffer==70_000&&f.mCurrentOutputEquivalent==70_000&&f.mCurrentWaterConsumption==438,"existing output and water rounding preserved");
-      check(f.inputs.paid.get("gas")==100&&f.inputs.paid.get("air")==10_000&&f.inputs.paid.get("water")==438,"all successful ingredients really paid");
+      check(f.inputs.paid.get("gas")==100&&f.inputs.paid.get("air")==2_000&&f.inputs.paid.get("water")==438,"all successful ingredients really paid");
+    });
+    scenario("paid-liquid",()->{
+      TcdsFixture f=new TcdsFixture();f.hasGas=false;f.hasLiquid=true;
+      check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL&&f.mSteamEquivalentBuffer==90_000,"fully paid liquid produces steam");
+      check(f.inputs.paid.get("liquid")==100&&f.inputs.paid.get("air")==2_000&&f.inputs.paid.get("water")==563,"liquid debit uses same air ratio");
     });
     scenario("paid-dual",()->{
-      TcdsFixture f=new TcdsFixture();f.dual=true;
+      TcdsFixture f=new TcdsFixture();f.hasLiquid=true;
       check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL&&f.mSteamEquivalentBuffer==160_000,"dual output arithmetic unchanged");
-      check(f.mSuperheatedTier&&f.mCurrentGasConsumption==100&&f.mCurrentLiquidConsumption==100&&f.mCurrentAirConsumption==20_000,"successful quality and display state retained");
+      check(f.mSuperheatedTier&&f.mCurrentGasConsumption==100&&f.mCurrentLiquidConsumption==100&&f.mCurrentAirConsumption==4_000,"successful quality and actual display state retained");
+      check(f.inputs.paid.get("air")==4_000&&f.inputs.paid.get("water")==1_000,"both fuel flows contribute to the air debit");
     });
-    scenario("preview-shortage",()->{
-      TcdsFixture f=new TcdsFixture();f.inputs.visible.put("air",1);
-      check(f.checkProcessing()==CheckRecipeResultRegistry.NO_RECIPE&&f.inputs.calls.isEmpty()&&f.mSteamEquivalentBuffer==0,"air preview shortage does not consume fuel");
+    scenario("paid-reduced-flow",()->{
+      TcdsFixture f=new TcdsFixture();f.hasLiquid=true;f.inputs.visible.put("gas",37L);f.inputs.visible.put("liquid",11L);f.inputs.visible.put("air",960L);
+      check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL&&f.mSteamEquivalentBuffer==35_800,"supply automatically reduces both fuel flows");
+      check(f.inputs.paid.get("gas")==37&&f.inputs.paid.get("liquid")==11&&f.inputs.paid.get("air")==960&&f.inputs.paid.get("water")==224,"debits follow the actual fuel supply");
+    });
+    scenario("air-payment-boundary",()->{
+      TcdsFixture f=new TcdsFixture();f.mFlow=1;f.inputs.visible.put("air",19L);
+      check(f.checkProcessing()==CheckRecipeResultRegistry.NO_RECIPE&&f.inputs.calls.isEmpty()&&f.mSteamEquivalentBuffer==0,"19 L air cannot pay for 1 L fuel");
+      f.inputs.visible.put("air",20L);
+      check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL&&f.mSteamEquivalentBuffer==700,"20 L air pays for 1 L fuel");
+      check(f.inputs.paid.get("gas")==1&&f.inputs.paid.get("air")==20&&f.mCurrentAirConsumption==20,"boundary debit matches the reported amount");
+    });
+    scenario("air-payment-above-int-max",()->{
+      TcdsFixture f=new TcdsFixture();f.mFlow=107_374_183;f.inputs.visible.put("air",2_147_483_659L);
+      check(f.checkProcessing()==CheckRecipeResultRegistry.NO_RECIPE&&f.inputs.calls.isEmpty(),"one litre short still blocks the large bill");
+      f.inputs.visible.put("air",2_147_483_660L);
+      check(f.checkProcessing()==CheckRecipeResultRegistry.SUCCESSFUL&&f.mSteamEquivalentBuffer==255_952_480,"full large bill credits the expected steam");
+      check(f.inputs.paid.get("gas")==107_374_183&&f.inputs.paid.get("air")==2_147_483_660L&&f.inputs.paid.get("water")==1_599_703,"no integer truncation in the paid amount");
+      check(f.mCurrentAirConsumption==2_147_483_660L,"display retained the exact large bill");
     });
     scenario("buffer-full",()->{
       TcdsFixture f=new TcdsFixture();f.mSteamEquivalentBuffer=TcdsFixture.STEAM_BUFFER_CAPACITY;
@@ -210,25 +233,30 @@ class CheckRecipeResultRegistry {static final CheckRecipeResult NO_RECIPE=new Ch
 class Materials {static Materials Air=new Materials();FluidStack getGas(int n){return new FluidStack(new Fluid("air"),n);}}
 class GTModHandler {static FluidStack getDistilledWater(int n){return new FluidStack(new Fluid("water"),n);}}
 class InputInventory {
-  Map<String,Integer> visible=new HashMap<>(),paid=new HashMap<>(),requested=new HashMap<>();List<String> calls=new ArrayList<>();
+  Map<String,Long> visible=new HashMap<>(),paid=new HashMap<>(),requested=new HashMap<>();List<String> calls=new ArrayList<>();
   long power=Long.MAX_VALUE;String shortFluid="";
-  InputInventory(){for(String s:new String[]{"gas","liquid","air","water"})visible.put(s,Integer.MAX_VALUE);}
-  int drain(FluidStack f){String key=f.fluid.name;calls.add(key);requested.put(key,f.amount);int n=(int)Math.min(f.amount,power);if(key.equals(shortFluid))n=Math.max(0,n-1);power-=n;paid.merge(key,n,Integer::sum);return n;}
+  InputInventory(){for(String s:new String[]{"gas","liquid","air","water"})visible.put(s,Long.MAX_VALUE);}
+  long drain(FluidStack f,long amount){String key=f.fluid.name;calls.add(key);requested.put(key,amount);long stock=visible.getOrDefault(key,0L);long n=Math.min(amount,Math.min(stock,power));if(key.equals(shortFluid))n=Math.max(0,n-1);power-=n;visible.put(key,stock-n);paid.merge(key,n,Long::sum);return n;}
 }
 class GTSRHatchFluidAccess {
-  static long probeFluidAmountAcross(InputInventory i,FluidStack f){return Math.min(f.amount,i.visible.getOrDefault(f.fluid.name,0));}
+  static long probeFluidAmountAcross(InputInventory i,FluidStack f){return probeFluidAmountAcross(i,f,f.amount);}
+  static long probeFluidAmountAcross(InputInventory i,FluidStack f,long amount){return Math.min(amount,i.visible.getOrDefault(f.fluid.name,0L));}
   static boolean hasEnoughAcross(InputInventory i,FluidStack f){return probeFluidAmountAcross(i,f)>=f.amount;}
-  static int depleteFluidAcross(InputInventory i,FluidStack f){return i.drain(f);}
+  static int depleteFluidAcross(InputInventory i,FluidStack f){return (int)i.drain(f,f.amount);}
+  static long depleteFluidAcross(InputInventory i,FluidStack f,long amount){return i.drain(f,amount);}
 }
 class Tile {boolean isAllowedToWork(){return true;}}
 class TcdsFixture {
-  static final long STEAM_BUFFER_CAPACITY=840_000_000L;static final int AIR_PER_FUEL=100,STEAM_PER_WATER=160,GAS_SUPERHEAT_THRESHOLD=350,LIQUID_SUPERHEAT_THRESHOLD=450;
-  boolean mMachine=true,mSuperheatedTier,dual;int mFlow=100,mOutputTier=100,mMaxProgresstime,mEfficiency,mEfficiencyIncrease;
+  static final long STEAM_BUFFER_CAPACITY=840_000_000L;
+  static final int STEAM_PER_WATER=160,GAS_SUPERHEAT_THRESHOLD=350,LIQUID_SUPERHEAT_THRESHOLD=450;
+  // PRODUCTION_AIR_RATIO
+  boolean mMachine=true,mSuperheatedTier,hasGas=true,hasLiquid;int mFlow=100,mOutputTier=100,mMaxProgresstime,mEfficiency,mEfficiencyIncrease;
   double mHeat=100,mLastHeatCap;long mSteamEquivalentBuffer;
-  int mCurrentOutputEquivalent,mCurrentFuelKind,mCurrentFuelConsumption,mCurrentGasConsumption,mCurrentLiquidConsumption,mCurrentGasHeatValue,mCurrentLiquidHeatValue,mCurrentAirConsumption,mCurrentWaterConsumption;
+  int mCurrentOutputEquivalent,mCurrentFuelKind,mCurrentFuelConsumption,mCurrentGasConsumption,mCurrentLiquidConsumption,mCurrentGasHeatValue,mCurrentLiquidHeatValue,mCurrentWaterConsumption;
+  long mCurrentAirConsumption;
   String mCurrentFuelFluidName="",mCurrentFuelLiquidName="";InputInventory inputs=new InputInventory(),mInputHatches=inputs;
   Tile getBaseMetaTileEntity(){return new Tile();}void explodeMultiblock(){throw new AssertionError("Unexpected explosion");}static int maxHeatForTier(int tier){return 200;}
-  FuelScan scanFuels(){FuelScan s=new FuelScan();s.bestGas=new FuelCandidate(new Fluid("gas"),350,true);if(dual)s.bestLiquid=new FuelCandidate(new Fluid("liquid"),450,false);return s;}
+  FuelScan scanFuels(){FuelScan s=new FuelScan();if(hasGas)s.bestGas=new FuelCandidate(new Fluid("gas"),350,true);if(hasLiquid)s.bestLiquid=new FuelCandidate(new Fluid("liquid"),450,false);return s;}
   // PRODUCTION_METHODS
 }
 '''
@@ -263,6 +291,10 @@ def main():
                    'private static int saturateInt(', 'private static final class FuelCandidate',
                    'private static final class FuelScan']
     tcds_fixture = TCDS.replace('// PRODUCTION_METHODS', '\n'.join(block(tcds, s) for s in tcds_blocks))
+    air_ratio = re.search(r'(?m)^\s*(private static final int AIR_PER_FUEL = [^;]+;)', tcds)
+    if air_ratio is None:
+        raise ValueError('Production AIR_PER_FUEL declaration not found')
+    tcds_fixture = tcds_fixture.replace('// PRODUCTION_AIR_RATIO', air_ratio.group(1))
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     receipt = {'scope': __doc__, 'sourceSHA256': {str(paths[n]): hashlib.sha256(s.encode()).hexdigest()

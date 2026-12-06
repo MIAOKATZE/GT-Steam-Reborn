@@ -11,6 +11,7 @@ import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.sync.DoubleSyncValue;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
+import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ListWidget;
@@ -40,7 +41,7 @@ public class MTEThermoChemicalDenseSteamGeneratorGui extends MTEMultiBlockBaseGu
     private IntSyncValue mFuelConsumptionSync;
     private IntSyncValue mGasConsumptionSync;
     private IntSyncValue mLiquidConsumptionSync;
-    private IntSyncValue mAirConsumptionSync;
+    private LongSyncValue mAirConsumptionSync;
     private IntSyncValue mWaterConsumptionSync;
 
     public MTEThermoChemicalDenseSteamGeneratorGui(MTEEnhancedMultiBlockBase<?> multiblock) {
@@ -76,7 +77,7 @@ public class MTEThermoChemicalDenseSteamGeneratorGui extends MTEMultiBlockBaseGu
         mLiquidConsumptionSync = new IntSyncValue(
             () -> generator.mCurrentLiquidConsumption,
             val -> generator.mCurrentLiquidConsumption = val);
-        mAirConsumptionSync = new IntSyncValue(
+        mAirConsumptionSync = new LongSyncValue(
             () -> generator.mCurrentAirConsumption,
             val -> generator.mCurrentAirConsumption = val);
         mWaterConsumptionSync = new IntSyncValue(

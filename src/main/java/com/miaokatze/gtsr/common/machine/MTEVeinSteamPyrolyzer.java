@@ -29,6 +29,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -125,13 +126,12 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     private static final int VERTICAL_OFF_SET = 5;
     private static final int DEPTH_OFF_SET = 1;
 
-    // 储量上限与保险阈值口径：每抽 L 数（玩家探测可见值）= GT5U 内部 amount ÷ UndergroundOil.DIVIDER(5000)。
-    // 自然生成油田每抽最高 350，上限 500/2000 不影响自然储量；>10000 只可能是无上限时期的 bug 遗留
-    private static final int[] CAP_PER_OP = { 500, 2_000, 3_000, 4_500, 6_000, 8_000 };
+    // 探测时显示的每抽升数是 GT 内部储量除以 UndergroundOil.DIVIDER。
+    private static final int[] CAP_PER_OP = { 500, 2_000, 3_000, 6_000, 12_000, 20_000 };
+    private static final int MAX_VEIN_AMOUNT = CAP_PER_OP[CAP_PER_OP.length - 1] * UndergroundOil.DIVIDER;
     private static final int[] INCREASE_PER_OP = { 2, 5, 8, 12, 18, 28 };
     private static final int[] CYCLE_TICKS = { 7_200, 3_600, 2_850, 2_200, 1_650, 1_200 };
     private static final int[] STEAM_RATE = { 50, 200, 430, 840, 1_720, 3_800 };
-    private static final int BUG_THRESHOLD_PER_OP = 10000;
 
     private static IStructureDefinition<MTEVeinSteamPyrolyzer> STRUCTURE_DEFINITION = null;
     private static ReviewedStructure<MTEVeinSteamPyrolyzer> REVIEWED_DEFINITION;
@@ -491,8 +491,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         for (ChunkCoordIntPair chunk : mVeinChunks) {
             int x = chunk.chunkXPos, z = chunk.chunkZPos;
             if (UndergroundOilHelper.getFluidType(base.getWorld(), x, z) != mLockedFluid) continue;
-            UndergroundOilHelper
-                .capFluidAmountIfBug(base.getWorld(), x, z, limit, BUG_THRESHOLD_PER_OP * UndergroundOil.DIVIDER);
+            UndergroundOilHelper.capFluidAmountIfBug(base.getWorld(), x, z, MAX_VEIN_AMOUNT, MAX_VEIN_AMOUNT);
             total += UndergroundOilHelper.increaseFluidAmount(base.getWorld(), x, z, increase, limit);
         }
         lastRefillExhausted = total == 0;
@@ -543,6 +542,11 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.type"))
             .addInfo(StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.desc"))
             .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.desc_2"))
+            .addInfo(
+                StatCollector.translateToLocalFormatted(
+                    "gtsr.tooltip.vein_pyrolyzer.capacity",
+                    NumberFormatUtil.formatNumber(CAP_PER_OP[0]),
+                    NumberFormatUtil.formatNumber(CAP_PER_OP[CAP_PER_OP.length - 1])))
             .addSeparator()
             .addInfo(
                 EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")

@@ -3,6 +3,10 @@
 
 package com.miaokatze.gtsr.loader.recipes;
 
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_CYCLE_TICKS;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_OUTPUT_PER_CYCLE;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_STEAM_RATE;
+
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -24,9 +28,9 @@ public final class ProsperityAirCompressorRecipes {
         for (Materials feed : feeds) {
             if (feed == null || feed.mGas == null) continue;
             GTValues.RA.stdBuilder()
-                .fluidOutputs(feed.getGas(800))
-                .duration(20)
-                .eut(-60)
+                .fluidOutputs(feed.getGas(BRONZE_OUTPUT_PER_CYCLE))
+                .duration(BRONZE_CYCLE_TICKS)
+                .eut(-BRONZE_STEAM_RATE)
                 .fake()
                 .ignoreCollision()
                 .addTo(GTSRRecipeMaps.airCompressorRecipes);

@@ -42,6 +42,7 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
     protected void registerSyncValues(PanelSyncManager syncManager) {
         super.registerSyncValues(syncManager);
         syncManager.syncValue("gtsr.dimLabel", new StringSyncValue(multiblock::getDimensionDisplayName));
+        syncManager.syncValue("gtsr.oreDraws", new IntSyncValue(multiblock::getDimensionOutputMultiplier));
         syncManager.syncValue("gtsr.dropMapValid", new BooleanSyncValue(() -> multiblock.dropMapValid));
         // 蒸汽消耗倍率（矿石模式/时运/维度槽/过滤加成，S2C 驱动蒸汽消耗词条）
         syncManager.syncValue("gtsr.steamMult", new DoubleSyncValue(() -> multiblock.getSteamMultiplier()));
@@ -58,6 +59,7 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
         String keyPrefix = multiblock.getGuiKeyPrefix();
         IntSyncValue modeSyncer = syncManager.findSyncHandler("gtsr.mode", IntSyncValue.class);
         IntSyncValue fuelSyncer = syncManager.findSyncHandler("gtsr.fuelTicks", IntSyncValue.class);
+        IntSyncValue oreDraws = syncManager.findSyncHandler("gtsr.oreDraws", IntSyncValue.class);
         StringSyncValue dimSyncer = syncManager.findSyncHandler("gtsr.dimLabel", StringSyncValue.class);
         BooleanSyncValue validSyncer = syncManager.findSyncHandler("gtsr.dropMapValid", BooleanSyncValue.class);
         DoubleSyncValue steamMultSyncer = syncManager.findSyncHandler("gtsr.steamMult", DoubleSyncValue.class);
@@ -104,6 +106,14 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
                 .asWidget()
                 .marginBottom(2)
                 .fullWidth())
+            .child(
+                IKey.dynamic(
+                    () -> EnumChatFormatting.YELLOW
+                        + StatCollector.translateToLocalFormatted(keyPrefix + "ore_draws", oreDraws.getValue())
+                        + EnumChatFormatting.RESET)
+                    .asWidget()
+                    .marginBottom(2)
+                    .fullWidth())
             .child(IKey.dynamic(() -> {
                 // 蒸汽消耗词条：基准按当前致密态（致密 240 L/s / 普通 24000 L/s）× 当前倍率（矿石模式/时运/维度槽/过滤加成）
                 double mult = steamMultSyncer.getValue();
@@ -111,13 +121,10 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
                     : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
                 long perSecond = Math.round(basePerSecond * mult);
                 return EnumChatFormatting.YELLOW + StatCollector.translateToLocal(keyPrefix + "steam_cost")
+                    + " "
                     + EnumChatFormatting.WHITE
                     + NumberFormatUtil.formatNumber(perSecond)
-                    + " L/s "
-                    + EnumChatFormatting.GRAY
-                    + String.format(
-                        StatCollector.translateToLocal(keyPrefix + "steam_cost.mult"),
-                        String.format("%.2f", mult))
+                    + " L/s"
                     + EnumChatFormatting.RESET;
             })
                 .asWidget()
@@ -129,16 +136,15 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
                 if (directionalSync.getValue()) {
                     double mult = uuMultSyncer.getValue();
                     return EnumChatFormatting.YELLOW + StatCollector.translateToLocal(keyPrefix + "uu_cost")
+                        + " "
                         + EnumChatFormatting.LIGHT_PURPLE
                         + EnumChatFormatting.BOLD
                         + NumberFormatUtil.formatNumber(Math.round(mult))
-                        + " L/s "
-                        + String.format(
-                            StatCollector.translateToLocal(keyPrefix + "uu_cost.mult"),
-                            String.format("%.2f", mult))
+                        + " L/s"
                         + EnumChatFormatting.RESET;
                 }
                 return EnumChatFormatting.YELLOW + StatCollector.translateToLocal(keyPrefix + "uu_cost")
+                    + " "
                     + EnumChatFormatting.GRAY
                     + StatCollector.translateToLocal(keyPrefix + "uu_cost.off")
                     + EnumChatFormatting.RESET;

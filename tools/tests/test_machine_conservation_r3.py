@@ -13,6 +13,7 @@ def generate(root):
   s=(m/(name+'.java')).read_text();return '\n'.join(extract(s,k) for k in markers if k in s)
  chunks=[r'''
 import java.util.*;
+import java.util.function.Supplier;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.*;
@@ -50,6 +51,12 @@ public class MachineConservationR3 {
   ItemStack decrStackSize(int slot,int n){ItemStack ref=getStackInSlot(slot);if(ref==null)return null;ItemStack out=ref.copy();out.stackSize=Math.min(n,ref.stackSize);ref.stackSize-=out.stackSize;return out;}
   boolean isAllowedToWork(){return allowed;}AENetworkProxy getProxy(){return new AENetworkProxy(this);}IGregTechTileEntity getBaseMetaTileEntity(){return tile;}
  }
+ interface LongItemSource {ItemStack prototype();long extract(long amount, boolean commit);}
+ static class MTEHatchCriticalInputBusME extends MTEHatchInputBusME {
+  MTEHatchCriticalInputBusME(ItemStack stack){super(stack);}
+  LongItemSource getLongInputSource(int slot){return null;}
+ }
+ static class GtsrStructureRecovery {static boolean isRecovering(Mode machine){return false;}}
  static class Parent{void onPostTick(IGregTechTileEntity b,long t){}void saveNBTData(NBTTagCompound n){}void loadNBTData(NBTTagCompound n){}}
  static class Mode extends Parent{
   int mSingularityMode,mSingularityModeTicks,mSingularityCheckCooldown,mMaxProgresstime=1,expired;
@@ -72,13 +79,21 @@ public class MachineConservationR3 {
  static class MTEHatchOutputBus{int actual=Integer.MAX_VALUE,total;boolean fits=true;ItemStack last;}
  static class GTSROutputBusCompat{static boolean storePartial(MTEHatchOutputBus b,ItemStack stack,boolean simulate){int n=simulate?(b.fits?stack.stackSize:0):Math.min(stack.stackSize,b.actual);if(!simulate){b.total+=n;b.last=stack.copy();b.last.stackSize=n;}stack.stackSize-=n;return stack.stackSize<=0;}}
  static class SimpleCheckRecipeResult{static CheckRecipeResult ofFailure(String s){return new CheckRecipeResult(false);}}
+ static class GTSRHatchFluidAccess{
+  static boolean hasEnoughAcross(List<?> hatches,FluidStack request){return true;}
+ }
  static class CMA{
   ItemStack mPendingOreOutput;int dirty;List<MTEHatchOutputBus> mOutputBusses=new ArrayList<>();void markDirty(){dirty++;}
   List<Object> mPool=Arrays.asList(new Object());boolean dropMapValid=true,mDirectionalMode,mActiveDense;int mActiveGrade=0,mSingularityMode,mMaxProgresstime,mEfficiency,mEfficiencyIncrease,rebuilt;
+  List<Object> mActivePool=mPool;int mDimensionCount,mActiveDimensionCount,mCurrentDimId,mActiveDimensionId;
+  String lastDimAbbr="None",mActiveDimensions;List<Object> getSteamInputHatches(){return Collections.emptyList();}
+  FluidStack getUUMatterRequest(int amount){return null;}
   double mOreAccumulator;String mLastOreName;ItemStack[] mOutputItems;static final ItemStack[] emptyItemStackArray=new ItemStack[0];
   static final double ORES_PER_HEAT_UNIT=10;static final double[] GRADE_COEF={.5,1,2},SINGULARITY_OUTPUT_COEF={1,2,4};static final int DENSE_CYCLE_TICKS=5,NORMAL_CYCLE_TICKS=20;
   void updateSlots(){}void rebuildPoolIfNeeded(){rebuilt++;}boolean hasUsableDimension(){return true;}float getDirectionalWeightSum(){return 1;}int getUUMatterTotal(){return 1;}int findGrade(){return 0;}boolean probeGrade(int a,boolean b,boolean c){return false;}
-  GTUtility.ItemId extractNextOre(){return new GTUtility.ItemId(new ItemStack(ORE,1));}boolean outputOre(ItemStack s){ItemStack out=s.copy();out.stackSize=5;return tryOutputOre(out);}
+  GTUtility.ItemId extractNextOre(){return new GTUtility.ItemId(new ItemStack(ORE,1));}
+  Supplier<GTUtility.ItemId> batchOreSampler(){return this::extractNextOre;}
+  boolean outputOre(ItemStack s){ItemStack out=s.copy();out.stackSize=5;return tryOutputOre(out);}
 ''',methods('MTECrustMatterAggregator',['private boolean tryOutputOre','private boolean flushPendingOreOutput','public CheckRecipeResult checkProcessing','protected void outputAfterRecipe']),r'''
   boolean flush(){
 ''',('return flushPendingOreOutput();' if 'private boolean flushPendingOreOutput' in (m/'MTECrustMatterAggregator.java').read_text() else 'return true;'),r'''

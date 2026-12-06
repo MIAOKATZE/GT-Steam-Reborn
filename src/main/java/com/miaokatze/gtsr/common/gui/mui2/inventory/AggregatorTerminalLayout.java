@@ -46,10 +46,11 @@ final class AggregatorTerminalLayout {
     private final IDrawable card;
     private final IDrawable thumb;
     private final int headingColor;
+    private final Supplier<String> steamDetail;
 
     private AggregatorTerminalLayout(ParentWidget<?> source, UiSkin.Context skin, IDrawable card, IDrawable thumb,
         int headingColor, IDrawable slotAccent, BooleanSupplier hasConfiguration, BooleanSupplier hasOrePool,
-        Supplier<String> receiptKey) {
+        Supplier<String> receiptKey, Supplier<String> steamDetail) {
         this.slotAccent = slotAccent;
         this.hasConfiguration = hasConfiguration;
         this.hasOrePool = hasOrePool;
@@ -57,13 +58,15 @@ final class AggregatorTerminalLayout {
         this.card = card;
         this.thumb = thumb;
         this.headingColor = headingColor;
+        this.steamDetail = steamDetail;
         this.source = source;
         this.skin = skin;
     }
 
     public static void mount(ModularPanel panel, ParentWidget<?> source, UiSkin.Context skin, int viewportWidth,
         int viewportHeight, IDrawable card, IDrawable thumb, int headingColor, IDrawable slotAccent,
-        BooleanSupplier hasConfiguration, BooleanSupplier hasOrePool, Supplier<String> receiptKey) {
+        BooleanSupplier hasConfiguration, BooleanSupplier hasOrePool, Supplier<String> receiptKey,
+        Supplier<String> steamDetail) {
         new AggregatorTerminalLayout(
             source,
             skin,
@@ -73,7 +76,8 @@ final class AggregatorTerminalLayout {
             slotAccent,
             hasConfiguration,
             hasOrePool,
-            receiptKey).build(panel, viewportWidth, viewportHeight);
+            receiptKey,
+            steamDetail).build(panel, viewportWidth, viewportHeight);
     }
 
     private void build(ModularPanel panel, int viewportWidth, int viewportHeight) {
@@ -300,7 +304,10 @@ final class AggregatorTerminalLayout {
                 .title(() -> copy("steam"))
                 .currentText(() -> steamValue(text(formula)))
                 .nextText(() -> text(formula))
-                .hoverSummary(() -> text(steam))
+                .tooltipBuilder(t -> {
+                    t.addLine(IKey.str(text(steam)));
+                    t.addLine(IKey.str(steamDetail.get()));
+                })
                 .setEnabledIf(w -> hasConfiguration.getAsBoolean()));
         steamReading.child(
             new EmptyTelemetryState(skin, "aggregator_steam_awaiting").pos(0, 0)

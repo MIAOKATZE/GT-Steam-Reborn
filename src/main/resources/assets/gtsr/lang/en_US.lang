@@ -80,9 +80,9 @@ gt.blockmachines.gtsr.crust.matter.aggregator.name=[OLD] Crust Matter Aggregator
 gt.blockmachines.gtsr.crust.matter.aggregator.new.name=Crust Matter Aggregator
 gtsr.tooltip.crust_matter_agg.type=Crust Matter Aggregator, CMA
 gtsr.tooltip.crust_matter_agg.desc=With the power of steam-entangled singularities, it gathers matter directly from the crust!
-gtsr.tooltip.crust_matter_agg.desc2=Configure a GT NEI Ore Plugin to connect to other dimensions!
+gtsr.tooltip.crust_matter_agg.desc2=Insert dimension plugins to choose ore pools. Leave all slots empty to mine here.
 gtsr.tooltip.crust_matter_agg.desc3=No heat mechanic: output is always at full capacity once running, no heat accumulation
-gtsr.tooltip.crust_matter_agg.desc4=Output: 10 × grade factor (0.5/1/2) × singularity factor (none 0.5/entangled 2/critical 5),
+gtsr.tooltip.crust_matter_agg.desc4=Ore draws scale by 1 + the number of installed plugins. Repeat dimensions count.
 gtsr.tooltip.crust_matter_agg.desc5=Singularity mode: place Steam/Critical Steam Entangled Singularities in the input bus, 200s each,
 gtsr.tooltip.crust_matter_agg.desc6=Structure: 26x26x8, Solid Steel Casing / Steel Gearbox Casing / Steel Pipe Casing / Steel Frame / Explosion-Proof Glass
 gtsr.tooltip.crust_matter_agg.desc7=Dirt positions (54) and Grass positions (36) are particle vents; the Cobblestone position (1) is the runaway singularity node
@@ -103,8 +103,9 @@ gtsr.gui.crust_matter_agg.mode.critical=Critical
 gtsr.gui.crust_matter_agg.fuel_time=Time left: 
 gtsr.gui.crust_matter_agg.fuel_no_fuel=No fuel
 gtsr.gui.crust_matter_agg.dimension=Dimension: 
+gtsr.gui.crust_matter_agg.ore_draws=Ore draws: ×%s
 gtsr.gui.crust_matter_agg.no_dimension=No Dimension
-gtsr.gui.crust_matter_agg.steam_cost=Steam Cost: 
+gtsr.gui.crust_matter_agg.steam_cost=Steam:
 gtsr.gui.crust_matter_agg.steam_cost.mult=(multiplier ×%s)
 gtsr.gui.crust_matter_agg.no_ores=No Ore Data
 gtsr.gui.crust_matter_agg.no_steam=No Steam
@@ -114,7 +115,7 @@ gtsr.gui.crust_matter_agg.status.running=Running
 gtsr.gui.crust_matter_agg.status.idle=Idle
 gtsr.gui.crust_matter_agg.tier=Tier: 
 gtsr.gui.crust_matter_agg.directional=Directional Mode: 
-gtsr.gui.crust_matter_agg.uu_cost=UU Matter Cost: 
+gtsr.gui.crust_matter_agg.uu_cost=UU-Matter:
 gtsr.gui.crust_matter_agg.uu_cost.mult=(mult ×%s)
 gtsr.gui.crust_matter_agg.uu_cost.off=—
 gtsr.gui.crust_matter_agg.no_direction=No aimed ore (aim at least one ore in the ore browser)
@@ -128,7 +129,7 @@ GT5U.gui.text.recipe_result.gtsr.gui.crust_matter_agg.no_steam=No Steam
 # Terminal Configuration (Modern UI 2)
 gtsr.aggregator_config.title=Terminal Configuration
 gtsr.aggregator_config.slots_title=Dimension Slots
-gtsr.aggregator_config.slot1_hint=Controller slot (same data source as the main GUI). Put a dimension display item here to pick a dimension; empty defaults to the current dimension
+gtsr.aggregator_config.slot1_hint=The controller holds a plugin too. Leave all slots empty to mine here.
 gtsr.aggregator_config.browser_title=Ore Browser
 gtsr.aggregator_config.ore_mode.raw=Raw Ore
 gtsr.aggregator_config.ore_mode.crushed=Crushed Ore
@@ -138,8 +139,8 @@ gtsr.aggregator_config.fortune_level=Fortune %s +%d%%
 gtsr.aggregator_config.fortune.tip=Click to cycle the fortune tier
 gtsr.aggregator_config.fortune.gate=Fortune IX-XI requires Entangled Singularity mode, Fortune XIII-XV requires Critical mode; over-limit tiers auto-clamp to the cap
 gtsr.aggregator_config.steam_cost=Steam cost: 
-gtsr.aggregator_config.steam_cost.tip=Base 24000 L/s (normal steam, 1200 L/tick)
-gtsr.aggregator_config.steam_cost.detail=Multiplier breakdown (mode/fortune x slots/filter): 
+gtsr.aggregator_config.steam_cost.tip=Base steam %s L/s
+gtsr.aggregator_config.steam_cost.detail=Form and Fortune × plugins × filter:
 gtsr.aggregator_config.search=Search
 gtsr.aggregator_config.search_hint=Enter an ore name fragment, then press Search (matches the localized display name)
 gtsr.aggregator_config.category.all=All
@@ -166,18 +167,18 @@ gtsr.aggregator_config.uu_cost=UU Matter Cost:
 gtsr.aggregator_config.uu_cost.mult=(mult ×%s)
 gtsr.aggregator_config.uu_cost.off=—
 gtsr.aggregator_config.steam_cost.mult=(mult ×%s)
-gtsr.aggregator_config.steam_cost.detail_dir=Mult detail (mode/fortune × fixed +200% × directional): 
-gtsr.aggregator_config.steam_formula=Cost=base×(mode+fortune)×dimension×directional/filter cost
-gtsr.aggregator_config.uu_formula=Cost=1×UU mult (mult already includes mode + fortune×directional)
+gtsr.aggregator_config.steam_cost.detail_dir=Form and Fortune × plugins × weight × aim:
+gtsr.aggregator_config.steam_formula=Base steam × total multiplier
+gtsr.aggregator_config.uu_formula=1 L/s × form/Fortune × plugins × target weight
 gtsr.aggregator_config.mode_hint.filtered.title=Current mode: filter
-gtsr.aggregator_config.mode_hint.filtered=The more ores are filtered out and the heavier they are, the more steam is consumed; cost increase% = filtered total weight% + 5% x k(k-1)/2 (k = filter count, +5% per extra filter)
+gtsr.aggregator_config.mode_hint.filtered=Filtering more or heavier ores costs more steam; Extra % = filtered weight + 2.5k(k−1) (k = filtered ore count)
 gtsr.aggregator_config.mode_hint.directional.title=Current mode: directional
-gtsr.aggregator_config.mode_hint.directional=The fewer ores are aimed at and the lower their weight, the more steam is consumed; cost increase% = 2500% / sum of 3 lowest aimed weights (accumulate all if fewer than 3)
-gtsr.aggregator_config.help.slots=Place dimension display items to pick dimensions; an empty controller slot defaults to the current dimension; click Refresh after changes to rebuild the pool
-gtsr.aggregator_config.help.filter=Filter mode: click Filter per ore to exclude ores; the more ores filtered and the heavier, the more steam is consumed
-gtsr.aggregator_config.help.directional=Directional mode: click Aim per ore to lock output; the fewer aims and the lower their weight, the more steam; only aimed ores are produced
-gtsr.aggregator_config.dim_text.filtered=20% steam cost increase/dimension
-gtsr.aggregator_config.dim_text.directional=200%+20%/extra dimension slot steam cost increase
+gtsr.aggregator_config.mode_hint.directional=Rare targets cost more steam and UU-Matter; Extra % = 2500% ÷ the three lowest aimed weights (all if fewer than three)
+gtsr.aggregator_config.help.slots=Fit plugins to choose ore pools. Repeats add draws. Changes apply next batch.
+gtsr.aggregator_config.help.filter=Click Filter to skip ores. More filtered weight uses more steam.
+gtsr.aggregator_config.help.directional=Click Aim to select ores. Rare targets use more steam and UU.
+gtsr.aggregator_config.dim_text=Each plugin adds draws
+gtsr.aggregator_config.dim_tip=With 0, 1, 2 or 3 plugins, steam and directional UU cost ×1, ×2, ×4 or ×7 the no-plugin rate.
 gtsr.aggregator_config.clear_config=Clear Config
 gtsr.aggregator_config.clear_config.tip=Clears the current mode's filter/aim config table (filter mode clears filters, directional mode clears aims); the other table is kept; configs persist with the machine
 gtsr.aggregator_config.directional.chat.on=Directional mode enabled
@@ -1308,6 +1309,7 @@ gtsr.tooltip.steam_furnace.steam_input=Steam Hatch / Pressure Steam Hatch / Inpu
 gtsr.tooltip.steam_furnace.optional_cooling=Optional: Steam Cooling Hatch
 gtsr.tooltip.air_compressor.desc_2=far faster and more convenient than ordinary compressors.
 gtsr.tooltip.air_compressor.desc_3=Produces Nether Air automatically in the Nether.
+gtsr.tooltip.air_compressor.cycle_span=With ordinary steam, bronze makes %2$s L in %1$s ticks and tungsten steel makes %4$s L in %3$s ticks.
 gtsr.tooltip.air_compressor.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
 gtsr.tooltip.air_compressor.optional_cooling=Optional: Steam Cooling Hatch
 gtsr.tooltip.atmospheric_centrifuge.desc_2=that separates high-pressure air into oxygen and nitrogen.
@@ -1322,13 +1324,14 @@ gtsr.tooltip.fluid_drill.steam_payment=One fuel is tracked at a time. Steel unlo
 
 gtsr.tooltip.crust_borer.desc_2=extracting void ores from the Overworld and Nether.
 gtsr.tooltip.crust_borer.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
-gtsr.tooltip.crust_matter_agg.desc4_2=fractional accumulation
+gtsr.tooltip.crust_matter_agg.desc4_2=Plugin n adds n times the no-plugin cost in steam and directional UU-Matter.
 gtsr.tooltip.crust_matter_agg.desc5_2=runaway singularity animation always shown
-gtsr.tooltip.crust_matter_agg.desc8_2=steam +200% +20%/extra dimension slot (all slots active), multiplier = 2500% ÷ sum of 3 lowest directional weights (all if fewer),
+gtsr.tooltip.crust_matter_agg.desc8_2=Aiming triples steam use. Lower target weights raise steam and UU-Matter costs.
 gtsr.tooltip.crust_matter_agg.desc8_3=additionally consumes UU-Matter
 gtsr.tooltip.crust_matter_agg.desc9_2=filter and directional configs persist independently with the machine; mode switch does not reset them
 gtsr.tooltip.crust_matter_agg.steam_input_hatch=Steam Hatch / Pressure Steam Hatch / Input Hatch
 gtsr.tooltip.vein_pyrolyzer.desc_2=solving long-save fluid depletion.
+gtsr.tooltip.vein_pyrolyzer.capacity=Bronze refills up to %s L/draw and tungsten steel up to %s L/draw.
 gtsr.tooltip.vein_pyrolyzer.steam_input=Steam Hatch / Pressure Steam Hatch / Input Hatch (including ME), fluid-capable native ME crafting buffer or bound Slave
 gtsr.tooltip.coke_oven.desc_2=producing charcoal/coke and creosote byproducts.
 gtsr.tooltip.siemens_martin.desc_2=reforming coal with superheated steam, smelting steel via the resulting reducing gases,
@@ -2075,7 +2078,7 @@ gtsr.tooltip.tcds.flow_note=(flow adjustable, >= 1 L/t; full formula in the mach
 gtsr.tooltip.tcds.efficiency=Combustion efficiency: 
 gtsr.tooltip.tcds.efficiency_note=(efficiency keeps approaching 0 at higher flows, never reaching it)
 gtsr.tooltip.tcds.air_water=Air / water use: 
-gtsr.tooltip.tcds.air_water_unit=(air = fuel x 100 L; distilled water = steam ÷ 160)
+gtsr.tooltip.tcds.air_water_unit=Feed %s L air per litre of fuel burned. Distilled water use = steam equivalent ÷ %s.
 gtsr.tooltip.tcds.fuel_threshold=Superheat threshold (gas/liquid): 
 gtsr.tooltip.tcds.heat_a=Heat mechanism: starts at 0%, self-heats to 100% while running, ample supply and flow raise it to the heat cap (= tier max heat x flow factor);
 gtsr.tooltip.tcds.heat_b=any shortage stops and cools it
@@ -2118,7 +2121,8 @@ gtsr.tcds_terminal.formula_flow=Actual flow = min(setpoint, supply), per fuel fa
 gtsr.tcds_terminal.formula_efficiency=eta(F): F<=500=1; 500<F<=1000=500/F; F>1000=0.5x(1000/F)^0.4307
 gtsr.tcds_terminal.formula_output=Output/family = flow x heat value x eta x 2 x heat%; dual sums both
 gtsr.tcds_terminal.formula_cap=Heat cap=tier max x F: <100 max(0.5,F/100); 100-500 1-1.5; >500 1.5
-gtsr.tcds_terminal.formula_consumption=Use: fuel = Σ flows; air = flow x 100; distilled water = output / 160
+gtsr.tcds_terminal.formula_consumption=Air = actual gas and oil combined ×20. Distilled water = steam equivalent ÷160.
+gtsr.tcds_terminal.air_ratio=Feed 20 L of air per litre of fuel burned, counting the gas and oil used.
 gtsr.tcds_terminal.formula_shortage=Air or water shortage: no output and nothing consumed for the tick
 gtsr.tcds_terminal.formula_buffer=840,000,000 L equivalent buffer full: no production that tick
 gtsr.tcds_terminal.formula_chip=Dense Steam Chip: output / 1000 into the output hatches
@@ -5128,14 +5132,14 @@ gtsr.compact.gtsr.dense.state.manipulator=§bFluids §8· §fRegular, superheate
 gtsr.compact.gtsr.gear.steam.compressor=§bInput §8· §fRegular steam for mechanical compression§r|§bRatio §8· §f§e4§f units of regular steam make §e1§f unit of superheated steam§r|§aByproduct §8· §fDistilled water from condensation§r
 gtsr.compact.gtsr.atmospheric_centrifuge=Separates Air or Nether Air with steam. The Rare Gas Separation Chip switches recipes from steel onward.
 gtsr.compact.gtsr.crust.steam.borer=Draws one to ten ores per cycle with steam in the Overworld or Nether. Heat shortens the cycle.
-gtsr.compact.gtsr.crust.matter.aggregator=§bFunction §8· §fAggregates crustal minerals without preheating; supports filters§r|§aYield §8· §f§e10§f × steam factor × singularity factor§r|§bCatalyst §8· §fNone / regular / critical gives ×§e0.5§f / ×§e2§f / ×§e5§f; lasts §e200§f s§r
+gtsr.compact.gtsr.crust.matter.aggregator=§bDimension §8· §fLeave all slots empty to mine here.§r|§aOre draws §8· §fEach plugin adds one share of ore draws.§r|§6Cost §8· §fPlugin n adds n times the no-plugin steam and directional UU cost.§r
 gtsr.compact.gtsr.vein.steam.pyrolyzer=Uses steam to replenish underground fluids. Range chips expand the work area up to 8×8 chunks.
 gtsr.compact.gtsr.kinetic.processing.array=§bRecipe §8· §fUses the installed GT single-block machine§r|§bVoltage §8· §fLower of the installed machine and the §e9§f standard casings§r|§bSteam §8· §fSteel / titanium / tungstensteel consume §e4§f / §e2§f / §e1§f L of superheated steam per EU§r
 gtsr.compact.gtsr.siemens.martin.furnace=§bFunction §8· §fReforms coal with superheated steam to make reducing gas for steel§r|§6Startup §8· §fRequires §e100%§f heat; losing steam stops processing§r|§bFeed §8· §fCharcoal or charcoal dust replaces coal dust at §e1§f:§e1§f§r
 gtsr.compact.gtsr.large.solar.overpressure.array=§6Heat §8· §fSunlight heats water; gold / nickel / silver are the §e3§f tiers§r|§bExposure §8· §fSky access checked every §e10§f s; full cover stops heating§r|§6Maintenance §8· §fDistilled water avoids scaling; sneak-right-click empty-handed to descale§r
 gtsr.compact.gtsr.singularity.miner.node=§bFunction §8· §fRemote mining; items leave through the bound hub’s output bus§r|§6Binding §8· §f§e1§f Steam Singularity on first binding§r|§6Operation §8· §fBinding enables chunk loading; the hub supplies steam§r
 gtsr.compact.gtsr.singularity.drilling.node=§bFunction §8· §fDrills to bedrock and pumps fluids to the bound hub’s output hatch§r|§6Binding §8· §f§e1§f Steam Singularity on first binding§r|§6Operation §8· §fBinding enables chunk loading; the hub supplies steam§r
-gtsr.compact.gtsr.tcds.dense.steam.generator=§bInput §8· §fFuel gas or oil with air; distilled water supplies the steam§r|§bFeed §8· §fAir = fuel ×§e100§f; water = steam equivalent /§e160§f§r|§aOutput §8· §fDense steam chip converts §e1000§f steam equivalent to §e1§f dense unit§r
+gtsr.compact.gtsr.tcds.dense.steam.generator=§bInput §8· §fFuel gas or oil with air; distilled water supplies the steam§r|§bFeed §8· §fAir = fuel ×§e20§f; water = steam equivalent /§e160§f§r|§aOutput §8· §fDense steam chip converts §e1000§f steam equivalent to §e1§f dense unit§r
 gtsr.compact.gtsr.critical.loom=§bFunction §8· §fBuilds, repairs or dismantles critical machines§r|§bConstruction §8· §fThe target controller sets the type; supply the structural materials§r|§bPorts §8· §fRefer to the GT structure page for the required buses and hatches§r
 gtsr.tooltip.catalog.air.wastes.source=§bSource§7 · Air compressor in the Rusted Steppe (Prosperity).
 gtsr.tooltip.catalog.air.wastes.use=§6Processing§7 · A vacuum freezer condenses it into native acid condensate.

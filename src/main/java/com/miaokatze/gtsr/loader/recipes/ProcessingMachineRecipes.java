@@ -8,6 +8,9 @@ import static com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps.ammoniaPlantRecipes;
 import static com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps.atmosphericCentrifugeRecipes;
 import static com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps.largeCokeOvenRecipes;
 import static com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps.siemensMartinRecipes;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_CYCLE_TICKS;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_OUTPUT_PER_CYCLE;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_STEAM_RATE;
 import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.get;
 import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.hasNull;
 import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.log;
@@ -34,7 +37,7 @@ import gtPlusPlus.core.fluids.GTPPFluids;
 
 /**
  * 处理机族配方（SR-A03 组一，自 GTSRRecipeLoader 门面原样迁出）：大型焦炉/平炉/氨厂/
- * 巨型空压机/大气离心机/芯片/催化剂。方法体逐字未动；注册顺序与错误隔离由门面
+ * 巨型空压机/大气离心机/芯片/催化剂。注册顺序与错误隔离由门面
  * {@code GTSRRecipeLoader.run()} 派发表 + safeRegister 单点决定，本类不做任何注册决策。
  */
 public final class ProcessingMachineRecipes {
@@ -135,21 +138,21 @@ public final class ProcessingMachineRecipes {
 
     public static void registerAirCompressorRecipes() {
         GTValues.RA.stdBuilder()
-            .fluidOutputs(Materials.Air.getGas(800))
-            .duration(20)
-            .eut(-60)
+            .fluidOutputs(Materials.Air.getGas(BRONZE_OUTPUT_PER_CYCLE))
+            .duration(BRONZE_CYCLE_TICKS)
+            .eut(-BRONZE_STEAM_RATE)
             .addTo(airCompressorRecipes);
 
         try {
-            FluidStack netherAir = Materials.NetherAir.getFluid(800);
+            FluidStack netherAir = Materials.NetherAir.getFluid(BRONZE_OUTPUT_PER_CYCLE);
             if (netherAir != null) {
                 GTValues.RA.stdBuilder()
                     .fluidOutputs(netherAir)
-                    .duration(20)
-                    .eut(-60)
+                    .duration(BRONZE_CYCLE_TICKS)
+                    .eut(-BRONZE_STEAM_RATE)
                     .addTo(airCompressorRecipes);
             } else {
-                warn("Materials.NetherAir.getFluid(800) returned null, skipping Nether Air recipe!");
+                warn("Nether Air fluid is unavailable, skipping Nether Air compressor recipe!");
             }
         } catch (Exception e) {
             throw new IllegalStateException("Failed to register Nether Air compressor recipe", e);

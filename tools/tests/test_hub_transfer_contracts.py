@@ -275,7 +275,13 @@ import net.minecraft.item.Item;''')
         side.setAccessible(true);side.set(null,cpw.mods.fml.relauncher.Side.SERVER);
         java.lang.reflect.Field home=cpw.mods.fml.relauncher.FMLRelaunchLog.class.getDeclaredField("minecraftHome");
         home.setAccessible(true);home.set(null,new java.io.File("."));
-        net.minecraft.init.Bootstrap.register();
+        java.lang.reflect.Method bootstrap;
+        try {
+            bootstrap = net.minecraft.init.Bootstrap.class.getMethod("func_151354_b");
+        } catch (NoSuchMethodException mcpNames) {
+            bootstrap = net.minecraft.init.Bootstrap.class.getMethod("register");
+        }
+        bootstrap.invoke(null);
         FluidRegistry.registerFluid(new Fluid("steam")); STEAM=FluidRegistry.getFluid("steam");
         return true;
     }

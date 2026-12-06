@@ -80,9 +80,9 @@ gt.blockmachines.gtsr.crust.matter.aggregator.name=[OLD] 地壳物质聚合器
 gt.blockmachines.gtsr.crust.matter.aggregator.new.name=地壳物质聚合器
 gtsr.tooltip.crust_matter_agg.type=地壳物质聚合器, CMA
 gtsr.tooltip.crust_matter_agg.desc=借助蒸汽纠缠奇点的力量，可以直接汇聚地壳中的物质！
-gtsr.tooltip.crust_matter_agg.desc2=通过配置GT NEI Ore Plugin可以连接到其他维度！
+gtsr.tooltip.crust_matter_agg.desc2=装入维度插件选择矿池。全空时开采当前维度。
 gtsr.tooltip.crust_matter_agg.desc3=无热量机制：启动后产出恒定满额，不再受热量累积影响
-gtsr.tooltip.crust_matter_agg.desc4=产出公式：10×蒸汽系数（0.5/1/2）×奇点系数（无0.5/纠缠2/临界5），
+gtsr.tooltip.crust_matter_agg.desc4=抽矿倍率 = 1 + 已装插件数，重复维度也计数。
 gtsr.tooltip.crust_matter_agg.desc5=奇点模式：输入总线放入蒸汽纠缠奇点或临界蒸汽纠缠奇点，各持续200秒，
 gtsr.tooltip.crust_matter_agg.desc6=结构：26×26×8，固体钢外壳/钢齿轮箱外壳/钢管外壳/钢框架/防爆玻璃
 gtsr.tooltip.crust_matter_agg.desc7=泥土位（54）与草方块位（36）为粒子喷口，圆石位（1）为失控奇点节点
@@ -103,8 +103,9 @@ gtsr.gui.crust_matter_agg.mode.critical=临界
 gtsr.gui.crust_matter_agg.fuel_time=剩余时间: 
 gtsr.gui.crust_matter_agg.fuel_no_fuel=无燃料
 gtsr.gui.crust_matter_agg.dimension=维度: 
+gtsr.gui.crust_matter_agg.ore_draws=抽矿倍率：×%s
 gtsr.gui.crust_matter_agg.no_dimension=无维度
-gtsr.gui.crust_matter_agg.steam_cost=蒸汽消耗: 
+gtsr.gui.crust_matter_agg.steam_cost=蒸汽：
 gtsr.gui.crust_matter_agg.steam_cost.mult=（倍率 ×%s）
 gtsr.gui.crust_matter_agg.no_ores=无矿石数据
 gtsr.gui.crust_matter_agg.no_steam=无蒸汽
@@ -114,7 +115,7 @@ gtsr.gui.crust_matter_agg.status.running=运行中
 gtsr.gui.crust_matter_agg.status.idle=空闲
 gtsr.gui.crust_matter_agg.tier=等级: 
 gtsr.gui.crust_matter_agg.directional=定向模式: 
-gtsr.gui.crust_matter_agg.uu_cost=UU物质消耗: 
+gtsr.gui.crust_matter_agg.uu_cost=UU 物质：
 gtsr.gui.crust_matter_agg.uu_cost.mult=（倍率 ×%s）
 gtsr.gui.crust_matter_agg.uu_cost.off=—
 gtsr.gui.crust_matter_agg.no_direction=未定向矿石（请在矿石浏览器中定向至少一种矿石）
@@ -128,7 +129,7 @@ GT5U.gui.text.recipe_result.gtsr.gui.crust_matter_agg.no_steam=无蒸汽
 # 终端配置界面（Modern UI 2）
 gtsr.aggregator_config.title=终端配置
 gtsr.aggregator_config.slots_title=维度槽
-gtsr.aggregator_config.slot1_hint=控制器槽（与主界面同一数据源），放入维度显示物品选择维度；留空默认当前维度
+gtsr.aggregator_config.slot1_hint=主控槽也可装维度插件。所有维度槽留空时开采当前维度。
 gtsr.aggregator_config.browser_title=矿石浏览器
 gtsr.aggregator_config.ore_mode.raw=原矿
 gtsr.aggregator_config.ore_mode.crushed=粗矿
@@ -138,8 +139,8 @@ gtsr.aggregator_config.fortune_level=时运 %s +%d%%
 gtsr.aggregator_config.fortune.tip=点击循环时运档位
 gtsr.aggregator_config.fortune.gate=时运 IX-XI 需要蒸汽纠缠奇点模式，时运 XIII-XV 需要临界奇点模式；超限档位自动降档到上限
 gtsr.aggregator_config.steam_cost=蒸汽消耗: 
-gtsr.aggregator_config.steam_cost.tip=基础 24000 L/s（普通档 1200 L/tick）
-gtsr.aggregator_config.steam_cost.detail=倍率明细（模式/时运 × 槽位/过滤）: 
+gtsr.aggregator_config.steam_cost.tip=基准耗汽 %s L/s
+gtsr.aggregator_config.steam_cost.detail=形态与时运 × 插件 × 筛选：
 gtsr.aggregator_config.search=搜索
 gtsr.aggregator_config.search_hint=输入矿石名称片段后点击搜索应用（匹配本地化显示名）
 gtsr.aggregator_config.category.all=全部
@@ -166,18 +167,18 @@ gtsr.aggregator_config.uu_cost=UU物质消耗:
 gtsr.aggregator_config.uu_cost.mult=（倍率 ×%s）
 gtsr.aggregator_config.uu_cost.off=—
 gtsr.aggregator_config.steam_cost.mult=（倍率 ×%s）
-gtsr.aggregator_config.steam_cost.detail_dir=倍率明细（模式/时运 × 固定+200% × 定向）: 
-gtsr.aggregator_config.steam_formula=消耗量=基础×（矿物模式+时运）消耗×维度消耗×定向/筛选消耗
-gtsr.aggregator_config.uu_formula=消耗量=1×UU倍率（倍率已含矿物模式+时运×定向）
+gtsr.aggregator_config.steam_cost.detail_dir=形态与时运 × 插件 × 目标权重 × 定向：
+gtsr.aggregator_config.steam_formula=基础耗汽 × 总倍率
+gtsr.aggregator_config.uu_formula=1 L/s × 形态时运 × 插件 × 目标权重
 gtsr.aggregator_config.mode_hint.filtered.title=当前模式：筛选
 gtsr.aggregator_config.mode_hint.filtered=剔除矿物越多且权重越大，则消耗蒸汽越多；消耗增加%=筛选总权重%+5%×k(k-1)/2（k=筛选数，逐项+5%递增）
 gtsr.aggregator_config.mode_hint.directional.title=当前模式：定向
 gtsr.aggregator_config.mode_hint.directional=定向矿物越少且权重越低，则消耗蒸汽越多；消耗增加%=2500%/最低3个定向权重之和（不足3个累加全部）
-gtsr.aggregator_config.help.slots=在维度槽放入维度显示物品选择产出维度，控制器槽留空默认当前维度；放入/移除后点击「刷新」重建矿池
+gtsr.aggregator_config.help.slots=装入维度插件选择矿池。每个插件多抽一份矿，重复维度也计数。插件变动从下一批生效。
 gtsr.aggregator_config.help.filter=筛选模式：逐矿点击「过滤」剔除矿石，剔除越多且权重越大，蒸汽消耗越高
 gtsr.aggregator_config.help.directional=定向模式：逐矿点击「定向」锁定产出，定向越少且权重越低蒸汽消耗越高，仅产出被定向的矿石
-gtsr.aggregator_config.dim_text.filtered=20%蒸汽消耗增加/维度
-gtsr.aggregator_config.dim_text.directional=200%+20%/额外维度槽蒸汽消耗增加
+gtsr.aggregator_config.dim_text=每个插件多抽一份矿
+gtsr.aggregator_config.dim_tip=装 0、1、2、3 个插件时，蒸汽与定向 UU 用量依次为零插件的 1、2、4、7 倍。
 gtsr.aggregator_config.clear_config=清除配置
 gtsr.aggregator_config.clear_config.tip=清除当前模式的过滤/定向配置表（过滤模式清过滤、定向模式清定向），另一张表保留；配置随机器持久化保存
 gtsr.aggregator_config.directional.chat.on=定向模式已开启
@@ -1304,6 +1305,7 @@ gtsr.tooltip.steam_furnace.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含
 gtsr.tooltip.steam_furnace.optional_cooling=可选: 蒸汽冷却仓
 gtsr.tooltip.air_compressor.desc_2=其工作速度与便捷度远优于普通压缩机。
 gtsr.tooltip.air_compressor.desc_3=下界维度自动产出下界空气。
+gtsr.tooltip.air_compressor.cycle_span=普通蒸汽：青铜每 %s tick 产 %s L，钨钢每 %s tick 产 %s L。
 gtsr.tooltip.air_compressor.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
 gtsr.tooltip.air_compressor.optional_cooling=可选: 蒸汽冷却仓
 gtsr.tooltip.atmospheric_centrifuge.desc_2=可以将高压空气流体离心为氧气与氮气。
@@ -1318,13 +1320,14 @@ gtsr.tooltip.fluid_drill.steam_payment=只记录单一蒸汽的支付。钢起�
 
 gtsr.tooltip.crust_borer.desc_2=直接从主世界和下界中获取虚空矿物。
 gtsr.tooltip.crust_borer.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
-gtsr.tooltip.crust_matter_agg.desc4_2=小数累积
+gtsr.tooltip.crust_matter_agg.desc4_2=第 n 个插件多耗零插件基准的 n 倍蒸汽和定向 UU。
 gtsr.tooltip.crust_matter_agg.desc5_2=期间失控奇点动画必定出现
-gtsr.tooltip.crust_matter_agg.desc8_2=蒸汽+200%+20%/额外维度槽（维度槽全部生效）并按 2500%÷最低3个定向权重之和 结算（不足3个累加全部），
+gtsr.tooltip.crust_matter_agg.desc8_2=定向蒸汽固定 ×3。目标权重越低，蒸汽和 UU 用量越高。
 gtsr.tooltip.crust_matter_agg.desc8_3=额外消耗 UU 物质
 gtsr.tooltip.crust_matter_agg.desc9_2=过滤与定向配置独立持久化并随机器保存，切换模式不重置
 gtsr.tooltip.crust_matter_agg.steam_input_hatch=蒸汽仓/耐压蒸汽仓/输入仓
 gtsr.tooltip.vein_pyrolyzer.desc_2=解决长期存档中流体枯竭问题。
+gtsr.tooltip.vein_pyrolyzer.capacity=青铜回填上限 %s L/抽，钨钢上限 %s L/抽。
 gtsr.tooltip.vein_pyrolyzer.steam_input=蒸汽仓/耐压蒸汽仓/输入仓（含ME），支持流体型原生ME合成缓存及已绑定Slave
 gtsr.tooltip.coke_oven.desc_2=产出木炭/焦炭及杂酚油等副产物。
 gtsr.tooltip.siemens_martin.desc_2=通过过热蒸汽重整煤炭，基于产生的还原性气体进行炼钢，
@@ -2070,7 +2073,7 @@ gtsr.tooltip.tcds.flow_note=（流量可调，≥1 L/t；完整公式见机器�
 gtsr.tooltip.tcds.efficiency=燃烧效率: 
 gtsr.tooltip.tcds.efficiency_note=（更高流量效率继续趋近 0，永不为 0）
 gtsr.tooltip.tcds.air_water=空气/水耗: 
-gtsr.tooltip.tcds.air_water_unit=（空气 = 燃料×100 L；蒸馏水 = 蒸汽÷160）
+gtsr.tooltip.tcds.air_water_unit=每烧 1 L 燃料需 %s L 空气。蒸馏水耗量 = 蒸汽当量 ÷ %s。
 gtsr.tooltip.tcds.fuel_threshold=过热阈值（燃气/燃油）: 
 gtsr.tooltip.tcds.heat_a=热量机制: 0% 起步，运行自热至 100%，供给与流量富余可升至热量上限（= 档位最大热量×流量因子）；
 gtsr.tooltip.tcds.heat_b=供给不足立即停机降温
@@ -2113,7 +2116,8 @@ gtsr.tcds_terminal.formula_flow=实际流量 = min(设定, 供给)，燃气/燃�
 gtsr.tcds_terminal.formula_efficiency=效率η(F)：F≤500=1；500<F≤1000=500/F；F>1000=0.5×(1000/F)^0.4307
 gtsr.tcds_terminal.formula_output=单族产出 = 流量×热值×η×2×(热量/100)，双燃料两族直加
 gtsr.tcds_terminal.formula_cap=热量上限=档位上限×因子(F): F<100=max(0.5,F/100); 100~500 线性 1.0→1.5; >500=1.5
-gtsr.tcds_terminal.formula_consumption=消耗：燃料 = Σ各族实际流量；空气 = Σ流量×100；蒸馏水 = 产出÷160
+gtsr.tcds_terminal.formula_consumption=空气 = 实际燃气与燃油总量 ×20。蒸馏水 = 蒸汽当量 ÷160。
+gtsr.tcds_terminal.air_ratio=每烧 1 L 燃料需 20 L 空气，燃气和燃油的实际用量合计。
 gtsr.tcds_terminal.formula_shortage=空气或蒸馏水不足：整 tick 停产、分毫不扣
 gtsr.tcds_terminal.formula_buffer=840M 当量缓冲存满：本 tick 停产
 gtsr.tcds_terminal.formula_chip=致密蒸汽芯片：输出 ÷1000 落入输出仓
@@ -5124,14 +5128,14 @@ gtsr.compact.gtsr.dense.state.manipulator=§b流体 §8· §f支持普通、过�
 gtsr.compact.gtsr.gear.steam.compressor=§b投入 §8· §f普通蒸汽，不以电力压缩§r|§b换算 §8· §f§e4§f 份普通蒸汽压缩成 §e1§f 份过热蒸汽§r|§a副产 §8· §f同时冷凝得到蒸馏水§r
 gtsr.compact.gtsr.atmospheric_centrifuge=以蒸汽分离空气或下界空气。钢及以上装稀有气体分离芯片后切换至芯片配方。
 gtsr.compact.gtsr.crust.steam.borer=消耗蒸汽在主世界和下界抽取矿物。单周期抽取 1 至 10 次，预热缩短周期。
-gtsr.compact.gtsr.crust.matter.aggregator=§b用途 §8· §f聚合地壳矿物，无需预热，支持矿物筛选§r|§a产量 §8· §f§e10§f × 蒸汽系数 × 奇点系数§r|§b奇点 §8· §f无 / 纠缠 / 临界系数为 §e0.5§f / §e2§f / §e5§f，奇点持续 §e200§f 秒§r
+gtsr.compact.gtsr.crust.matter.aggregator=§b维度 §8· §f全空时开采当前维度§r|§a抽矿 §8· §f每个插件多抽一份矿§r|§6消耗 §8· §f第 n 个插件多耗零插件基准的 n 倍蒸汽和定向 UU§r
 gtsr.compact.gtsr.vein.steam.pyrolyzer=消耗蒸汽回填地下流体。范围芯片可把覆盖扩大至 8×8 区块。
 gtsr.compact.gtsr.kinetic.processing.array=§b配方 §8· §f取内置 GT 单方块机器的配方§r|§b电压 §8· §f以内置机器和 §e9§f 个标准机械壳的较低等级为上限§r|§b耗汽 §8· §f钢 / 钛 / 钨钢机身分别消耗 §e4§f / §e2§f / §e1§f L 过热蒸汽每 EU§r
 gtsr.compact.gtsr.siemens.martin.furnace=§b用途 §8· §f用过热蒸汽重整煤炭，制取还原气体炼钢§r|§6启动 §8· §f炉温须达 §e100%§f；断汽将中止加工§r|§b投料 §8· §f煤粉配方可用等量木炭或木炭粉 §e1§f:§e1§f 替代§r
 gtsr.compact.gtsr.large.solar.overpressure.array=§6热源 §8· §f日照加热水，金 / 镍 / 银对应三级§r|§b采光 §8· §f每 §e10§f 秒刷新顶面遮挡率，完全遮挡时停止加热§r|§6维护 §8· §f蒸馏水可防钙化，空手潜行右击控制器除垢§r
 gtsr.compact.gtsr.singularity.miner.node=§b用途 §8· §f远程采矿，矿物经绑定枢纽的输出总线送出§r|§6绑定 §8· §f首次绑定消耗 §e1§f 个蒸汽纠缠奇点§r|§6运行 §8· §f绑定会启用区块加载，耗汽由枢纽承担§r
 gtsr.compact.gtsr.singularity.drilling.node=§b用途 §8· §f钻至基岩后泵送地下流体，产物进入枢纽输出仓§r|§6绑定 §8· §f首次绑定消耗 §e1§f 个蒸汽纠缠奇点§r|§6运行 §8· §f绑定会启用区块加载，耗汽由枢纽承担§r
-gtsr.compact.gtsr.tcds.dense.steam.generator=§b投入 §8· §f燃气或燃油配空气供热，以蒸馏水产汽§r|§b供给 §8· §f空气用量为燃料的 §e100§f 倍，水量为蒸汽当量的 §e1§f/§e160§f§r|§a输出 §8· §f安装致密蒸汽芯片后，§e1000§f 份蒸汽当量转成 §e1§f 份致密蒸汽§r
+gtsr.compact.gtsr.tcds.dense.steam.generator=§b投入 §8· §f燃气或燃油配空气供热，以蒸馏水产汽§r|§b供给 §8· §f空气用量为燃料的 §e20§f 倍，水量为蒸汽当量的 §e1§f/§e160§f§r|§a输出 §8· §f安装致密蒸汽芯片后，§e1000§f 份蒸汽当量转成 §e1§f 份致密蒸汽§r
 gtsr.compact.gtsr.critical.loom=§b用途 §8· §f建造、修复或拆除临界机器§r|§b施工 §8· §f目标控制器确定机型，输入总线提供所需结构材料§r|§b接口 §8· §f成品与回收物经输出端处理，结构页可查仓口§r
 gtsr.tooltip.catalog.air.wastes.source=§b采集§7 · 繁荣维度的锈蚀草原，由空气压缩机采集。
 gtsr.tooltip.catalog.air.wastes.use=§6初加工§7 · 真空冷冻后得到原生酸气凝液。

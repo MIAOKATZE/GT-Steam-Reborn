@@ -38,7 +38,7 @@ public final class TcdsTerminalData {
 
     /**
      * 组装快照 payload：{@code [flow varint][int32×9：output/kind/fuel/gas/liquid/air/water/gasHV/liquidHV]
-     * [float64×2：heat/efficiency][heatCap UTF8]}。
+     * [float64×2：heat/efficiency][heatCap UTF8][可选 int64：大额 air]}。
      * 数据源 = {@code generator.getFlow()}、{@code generator.heatCapDisplay()} 与 mCurrent* 显示字段（每请求活取）。
      */
     public static byte[] assembleSnapshot(MTEThermoChemicalDenseSteamGenerator generator) {
@@ -50,13 +50,17 @@ public final class TcdsTerminalData {
         pb.writeInt(generator.mCurrentFuelConsumption);
         pb.writeInt(generator.mCurrentGasConsumption);
         pb.writeInt(generator.mCurrentLiquidConsumption);
-        pb.writeInt(generator.mCurrentAirConsumption);
+        long air = generator.mCurrentAirConsumption;
+        pb.writeInt((int) Math.min(air, Integer.MAX_VALUE));
         pb.writeInt(generator.mCurrentWaterConsumption);
         pb.writeInt(generator.mCurrentGasHeatValue);
         pb.writeInt(generator.mCurrentLiquidHeatValue);
         pb.writeDouble(generator.mHeat);
         pb.writeDouble(MTEThermoChemicalDenseSteamGenerator.flowEfficiency(generator.getFlow()));
         ByteBufUtils.writeUTF8String(buf, generator.heatCapDisplay());
+        if (air > Integer.MAX_VALUE) {
+            pb.writeLong(air);
+        }
         byte[] payload = new byte[buf.readableBytes()];
         buf.readBytes(payload);
         return payload;
@@ -113,7 +117,7 @@ public final class TcdsTerminalData {
             int fuel = buf.readInt();
             int gas = buf.readInt();
             int liquid = buf.readInt();
-            int air = buf.readInt();
+            long air = buf.readInt();
             int water = buf.readInt();
             int gasHeatValue = buf.readInt();
             int liquidHeatValue = buf.readInt();
@@ -123,6 +127,12 @@ public final class TcdsTerminalData {
                 return null;
             }
             String heatCap = ByteBufUtils.readUTF8String(buf);
+            if (buf.readableBytes() == Long.BYTES && air == Integer.MAX_VALUE) {
+                air = buf.readLong();
+                if (air <= Integer.MAX_VALUE) {
+                    return null;
+                }
+            }
             if (buf.isReadable()) {
                 return null; // 尾部多余字节：整包退化丢弃
             }
@@ -157,7 +167,7 @@ public final class TcdsTerminalData {
         public final int fuelConsumption;
         public final int gasConsumption;
         public final int liquidConsumption;
-        public final int airConsumption;
+        public final long airConsumption;
         public final int waterConsumption;
         /** 本 tick 燃气族燃料热值（kind=1/3 实测，其余 0；产出公式服务端同源项） */
         public final int gasHeatValue;
@@ -169,7 +179,7 @@ public final class TcdsTerminalData {
         public final String heatCap;
 
         public Snapshot(int flow, int output, int fuelKind, int fuelConsumption, int gasConsumption,
-            int liquidConsumption, int airConsumption, int waterConsumption, int gasHeatValue, int liquidHeatValue,
+            int liquidConsumption, long airConsumption, int waterConsumption, int gasHeatValue, int liquidHeatValue,
             double heat, double efficiency, String heatCap) {
             this.flow = flow;
             this.output = output;

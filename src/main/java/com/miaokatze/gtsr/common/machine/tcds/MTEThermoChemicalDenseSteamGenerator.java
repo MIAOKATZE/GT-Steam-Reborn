@@ -209,8 +209,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     private static final int LIQUID_SUPERHEAT_THRESHOLD = 450;
     /** 水汽比：1 mB 蒸馏水 = 160 L 蒸汽当量 */
     private static final int STEAM_PER_WATER = 160;
-    /** 空气比：1 L 燃料需 100 L 空气（Materials.Air，仅 Gas 形态） */
-    private static final int AIR_PER_FUEL = 100;
+    /** 空气比：1 L 燃料需 20 L 空气（Materials.Air，仅 Gas 形态） */
+    private static final int AIR_PER_FUEL = 20;
     /** 蒸汽当量缓冲上限：840,000,000 L 当量（200% 热量满产 100 秒）；满则本 tick 停产不扣料 */
     private static final long STEAM_BUFFER_CAPACITY = 840_000_000L;
     /** 致密系数：芯片普通档 ÷1000（致密蒸汽）、过热档 ÷1000（致密过热蒸汽） */
@@ -259,7 +259,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     /** 本 tick 燃油族燃料热值（GUI 显示态，服务端赋值客户端消费，不进 NBT；kind=2/3 取实测值，其余为 0） */
     public int mCurrentLiquidHeatValue = 0;
     /** 本 tick 空气消耗（L/t，GUI 显示态，服务端赋值客户端消费，不进 NBT） */
-    public int mCurrentAirConsumption = 0;
+    public long mCurrentAirConsumption = 0;
     /** 本 tick 蒸馏水消耗（L/t，GUI 显示态，服务端赋值客户端消费，不进 NBT） */
     public int mCurrentWaterConsumption = 0;
     /**
@@ -649,7 +649,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
      * <li>每族实际流量 = min(mFlow, 可用供给)：部分供给自动降流量不停机；燃料消耗 = 各族实际流量</li>
      * <li>产出 = Σ各族 实际流量 × 热值 × η(mFlow) × 2 × (heat/100)</li>
      * <li>capTarget = maxHeatForTier(档位) × flowHeatFactor(mFlow)；heat > capTarget → 停机降温</li>
-     * <li>空气 = Σ实际流量 × 100、蒸馏水 = 产出 ÷ 160，任一不足 → 本 tick 不产出不扣料（二元停机）；
+     * <li>空气 = Σ实际流量 × {@value #AIR_PER_FUEL}、蒸馏水 = 产出 ÷ 160，任一不足 → 本 tick 不产出不扣料（二元停机）；
      * 缺水且 heat>100% → 爆炸；实扣顺序：燃气 → 燃油 → 空气 → 蒸馏水</li>
      * </ul>
      */
@@ -689,13 +689,13 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
             output += Math.round(liquidFlow * (double) liquid.heatValue * eta * 2.0d * heatFactor);
         }
 
-        // d. 空气与蒸馏水需求（long 计算，int 饱和钳制）：空气 = Σ实际流量 × 100；蒸馏水 = 产出 ÷ 160
-        int airToConsume = saturateInt(totalFlow * (long) AIR_PER_FUEL);
+        // d. 空气账单可跨多个流体仓，蒸馏水仍按原有单次请求上限计算。
+        long airToConsume = totalFlow * AIR_PER_FUEL;
+        FluidStack air = Materials.Air.getGas(1);
         int waterToConsume = saturateInt(Math.round(output / (double) STEAM_PER_WATER));
 
         // e. 二元足额裁决（先全查后扣）：空气不足 → 本 tick 不产出、不扣任何流体（停机降温）
-        if (airToConsume > 0
-            && !GTSRHatchFluidAccess.hasEnoughAcross(mInputHatches, Materials.Air.getGas(airToConsume))) {
+        if (GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, air, airToConsume) != airToConsume) {
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
 
@@ -717,9 +717,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
             || liquidFlow > 0
                 && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(liquid.fluid, liquidFlow))
                     != liquidFlow
-            || airToConsume > 0
-                && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, Materials.Air.getGas(airToConsume))
-                    != airToConsume
+            || GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, air, airToConsume) != airToConsume
             || waterToConsume > 0
                 && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, waterWant) != waterToConsume) {
             mMaxProgresstime = 0;
@@ -1135,7 +1133,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
                 new FakeSyncWidget.IntegerSyncer(
                     () -> mCurrentLiquidConsumption,
                     val -> mCurrentLiquidConsumption = val))
-            .widget(new FakeSyncWidget.IntegerSyncer(() -> mCurrentAirConsumption, val -> mCurrentAirConsumption = val))
+            .widget(new FakeSyncWidget.LongSyncer(() -> mCurrentAirConsumption, val -> mCurrentAirConsumption = val))
             .widget(
                 new FakeSyncWidget.IntegerSyncer(
                     () -> mCurrentWaterConsumption,
@@ -1190,12 +1188,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
                     + " "
                     + StatCollector.translateToLocal("gtsr.tooltip.tcds.efficiency_note"))
             .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.air_water")
-                    + EnumChatFormatting.GOLD
-                    + "x100 / ÷160"
-                    + EnumChatFormatting.GRAY
-                    + " "
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.air_water_unit"))
+                StatCollector
+                    .translateToLocalFormatted("gtsr.tooltip.tcds.air_water_unit", AIR_PER_FUEL, STEAM_PER_WATER))
             .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.tcds.water_warning"))
             .addInfo(
                 EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.fuel_threshold")

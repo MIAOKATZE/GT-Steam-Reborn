@@ -581,9 +581,7 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
             drawStyledLines(steamLines, STEAM_TEXT_X, CFG_ROW_Y + 1);
             // 维度消耗说明文本（槽面板下方；原 §0 黑字在暗面板不可读 → TEXT_BODY 提亮，语义不变）
             this.fontRendererObj.drawString(
-                StatCollector.translateToLocal(
-                    directional ? "gtsr.aggregator_config.dim_text.directional"
-                        : "gtsr.aggregator_config.dim_text.filtered"),
+                StatCollector.translateToLocal("gtsr.aggregator_config.dim_text"),
                 this.guiLeft + LEFT_X,
                 this.guiTop + DIM_TEXT_Y,
                 GtsrGuiPalette.TEXT_BODY);
@@ -845,12 +843,25 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
                 mouseY);
             return;
         }
+        if (inRect(mouseX, mouseY, this.guiLeft + LEFT_X, this.guiTop + DIM_TEXT_Y, 158, 9)) {
+            this.hoverTooltip(
+                "dimensionCost",
+                lines(StatCollector.translateToLocal("gtsr.aggregator_config.dim_tip")),
+                mouseX,
+                mouseY);
+            return;
+        }
         // 蒸汽消耗文本 tooltip（基准 + 倍率 + 明细）
         if (inRect(mouseX, mouseY, this.guiLeft + STEAM_TEXT_X, this.guiTop + CFG_ROW_Y, 236, 22)) {
             AggregatorClientCache.Snapshot snap = currentSnapshot();
             if (snap != null) {
                 List<String> lines = new ArrayList<String>();
-                lines.add(StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost.tip"));
+                int base = snap.data.denseState ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
+                    : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
+                lines.add(
+                    StatCollector.translateToLocalFormatted(
+                        "gtsr.aggregator_config.steam_cost.tip",
+                        NumberFormatUtil.formatNumber(base)));
                 lines.add(EnumChatFormatting.GRAY + "× " + String.format("%.2f", snap.data.steamMult));
                 lines.add(steamDetailLine(snap.data));
                 this.hoverTooltip("steam", lines, mouseX, mouseY);
@@ -964,32 +975,11 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
         return EnumChatFormatting.BOLD.toString() + "+" + String.format("%.0f", percent) + "%";
     }
 
-    /**
-     * 蒸汽消耗 tooltip 明细行（旧 lambda 语义移植）：明细 =（1+矿石模式加成+时运加成）×（维度槽/过滤加成）；
-     * 定向模式：维度项（1+dimIncrease/100，随额外维度槽数动态）× 定向倍率（定向倍率 = UU 倍率 ÷ 模式/时运加成反推）。
-     */
     private static String steamDetailLine(AggregatorTerminalData.Snapshot snap) {
-        int mode = snap.oreMode;
-        int fortune = snap.fortune;
-        double modeFortune = 1.0d + MTECrustMatterAggregator.ORE_MODE_STEAM_BONUS[Math.min(Math.max(mode, 0), 2)]
-            + MTECrustMatterAggregator.FORTUNE_STEAM_BONUS[Math.min(Math.max((fortune - 3) / 2, 0), 6)];
-        if (snap.directionalMode) {
-            double dirFactor = snap.uuMult / modeFortune;
-            // v1.10.55：定向维度项 = 1 + (200% + 20%/额外维度槽)/100，随槽数动态
-            double dimFactor = 1.0d + snap.dimIncrease / 100.0d;
-            return EnumChatFormatting.GRAY
-                + StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost.detail_dir")
-                + String.format("%.2f", modeFortune)
-                + " × "
-                + String.format("%.2f", dimFactor)
-                + " × "
-                + String.format("%.2f", dirFactor);
-        }
-        double env = snap.steamMult / modeFortune;
-        return EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost.detail")
-            + String.format("%.2f", modeFortune)
-            + " × "
-            + String.format("%.2f", env);
+        String detailKey = snap.directionalMode ? "steam_cost.detail_dir" : "steam_cost.detail";
+        return EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.aggregator_config." + detailKey)
+            + " "
+            + snap.steamFactors();
     }
 
     /**
@@ -1175,10 +1165,6 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
         }
     }
 
-    /**
-     * 蒸汽消耗两行（原 formatSteamCostLine 拆段提亮）：第一行 = 基准（致密 240 / 普通 24000 L/s）
-     * × 同步倍率，整行加粗、金粗倍率后缀（§ 码保持，基色 TEXT_BODY 替代不可读黑）；第二行 = 消耗量公式。
-     */
     private static void buildSteamCostLines(List<StyledLine> out, double steamMult, boolean dense) {
         long basePerSecond = dense ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
             : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
@@ -1186,24 +1172,12 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
         out.add(
             new StyledLine(
                 EnumChatFormatting.BOLD + StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost")
-                    + " "
                     + NumberFormatUtil.formatNumber(perSecond)
-                    + " L/s "
-                    + EnumChatFormatting.GOLD.toString()
-                    + EnumChatFormatting.BOLD
-                    + String.format(
-                        StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost.mult"),
-                        String.format("%.2f", steamMult)),
+                    + " L/s",
                 GtsrGuiPalette.TEXT_BODY));
         out.add(
             new StyledLine(
-                StatCollector.translateToLocal("gtsr.aggregator_config.steam_formula") + " = "
-                    + basePerSecond
-                    + " × "
-                    + String.format("%.2f", steamMult)
-                    + " = "
-                    + NumberFormatUtil.formatNumber(perSecond)
-                    + " L/s",
+                NumberFormatUtil.formatNumber(basePerSecond) + " L/s × " + String.format("%.2f", steamMult),
                 GtsrGuiPalette.TEXT_BODY));
     }
 

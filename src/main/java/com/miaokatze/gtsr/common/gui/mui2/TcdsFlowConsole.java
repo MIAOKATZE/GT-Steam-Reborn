@@ -290,9 +290,10 @@ final class TcdsFlowConsole {
     private void amount(ParentWidget<?> root, String id, Supplier<String> name, Metric metric, int x, int y, int w,
         int h) {
         root.child(text("tcds_" + id + "_label", name, x, y, w / 2, h));
-        root.child(
-            text("tcds_" + id + "_value", () -> data.metric(metric), x + w / 2, y, w - w / 2, h)
-                .textAlign(Alignment.CenterRight));
+        TextWidget<?> value = text("tcds_" + id + "_value", () -> data.metric(metric), x + w / 2, y, w - w / 2, h)
+            .textAlign(Alignment.CenterRight);
+        if (metric == Metric.AIR) value.addTooltipLine(IKey.lang("gtsr.tcds_terminal.air_ratio"));
+        root.child(value);
     }
 
     private void formula() {

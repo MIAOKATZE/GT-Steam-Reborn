@@ -3,6 +3,10 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.air;
 
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_CYCLE_TICKS;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_OUTPUT_PER_CYCLE;
+import static com.miaokatze.gtsr.common.machine.MTEAirCompressor.BRONZE_STEAM_RATE;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,7 +62,10 @@ public final class ProsperityAirAudit {
                 if (recipe.mFluidOutputs == null) continue;
                 for (FluidStack output : recipe.mFluidOutputs) {
                     if (output != null && output.getFluid() == feeds[i].mGas && recipe.mFakeRecipe) {
-                        require(output.amount == 800 && recipe.mDuration == 20, "display recipe quantity/interval");
+                        require(
+                            output.amount == BRONZE_OUTPUT_PER_CYCLE && recipe.mDuration == BRONZE_CYCLE_TICKS
+                                && recipe.mEUt == -BRONZE_STEAM_RATE,
+                            "display recipe bronze profile");
                         String source = ProsperityAirCompressorRecipes.sourceKey(output);
                         require(source != null && StatCollector.canTranslate(source), "missing NEI source translation");
                         count++;

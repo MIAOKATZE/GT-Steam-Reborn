@@ -750,9 +750,11 @@
     {"id":"machine.CrustMatterAggregator","owner":{"machine":"CrustMatterAggregator"},"tiers":{
       "common":[
         {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：选矿设置"},
-        {"type":"line","text":"以维度展示物品选矿池；空槽用当前维度。§a启动即满产§r，增加维度槽不会增加每周期抽矿次数。"},
+        {"type":"line","text":"装入维度插件选择矿池。全空时开采当前维度。"},
+        {"type":"line","text":"每个插件多抽一份矿，重复维度也计数。插件变动从下一批生效。"},
+        {"type":"line","text":"装 0／1／2／3 个插件时，耗汽为各自零插件的 ×1／×2／×4／×7。"},
         {"type":"table","columns":["蒸汽状态","周期（秒）","基准耗汽（L/s）"],"rows":[["普通","20","24,000"],["致密","5","240"]]},
-        {"type":"heat","title":"抽矿次数","rowTitle":"蒸汽等级","columnTitle":"奇点模式","rows":[" [fluid:steam|蒸汽] "," [fluid:ic2superheatedsteam|过热蒸汽] "," [fluid:supercriticalsteam|超临界蒸汽] "],"columns":["无奇点","纠缠奇点","临界奇点"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"次/周期"},
+        {"type":"heat","title":"零插件时的抽矿次数","rowTitle":"蒸汽等级","columnTitle":"奇点模式","rows":[" [fluid:steam|蒸汽] "," [fluid:ic2superheatedsteam|过热蒸汽] "," [fluid:supercriticalsteam|超临界蒸汽] "],"columns":["无奇点","纠缠奇点","临界奇点"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"次/周期"},
         {"type":"line","text":"奇点放输入总线，每颗工作 §e200 秒§r；不足一次的抽取量留到下轮。"},
         {"type":"divider"},
         {"type":"table","columns":["模式","产出范围","额外成本"],"rows":[["筛选","排除不想要的矿","过滤越多越耗汽"],["定向","选中且未过滤的矿","稀有矿更耗汽，另耗 [fluid:ic2uumatter|UU物质] "]]},
@@ -761,23 +763,25 @@
       ],
       "detail":[
         {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：选矿设置"},
-        {"type":"line","text":"以维度展示物品选矿池；空槽用当前维度。§a启动即满产§r，增加维度槽不会增加每周期抽矿次数。"},
+        {"type":"line","text":"装入维度插件选择矿池。全空时开采当前维度。"},
+        {"type":"line","text":"每个插件多抽一份矿，重复维度也计数。插件变动从下一批生效。"},
         {"type":"table","columns":["蒸汽状态","周期（秒）","基准耗汽（L/s）"],"rows":[["普通","20","24,000"],["致密","5","240"]]},
-        {"type":"heat","title":"抽矿次数","rowTitle":"蒸汽等级","columnTitle":"奇点模式","rows":[" [fluid:steam|蒸汽] "," [fluid:ic2superheatedsteam|过热蒸汽] "," [fluid:supercriticalsteam|超临界蒸汽] "],"columns":["无奇点","纠缠奇点","临界奇点"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"次/周期"},
+        {"type":"heat","title":"零插件时的抽矿次数","rowTitle":"蒸汽等级","columnTitle":"奇点模式","rows":[" [fluid:steam|蒸汽] "," [fluid:ic2superheatedsteam|过热蒸汽] "," [fluid:supercriticalsteam|超临界蒸汽] "],"columns":["无奇点","纠缠奇点","临界奇点"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"次/周期"},
         {"type":"line","text":"奇点放输入总线，每颗工作 §e200 秒§r；不足一次的抽取量留到下轮。"},
         {"type":"divider"},
         {"type":"table","columns":["条件","形态时运倍率"],"rows":[["原矿／粗矿／粉碎矿","×1／×2／×3"],["时运III起每升2级","在上述倍率上＋0.5，XV时＋3"],["无／纠缠／临界奇点","时运上限VII／XI／XV"]],"title":"形态与时运"},
         {"type":"line","text":"原矿不受时运加成；粗矿、粉碎矿按实际掉落计数。"},
         {"type":"divider"},
-        {"type":"table","columns":["选矿条件","筛选","定向"],"rows":[["产出范围","未过滤的矿","选中且未过滤的矿"],["维度倍率","1＋20%×额外槽数","3＋20%×额外槽数"],["选矿倍率","1＋[过滤权重和＋2.5k(k−1)]/100","1＋25/S"],[" [fluid:ic2uumatter|UU物质]（L/s）","—","形态时运倍率×选矿倍率"]],"title":"筛选与定向"},
-        {"type":"line","text":"§6耗汽＝基准耗量 × 形态时运倍率 × 维度倍率 × 选矿倍率§r。重复维度也占槽。"},
+        {"type":"table","title":"与同一设置下零插件比较","columns":["插件数 n","抽矿倍率","蒸汽与定向 UU 倍率"],"rows":[["0","×1","×1"],["1","×2","×2"],["2","×3","×4"],["3","×4","×7"],["25","×26","×326"]]},
+        {"type":"line","text":"抽矿倍率＝1＋n。蒸汽与定向 UU 倍率＝1＋n(n＋1)÷2。"},
+        {"type":"table","title":"筛选与定向","columns":["选矿条件","筛选","定向"],"rows":[["产出范围","未过滤的矿","选中且未过滤的矿"],["选矿倍率","1＋[过滤权重和＋2.5k(k−1)]÷100","1＋25÷S"],["蒸汽倍率","形态时运 × 插件 × 选矿","3 × 形态时运 × 插件 × 选矿"],[" [fluid:ic2uumatter|UU物质]（L/s）","—","形态时运 × 插件 × 选矿"]]},
         {"type":"line","text":"k＝排除矿种数；S＝选中条目中最低三项权重之和（不足三项则全计）。"},
         {"type":"line","text":"螺丝刀 [right:右击] 或用终端切换模式：§e停机并清空奇点模式§r，两份矿单保留。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
       ],
       "quick":[
         {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：选矿设置"},
-        {"type":"line","text":"维度展示物品选矿池，空槽取当前维度。致密汽缩短周期，蒸汽品级与奇点决定抽矿次数。"},
+        {"type":"line","text":"维度插件选择矿池，全空时开采当前维度。每个插件多抽一份矿，也会多耗汽。"},
         {"type":"line","text":"筛选排除矿种；定向只产选中且未过滤的矿，另耗 [fluid:ic2uumatter|UU 物质]。"},
         {"type":"line","text":"投入奇点持续 200 秒。螺丝刀 [right:右击] 切模式会停机并清空奇点模式，矿单保留。"},
         {"type":"line","role":"credit","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"}
@@ -787,7 +791,8 @@
       "common":[
         {"type":"line","text":"用 [fluid:steam|蒸汽] 补充工作范围内已有同种流体的地下储量。"},
         {"type":"divider"},
-        {"type":"table","title":"普通蒸汽工况","columns":["材质","周期（秒）","耗汽（L/t）","回填（L/区块）","上限（L/区块）"],"rows":[["§6青铜§r","360","50","2","500"],["§7钢§r","180","200","5","2,000"],["§f铝§r","142.5","430","8","3,000"],["§3不锈钢§r","110","840","12","4,500"],["§b钛§r","82.5","1,720","18","6,000"],["§d钨钢§r","60","3,800","28","8,000"]]},
+        {"type":"table","title":"普通蒸汽工况","columns":["材质","周期（秒）","耗汽（L/t）","每轮补量（L/抽）","储量上限（L/抽）"],"rows":[["§6青铜§r","360","50","2","500"],["§7钢§r","180","200","5","2,000"],["§f铝§r","142.5","430","8","3,000"],["§3不锈钢§r","110","840","12","6,000"],["§b钛§r","82.5","1,720","18","12,000"],["§d钨钢§r","60","3,800","28","20,000"]]},
+        {"type":"line","text":"每个区块补到本机材质的上限。"},
         {"type":"line","text":"基础范围为 1×1 区块。范围芯片可扩大至 2×2、4×4 或 8×8。 支持批处理。"},
         {"type":"divider"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
@@ -796,7 +801,7 @@
       ],
       "quick":[
         {"type":"line","text":"用 [fluid:steam|蒸汽] 补充工作范围内已有同种流体的地下储量。"},
-        {"type":"line","text":"基础范围 1×1 区块。青铜每 360 秒回填 2 L，钨钢每 60 秒回填 28 L，按区块计。"},
+        {"type":"line","text":"基础范围 1×1 区块。青铜上限 500 L/抽，钨钢上限 20,000 L/抽。"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
         {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
@@ -823,7 +828,7 @@
       "common":[
         {"type":"line","text":"用 [fluid:steam|蒸汽] 压缩环境空气。下界产出 [fluid:netherair|下界空气] ，繁荣维度按群系产气。"},
         {"type":"divider"},
-        {"type":"table","title":"普通蒸汽工况","columns":["材质","产量（L/周期）","周期（tick）","耗汽（L/t）"],"rows":[["§6青铜§r","800","20","20"],["§7钢§r","3,200","20","60"],["§f铝§r","6,400","12","240"],["§3不锈钢§r","9,600","8","680"],["§b钛§r","14,400","5","1,800"],["§d钨钢§r","22,400","3","5,600"]]},
+        {"type":"table","title":"普通蒸汽工况","columns":["材质","产量（L/周期）","周期（tick）","耗汽（L/t）"],"rows":[["§6青铜§r","1,600","20","20"],["§7钢§r","6,400","20","60"],["§f铝§r","12,800","12","240"],["§3不锈钢§r","19,200","8","680"],["§b钛§r","28,800","5","1,800"],["§d钨钢§r","44,800","3","5,600"]]},
         {"type":"line","text":"输出仓空间不足时等待。蒸汽品种改变周期速度，同材质的单周期产量固定。 支持批处理。"},
         {"type":"divider"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
@@ -832,7 +837,7 @@
       ],
       "quick":[
         {"type":"line","text":"用 [fluid:steam|蒸汽] 压缩环境空气。下界产出 [fluid:netherair|下界空气] ，繁荣维度按群系产气。"},
-        {"type":"line","text":"青铜每 20 tick 产 800 L，钨钢每 3 tick 产 22,400 L（普通蒸汽）。"},
+        {"type":"line","text":"青铜每 20 tick 产 1,600 L，钨钢每 3 tick 产 44,800 L（普通蒸汽）。"},
         {"type":"line","text":"钢起用 [fluid:ic2superheatedsteam|过热蒸汽] ，不锈钢起用致密蒸汽，钛起用 [fluid:supercriticalsteam|超临界蒸汽] 。"},
         {"type":"line","text":"过热 4 倍、超临界 16 倍。对应致密蒸汽保持速度，等效耗汽减半。"}
       ]
@@ -1394,6 +1399,7 @@
         {"type":"line","text":"§7图示每类足额供给时的F×η；燃料、热量相同时与产汽量成正比。效率按目标流量F计算，燃料短缺不会恢复效率。"},
         {"type":"curve","title":"§a同燃料、同热量，足额供给","xLabel":"每类目标流量（L/t）","yLabel":"有效供热流量（L/t）","xMax":5000,"yMax":1500,"xTicks":[0,500,1000,2000,3000,4000,5000],"yTicks":[0,500,1000,1500],"series":[{"name":"有效流量","color":"#61c9cc","model":"plateauPower","riseEnd":500,"plateauEnd":1000,"exponent":0.5693}],"probe":1000},
         {"type":"line","text":"§7终端设置每类目标流量，默认100 L/t；实际用量取目标与供给的较小值。没有燃料，或 [fluid:air|空气]、 [fluid:ic2distilledwater|蒸馏水] 不足时停机。"},
+        {"type":"line","text":"每烧 1 L 燃料需 20 L [fluid:air|空气]，按燃气和燃油的实际用量合计。"},
         {"type":"warning","text":"热量>100%时缺 [fluid:ic2distilledwater|蒸馏水] 会爆炸。"},
         {"type":"divider"},
         {"type":"line","text":"§7连续燃烧会升温，热量越高产汽越多；100%以下每秒＋0.5个百分点，以上每秒＋0.01个百分点；停机每秒−1个百分点。"},
@@ -1411,7 +1417,9 @@
         {"type":"line","text":"§7终端设置每类目标流量，默认100 L/t；实际用量取目标与供给的较小值。没有燃料，或 [fluid:air|空气]、 [fluid:ic2distilledwater|蒸馏水] 不足时停机。"},
         {"type":"warning","text":"热量>100%时缺 [fluid:ic2distilledwater|蒸馏水] 会爆炸。"},
         {"type":"divider"},
-        {"type":"line","text":"§7主公式的燃料流量用L/t、热值用EU/L，每类结果分别四舍五入后相加。 [fluid:air|空气] 需求=实际燃料总流量×100 L/t； [fluid:ic2distilledwater|蒸馏水] 需求= [fluid:steam|蒸汽] 当量÷160 L/t，每tick四舍五入。"},
+        {"type":"line","text":"每烧 1 L 燃料需 20 L [fluid:air|空气]，按燃气和燃油的实际用量合计。"},
+        {"type":"line","text":"单烧 100 L/t 需 2,000 L/t 空气。两类各烧 100 L/t 共需 4,000 L/t。"},
+        {"type":"line","text":"蒸馏水耗量＝蒸汽当量 ÷160，四舍五入到整升。"},
         {"type":"table","columns":["目标流量F（L/t）","燃烧效率η","热量上限系数"],"rows":[["F<100","1","max(0.5，F/100)"],["100≤F≤500","1","1＋0.5(F−100)/400"],["500<F≤1,000","500/F","1.5"],["F>1,000","0.5(1,000/F)^0.4307","1.5"]]},
         {"type":"line","text":"§7运行时热量<100%每秒＋0.5个百分点，随后每秒＋0.01个百分点，最高到热量上限；停机每秒−1个百分点。"},
         {"type":"table","columns":["产物与条件","结果"],"rows":[["燃气热值≥350 EU/L；燃油≥450 EU/L"," [fluid:ic2superheatedsteam|过热蒸汽]；两类同烧须同时达标"],["控制器槽装 [item:gtsr:TcdsBoostChip@0|致密蒸汽芯片] ","输出对应 [fluid:densesteam|致密蒸汽]，体积为1/1,000"]]},
@@ -1424,6 +1432,7 @@
         {"type":"line","text":" [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：供汽设置"},
         {"type":"line","text":"§b燃气、燃油可同时制汽；终端设置每类目标流量，缺燃料自动减量。"},
         {"type":"line","text":"§7热量越高产汽越多；用螺丝刀 [key-right:Shift+右击]换档， [item:gtsr:TcdsBoostChip@0|致密蒸汽芯片] 将产物体积压至1/1,000。"},
+        {"type":"line","text":"每烧 1 L 燃料需 20 L [fluid:air|空气]，按燃气和燃油的实际用量合计。"},
         {"type":"warning","text":"热量>100%时缺 [fluid:ic2distilledwater|蒸馏水] 会爆炸； [fluid:air|空气] 或 [fluid:ic2distilledwater|蒸馏水] 不足时停机。"},
         {"type":"line","text":"§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r","role":"credit"}
       ]

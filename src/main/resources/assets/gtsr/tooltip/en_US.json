@@ -1,5 +1,86 @@
 {"machineIcons":{"14904":"CriticalLoom","15064":"ClusterUnitLogistics"},
  "items":[
+    {"id":"machine.TcdsController","owner":{"machine":"TcdsController"},"tiers":{
+      "common":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set fuel flow."},
+        {"type":"line","text":"Burns fuel gas and oil together. The generator picks the highest heat value in each group."},
+        {"type":"line","text":"Set the flow per fuel group, 100 L/t by default. A fuel shortage lowers the actual flow."},
+        {"type":"line","text":"Feed 20 L of [fluid:air|air] per litre of fuel burned. Add the actual gas and oil flows."},
+        {"type":"warning","text":"Running out of [fluid:ic2distilledwater|distilled water] above 100% heat causes an explosion."},
+        {"type":"divider"},
+        {"type":"line","text":"Higher heat makes more steam. Use a screwdriver [key-right:Shift+right-click] to cycle output tiers."},
+        {"type":"table","columns":["Condition","Steam output"],"rows":[["Gas ≥350 EU/L or oil ≥450 EU/L","[fluid:ic2superheatedsteam|Superheated Steam]. In dual burn, both must qualify."],["[item:gtsr:TcdsBoostChip@0|Dense Steam Chip] in the controller","[fluid:densesteam|Dense Steam] at 1/1,000 of steam equivalent."]]},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ],
+      "quick":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set fuel flow."},
+        {"type":"line","text":"Burns fuel gas and oil together. The generator picks the highest heat value in each group."},
+        {"type":"line","text":"Feed 20 L of [fluid:air|air] per litre of fuel burned. Add the actual gas and oil flows."},
+        {"type":"line","text":"Fit a [item:gtsr:TcdsBoostChip@0|Dense Steam Chip] to produce dense steam."},
+        {"type":"warning","text":"Running out of [fluid:ic2distilledwater|distilled water] above 100% heat causes an explosion."},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ],
+      "detail":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set fuel flow."},
+        {"type":"line","text":"Burns fuel gas and oil together. The generator picks the highest heat value in each group."},
+        {"type":"line","text":"Set the flow per fuel group, 100 L/t by default. A fuel shortage lowers the actual flow."},
+        {"type":"line","text":"Feed 20 L of [fluid:air|air] per litre of fuel burned. Add the actual gas and oil flows."},
+        {"type":"line","text":"At 100 L/t of one fuel, feed 2,000 L/t air. At 100 L/t of each, feed 4,000 L/t air."},
+        {"type":"line","text":"Distilled water use = steam equivalent ÷ 160, rounded to the nearest litre."},
+        {"type":"line","text":"The generator stops when fuel, air or distilled water runs out."},
+        {"type":"warning","text":"Running out of [fluid:ic2distilledwater|distilled water] above 100% heat causes an explosion."},
+        {"type":"divider"},
+        {"type":"line","text":"Steam equivalent = sum of (actual flow × heat value × efficiency) × 2 × heat fraction."},
+        {"type":"curve","title":"Effective heating flow","xLabel":"Target per fuel group (L/t)","yLabel":"Effective heating flow (L/t)","xMax":5000,"yMax":1500,"xTicks":[0,500,1000,2000,3000,4000,5000],"yTicks":[0,500,1000,1500],"series":[{"name":"Effective flow","color":"#61c9cc","model":"plateauPower","riseEnd":500,"plateauEnd":1000,"exponent":0.5693}],"probe":1000},
+        {"type":"line","text":"The target flow sets efficiency. The chart uses full fuel supply."},
+        {"type":"table","columns":["Target F (L/t)","Combustion efficiency","Heat cap factor"],"rows":[["F < 100","1","max(0.5, F/100)"],["100–500","1","1 + 0.5(F − 100)/400"],["500 < F ≤ 1,000","500/F","1.5"],["F > 1,000","0.5(1,000/F)^0.4307","1.5"]]},
+        {"type":"line","text":"Higher heat makes more steam. Use a screwdriver [key-right:Shift+right-click] to cycle output tiers."},
+        {"type":"table","columns":["Condition","Steam output"],"rows":[["Gas ≥350 EU/L or oil ≥450 EU/L","[fluid:ic2superheatedsteam|Superheated Steam]. In dual burn, both must qualify."],["[item:gtsr:TcdsBoostChip@0|Dense Steam Chip] in the controller","[fluid:densesteam|Dense Steam] at 1/1,000 of steam equivalent."]]},
+        {"type":"table","columns":["Output tier (%)","Base heat cap (%)"],"rows":[["100 / 80 / 60 / 40 / 20","200 / 160 / 120 / 80 / 40"],["10 / 5 / 2 / 1","10 / 5 / 2 / 1"]]},
+        {"type":"line","text":"A full steam buffer pauses burning until the output hatches can take more."},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ]
+    }},
+    {"id":"machine.CrustMatterAggregator","owner":{"machine":"CrustMatterAggregator"},"tiers":{
+      "common":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to choose ores."},
+        {"type":"line","text":"Insert dimension plugins to choose ore pools. Leave all slots empty to mine here."},
+        {"type":"line","text":"Each plugin adds one share of ore draws, even for a repeat dimension. Changes start next batch."},
+        {"type":"line","text":"With 0, 1, 2 or 3 plugins, steam costs ×1, ×2, ×4 or ×7 the no-plugin rate."},
+        {"type":"table","columns":["Steam","Cycle (s)","Base steam (L/s)"],"rows":[["Ordinary","20","24,000"],["Dense","5","240"]]},
+        {"type":"heat","title":"Ore draws without plugins","rowTitle":"Steam grade","columnTitle":"Singularity","rows":[" [fluid:steam|Steam] "," [fluid:ic2superheatedsteam|Superheated] "," [fluid:supercriticalsteam|Supercritical] "],"columns":["None","Entangled","Critical"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"draws/cycle"},
+        {"type":"line","text":"Put singularities in the input bus. Each lasts 200 s. Partial draws carry over."},
+        {"type":"divider"},
+        {"type":"table","columns":["Mode","Ores","Extra cost"],"rows":[["Filter","Unfiltered ores","Filtering costs extra steam"],["Directional","Selected, unfiltered ores","Extra steam and [fluid:ic2uumatter|UU-Matter]"]]},
+        {"type":"line","text":"Use the terminal or screwdriver [right:Right-click] to switch modes. The machine stops and clears its active singularity."},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ],
+      "detail":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to choose ores."},
+        {"type":"line","text":"Insert dimension plugins to choose ore pools. Leave all slots empty to mine here."},
+        {"type":"line","text":"Each plugin adds one share of ore draws, even for a repeat dimension. Changes start next batch."},
+        {"type":"table","columns":["Steam","Cycle (s)","Base steam (L/s)"],"rows":[["Ordinary","20","24,000"],["Dense","5","240"]]},
+        {"type":"heat","title":"Ore draws without plugins","rowTitle":"Steam grade","columnTitle":"Singularity","rows":[" [fluid:steam|Steam] "," [fluid:ic2superheatedsteam|Superheated] "," [fluid:supercriticalsteam|Supercritical] "],"columns":["None","Entangled","Critical"],"values":[[2.5,10,25],[5,20,50],[10,40,100]],"unit":"draws/cycle"},
+        {"type":"line","text":"Put singularities in the input bus. Each lasts 200 s. Partial draws carry over."},
+        {"type":"divider"},
+        {"type":"table","title":"Ore form and Fortune","columns":["Setting","Ore form and Fortune multiplier"],"rows":[["Raw / crushed / purified","×1 / ×2 / ×3"],["Every 2 Fortune levels above III","+0.5 to this multiplier, up to +3 at XV"],["No / entangled / critical singularity","Fortune cap VII / XI / XV"]]},
+        {"type":"line","text":"Fortune rolls on crushed and purified ores."},
+        {"type":"divider"},
+        {"type":"table","title":"Compared with the same settings and no plugins","columns":["Plugins n","Ore draws","Steam and directional UU"],"rows":[["0","×1","×1"],["1","×2","×2"],["2","×3","×4"],["3","×4","×7"],["25","×26","×326"]]},
+        {"type":"line","text":"Ore draws ×(1 + n). Steam and directional UU ×(1 + n(n + 1) ÷ 2)."},
+        {"type":"table","title":"Filter and directional modes","columns":["Cost or rule","Filter","Directional"],"rows":[["Ores","Unfiltered ores","Selected, unfiltered ores"],["Ore selection multiplier","1 + [filtered weight + 2.5k(k − 1)] ÷ 100","1 + 25 ÷ S"],["Steam multiplier","Form/Fortune × plugins × selection","3 × form/Fortune × plugins × selection"],["[fluid:ic2uumatter|UU-Matter] (L/s)","—","Form/Fortune × plugins × selection"]]},
+        {"type":"line","text":"k is the number of filtered ores. S sums the three lowest aimed weights, or all if fewer."},
+        {"type":"line","text":"Use the terminal or screwdriver [right:Right-click] to switch modes. The machine stops and clears its active singularity."},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ],
+      "quick":[
+        {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to choose ores."},
+        {"type":"line","text":"Each dimension plugin adds one share of ore draws and raises the steam cost."},
+        {"type":"line","text":"Filter to skip ores. Aim for specific ores in directional mode, which also uses [fluid:ic2uumatter|UU-Matter]."},
+        {"type":"line","text":"Use the terminal or screwdriver [right:Right-click] to switch modes. The machine stops and clears its active singularity."},
+        {"type":"line","role":"credit","text":"§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"}
+      ]
+    }},
     {"id":"machine.OreIntegrationCenter","owner":{"machine":"OreIntegrationCenter"},"tiers":{
       "quick":[
         {"type":"line","text":"[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"},
@@ -81,7 +162,7 @@
       "common":[
         {"type":"line","text":"Compresses ambient air with [fluid:steam|steam] . The Nether yields [fluid:netherair|Nether Air] , and Prosperity yields biome-specific gases."},
         {"type":"divider"},
-        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Output (L/cycle)","Cycle (ticks)","Steam (L/t)"],"rows":[["§6Bronze§r","800","20","20"],["§7Steel§r","3,200","20","60"],["§fAluminium§r","6,400","12","240"],["§3Stainless steel§r","9,600","8","680"],["§bTitanium§r","14,400","5","1,800"],["§dTungsten steel§r","22,400","3","5,600"]]},
+        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Output (L/cycle)","Cycle (ticks)","Steam (L/t)"],"rows":[["§6Bronze§r","1,600","20","20"],["§7Steel§r","6,400","20","60"],["§fAluminium§r","12,800","12","240"],["§3Stainless steel§r","19,200","8","680"],["§bTitanium§r","28,800","5","1,800"],["§dTungsten steel§r","44,800","3","5,600"]]},
         {"type":"line","text":"Waits when output space is insufficient. Steam type changes cycle speed while the yield per cycle stays fixed at the same material. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -90,7 +171,7 @@
       ],
       "quick":[
         {"type":"line","text":"Compresses ambient air with [fluid:steam|steam] . The Nether yields [fluid:netherair|Nether Air] , and Prosperity yields biome-specific gases."},
-        {"type":"line","text":"With ordinary steam, bronze makes 800 L in 20 ticks and tungsten steel makes 22,400 L in 3 ticks."},
+        {"type":"line","text":"With ordinary steam, bronze makes 1,600 L in 20 ticks and tungsten steel makes 44,800 L in 3 ticks."},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
         {"type":"line","text":"Superheated runs 4× as fast and supercritical 16×. Dense variants retain the speed at half the equivalent steam use."}
       ]
@@ -156,7 +237,8 @@
       "common":[
         {"type":"line","text":"Uses [fluid:steam|steam] to replenish existing underground deposits of the selected fluid in its work area."},
         {"type":"divider"},
-        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cycle (s)","Steam (L/t)","Refill (L/chunk)","Cap (L/chunk)"],"rows":[["§6Bronze§r","360","50","2","500"],["§7Steel§r","180","200","5","2,000"],["§fAluminium§r","142.5","430","8","3,000"],["§3Stainless steel§r","110","840","12","4,500"],["§bTitanium§r","82.5","1,720","18","6,000"],["§dTungsten steel§r","60","3,800","28","8,000"]]},
+        {"type":"table","title":"Ordinary-steam profile","columns":["Material","Cycle (s)","Steam (L/t)","Refill (L/draw)","Cap (L/draw)"],"rows":[["§6Bronze§r","360","50","2","500"],["§7Steel§r","180","200","5","2,000"],["§fAluminium§r","142.5","430","8","3,000"],["§3Stainless steel§r","110","840","12","6,000"],["§bTitanium§r","82.5","1,720","18","12,000"],["§dTungsten steel§r","60","3,800","28","20,000"]]},
+        {"type":"line","text":"Each chunk refills up to the cap for the machine's material."},
         {"type":"line","text":"The base area is 1×1 chunks. Range chips expand it to 2×2, 4×4 or 8×8. Supports batch processing."},
         {"type":"divider"},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
@@ -165,7 +247,7 @@
       ],
       "quick":[
         {"type":"line","text":"Uses [fluid:steam|steam] to replenish existing underground deposits of the selected fluid in its work area."},
-        {"type":"line","text":"Base area is 1×1 chunks. Bronze replenishes 2 L per chunk in 360 s and tungsten steel 28 L in 60 s."},
+        {"type":"line","text":"Base area: 1×1 chunks. Bronze refills up to 500 L/draw, tungsten steel up to 20,000 L/draw."},
         {"type":"line","text":"Steel unlocks [fluid:ic2superheatedsteam|superheated steam] , stainless steel unlocks dense steam, and titanium unlocks [fluid:supercriticalsteam|supercritical steam] ."},
         {"type":"line","text":"Superheated runs 4× as fast and supercritical 16×. Dense variants retain the speed at half the equivalent steam use."}
       ]

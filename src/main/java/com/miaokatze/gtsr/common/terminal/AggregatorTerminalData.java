@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.terminal;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
@@ -317,6 +318,18 @@ public final class AggregatorTerminalData {
             this.weightIncrease = weightIncrease;
             this.dimIncrease = dimIncrease;
             this.ores = ores;
+        }
+
+        /** Breakdown of the synced steam multiplier, in the order shown by the terminal. */
+        public String steamFactors() {
+            int oreIndex = Math.max(0, Math.min(2, oreMode));
+            int fortuneIndex = Math.max(0, Math.min(6, (fortune - 3) / 2));
+            double modeAndFortune = 1.0d + MTECrustMatterAggregator.ORE_MODE_STEAM_BONUS[oreIndex]
+                + MTECrustMatterAggregator.FORTUNE_STEAM_BONUS[fortuneIndex];
+            double plugins = 1.0d + dimIncrease / 100.0d;
+            double selection = steamMult == 0.0d ? 0.0d : 1.0d + weightIncrease / 100.0d;
+            return String.format(Locale.ROOT, "%.2f × %.0f × %.2f", modeAndFortune, plugins, selection)
+                + (directionalMode ? " × " + MTECrustMatterAggregator.DIRECTIONAL_STEAM_FACTOR : "");
         }
     }
 
