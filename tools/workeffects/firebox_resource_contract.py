@@ -282,7 +282,11 @@ class FireboxResourceContract {
                         expected=bare ? steel : expectedPipe(steel,component.rgb);
                     } else if (!modernity && steel!=solidSteel.getRGB(x,y)) {
                         // The upstream steel casing isolates the three pipes, including both ends.
-                        expected=expectedPipe(steel,component.rgb);
+                        double reflectance=Math.min(240,112+Math.round(luma(steel)*7/8.0))/255.0;
+                        int shade=(int)Math.round(luma(expected)*reflectance);
+                        expected=expectedTint(steel&0xff000000|shade*0x010101,component.rgb,luma(component.rgb));
+                        check(luma(pixels[y*16+x])<luma(casing.getRGB(x,y)),
+                            "Horizontal pipe must stay darker than the local casing at "+x+", "+y);
                     }
                 } else if (detail(component,modernity,x,y)) {
                     int steel=source.getRGB(x,y);

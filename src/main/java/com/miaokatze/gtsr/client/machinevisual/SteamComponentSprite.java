@@ -97,7 +97,11 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
                     if (shape == Shape.PIPE) {
                         // Across GT metals the Modernity bore is unpainted. Only its mounting lip changes metal.
                         boolean bore = compact && gridX >= 4 && gridX < 12 && gridY >= 4 && gridY < 12;
-                        if (!bore) pixel = pipeMetal(pixel, materialColor);
+                        if (!compact) {
+                            pixel = shelledPipe(pixel, sample(casing, x, y, size), materialColor);
+                        } else if (!bore) {
+                            pixel = pipeMetal(pixel, materialColor);
+                        }
                     } else if (!grate) {
                         pixel = tint(pixel, materialColor, 255);
                     }
@@ -179,8 +183,18 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
         return channel + ((shade - 128) * (255 - channel) + 63) / 127;
     }
 
+    private static int shelledPipe(int pixel, int casing, int metal) {
+        // Keep the raised side of each horizontal tube just below the surrounding casing.
+        int reflectance = Math.min(240, 112 + (7 * luma(pixel) + 4) / 8);
+        int shade = (luma(casing) * reflectance + 127) / 255;
+        return colorAtShade(pixel, metal, luma(metal), shade);
+    }
+
     private static int tint(int pixel, int color, int referenceLuma) {
-        int shade = luma(pixel);
+        return colorAtShade(pixel, color, referenceLuma, luma(pixel));
+    }
+
+    private static int colorAtShade(int pixel, int color, int referenceLuma, int shade) {
         if (referenceLuma == 0) {
             // A black casing texel has no hue to transfer to the grate rim.
             return pixel & 0xff000000 | shade << 16 | shade << 8 | shade;
