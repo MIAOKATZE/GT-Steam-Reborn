@@ -94,7 +94,13 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
                 int pixel;
                 if (containsDetail(shape, compact, gridX, gridY)) {
                     pixel = sample(detail, x, y, size);
-                    if (!grate) pixel = tint(pixel, materialColor, 255);
+                    if (shape == Shape.PIPE) {
+                        // Across GT metals the Modernity bore is unpainted. Only its mounting lip changes metal.
+                        boolean bore = compact && gridX >= 4 && gridX < 12 && gridY >= 4 && gridY < 12;
+                        if (!bore) pixel = pipeMetal(pixel, materialColor);
+                    } else if (!grate) {
+                        pixel = tint(pixel, materialColor, 255);
+                    }
                 } else {
                     pixel = sample(casing, x, y, size);
                     if (compact && grate && containsCompactGrateRim(gridX, gridY)) {
@@ -126,6 +132,7 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
 
     private static boolean containsDetail(Shape shape, boolean compact, int x, int y) {
         if (compact) {
+            if (shape == Shape.PIPE) return x >= 3 && x < 13 && y >= 3 && y < 13;
             // Keep the grate's two horizontal lips and four vertical supports.
             int left = shape == Shape.FIREBOX ? 3 : 4;
             return x >= left && x < 16 - left && y >= 4 && y < 12;
@@ -156,6 +163,20 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
         int green = pixel >> 8 & 255;
         int blue = pixel & 255;
         return (77 * red + 150 * green + 29 * blue + 128) >> 8;
+    }
+
+    private static int pipeMetal(int pixel, int color) {
+        int shade = luma(pixel);
+        int red = pipeChannel(shade, color >> 16 & 255);
+        int green = pipeChannel(shade, color >> 8 & 255);
+        int blue = pipeChannel(shade, color & 255);
+        return pixel & 0xff000000 | red << 16 | green << 8 | blue;
+    }
+
+    private static int pipeChannel(int shade, int channel) {
+        // The sprite is finished GT steel (#808080). Keep black and white as the ends of its shading ramp.
+        if (shade <= 128) return (shade * channel + 64) / 128;
+        return channel + ((shade - 128) * (255 - channel) + 63) / 127;
     }
 
     private static int tint(int pixel, int color, int referenceLuma) {

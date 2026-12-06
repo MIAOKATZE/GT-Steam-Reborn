@@ -218,8 +218,6 @@ class FireboxResourceContract {
     static boolean detail(Component component,boolean modernity,int x,int y) {
         if (modernity) return y>=4 && y<=11 && (component.block.isFirebox() ? x>=3 && x<=12 : x>=4 && x<=11);
         return switch(component.detail) {
-            case "PIPE" -> y>=2 && y<=13 && (x>=4 && x<=11 || (x==3 || x==12) &&
-                (y==3 || y==4 || y==7 || y==8 || y==11 || y==12));
             case "GEARBOX" -> x>=3 && x<=12 && y>=3 && y<=12;
             case "FIREBOX" -> x>=2 && x<=13 && y>=2 && y<=13;
             default -> throw new AssertionError(component.detail);
@@ -227,6 +225,15 @@ class FireboxResourceContract {
     }
     static int expectedMetal(int pixel,int metal) {
         return expectedTint(pixel,metal,255);
+    }
+    static int expectedPipe(int pixel,int metal) {
+        int shade=luma(pixel), output=pixel&0xff000000;
+        for (int shift=0;shift<=16;shift+=8) {
+            int target=(metal>>shift)&255;
+            double value=shade<=128 ? target*shade/128.0 : target+(255-target)*(shade-128)/127.0;
+            output|=(int)Math.round(value)<<shift;
+        }
+        return output;
     }
     static int luma(int pixel) {
         int red=(pixel>>16)&255,green=(pixel>>8)&255,blue=pixel&255;
@@ -248,6 +255,9 @@ class FireboxResourceContract {
         Resources resources=MC.resources;
         resources.base=pack;
         if (output!=null) Files.createDirectories(output);
+        BufferedImage solidSteel=ImageIO.read(pack.resolve("MACHINE_CASING_SOLID_STEEL.png").toFile());
+        BufferedImage bronzePipe=ImageIO.read(pack.resolve("MACHINE_CASING_PIPE_BRONZE.png").toFile());
+        BufferedImage titaniumPipe=ImageIO.read(pack.resolve("MACHINE_CASING_PIPE_TITANIUM.png").toFile());
         for (Component component : COMPONENTS) {
             BlockSteamComponent block=component.block;
             check(block.registryName().equals(component.name),"Registered identity "+component.name);
@@ -264,7 +274,17 @@ class FireboxResourceContract {
             int[] pixels=sprite.getFrameTextureData(0)[0];
             for (int y=0;y<16;y++) for (int x=0;x<16;x++) {
                 int expected=casing.getRGB(x,y);
-                if (detail(component,modernity,x,y)) {
+                if (component.detail.equals("PIPE")) {
+                    int steel=source.getRGB(x,y);
+                    if (modernity && x>=3 && x<=12 && y>=3 && y<=12) {
+                        // The bore pixels have identical RGBA in all three upstream pipe materials.
+                        boolean bare=steel==bronzePipe.getRGB(x,y) && steel==titaniumPipe.getRGB(x,y);
+                        expected=bare ? steel : expectedPipe(steel,component.rgb);
+                    } else if (!modernity && steel!=solidSteel.getRGB(x,y)) {
+                        // The upstream steel casing isolates the three pipes, including both ends.
+                        expected=expectedPipe(steel,component.rgb);
+                    }
+                } else if (detail(component,modernity,x,y)) {
                     int steel=source.getRGB(x,y);
                     expected=block.isFirebox() ? steel : expectedMetal(steel,component.rgb);
                 } else if (modernity && block.isFirebox() && modernityFireboxRim(x,y)) {
@@ -404,7 +424,8 @@ def read_textures(pack, names):
 
 def write_textures(gt_jar, packs, native_out, modernity_out):
     names = [f"MACHINE_CASING_FIREBOX_{material}" for material in NATIVE] + list(CASINGS)
-    names.extend(("MACHINE_CASING_PIPE_STEEL", "MACHINE_CASING_GEARBOX_STEEL"))
+    names.extend(("MACHINE_CASING_PIPE_STEEL", "MACHINE_CASING_GEARBOX_STEEL", "MACHINE_CASING_SOLID_STEEL",
+                  "MACHINE_CASING_PIPE_BRONZE", "MACHINE_CASING_PIPE_TITANIUM"))
     pngs = [name + ".png" for name in names]
     native = read_textures(gt_jar, pngs)
     effective = native.copy()
