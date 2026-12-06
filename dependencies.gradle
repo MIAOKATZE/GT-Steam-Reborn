@@ -95,7 +95,7 @@ dependencies {
 
 // Prefer the matching local Core build unless a distribution repository was explicitly requested.
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.0")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.3")
     def coreDevJar = providers.gradleProperty("miaokatzeCoreDevJar").orNull
     def siblingDevJar = file("../MIAOKATZE-Core/build/libs/miaokatzecore-v${coreVersion}-dev.jar")
     if (coreDevJar != null) {

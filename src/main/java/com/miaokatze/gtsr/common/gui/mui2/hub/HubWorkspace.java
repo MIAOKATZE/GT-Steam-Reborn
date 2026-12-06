@@ -53,8 +53,6 @@ final class HubWorkspace {
 
         ItemStack icon(int index);
 
-        ItemStack selectedIcon();
-
         String rowName();
 
         String hint(String key);
@@ -375,12 +373,11 @@ final class HubWorkspace {
         MiaoCard controls = new MiaoCard(skin).name("hub7.controls")
             .pos(x, BODY_TOP)
             .size(width, height);
-        controls.child(framedIcon("hub7.selected-icon", 16, session::selectedIcon).pos(5, 1));
         controls.child(
             selectedHeader(
                 "selected-node",
                 () -> session.hasSelection() ? session.rowName() : copy("selected"),
-                Math.max(1, inner / 2 - 18)).pos(24, 1)
+                Math.max(1, inner / 2)).pos(6, 1)
                     .color(session::titleColor));
         controls.child(
             selectedHeader("selection", () -> session.hasSelection() ? session.selection() : "", inner / 2).right(6)
