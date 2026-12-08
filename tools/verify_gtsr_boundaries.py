@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Executable architecture, dependency, and copy-hygiene verifier for GT-Steam-Reborn (GTSR)."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+REQUIRED_LEGAL_FILES = (
+    "LICENSE",
+    "AGPL-ADDITIONAL-TERMS.md",
+    "AGPL-ADDITIONAL-TERMS.zh-CN.md",
+    "ASSET-LICENSE.md",
+    "ASSET-LICENSE.zh-CN.md",
+    "NOTICE.md",
+    "NOTICE.zh-CN.md",
+    "LICENSES/CC-BY-NC-ND-4.0.txt",
+    "src/main/resources/assets/gtsr/models/weapons/SOURCE_ASSET_LICENSE.txt",
+    "src/main/resources/assets/gtsr/models/weapons/SOURCE_LICENSE.txt",
+    "src/main/resources/assets/gtsr/sounds/CREDITS.txt",
+)
+
+CLIENT_IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?(net\.minecraft\.client\.|org\.lwjgl\.)", re.MULTILINE)
+FORBIDDEN_OPTIONAL_POM_RE = re.compile(
+    r'^\s*(?:api|implementation|compileOnlyApi|runtimeOnly|compile)\s*\(\s*["\'](?:thaumcraft:Thaumcraft|com\.github\.GTNewHorizons:(?:Botania|Angelica|waila|BetterQuesting|Postea)):',
+    re.MULTILINE,
+)
+
+
+@dataclass(frozen=True)
+class GtsrFinding:
+    rule: str
+    path: str
+    message: str
+
+
+def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
+    repo = repo.resolve()
+    findings: list[GtsrFinding] = []
+
+    props_file = repo / "gradle.properties"
+    if not props_file.is_file():
+        findings.append(GtsrFinding("gradle.missing_properties", "gradle.properties", "Missing gradle.properties"))
+    else:
+        props = props_file.read_text(encoding="utf-8", errors="replace")
+        if not re.search(r"^\s*RELEASE_VERSION\s*=\s*\S+", props, re.MULTILINE):
+            findings.append(GtsrFinding("gradle.missing_release_version", "gradle.properties", "RELEASE_VERSION missing"))
+        if not re.search(r"^\s*modId\s*=\s*gtsr\b", props, re.MULTILINE):
+            findings.append(GtsrFinding("gradle.wrong_mod_id", "gradle.properties", "modId must be gtsr"))
+
+    deps_file = repo / "dependencies.gradle"
+    core_ver = ""
+    if not deps_file.is_file():
+        findings.append(GtsrFinding("deps.missing_file", "dependencies.gradle", "Missing dependencies.gradle"))
+    else:
+        deps = deps_file.read_text(encoding="utf-8", errors="replace")
+        m_core = re.search(r'miaokatzeCoreVersion"\)\.getOrElse\("([^"]+)"\)', deps)
+        if m_core:
+            core_ver = m_core.group(1)
+        m_bad = FORBIDDEN_OPTIONAL_POM_RE.search(deps)
+        if m_bad:
+            findings.append(GtsrFinding("deps.optional_pom_leak", "dependencies.gradle", f"Optional mod must stay compileOnly: {m_bad.group(0).strip()}"))
+
+    if core_ver:
+        mod_java = repo / "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java"
+        if mod_java.is_file():
+            mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
+            m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
+            if m_dep and m_dep.group(1) != core_ver:
+                findings.append(GtsrFinding("mod_annotation.core_version_drift", "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java", f"@Mod min '{m_dep.group(1)}' != dependencies.gradle '{core_ver}'"))
+
+    for rel in REQUIRED_LEGAL_FILES:
+        if not (repo / rel).is_file():
+            findings.append(GtsrFinding("legal.missing_file", rel, f"Required legal/credit file missing: {rel}"))
+
+    api_dir = repo / "src/main/java/com/miaokatze/gtsr/api"
+    if api_dir.is_dir():
+        for fp in sorted(api_dir.rglob("*.java")):
+            src = fp.read_text(encoding="utf-8", errors="replace")
+            m_cli = CLIENT_IMPORT_RE.search(src)
+            if m_cli:
+                findings.append(GtsrFinding("api.client_import", fp.relative_to(repo).as_posix(), f"Public api class imports client/GL: {m_cli.group(1)}"))
+
+    return findings
+
+
+def _find_codegt_tools(repo: Path) -> Path | None:
+    for parent in [repo.parent, *repo.parents]:
+        if (parent / "tools" / "mod_lint.py").is_file():
+            return parent / "tools"
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify GTSR boundaries and copy hygiene")
+    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--with-mod-lint", action="store_true")
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve()
+    findings = verify_gtsr_repo(repo)
+    if findings:
+        for f in findings:
+            print(f"[ERROR] {f.rule} {f.path}: {f.message}")
+        return 1
+
+    print("GTSR_BOUNDARIES_OK")
+    if args.with_mod_lint:
+        tools_dir = _find_codegt_tools(repo)
+        if tools_dir is None:
+            return 0
+        py = shutil.which("python") or shutil.which("python3") or sys.executable
+        rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy", "--check-api-no-client"]).returncode
+        if rc != 0:
+            return rc
+        bqs = sorted((repo / "src/main/resources/assets/gtsr/bqquests/Quests").rglob("*.json"))
+        if bqs and (tools_dir / "player_copy_lint.py").is_file():
+            rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "player_copy_lint.py"), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+            if rc != 0:
+                return rc
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
