@@ -53,6 +53,28 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             _make_repo(Path(td), api_import="import net.minecraft.client.Minecraft;")
             self.assertIn("api.client_import", {f.rule for f in vgb.verify_gtsr_repo(Path(td))})
 
+    def test_with_mod_lint_fails_when_shared_tools_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "standalone"
+            repo.mkdir()
+            _make_repo(repo)
+            self.assertEqual(vgb.main(["--repo", str(repo)]), 0)
+            self.assertEqual(vgb.main(["--repo", str(repo), "--with-mod-lint"]), 2)
+
+    def test_with_mod_lint_fails_when_player_copy_lint_missing_for_bq(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtsr"
+            repo.mkdir()
+            _make_repo(repo)
+            bq = repo / "src/main/resources/assets/gtsr/bqquests/Quests/q1.json"
+            bq.parent.mkdir(parents=True, exist_ok=True)
+            bq.write_text("{}\n", encoding="utf-8")
+            self.assertEqual(vgb.main(["--repo", str(repo), "--with-mod-lint"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

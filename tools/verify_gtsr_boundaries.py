@@ -108,20 +108,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[ERROR] {f.rule} {f.path}: {f.message}")
         return 1
 
-    print("GTSR_BOUNDARIES_OK")
     if args.with_mod_lint:
         tools_dir = _find_codegt_tools(repo)
         if tools_dir is None:
-            return 0
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+            return 2
         py = shutil.which("python") or shutil.which("python3") or sys.executable
         rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy", "--check-api-no-client"]).returncode
         if rc != 0:
             return rc
         bqs = sorted((repo / "src/main/resources/assets/gtsr/bqquests/Quests").rglob("*.json"))
-        if bqs and (tools_dir / "player_copy_lint.py").is_file():
-            rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "player_copy_lint.py"), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+        if bqs:
+            copy_lint = tools_dir / "player_copy_lint.py"
+            if not copy_lint.is_file():
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                return 2
+            rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
             if rc != 0:
                 return rc
+    print("GTSR_BOUNDARIES_OK")
     return 0
 
 
