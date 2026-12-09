@@ -24,6 +24,7 @@ REQUIRED_LEGAL_FILES = (
 )
 
 CLIENT_IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?(net\.minecraft\.client\.|org\.lwjgl\.)", re.MULTILINE)
+README_CORE_VER_RE = re.compile(r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*\|\s*|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)")
 FORBIDDEN_OPTIONAL_POM_RE = re.compile(
     r'^\s*(?:api|implementation|compileOnlyApi|runtimeOnly|compile)\s*\(\s*["\'](?:thaumcraft:Thaumcraft|com\.github\.GTNewHorizons:(?:Botania|Angelica|waila|BetterQuesting|Postea)):',
     re.MULTILINE,
@@ -83,6 +84,24 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
             )
         elif core_ver and m_dep.group(1) != core_ver:
             findings.append(GtsrFinding("mod_annotation.core_version_drift", mod_java_rel, f"@Mod min '{m_dep.group(1)}' != dependencies.gradle '{core_ver}'"))
+
+    if core_ver:
+        readme = repo / "README.md"
+        if readme.is_file():
+            r_text = readme.read_text(encoding="utf-8", errors="replace")
+            rm_vers = README_CORE_VER_RE.findall(r_text)
+            if not rm_vers:
+                findings.append(GtsrFinding("readme.missing_core_version", "README.md", "README.md missing MIAOKATZE Core version reference"))
+            else:
+                for ver in sorted(set(rm_vers)):
+                    if ver != core_ver:
+                        findings.append(
+                            GtsrFinding(
+                                "readme.core_version_drift",
+                                "README.md",
+                                f"README.md states MIAOKATZE Core {ver}, but dependencies.gradle defaults to {core_ver}",
+                            )
+                        )
 
     for rel in REQUIRED_LEGAL_FILES:
         if not (repo / rel).is_file():
