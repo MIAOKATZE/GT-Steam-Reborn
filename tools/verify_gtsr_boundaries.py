@@ -6,7 +6,6 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 
@@ -89,7 +88,7 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
 
 
 def _find_codegt_tools(repo: Path) -> Path | None:
-    for parent in [repo.parent, *repo.parents]:
+    for parent in repo.parents:
         if (parent / "tools" / "mod_lint.py").is_file():
             return parent / "tools"
     return None
@@ -105,15 +104,15 @@ def main(argv: list[str] | None = None) -> int:
     findings = verify_gtsr_repo(repo)
     if findings:
         for f in findings:
-            print(f"[ERROR] {f.rule} {f.path}: {f.message}")
+            print(f"[ERROR] {f.rule} {f.path}: {f.message}", file=sys.stderr)
         return 1
 
     if args.with_mod_lint:
         tools_dir = _find_codegt_tools(repo)
         if tools_dir is None:
-            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found", file=sys.stderr)
             return 2
-        py = shutil.which("python") or shutil.which("python3") or sys.executable
+        py = sys.executable
         rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy", "--check-api-no-client"]).returncode
         if rc != 0:
             return rc
@@ -121,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         if bqs:
             copy_lint = tools_dir / "player_copy_lint.py"
             if not copy_lint.is_file():
-                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
             rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
             if rc != 0:
