@@ -58,19 +58,31 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
     else:
         deps = deps_file.read_text(encoding="utf-8", errors="replace")
         m_core = re.search(r'miaokatzeCoreVersion"\)\.getOrElse\("([^"]+)"\)', deps)
-        if m_core:
+        if not m_core:
+            findings.append(GtsrFinding("deps.missing_core_default", "dependencies.gradle", "miaokatzeCoreVersion default missing"))
+        else:
             core_ver = m_core.group(1)
         m_bad = FORBIDDEN_OPTIONAL_POM_RE.search(deps)
         if m_bad:
             findings.append(GtsrFinding("deps.optional_pom_leak", "dependencies.gradle", f"Optional mod must stay compileOnly: {m_bad.group(0).strip()}"))
 
-    if core_ver:
-        mod_java = repo / "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java"
-        if mod_java.is_file():
-            mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
-            m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
-            if m_dep and m_dep.group(1) != core_ver:
-                findings.append(GtsrFinding("mod_annotation.core_version_drift", "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java", f"@Mod min '{m_dep.group(1)}' != dependencies.gradle '{core_ver}'"))
+    mod_java_rel = "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java"
+    mod_java = repo / mod_java_rel
+    if not mod_java.is_file():
+        findings.append(GtsrFinding("mod_annotation.missing_mod_file", mod_java_rel, "Missing GTSteamReborn.java"))
+    else:
+        mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
+        m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
+        if not m_dep:
+            findings.append(
+                GtsrFinding(
+                    "mod_annotation.missing_core_dep",
+                    mod_java_rel,
+                    "@Mod dependencies missing required-after:miaokatzecore@[X,)",
+                )
+            )
+        elif core_ver and m_dep.group(1) != core_ver:
+            findings.append(GtsrFinding("mod_annotation.core_version_drift", mod_java_rel, f"@Mod min '{m_dep.group(1)}' != dependencies.gradle '{core_ver}'"))
 
     for rel in REQUIRED_LEGAL_FILES:
         if not (repo / rel).is_file():
@@ -116,15 +128,27 @@ def main(argv: list[str] | None = None) -> int:
         rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy", "--check-api-no-client"]).returncode
         if rc != 0:
             return rc
-        bqs = sorted((repo / "src/main/resources/assets/gtsr/bqquests/Quests").rglob("*.json"))
-        if bqs:
+        bq_root = repo / "src/main/resources/assets/gtsr/bqquests"
+        bqs = sorted(
+            [
+                *(bq_root / "Quests").rglob("*.json"),
+                *(bq_root / "QuestLines").rglob("QuestLine.json"),
+            ]
+        )
+        tooltips = sorted((repo / "src/main/resources/assets/gtsr/tooltip").glob("*.json"))
+        if bqs or tooltips:
             copy_lint = tools_dir / "player_copy_lint.py"
             if not copy_lint.is_file():
                 print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
-            rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
-            if rc != 0:
-                return rc
+            if bqs:
+                rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+                if rc != 0:
+                    return rc
+            if tooltips:
+                rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "ui", *[str(t) for t in tooltips]]).returncode
+                if rc != 0:
+                    return rc
     print("GTSR_BOUNDARIES_OK")
     return 0
 
