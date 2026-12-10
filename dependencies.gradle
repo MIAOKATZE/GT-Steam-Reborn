@@ -107,4 +107,21 @@ dependencies {
     } else {
         api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
     }
+
+    def coreTestlabDevJar = providers.gradleProperty("miaokatzeCoreTestlabDevJar").orNull
+    def siblingTestlabDevJar = file("../MIAOKATZE-Core/build/libs/miaokatzecore-v${coreVersion}-testlab-dev.jar")
+    def resolvedCoreTestlabDevJar = null
+    if (coreTestlabDevJar != null) {
+        def candidate = file(coreTestlabDevJar)
+        if (!candidate.isFile()) throw new GradleException("Core testlab development JAR does not exist: " + candidate)
+        resolvedCoreTestlabDevJar = candidate
+    } else if (!providers.gradleProperty("miaokatzeCoreRepository").isPresent() && siblingTestlabDevJar.isFile()) {
+        resolvedCoreTestlabDevJar = siblingTestlabDevJar
+    }
+    if (resolvedCoreTestlabDevJar != null) {
+        testImplementation(files(resolvedCoreTestlabDevJar))
+        configurations.matching { it.getName() == "testlabImplementation" }.configureEach {
+            project.dependencies.add("testlabImplementation", project.files(resolvedCoreTestlabDevJar))
+        }
+    }
 }

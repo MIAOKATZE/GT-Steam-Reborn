@@ -140,7 +140,7 @@ def main():
                 with (result/'memory-samples.jsonl').open('w',encoding='utf-8') as memory:
                     while True:
                         if (FIXTURE/'.testlab-host'/('stop-'+a.owner_host_run+'.json')).exists():
-                            if a.mode=='ui':receipt['forcedStop']|=common_client_qa.cancel_owned_client(proc,client_identity,result,grace=30)
+                            if a.mode=='ui':receipt['forcedStop']|=host.terminate_verified(proc, lambda: host.write(result / 'stop.json', {'runId': a.run, 'graceSeconds': 30}), timeout=30, expected_identity=client_identity)
                             raise RuntimeError('Owned host requested cancellation')
                         sample=dict(elapsedSeconds=time.monotonic()-started,availableBytes=host.available_memory(),**process_memory(proc))
                         memory.write(json.dumps(sample)+'\n');memory.flush()

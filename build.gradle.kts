@@ -592,6 +592,11 @@ tasks.named<com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar>("reobfTestl
     extraSrgFiles.from(productionReobf.map { it.extraSrgFiles })
     extraSrgEntries.addAll(productionReobf.flatMap { it.extraSrgEntries })
 }
+val skipTestlabJar = providers.gradleProperty("skipTestlabJar")
+    .map { it.equals("true", ignoreCase = true) }.getOrElse(false)
+if (!skipTestlabJar) {
+    tasks.named("assemble") { dependsOn("reobfTestlabJar") }
+}
 
 val verifyTestLabContracts = tasks.register<JavaExec>("verifyTestLabContracts") {
     group = "verification"
