@@ -94,30 +94,55 @@ dependencies {
 }
 
 // Prefer the matching local Core build unless a distribution repository was explicitly requested.
+def resolveLocalCoreJar = { String explicitProp, String exactName, Closure<Boolean> fallbackFilter ->
+    def explicit = providers.gradleProperty(explicitProp).orNull
+    if (explicit != null) {
+        def explicitFile = file(explicit)
+        if (!explicitFile.isFile()) {
+            throw new GradleException("Core JAR (${explicitProp}) does not exist: " + explicitFile)
+        }
+        return explicitFile
+    }
+    if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
+        return null
+    }
+    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
+    if (!siblingLibs.isDirectory()) {
+        return null
+    }
+    def candidates = siblingLibs.listFiles()?.findAll { File f -> f.isFile() && fallbackFilter(f.name) } ?: []
+    if (!candidates.isEmpty()) {
+        candidates.sort { File a, File b ->
+            int cmp = Long.compare(b.lastModified(), a.lastModified())
+            if (cmp != 0) return cmp
+            if (a.name == exactName) return -1
+            if (b.name == exactName) return 1
+            return b.name <=> a.name
+        }
+        return candidates[0]
+    }
+    def exact = new File(siblingLibs, exactName)
+    return exact.isFile() ? exact : null
+}
+
 dependencies {
     def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.3")
-    def coreDevJar = providers.gradleProperty("miaokatzeCoreDevJar").orNull
-    def siblingDevJar = file("../MIAOKATZE-Core/build/libs/miaokatzecore-v${coreVersion}-dev.jar")
+    def coreDevJar = resolveLocalCoreJar(
+        "miaokatzeCoreDevJar",
+        "miaokatzecore-v${coreVersion}-dev.jar",
+        { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-dev.jar") && !n.endsWith("-testlab-dev.jar") }
+    )
     if (coreDevJar != null) {
-        def candidate = file(coreDevJar)
-        if (!candidate.isFile()) throw new GradleException("Core development JAR does not exist: " + candidate)
-        api(files(candidate))
-    } else if (!providers.gradleProperty("miaokatzeCoreRepository").isPresent() && siblingDevJar.isFile()) {
-        api(files(siblingDevJar))
+        api(files(coreDevJar))
     } else {
         api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
     }
 
-    def coreTestlabDevJar = providers.gradleProperty("miaokatzeCoreTestlabDevJar").orNull
-    def siblingTestlabDevJar = file("../MIAOKATZE-Core/build/libs/miaokatzecore-v${coreVersion}-testlab-dev.jar")
-    def resolvedCoreTestlabDevJar = null
-    if (coreTestlabDevJar != null) {
-        def candidate = file(coreTestlabDevJar)
-        if (!candidate.isFile()) throw new GradleException("Core testlab development JAR does not exist: " + candidate)
-        resolvedCoreTestlabDevJar = candidate
-    } else if (!providers.gradleProperty("miaokatzeCoreRepository").isPresent() && siblingTestlabDevJar.isFile()) {
-        resolvedCoreTestlabDevJar = siblingTestlabDevJar
-    }
+    def resolvedCoreTestlabDevJar = resolveLocalCoreJar(
+        "miaokatzeCoreTestlabDevJar",
+        "miaokatzecore-v${coreVersion}-testlab-dev.jar",
+        { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-testlab-dev.jar") }
+    )
     if (resolvedCoreTestlabDevJar != null) {
         testImplementation(files(resolvedCoreTestlabDevJar))
         configurations.matching { it.getName() == "testlabImplementation" }.configureEach {

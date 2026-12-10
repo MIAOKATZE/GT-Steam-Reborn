@@ -100,7 +100,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     private Path frames;
     private List<ChunkCoordIntPair> tcpChunks;
     private final List<Ticket> tcpTickets = new ArrayList<>();
-    private Ticket controllerTicket, unusedChunkTicket;
+    private boolean controllerSuspended, unusedChunkSuspended;
     private ChunkCoordIntPair unusedChunk;
     private int reloadStarted, formationRecoveredIn = -1;
     private int profileBatches;
@@ -241,8 +241,10 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                     }
                     if (actor == null) {
                         ChunkCoordIntPair chunk = new ChunkCoordIntPair(x >> 4, z >> 4);
-                        controllerTicket = TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, chunk);
-                        unusedChunkTicket = TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, unusedChunk);
+                        TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, chunk);
+                        controllerSuspended = true;
+                        TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, unusedChunk);
+                        unusedChunkSuspended = true;
                         world.theChunkProviderServer
                             .unloadChunksIfNotNearSpawn(unusedChunk.chunkXPos, unusedChunk.chunkZPos);
                         world.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunk.chunkXPos, chunk.chunkZPos);
@@ -271,7 +273,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                 require(
                     !world.theChunkProviderServer.chunkExists(unusedChunk.chunkXPos, unusedChunk.chunkZPos),
                     "Structure restoration loaded an unused corner");
-                restoreUnusedChunk();
+                restoreUnusedChunk(world);
                 formationRecoveredIn = tick - reloadStarted;
                 require(
                     controller.isAllowedToWork() && center.batchSequence() == lastSequence,
@@ -454,8 +456,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     }
 
     private void restoreController(WorldServer world) {
-        ForgeChunkManager.forceChunk(controllerTicket, new ChunkCoordIntPair(x >> 4, z >> 4));
-        controllerTicket = null;
+        if (!controllerSuspended) return;
+        TestLabRuntime.INSTANCE.resumeTaskChunk(this, world, new ChunkCoordIntPair(x >> 4, z >> 4));
+        controllerSuspended = false;
         TestLabFixtures.requireChunk(world, x >> 4, z >> 4);
         IGregTechTileEntity prior = controller;
         controller = at(world, 0, 0, 0);
@@ -477,10 +480,10 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         return (IGregTechTileEntity) world.getTileEntity(x + dx, y + dy, z + dz);
     }
 
-    private void restoreUnusedChunk() {
-        if (unusedChunkTicket == null) return;
-        ForgeChunkManager.forceChunk(unusedChunkTicket, unusedChunk);
-        unusedChunkTicket = null;
+    private void restoreUnusedChunk(WorldServer world) {
+        if (!unusedChunkSuspended) return;
+        TestLabRuntime.INSTANCE.resumeTaskChunk(this, world, unusedChunk);
+        unusedChunkSuspended = false;
     }
 
     private IGregTechTileEntity port(WorldServer world, int a, int b, int c, ItemStack stack) {
@@ -719,9 +722,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         if (timings != null) timings.stop();
         for (Ticket ticket : tcpTickets) TestLabRuntime.releaseOwnedTicket(ticket);
         tcpTickets.clear();
-        restoreUnusedChunk();
+        restoreUnusedChunk(world);
         if (controller == null) return;
-        if (controllerTicket != null) restoreController(world);
+        if (controllerSuspended) restoreController(world);
         controller.disableWorking();
         for (int i = 0; i < module; i++) if (MODULES[i] != null) CenterFixtureGeometry.release(controller, i);
     }

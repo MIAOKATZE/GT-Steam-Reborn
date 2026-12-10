@@ -74,7 +74,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private FluidStack withheld, coolingAtCheckpoint;
     private NBTTagCompound checkpoint;
     private ChunkCoordIntPair controllerChunk;
-    private ForgeChunkManager.Ticket controllerTicket;
+    private boolean controllerSuspended;
     private boolean reloadedController, outputsBlocked;
     private int batchRequestedAt = -1, nativeRecipeTicks, nativeOutputKinds;
     private int restartMeBoundAt;
@@ -115,7 +115,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
         cursor = phase = 0;
         pauseAt = -1;
         controllerChunk = new ChunkCoordIntPair(x >> 4, z >> 4);
-        controllerTicket = null;
+        controllerSuspended = false;
         reloadedController = false;
         positions.clear();
         hatchTexturesByTier.clear();
@@ -352,7 +352,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 require(steam.fill(ForgeDirection.UNKNOWN, withheld, true) == withheld.amount,
                     "Could not restore the withheld dedicated steam supply");
                 pauseAt = elapsedTicks;
-                controllerTicket = TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, controllerChunk);
+                TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, controllerChunk);
+                controllerSuspended = true;
                 world.theChunkProviderServer
                     .unloadChunksIfNotNearSpawn(controllerChunk.chunkXPos, controllerChunk.chunkZPos);
                 phase = 15;
@@ -364,8 +365,10 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 require(
                     center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
                     "Controller ticked while its chunk was unloading");
-                ForgeChunkManager.forceChunk(controllerTicket, controllerChunk);
-                controllerTicket = null;
+                if (controllerSuspended) {
+                    TestLabRuntime.INSTANCE.resumeTaskChunk(this, world, controllerChunk);
+                    controllerSuspended = false;
+                }
                 TestLabFixtures.requireChunk(world, controllerChunk.chunkXPos, controllerChunk.chunkZPos);
                 IGregTechTileEntity restoredController = tile(world, 0);
                 require(restoredController != controller, "Chunk reload reused the original live controller");

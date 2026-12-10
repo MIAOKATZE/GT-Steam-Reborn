@@ -9,11 +9,15 @@ import java.util.List;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
+import net.minecraftforge.common.DimensionManager;
 
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabModule;
 import com.miaokatze.miaokatzecore.api.testlab.LabRegistry;
+import com.miaokatze.miaokatzecore.testlab.MiaoTestCommand;
+import com.miaokatze.miaokatzecore.testlab.base.DimensionSnapshot;
+import com.miaokatze.miaokatzecore.testlab.base.PlayerAccessPolicy;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
@@ -34,6 +38,18 @@ public final class TestLabSupport implements LabModule {
         if (TestLabDimension.enabled()) {
             TestLabRuntime.register();
             LabRegistry.register(MODULE);
+            MiaoTestCommand.registerOpisHoldHook(MODULE.id(), new MiaoTestCommand.OpisHoldHook() {
+
+                @Override
+                public void acquireHold(String reason) {
+                    TestLabRuntime.INSTANCE.acquireOpisHold(reason);
+                }
+
+                @Override
+                public void releaseHold(String reason) {
+                    TestLabRuntime.INSTANCE.releaseOpisHold(reason);
+                }
+            });
             if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED && CenterGraphTcpFixture.requested()
                 && FMLCommonHandler.instance()
                     .getSide()
@@ -178,9 +194,25 @@ public final class TestLabSupport implements LabModule {
         return TestLabRuntime.INSTANCE.status();
     }
 
+    @Override
+    public java.util.Map<String, Object> dimensionInfo() {
+        boolean registered = TestLabDimension.enabled();
+        int dimId = TestLabDimension.id();
+        return DimensionSnapshot.builder()
+            .dimensionId(dimId)
+            .providerId(TestLabDimension.providerId())
+            .saveFolder(registered ? "DIM" + dimId : null)
+            .registered(registered)
+            .loaded(registered && DimensionManager.getWorld(dimId) != null)
+            .accessPolicy(PlayerAccessPolicy.DENY_ALL_REAL)
+            .spawnPos(0, 65, 0)
+            .activeTickets(TestLabRuntime.INSTANCE.activeTickets())
+            .cleanupPending(TestLabRuntime.INSTANCE.cleanupPending())
+            .build()
+            .toMap();
+    }
+
     public boolean ownsWorld(World world) {
-        return enabled() && world != null
-            && world.provider instanceof TestLabWorldProvider
-            && world.provider.dimensionId == TestLabDimension.id();
+        return TestLabDimension.ownsWorld(world);
     }
 }

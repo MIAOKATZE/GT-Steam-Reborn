@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.DimensionManager;
@@ -10,6 +11,7 @@ import net.minecraftforge.common.DimensionManager;
 import com.miaokatze.gtsr.common.dimension.framework.DimensionRegistrar;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRDimensionDef;
 import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.miaokatzecore.testlab.base.TestLabDimensionBase;
 
 /** A fixed, persistent world, independent of the two survival dimensions. */
 public final class TestLabDimension {
@@ -39,6 +41,14 @@ public final class TestLabDimension {
 
     public static int id() {
         return enabled() ? definition.getResolvedDimId() : -1;
+    }
+
+    public static int providerId() {
+        return enabled() ? definition.getResolvedProviderId() : -1;
+    }
+
+    public static boolean ownsWorld(World world) {
+        return enabled() && TestLabDimensionBase.ownsWorld(world, id(), providerId(), TestLabWorldProvider.class);
     }
 
     public static WorldServer world() {

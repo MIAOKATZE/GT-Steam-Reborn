@@ -4,10 +4,11 @@
 package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,8 @@ import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabEvents;
 import com.miaokatze.miaokatzecore.api.testlab.LabResult;
 import com.miaokatze.miaokatzecore.testkit.Deadline;
+import com.miaokatze.miaokatzecore.testlab.runtime.ChunkTicketGuard;
+import com.miaokatze.miaokatzecore.testlab.runtime.ReportRetryWriter;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -41,10 +44,12 @@ public final class TestLabRuntime {
     public static final TestLabRuntime INSTANCE = new TestLabRuntime();
     public static final String PREFIX = "[GTSR-TESTLAB] ";
     private final Deque<TestLabTask> pending = new ArrayDeque<>();
-    private final List<ForgeChunkManager.Ticket> tickets = new ArrayList<>();
-    private final Map<ChunkCoordIntPair, ForgeChunkManager.Ticket> manualSupplyTickets = new HashMap<>();
-    /** Keeps the world ticking across task ticket hand-offs and bounded regeneration. */
-    private ForgeChunkManager.Ticket anchorTicket;
+    private final List<ChunkCoordIntPair> activeTaskChunks = new ArrayList<>();
+    private final List<ChunkCoordIntPair> manualSupplyChunks = new ArrayList<>();
+    /** Composable Core guards: one for task/anchor/OPIS holds, one for manual supply chunks. */
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> taskGuard;
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> manualSupplyGuard;
+    private ReportRetryWriter reportWriter = new ReportRetryWriter();
     private TestLabTask active;
     private String lastTaskPhase;
     private TestLabReport report;
@@ -64,8 +69,6 @@ public final class TestLabRuntime {
     private int originX;
     private int originZ;
     private TestLabState.PendingWrite pendingWrite;
-    private int persistenceTicks;
-    private int persistenceAttempts;
     private boolean persistenceError;
     private boolean activePrepared;
     private String terminalAnnouncement;
@@ -75,10 +78,26 @@ public final class TestLabRuntime {
     private int performanceTickLimit;
     private boolean handlingTick;
     private String performanceTerminal;
-    /** Forge clears the global ticket registry on the first world unload during server shutdown. */
-    private boolean forgeTicketsUnloaded;
 
     private TestLabRuntime() {}
+
+    private static Object modInstance() {
+        return Loader.instance()
+            .getIndexedModList()
+            .get(GTSteamReborn.MODID)
+            .getMod();
+    }
+
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> taskGuard() {
+        if (taskGuard == null) taskGuard = ChunkTicketGuard.forForge(modInstance(), "gtsr-testlab-task");
+        return taskGuard;
+    }
+
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> manualSupplyGuard() {
+        if (manualSupplyGuard == null)
+            manualSupplyGuard = ChunkTicketGuard.forForge(modInstance(), "gtsr-testlab-supply");
+        return manualSupplyGuard;
+    }
 
     public static void register() {
         FMLCommonHandler.instance()
@@ -95,7 +114,10 @@ public final class TestLabRuntime {
         releaseTickets();
         releaseAnchor();
         clearManualSupply();
-        forgeTicketsUnloaded = false;
+        if (taskGuard != null) taskGuard.releaseAll();
+        taskGuard = null;
+        manualSupplyGuard = null;
+        reportWriter = new ReportRetryWriter();
         pending.clear();
         active = null;
         report = null;
@@ -226,7 +248,8 @@ public final class TestLabRuntime {
         // Recover any interrupted previous report before assigning this run's instrumentation.
         initialize();
         if (busy()) throw new IllegalStateException("已有任务/重生成在运行；性能场景共用同一队列");
-        if (!manualSupplyTickets.isEmpty() || world != null && TestLabSupply.feedCount(world) != 0)
+        if ((manualSupplyGuard != null && manualSupplyGuard.forcedChunkCount() > 0)
+            || world != null && TestLabSupply.feedCount(world) != 0)
             throw new IllegalStateException("存在手动/既有供液；先保存证据并 supply clear，再执行性能场景");
         List<TestLabTask> selected = TestLabPerformanceTasks.select(mode, id);
         TestLabPerformance.current = new TestLabPerformance();
@@ -322,11 +345,35 @@ public final class TestLabRuntime {
         announce("runId=" + report.runId + " state=RUNNING tasks=" + selected.size() + " report=" + report.reportPath);
     }
 
+    private boolean isReportRetrying() {
+        return pendingWrite != null || reportWriter.pendingJobCount() > 0;
+    }
+
+    public int activeTickets() {
+        return (taskGuard == null ? 0 : taskGuard.activeTicketCount())
+            + (manualSupplyGuard == null ? 0 : manualSupplyGuard.activeTicketCount());
+    }
+
+    public boolean cleanupPending() {
+        return active != null || resetting
+            || (taskGuard != null && taskGuard.hasBusinessCleanupPending());
+    }
+
+    public void acquireOpisHold(String reason) {
+        if (!TestLabDimension.enabled()) return;
+        WorldServer target = world != null ? world : DimensionManager.getWorld(TestLabDimension.id());
+        if (target == null) return;
+        taskGuard().acquireHold(target, 0, 0, reason);
+    }
+
+    public void releaseOpisHold(String reason) {
+        if (taskGuard != null) taskGuard.releaseHold(reason);
+    }
+
     public Map<String, Object> snapshot() {
+        boolean retrying = isReportRetrying();
         Map<String, Object> result = new java.util.LinkedHashMap<>();
-        result.put(
-            "state",
-            pendingWrite != null ? "REPORT_RETRY" : resetting ? "RESETTING" : report == null ? "IDLE" : report.state);
+        result.put("state", retrying ? "REPORT_RETRY" : resetting ? "RESETTING" : report == null ? "IDLE" : report.state);
         result.put("runId", resetting || report == null ? null : report.runId);
         result.put("requestId", resetting ? afterResetRequestId : report == null ? null : report.requestId);
         result.put("reportPath", resetting || report == null ? null : report.reportPath);
@@ -334,20 +381,20 @@ public final class TestLabRuntime {
             "reportWritten",
             !resetting && report != null
                 && report.reportPath != null
-                && pendingWrite == null
+                && !retrying
                 && !persistenceError
                 && new java.io.File(report.reportPath).isFile());
-        result.put("cleanupPending", active != null || resetting || anchorTicket != null || !tickets.isEmpty());
+        result.put("cleanupPending", cleanupPending());
         result.put("actor", "FORGE_FAKE_PLAYER; NO_CONNECTED_PLAYER_REQUIRED");
         result.put("transport", "SERVER_CONSOLE; NO_OS_INPUT");
-        result.put("manualSupplyTicketsRetained", manualSupplyTickets.size());
+        result.put("manualSupplyTicketsRetained", manualSupplyGuard == null ? 0 : manualSupplyGuard.forcedChunkCount());
         result.put("outcome", busy() ? "IN_PROGRESS" : "NOT_RUN");
         if (!busy() && report != null) result.put("outcome", report.calculateOutcome());
         return result;
     }
 
     public boolean busy() {
-        return pendingWrite != null || resetting || active != null || !pending.isEmpty();
+        return isReportRetrying() || resetting || active != null || !pending.isEmpty();
     }
 
     public static int slot(String id) {
@@ -373,37 +420,28 @@ public final class TestLabRuntime {
 
     public void retainSupply(WorldServer target, int x, int z) {
         world = target;
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(x >> 4, z >> 4);
-        if (manualSupplyTickets.containsKey(chunk)) return;
-        if (manualSupplyTickets.size() >= 64) throw new IllegalStateException("手动供给最多强载64区块；先 supply clear");
-        Object mod = Loader.instance()
-            .getIndexedModList()
-            .get(GTSteamReborn.MODID)
-            .getMod();
-        ForgeChunkManager.Ticket ticket = ForgeChunkManager.requestTicket(mod, target, ForgeChunkManager.Type.NORMAL);
-        if (ticket == null) throw new IllegalStateException("Forge 无可用强载票");
-        ticket.getModData()
-            .setString("OwnerType", "TestLabTransient");
-        ForgeChunkManager.forceChunk(ticket, chunk);
-        manualSupplyTickets.put(chunk, ticket);
+        int cx = x >> 4;
+        int cz = z >> 4;
+        ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> guard = manualSupplyGuard();
+        if (guard.isChunkForced(cx, cz)) return;
+        if (guard.forcedChunkCount() >= 64) throw new IllegalStateException("手动供给最多强载64区块；先 supply clear");
+        guard.forceChunk(target, cx, cz);
+        manualSupplyChunks.add(new ChunkCoordIntPair(cx, cz));
     }
 
     public void clearManualSupply() {
         if (world != null) TestLabSupply.clear(world);
-        for (ForgeChunkManager.Ticket ticket : manualSupplyTickets.values()) releaseOwnedTicket(ticket);
-        manualSupplyTickets.clear();
+        if (manualSupplyGuard != null) manualSupplyGuard.releaseAll();
+        manualSupplyChunks.clear();
     }
 
     public void pruneManualSupply() {
-        if (world == null) return;
-        java.util.Iterator<Map.Entry<ChunkCoordIntPair, ForgeChunkManager.Ticket>> iterator = manualSupplyTickets
-            .entrySet()
-            .iterator();
+        if (world == null || manualSupplyGuard == null) return;
+        Iterator<ChunkCoordIntPair> iterator = manualSupplyChunks.iterator();
         while (iterator.hasNext()) {
-            Map.Entry<ChunkCoordIntPair, ForgeChunkManager.Ticket> entry = iterator.next();
-            ChunkCoordIntPair chunk = entry.getKey();
+            ChunkCoordIntPair chunk = iterator.next();
             if (!TestLabSupply.hasFeedAtChunk(world, chunk.chunkXPos, chunk.chunkZPos)) {
-                releaseOwnedTicket(entry.getValue());
+                manualSupplyGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos);
                 iterator.remove();
             }
         }
@@ -411,13 +449,11 @@ public final class TestLabRuntime {
 
     public String status() {
         initialize();
-        if (pendingWrite != null) return "state=REPORT_RETRY attempts=" + persistenceAttempts
-            + " ticks="
-            + persistenceTicks
+        if (isReportRetrying()) return "state=REPORT_RETRY pendingJobs=" + reportWriter.pendingJobCount()
             + " runId="
-            + report.runId
+            + (report == null ? null : report.runId)
             + " report="
-            + report.reportPath;
+            + (report == null ? null : report.reportPath);
         if (resetting) return "state=RESETTING";
         if (report == null) return "state=IDLE";
         return "runId=" + report.runId
@@ -441,7 +477,7 @@ public final class TestLabRuntime {
 
     public void reset(String rerun, ICommandSender sender) {
         initialize();
-        if (pendingWrite != null) throw new IllegalStateException("报告正在跨 tick 重试写入；使用 status 查询");
+        if (isReportRetrying()) throw new IllegalStateException("报告正在跨 tick 重试写入；使用 status 查询");
         if (rerun != null && !"all".equals(rerun)) {
             boolean found = false;
             for (TestLabTask task : TestLabCatalog.tasks()) if (task.id()
@@ -449,7 +485,7 @@ public final class TestLabRuntime {
             if (!found) throw new IllegalArgumentException("未知测试项：" + rerun);
         }
         stop("显式重生成场地");
-        if (pendingWrite != null) throw new IllegalStateException("停止报告等待落盘；稍后重新执行重生成");
+        if (isReportRetrying()) throw new IllegalStateException("停止报告等待落盘；稍后重新执行重生成");
         persistenceError = false;
         clearManualSupply();
         world = TestLabDimension.world();
@@ -473,7 +509,7 @@ public final class TestLabRuntime {
 
     public void stop(String reason) {
         event(active == null ? null : active.id(), "run.cancelled", reason, LabResult.CANCELLED, null);
-        if (pendingWrite != null) {
+        if (isReportRetrying()) {
             deferredStopReason = reason;
             return;
         }
@@ -494,7 +530,7 @@ public final class TestLabRuntime {
             try {
                 if (report != null && "RUNNING".equals(report.state)) finish("STOPPED");
             } finally {
-                if (pendingWrite == null) releaseAnchor();
+                if (!isReportRetrying()) releaseAnchor();
             }
         }
     }
@@ -527,7 +563,7 @@ public final class TestLabRuntime {
         String eventPhase = performance == null ? null : performancePhase();
         handlingTick = true;
         try {
-            if (performance != null && ++performanceTicks > performanceTickLimit && pendingWrite == null) {
+            if (performance != null && ++performanceTicks > performanceTickLimit && !isReportRetrying()) {
                 stop("性能场景达到总真实tick预算；未执行项SKIP，未完成项BLOCKED");
                 return;
             }
@@ -549,7 +585,7 @@ public final class TestLabRuntime {
                 return;
             }
         }
-        if (pendingWrite != null) {
+        if (isReportRetrying()) {
             retryPersistence();
             return;
         }
@@ -616,13 +652,6 @@ public final class TestLabRuntime {
                     announce("task=" + active.id() + " phase=RUNNING category=" + report.category + " fixtureChunks=0");
                     return;
                 }
-                if (!requestTickets()) {
-                    complete(
-                        new TestLabReport.Result(
-                            TestLabReport.Status.BLOCKED,
-                            "Forge 强制区块加载票不足（需要169区块，票数按实际每票配额分配）；检查 forgeChunkLoading.cfg"));
-                    return;
-                }
                 announce("task=" + active.id() + " phase=LOADING origin=" + originX + ",65," + originZ);
             }
             if (active == null) return;
@@ -636,19 +665,19 @@ public final class TestLabRuntime {
                     ChunkCoordIntPair chunk = new ChunkCoordIntPair(
                         (originX >> 4) + i % width,
                         (originZ >> 4) + i / width);
-                    int offset = i;
-                    ForgeChunkManager.Ticket ticket = null;
-                    for (ForgeChunkManager.Ticket candidate : tickets) {
-                        if (offset < ticketCapacity(candidate)) {
-                            ticket = candidate;
-                            break;
-                        }
-                        offset -= ticketCapacity(candidate);
+                    long ticketTiming = TestLabPerformance.begin();
+                    try {
+                        taskGuard().forceChunk(world, chunk.chunkXPos, chunk.chunkZPos);
+                    } catch (IllegalStateException denied) {
+                        complete(
+                            new TestLabReport.Result(
+                                TestLabReport.Status.BLOCKED,
+                                "Forge 强制区块加载票不足（" + denied.getMessage() + "）；检查 forgeChunkLoading.cfg"));
+                        return;
+                    } finally {
+                        TestLabPerformance.end("chunk.taskTicketAcquire", ticketTiming);
                     }
-                    if (ticket == null) throw new IllegalStateException("强载区块配额不足");
-                    ForgeChunkManager.forceChunk(ticket, chunk);
-                    if (!ticket.getChunkList()
-                        .contains(chunk)) throw new IllegalStateException("强载区块配额不足");
+                    activeTaskChunks.add(chunk);
                     long chunkTiming = TestLabPerformance.begin();
                     try {
                         TestLabFixtures.requireChunk(world, chunk.chunkXPos, chunk.chunkZPos);
@@ -759,7 +788,7 @@ public final class TestLabRuntime {
     }
 
     private void settleRun() {
-        if (pendingWrite == null && !persistenceError
+        if (!isReportRetrying() && !persistenceError
             && !resetting
             && active == null
             && pending.isEmpty()
@@ -779,83 +808,29 @@ public final class TestLabRuntime {
     private void ensureAnchor() {
         long timing = TestLabPerformance.begin();
         try {
-            ensureAnchorInternal();
+            ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> guard = taskGuard();
+            if (guard.hasAnchor()) return;
+            guard.ensureAnchor(world, 0, 0);
+            try {
+                TestLabFixtures.requireChunk(world, 0, 0);
+            } catch (RuntimeException failure) {
+                releaseAnchor();
+                throw failure;
+            }
         } finally {
             TestLabPerformance.end("chunk.anchorAcquire", timing);
-        }
-    }
-
-    private void ensureAnchorInternal() {
-        if (anchorTicket != null) return;
-        Object mod = Loader.instance()
-            .getIndexedModList()
-            .get(GTSteamReborn.MODID)
-            .getMod();
-        anchorTicket = ForgeChunkManager.requestTicket(mod, world, ForgeChunkManager.Type.NORMAL);
-        if (anchorTicket == null) throw new IllegalStateException("Forge 无可用测试维度锚点票");
-        anchorTicket.getModData()
-            .setString("OwnerType", "TestLabTransient");
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(0, 0);
-        ForgeChunkManager.forceChunk(anchorTicket, chunk);
-        if (!anchorTicket.getChunkList()
-            .contains(chunk)) {
-            releaseAnchor();
-            throw new IllegalStateException("Forge 拒绝测试维度锚点强载");
-        }
-        try {
-            TestLabFixtures.requireChunk(world, 0, 0);
-        } catch (RuntimeException failure) {
-            releaseAnchor();
-            throw failure;
         }
     }
 
     private void releaseAnchor() {
         long timing = TestLabPerformance.begin();
         try {
-            boolean held = anchorTicket != null;
-            releaseOwnedTicket(anchorTicket);
-            anchorTicket = null;
+            boolean held = taskGuard != null && taskGuard.hasAnchor();
+            if (taskGuard != null) taskGuard.releaseAnchor();
             if (held) cleanupRecord(null, "anchor.ticket", "PASS", "owned anchor released");
         } finally {
             TestLabPerformance.end("cleanup.anchorRelease", timing);
         }
-    }
-
-    private boolean requestTickets() {
-        long timing = TestLabPerformance.begin();
-        try {
-            return requestTicketsInternal();
-        } finally {
-            TestLabPerformance.end("chunk.taskTicketAcquire", timing);
-        }
-    }
-
-    private boolean requestTicketsInternal() {
-        Object mod = Loader.instance()
-            .getIndexedModList()
-            .get(GTSteamReborn.MODID)
-            .getMod();
-        int capacity = 0;
-        while (capacity < targetChunks) {
-            ForgeChunkManager.Ticket ticket = ForgeChunkManager
-                .requestTicket(mod, world, ForgeChunkManager.Type.NORMAL);
-            if (ticket == null) {
-                releaseTickets();
-                return false;
-            }
-            ticket.getModData()
-                .setString("OwnerType", "TestLabTransient");
-            // Existing Critical callback rejects these after restart: tasks never silently resume.
-            tickets.add(ticket);
-            capacity += ticketCapacity(ticket);
-        }
-        return true;
-    }
-
-    private static int ticketCapacity(ForgeChunkManager.Ticket ticket) {
-        // Forge's zero depth means unlimited, not zero allowed chunks.
-        return ticket.getChunkListDepth() <= 0 ? 169 : ticket.getChunkListDepth();
     }
 
     private void complete(TestLabReport.Result result) {
@@ -952,76 +927,97 @@ public final class TestLabRuntime {
     private void releaseTickets() {
         long timing = TestLabPerformance.begin();
         try {
-            int held = tickets.size();
-            for (ForgeChunkManager.Ticket ticket : tickets) releaseOwnedTicket(ticket);
-            tickets.clear();
-            if (held > 0)
-                cleanupRecord(active == null ? null : active.id(), "task.tickets", "PASS", "released=" + held);
+            int held = activeTaskChunks.size();
+            if (taskGuard != null) {
+                for (ChunkCoordIntPair chunk : activeTaskChunks)
+                    taskGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos);
+            }
+            activeTaskChunks.clear();
+            if (held > 0) cleanupRecord(
+                active == null ? null : active.id(),
+                "task.tickets",
+                "PASS",
+                "releasedChunks=" + held);
         } finally {
             TestLabPerformance.end("cleanup.taskTicketRelease", timing);
         }
     }
 
-    ForgeChunkManager.Ticket suspendTaskChunk(TestLabTask task, WorldServer target, ChunkCoordIntPair chunk) {
+    void suspendTaskChunk(TestLabTask task, WorldServer target, ChunkCoordIntPair chunk) {
         if (active != task || world != target) throw new IllegalStateException("Chunk is outside the active lab task");
-        var forcing = ForgeChunkManager.getPersistentChunksFor(world)
-            .get(chunk);
-        if (forcing.size() != 1) throw new IllegalStateException("Expected exactly one owner for the lab chunk");
-        ForgeChunkManager.Ticket ticket = forcing.iterator()
-            .next();
-        if (!tickets.contains(ticket)) throw new IllegalStateException("Chunk ticket belongs to another owner");
-        ForgeChunkManager.unforceChunk(ticket, chunk);
-        return ticket;
+        if (taskGuard == null || !taskGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos))
+            throw new IllegalStateException("Chunk is not forced by the active lab task: " + chunk);
+    }
+
+    void resumeTaskChunk(TestLabTask task, WorldServer target, ChunkCoordIntPair chunk) {
+        if (active != task || world != target) throw new IllegalStateException("Chunk is outside the active lab task");
+        taskGuard().forceChunk(target, chunk.chunkXPos, chunk.chunkZPos);
     }
 
     static void releaseOwnedTicket(ForgeChunkManager.Ticket ticket) {
-        // Do not infer ticket validity from forced chunks: a live ticket can have no chunks yet.
-        // Before Forge's shutdown teardown, release failures must still propagate to the caller.
-        if (!INSTANCE.forgeTicketsUnloaded) ForgeChunkManager.releaseTicket(ticket);
+        if (ticket != null && (INSTANCE.taskGuard == null || !INSTANCE.taskGuard.isServerShuttingDown()))
+            ForgeChunkManager.releaseTicket(ticket);
     }
 
     private boolean persist() {
-        if (pendingWrite != null) return false;
+        if (isReportRetrying()) return false;
         try {
             if (TestLabPerformance.current != null) report.performance = TestLabPerformance.current.snapshot(false);
-            pendingWrite = state.prepare(report);
-            persistenceTicks = 0;
-            persistenceAttempts = 1;
-            state.save(pendingWrite);
-            pendingWrite = null;
-            event(report.activeTask, "report.written", report.reportPath, null, null);
-            return true;
-        } catch (IOException failure) {
-            GTSteamReborn.LOG.warn(PREFIX + "state=REPORT_RETRY runId=" + report.runId + " detail=" + failure);
+            TestLabState.PendingWrite prepared = state.prepare(report);
+            int failedBefore = reportWriter.failedJobCount();
+            long timing = TestLabPerformance.begin();
+            boolean immediate;
+            try {
+                immediate = reportWriter
+                    .enqueue(state.targets(prepared), prepared.reportFile.toPath(), this::buildErrorReceipt);
+            } finally {
+                TestLabPerformance.end("report.writeBothTargets", timing);
+            }
+            if (immediate) {
+                event(report.activeTask, "report.written", report.reportPath, null, null);
+                return true;
+            }
+            if (reportWriter.failedJobCount() > failedBefore) {
+                failPersistence(new IOException("ReportRetryWriter fatal failure"), false);
+                return false;
+            }
+            pendingWrite = prepared;
+            GTSteamReborn.LOG.warn(PREFIX + "state=REPORT_RETRY runId=" + report.runId);
             return false;
         } catch (Exception | LinkageError e) {
-            failPersistence(e);
+            failPersistence(e, true);
             return false;
         }
     }
 
     private void retryPersistence() {
-        // No sleeps or loops: at most one disk attempt every five real server END ticks, for 200 ticks.
-        persistenceTicks++;
-        if (persistenceTicks % 5 != 0) return;
-        try {
-            persistenceAttempts++;
-            state.save(pendingWrite);
-            pendingWrite = null;
-            event(report.activeTask, "report.written", report.reportPath, null, null);
-            announce("state=REPORT_RECOVERED runId=" + report.runId + " attempts=" + persistenceAttempts);
-            if (terminalAnnouncement != null) announceTerminal();
-        } catch (IOException failure) {
-            if (persistenceTicks >= 200) failPersistence(failure);
-        } catch (Exception | LinkageError failure) {
-            failPersistence(failure);
+        int completedBefore = reportWriter.completedJobCount();
+        int failedBefore = reportWriter.failedJobCount();
+        if (reportWriter.tick() > 0) return;
+        pendingWrite = null;
+        if (reportWriter.failedJobCount() > failedBefore) {
+            failPersistence(new IOException("ReportRetryWriter exhausted retries"), false);
+            return;
         }
+        if (reportWriter.completedJobCount() > completedBefore) {
+            event(report.activeTask, "report.written", report.reportPath, null, null);
+            announce("state=REPORT_RECOVERED runId=" + report.runId);
+            if (terminalAnnouncement != null) announceTerminal();
+        }
+    }
+
+    private byte[] buildErrorReceipt(String reason) {
+        if (report == null) return null;
+        report.state = "ERROR";
+        report.finishedAt = System.currentTimeMillis();
+        report.activeTask = null;
+        return state.prepare(report).json.getBytes(StandardCharsets.UTF_8);
     }
 
     private void announceTerminal() {
         String message = terminalAnnouncement;
         terminalAnnouncement = null;
-        boolean cleanupChanged = anchorTicket != null;
+        boolean cleanupChanged = taskGuard != null && taskGuard.hasAnchor();
         releaseAnchor();
         // Retain the anchor through report retries, then independently persist its actual release result.
         if (cleanupChanged && !persist()) {
@@ -1056,9 +1052,9 @@ public final class TestLabRuntime {
             Boolean uiEmpty = !uiPlanned ? null
                 : world != null && world.isAirBlock(0, 65, 0) && world.getTileEntity(0, 65, 0) == null;
             performance.cleanup(
-                tickets.size(),
-                manualSupplyTickets.size(),
-                anchorTicket != null,
+                taskGuard == null ? 0 : taskGuard.activeTicketCount(),
+                manualSupplyGuard == null ? 0 : manualSupplyGuard.forcedChunkCount(),
+                taskGuard != null && taskGuard.hasAnchor(),
                 world == null ? 0 : TestLabSupply.feedCount(world),
                 TestLabFixtures.hasResetTicket(),
                 uiEmpty);
@@ -1076,7 +1072,7 @@ public final class TestLabRuntime {
         }
     }
 
-    private void failPersistence(Throwable failure) {
+    private void failPersistence(Throwable failure, boolean writeFallbackReceipt) {
         event(active == null ? null : active.id(), "report.failed", failure.toString(), LabResult.FAIL, null);
         // This is an infrastructure failure, never a synthetic machine FAIL or a second result append.
         GTSteamReborn.LOG.error(PREFIX + "报告基础设施失败，停止本轮测试", failure);
@@ -1104,11 +1100,12 @@ public final class TestLabRuntime {
             report.state = "ERROR";
             report.finishedAt = System.currentTimeMillis();
             report.activeTask = null;
-            try {
-                // Best effort terminal receipt; a still-locked latest.json must not prevent the per-run ERROR file.
-                state.save(state.prepare(report));
-            } catch (Exception | LinkageError receiptFailure) {
-                GTSteamReborn.LOG.error(PREFIX + "基础设施 ERROR 报告仍无法落盘", receiptFailure);
+            if (writeFallbackReceipt) {
+                try {
+                    state.save(state.prepare(report));
+                } catch (Exception | LinkageError receiptFailure) {
+                    GTSteamReborn.LOG.error(PREFIX + "基础设施 ERROR 报告仍无法落盘", receiptFailure);
+                }
             }
             if (TestLabPerformance.current != null) {
                 performanceTerminal = "runId=" + report.runId
@@ -1118,9 +1115,7 @@ public final class TestLabRuntime {
             }
             announce(
                 "runId=" + report.runId
-                    + " state=ERROR cause=REPORT_IO attempts="
-                    + persistenceAttempts
-                    + " report="
+                    + " state=ERROR cause=REPORT_IO report="
                     + report.reportPath
                     + " detail="
                     + failure);
@@ -1163,16 +1158,21 @@ public final class TestLabRuntime {
     public void unload(WorldEvent.Unload event) {
         // ForgeInternalHandler runs at HIGHEST and clears *all* world tickets when the server stops.
         // Observe every server world, including when this dimension is the first world to unload.
-        if (!event.world.isRemote && !MinecraftServer.getServer()
-            .isServerRunning()) forgeTicketsUnloaded = true;
+        boolean serverRunning = MinecraftServer.getServer() != null && MinecraftServer.getServer()
+            .isServerRunning();
+        if (!event.world.isRemote && !serverRunning) {
+            if (taskGuard != null) taskGuard.onWorldUnload(false, false);
+            if (manualSupplyGuard != null) manualSupplyGuard.onWorldUnload(false, false);
+        }
         if (event.world == world && world != null) {
             try {
                 stop("测试维度卸载/服务器关闭");
             } finally {
                 TestLabFixtures.cancelReset();
-                releaseTickets();
-                releaseAnchor();
-                clearManualSupply();
+                activeTaskChunks.clear();
+                manualSupplyChunks.clear();
+                if (taskGuard != null) taskGuard.onWorldUnload(event.world.isRemote, serverRunning);
+                if (manualSupplyGuard != null) manualSupplyGuard.onWorldUnload(event.world.isRemote, serverRunning);
                 world = null;
             }
         }

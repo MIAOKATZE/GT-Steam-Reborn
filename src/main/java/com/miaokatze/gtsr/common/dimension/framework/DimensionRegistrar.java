@@ -53,7 +53,9 @@ public final class DimensionRegistrar {
                 "[GTSR] dimension " + def.getKey()
                     + " disabled: dimId="
                     + def.getRequestedDimId()
-                    + " is already registered by another provider (check config prosperityDimId)");
+                    + " is already registered by another provider (check config "
+                    + dimIdConfigHint(def.getKey())
+                    + ")");
             return;
         }
         // 3) providerId 占用探测：registerProviderType 对已占用 ID 返回 false
@@ -62,7 +64,9 @@ public final class DimensionRegistrar {
                 "[GTSR] dimension " + def.getKey()
                     + " disabled: providerId="
                     + def.getRequestedProviderId()
-                    + " is already occupied (check config prosperityProviderId)");
+                    + " is already occupied (check config "
+                    + providerIdConfigHint(def.getKey())
+                    + ")");
             return;
         }
         // 4) 维度注册 + 失败回滚：任何异常都回滚 providerType 并记 -1，维度不存在
@@ -87,5 +91,13 @@ public final class DimensionRegistrar {
     /** 运行期按维度 ID 回查 def（WorldProvider 构造 ChunkManager/Generator 用）；未注册返回 null。 */
     public static GTSRDimensionDef defForDimension(int dimId) {
         return DEF_BY_DIM_ID.get(dimId);
+    }
+
+    private static String dimIdConfigHint(String key) {
+        return "testlab".equals(key) ? "testlab.dimensionId" : key + "DimId";
+    }
+
+    private static String providerIdConfigHint(String key) {
+        return "testlab".equals(key) ? "testlab.providerId" : key + "ProviderId";
     }
 }

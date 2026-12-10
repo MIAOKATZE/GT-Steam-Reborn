@@ -28,6 +28,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.miaokatze.gtsr.common.critical.CriticalWorldData;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.miaokatzecore.testlab.runtime.ChunkTicketGuard;
 import com.mojang.authlib.GameProfile;
 
 import appeng.me.helpers.AENetworkProxy;
@@ -188,13 +189,10 @@ public final class TestLabFixtures {
     static Chunk requireChunk(WorldServer world, int chunkX, int chunkZ) {
         attach(world);
         Chunk before = world.getChunkFromChunkCoords(chunkX, chunkZ);
-        Chunk loaded = world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+        Chunk loaded = ChunkTicketGuard
+            .verifyLoadedChunk(world.theChunkProviderServer.loadChunk(chunkX, chunkZ), chunkX, chunkZ);
         Chunk visible = world.getChunkFromChunkCoords(chunkX, chunkZ);
-        if (loaded == null || loaded instanceof EmptyChunk
-            || loaded.xPosition != chunkX
-            || loaded.zPosition != chunkZ
-            || loaded.worldObj != world
-            || visible != loaded
+        if (loaded.worldObj != world || visible != loaded
             || !world.theChunkProviderServer.chunkExists(chunkX, chunkZ))
             throw new IllegalStateException(
                 "Lab chunk is not physically loaded: requested=" + chunkX
@@ -213,7 +211,7 @@ public final class TestLabFixtures {
                     + world.isRemote);
         if (before instanceof EmptyChunk && !emptyChunkReported) {
             emptyChunkReported = true;
-            com.miaokatze.gtsr.main.GTSteamReborn.LOG.info(
+            GTSteamReborn.LOG.info(
                 "[GTSR-TESTLAB] explicit load replaced EmptyChunk: dim=" + world.provider.dimensionId
                     + " requested="
                     + chunkX

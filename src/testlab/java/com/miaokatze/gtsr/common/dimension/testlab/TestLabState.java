@@ -6,15 +6,17 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import java.io.File;
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import net.minecraft.world.WorldServer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.miaokatze.miaokatzecore.testlab.runtime.ReportRetryWriter;
 
 /** Reports live outside tile NBT; interrupted sessions are observations, never resumed successes. */
 public final class TestLabState {
@@ -124,10 +126,17 @@ public final class TestLabState {
         write(new File(performanceReceiptPath(report.runId)), GSON.toJson(receipt));
     }
 
+    Map<Path, byte[]> targets(PendingWrite pending) {
+        byte[] bytes = pending.json.getBytes(StandardCharsets.UTF_8);
+        Map<Path, byte[]> map = new LinkedHashMap<>();
+        map.put(pending.reportFile.toPath(), bytes);
+        map.put(pending.latestFile.toPath(), bytes);
+        return map;
+    }
+
     void save(PendingWrite pending) throws IOException {
         long timing = TestLabPerformance.begin();
         try {
-            Files.createDirectories(directory.toPath());
             if (!pending.reportSaved) {
                 write(pending.reportFile, pending.json);
                 pending.reportSaved = true;
@@ -142,10 +151,6 @@ public final class TestLabState {
     }
 
     private static void write(File file, String json) throws IOException {
-        File temporary = new File(file.getParentFile(), file.getName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(temporary.toPath(), StandardCharsets.UTF_8)) {
-            writer.write(json);
-        }
-        Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        ReportRetryWriter.DEFAULT_PUBLISHER.publish(file.toPath(), json.getBytes(StandardCharsets.UTF_8));
     }
 }

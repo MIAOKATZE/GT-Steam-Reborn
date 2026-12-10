@@ -10,7 +10,6 @@ import java.util.Map;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
-import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
@@ -29,7 +28,7 @@ final class TestLabTurbineReload {
     private final boolean heavy;
     private final ChunkCoordIntPair controllerChunk;
     private IGregTechTileEntity controller;
-    private ForgeChunkManager.Ticket ticket;
+    private TestLabTask suspendedOwner;
     private FluidStack steam;
     private NBTTagCompound warmCheckpoint;
     private int phase, since, reloadTick, formedTick, retainedEfficiency;
@@ -60,7 +59,8 @@ final class TestLabTurbineReload {
                     .copy();
                 warmCheckpoint = checkpoint;
                 cutFuel(world);
-                ticket = TestLabRuntime.INSTANCE.suspendTaskChunk(owner, world, controllerChunk);
+                TestLabRuntime.INSTANCE.suspendTaskChunk(owner, world, controllerChunk);
+                suspendedOwner = owner;
                 world.theChunkProviderServer
                     .unloadChunksIfNotNearSpawn(controllerChunk.chunkXPos, controllerChunk.chunkZPos);
                 since = tick;
@@ -157,7 +157,7 @@ final class TestLabTurbineReload {
     }
 
     void stop(WorldServer world) {
-        if (ticket != null) restoreChunk(world);
+        if (suspendedOwner != null) restoreChunk(world);
         if (phase >= 1) {
             site.get(world)
                 .disableWorking();
@@ -166,8 +166,9 @@ final class TestLabTurbineReload {
     }
 
     private void restoreChunk(WorldServer world) {
-        ForgeChunkManager.forceChunk(ticket, controllerChunk);
-        ticket = null;
+        if (suspendedOwner == null) return;
+        TestLabRuntime.INSTANCE.resumeTaskChunk(suspendedOwner, world, controllerChunk);
+        suspendedOwner = null;
         TestLabFixtures.requireChunk(world, controllerChunk.chunkXPos, controllerChunk.chunkZPos);
     }
 
