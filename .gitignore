@@ -51,3 +51,4 @@ temp_err.log
 temp_build.log
 .qoder-cn
 /docs/
+.jqwik-database

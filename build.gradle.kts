@@ -10,7 +10,10 @@ abstract class RuntimeArchiveExec {
 
 // Compatibility contracts are executable mains, run through tools/compat/gtnl/contracts.init.gradle.
 tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     failOnNoDiscoveredTests = false
+    include("**/*Test.class")
 }
 
 // The native terminal's generic widget types exceed Checkstyle's default parser heap.
