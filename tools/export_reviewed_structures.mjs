@@ -19,7 +19,7 @@ const designs = [
     'critical-singularity-compressor-new', 'dense-state-manipulator-dev',
     'steam-singularity-entangler-dev', 'spacetime-calibration-dev11',
 ];
-const acceptedWithAltar = 'b609374b9bf0f58d9947f200edc462817d687949adea4a1a80faad9d5bc5cd22';
+const acceptedWithAltar = '40bdfc3e9b57d9006044bbcbf8b35a4a6af7763dd5adf46f923ac436434c9975';
 const output = new URL('../src/main/resources/assets/gtsr/structures/reviewed/', import.meta.url);
 const digest = data => createHash('sha256').update(data).digest('hex');
 const runKey = coord => coord.join(',');
@@ -152,7 +152,7 @@ function convert(source, channels, facing) {
     }
     assert(!slots.size, `${doc.id}: hatch slot outside occupied blocks`);
     for (const row of rows) {
-        if (row.role.startsWith('native:') && portLetters.has(row.role.at(-1))) row.role = `fixed:${row.role.at(-1)}`;
+        if (row.role.startsWith('native:') && portLetters.has(row.role.at(-1))) row.role = `port:${row.role.at(-1)}`;
         const key = runKey(row.abc);
         assert(!grid.has(key), `${doc.id}: repeated block ${key}`);
         grid.set(key, row);
