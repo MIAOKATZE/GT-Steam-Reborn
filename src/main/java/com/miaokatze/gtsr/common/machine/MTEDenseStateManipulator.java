@@ -430,9 +430,11 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     protected List<EntanglementSpec> getEntanglementSpecs() {
         // 两个失控奇点定位位：F1 形状偏移 (0,-3,9)、F2 (14,-3,9)，经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）。
         // 左白（range 14，fxRadius 30）/右灰（range 8，fxRadius 10）双失控节点动画（nullplus 无电弧，吸积盘 3+辉光）。
-        Vec3Impl left = getExtendedFacing().getWorldOffset(new Vec3Impl(0, -3, 9));
-        Vec3Impl right = getExtendedFacing().getWorldOffset(new Vec3Impl(14, -3, 9));
         boolean newLayout = ControllerRevision.isNew(mName);
+        Vec3Impl left = newLayout ? SingularityPreset.DENSE_DRIVER.offset(getExtendedFacing())
+            : getExtendedFacing().getWorldOffset(new Vec3Impl(0, -3, 9));
+        Vec3Impl right = newLayout ? SingularityPreset.DENSE_ANVIL.offset(getExtendedFacing())
+            : getExtendedFacing().getWorldOffset(new Vec3Impl(14, -3, 9));
         return Arrays.asList(
             new EntanglementSpec(
                 left.get0(),

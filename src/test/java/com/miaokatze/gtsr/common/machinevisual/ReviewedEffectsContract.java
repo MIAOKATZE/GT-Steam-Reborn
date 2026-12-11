@@ -36,10 +36,16 @@ public final class ReviewedEffectsContract {
         Set<String> meshes = new HashSet<>();
         for (JsonElement element : resource("index.json").getAsJsonArray()) {
             String id = element.getAsString();
-            MachineVisualDefinition old = MachineVisualDefinition.get(id);
-            MachineVisualDefinition current = old.reviewed();
-            require(old != current && old.id.equals(id) && current.id.equals("reviewed_" + id), id);
-            require(old.shapeLayers().length > 0 && !current.groups.isEmpty(), "Lost legacy shape or new motion " + id);
+            MachineVisualDefinition current;
+            if ("critical_singularity_compressor".equals(id)) {
+                current = MachineVisualDefinition.decorative(PATH + id + ".json");
+                require(current.id.equals("reviewed_" + id) && !current.groups.isEmpty(), "Missing reviewed motion " + id);
+            } else {
+                MachineVisualDefinition old = MachineVisualDefinition.get(id);
+                current = old.reviewed();
+                require(old != current && old.id.equals(id) && current.id.equals("reviewed_" + id), id);
+                require(old.shapeLayers().length > 0 && !current.groups.isEmpty(), "Lost legacy shape or new motion " + id);
+            }
             int discs = 0, journals = 0;
             Set<String> occupied = new HashSet<>();
             for (MachineVisualDefinition.Group group : current.groups) {
@@ -65,7 +71,7 @@ public final class ReviewedEffectsContract {
             rotations += discs;
             variants++;
         }
-        require(variants == 12 && rotations == 11 && meshes.size() == 13, "Motion export totals");
+        require(variants == 13 && rotations == 12 && meshes.size() == 14, "Motion export totals");
         MachineVisualDefinition drill = MachineVisualDefinition.get("steam_fluid_drill")
             .reviewed();
         require(
@@ -77,7 +83,7 @@ public final class ReviewedEffectsContract {
         JsonObject exhaust = resource("exhaust.json").getAsJsonObject();
         require(
             exhaust.entrySet()
-                .size() == 14,
+                .size() == 17,
             "Exhaust program count");
         JsonObject impact = exhaust.getAsJsonObject("steam-fluid-drill-dev")
             .getAsJsonArray("groups")

@@ -667,8 +667,9 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     @Nullable
     protected EntanglementSpec getEntanglementSpec() {
         // D 定位块：形状偏移 (a+15, b-8, c+10)，经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）
-        Vec3Impl off = getExtendedFacing().getWorldOffset(new Vec3Impl(15, -8, 10));
         SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.ENTANGLER_CORONA : null;
+        Vec3Impl off = visual != null ? visual.offset(getExtendedFacing())
+            : getExtendedFacing().getWorldOffset(new Vec3Impl(15, -8, 10));
         return new EntanglementSpec(
             off.get0(),
             off.get1(),

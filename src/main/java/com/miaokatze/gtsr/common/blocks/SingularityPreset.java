@@ -15,10 +15,10 @@ import com.gtnewhorizon.structurelib.util.Vec3Impl;
 /** Native forms exported from the building review's effective v4 tile NBT. */
 public enum SingularityPreset {
 
-    COMPRESSOR_LOCK("compressor-lock", 0, 0, 11),
-    ENTANGLER_CORONA("entangler-corona", 15, -8, 10),
-    DENSE_DRIVER("dense-driver", 0, -3, 9),
-    DENSE_ANVIL("dense-anvil", 14, -3, 9),
+    COMPRESSOR_LOCK("compressor-lock", 0, -12, 18),
+    ENTANGLER_CORONA("entangler-corona", 15, -11, 10),
+    DENSE_DRIVER("dense-driver", -11, -10, 10),
+    DENSE_ANVIL("dense-anvil", 11, -8, 10),
     AGGREGATE_INTAKE("aggregate-intake", 14, 1, 14),
     CALIBRATOR_PHASE("calibrator-phase", 0, -22, 6),
     ALTAR_LENS("altar-lens", 0, 0, 0),

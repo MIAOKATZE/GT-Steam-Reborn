@@ -40,6 +40,9 @@ import com.miaokatze.gtsr.common.event.GTSRSingularityOverlimitEvent;
 import com.miaokatze.gtsr.common.event.GTSRSingularityStructCollapseEvent;
 import com.miaokatze.gtsr.common.gui.MTECriticalSingularityCompressorGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
+import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
+import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
+import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -62,7 +65,32 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 
 /** Tier 2 steam entanglement machine. */
 @IMetaTileEntity.SkipGenerateDescription
-public class MTECriticalSingularityCompressor extends MTESingularityMachineBase implements ISurvivalConstructable {
+public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
+    implements ISurvivalConstructable, MachineVisualHost {
+
+    private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
+        .decorative("/assets/gtsr/machinevisual/reviewed/critical_singularity_compressor.json");
+    private final MachineVisualState workVisualState = new MachineVisualState();
+
+    @Override
+    public MachineVisualState visualState() {
+        return workVisualState;
+    }
+
+    @Override
+    public MachineVisualDefinition visualDefinition() {
+        return WORK_VISUAL;
+    }
+
+    @Override
+    public void onPostTick(IGregTechTileEntity tile, long tick) {
+        super.onPostTick(tile, tick);
+        boolean newLayout = ControllerRevision.isNew(mName);
+        if (tile.isServerSide() && newLayout && mMachine) {
+            workVisualState.advanced(tick);
+        }
+        workVisualState.observe(this, tick, newLayout && mMachine, 0, 1, newLayout);
+    }
 
     // Only the 1325 replaceable mechanical-casing positions count toward this minimum.
     private static final int MIN_CASINGS = minimumCasings(1325);
@@ -663,11 +691,12 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase 
     protected EntanglementSpec getEntanglementSpec() {
         // I 定位块：形状偏移 (a+0, b+0, c+11)（I 字符在 slice10 行13 列13，控制器在 slice10 行2 列13），
         // 经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）
-        Vec3Impl off = getExtendedFacing().getWorldOffset(new Vec3Impl(0, 0, 11));
+        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.COMPRESSOR_LOCK : null;
+        Vec3Impl off = visual != null ? visual.offset(getExtendedFacing())
+            : getExtendedFacing().getWorldOffset(new Vec3Impl(0, 0, 11));
         // T6 状态化颜色（v1.1 §2.6）：撕裂积累条件成立 → purple，解除 → gray；
         // 颜色随 spec 变化由基类自愈分支（参数比对不符即 setParams 重应用）自动落到机内奇点
         String color = isTearAccumulating() ? "purple" : "gray";
-        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.COMPRESSOR_LOCK : null;
         return new EntanglementSpec(off.get0(), off.get1(), off.get2(), 9.0D, 0.0D, 0.0D, -1, -1, color, 40.0D, visual);
     }
 
