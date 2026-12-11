@@ -3,7 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.field;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -25,9 +26,7 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureDef;
-import com.miaokatze.gtsr.main.GTSteamReborn;
 
-import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
@@ -473,17 +472,20 @@ final class TestLabStructureFailureTask implements TestLabTask {
     private Map<String, Object> snapshot() throws Exception {
         Map<String, Object> result = new LinkedHashMap<>();
         for (String name : new String[] { "actualCasingCount", "mCasingAmount", "mStackCount", "mCasingTier",
-            "mPipeTier", "mGearTier", "mFrameTier", "mFireboxTier", "mMechanicalCasingCount",
-            "unitCounts", "mSteamInputHatches",
-            "mSteamOutputHatches", "mWaterInputHatches", "mWaterOutputHatches", "mSingularitySteamCompartmentCount",
-            "mSingularitySteamOutputCompartmentCount", "mSingularityFluidInputCompartmentCount",
-            "mSingularityFluidOutputCompartmentCount", "mInputHatches", "mInputBusses", "mOutputHatches",
-            "mOutputBusses", "mDynamoHatches", "mDualInputHatches", "pressureSteamHatches", "mSmartInputHatches",
-            "mPressureSteamInputs", "eDynamoMulti" }) {
+            "mPipeTier", "mGearTier", "mFrameTier", "mFireboxTier", "mMechanicalCasingCount", "unitCounts",
+            "mSteamInputHatches", "mSteamOutputHatches", "mWaterInputHatches", "mWaterOutputHatches",
+            "mSingularitySteamCompartmentCount", "mSingularitySteamOutputCompartmentCount",
+            "mSingularityFluidInputCompartmentCount", "mSingularityFluidOutputCompartmentCount", "mInputHatches",
+            "mInputBusses", "mOutputHatches", "mOutputBusses", "mDynamoHatches", "mDualInputHatches",
+            "pressureSteamHatches", "mSmartInputHatches", "mPressureSteamInputs", "eDynamoMulti" }) {
             try {
                 Object value = field(machine, name);
-                if (value instanceof int[] counts) {
-                    result.put(name, java.util.Arrays.stream(counts).boxed().collect(java.util.stream.Collectors.toList()));
+                if (value instanceof int[]counts) {
+                    result.put(
+                        name,
+                        java.util.Arrays.stream(counts)
+                            .boxed()
+                            .collect(java.util.stream.Collectors.toList()));
                 } else if (value instanceof Collection) {
                     List<String> members = new ArrayList<>();
                     for (Object member : (Collection<?>) value) members.add(identity(member));
@@ -512,17 +514,6 @@ final class TestLabStructureFailureTask implements TestLabTask {
                 + base.getZCoord();
         }
         return String.valueOf(member);
-    }
-
-    private static Object field(Object owner, String name) throws Exception {
-        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                Field f = type.getDeclaredField(name);
-                f.setAccessible(true);
-                return f.get(owner);
-            } catch (NoSuchFieldException ignored) {}
-        }
-        throw new NoSuchFieldException(name);
     }
 
     private static List<Cell> join(List<Cell> a, List<Cell> b) {
@@ -555,29 +546,11 @@ final class TestLabStructureFailureTask implements TestLabTask {
     }
 
     private void retain(WorldServer world, int x, int z) {
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(x >> 4, z >> 4);
-        if (!chunks.add(chunk)) return;
-        ForgeChunkManager.Ticket ticket = tickets.isEmpty() ? null : tickets.get(tickets.size() - 1);
-        if (ticket == null || ticket.getChunkList()
-            .size() >= ticket.getChunkListDepth()) {
-            Object mod = Loader.instance()
-                .getIndexedModList()
-                .get(GTSteamReborn.MODID)
-                .getMod();
-            ticket = ForgeChunkManager.requestTicket(mod, world, ForgeChunkManager.Type.NORMAL);
-            if (ticket == null) throw new IllegalStateException("FIXTURE_BLOCKED no temporary chunk ticket");
-            ticket.getModData()
-                .setString("OwnerType", "TestLabTransient");
-            tickets.add(ticket);
-        }
-        ForgeChunkManager.forceChunk(ticket, chunk);
-        TestLabFixtures.requireChunk(world, chunk.chunkXPos, chunk.chunkZPos);
+        TestLabProfileSupport.retainChunk(world, x >> 4, z >> 4, chunks, tickets);
     }
 
     private void release() {
-        for (ForgeChunkManager.Ticket ticket : tickets) TestLabRuntime.releaseOwnedTicket(ticket);
-        tickets.clear();
-        chunks.clear();
+        TestLabProfileSupport.releaseTickets(tickets, chunks);
     }
 
     @Override

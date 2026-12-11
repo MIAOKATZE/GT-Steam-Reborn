@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,11 +23,11 @@ import net.minecraft.world.chunk.EmptyChunk;
 
 import org.lwjgl.opengl.GL11;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.IVertexArrayObject;
-import com.google.common.collect.ImmutableMap;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility;
 import com.miaokatze.gtsr.client.workeffects.WorkEffectRenderer;
@@ -348,12 +347,18 @@ final class CenterFrameProfile {
             report.put(
                 "fireboxRenderCheck",
                 ImmutableMap.of(
-                    "status", passed ? "PASS" : "FAIL",
-                    "required", gate,
-                    "idleFaces", idleFireboxFaces,
-                    "activeFaces", activeFireboxFaces));
-            if (gate && !passed) deferredFireboxFailure = "Core tower firebox faces: expected idle=0, active>0, got "
-                + idleFireboxFaces + " and " + activeFireboxFaces;
+                    "status",
+                    passed ? "PASS" : "FAIL",
+                    "required",
+                    gate,
+                    "idleFaces",
+                    idleFireboxFaces,
+                    "activeFaces",
+                    activeFireboxFaces));
+            if (gate && !passed)
+                deferredFireboxFailure = "Core tower firebox faces: expected idle=0, active>0, got " + idleFireboxFaces
+                    + " and "
+                    + activeFireboxFaces;
         }
         report.put(name, data);
         name = null;
@@ -450,17 +455,7 @@ final class CenterFrameProfile {
     }
 
     private static Object field(Object target, String name) {
-        Class<?> type = target instanceof Class<?>cls ? cls : target.getClass();
-        for (Class<?> at = type; at != null; at = at.getSuperclass()) try {
-            Field field = at.getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(target instanceof Class<?> ? null : target);
-        } catch (NoSuchFieldException missing) {
-            // Walk the native lease/wrapper hierarchy only, never world tiles or structure voxels.
-        } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Cannot inspect module GPU ownership", failure);
-        }
-        throw new IllegalStateException("Missing profile field " + type.getName() + "." + name);
+        return TestLabReflect.getUnchecked(target, name);
     }
 
     private static IVertexArrayObject buffer(Object lease) {

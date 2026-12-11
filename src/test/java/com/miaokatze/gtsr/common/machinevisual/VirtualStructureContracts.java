@@ -2,6 +2,9 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.common.machinevisual;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.util.Arrays;
 
 import io.netty.buffer.ByteBuf;
@@ -9,13 +12,6 @@ import io.netty.buffer.Unpooled;
 
 /** Protocol and observer lifetime boundaries. No game or GL context is created. */
 public final class VirtualStructureContracts {
-
-    private static int checks;
-
-    private static void check(boolean value, String message) {
-        checks++;
-        if (!value) throw new AssertionError(message);
-    }
 
     private static VirtualStructureFrame frame() {
         VirtualStructureFrame frame = new VirtualStructureFrame();
@@ -159,6 +155,6 @@ public final class VirtualStructureContracts {
         check(
             VirtualStructureNetwork.chunk(-1, 0) != VirtualStructureNetwork.chunk(0, -1),
             "signed chunk coordinates remain distinct");
-        System.out.println("PASS virtual structure protocol contracts: " + checks);
+        System.out.println("PASS virtual structure protocol contracts: " + checks());
     }
 }

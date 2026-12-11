@@ -80,8 +80,7 @@ public final class GtnlSelectionContract {
             }
         }) {
             Class<?> injectionData = loader.loadClass("cpw.mods.fml.relauncher.FMLInjectionData");
-            Field directory = injectionData.getDeclaredField("minecraftHome");
-            directory.setAccessible(true);
+            Field directory = com.miaokatze.gtsr.ContractSupport.field(injectionData, "minecraftHome");
             directory.set(null, game.toFile());
             Class<?> pluginClass = loader.loadClass("com.miaokatze.gtsr.mixin.GTSRMixinPlugin");
             Object plugin = pluginClass.getConstructor()

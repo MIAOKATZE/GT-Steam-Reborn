@@ -101,8 +101,10 @@ final class TestLabMachineTask implements TestLabTask {
     }
 
     static TestLabMachineTask supercriticalAirCompressor(boolean dense) {
-        return new TestLabMachineTask(MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH,
-            MetaTileEntityID.AIR_COMPRESSOR, dense ? 6 : 5);
+        return new TestLabMachineTask(
+            MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH,
+            MetaTileEntityID.AIR_COMPRESSOR,
+            dense ? 6 : 5);
     }
 
     static TestLabTask hatchTask(MetaTileEntityID id) {
@@ -145,7 +147,8 @@ final class TestLabMachineTask implements TestLabTask {
         if (isSupercriticalAirFixture()) {
             return variant == 6 ? DENSE_SUPERCRITICAL_AIR_COMPRESSOR : SUPERCRITICAL_AIR_COMPRESSOR;
         }
-        if (targetId != machineId) return targetId.name().toLowerCase(Locale.ROOT);
+        if (targetId != machineId) return targetId.name()
+            .toLowerCase(Locale.ROOT);
         if (targetId == MetaTileEntityID.HEAVY_STEAM_TURBINE && variant == 3) return "heavy_steam_turbine_superheated";
         return targetId.name()
             .toLowerCase(Locale.ROOT) + (variant == 1 ? "" : "_tier" + variant);
@@ -347,9 +350,11 @@ final class TestLabMachineTask implements TestLabTask {
                     + " "
                     + structure.diagnoseFailure());
             if (isSupercriticalAirFixture() && ((MTEAirCompressor) multi).steamMaterialRank() != variant) {
-                return result(TestLabReport.Status.FAIL,
+                return result(
+                    TestLabReport.Status.FAIL,
                     "unexpected compressor material=" + ((MTEAirCompressor) multi).steamMaterialRank()
-                        + " expected=" + variant);
+                        + " expected="
+                        + variant);
             }
             captureBeforeThermalFixture();
             seedInputs();
@@ -467,7 +472,9 @@ final class TestLabMachineTask implements TestLabTask {
             if (targetId == MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH) fuel = fluid("densesteam");
             if (targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH) {
                 SteamFuel kind = highPressureCoolingFuel();
-                fuel = new FluidStack(Objects.requireNonNull(kind.resolveFluid(), "Missing registered fuel " + kind), 1);
+                fuel = new FluidStack(
+                    Objects.requireNonNull(kind.resolveFluid(), "Missing registered fuel " + kind),
+                    1);
             }
             if (machineId == MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR) fuel = fluid("densesupercriticalsteam");
             if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER) fuel = fluid("supercriticalsteam");
@@ -755,8 +762,8 @@ final class TestLabMachineTask implements TestLabTask {
             setup += " lab_dimension_gate=REJECTED; environment=instance_Overworld_pool_fixture;";
             setField(multi, "mCurrentDimId", 0);
             setField(multi, "canMineInCurrentDim", true);
-            java.lang.reflect.Method method = MTECrustSteamBorer.class.getDeclaredMethod("calculateDropMap");
-            method.setAccessible(true);
+            java.lang.reflect.Method method = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .method(MTECrustSteamBorer.class, "calculateDropMap");
             method.invoke(multi);
         }
         if (machineId == MetaTileEntityID.VEIN_STEAM_PYROLYZER) {
@@ -988,7 +995,10 @@ final class TestLabMachineTask implements TestLabTask {
             if (focusedPort != null && focusedPort.getMetaTileEntity() instanceof MTEHatchOutput cooling) {
                 FluidStack stored = cooling.getFluid();
                 if (stored != null) {
-                    evidence.put("coolantFluid", stored.getFluid().getName());
+                    evidence.put(
+                        "coolantFluid",
+                        stored.getFluid()
+                            .getName());
                     evidence.put("coolantLitres", stored.amount);
                 }
             }
@@ -1099,8 +1109,7 @@ final class TestLabMachineTask implements TestLabTask {
 
     private static void setField(Object target, String name, Object value) throws Exception {
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) try {
-            Field field = type.getDeclaredField(name);
-            field.setAccessible(true);
+            Field field = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.findField(type, name);
             field.set(target, value);
             return;
         } catch (NoSuchFieldException ignored) {}

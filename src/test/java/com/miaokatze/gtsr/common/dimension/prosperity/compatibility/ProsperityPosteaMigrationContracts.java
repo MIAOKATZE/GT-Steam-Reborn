@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.dimension.prosperity.compatibility;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,18 +33,16 @@ import gregtech.api.enums.Materials;
 /** Real Postea dispatch and vanilla target items; synthetic NBT only, no worlds or instance access. */
 public final class ProsperityPosteaMigrationContracts {
 
-    private static int checks;
-
     private ProsperityPosteaMigrationContracts() {}
 
     public static void main(String[] args) throws Exception {
         Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        java.lang.reflect.Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
+        java.lang.reflect.Method enter = com.miaokatze.gtsr.ContractSupport
+            .method(bootstrap, "enter", String.class, String[].class);
         if (!(Boolean) enter.invoke(null, ProsperityPosteaMigrationContracts.class.getName(), args)) return;
         run();
         System.out.println(
-            "PASS Postea prosperity migration: " + checks + " checks; synthetic NBT; no game/world verification");
+            "PASS Postea prosperity migration: " + checks() + " checks(); synthetic NBT; no game/world verification");
     }
 
     private static void run() throws Exception {
@@ -65,12 +66,10 @@ public final class ProsperityPosteaMigrationContracts {
         Materials previousWater = GregTechAPI.sGeneratedMaterials[705];
         GregTechAPI.sGeneratedMaterials[705] = nativeWater;
         Loader loader = Loader.instance();
-        Field controllerField = Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        Field controllerField = com.miaokatze.gtsr.ContractSupport.field(Loader.class, "modController");
         Object previousController = controllerField.get(loader);
         LoadController controller = new LoadController(loader);
-        Field stateField = LoadController.class.getDeclaredField("state");
-        stateField.setAccessible(true);
+        Field stateField = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "state");
         stateField.set(controller, LoaderState.SERVER_ABOUT_TO_START);
         controllerField.set(loader, controller);
         try {
@@ -282,14 +281,10 @@ public final class ProsperityPosteaMigrationContracts {
         try {
             operation.run();
         } catch (IllegalArgumentException expected) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
             return;
         }
         throw new AssertionError(message);
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-        checks++;
-    }
 }

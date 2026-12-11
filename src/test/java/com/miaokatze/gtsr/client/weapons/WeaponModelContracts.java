@@ -3,13 +3,18 @@
 
 package com.miaokatze.gtsr.client.weapons;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.hex;
+import static com.miaokatze.gtsr.ContractSupport.sha256Bytes;
+import static com.miaokatze.gtsr.ContractSupport.unsafe;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,8 +41,6 @@ import net.minecraftforge.client.model.obj.WavefrontObject;
 
 /** Runs with actual patched Minecraft/Forge classes, replacing only the Tessellator sink for event recording. */
 public final class WeaponModelContracts {
-
-    private static int checks;
 
     private interface Action {
 
@@ -104,7 +107,7 @@ public final class WeaponModelContracts {
             defenses();
             System.out.println(
                 "WEAPON CONTRACT PASS models=" + sources
-                    .size() + " shippedDrawComparisons=" + comparisons + " checks=" + checks);
+                    .size() + " shippedDrawComparisons=" + comparisons + " checks=" + checks());
         } finally {
             replaceTessellator(original);
         }
@@ -176,8 +179,7 @@ public final class WeaponModelContracts {
             return new ByteArrayInputStream(binary);
         });
         check(bundled instanceof ForgeWeaponModel, "missing OBJ selects compiled model");
-        Field sourceName = WavefrontObject.class.getDeclaredField("fileName");
-        sourceName.setAccessible(true);
+        Field sourceName = com.miaokatze.gtsr.ContractSupport.field(WavefrontObject.class, "fileName");
         check(
             sourceName.get(bundled)
                 .equals(path.toString()),
@@ -205,8 +207,7 @@ public final class WeaponModelContracts {
 
     @SuppressWarnings("unchecked")
     private static void registeredLoader(ResourceLocation path, IModelCustom expected) throws Exception {
-        Field handlersField = AdvancedModelLoader.class.getDeclaredField("instances");
-        handlersField.setAccessible(true);
+        Field handlersField = com.miaokatze.gtsr.ContractSupport.field(AdvancedModelLoader.class, "instances");
         Map<String, IModelCustomLoader> handlers = (Map<String, IModelCustomLoader>) handlersField.get(null);
         IModelCustomLoader previous = handlers.get("obj");
         boolean[] closed = { false };
@@ -330,16 +331,11 @@ public final class WeaponModelContracts {
         return recorder.bytes.toByteArray();
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-        checks++;
-    }
-
     private static void rejected(String message, Action action) throws Exception {
         try {
             action.run();
         } catch (IOException expected) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
             return;
         }
         throw new AssertionError("Accepted " + message);
@@ -349,37 +345,22 @@ public final class WeaponModelContracts {
         try {
             action.run();
         } catch (ModelFormatException expected) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
             return;
         }
         throw new AssertionError("Accepted " + message);
     }
 
     private static byte[] sha256(byte[] bytes) throws Exception {
-        return MessageDigest.getInstance("SHA-256")
-            .digest(bytes);
-    }
-
-    private static String hex(byte[] bytes) {
-        StringBuilder result = new StringBuilder();
-        for (byte value : bytes) result.append(String.format("%02x", value & 255));
-        return result.toString();
+        return sha256Bytes(bytes);
     }
 
     private static Tessellator replaceTessellator(Tessellator replacement) throws Exception {
         // Test-only sink injection avoids an OpenGL context while executing unmodified Forge render APIs.
-        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafeClass.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        Object unsafe = singleton.get(null);
+        sun.misc.Unsafe u = unsafe();
         Field field = Tessellator.class.getDeclaredField("instance");
-        Object base = unsafeClass.getMethod("staticFieldBase", Field.class)
-            .invoke(unsafe, field);
-        long offset = (Long) unsafeClass.getMethod("staticFieldOffset", Field.class)
-            .invoke(unsafe, field);
-        Method put = unsafeClass.getMethod("putObjectVolatile", Object.class, long.class, Object.class);
         Tessellator old = Tessellator.instance;
-        put.invoke(unsafe, base, offset, replacement);
+        u.putObjectVolatile(u.staticFieldBase(field), u.staticFieldOffset(field), replacement);
         return old;
     }
 

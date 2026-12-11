@@ -3,7 +3,11 @@
 
 package com.miaokatze.gtsr.common.tick;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.get;
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -17,12 +21,10 @@ import com.miaokatze.gtsr.common.fx.GTSRGlowFX;
 /** Offline production-vector and owned-particle lifecycle checks; no Minecraft singleton, world or GL context. */
 public final class SingularityClientFxContracts {
 
-    private static int checks;
-
     public static void main(String[] args) throws Exception {
         vectors();
         lifecycle();
-        System.out.println("PASS singularity client FX contracts: " + checks);
+        System.out.println("PASS singularity client FX contracts: " + checks());
     }
 
     private static void vectors() {
@@ -65,24 +67,18 @@ public final class SingularityClientFxContracts {
 
     @SuppressWarnings("unchecked")
     private static void lifecycle() throws Exception {
-        Field singleton = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) singleton.get(null);
         SingularityClientFXHandler handler = new SingularityClientFXHandler();
-        TileRunawaySingularity natural = (TileRunawaySingularity) unsafe.allocateInstance(TileRunawaySingularity.class);
-        TileRunawaySingularity other = (TileRunawaySingularity) unsafe.allocateInstance(TileSpacetimeSingularity.class);
-        GTSRBeamFX[] nearBeams = { (GTSRBeamFX) unsafe.allocateInstance(GTSRBeamFX.class),
-            (GTSRBeamFX) unsafe.allocateInstance(GTSRBeamFX.class) };
-        GTSRBeamFX otherBeam = (GTSRBeamFX) unsafe.allocateInstance(GTSRBeamFX.class);
-        GTSRGlowFX nearGlow = (GTSRGlowFX) unsafe.allocateInstance(GTSRGlowFX.class);
-        GTSRGlowFX otherGlow = (GTSRGlowFX) unsafe.allocateInstance(GTSRGlowFX.class);
-        Map<TileRunawaySingularity, GTSRBeamFX[]> beams = (Map<TileRunawaySingularity, GTSRBeamFX[]>) field(
+        TileRunawaySingularity natural = allocate(TileRunawaySingularity.class);
+        TileRunawaySingularity other = allocate(TileSpacetimeSingularity.class);
+        GTSRBeamFX[] nearBeams = { allocate(GTSRBeamFX.class), allocate(GTSRBeamFX.class) };
+        GTSRBeamFX otherBeam = allocate(GTSRBeamFX.class);
+        GTSRGlowFX nearGlow = allocate(GTSRGlowFX.class);
+        GTSRGlowFX otherGlow = allocate(GTSRGlowFX.class);
+        Map<TileRunawaySingularity, GTSRBeamFX[]> beams = (Map<TileRunawaySingularity, GTSRBeamFX[]>) get(
             handler,
             "beams");
-        Map<TileRunawaySingularity, GTSRGlowFX> glows = (Map<TileRunawaySingularity, GTSRGlowFX>) field(
-            handler,
-            "glows");
-        Map<TileRunawaySingularity, Integer> cooldowns = (Map<TileRunawaySingularity, Integer>) field(
+        Map<TileRunawaySingularity, GTSRGlowFX> glows = (Map<TileRunawaySingularity, GTSRGlowFX>) get(handler, "glows");
+        Map<TileRunawaySingularity, Integer> cooldowns = (Map<TileRunawaySingularity, Integer>) get(
             handler,
             "arcCooldowns");
         beams.put(natural, nearBeams);
@@ -101,28 +97,16 @@ public final class SingularityClientFxContracts {
             "retire leaves another singularity's effects alone");
         handler.retireEffects(natural);
         require(!otherBeam.isDead, "retire is idempotent");
-        ((Set<TileRunawaySingularity>) field(handler, "lastSeen")).add(other);
-        ((Set<TileRunawaySingularity>) field(handler, "current")).add(other);
+        ((Set<TileRunawaySingularity>) get(handler, "lastSeen")).add(other);
+        ((Set<TileRunawaySingularity>) get(handler, "current")).add(other);
         handler.resetForWorld(null);
         require(otherBeam.isDead && otherGlow.isDead(), "disconnect retires remaining particles");
         require(beams.isEmpty() && glows.isEmpty() && cooldowns.isEmpty(), "disconnect releases effect ownership");
         require(
-            ((Set<?>) field(handler, "lastSeen")).isEmpty() && ((Set<?>) field(handler, "current")).isEmpty(),
+            ((Set<?>) get(handler, "lastSeen")).isEmpty() && ((Set<?>) get(handler, "current")).isEmpty(),
             "disconnect releases all tracked tiles");
-        require(field(handler, "lastWorld") == null, "disconnect releases the old world");
+        require(get(handler, "lastWorld") == null, "disconnect releases the old world");
         handler.resetForWorld(null);
         require(beams.isEmpty(), "world reset is idempotent");
-    }
-
-    private static Object field(Object owner, String name) throws Exception {
-        Field field = owner.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(owner);
-    }
-
-    private static void require(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-        checks++;
     }
 }

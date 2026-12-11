@@ -352,8 +352,8 @@ final class TestLabStructure {
 
     private String nativeErrors() {
         try {
-            Field field = MTEMultiBlockBase.class.getDeclaredField("structureErrors");
-            field.setAccessible(true);
+            Field field = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .findField(MTEMultiBlockBase.class, "structureErrors");
             Collection<?> errors = (Collection<?>) field.get(controller);
             StringBuilder result = new StringBuilder("[");
             int count = 0;
@@ -458,8 +458,7 @@ final class TestLabStructure {
 
     static int invokeInt(Object target, String name) throws Exception {
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) try {
-            Method method = type.getDeclaredMethod(name);
-            method.setAccessible(true);
+            Method method = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(type, name);
             return ((Number) method.invoke(target)).intValue();
         } catch (NoSuchMethodException ignored) {}
         throw new NoSuchMethodException(
@@ -471,8 +470,7 @@ final class TestLabStructure {
     static int readInt(Object target, String... names) throws Exception {
         for (String name : names)
             for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) try {
-                Field field = type.getDeclaredField(name);
-                field.setAccessible(true);
+                Field field = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.findField(type, name);
                 return ((Number) field.get(target)).intValue();
             } catch (NoSuchFieldException ignored) {}
         throw new NoSuchFieldException(

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.structure;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -14,13 +16,10 @@ import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldProvider;
-import net.minecraft.world.chunk.IChunkProvider;
 
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -54,8 +53,7 @@ public final class ReviewedStructureContracts {
 
     public static void main(String[] names) throws ReflectiveOperationException {
         Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
+        Method enter = com.miaokatze.gtsr.ContractSupport.method(bootstrap, "enter", String.class, String[].class);
         if (!(Boolean) enter.invoke(null, ReviewedStructureContracts.class.getName(), names)) return;
         if (names.length == 0) {
             names = java.util.Arrays.stream(com.miaokatze.gtsr.common.api.enums.ControllerRevision.values())
@@ -63,11 +61,8 @@ public final class ReviewedStructureContracts {
                 .toArray(String[]::new);
         }
         require(names.length == 24, "Expected all reviewed multiblocks");
-        Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
-        unsafe.setAccessible(true);
-        allocator = (Unsafe) unsafe.get(null);
-        Field proxy = StructureLib.class.getDeclaredField("proxy");
-        proxy.setAccessible(true);
+        allocator = com.miaokatze.gtsr.ContractSupport.unsafe();
+        Field proxy = com.miaokatze.gtsr.ContractSupport.field(StructureLib.class, "proxy");
         proxy.set(null, allocator.allocateInstance(HintRecorder.class));
         GlassTier.addCustomGlass(Blocks.stained_glass, 15, 8, 31);
         for (String name : names) register(ReviewedGeometry.forDesign(name));
@@ -317,10 +312,6 @@ public final class ReviewedStructureContracts {
         return world;
     }
 
-    private static void require(boolean ok, String message) {
-        if (!ok) throw new AssertionError(message);
-    }
-
     private static final class Machine {
 
         final int target = 1;
@@ -336,15 +327,11 @@ public final class ReviewedStructureContracts {
         }
     }
 
-    private static final class SparseWorld extends World {
+    private static final class SparseWorld extends com.miaokatze.gtsr.BaseSparseWorld {
 
         Map<Vec3Impl, Pair<Block, Integer>> cells;
         Set<Vec3Impl> hints;
         boolean loaded;
-
-        SparseWorld() {
-            super(null, "reviewed", (WorldProvider) null, null, null);
-        }
 
         @Override
         public Block getBlock(int x, int y, int z) {
@@ -374,21 +361,6 @@ public final class ReviewedStructureContracts {
         @Override
         public int getHeight() {
             return 256;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            return null;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
         }
     }
 }

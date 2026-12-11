@@ -5,10 +5,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.UUID;
 
@@ -98,19 +95,8 @@ final class TestLabCenterSaturationPreparation {
             world.getSaveHandler()
                 .getWorldDirectory(),
             tag.getString("ReceiptRelativePath"));
-        writeAtomic(archived, tag);
-        writeAtomic(file(world), tag);
-    }
-
-    private static void writeAtomic(File file, NBTTagCompound tag) throws IOException {
-        File temp = new File(file.getParentFile(), file.getName() + ".tmp");
-        Files.createDirectories(
-            file.getParentFile()
-                .toPath());
-        try (FileOutputStream out = new FileOutputStream(temp)) {
-            CompressedStreamTools.writeCompressed(tag, out);
-        }
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        TestLabProfileSupport.writeAtomicNbt(archived, tag);
+        TestLabProfileSupport.writeAtomicNbt(file(world), tag);
     }
 
     static NBTTagCompound read(WorldServer world, CenterGraph graph) throws IOException {

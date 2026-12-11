@@ -3,9 +3,11 @@
 
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.method;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Method;
 import java.util.Map;
 
 import net.minecraft.init.Blocks;
@@ -41,9 +43,7 @@ final class CenterRecoveryReadinessFixture {
         Shape body = CenterStructure.optionalShape("tower-3"), wing = CenterStructure.optionalShape("sector-0");
         fill(world, frame, body);
         fill(world, frame, wing);
-        java.lang.reflect.Method prime = CriticalStructureMonitor.class
-            .getDeclaredMethod("primeConstruction", int.class);
-        prime.setAccessible(true);
+        Method prime = method(CriticalStructureMonitor.class, "primeConstruction", int.class);
         CriticalStructureMonitor tower = (CriticalStructureMonitor) get(structure, "tower");
         CriticalStructureMonitor sector = ((CriticalStructureMonitor[]) get(structure, "sectors"))[0];
         prime.invoke(tower, body.count());
@@ -100,8 +100,8 @@ final class CenterRecoveryReadinessFixture {
         Shape wing = CenterStructure.optionalShape("sector-0");
         fill(world, frame, body);
         fill(world, frame, wing);
-        java.lang.reflect.Method bind = CenterStructure.class.getDeclaredMethod("bindPortIdentity", Frame.class);
-        bind.setAccessible(true);
+        java.lang.reflect.Method bind = com.miaokatze.gtsr.ContractSupport
+            .method(CenterStructure.class, "bindPortIdentity", Frame.class);
         bind.invoke(structure, frame);
         set(structure, "portIndexReady", true);
         ((CriticalStructureMonitor[]) get(structure, "sectors"))[0].restoreValidation(wing.count());
@@ -270,10 +270,8 @@ final class CenterRecoveryReadinessFixture {
         check(get(second, "footprintWorld") == null, "world unload releases queued controller's cached World");
         for (Object claim : ((Map<?, ?>) get(claims, "owners")).values())
             check(get(claim, "source") == null, "world unload clears claim runtime sources");
-        java.lang.reflect.Field worlds = CenterClaims.class.getDeclaredField("WORLDS");
-        worlds.setAccessible(true);
         check(
-            !((Map<?, ?>) worlds.get(null)).containsKey(world),
+            !((Map<?, ?>) field(CenterClaims.class, "WORLDS").get(null)).containsKey(world),
             "unloaded world is removed from the weak-key runtime cache");
         NBTTagCompound after = new NBTTagCompound();
         claims.writeToNBT(after);

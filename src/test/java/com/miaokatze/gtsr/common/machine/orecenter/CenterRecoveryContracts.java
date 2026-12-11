@@ -93,8 +93,16 @@ public final class CenterRecoveryContracts {
         CenterContractHelpers.bootstrapGt();
         unsafe = CenterContractHelpers.unsafe();
         palette();
-        result.put("productionSource", CenterStructure.class.getProtectionDomain().getCodeSource().getLocation().toString());
-        result.put("gtSource", MTEMultiBlockBase.class.getResource("MTEMultiBlockBase.class").toString());
+        result.put(
+            "productionSource",
+            CenterStructure.class.getProtectionDomain()
+                .getCodeSource()
+                .getLocation()
+                .toString());
+        result.put(
+            "gtSource",
+            MTEMultiBlockBase.class.getResource("MTEMultiBlockBase.class")
+                .toString());
         if (args.length == 1 && "--facing-only".equals(args[0])) {
             CenterFacingFixture.run();
             return;
@@ -125,7 +133,9 @@ public final class CenterRecoveryContracts {
         ModMetadata aeMetadata = new ModMetadata();
         aeMetadata.modId = "appliedenergistics2";
         aeMetadata.name = "Native AE inventory contract host";
-        var aeObjects = HashBiMap.create(Loader.instance().getModObjectList());
+        var aeObjects = HashBiMap.create(
+            Loader.instance()
+                .getModObjectList());
         aeObjects.put(new DummyModContainer(aeMetadata), AppEng.instance());
         set(get(Loader.instance(), "modController"), "modObjectList", aeObjects);
         CenterOutputStagingFixture.run();
@@ -139,7 +149,10 @@ public final class CenterRecoveryContracts {
         result.put(
             "boundary",
             "No Minecraft process, disk chunk IO, Forge event dispatch, claim protection mixin, TCP or GUI. SparseWorld controls chunk readiness/failures. Foreign palette blocks are registered inert identities; production geometry and matching are unchanged.");
-        System.out.println(new GsonBuilder().setPrettyPrinting().create().toJson(result));
+        System.out.println(
+            new GsonBuilder().setPrettyPrinting()
+                .create()
+                .toJson(result));
         System.out.println("PASS center lifecycle checks=" + checks + " install_remove_cycles=" + cycles);
     }
 
@@ -155,7 +168,8 @@ public final class CenterRecoveryContracts {
             md.name = "Detached palette identity";
             set(ctrl, "activeContainer", new DummyModContainer(md));
             Block b = new Block(Material.rock) {};
-            GameData.getBlockRegistry().addObject(id++, key, b);
+            GameData.getBlockRegistry()
+                .addObject(id++, key, b);
             check(GameRegistry.findBlock(p[0], p[1]) == b, "registered palette identity " + key);
         }
         set(ctrl, "activeContainer", prev);
@@ -230,8 +244,11 @@ public final class CenterRecoveryContracts {
         set(w, "provider", new WorldProviderSurface());
         set(w, "perWorldStorage", new MapStorage(null));
         w.chunks = (IChunkProvider) Proxy.newProxyInstance(
-            IChunkProvider.class.getClassLoader(), new Class[] { IChunkProvider.class }, (p, m, a) -> {
-                if (!m.getName().equals("chunkExists")) return null;
+            IChunkProvider.class.getClassLoader(),
+            new Class[] { IChunkProvider.class },
+            (p, m, a) -> {
+                if (!m.getName()
+                    .equals("chunkExists")) return null;
                 long key = chunk((Integer) a[0], (Integer) a[1]);
                 w.chunkChecks++;
                 if (w.captureChunkQueries) w.queriedChunks.add(key);
@@ -250,16 +267,25 @@ public final class CenterRecoveryContracts {
     static IGregTechTileEntity tile(SparseWorld w, ForgeDirection facing, int controllerY) {
         RecoveryMachine recovery = new RecoveryMachine();
         return (IGregTechTileEntity) Proxy.newProxyInstance(
-            IGregTechTileEntity.class.getClassLoader(), new Class[] { IGregTechTileEntity.class }, (p, m, a) -> {
+            IGregTechTileEntity.class.getClassLoader(),
+            new Class[] { IGregTechTileEntity.class },
+            (p, m, a) -> {
                 switch (m.getName()) {
-                    case "getMetaTileEntity": return recovery;
-                    case "getWorld": return w;
-                    case "getFrontFacing": return facing;
-                    case "getYCoord": return (short) controllerY;
+                    case "getMetaTileEntity":
+                        return recovery;
+                    case "getWorld":
+                        return w;
+                    case "getFrontFacing":
+                        return facing;
+                    case "getYCoord":
+                        return (short) controllerY;
                     case "getXCoord":
-                    case "getZCoord": return 0;
-                    case "isServerSide": return true;
-                    case "isClientSide": return false;
+                    case "getZCoord":
+                        return 0;
+                    case "isServerSide":
+                        return true;
+                    case "isClientSide":
+                        return false;
                 }
                 Class<?> t = m.getReturnType();
                 if (t == boolean.class) return false;
@@ -276,8 +302,9 @@ public final class CenterRecoveryContracts {
         set(s, "facing", te.getFrontFacing());
         set(s, "towerTier", 3);
         set(s, "formedSectors", 63);
-        ((CriticalStructureMonitor) get(s, "tower"))
-            .restoreValidation(CenterStructure.optionalShape("tower-3").count());
+        ((CriticalStructureMonitor) get(s, "tower")).restoreValidation(
+            CenterStructure.optionalShape("tower-3")
+                .count());
         CenterContractHelpers.invoke(s, "bindPortIdentity", new Class<?>[] { Frame.class }, new Frame(te));
         set(s, "portIndexReady", true);
         return s;
@@ -291,11 +318,15 @@ public final class CenterRecoveryContracts {
     }
 
     static Shape shape(int slot, CenterModule mod, int grade) {
-        return CenterStructure.optionalShape("module-" + slot % 6 + "-" + mod.key.toLowerCase(Locale.ROOT) + "-" + grade);
+        return CenterStructure
+            .optionalShape("module-" + slot % 6 + "-" + mod.key.toLowerCase(Locale.ROOT) + "-" + grade);
     }
 
     static boolean sameNonAirCells(SparseWorld world, Map<String, Cell> expected) {
-        long count = expected.values().stream().filter(cell -> cell.block() != Blocks.air).count();
+        long count = expected.values()
+            .stream()
+            .filter(cell -> cell.block() != Blocks.air)
+            .count();
         if (world.nonAir() != count) return false;
         for (Map.Entry<String, Cell> entry : expected.entrySet()) {
             Cell want = entry.getValue();
@@ -333,31 +364,49 @@ public final class CenterRecoveryContracts {
         Frame frame = new Frame(tile(world, ForgeDirection.NORTH));
         CenterStructure center = new CenterStructure();
         Shape wing = CenterStructure.optionalShape("sector-0");
-        Method loaded = CenterStructure.class.getDeclaredMethod(
-            "footprintLoaded", Shape.class, Frame.class, int.class, int.class, int.class);
-        loaded.setAccessible(true);
+        Method loaded = com.miaokatze.gtsr.ContractSupport.method(
+            CenterStructure.class,
+            "footprintLoaded",
+            Shape.class,
+            Frame.class,
+            int.class,
+            int.class,
+            int.class);
         Set<Long> expected = expectedFootprint(wing, frame, 0, 0, 0);
         for (int x = -16; x <= 16; x++)
             for (int z = -16; z <= 16; z++) if (!expected.contains(chunk(x, z))) world.missing.add(chunk(x, z));
-        check((Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
+        check(
+            (Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
             "sparse wing needs no loaded chunks in its empty bounding-box gaps");
-        check(world.queriedChunks.equals(expected) && world.chunkChecks == expected.size(),
+        check(
+            world.queriedChunks.equals(expected) && world.chunkChecks == expected.size(),
             "footprint checks only each real occupied chunk once");
         Map<?, ?> cached = (Map<?, ?>) get(center, "footprints");
-        Object original = cached.values().iterator().next(), columns = wing.columns();
-        for (int i = 0; i < 100; i++) check((Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
+        Object original = cached.values()
+            .iterator()
+            .next(), columns = wing.columns();
+        for (int i = 0; i < 100; i++) check(
+            (Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
             "sparse footprint remains ready without revisiting columns");
-        check(cached.size() == 1 && cached.values().iterator().next() == original && wing.columns() == columns,
+        check(
+            cached.size() == 1 && cached.values()
+                .iterator()
+                .next() == original && wing.columns() == columns,
             "readiness reuses the same chunk-offset and column arrays");
-        check(world.chunkChecks == 101 * expected.size(),
+        check(
+            world.chunkChecks == 101 * expected.size(),
             "repeated readiness performs chunkExists calls without column-sized query work");
-        world.missing.add(expected.iterator().next());
+        world.missing.add(
+            expected.iterator()
+                .next());
         world.now++;
-        check(!(Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
+        check(
+            !(Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
             "cached offsets never cache chunk readiness across ticks");
         world.missing.clear();
         world.now++;
-        check((Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
+        check(
+            (Boolean) loaded.invoke(center, wing, frame, 0, 0, 0),
             "same cached offsets observe an immediately reloaded chunk");
         for (ForgeDirection facing : new ForgeDirection[] { ForgeDirection.NORTH, ForgeDirection.EAST,
             ForgeDirection.SOUTH, ForgeDirection.WEST }) {
@@ -366,9 +415,13 @@ public final class CenterRecoveryContracts {
                 world.queriedChunks.clear();
                 world.chunkChecks = 0;
                 check((Boolean) loaded.invoke(center, wing, moved, 0, 0, 0), "moved and rotated footprint is ready");
-                check(world.queriedChunks.equals(expectedFootprint(wing, moved, 0, 0, 0)),
+                check(
+                    world.queriedChunks.equals(expectedFootprint(wing, moved, 0, 0, 0)),
                     "frame origin, subchunk offset and facing invalidate stale offsets");
-                check(cached.size() == 1 && cached.values().iterator().next() != original,
+                check(
+                    cached.size() == 1 && cached.values()
+                        .iterator()
+                        .next() != original,
                     "changed controller frame retains only its own footprint cache");
             }
         }
@@ -378,9 +431,11 @@ public final class CenterRecoveryContracts {
             int[] at = CenterStructure.SLOTS[slot];
             world.queriedChunks.clear();
             world.chunkChecks = 0;
-            check((Boolean) loaded.invoke(center, module, same, at[0], at[2], at[3]),
+            check(
+                (Boolean) loaded.invoke(center, module, same, at[0], at[2], at[3]),
                 "transformed module footprint is ready");
-            check(world.queriedChunks.equals(expectedFootprint(module, same, at[0], at[2], at[3])),
+            check(
+                world.queriedChunks.equals(expectedFootprint(module, same, at[0], at[2], at[3])),
                 "slot translation and rotation select the exact occupied chunks");
         }
         for (int i = 0; i < 140; i++) loaded.invoke(center, module, same, i, 0, 0);
@@ -405,18 +460,24 @@ public final class CenterRecoveryContracts {
         world.cells.put(key(x, y, z), new Cell(GregTechAPI.sBlockMachines, 0));
         set(original, "portIndexReady", false);
         tickWhile(world, original, te, 1500, () -> !(Boolean) getUnchecked(original, "portIndexReady"));
-        check((Boolean) get(original, "portIndexReady"), "old saves build their native port index in bounded startup slices");
+        check(
+            (Boolean) get(original, "portIndexReady"),
+            "old saves build their native port index in bounded startup slices");
         NBTTagCompound nbt = new NBTTagCompound();
         original.save(nbt, te);
-        check(nbt.getCompoundTag("oreCenterStructure").getIntArray("Ports").length == 1,
+        check(
+            nbt.getCompoundTag("oreCenterStructure")
+                .getIntArray("Ports").length == 1,
             "native optional port coordinates persist in the formation snapshot");
         CenterStructure loaded = new CenterStructure();
         loaded.load(nbt);
         world.now++;
         loaded.tick(te);
-        check(loaded.tier(te) == 3 && !loaded.isExecutionReady(te),
+        check(
+            loaded.tier(te) == 3 && !loaded.isExecutionReady(te),
             "cached valid tower cannot end native recovery while its remembered optional GT tile is absent");
-        check(!(Boolean) get(loaded, "portIndexUnknown") && (Boolean) get(loaded, "portIndexReady"),
+        check(
+            !(Boolean) get(loaded, "portIndexUnknown") && (Boolean) get(loaded, "portIndexReady"),
             "persisted ports avoid rebuilding the full tower index");
         BaseMetaTileEntity port = new BaseMetaTileEntity();
         port.setWorldObj(world);
@@ -430,9 +491,11 @@ public final class CenterRecoveryContracts {
         // This detached setup bypasses the production BaseMetaTileEntity lifecycle Mixin.
         CenterClaims.tileChanged(world, x, y, z);
         tickWhile(world, loaded, te, 1500, () -> !loaded.isExecutionReady(te));
-        check(loaded.isExecutionReady(te),
+        check(
+            loaded.isExecutionReady(te),
             "materialized optional native port event releases readiness after bounded dependency verification");
-        check((Integer) get(loaded, "portIndexCursor") == 0,
+        check(
+            (Integer) get(loaded, "portIndexCursor") == 0,
             "persisted optional-port readiness never performs a steady full-tower index scan");
     }
 
@@ -456,7 +519,9 @@ public final class CenterRecoveryContracts {
         Shape pack = shape(0, CenterModule.SPEED, 1);
         NBTTagCompound tag = new NBTTagCompound();
         s.save(tag, te);
-        check(tag.getCompoundTag("oreCenterStructure").getLong("VerifiedModules") == 1,
+        check(
+            tag.getCompoundTag("oreCenterStructure")
+                .getLong("VerifiedModules") == 1,
             "verified module snapshot persisted");
         CenterStructure loaded = new CenterStructure();
         loaded.load(tag);
@@ -464,7 +529,8 @@ public final class CenterRecoveryContracts {
         loaded.tick(te);
         check(loaded.tier(te) == 3 && loaded.sectorMask(te) == 1, "reload restores cached formation on ready chunks");
         check(loaded.moduleIntact(te, 0, CenterModule.SPEED, 1), "reload restores verified module");
-        check(GtsrStructureRecovery.isRecovering((MTEMultiBlockBase) te.getMetaTileEntity()),
+        check(
+            GtsrStructureRecovery.isRecovering((MTEMultiBlockBase) te.getMetaTileEntity()),
             "port readiness uses native startup recovery");
         // The grace is about GT port materialization, not blanket shape authorization.
         int at = -1;
@@ -475,14 +541,25 @@ public final class CenterRecoveryContracts {
         check(at >= 0, "real tower contains port positions");
         int x = f.x(body.x[at], body.z[at] + 19), y = f.y + body.y[at] - 2, z = f.z(body.x[at], body.z[at] + 19);
         w.cells.put(key(x, y, z), new Cell(GregTechAPI.sBlockMachines, 0));
-        Method sample = CenterStructure.class.getDeclaredMethod("sample", Shape.class, int.class, Frame.class,
-            int.class, int.class, int.class, int.class, boolean.class);
-        sample.setAccessible(true);
-        check(sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
-            == CriticalStructureMonitor.Sample.UNLOADED, "pending native GT port is unknown during native startup");
+        Method sample = com.miaokatze.gtsr.ContractSupport.method(
+            CenterStructure.class,
+            "sample",
+            Shape.class,
+            int.class,
+            Frame.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class,
+            boolean.class);
+        check(
+            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
+                == CriticalStructureMonitor.Sample.UNLOADED,
+            "pending native GT port is unknown during native startup");
         ((MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = -1;
-        check(sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
-            == CriticalStructureMonitor.Sample.UNLOADED,
+        check(
+            sample.invoke(loaded, body, at, new Frame(te), 0, 0, 0, 0, false)
+                == CriticalStructureMonitor.Sample.UNLOADED,
             "expired heat grace does not turn a missing native interface into physical damage");
         ((MTEMultiBlockBase) te.getMetaTileEntity()).mStartUpCheck = 2400;
         set(loaded, "scanCursor", 0);
@@ -492,7 +569,9 @@ public final class CenterRecoveryContracts {
         result.put("pendingPortKeepsFormation", false);
         NBTTagCompound duringRecovery = new NBTTagCompound();
         loaded.save(duringRecovery, te);
-        check(duringRecovery.getCompoundTag("oreCenterStructure").getInteger("FormationVersion") == 1,
+        check(
+            duringRecovery.getCompoundTag("oreCenterStructure")
+                .getInteger("FormationVersion") == 1,
             "formation snapshot survives save while a GT port is pending");
         CenterStructure resaved = new CenterStructure();
         resaved.load(duringRecovery);
@@ -533,12 +612,14 @@ public final class CenterRecoveryContracts {
             dy = f.y + body.y[damageIndex] - 2, dz = f.z(body.x[damageIndex], body.z[damageIndex] + 19);
         long stableRounds = delayedMonitor.getCompletedRounds();
         tickWhile(w, delayed, te, 6500, () -> true);
-        check(delayedMonitor.getCompletedRounds() == stableRounds,
+        check(
+            delayedMonitor.getCompletedRounds() == stableRounds,
             "6500 stable ticks never schedule a redundant geometry round");
         w.cells.put(key(dx, dy, dz), new Cell(Blocks.air, 0));
         // SparseWorld bypasses Chunk, so explicitly deliver its successful-write production callback.
         delayed.changed(f, body.x[damageIndex], body.y[damageIndex], body.z[damageIndex]);
-        check(delayed.tier(te) < 0 && delayedMonitor.hasKnownDamage(),
+        check(
+            delayed.tier(te) < 0 && delayedMonitor.hasKnownDamage(),
             "successful-write dependency event immediately confirms actual tower damage");
         result.put("lastVoxelEventDamageDetectionTicks", 0);
         CenterStructure evented = ready(te);
@@ -560,7 +641,8 @@ public final class CenterRecoveryContracts {
         m.restoreValidation(12000);
         check(m.getStatus() == CriticalStructureMonitor.Status.VALID, "cached monitor initially valid");
         m.tickSamples(12000, i -> CriticalStructureMonitor.Sample.UNLOADED);
-        check(m.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !m.hasKnownDamage(),
+        check(
+            m.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !m.hasKnownDamage(),
             "unknown chunk revokes execution without damage");
         m.dependencyChanged();
         for (int t = 0; t < 100 && !m.tick(12000, i -> true); t++)
@@ -571,14 +653,17 @@ public final class CenterRecoveryContracts {
         while (reload.isFastSweep()) reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
         reload.pauseUnloaded();
         reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.UNLOADED);
-        check(reload.isFastSweep() && !reload.hasKnownDamage(),
+        check(
+            reload.isFastSweep() && !reload.hasKnownDamage(),
             "availability loss starts one bounded unknown round without inventing damage");
         while (reload.isFastSweep()) reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.UNLOADED);
-        check(reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !reload.isFastSweep(),
+        check(
+            reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED && !reload.isFastSweep(),
             "finished unknown round waits without another automatic geometry scan");
         for (int tick = 0; tick < 6500; tick++) {
             reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
-            check(reload.getLastChecks() == 0 && reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED,
+            check(
+                reload.getLastChecks() == 0 && reload.getStatus() == CriticalStructureMonitor.Status.UNLOADED,
                 "availability without a dependency event cannot silently authorize a cached unknown shape");
         }
         reload.dependencyChanged();
@@ -587,12 +672,15 @@ public final class CenterRecoveryContracts {
             reload.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
             check(reload.getLastChecks() <= 1024, "unloaded recovery remains within a fast slice");
         }
-        check(reload.getStatus() == CriticalStructureMonitor.Status.VALID && recoveryCalls <= 30,
+        check(
+            reload.getStatus() == CriticalStructureMonitor.Status.VALID && recoveryCalls <= 30,
             "unloaded steady monitor requires a fresh clean round and recovers promptly");
         CriticalStructureMonitor mixed = new CriticalStructureMonitor();
-        mixed.tickSamples(2,
+        mixed.tickSamples(
+            2,
             i -> i == 0 ? CriticalStructureMonitor.Sample.UNLOADED : CriticalStructureMonitor.Sample.BROKEN);
-        check(mixed.hasKnownDamage() && mixed.getStatus() == CriticalStructureMonitor.Status.BROKEN,
+        check(
+            mixed.hasKnownDamage() && mixed.getStatus() == CriticalStructureMonitor.Status.BROKEN,
             "an early unknown cell cannot hide a later loaded mismatch");
         CriticalStructureMonitor huge = new CriticalStructureMonitor();
         huge.tickSamples(Integer.MAX_VALUE, 64, i -> CriticalStructureMonitor.Sample.MATCH);
@@ -611,9 +699,12 @@ public final class CenterRecoveryContracts {
             m.dependencyChanged();
             return CriticalStructureMonitor.Sample.MATCH;
         });
-        check(calls[0] == 1 && m.getCompletedRounds() == rounds, "mutation during a scan discards its obsolete revision");
+        check(
+            calls[0] == 1 && m.getCompletedRounds() == rounds,
+            "mutation during a scan discards its obsolete revision");
         while (m.isFastSweep()) m.tickSamples(12000, i -> CriticalStructureMonitor.Sample.MATCH);
-        check(m.getStatus() == CriticalStructureMonitor.Status.VALID,
+        check(
+            m.getStatus() == CriticalStructureMonitor.Status.VALID,
             "fresh bounded round restores an event-invalidated shape");
         m.invalidate();
         m.pauseUnloaded();
@@ -621,8 +712,8 @@ public final class CenterRecoveryContracts {
     }
 
     static MTEMineralIntegrationCenter center(SparseWorld w) throws Exception {
-        MTEMineralIntegrationCenter m = (MTEMineralIntegrationCenter) CenterContractHelpers.construct(
-            MTEMineralIntegrationCenter.class, new Class<?>[] { String.class }, "center_lifecycle_audit");
+        MTEMineralIntegrationCenter m = (MTEMineralIntegrationCenter) CenterContractHelpers
+            .construct(MTEMineralIntegrationCenter.class, new Class<?>[] { String.class }, "center_lifecycle_audit");
         BaseMetaTileEntity te = new BaseMetaTileEntity();
         te.setWorldObj(w);
         te.yCoord = 80;
@@ -683,7 +774,8 @@ public final class CenterRecoveryContracts {
     static void controller() throws Exception {
         Object item = CenterContractHelpers.construct(CenterModuleItems.class, new Class<?>[0]);
         field(CenterModuleItems.class, "instance").set(null, item);
-        GameData.getItemRegistry().addObject(29000, "gtsr:ore_integration_module", (Item) item);
+        GameData.getItemRegistry()
+            .addObject(29000, "gtsr:ore_integration_module", (Item) item);
         SparseWorld w = world();
         MTEMineralIntegrationCenter m = center(w);
         IGregTechTileEntity te = m.getBaseMetaTileEntity();
@@ -697,11 +789,13 @@ public final class CenterRecoveryContracts {
         bus.mInventory[0] = pack;
         set(m, "totalTicks", 100);
         set(m, "elapsed", 37);
-        check(!m.installModuleFromBus(0) && pack.stackSize == 2 && w.writes == 0,
+        check(
+            !m.installModuleFromBus(0) && pack.stackSize == 2 && w.writes == 0,
             "busy batch rejects module edits without debit");
         set(m, "totalTicks", 0);
         set(m, "elapsed", 0);
-        check(m.installModuleFromBus(0) && pack.stackSize == 1,
+        check(
+            m.installModuleFromBus(0) && pack.stackSize == 1,
             "controller consumes exactly one package for virtual installation");
         check(w.writes == 0, "real package debit creates no module world blocks");
         NBTTagCompound carried = new NBTTagCompound();
@@ -709,8 +803,12 @@ public final class CenterRecoveryContracts {
         MTEMineralIntegrationCenter moved = center(w);
         moved.loadNBTData(carried);
         check(moved.installedModuleGrades()[0] == 1, "native GT item NBT carries the paid virtual package");
-        check(CenterContractHelpers.invoke(m, "changeModule", new Class<?>[] { IGregTechTileEntity.class, int.class },
-            te, 0).toString().startsWith("Module package"), "controller dismantles intact package");
+        check(
+            CenterContractHelpers
+                .invoke(m, "changeModule", new Class<?>[] { IGregTechTileEntity.class, int.class }, te, 0)
+                .toString()
+                .startsWith("Module package"),
+            "controller dismantles intact package");
         List<ItemStack> pending = (List<ItemStack>) get(m, "pendingItems");
         check(pending.size() == 1 && pending.get(0).stackSize == 1, "one refund queued");
         check(((int[]) get(m, "grades"))[0] == 0, "refunded slot is cleared");
@@ -719,7 +817,8 @@ public final class CenterRecoveryContracts {
         m.setItemNBT(refundItem);
         MTEMineralIntegrationCenter movedRefund = center(w);
         movedRefund.loadNBTData(refundItem);
-        check(((List<?>) get(movedRefund, "pendingItems")).size() == 1 && movedRefund.installedModuleGrades()[0] == 0,
+        check(
+            ((List<?>) get(movedRefund, "pendingItems")).size() == 1 && movedRefund.installedModuleGrades()[0] == 0,
             "controller item carries exactly one pending refund without recreating installation");
         CenterContractHelpers.invoke(m, "ejectBatch", new Class<?>[] { IGregTechTileEntity.class }, te);
         check(pending.size() == 1, "no output space retains refund");
@@ -728,7 +827,8 @@ public final class CenterRecoveryContracts {
         MTEMineralIntegrationCenter restored = center(w);
         restored.loadNBTData(saved);
         List<ItemStack> restoredPending = (List<ItemStack>) get(restored, "pendingItems");
-        check(restoredPending.size() == 1 && restoredPending.get(0).stackSize == 1,
+        check(
+            restoredPending.size() == 1 && restoredPending.get(0).stackSize == 1,
             "refund persists exactly once across NBT");
         check(CenterModuleItems.moduleOf(restoredPending.get(0)) == CenterModule.SPEED, "refund type persists");
         set(restored, "totalTicks", 100);
@@ -743,9 +843,11 @@ public final class CenterRecoveryContracts {
         readyForExecution((CenterStructure) get(restored, "structure"), restored.getBaseMetaTileEntity());
         restored.mMachine = true;
         CenterContractHelpers.invoke(restored, "tickBatch", tickSig, restored.getBaseMetaTileEntity(), 2L);
-        check((Integer) get(restored, "elapsed") == 37,
+        check(
+            (Integer) get(restored, "elapsed") == 37,
             "missing native ports cannot advance the paid batch despite a cached shape");
-        result.put("controllerDebitRefund",
+        result.put(
+            "controllerDebitRefund",
             "busy rejection, one-pack debit, one-pack pending refund, output blocked retention, NBT identity and progress pause/resume verified");
     }
 
@@ -771,8 +873,13 @@ public final class CenterRecoveryContracts {
             this.meta = meta;
         }
 
-        Block block() { return block; }
-        int meta() { return meta; }
+        Block block() {
+            return block;
+        }
+
+        int meta() {
+            return meta;
+        }
     }
 
     public static final class SparseWorld extends World {
@@ -797,7 +904,10 @@ public final class CenterRecoveryContracts {
         }
 
         long nonAir() {
-            return cells.values().stream().filter(c -> c.block() != Blocks.air).count();
+            return cells.values()
+                .stream()
+                .filter(c -> c.block() != Blocks.air)
+                .count();
         }
 
         @Override
@@ -856,16 +966,34 @@ public final class CenterRecoveryContracts {
         public Chunk getChunkFromChunkCoords(int x, int z) {
             // Native hatch discovery reads loaded chunk TE maps. This fixture never performs disk chunk IO.
             Chunk chunk = new Chunk(this, x, z);
-            for (TileEntity tile : tiles.values())
-                if (tile.xCoord >> 4 == x && tile.zCoord >> 4 == z) chunk.chunkTileEntityMap
-                    .put(new ChunkPosition(tile.xCoord & 15, tile.yCoord, tile.zCoord & 15), tile);
+            for (TileEntity tile : tiles.values()) if (tile.xCoord >> 4 == x && tile.zCoord >> 4 == z)
+                chunk.chunkTileEntityMap.put(new ChunkPosition(tile.xCoord & 15, tile.yCoord, tile.zCoord & 15), tile);
             return chunk;
         }
 
-        @Override public int getHeight() { return 256; }
-        @Override public long getTotalWorldTime() { return now; }
-        @Override protected IChunkProvider createChunkProvider() { return chunks; }
-        @Override protected int func_152379_p() { return 0; }
-        @Override public Entity getEntityByID(int id) { return null; }
+        @Override
+        public int getHeight() {
+            return 256;
+        }
+
+        @Override
+        public long getTotalWorldTime() {
+            return now;
+        }
+
+        @Override
+        protected IChunkProvider createChunkProvider() {
+            return chunks;
+        }
+
+        @Override
+        protected int func_152379_p() {
+            return 0;
+        }
+
+        @Override
+        public Entity getEntityByID(int id) {
+            return null;
+        }
     }
 }

@@ -192,8 +192,7 @@ public final class TestLabFixtures {
         Chunk loaded = ChunkTicketGuard
             .verifyLoadedChunk(world.theChunkProviderServer.loadChunk(chunkX, chunkZ), chunkX, chunkZ);
         Chunk visible = world.getChunkFromChunkCoords(chunkX, chunkZ);
-        if (loaded.worldObj != world || visible != loaded
-            || !world.theChunkProviderServer.chunkExists(chunkX, chunkZ))
+        if (loaded.worldObj != world || visible != loaded || !world.theChunkProviderServer.chunkExists(chunkX, chunkZ))
             throw new IllegalStateException(
                 "Lab chunk is not physically loaded: requested=" + chunkX
                     + ","
@@ -265,7 +264,8 @@ public final class TestLabFixtures {
         resetRetireNativeAeProxies = retireNativeAeProxies;
         for (long p : journal.hosts) {
             int x = (int) (p >> 38), z = (int) (p << 26 >> 38);
-            if (x >= originX && x < originX + widthBlocks && z >= originZ && z < originZ + widthBlocks) enqueueResetHost(p);
+            if (x >= originX && x < originX + widthBlocks && z >= originZ && z < originZ + widthBlocks)
+                enqueueResetHost(p);
         }
         for (long p : PLACED) {
             int x = (int) (p >> 38), z = (int) (p << 26 >> 38);
@@ -347,15 +347,14 @@ public final class TestLabFixtures {
                 gt.disableWorking();
             }
             if (resetRetireNativeAeProxies) {
-                Object host = tile instanceof IGregTechTileEntity
-                    ? ((IGregTechTileEntity) tile).getMetaTileEntity() : tile;
+                Object host = tile instanceof IGregTechTileEntity ? ((IGregTechTileEntity) tile).getMetaTileEntity()
+                    : tile;
                 if (host instanceof IGridProxyable gridHost) {
                     AENetworkProxy proxy = gridHost.getProxy();
                     if (proxy != null) {
                         proxy.invalidate();
-                        if (proxy.getNode() != null)
-                            throw new IllegalStateException("Owned AE node survived native retirement at "
-                                + x + "," + y + "," + z);
+                        if (proxy.getNode() != null) throw new IllegalStateException(
+                            "Owned AE node survived native retirement at " + x + "," + y + "," + z);
                     }
                 }
             }

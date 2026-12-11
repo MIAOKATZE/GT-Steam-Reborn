@@ -355,8 +355,7 @@ public final class TestLabRuntime {
     }
 
     public boolean cleanupPending() {
-        return active != null || resetting
-            || (taskGuard != null && taskGuard.hasBusinessCleanupPending());
+        return active != null || resetting || (taskGuard != null && taskGuard.hasBusinessCleanupPending());
     }
 
     public void acquireOpisHold(String reason) {
@@ -373,7 +372,8 @@ public final class TestLabRuntime {
     public Map<String, Object> snapshot() {
         boolean retrying = isReportRetrying();
         Map<String, Object> result = new java.util.LinkedHashMap<>();
-        result.put("state", retrying ? "REPORT_RETRY" : resetting ? "RESETTING" : report == null ? "IDLE" : report.state);
+        result
+            .put("state", retrying ? "REPORT_RETRY" : resetting ? "RESETTING" : report == null ? "IDLE" : report.state);
         result.put("runId", resetting || report == null ? null : report.runId);
         result.put("requestId", resetting ? afterResetRequestId : report == null ? null : report.requestId);
         result.put("reportPath", resetting || report == null ? null : report.reportPath);
@@ -407,7 +407,8 @@ public final class TestLabRuntime {
 
     public static int originX(String id) {
         if (TestLabCenterPresetLoad.ID.equals(id) || TestLabCenterSaturation.ID.equals(id)
-            || TestLabCenterSaturation.PREPARE_ID.equals(id) || TestLabCenterSaturation.COLD_ID.equals(id)) return 2048;
+            || TestLabCenterSaturation.PREPARE_ID.equals(id)
+            || TestLabCenterSaturation.COLD_ID.equals(id)) return 2048;
         if (TestLabCenterLongOutput.ID.equals(id)) return 2560;
         if (id.startsWith(TestLabRecoveryRestart.PREFIX) && id.endsWith(".center_long")) return 3072;
         return 128 + slot(id) % 4 * 256;
@@ -933,11 +934,8 @@ public final class TestLabRuntime {
                     taskGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos);
             }
             activeTaskChunks.clear();
-            if (held > 0) cleanupRecord(
-                active == null ? null : active.id(),
-                "task.tickets",
-                "PASS",
-                "releasedChunks=" + held);
+            if (held > 0)
+                cleanupRecord(active == null ? null : active.id(), "task.tickets", "PASS", "releasedChunks=" + held);
         } finally {
             TestLabPerformance.end("cleanup.taskTicketRelease", timing);
         }

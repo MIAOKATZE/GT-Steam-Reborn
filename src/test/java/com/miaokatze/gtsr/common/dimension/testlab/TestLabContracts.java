@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
@@ -97,8 +99,8 @@ public final class TestLabContracts {
 
         Class<?> sync = Class.forName("com.miaokatze.gtsr.common.gui.CenterGraphSync");
         Class<?> action = Class.forName(sync.getName() + "$Action");
-        var replace = sync.getDeclaredMethod("replace", CenterGraph.class, action, int.class, int.class, String.class);
-        replace.setAccessible(true);
+        var replace = com.miaokatze.gtsr.ContractSupport
+            .method(sync, "replace", CenterGraph.class, action, int.class, int.class, String.class);
         Function<String, Object> command = name -> Arrays.stream(action.getEnumConstants())
             .filter(
                 value -> ((Enum<?>) value).name()
@@ -761,9 +763,5 @@ public final class TestLabContracts {
                 .create()
                 .toJson(declared, writer);
         }
-    }
-
-    private static void require(boolean accepted, String message) {
-        if (!accepted) throw new AssertionError(message);
     }
 }

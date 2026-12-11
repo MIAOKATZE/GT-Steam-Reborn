@@ -648,8 +648,8 @@ public final class TestLabClusterTask implements TestLabTask {
 
     private Set<ChainLink> lastBatchLinks() throws Exception {
         // Observation only. The machine intentionally keeps this execution evidence package-private.
-        Method method = MTESteamMineralLogisticsCluster.class.getDeclaredMethod("getLastBatchLinks");
-        method.setAccessible(true);
+        Method method = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .method(MTESteamMineralLogisticsCluster.class, "getLastBatchLinks");
         return (Set<ChainLink>) method.invoke(cluster);
     }
 
@@ -823,8 +823,8 @@ public final class TestLabClusterTask implements TestLabTask {
 
     private static String structureErrors(MTEMultiBlockBase machine) {
         try {
-            Field errors = MTEMultiBlockBase.class.getDeclaredField("structureErrors");
-            errors.setAccessible(true);
+            Field errors = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .findField(MTEMultiBlockBase.class, "structureErrors");
             return String.valueOf(errors.get(machine));
         } catch (ReflectiveOperationException exception) {
             return "unavailable:" + exception.getClass()

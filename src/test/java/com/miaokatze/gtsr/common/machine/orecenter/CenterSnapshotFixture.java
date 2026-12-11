@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.construct;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.invoke;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.method;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.nested;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
 import java.lang.reflect.Method;
@@ -63,12 +67,9 @@ final class CenterSnapshotFixture {
             0,
             123);
         set(machine, "planning", session);
-        Method advance = MTEMineralIntegrationCenter.class.getDeclaredMethod("advancePreparation", long.class);
-        Method mirror = MTEMineralIntegrationCenter.class.getDeclaredMethod("mirrorProgress");
-        Method stage = MTEMineralIntegrationCenter.class.getDeclaredMethod("workStage");
-        advance.setAccessible(true);
-        mirror.setAccessible(true);
-        stage.setAccessible(true);
+        Method advance = method(MTEMineralIntegrationCenter.class, "advancePreparation", long.class);
+        Method mirror = method(MTEMineralIntegrationCenter.class, "mirrorProgress");
+        Method stage = method(MTEMineralIntegrationCenter.class, "workStage");
         for (long tick = 1; tick <= 10; tick++) {
             advance.invoke(machine, tick);
             advance.invoke(machine, tick);
@@ -109,13 +110,19 @@ final class CenterSnapshotFixture {
         tagged.tag = new NBTTagCompound();
         tagged.tag.setString("kind", "booster");
         MTEMineralIntegrationCenter.FluidFragments staged = new MTEMineralIntegrationCenter.FluidFragments(
-            java.util.Arrays.asList(water, tagged), java.util.Arrays.asList(Long.MAX_VALUE, 123L), 8);
+            java.util.Arrays.asList(water, tagged),
+            java.util.Arrays.asList(Long.MAX_VALUE, 123L),
+            8);
         check(!staged.advance(0) && staged.result.isEmpty(), "expired snapshot does not copy a fluid fragment");
-        check(!staged.advance(Long.MAX_VALUE, 1) && staged.result.size() == 1,
+        check(
+            !staged.advance(Long.MAX_VALUE, 1) && staged.result.size() == 1,
             "fragment cursor pauses after the first identity");
-        check(!staged.advance(Long.MAX_VALUE, 1) && staged.result.get(1).isFluidEqual(tagged),
+        check(
+            !staged.advance(Long.MAX_VALUE, 1) && staged.result.get(1)
+                .isFluidEqual(tagged),
             "later fluid identity is kept before extra water quantities");
-        check(staged.advance(Long.MAX_VALUE) && staged.result.size() == 8,
+        check(
+            staged.advance(Long.MAX_VALUE) && staged.result.size() == 8,
             "resuming the cursor fills the bounded fragment snapshot");
         FluidStack[] snapshots = MTEMineralIntegrationCenter.splitFluidSnapshot(
             java.util.Arrays.asList(water, tagged),
@@ -138,12 +145,14 @@ final class CenterSnapshotFixture {
     }
 
     private static void linearFluidReservation() throws Exception {
-        Class<?> slot = Class.forName(MTEMineralIntegrationCenter.class.getName() + "$FluidSlot");
-        var constructor = slot.getDeclaredConstructor(MTEHatch.class);
-        constructor.setAccessible(true);
-        Method reserve = MTEMineralIntegrationCenter.class
-            .getDeclaredMethod("reserveFrom", List.class, FluidStack.class, Map.class, int.class);
-        reserve.setAccessible(true);
+        Class<?> slot = nested(MTEMineralIntegrationCenter.class, "FluidSlot");
+        Method reserve = method(
+            MTEMineralIntegrationCenter.class,
+            "reserveFrom",
+            List.class,
+            FluidStack.class,
+            Map.class,
+            int.class);
         List<Object> slots = new ArrayList<>();
         List<CountingInput> tanks = new ArrayList<>();
         for (int i = 0; i < 32; i++) {
@@ -153,7 +162,7 @@ final class CenterSnapshotFixture {
             tank.setBaseMetaTileEntity(tile);
             tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
             tanks.add(tank);
-            slots.add(constructor.newInstance(tank));
+            slots.add(construct(slot, new Class<?>[] { MTEHatch.class }, tank));
         }
         Map<Object, Integer> debits = new IdentityHashMap<>();
         int cursor = 0;
@@ -208,16 +217,12 @@ final class CenterSnapshotFixture {
         tank.setBaseMetaTileEntity(tile);
         tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
         ((List<MTEHatchInput>) get(machine, "mInputHatches")).add(tank);
-        Method slots = MTEMineralIntegrationCenter.class.getDeclaredMethod("fluidSlots");
-        slots.setAccessible(true);
-        List<?> first = (List<?>) slots.invoke(machine);
+        List<?> first = (List<?>) invoke(machine, "fluidSlots", new Class<?>[0]);
         check(
-            first == slots.invoke(machine),
+            first == invoke(machine, "fluidSlots", new Class<?>[0]),
             "stable fluid ports reuse wrappers without snapshotting fluid quantities");
         Object slot = first.get(0);
-        Method read = slot.getClass()
-            .getDeclaredMethod("get");
-        read.setAccessible(true);
+        Method read = method(slot.getClass(), "get");
         tank.mFluid = new FluidStack(FluidRegistry.WATER, 123);
         check(((FluidStack) read.invoke(slot)).amount == 123, "cached wrapper reads current native stock after refill");
         tank.setBaseMetaTileEntity(null);

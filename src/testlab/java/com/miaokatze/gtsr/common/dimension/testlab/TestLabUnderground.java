@@ -30,8 +30,8 @@ final class TestLabUnderground {
         this.world = world;
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
-        Field storage = UndergroundOil.class.getDeclaredField("STORAGE");
-        storage.setAccessible(true);
+        Field storage = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .findField(UndergroundOil.class, "STORAGE");
         store = storage.get(null);
         Method getter = GTChunkAssociatedData.class
             .getMethod("get", net.minecraft.world.World.class, int.class, int.class);

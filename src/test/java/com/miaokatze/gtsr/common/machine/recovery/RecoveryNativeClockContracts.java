@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.recovery;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 
@@ -15,13 +18,8 @@ import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCrusher;
 /** Persistence and owner-scope contract; native transformed tick behavior is covered by the runtime fixtures. */
 public final class RecoveryNativeClockContracts {
 
-    private static int checks;
-
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, RecoveryNativeClockContracts.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(RecoveryNativeClockContracts.class, args)) return;
         Method setup = Class.forName("com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts")
             .getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
@@ -121,12 +119,7 @@ public final class RecoveryNativeClockContracts {
         state.beginPiece(null, true);
         state.unknownPiece(machine);
         check(state.finishPiece() && !state.unknown, "direct legacy probes have only a local unknown result");
-        System.out.println("PASS native recovery persistence checks=" + checks);
-    }
-
-    private static void check(boolean success, String message) {
-        if (!success) throw new AssertionError(message);
-        checks++;
+        System.out.println("PASS native recovery persistence checks=" + checks());
     }
 
     public static final class Machine extends MTEUnitCrusher implements IGtsrStructureRecovery {

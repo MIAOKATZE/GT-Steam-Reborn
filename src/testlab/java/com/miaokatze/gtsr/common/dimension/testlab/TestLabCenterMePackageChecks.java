@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -85,8 +87,8 @@ final class TestLabCenterMePackageChecks {
             .copy();
         for (ItemStack pack : packages) network.supplyItem(pack, 1);
         network.verifyInputCells();
-        Method itemSlots = MTEMineralIntegrationCenter.class.getDeclaredMethod("itemSlots");
-        itemSlots.setAccessible(true);
+        Method itemSlots = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .method(MTEMineralIntegrationCenter.class, "itemSlots");
         List<?> slots = (List<?>) itemSlots.invoke(center);
         require(slots.size() == 5, "Duplicate network filter created another source");
         List<Object> meSlots = new ArrayList<>();
@@ -158,12 +160,17 @@ final class TestLabCenterMePackageChecks {
     private Map<String, Object> nativeMultiSlotReceiptBoundary() throws GridAccessException {
         network.supplyItem(packages[0], 1);
         network.supplyItem(packages[1], 1);
-        var monitor = bus.getProxy().getStorage().getItemInventory();
+        var monitor = bus.getProxy()
+            .getStorage()
+            .getItemInventory();
         var listener = new IMEMonitorHandlerReceiver<IAEItemStack>() {
+
             private boolean replaced;
 
             @Override
-            public boolean isValid(Object token) { return token == this; }
+            public boolean isValid(Object token) {
+                return token == this;
+            }
 
             @Override
             public void postChange(IBaseMonitor<IAEItemStack> inventory, Iterable<IAEItemStack> changes,
@@ -187,12 +194,15 @@ final class TestLabCenterMePackageChecks {
             bus.startRecipeProcessing();
             try {
                 ItemStack first = bus.getStackInSlot(filters[0]), second = bus.getStackInSlot(filters[1]);
-                require(ItemStack.areItemStacksEqual(first, packages[0])
-                    && ItemStack.areItemStacksEqual(second, packages[1]), "Bad initial native shadows");
+                require(
+                    ItemStack.areItemStacksEqual(first, packages[0])
+                        && ItemStack.areItemStacksEqual(second, packages[1]),
+                    "Bad initial native shadows");
                 first.stackSize--;
                 second.stackSize--;
             } finally {
-                nativeSuccess = bus.endRecipeProcessing(center).wasSuccessful();
+                nativeSuccess = bus.endRecipeProcessing(center)
+                    .wasSuccessful();
             }
             Map<String, Long> remaining = network.inputItems();
             require(
@@ -211,24 +221,37 @@ final class TestLabCenterMePackageChecks {
         }
     }
 
-    private Map<String, Object> meteredDebit(List<Object> slots) throws ReflectiveOperationException, GridAccessException {
+    private Map<String, Object> meteredDebit(List<Object> slots)
+        throws ReflectiveOperationException, GridAccessException {
         for (ItemStack pack : packages) network.supplyItem(pack, 1);
         var proxy = bus.getProxy();
-        var monitor = proxy.getStorage().getItemInventory();
+        var monitor = proxy.getStorage()
+            .getItemInventory();
         var energy = proxy.getEnergy();
         double initial = power(energy);
         require(!energy.getHasInfiniteStore() && initial > 3, "Expected a finite charged input ME network");
         ItemStack changed = packages[1].copy();
         changed.setTagCompound(new NBTTagCompound());
-        changed.getTagCompound().setBoolean("testlabDifferentIdentity", true);
-        Method has = slots.get(0).getClass().getDeclaredMethod("has", ItemStack.class, int.class);
-        has.setAccessible(true);
-        Method debit = slots.get(0).getClass().getDeclaredMethod("take", int.class);
-        debit.setAccessible(true);
+        changed.getTagCompound()
+            .setBoolean("testlabDifferentIdentity", true);
+        Method has = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(
+            slots.get(0)
+                .getClass(),
+            "has",
+            ItemStack.class,
+            int.class);
+        Method debit = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(
+            slots.get(0)
+                .getClass(),
+            "take",
+            int.class);
         List<String> notifications = new ArrayList<>();
         var listener = new IMEMonitorHandlerReceiver<IAEItemStack>() {
+
             @Override
-            public boolean isValid(Object token) { return token == this; }
+            public boolean isValid(Object token) {
+                return token == this;
+            }
 
             @Override
             public void postChange(IBaseMonitor<IAEItemStack> inventory, Iterable<IAEItemStack> changes,
@@ -245,23 +268,32 @@ final class TestLabCenterMePackageChecks {
         };
         monitor.addListener(listener, listener);
         try {
-            require((Boolean) has.invoke(slots.get(0), packages[0], 1)
-                && !(Boolean) has.invoke(slots.get(0), packages[0], 2)
-                && !(Boolean) has.invoke(slots.get(1), changed, 1), "Exact ME preflight accepted a short or tagged bill");
-            require(notifications.isEmpty() && power(energy) == initial, "ME preflight charged power or notified storage");
+            require(
+                (Boolean) has.invoke(slots.get(0), packages[0], 1)
+                    && !(Boolean) has.invoke(slots.get(0), packages[0], 2)
+                    && !(Boolean) has.invoke(slots.get(1), changed, 1),
+                "Exact ME preflight accepted a short or tagged bill");
+            require(
+                notifications.isEmpty() && power(energy) == initial,
+                "ME preflight charged power or notified storage");
             require((Integer) debit.invoke(slots.get(0), 1) == 1, "First metered ME debit failed");
             double afterFirst = power(energy);
-            require((Integer) debit.invoke(slots.get(1), 1) == 0 && power(energy) == afterFirst,
+            require(
+                (Integer) debit.invoke(slots.get(1), 1) == 0 && power(energy) == afterFirst,
                 "A listener changed the filter, but the old source was used or charged");
             bus.setSlotConfig(filters[1], packages[1]);
             for (int i = 1; i < slots.size(); i++)
                 require((Integer) debit.invoke(slots.get(i), 1) == 1, "Metered debit rejected a current source");
             double charged = initial - power(energy);
-            require(Math.abs(charged - 3) < 0.0001 && Math.abs(initial - afterFirst - 1) < 0.0001,
+            require(
+                Math.abs(charged - 3) < 0.0001 && Math.abs(initial - afterFirst - 1) < 0.0001,
                 "Native ME power did not follow each actual extraction");
             List<String> expected = new ArrayList<>();
             for (ItemStack pack : packages) expected.add(key(pack) + ":-1");
-            require(notifications.equals(expected) && network.inputItems().isEmpty(), "Native debit notifications or stock differ");
+            require(
+                notifications.equals(expected) && network.inputItems()
+                    .isEmpty(),
+                "Native debit notifications or stock differ");
             network.verifyInputCells();
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("chargedAE", charged);
@@ -304,9 +336,5 @@ final class TestLabCenterMePackageChecks {
             .disableWorking();
         bus.getBaseMetaTileEntity()
             .disableWorking();
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
     }
 }

@@ -93,8 +93,8 @@ final class TestLabStructurePolicyTask implements TestLabTask {
         machine = (MTEMultiBlockBase) tile.getMetaTileEntity();
         IStructureElementChain chain;
         if (machineId == MetaTileEntityID.CLUSTER_CONTROLLER) {
-            Method method = ClusterStructureDef.class.getDeclaredMethod("casingOrControllerInputSlot");
-            method.setAccessible(true);
+            Method method = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .method(ClusterStructureDef.class, "casingOrControllerInputSlot");
             chain = (IStructureElementChain) method.invoke(null);
         } else {
             Method method = findMethod(machine.getClass(), "tieredCasingElement");
@@ -198,8 +198,7 @@ final class TestLabStructurePolicyTask implements TestLabTask {
     private static Method findMethod(Class<?> type, String name) throws NoSuchMethodException {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             try {
-                Method method = current.getDeclaredMethod(name);
-                method.setAccessible(true);
+                Method method = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(current, name);
                 return method;
             } catch (NoSuchMethodException ignored) {}
         }

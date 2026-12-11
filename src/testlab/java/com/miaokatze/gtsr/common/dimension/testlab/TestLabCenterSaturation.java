@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -310,8 +312,11 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("scoredBusinessResult", scoredResult.status.name());
         details.put("nativeMeDebitComparison", diagnostic);
         boolean diagnosticPassed = "PASS".equals(diagnostic.get("status"));
-        return new TestLabReport.Result(diagnosticPassed ? scoredResult.status : TestLabReport.Status.FAIL,
-            diagnosticPassed ? scoredResult.detail : "Scored 25-batch result retained; native ME debit comparison failed", details);
+        return new TestLabReport.Result(
+            diagnosticPassed ? scoredResult.status : TestLabReport.Status.FAIL,
+            diagnosticPassed ? scoredResult.detail
+                : "Scored 25-batch result retained; native ME debit comparison failed",
+            details);
     }
 
     private void place(WorldServer world) {
@@ -360,8 +365,10 @@ final class TestLabCenterSaturation implements TestLabTask {
         inputs.add((MTEHatchInputBusME) firstInput.getMetaTileEntity());
         for (int i = 1; i < 16; i++)
             inputs.add((MTEHatchInputBusME) placePort(world, ItemList.Hatch_Input_Bus_ME.get(1)).getMetaTileEntity());
-        ingredients = (MTEHatchCriticalInputME) replacePort(world, bootstrapFluid, GTSRItemList.CriticalInputHatchME.get(1))
-            .getMetaTileEntity();
+        ingredients = (MTEHatchCriticalInputME) replacePort(
+            world,
+            bootstrapFluid,
+            GTSRItemList.CriticalInputHatchME.get(1)).getMetaTileEntity();
         output = (MTEHatchOutputBusME) replacePort(world, bootstrapOutput, ItemList.Hatch_Output_Bus_ME.get(1))
             .getMetaTileEntity();
         fluidOutput = (MTEHatchOutputME) replacePort(world, bootstrapFluidOutput, ItemList.Hatch_Output_ME.get(1))
@@ -387,9 +394,17 @@ final class TestLabCenterSaturation implements TestLabTask {
         ingredients.setSlotConfig(0, new FluidStack(FluidRegistry.WATER, 1));
         ingredients.setSlotConfig(1, new FluidStack(speedType, 1));
         ingredients.setSlotConfig(2, new FluidStack(parallelType, 1));
-        nativeFluidProbe = (MTEHatchInputME) TestLabFixtures.machine(world, x - 128, y, z - 96,
-            ItemList.Hatch_Input_ME.get(1).getItemDamage()).getMetaTileEntity();
-        nativeFluidProbe.getBaseMetaTileEntity().enableWorking();
+        nativeFluidProbe = (MTEHatchInputME) TestLabFixtures
+            .machine(
+                world,
+                x - 128,
+                y,
+                z - 96,
+                ItemList.Hatch_Input_ME.get(1)
+                    .getItemDamage())
+            .getMetaTileEntity();
+        nativeFluidProbe.getBaseMetaTileEntity()
+            .enableWorking();
         nativeFluidProbe.setConnectsToAllSides(false);
         nativeFluidProbe.setSlotConfig(0, new FluidStack(FluidRegistry.WATER, 1));
         network.input(nativeFluidProbe);
@@ -429,23 +444,29 @@ final class TestLabCenterSaturation implements TestLabTask {
         require(nativeFluidProbe.getClass() == MTEHatchInputME.class, "Expected exact native probe hatch");
         network.supplyFluid(FluidRegistry.WATER, 2350);
         try {
-            String packageName = MTEMineralIntegrationCenter.class.getPackage().getName();
+            String packageName = MTEMineralIntegrationCenter.class.getPackage()
+                .getName();
             Class<?> access = Class.forName(packageName + ".CenterMeInputs");
-            var discover = access.getDeclaredMethod("fluids", List.class);
-            discover.setAccessible(true);
+            var discover = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .method(access, "fluids", List.class);
             List<?> sources = (List<?>) discover.invoke(null, Collections.singletonList(nativeFluidProbe));
             require(sources.size() == 1, "Expected one exact native water source");
             Object source = sources.get(0);
-            var amount = source.getClass().getDeclaredMethod("amount", long.class);
-            var take = source.getClass().getDeclaredMethod("take", long.class);
+            var amount = source.getClass()
+                .getDeclaredMethod("amount", long.class);
+            var take = source.getClass()
+                .getDeclaredMethod("take", long.class);
             amount.setAccessible(true);
             take.setAccessible(true);
-            require((long) amount.invoke(source, 2351L) == 2350
-                && (long) amount.invoke(source, 2000L) == 2000, "Native fluid quote lost actual stock or request bound");
-            require((long) take.invoke(source, 1050L) == 1050
-                && (long) amount.invoke(source, 2351L) == 1300, "Native partial take did not reach the actual ME cell");
-            require((long) take.invoke(source, 1300L) == 1300
-                && (long) amount.invoke(source, 2351L) == 0, "Native fluid probe left a residual supply");
+            require(
+                (long) amount.invoke(source, 2351L) == 2350 && (long) amount.invoke(source, 2000L) == 2000,
+                "Native fluid quote lost actual stock or request bound");
+            require(
+                (long) take.invoke(source, 1050L) == 1050 && (long) amount.invoke(source, 2351L) == 1300,
+                "Native partial take did not reach the actual ME cell");
+            require(
+                (long) take.invoke(source, 1300L) == 1300 && (long) amount.invoke(source, 2351L) == 0,
+                "Native fluid probe left a residual supply");
             network.verifyInputCells();
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Cannot observe the production native fluid source", failure);
@@ -550,7 +571,9 @@ final class TestLabCenterSaturation implements TestLabTask {
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
             "Wrong paid steam type");
         long density = 1_250;
-        require(center.operationStatus().getInteger("SteamDensity") == density,
+        require(
+            center.operationStatus()
+                .getInteger("SteamDensity") == density,
             "Center dense steam discount must be 20%");
         expectedEnergy += batch.getLong("CenterEnergy");
         expectedSteamWork += batch.getLong("CenterSteam");
@@ -784,8 +807,13 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("physicalHatches", port);
         details.put("maximumMachineHatches", 64);
         details.put("inputClass", MTEHatchInputBusME.class.getName());
-        details.put("inputFluidClass", ingredients.getClass().getName());
-        details.put("nativeSmallFluidBoundary", "native ME hatch drained 1050 + 1300 L through the production source before timing");
+        details.put(
+            "inputFluidClass",
+            ingredients.getClass()
+                .getName());
+        details.put(
+            "nativeSmallFluidBoundary",
+            "native ME hatch drained 1050 + 1300 L through the production source before timing");
         details.put("outputClass", MTEHatchOutputBusME.class.getName());
         details.put("outputFluidClass", MTEHatchOutputME.class.getName());
         details.put("waterMeTargetL", supplyTargets.get(FluidRegistry.WATER));
@@ -852,13 +880,17 @@ final class TestLabCenterSaturation implements TestLabTask {
         Map<String, Object> coldTiming = timing.snapshotWindow(firstWindowTick, coldEndTick);
         require(((Number) coldTiming.get("commitCalls")).longValue() > 0, "Cold window omitted native commit timing");
         details.put("coldTiming", coldTiming);
-        long firstAdmission = ((Number) batches.get(0).get("acceptedWorldTick")).longValue();
+        long firstAdmission = ((Number) batches.get(0)
+            .get("acceptedWorldTick")).longValue();
         details.put("coldUntilFirstPaymentTiming", timing.snapshotWindow(firstWindowTick, firstAdmission));
         addBatchTiming(details);
         details.put("timing", timing.snapshotWindow(firstWindowTick, lastWindowTick));
         details.put("wholeServerTiming", timing.finishWindow(Collections.singletonList(new LinkedHashMap<>())));
         if (coldOnly) {
-            return new TestLabReport.Result(TestLabReport.Status.PASS, "Cold batch paid and delivered on the native ME station", details);
+            return new TestLabReport.Result(
+                TestLabReport.Status.PASS,
+                "Cold batch paid and delivered on the native ME station",
+                details);
         }
         long warmTicks = lastWindowTick - firstNetworkDeliveryWorldTick;
         details.put("warmBatches", cycles - 1);
@@ -866,7 +898,8 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("sustainedOrePerTick", (double) warmRoots / warmTicks);
         details.put("multipleOfLegacyUpperBound", warmRoots * 20.0 / warmTicks / 4096);
         Map<String, Object> warmTiming = timing.snapshotWindow(coldEndTick, lastWindowTick);
-        require(((Number) warmTiming.get("commitCalls")).longValue() >= cycles - 1,
+        require(
+            ((Number) warmTiming.get("commitCalls")).longValue() >= cycles - 1,
             "Warm window omitted native commit timing");
         details.put("warmTiming", warmTiming);
         details.put("sharedColdDeliveryAndWarmAdmissionWorldTick", coldEndTick);
@@ -957,9 +990,5 @@ final class TestLabCenterSaturation implements TestLabTask {
             + (controller != null && controller.isAllowedToWork())
             + " batch="
             + (center != null && center.isBatchModeEnabled());
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
     }
 }

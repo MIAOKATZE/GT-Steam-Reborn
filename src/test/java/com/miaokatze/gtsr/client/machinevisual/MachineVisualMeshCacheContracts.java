@@ -2,18 +2,14 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.machinevisual;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.util.HashSet;
 import java.util.Set;
 
 /** Exercises VBO ownership and resampling policy without creating a GL context. */
 public final class MachineVisualMeshCacheContracts {
-
-    private static int checks;
-
-    private static void check(boolean condition, String name) {
-        checks++;
-        if (!condition) throw new AssertionError(name);
-    }
 
     private static final class Driver implements MachineVisualMeshCache.Driver {
 
@@ -107,7 +103,7 @@ public final class MachineVisualMeshCacheContracts {
             check(expected.getSuppressed().length == 1 && failed.live.isEmpty(), "cleanup attempts all owned lists");
         }
         broken.clear();
-        System.out.println("PASS MachineVisualMeshCache contracts: " + checks);
+        System.out.println("PASS MachineVisualMeshCache contracts: " + checks());
         MachineVisualEntranceContracts.main(args);
     }
 }

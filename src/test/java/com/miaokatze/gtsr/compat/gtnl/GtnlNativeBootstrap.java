@@ -62,8 +62,7 @@ final class GtnlNativeBootstrap {
             side);
         net.minecraft.init.Bootstrap.func_151354_b();
         cpw.mods.fml.common.Loader loader = cpw.mods.fml.common.Loader.instance();
-        Field field = cpw.mods.fml.common.Loader.class.getDeclaredField("modController");
-        field.setAccessible(true);
+        Field field = com.miaokatze.gtsr.ContractSupport.field(cpw.mods.fml.common.Loader.class, "modController");
         Object controller = field.get(loader);
         if (controller == null) {
             controller = new cpw.mods.fml.common.LoadController(loader);
@@ -89,8 +88,7 @@ final class GtnlNativeBootstrap {
     }
 
     private static void set(Class<?> type, Object instance, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = com.miaokatze.gtsr.ContractSupport.field(type, name);
         field.set(instance, value);
     }
 }

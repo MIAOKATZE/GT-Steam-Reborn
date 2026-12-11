@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.client.nei;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
 import static com.miaokatze.gtsr.common.api.enums.GTSRItemList.*;
 
 import java.lang.reflect.Constructor;
@@ -81,7 +83,6 @@ public final class NEIGroupingContracts {
     private static final Map<Group, List<ItemStack>> EXPECTED = new EnumMap<>(Group.class);
     private static final List<ItemStack> UNGROUPED = new ArrayList<>();
     private static final List<ItemStack> ABSENT = new ArrayList<>();
-    private static int checks;
     private static int nextMeta = 100;
     private static Item machines;
     private static Item components;
@@ -90,10 +91,7 @@ public final class NEIGroupingContracts {
     private NEIGroupingContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, NEIGroupingContracts.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(NEIGroupingContracts.class, args)) return;
         boolean legacy = Arrays.asList(args)
             .contains("legacy");
         check(
@@ -121,8 +119,7 @@ public final class NEIGroupingContracts {
             Launch.classLoader.registerTransformer(ConfigIsolationTransformer.class.getName());
             Launch.classLoader.registerTransformer(PresetStartupIsolationTransformer.class.getName());
         }
-        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
+        Method setup = com.miaokatze.gtsr.ContractSupport.method(PortableWeaponRecipeContracts.class, "bootstrapGt");
         setup.invoke(null);
         fixtureItem = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
         fixtureItem.setAccessible(true);
@@ -133,7 +130,7 @@ public final class NEIGroupingContracts {
         if (NEICollapsibleCompat.usesNativeApi()) nativeApiContracts(catalog);
         else legacyContracts(catalog);
         System.out.println(
-            "PASS NEI grouping: checks=" + checks
+            "PASS NEI grouping: checks=" + checks()
                 + " groups=13 module_packs=51 shells=3 native_api="
                 + NEICollapsibleCompat.usesNativeApi()
                 + " game_started=false gui=false full_nei_init=false user_config_io=false"
@@ -246,8 +243,7 @@ public final class NEIGroupingContracts {
         Constructor<CenterModuleItems> moduleConstructor = CenterModuleItems.class.getDeclaredConstructor();
         moduleConstructor.setAccessible(true);
         CenterModuleItems modules = moduleConstructor.newInstance();
-        Field instance = CenterModuleItems.class.getDeclaredField("instance");
-        instance.setAccessible(true);
+        Field instance = com.miaokatze.gtsr.ContractSupport.field(CenterModuleItems.class, "instance");
         instance.set(null, modules);
         GameRegistry.registerItem(modules, "nei_contract_modules");
         CenterModule[] savedKinds = { CenterModule.CRUSHER, CenterModule.WASHER, CenterModule.SIFTER,
@@ -278,8 +274,7 @@ public final class NEIGroupingContracts {
         }
         for (int meta : new int[] { -1, 54, 32767 }) {
             ItemStack invalid = new ItemStack(modules, 1, 0);
-            Field damage = ItemStack.class.getDeclaredField("itemDamage");
-            damage.setAccessible(true);
+            Field damage = com.miaokatze.gtsr.ContractSupport.field(ItemStack.class, "itemDamage");
             damage.setInt(invalid, meta);
             check(
                 CenterModuleItems.moduleOf(invalid) == null && !CenterModuleItems.isShell(invalid)
@@ -425,8 +420,7 @@ public final class NEIGroupingContracts {
 
     private static void nativeApiContracts(List<ItemStack> catalog) throws Exception {
         ItemOrderCatalog.register("gtsr", GTSRItemOrderCatalog::rawItems);
-        Field apiField = CollapsibleItems.class.getDeclaredField("apiGroups");
-        apiField.setAccessible(true);
+        Field apiField = com.miaokatze.gtsr.ContractSupport.field(CollapsibleItems.class, "apiGroups");
         List<?> apiGroups = (List<?>) apiField.get(null);
         int before = apiGroups.size();
         List<ItemStack> hiddenBefore = new ArrayList<>(ItemInfo.hiddenItems.keys());
@@ -482,11 +476,9 @@ public final class NEIGroupingContracts {
         NEIClientConfig.getSetting("inventory.collapsibleItems.enabled")
             .setBooleanValue(false);
         ItemOrderCatalog.register("gtsr", GTSRItemOrderCatalog::rawItems);
-        Field groupsField = CollapsibleItems.class.getDeclaredField("groups");
-        groupsField.setAccessible(true);
+        Field groupsField = com.miaokatze.gtsr.ContractSupport.field(CollapsibleItems.class, "groups");
         List<?> groups = (List<?>) groupsField.get(null);
-        Method parse = CollapsibleItems.class.getDeclaredMethod("parseFile", List.class);
-        parse.setAccessible(true);
+        Method parse = com.miaokatze.gtsr.ContractSupport.method(CollapsibleItems.class, "parseFile", List.class);
         List<String> presetRule = Arrays.asList(
             "; {\"displayName\":\"Unrelated native preset\",\"expanded\":true}",
             "<gtsr_nei_contract:foreign_absent:0>");
@@ -583,8 +575,7 @@ public final class NEIGroupingContracts {
         check(CollapsibleItems.getGroupIndex(cachedWeapon) == -1, "owned group removal clears stale native indices");
 
         // Fault injection at the adapter boundary exercises rollback after native parsing appended a prefix.
-        Field rulesField = NEICollapsibleCompat.class.getDeclaredField("legacyRules");
-        rulesField.setAccessible(true);
+        Field rulesField = com.miaokatze.gtsr.ContractSupport.field(NEICollapsibleCompat.class, "legacyRules");
         Object validRules = rulesField.get(null);
         rulesField.set(null, Arrays.asList(presetRule.get(0), presetRule.get(1), presetRule.get(0), ""));
         NEIClientConfig.getSetting("inventory.collapsibleItems.enabled")
@@ -610,12 +601,7 @@ public final class NEIGroupingContracts {
     }
 
     private static void isolatedNeiConfig() throws Exception {
-        Class<?> unsafeType = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafeType.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        Object unsafe = singleton.get(null);
-        Method allocate = unsafeType.getMethod("allocateInstance", Class.class);
-        ConfigSet memory = (ConfigSet) allocate.invoke(unsafe, ConfigSet.class);
+        ConfigSet memory = com.miaokatze.gtsr.ContractSupport.allocate(ConfigSet.class);
         memory.nbt = new NBTTagCompound();
         ConfigTagParent settings = new ConfigTagParent() {
 
@@ -627,8 +613,7 @@ public final class NEIGroupingContracts {
                 return "";
             }
         };
-        Field config = ConfigSet.class.getDeclaredField("config");
-        config.setAccessible(true);
+        Field config = com.miaokatze.gtsr.ContractSupport.field(ConfigSet.class, "config");
         config.set(memory, settings);
         NEIClientConfig.logger = LogManager.getLogger("NEI isolated grouping contract");
         NEIClientConfig.global = memory;
@@ -757,11 +742,9 @@ public final class NEIGroupingContracts {
     }
 
     private static ItemStack foreignProsperityBlock() throws Exception {
-        Field controllerField = Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        Field controllerField = com.miaokatze.gtsr.ContractSupport.field(Loader.class, "modController");
         Object controller = controllerField.get(Loader.instance());
-        Field active = LoadController.class.getDeclaredField("activeContainer");
-        active.setAccessible(true);
+        Field active = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "activeContainer");
         Object previous = active.get(controller);
         ModMetadata metadata = new ModMetadata();
         metadata.modId = "foreign";
@@ -797,8 +780,4 @@ public final class NEIGroupingContracts {
         return -1;
     }
 
-    private static void check(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
-        checks++;
-    }
 }

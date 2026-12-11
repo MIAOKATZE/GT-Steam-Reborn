@@ -56,8 +56,8 @@ final class TestLabHubUiProbe {
         }
         MTEHubArrayBase<?> hub = (MTEHubArrayBase<?>) machine;
         String[] syncNames = { "hubSetTier:0", "hubMatchingUnitCount:0", "hubTotalUnitCount:0" };
-        Field unitCountsField = MTEHubArrayBase.class.getDeclaredField("unitCounts");
-        unitCountsField.setAccessible(true);
+        Field unitCountsField = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .findField(MTEHubArrayBase.class, "unitCounts");
         int[] counts = (int[]) unitCountsField.get(hub);
         int[] originalCounts = counts.clone();
         int originalTier = hub.mSetTier;
@@ -229,12 +229,34 @@ final class TestLabHubUiProbe {
                 int[] state = new int[counts.length + 1];
                 state[0] = channel;
                 state[1] = 1;
-                sample("channel_" + channel + "_wrong_unit", state, "storage_missing_matching", true,
-                    "storage_cannot_form", hub, counts, values, syncNames, warnings, samples, failures);
+                sample(
+                    "channel_" + channel + "_wrong_unit",
+                    state,
+                    "storage_missing_matching",
+                    true,
+                    "storage_cannot_form",
+                    hub,
+                    counts,
+                    values,
+                    syncNames,
+                    warnings,
+                    samples,
+                    failures);
                 state[1] = 0;
                 state[channel] = 1;
-                sample("channel_" + channel + "_matching_unit", state, "", false, "", hub, counts, values,
-                    syncNames, warnings, samples, failures);
+                sample(
+                    "channel_" + channel + "_matching_unit",
+                    state,
+                    "",
+                    false,
+                    "",
+                    hub,
+                    counts,
+                    values,
+                    syncNames,
+                    warnings,
+                    samples,
+                    failures);
             }
         } finally {
             hub.mSetTier = originalTier;
@@ -257,11 +279,12 @@ final class TestLabHubUiProbe {
     }
 
     private static void sample(String name, int[] state, String missingKey, boolean visible, String consequenceKey,
-        MTEHubArrayBase<?> hub, int[] counts, IntSyncValue[] values, String[] syncNames,
-        List<TextWidget<?>> warnings, List<Map<String, Object>> samples, List<String> failures) throws Exception {
+        MTEHubArrayBase<?> hub, int[] counts, IntSyncValue[] values, String[] syncNames, List<TextWidget<?>> warnings,
+        List<Map<String, Object>> samples, List<String> failures) throws Exception {
         setSource(hub, counts, state);
         int[] expected = { state[0], state[0] > 0 && state[0] < state.length ? state[state[0]] : 0,
-            Arrays.stream(state, 1, state.length).sum() };
+            Arrays.stream(state, 1, state.length)
+                .sum() };
         int[] nativeSource = { hub.mSetTier, hub.getMatchingUnitCount(), hub.getTotalUnitCount() };
         refresh(values);
         Map<String, Object> row = new LinkedHashMap<>();
@@ -280,7 +303,8 @@ final class TestLabHubUiProbe {
                 sync.put("cache", values[i].getValue());
                 sync.put("decoded", decoded.getValue());
                 syncRows.add(sync);
-                if (nativeSource[i] != expected[i] || values[i].getValue() != expected[i] || decoded.getValue() != expected[i])
+                if (nativeSource[i] != expected[i] || values[i].getValue() != expected[i]
+                    || decoded.getValue() != expected[i])
                     failures.add(name + " native storage sync/codec mismatch: " + syncNames[i]);
             } finally {
                 packet.release();

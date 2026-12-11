@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.blocks;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -70,9 +72,5 @@ public final class SingularityScanOrderContract {
     private static double speedFactor(double d, double r) {
         double result = d <= r * 0.5 ? 5 - 8 * d / r : 1 - 1.6 * (d - r * 0.5) / r;
         return Math.max(0.2, Math.min(5, result));
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 }

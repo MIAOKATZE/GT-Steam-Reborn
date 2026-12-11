@@ -3,13 +3,14 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.position;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.field;
+
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -19,8 +20,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import net.minecraft.inventory.IInventory;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
@@ -33,20 +34,22 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomStructure;
 import com.miaokatze.gtsr.common.critical.CriticalStructures;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
+import appeng.me.helpers.AENetworkProxy;
+import appeng.me.helpers.IGridProxyable;
 import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -58,9 +61,6 @@ import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
-import appeng.me.helpers.IGridProxyable;
-import appeng.me.helpers.AENetworkProxy;
-import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 
 /**
  * Two explicit runs separated by a complete JVM exit. PREPARED is deliberately BLOCKED, never PASS.
@@ -73,7 +73,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private static final String JVM = UUID.randomUUID()
         .toString();
     private static final Set<TestLabRecoveryRestart> SAVE_OBSERVERS = new LinkedHashSet<>();
-    private static final List<String> REPRESENTATIVES = Arrays.asList("center", "heavy", "mega", "critical_turbine", "center_long");
+    private static final List<String> REPRESENTATIVES = Arrays
+        .asList("center", "heavy", "mega", "critical_turbine", "center_long");
     private final String key;
     private final boolean resume;
     private final boolean cleanupOnly;
@@ -101,7 +102,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private MTEHatchOutputBusME longItemOutput;
     private MTEHatchOutputME longFluidOutput;
     private int longDeliveredAt = -1;
-    private final Map<String, Long> longExpectedItems = new LinkedHashMap<>(), longExpectedFluids = new LinkedHashMap<>();
+    private final Map<String, Long> longExpectedItems = new LinkedHashMap<>(),
+        longExpectedFluids = new LinkedHashMap<>();
     private Map<String, Long> longDebits;
     private Map<String, Long> longInputFluids;
 
@@ -261,11 +263,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             if ("center_long".equals(key)) {
                 verifyLongCells(journal.getTagList("longMeCells", 10), true);
                 NBTTagCompound witness = journal.getCompoundTag("longFixture");
-                require(((MTEHatchOutputBusME) tile(witness.getCompoundTag("output")).getMetaTileEntity())
-                    .getProvider().getCachedAmount() == journal.getLong("longItemCached"),
+                require(
+                    ((MTEHatchOutputBusME) tile(witness.getCompoundTag("output")).getMetaTileEntity()).getProvider()
+                        .getCachedAmount() == journal.getLong("longItemCached"),
                     "Saved native long item provider cache changed at world read");
-                require(((MTEHatchOutputME) tile(witness.getCompoundTag("fluidOutput")).getMetaTileEntity())
-                    .getProvider().getCachedAmount() == journal.getLong("longFluidCached"),
+                require(
+                    ((MTEHatchOutputME) tile(witness.getCompoundTag("fluidOutput")).getMetaTileEntity()).getProvider()
+                        .getCachedAmount() == journal.getLong("longFluidCached"),
                     "Saved native long fluid provider cache changed at world read");
                 evidence.put("largePaidPendingReadFromWorld", true);
                 evidence.put("largeNativeMeCellsReadFromWorld", true);
@@ -552,9 +556,15 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             NBTTagCompound witness = longFixture.restartWitness();
             journal.setTag("longFixture", witness);
             for (String name : new String[] { "product", "fluid", "expectedItems", "expectedFluids", "sequence" })
-                journal.setTag(name, witness.getTag(name).copy());
+                journal.setTag(
+                    name,
+                    witness.getTag(name)
+                        .copy());
             ports.addAll(longFixture.restartPorts());
-            journal.setTag("output", witness.getCompoundTag("output").copy());
+            journal.setTag(
+                "output",
+                witness.getCompoundTag("output")
+                    .copy());
             evidence.put("largeExpectedItems", witness.getLong("expectedItems"));
             evidence.put("largeExpectedFluids", witness.getLong("expectedFluids"));
         } else if ("center".equals(key)) {
@@ -636,15 +646,15 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         if ("center_long".equals(key)) {
             disposeLongNetwork();
             TestLabFixtures.reset(world, originX, originZ, TestLabCenterLongOutput.FIXTURE_CHUNK_WIDTH * 16, true);
-        }
-        else TestLabFixtures.reset(world, originX, originZ);
+        } else TestLabFixtures.reset(world, originX, originZ);
     }
 
     private void disposeLongNetwork() {
         if (!"center_long".equals(key)) return;
         if (longNetwork != null) longNetwork.dispose();
         if (fixture instanceof TestLabCenterLongOutput longFixture && longFixture.restartNetwork() != null)
-            longFixture.restartNetwork().dispose();
+            longFixture.restartNetwork()
+                .dispose();
         // Explicit cleanup may run in another JVM before the normal resume has reconstructed its graph.
         // Only positions authorized by this exact paid journal and the durable fixture journal are touched.
         NBTTagCompound witness = journal.getCompoundTag("longFixture");
@@ -665,7 +675,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             require(found, "Native ME disposal role is not an owned saved GT port: " + role);
         }
         for (String side : new String[] { "input", "output" }) {
-            NBTTagCompound grid = witness.getCompoundTag("network").getCompoundTag(side);
+            NBTTagCompound grid = witness.getCompoundTag("network")
+                .getCompoundTag(side);
             locations.add(grid);
             NBTTagList drives = grid.getTagList("drives", 10);
             for (int i = 0; i < drives.tagCount(); i++) locations.add(drives.getCompoundTagAt(i));
@@ -677,14 +688,19 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         for (NBTTagCompound pos : locations) {
             int px = pos.getInteger("x"), py = pos.getInteger("y"), pz = pos.getInteger("z");
             long packed = ((long) px & 0x3ffffffL) << 38 | ((long) pz & 0x3ffffffL) << 12 | py;
-            require(px >= originX && px < originX + 18 * 16 && pz >= originZ && pz < originZ + 18 * 16
-                && owned.positions.contains(packed), "Native ME disposal escaped the owned fixture");
+            require(
+                px >= originX && px < originX + 18 * 16
+                    && pz >= originZ
+                    && pz < originZ + 18 * 16
+                    && owned.positions.contains(packed),
+                "Native ME disposal escaped the owned fixture");
             retain(px >> 4, pz >> 4);
             TileEntity entity = world.getTileEntity(px, py, pz);
             // A prior explicit damage step or interrupted reset may already have removed this exact tile.
             if (entity == null) continue;
-            if (pos.hasKey("metaId")) require(entity instanceof IGregTechTileEntity
-                && ((IGregTechTileEntity) entity).getMetaTileID() == pos.getInteger("metaId"),
+            if (pos.hasKey("metaId")) require(
+                entity instanceof IGregTechTileEntity
+                    && ((IGregTechTileEntity) entity).getMetaTileID() == pos.getInteger("metaId"),
                 "Native ME disposal found a different GT port");
             require(entity instanceof IGridProxyable, "Owned native AE fixture tile has a different type");
             AENetworkProxy proxy = ((IGridProxyable) entity).getProxy();
@@ -765,24 +781,39 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 "Center completed before the actual world-save checkpoint: "
                     + ((TestLabIntegrationCenterMachine) fixture).checkpointDebug());
             if ("center_long".equals(key)) {
-                require(savedState.getInteger("CenterDuration") > 0
-                    && savedState.getInteger("CenterElapsed") == savedState.getInteger("CenterDuration"),
+                require(
+                    savedState.getInteger("CenterDuration") > 0
+                        && savedState.getInteger("CenterElapsed") == savedState.getInteger("CenterDuration"),
                     "Large paid batch was not awaiting actual delivery at final world save");
-                require(savedState.getLong("CenterSequence") == journal.getLong("sequence"),
+                require(
+                    savedState.getLong("CenterSequence") == journal.getLong("sequence"),
                     "Large paid sequence changed before final world save");
-                journal.setTag("longMeCells", snapshotLongCells(journal.getCompoundTag("longFixture").getCompoundTag("network")));
+                journal.setTag(
+                    "longMeCells",
+                    snapshotLongCells(
+                        journal.getCompoundTag("longFixture")
+                            .getCompoundTag("network")));
                 NBTTagCompound witness = journal.getCompoundTag("longFixture");
-                journal.setLong("longItemCached", ((MTEHatchOutputBusME) tile(witness.getCompoundTag("output"))
-                    .getMetaTileEntity()).getProvider().getCachedAmount());
-                journal.setLong("longFluidCached", ((MTEHatchOutputME) tile(witness.getCompoundTag("fluidOutput"))
-                    .getMetaTileEntity()).getProvider().getCachedAmount());
-                require(journal.getLong("longItemCached") > 0 && journal.getLong("longFluidCached") > 0,
+                journal.setLong(
+                    "longItemCached",
+                    ((MTEHatchOutputBusME) tile(witness.getCompoundTag("output")).getMetaTileEntity()).getProvider()
+                        .getCachedAmount());
+                journal.setLong(
+                    "longFluidCached",
+                    ((MTEHatchOutputME) tile(witness.getCompoundTag("fluidOutput")).getMetaTileEntity()).getProvider()
+                        .getCachedAmount());
+                require(
+                    journal.getLong("longItemCached") > 0 && journal.getLong("longFluidCached") > 0,
                     "Real native output provider blockers were not persisted");
-                journal.setTag("longLedger", ((MTEMineralIntegrationCenter) machine).terminalLedger().copy());
-                require(itemTotals(savedState.getTagList("CenterItemOutputs", 10), false)
-                    .equals(itemTotals(witness.getTagList("expectedItemTotals", 10), true))
-                    && fluidTotals(savedState.getTagList("CenterFluidOutputs", 10), false)
-                    .equals(fluidTotals(witness.getTagList("expectedFluidTotals", 10), true)),
+                journal.setTag(
+                    "longLedger",
+                    ((MTEMineralIntegrationCenter) machine).terminalLedger()
+                        .copy());
+                require(
+                    itemTotals(savedState.getTagList("CenterItemOutputs", 10), false)
+                        .equals(itemTotals(witness.getTagList("expectedItemTotals", 10), true))
+                        && fluidTotals(savedState.getTagList("CenterFluidOutputs", 10), false)
+                            .equals(fluidTotals(witness.getTagList("expectedFluidTotals", 10), true)),
                     "Large paid outputs changed before the final actual save");
             }
             if (journal.hasKey("centerMeCell", 10)) verifyCenterMeCell(journal.getCompoundTag("centerMeCell"));
@@ -986,7 +1017,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         require(entity instanceof IInventory, "Native ME drive was not loaded from its saved world chunk");
         ItemStack cell = ((IInventory) entity).getStackInSlot(0);
         require(
-            cell != null && cell.writeToNBT(new NBTTagCompound()).equals(drive.getCompoundTag("cell")),
+            cell != null && cell.writeToNBT(new NBTTagCompound())
+                .equals(drive.getCompoundTag("cell")),
             "Native ME cell changed after the paid batch was saved");
     }
 
@@ -995,7 +1027,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         longExpectedItems.putAll(itemTotals(witness.getTagList("expectedItemTotals", 10), true));
         longExpectedFluids.putAll(fluidTotals(witness.getTagList("expectedFluidTotals", 10), true));
         longDebits = ledgerColumn(journal.getTagList("longLedger", 10), "C0");
-        require(ledgerColumn(((MTEMineralIntegrationCenter) machine).terminalLedger(), "C0").equals(longDebits),
+        require(
+            ledgerColumn(((MTEMineralIntegrationCenter) machine).terminalLedger(), "C0").equals(longDebits),
             "New JVM lost the already paid input ledger");
         longNetwork = TestLabCenterMeNetwork.restore(world, witness.getCompoundTag("network"));
         longNetwork.input((MTEHatchInputBusME) tile(witness.getCompoundTag("input")).getMetaTileEntity());
@@ -1011,11 +1044,18 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private boolean observeLongDelivery(int tick) {
         MTEMineralIntegrationCenter center = (MTEMineralIntegrationCenter) machine;
         require(center.batchSequence() == journal.getLong("sequence"), "Long paid batch started another sequence");
-        require(ledgerColumn(center.terminalLedger(), "C0").equals(longDebits), "Restart charged the long input batch again");
+        require(
+            ledgerColumn(center.terminalLedger(), "C0").equals(longDebits),
+            "Restart charged the long input batch again");
         if (!longNetwork.ready()) return false;
-        require(longNetwork.inputItems().isEmpty(), "Long restart unexpectedly replenished recipe inputs");
+        require(
+            longNetwork.inputItems()
+                .isEmpty(),
+            "Long restart unexpectedly replenished recipe inputs");
         if (longInputFluids == null) longInputFluids = new LinkedHashMap<>(longNetwork.inputFluids());
-        require(longInputFluids.equals(longNetwork.inputFluids()), "Long restart debited native ingredient fluids again");
+        require(
+            longInputFluids.equals(longNetwork.inputFluids()),
+            "Long restart debited native ingredient fluids again");
         String stick = TestLabCenterSaturation.key(new ItemStack(Items.stick));
         Map<String, Long> items = longNetwork.outputItems(), fluids = longNetwork.outputFluids();
         // Only native fixture blockers are removed, never a unit of the paid products.
@@ -1026,14 +1066,20 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         items = longNetwork.outputItems();
         fluids = longNetwork.outputFluids();
         for (Map.Entry<String, Long> entry : items.entrySet()) require(
-            entry.getValue() <= longExpectedItems.getOrDefault(entry.getKey(), 0L), "Repeated/unexpected native ME item output");
+            entry.getValue() <= longExpectedItems.getOrDefault(entry.getKey(), 0L),
+            "Repeated/unexpected native ME item output");
         for (Map.Entry<String, Long> entry : fluids.entrySet()) require(
-            entry.getValue() <= longExpectedFluids.getOrDefault(entry.getKey(), 0L), "Repeated/unexpected native ME fluid output");
+            entry.getValue() <= longExpectedFluids.getOrDefault(entry.getKey(), 0L),
+            "Repeated/unexpected native ME fluid output");
         boolean complete = items.equals(longExpectedItems) && fluids.equals(longExpectedFluids)
-            && longItemOutput.getProvider().getCachedAmount() == 0 && longFluidOutput.getProvider().getCachedAmount() == 0;
+            && longItemOutput.getProvider()
+                .getCachedAmount() == 0
+            && longFluidOutput.getProvider()
+                .getCachedAmount() == 0;
         if (longDeliveredAt < 0) {
             if (!complete) return false;
-            require(ledgerColumn(center.terminalLedger(), "C1").equals(longExpectedItems),
+            require(
+                ledgerColumn(center.terminalLedger(), "C1").equals(longExpectedItems),
                 "Long delivery ledger differs from the complete physical ME receipt");
             longDeliveredAt = tick;
         }
@@ -1044,7 +1090,11 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         ItemStack product = ItemStack.loadItemStackFromNBT(journal.getCompoundTag("product"));
         FluidStack fluid = FluidStack.loadFluidStackFromNBT(journal.getCompoundTag("fluid"));
         evidence.put("largeActualItems", items.get(TestLabCenterSaturation.key(product)));
-        evidence.put("largeActualFluids", fluids.get(fluid.getFluid().getName()));
+        evidence.put(
+            "largeActualFluids",
+            fluids.get(
+                fluid.getFluid()
+                    .getName()));
         evidence.put("largeExpectedItemTotals", longExpectedItems);
         evidence.put("largeActualItemTotals", items);
         evidence.put("largeExpectedFluidTotals", longExpectedFluids);
@@ -1060,9 +1110,11 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private NBTTagList snapshotLongCells(NBTTagCompound network) {
         NBTTagList result = new NBTTagList();
         for (String side : new String[] { "input", "output" }) {
-            NBTTagList drives = network.getCompoundTag(side).getTagList("drives", 10);
+            NBTTagList drives = network.getCompoundTag(side)
+                .getTagList("drives", 10);
             for (int i = 0; i < drives.tagCount(); i++) {
-                NBTTagCompound pos = (NBTTagCompound) drives.getCompoundTagAt(i).copy();
+                NBTTagCompound pos = (NBTTagCompound) drives.getCompoundTagAt(i)
+                    .copy();
                 TileEntity drive = world.getTileEntity(pos.getInteger("x"), pos.getInteger("y"), pos.getInteger("z"));
                 require(drive instanceof IInventory, "Owned finite ME drive missing at final save");
                 NBTTagList cells = new NBTTagList();
@@ -1108,7 +1160,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             NBTTagCompound row = list.getCompoundTagAt(i);
             ItemStack stack = ItemStack.loadItemStackFromNBT(row);
             long quantity = row.getLong("CenterQuantity");
-            require(stack != null && quantity > 0 && (aggregated || quantity <= Integer.MAX_VALUE),
+            require(
+                stack != null && quantity > 0 && (aggregated || quantity <= Integer.MAX_VALUE),
                 "Invalid native item quantity in long paid checkpoint");
             result.merge(TestLabCenterSaturation.key(stack), quantity, Math::addExact);
         }
@@ -1121,9 +1174,14 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             NBTTagCompound row = list.getCompoundTagAt(i);
             FluidStack stack = FluidStack.loadFluidStackFromNBT(row);
             long quantity = aggregated ? row.getLong("CenterQuantity") : row.getInteger("Amount");
-            require(stack != null && quantity > 0 && (aggregated || quantity <= Integer.MAX_VALUE),
+            require(
+                stack != null && quantity > 0 && (aggregated || quantity <= Integer.MAX_VALUE),
                 "Invalid native fluid quantity in long paid checkpoint");
-            result.merge(stack.getFluid().getName(), quantity, Math::addExact);
+            result.merge(
+                stack.getFluid()
+                    .getName(),
+                quantity,
+                Math::addExact);
         }
         return result;
     }
@@ -1133,7 +1191,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound row = list.getCompoundTagAt(i);
             long value = row.getLong(column);
-            if (value != 0) result.put(TestLabCenterSaturation.key(ItemStack.loadItemStackFromNBT(row.getCompoundTag("Item"))), value);
+            if (value != 0) result
+                .put(TestLabCenterSaturation.key(ItemStack.loadItemStackFromNBT(row.getCompoundTag("Item"))), value);
         }
         return result;
     }
@@ -1309,41 +1368,12 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         return (List<IGregTechTileEntity>) field(fixture, "ports");
     }
 
-    private static Object field(Object object, String name) throws Exception {
-        Field field = object.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(object);
-    }
-
     private ForgeChunkManager.Ticket newTicket() {
-        Object mod = Loader.instance()
-            .getIndexedModList()
-            .get(GTSteamReborn.MODID)
-            .getMod();
-        ForgeChunkManager.Ticket ticket = ForgeChunkManager.requestTicket(mod, world, ForgeChunkManager.Type.NORMAL);
-        require(ticket != null, "No external lab chunk ticket available");
-        return ticket;
+        return TestLabProfileSupport.newTransientTicket(world);
     }
 
     private void retain(int x, int z) {
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(x, z);
-        for (ForgeChunkManager.Ticket ticket : tickets) if (ticket.getChunkList()
-            .contains(chunk)) return;
-        ForgeChunkManager.Ticket ticket = tickets.isEmpty() ? null : tickets.get(tickets.size() - 1);
-        if (ticket == null || ticket.getChunkListDepth() > 0 && ticket.getChunkList()
-            .size() >= ticket.getChunkListDepth()) {
-            ticket = newTicket();
-            ticket.getModData()
-                .setString("OwnerType", "TestLabTransient");
-            tickets.add(ticket);
-        }
-        ForgeChunkManager.forceChunk(ticket, chunk);
-        require(
-            ticket.getChunkList()
-                .contains(chunk),
-            "External lab ticket failed to retain chunk");
-        TestLabFixtures.requireChunk(world, x, z);
+        TestLabProfileSupport.retainChunk(world, x, z, null, tickets);
     }
 
     private IGregTechTileEntity tile(NBTTagCompound pos) {
@@ -1351,15 +1381,6 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         TileEntity tile = world.getTileEntity(pos.getInteger("x"), pos.getInteger("y"), pos.getInteger("z"));
         require(tile instanceof IGregTechTileEntity, "Saved fixture GT tile is missing");
         return (IGregTechTileEntity) tile;
-    }
-
-    private static NBTTagCompound position(IGregTechTileEntity tile) {
-        NBTTagCompound pos = new NBTTagCompound();
-        pos.setInteger("x", tile.getXCoord());
-        pos.setInteger("y", tile.getYCoord());
-        pos.setInteger("z", tile.getZCoord());
-        pos.setInteger("metaId", tile.getMetaTileID());
-        return pos;
     }
 
     private static NBTTagCompound stock(IGregTechTileEntity tile) {
@@ -1383,14 +1404,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     }
 
     private void writeJournal() throws Exception {
-        Files.createDirectories(
-            file.getParentFile()
-                .toPath());
-        File temp = new File(file.getParentFile(), file.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(temp)) {
-            CompressedStreamTools.writeCompressed(journal, out);
-        }
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        TestLabProfileSupport.writeAtomicNbt(file, journal);
     }
 
     public void stop(WorldServer world) {
@@ -1424,9 +1438,5 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             + prepared
             + (fixture instanceof TestLabIntegrationCenterMachine centerFixture ? " " + centerFixture.checkpointDebug()
                 : "");
-    }
-
-    private static void require(boolean condition, String detail) {
-        if (!condition) throw new IllegalStateException(detail);
     }
 }

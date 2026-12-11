@@ -2,16 +2,23 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.common.dimension.testlab;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.num;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.sha;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.spark;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.sparkProfiles;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.write;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.call;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.field;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.set;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.type;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.unwrap;
+
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,7 +29,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -358,38 +364,7 @@ public class MegaTurbineProfileFixture {
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dz = -1; dz <= 1; dz++) chunks.add((cameraChunkX + dx) + "," + (cameraChunkZ + dz));
                 require(chunks.size() <= 64, "Native fixture and camera support exceed bounded retention");
-                Object mod = call(
-                    call(call(type("cpw.mods.fml.common.Loader"), "instance"), "getIndexedModList"),
-                    "get",
-                    "gtsr");
-                Object normal = Enum
-                    .valueOf((Class) type("net.minecraftforge.common.ForgeChunkManager$Type"), "NORMAL");
-                Object ticket = null;
-                int remaining = 0;
-                for (String chunk : chunks) {
-                    if (remaining == 0) {
-                        require(tickets.size() < 4, "Maximum four owned tickets");
-                        ticket = call(
-                            type("net.minecraftforge.common.ForgeChunkManager"),
-                            "requestTicket",
-                            call(mod, "getMod"),
-                            world,
-                            normal);
-                        require(ticket != null, "No owned Forge retention ticket");
-                        tickets.add(ticket);
-                        remaining = ((Number) call(ticket, "getMaxChunkListDepth")).intValue();
-                        require(remaining > 0, "Zero ticket capacity");
-                        call(call(ticket, "getModData"), "setString|func_74778_a", "OwnerType", "TestLabTransient");
-                        call(call(ticket, "getModData"), "setString|func_74778_a", "profileRunId", runId);
-                    }
-                    String[] point = chunk.split(",");
-                    int x = Integer.parseInt(point[0]), z = Integer.parseInt(point[1]);
-                    call(type(LAB + "TestLabFixtures"), "requireChunk", world, x, z);
-                    Object pair = type("net.minecraft.world.ChunkCoordIntPair").getConstructor(int.class, int.class)
-                        .newInstance(x, z);
-                    call(type("net.minecraftforge.common.ForgeChunkManager"), "forceChunk", ticket, pair);
-                    remaining--;
-                }
+                TestLabProfileSupport.forceReflectiveChunks(world, chunks, tickets, 4, runId);
                 receipt.put("ownedTicketCount", tickets.size());
                 receipt.put("forcedChunkCount", chunks.size());
                 receipt.put("loadedChunks", new ArrayList<String>(chunks));
@@ -497,28 +472,8 @@ public class MegaTurbineProfileFixture {
         if (!opened) {
             require(field(mc, "theWorld|field_71441_e") == null, "Refuse existing client world");
             originalQuality = call(type(VIS), "quality");
-            Object survival = Enum.valueOf((Class) type("net.minecraft.world.WorldSettings$GameType"), "SURVIVAL");
-            Object settings = type("net.minecraft.world.WorldSettings")
-                .getConstructor(
-                    long.class,
-                    type("net.minecraft.world.WorldSettings$GameType"),
-                    boolean.class,
-                    boolean.class,
-                    type("net.minecraft.world.WorldType"))
-                .newInstance(
-                    15520261113L,
-                    survival,
-                    false,
-                    false,
-                    field(type("net.minecraft.world.WorldType"), "FLAT|field_77138_c"));
             // Keep the connected business actor non-OP; control uses the server console.
-            call(
-                mc,
-                "launchIntegratedServer|func_71371_a",
-                save.getFileName()
-                    .toString(),
-                "Owned turbine profile",
-                settings);
+            TestLabProfileSupport.launchFlatWorld(mc, 15520261113L, save, "Owned turbine profile");
             opened = true;
             return;
         }
@@ -935,109 +890,6 @@ public class MegaTurbineProfileFixture {
     }
 
     private Set<Path> profiles() throws Exception {
-        Set<Path> result = new LinkedHashSet<Path>();
-        if (Files.isDirectory(config))
-            try (DirectoryStream<Path> paths = Files.newDirectoryStream(config, "profile-*.sparkprofile")) {
-                for (Path p : paths) result.add(p.toAbsolutePath());
-            }
-        return result;
-    }
-
-    private static void spark(Object mc, String command) throws Exception {
-        Object handler = field(type("net.minecraftforge.client.ClientCommandHandler"), "instance");
-        Object player = field(mc, "thePlayer|field_71439_g");
-        Object accepted = call(handler, "executeCommand|func_71556_a", player, command);
-        require(accepted instanceof Number && ((Number) accepted).intValue() > 0, "Client command refused: " + command);
-    }
-
-    private static void write(Path path, Object value) throws Exception {
-        Files.write(
-            path,
-            new GsonBuilder().setPrettyPrinting()
-                .create()
-                .toJson(value)
-                .getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String sha(Path path) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (java.io.InputStream in = Files.newInputStream(path)) {
-            byte[] buffer = new byte[65536];
-            for (int n; (n = in.read(buffer)) > 0;) digest.update(buffer, 0, n);
-        }
-        StringBuilder s = new StringBuilder();
-        for (byte b : digest.digest()) s.append(String.format("%02x", b & 255));
-        return s.toString();
-    }
-
-    private static double num(Object n) {
-        return ((Number) n).doubleValue();
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
-    }
-
-    private static Throwable unwrap(Throwable t) {
-        while (t instanceof InvocationTargetException && t.getCause() != null) t = t.getCause();
-        return t;
-    }
-
-    private static Class<?> type(String name) throws Exception {
-        return Class.forName(name);
-    }
-
-    private static Object field(Object target, String aliases) throws Exception {
-        for (String name : aliases.split("\\|"))
-            for (Class<?> c = target instanceof Class ? (Class<?>) target : target.getClass(); c
-                != null; c = c.getSuperclass()) try {
-                    Field f = c.getDeclaredField(name);
-                    f.setAccessible(true);
-                    return f.get(target instanceof Class ? null : target);
-                } catch (NoSuchFieldException ignored) {}
-        throw new NoSuchFieldException(aliases);
-    }
-
-    private static void set(Object target, String aliases, Object value) throws Exception {
-        for (String name : aliases.split("\\|"))
-            for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) try {
-                Field f = c.getDeclaredField(name);
-                f.setAccessible(true);
-                f.set(target, value);
-                return;
-            } catch (NoSuchFieldException ignored) {}
-        throw new NoSuchFieldException(aliases);
-    }
-
-    private static Object call(Object target, String aliases, Object... args) throws Exception {
-        Class<?> root = target instanceof Class ? (Class<?>) target : target.getClass();
-        for (Class<?> c = root; c != null; c = c.getSuperclass())
-            for (Method m : c.getDeclaredMethods()) for (String name : aliases.split("\\|")) {
-                if (!m.getName()
-                    .equals(name) || m.getParameterTypes().length != args.length) continue;
-                Class<?>[] ts = m.getParameterTypes();
-                Object[] converted = args.clone();
-                boolean fits = true;
-                for (int i = 0; i < ts.length; i++) {
-                    Object a = args[i];
-                    if (a == null) {
-                        if (ts[i].isPrimitive()) fits = false;
-                    } else if (ts[i].isPrimitive() && a instanceof Number) {
-                        Number n = (Number) a;
-                        if (ts[i] == long.class) converted[i] = n.longValue();
-                        else if (ts[i] == int.class) converted[i] = n.intValue();
-                        else if (ts[i] == float.class) converted[i] = n.floatValue();
-                        else if (ts[i] == double.class) converted[i] = n.doubleValue();
-                        else if (ts[i] == short.class) converted[i] = n.shortValue();
-                        else if (ts[i] == byte.class) converted[i] = n.byteValue();
-                        else fits = false;
-                    } else if (ts[i] == boolean.class && a instanceof Boolean) {} else
-                        if (!ts[i].isInstance(a)) fits = false;
-                }
-                if (!fits) continue;
-                m.setAccessible(true);
-                return m.invoke(target instanceof Class ? null : target, converted);
-            }
-        throw new NoSuchMethodException(aliases + " on " + root);
+        return sparkProfiles(config);
     }
 }

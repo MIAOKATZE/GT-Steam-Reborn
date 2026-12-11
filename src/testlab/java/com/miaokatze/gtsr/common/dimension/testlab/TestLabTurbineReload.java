@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -211,9 +213,5 @@ final class TestLabTurbineReload {
         IGregTechTileEntity get(WorldServer world) {
             return (IGregTechTileEntity) world.getTileEntity(x, y, z);
         }
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
     }
 }

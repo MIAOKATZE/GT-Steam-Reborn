@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -248,10 +250,6 @@ final class TestLabIntegrationCenterEntityPressure implements TestLabTask {
             + restoring
             + " machines="
             + states;
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
     }
 
     private final class Machine {

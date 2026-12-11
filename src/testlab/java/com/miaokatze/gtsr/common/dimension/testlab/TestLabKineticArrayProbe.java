@@ -85,7 +85,8 @@ final class TestLabKineticArrayProbe {
             // The native work switch prevents a second batch, while the current paid batch finishes normally.
             controller.disableWorking();
             if (machine.getMaxParallelRecipes() < 4 || machine.getTrueParallel() != requested
-                || observedParallel != requested || countItems(true) != inputCount(4 - requested))
+                || observedParallel != requested
+                || countItems(true) != inputCount(4 - requested))
                 return result(false, "First real batch violated rated/panel/GUI/input parallel contract");
         }
         if (started && machine.mMaxProgresstime == 0 && completionTick < 0) completionTick = elapsedTicks;
@@ -109,10 +110,12 @@ final class TestLabKineticArrayProbe {
         row.put("steamLitersPerEU", machine.getSteamConsumptionRate());
         rounds.add(row);
         if (observedParallel != requested || countItems(true) != inputCount(4 - requested)
-            || output != expectedOutput || energySpent <= 0
+            || output != expectedOutput
+            || energySpent <= 0
             || steamSpent != energySpent * machine.getSteamConsumptionRate())
             return result(false, "Real input/output/EU/steam ledger mismatch");
-        if (requested == 1) return result(true, "Ordinary bus actual four-parallel batch and native panel-one control passed");
+        if (requested == 1)
+            return result(true, "Ordinary bus actual four-parallel batch and native panel-one control passed");
         for (IGregTechTileEntity port : ports) {
             if (port.getMetaTileEntity() instanceof MTEHatchOutputBus) TestLabExistingLayoutTask.emptyOutput(port);
             if (port.getMetaTileEntity() instanceof MTEHatchInputBus) {

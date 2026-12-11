@@ -1,6 +1,13 @@
 package com.miaokatze.gtsr.common.machine.orecenter;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.bootstrapGt;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.enterNativeBootstrap;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.fixtureItemFactory;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.get;
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.registerFluid;
+
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
@@ -11,11 +18,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
-
-import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.recipe.RecipeMaps;
@@ -24,26 +28,19 @@ import gregtech.api.util.GTRecipe;
 /** Offline native registration, admission and semantic preview invalidation; no world or instance. */
 public final class CenterGraphCacheContracts {
 
-    private static int checks;
     private static Method fixtureItem;
 
     private CenterGraphCacheContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, CenterGraphCacheContracts.class.getName(), args)) return;
-        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
-        setup.invoke(null);
-        fixtureItem = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
-        fixtureItem.setAccessible(true);
+        if (!enterNativeBootstrap(CenterGraphCacheContracts.class, args)) return;
+        bootstrapGt();
+        fixtureItem = fixtureItemFactory();
         fallbackExclusions();
         outletInvalidation();
         previewEnvironment();
         conditionalPreview();
-        System.out.println("PASS center graph/cache contracts: " + checks + " checks; game_started=false");
+        System.out.println("PASS center graph/cache contracts: " + checks() + " checks; game_started=false");
     }
 
     private static ItemStack item(String key, int quantity) throws Exception {
@@ -109,9 +106,9 @@ public final class CenterGraphCacheContracts {
                 .setInteger("Variant", n);
             check(filter.accepts(stack), "tag-aware cache preserves acceptance " + n);
         }
-        Field memo = CenterGraph.OutletFilter.class.getDeclaredField("decisions");
-        memo.setAccessible(true);
-        check(((Map<?, ?>) memo.get(filter)).size() <= 512, "outlet cache remains bounded with mutable source NBT");
+        check(
+            ((Map<?, ?>) get(filter, "decisions")).size() <= 512,
+            "outlet cache remains bounded with mutable source NBT");
     }
 
     private static void previewEnvironment() {
@@ -143,8 +140,7 @@ public final class CenterGraphCacheContracts {
 
     private static void conditionalPreview() throws Exception {
         ItemStack input = item("wash_input", 1), output = item("wash_output", 1);
-        Fluid water = new Fluid("gtsr_graph_cache_wash");
-        check(FluidRegistry.registerFluid(water), "fixture registers actual washing fluid");
+        Fluid water = registerFluid("gtsr_graph_cache_wash", "fixture registers actual washing fluid");
         GTValues.RA.stdBuilder()
             .itemInputs(input.copy())
             .itemOutputs(output.copy())
@@ -192,8 +188,7 @@ public final class CenterGraphCacheContracts {
         for (int n = 0; n < 700; n++) RecipeMaps.oreWasherRecipes.getBackend()
             .compileRecipe(noiseRecipe);
         CenterGraphPreview.Resources resources = new CenterGraphPreview.Resources();
-        Fluid unrelated = new Fluid("gtsr_graph_cache_changing");
-        check(FluidRegistry.registerFluid(unrelated), "register unrelated changing supply");
+        Fluid unrelated = registerFluid("gtsr_graph_cache_changing", "register unrelated changing supply");
         boolean visible = false;
         for (int snapshot = 0; snapshot < 64 && !visible; snapshot++) {
             NBTTagList changed = new NBTTagList();
@@ -205,10 +200,5 @@ public final class CenterGraphCacheContracts {
                 .isEmpty();
         }
         check(visible, "supply-independent cold collection survives repeated ten-tick environment refreshes");
-    }
-
-    private static void check(boolean condition, String message) {
-        checks++;
-        if (!condition) throw new AssertionError(message);
     }
 }

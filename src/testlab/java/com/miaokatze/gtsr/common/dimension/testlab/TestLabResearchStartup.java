@@ -77,27 +77,31 @@ final class TestLabResearchStartup {
         Collection<RecipeAssemblyLine> index = AssemblyLineUtils.findALRecipeByOutput(output);
         long scanner = RecipeMaps.scannerFakeRecipes.getAllRecipes()
             .stream()
-            .filter(recipe -> recipe.mInputs.length == 1 && recipe.mOutputs.length == 1
-                && same(recipe.mInputs[0], research)
-                && same(recipe.mOutputs[0], output))
+            .filter(
+                recipe -> recipe.mInputs.length == 1 && recipe.mOutputs.length == 1
+                    && same(recipe.mInputs[0], research)
+                    && same(recipe.mOutputs[0], output))
             .count();
         List<TTResearchStationALRecipe> tt = TecTechRecipeMaps.researchableALRecipeList.stream()
             .filter(recipe -> same(recipe.mOutput, output))
             .collect(Collectors.toList());
-        int hash = live.size() == 1 ? live.get(0).getPersistentHash() : 0;
-        boolean researchMatches = computation
-            ? tt.size() == 1 && tt.get(0).getPersistentHash() == hash
-                && same(tt.get(0).mResearchItem, research)
-                && tt.get(0).mComputation == 48000
-                && tt.get(0).mComputationRequiredPerSec == 64
-                && tt.get(0).mAmperage == 1
-                && scanner == 0
+        int hash = live.size() == 1 ? live.get(0)
+            .getPersistentHash() : 0;
+        boolean researchMatches = computation ? tt.size() == 1 && tt.get(0)
+            .getPersistentHash() == hash
+            && same(tt.get(0).mResearchItem, research)
+            && tt.get(0).mComputation == 48000
+            && tt.get(0).mComputationRequiredPerSec == 64
+            && tt.get(0).mAmperage == 1
+            && scanner == 0
             : live.size() == 1 && same(live.get(0).mResearchItem, research) && scanner == 1 && tt.isEmpty();
         long tstMatches = tst.stream()
             .filter(recipe -> recipe.mOutputs.length > 0 && same(recipe.mOutputs[0], output))
             .count();
-        if (hash == 0 || index.size() != 1 || !index.containsAll(live)
-            || !researchMatches || tstLoaded && tstMatches != 1) {
+        if (hash == 0 || index.size() != 1
+            || !index.containsAll(live)
+            || !researchMatches
+            || tstLoaded && tstMatches != 1) {
             failures.add(name);
         }
         Map<String, Object> row = new LinkedHashMap<>();
@@ -115,7 +119,8 @@ final class TestLabResearchStartup {
     private static Collection<GTRecipe> tstRecipes() {
         try {
             Class<?> maps = Class.forName("com.Nxer.TwistSpaceTechnology.common.recipeMap.GTCMRecipe");
-            RecipeMap<?> map = (RecipeMap<?>) maps.getField("AssemblyLineWithoutResearchRecipeMap").get(null);
+            RecipeMap<?> map = (RecipeMap<?>) maps.getField("AssemblyLineWithoutResearchRecipeMap")
+                .get(null);
             return map.getAllRecipes();
         } catch (ReflectiveOperationException ex) {
             throw new IllegalStateException("Cannot read the installed TST assembly matrix recipe map", ex);
@@ -124,10 +129,13 @@ final class TestLabResearchStartup {
 
     static Map<String, Object> verify() {
         if (rows == null) throw new IllegalStateException("Run with -D" + ENABLED + "=true");
-        if (!beforeFirstTick) throw new IllegalStateException("The native index snapshot was taken after Core completion");
+        if (!beforeFirstTick)
+            throw new IllegalStateException("The native index snapshot was taken after Core completion");
         if (rows.size() != 22 || !failures.isEmpty()) {
-            throw new IllegalStateException("Expected all 22 native research pairs before Core's first tick. rows="
-                + rows.size() + ", invalid=" + failures);
+            throw new IllegalStateException(
+                "Expected all 22 native research pairs before Core's first tick. rows=" + rows.size()
+                    + ", invalid="
+                    + failures);
         }
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("beforeCoreFirstTick", true);

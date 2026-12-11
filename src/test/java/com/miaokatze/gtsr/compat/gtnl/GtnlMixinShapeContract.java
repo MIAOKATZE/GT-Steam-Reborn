@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.compat.gtnl;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -158,9 +160,5 @@ public final class GtnlMixinShapeContract {
             .getResourceAsStream(name);
         require(stream != null, "classpath resource missing: " + name);
         return stream;
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 }

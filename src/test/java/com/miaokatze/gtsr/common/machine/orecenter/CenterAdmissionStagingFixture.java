@@ -55,10 +55,12 @@ final class CenterAdmissionStagingFixture {
     @SuppressWarnings("unchecked")
     private static void sourceDiscoveryAndDefaultRoute() throws Exception {
         try (Fixture f = new Fixture()) {
-            List<MTEHatchInputBus> buses = (List<MTEHatchInputBus>) CenterContractHelpers.field(
-                MTEMultiBlockBase.class, "mInputBusses").get(f.machine);
-            List<MTEHatchInput> tanks = (List<MTEHatchInput>) CenterContractHelpers.field(
-                MTEMultiBlockBase.class, "mInputHatches").get(f.machine);
+            List<MTEHatchInputBus> buses = (List<MTEHatchInputBus>) CenterContractHelpers
+                .field(MTEMultiBlockBase.class, "mInputBusses")
+                .get(f.machine);
+            List<MTEHatchInput> tanks = (List<MTEHatchInput>) CenterContractHelpers
+                .field(MTEMultiBlockBase.class, "mInputHatches")
+                .get(f.machine);
             buses.add(f.bus);
             tanks.add(f.first);
             tanks.add(f.second);
@@ -69,47 +71,65 @@ final class CenterAdmissionStagingFixture {
             }
             Object staged = construct(ADMISSION, new Class<?>[] { OWNER }, f.machine);
             Class<?>[] limit = { long.class };
-            check(!(Boolean) invoke(staged, "discoverSources", limit, 0L)
-                && ((List<?>) get(staged, "slots")).isEmpty(), "expired discovery never enumerates a slot");
-            check(!(Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
+            check(
+                !(Boolean) invoke(staged, "discoverSources", limit, 0L) && ((List<?>) get(staged, "slots")).isEmpty(),
+                "expired discovery never enumerates a slot");
+            check(
+                !(Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
                 "physical enumeration resumes after the slice work limit");
-            check((Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
+            check(
+                (Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
                 "the same cursor completes remaining item and fluid sources");
             advance(staged, null, Long.MAX_VALUE);
-            check(((List<?>) get(staged, "itemSnapshots")).size() == 2
-                && ((List<?>) get(staged, "fluidSnapshots")).size() == 2, "discovery yields real ordered native stocks");
+            check(
+                ((List<?>) get(staged, "itemSnapshots")).size() == 2
+                    && ((List<?>) get(staged, "fluidSnapshots")).size() == 2,
+                "discovery yields real ordered native stocks");
             f.unchanged("staged enumeration, stock indexing and preparation do not pay");
             int[] grades = new int[CenterModule.values().length];
             grades[CenterModule.CRUSHER.ordinal()] = 1;
             var dry = f.machine.defaultGraphs(grades);
-            check(dry == f.machine.defaultGraphs(grades.clone()), "unchanged default routing reuses the compiled graph");
+            check(
+                dry == f.machine.defaultGraphs(grades.clone()),
+                "unchanged default routing reuses the compiled graph");
             grades[CenterModule.WASHER.ordinal()] = 1;
             var wet = f.machine.defaultGraphs(grades);
-            check(wet != dry && wet.get(0).nodes.size() == 2, "a new routing capability builds a different default graph");
+            check(
+                wet != dry && wet.get(0).nodes.size() == 2,
+                "a new routing capability builds a different default graph");
             grades[CenterModule.CRUSHER.ordinal()] = 0;
-            check(f.machine.defaultGraphs(grades).isEmpty(), "absent crushing capability does not reuse a live default");
+            check(
+                f.machine.defaultGraphs(grades)
+                    .isEmpty(),
+                "absent crushing capability does not reuse a live default");
         }
     }
 
     private static void indexedPreparationAndNativePayment() throws Exception {
         try (Fixture f = new Fixture()) {
             advance(f.admission, null, 0);
-            check((Integer) get(f.admission, "phase") == 0 && (Integer) get(f.admission, "cursor") == 0,
+            check(
+                (Integer) get(f.admission, "phase") == 0 && (Integer) get(f.admission, "cursor") == 0,
                 "expired admission deadline does not start indexing");
             advance(f.admission, null, Long.MAX_VALUE);
-            check((Integer) get(f.admission, "phase") == 2 && get(f.admission, "batch") == null,
+            check(
+                (Integer) get(f.admission, "phase") == 2 && get(f.admission, "batch") == null,
                 "source indexing finishes before an explicit bill exists");
-            check(map(f.admission, "debits").isEmpty() && map(f.admission, "ingredients").isEmpty(),
+            check(
+                map(f.admission, "debits").isEmpty() && map(f.admission, "ingredients").isEmpty(),
                 "indexing alone cannot allocate or pay a bill");
             f.unchanged("indexing preserves all physical sources");
-            CenterPlanner.Batch bill = bill(Arrays.asList(tagged(6, "ore")),
+            CenterPlanner.Batch bill = bill(
+                Arrays.asList(tagged(6, "ore")),
                 Arrays.asList(water(70, "process"), water(10, "process")));
             advance(f.admission, bill, 0);
-            check(get(f.admission, "batch") == bill && !ready(f.admission) && map(f.admission, "debits").isEmpty(),
+            check(
+                get(f.admission, "batch") == bill && !ready(f.admission) && map(f.admission, "debits").isEmpty(),
                 "expired matching deadline binds the bill but defers allocation");
             finish(f.admission, bill);
             check(validate(f.admission), "indexed bill is ready and live sources validate");
-            check(map(f.admission, "debits").size() == 2 && map(f.admission, "ingredients").size() == 2,
+            check(
+                map(f.admission, "debits").size() == 2 && map(f.admission, "ingredients").size() == 2,
                 "one bill combines native slots and repeated fluid demands without double allocation");
             f.unchanged("ready unpaid bill has not taken items or fluids");
             int items = 0, fluids = 0;
@@ -124,9 +144,12 @@ final class CenterAdmissionStagingFixture {
                 check(actual == want, "native drain returns the exact prepared fluid debit");
                 fluids += actual;
             }
-            check(items == 6 && fluids == 80 && f.bus.getStackInSlot(0) == null
-                && f.bus.getStackInSlot(1).stackSize == 2 && f.first.getFluid() == null
-                && f.second.getFluid().amount == 20,
+            check(
+                items == 6 && fluids == 80
+                    && f.bus.getStackInSlot(0) == null
+                    && f.bus.getStackInSlot(1).stackSize == 2
+                    && f.first.getFluid() == null
+                    && f.second.getFluid().amount == 20,
                 "native payment empties exact sources and preserves remainders");
             check(!validate(f.admission), "a paid allocation cannot validate against already-depleted stock");
         }
@@ -141,18 +164,24 @@ final class CenterAdmissionStagingFixture {
             for (int i = 0; i < 1100; i++) demands.add(tagged(1, "ore"));
             CenterPlanner.Batch bill = bill(demands, Collections.emptyList());
             advance(f.admission, bill, Long.MAX_VALUE);
-            check(!ready(f.admission) && (Integer) get(f.admission, "phase") == 2
-                && (Integer) get(f.admission, "demandCursor") <= 1024,
+            check(
+                !ready(f.admission) && (Integer) get(f.admission, "phase") == 2
+                    && (Integer) get(f.admission, "demandCursor") <= 1024,
                 "one admission advance cannot consume more than its 1024 matching units");
             int cursor = (Integer) get(f.admission, "demandCursor");
             advance(f.admission, bill, 0);
-            check((Integer) get(f.admission, "demandCursor") == cursor,
+            check(
+                (Integer) get(f.admission, "demandCursor") == cursor,
                 "expired deadline preserves the partially matched bill cursor");
             finish(f.admission, bill);
-            check(validate(f.admission)
-                && map(f.admission, "debits").values().stream().mapToInt(Integer::intValue).sum() == 1100,
+            check(
+                validate(f.admission) && map(f.admission, "debits").values()
+                    .stream()
+                    .mapToInt(Integer::intValue)
+                    .sum() == 1100,
                 "resumed matching produces the same exact debit as the full hand-built bill");
-            check(f.bus.getStackInSlot(0).stackSize == 2048 && f.first.getFluid().amount == 30,
+            check(
+                f.bus.getStackInSlot(0).stackSize == 2048 && f.first.getFluid().amount == 30,
                 "multi-call matching and product preparation still leave sources unpaid");
         }
     }
@@ -163,7 +192,9 @@ final class CenterAdmissionStagingFixture {
             f.bus.setInventorySlotContents(0, tagged(20, "ore"));
             f.first.setFillableStack(water(200, "process"));
             check(validate(f.admission), "increased live quantities do not invalidate an otherwise sufficient bill");
-            f.bus.getStackInSlot(0).getTagCompound().setString("origin", "different");
+            f.bus.getStackInSlot(0)
+                .getTagCompound()
+                .setString("origin", "different");
             check(!validate(f.admission), "same item and metadata with different live NBT rejects the old bill");
             f.bus.setInventorySlotContents(0, tagged(2, "ore"));
             check(!validate(f.admission), "a source below its allocated debit rejects payment");
@@ -191,11 +222,16 @@ final class CenterAdmissionStagingFixture {
         }
         try (Fixture duringIndex = new Fixture()) {
             advance(duringIndex.admission, null, Long.MAX_VALUE);
-            duringIndex.bus.getStackInSlot(0).getTagCompound().setString("origin", "changed-after-index");
-            advance(duringIndex.admission, bill(Arrays.asList(tagged(6, "ore")), Collections.emptyList()),
+            duringIndex.bus.getStackInSlot(0)
+                .getTagCompound()
+                .setString("origin", "changed-after-index");
+            advance(
+                duringIndex.admission,
+                bill(Arrays.asList(tagged(6, "ore")), Collections.emptyList()),
                 Long.MAX_VALUE);
-            check((Boolean) get(duringIndex.admission, "failed")
-                || ready(duringIndex.admission) && !validate(duringIndex.admission),
+            check(
+                (Boolean) get(duringIndex.admission, "failed")
+                    || ready(duringIndex.admission) && !validate(duringIndex.admission),
                 "NBT changed after indexing is rejected during matching or the final live check");
         }
         try (Fixture replacedOwner = new Fixture()) {
@@ -205,14 +241,16 @@ final class CenterAdmissionStagingFixture {
             replacement.setBaseMetaTileEntity(sameTile);
             replacement.setInventorySlotContents(0, tagged(3, "ore"));
             replacement.setInventorySlotContents(1, tagged(5, "ore"));
-            check(replacement.isValid() && sameTile.getMetaTileEntity() == replacement,
+            check(
+                replacement.isValid() && sameTile.getMetaTileEntity() == replacement,
                 "replacement fixture retains a live native tile with a new valid inventory owner");
-            check(!validate(replacedOwner.admission),
+            check(
+                !validate(replacedOwner.admission),
                 "same tile and matching stock cannot authorize an allocation owned by its previous meta tile");
-            check(replacedOwner.bus.getStackInSlot(0).stackSize == 3
-                && replacedOwner.bus.getStackInSlot(1).stackSize == 5
-                && replacement.getStackInSlot(0).stackSize == 3
-                && replacement.getStackInSlot(1).stackSize == 5,
+            check(
+                replacedOwner.bus.getStackInSlot(0).stackSize == 3 && replacedOwner.bus.getStackInSlot(1).stackSize == 5
+                    && replacement.getStackInSlot(0).stackSize == 3
+                    && replacement.getStackInSlot(1).stackSize == 5,
                 "owner replacement rejection leaves both old and new native inventories untouched");
         }
     }
@@ -220,10 +258,12 @@ final class CenterAdmissionStagingFixture {
     private static void shortagesNeverPay() throws Exception {
         for (boolean fluidShortage : new boolean[] { false, true }) {
             try (Fixture f = new Fixture()) {
-                CenterPlanner.Batch bill = bill(Arrays.asList(tagged(fluidShortage ? 6 : 9, "ore")),
+                CenterPlanner.Batch bill = bill(
+                    Arrays.asList(tagged(fluidShortage ? 6 : 9, "ore")),
                     Arrays.asList(water(fluidShortage ? 101 : 80, "process")));
                 advance(f.admission, bill, Long.MAX_VALUE);
-                check((Boolean) get(f.admission, "failed") && !ready(f.admission),
+                check(
+                    (Boolean) get(f.admission, "failed") && !ready(f.admission),
                     "insufficient " + (fluidShortage ? "fluid" : "item") + " stock rejects the unpaid allocation");
                 f.unchanged("allocation failure leaves every original source untouched");
             }
@@ -237,12 +277,15 @@ final class CenterAdmissionStagingFixture {
             NBTTagCompound saved = new NBTTagCompound();
             f.machine.saveNBTData(saved);
             f.machine.loadNBTData(saved);
-            check(get(f.machine, "admission") == null && get(f.machine, "planning") == null
-                && get(f.machine, "paidOutput") == null && f.machine.mOutputItems == null,
+            check(
+                get(f.machine, "admission") == null && get(f.machine, "planning") == null
+                    && get(f.machine, "paidOutput") == null
+                    && f.machine.mOutputItems == null,
                 "same-controller reload discards unpaid allocation, planning and prepared output");
             MTEMineralIntegrationCenter loaded = center(f.world);
             loaded.loadNBTData(saved);
-            check(get(loaded, "admission") == null && get(loaded, "planning") == null && loaded.mOutputItems == null,
+            check(
+                get(loaded, "admission") == null && get(loaded, "planning") == null && loaded.mOutputItems == null,
                 "fresh-controller reload cannot restore or publish an unpaid bill");
             f.unchanged("reloading unpaid preparation cannot debit fixture sources");
 
@@ -259,20 +302,29 @@ final class CenterAdmissionStagingFixture {
             set(loaded, "admissionFault", fault);
             NBTTagCompound withFault = new NBTTagCompound();
             loaded.saveNBTData(withFault);
-            check(withFault.getCompoundTag("CenterAdmissionFault").equals(fault),
+            check(
+                withFault.getCompoundTag("CenterAdmissionFault")
+                    .equals(fault),
                 "partial-payment fault saves its exact observed quantities and identities");
             MTEMineralIntegrationCenter recovered = center(f.world);
             recovered.loadNBTData(withFault);
             check(fault.equals(get(recovered, "admissionFault")), "partial-payment fault survives reload unchanged");
-            withFault.getCompoundTag("CenterAdmissionFault").setString("Reason", "caller-mutated");
+            withFault.getCompoundTag("CenterAdmissionFault")
+                .setString("Reason", "caller-mutated");
             check(fault.equals(get(recovered, "admissionFault")), "loaded fault does not alias caller-owned NBT");
-            invoke(recovered, "tickBatch", new Class<?>[] { IGregTechTileEntity.class, long.class },
-                recovered.getBaseMetaTileEntity(), 1L);
-            check(fault.equals(get(recovered, "admissionFault")) && recovered.mOutputItems == null,
+            invoke(
+                recovered,
+                "tickBatch",
+                new Class<?>[] { IGregTechTileEntity.class, long.class },
+                recovered.getBaseMetaTileEntity(),
+                1L);
+            check(
+                fault.equals(get(recovered, "admissionFault")) && recovered.mOutputItems == null,
                 "natural batch entry preserves the fault and cannot publish unpaid outputs");
             NBTTagCompound resaved = new NBTTagCompound();
             recovered.saveNBTData(resaved);
-            check(fault.equals(resaved.getCompoundTag("CenterAdmissionFault")),
+            check(
+                fault.equals(resaved.getCompoundTag("CenterAdmissionFault")),
                 "a fault remains serializable after automatic batch entry");
             f.unchanged("a restored payment fault cannot replay physical debits");
         }
@@ -362,12 +414,18 @@ final class CenterAdmissionStagingFixture {
         }
 
         void unchanged(String label) {
-            check(ItemStack.areItemStacksEqual(bus.getStackInSlot(0), tagged(3, "ore"))
-                && ItemStack.areItemStacksEqual(bus.getStackInSlot(1), tagged(5, "ore"))
-                && first.getFluid() != null && first.getFluid().amount == 30
-                && first.getFluid().isFluidEqual(water(30, "process"))
-                && second.getFluid() != null && second.getFluid().amount == 70
-                && second.getFluid().isFluidEqual(water(70, "process")), label);
+            check(
+                ItemStack.areItemStacksEqual(bus.getStackInSlot(0), tagged(3, "ore"))
+                    && ItemStack.areItemStacksEqual(bus.getStackInSlot(1), tagged(5, "ore"))
+                    && first.getFluid() != null
+                    && first.getFluid().amount == 30
+                    && first.getFluid()
+                        .isFluidEqual(water(30, "process"))
+                    && second.getFluid() != null
+                    && second.getFluid().amount == 70
+                    && second.getFluid()
+                        .isFluidEqual(water(70, "process")),
+                label);
         }
 
         @Override

@@ -3,6 +3,10 @@
 
 package com.miaokatze.gtsr.client.network;
 
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.get;
+import static com.miaokatze.gtsr.ContractSupport.method;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -27,13 +31,9 @@ public final class ClientRecipientIdentityContracts {
     }
 
     public static void main(String[] args) throws Exception {
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        NetworkManager manager = (NetworkManager) unsafe.allocateInstance(NetworkManager.class);
-        NetworkManager absent = (NetworkManager) unsafe.allocateInstance(NetworkManager.class);
-        Method lookup = ClientRecipientIdentity.class.getDeclaredMethod("login", NetworkManager.class);
-        lookup.setAccessible(true);
+        NetworkManager manager = allocate(NetworkManager.class);
+        NetworkManager absent = allocate(NetworkManager.class);
+        Method lookup = method(ClientRecipientIdentity.class, "login", NetworkManager.class);
         Object handler = new Object(), world = new Object(), player = new Object();
         UUID sessionId = UUID.fromString("4eb427f7-d481-4c1c-a412-718224f6c287");
         UUID offlineId = UUID.nameUUIDFromBytes("OfflinePlayer:IdentityFixture".getBytes(StandardCharsets.UTF_8));
@@ -48,10 +48,7 @@ public final class ClientRecipientIdentityContracts {
 
         ClientRecipientIdentity.recordLogin(manager, new GameProfile(offlineId, "IdentityFixture"));
         Object epoch = lookup.invoke(null, manager);
-        Field serverId = epoch.getClass()
-            .getDeclaredField("player");
-        serverId.setAccessible(true);
-        check(offlineId.equals(serverId.get(epoch)), "registry stores the real S02 GameProfile UUID");
+        check(offlineId.equals(get(epoch, "player")), "registry stores the real S02 GameProfile UUID");
         ClientRecipientIdentity.Audience offline = audience(handler, world, player, epoch, offlineId);
         check(
             offline.matches(handler, world, player, epoch, 541, offlineId, true),
@@ -98,8 +95,7 @@ public final class ClientRecipientIdentityContracts {
         check(lookup.invoke(null, manager) == null, "incomplete login profile removes prior identity");
         ClientRecipientIdentity.recordLogin(manager, null);
         check(lookup.invoke(null, manager) == null, "null profile does not resurrect identity");
-        Field registry = ClientRecipientIdentity.class.getDeclaredField("LOGINS");
-        registry.setAccessible(true);
+        Field registry = com.miaokatze.gtsr.ContractSupport.field(ClientRecipientIdentity.class, "LOGINS");
         check(registry.get(null) instanceof WeakHashMap, "registry does not retain disconnected NetworkManagers");
         for (Field member : epoch.getClass()
             .getDeclaredFields())

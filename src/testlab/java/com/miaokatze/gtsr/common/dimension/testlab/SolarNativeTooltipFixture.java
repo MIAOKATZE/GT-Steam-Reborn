@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.dimension.testlab;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.sha;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.call;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.field;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.set;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.type;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.unwrap;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -21,7 +25,6 @@ import java.util.Set;
 
 import net.minecraftforge.client.event.GuiScreenEvent;
 
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -135,7 +138,7 @@ public final class SolarNativeTooltipFixture {
     }
 
     public void cancel(Throwable cause) {
-        while (cause instanceof InvocationTargetException && cause.getCause() != null) cause = cause.getCause();
+        cause = unwrap(cause);
         if (failure == null) failure = cause;
         cancel = true;
     }
@@ -260,27 +263,7 @@ public final class SolarNativeTooltipFixture {
         if (finished) return;
         if (!opened) {
             require(field(mc, "theWorld|field_71441_e") == null, "Refuse existing world");
-            Object gt = Enum.valueOf((Class) type("net.minecraft.world.WorldSettings$GameType"), "SURVIVAL");
-            Object settings = type("net.minecraft.world.WorldSettings")
-                .getConstructor(
-                    long.class,
-                    type("net.minecraft.world.WorldSettings$GameType"),
-                    boolean.class,
-                    boolean.class,
-                    type("net.minecraft.world.WorldType"))
-                .newInstance(
-                    20261114L,
-                    gt,
-                    false,
-                    false,
-                    field(type("net.minecraft.world.WorldType"), "FLAT|field_77138_c"));
-            call(
-                mc,
-                "launchIntegratedServer|func_71371_a",
-                save.getFileName()
-                    .toString(),
-                "Owned native Tooltip",
-                settings);
+            TestLabProfileSupport.launchFlatWorld(mc, 20261114L, save, "Owned native Tooltip");
             opened = true;
             return;
         }
@@ -309,12 +292,7 @@ public final class SolarNativeTooltipFixture {
                 "status",
                 failure == null && caseIndex == cases.size() && captures.size() >= cases.size() ? "PASS" : "FAIL");
             finished = true;
-            Files.write(
-                output.resolve("native-tooltip-table.json"),
-                new GsonBuilder().setPrettyPrinting()
-                    .create()
-                    .toJson(receipt)
-                    .getBytes(StandardCharsets.UTF_8));
+            TestLabProfileSupport.write(output.resolve("native-tooltip-table.json"), receipt);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(this);
             hooks.complete(receipt, failure);
             return;
@@ -428,15 +406,17 @@ public final class SolarNativeTooltipFixture {
         int[] casingMetas = { 10, 0, 1, 1, 2, 0 };
         for (int index = 0; index < casings.length; index++) {
             call(handler, "setTier", index + 1);
-            require(call(world, "getBlock|func_147439_a", towerX, towerY, towerZ) == casings[index]
-                && ((Number) call(world, "getBlockMetadata|func_72805_g", towerX, towerY, towerZ))
-                    .intValue() == casingMetas[index],
+            require(
+                call(world, "getBlock|func_147439_a", towerX, towerY, towerZ) == casings[index]
+                    && ((Number) call(world, "getBlockMetadata|func_72805_g", towerX, towerY, towerZ)).intValue()
+                        == casingMetas[index],
                 "NEI construction tier must place the exact material above the controller: " + (index + 1));
         }
         Map<?, ?> tungstenSteel = new LinkedHashMap<Object, Object>(blocks);
         Map<?, ?> tungstenSteelMetadata = new LinkedHashMap<Object, Object>(metadata);
         call(handler, "setTier", 9);
-        require(tungstenSteel.equals(blocks) && tungstenSteelMetadata.equals(metadata),
+        require(
+            tungstenSteel.equals(blocks) && tungstenSteelMetadata.equals(metadata),
             "NEI values above 6 must preserve the tungsten steel tower");
         call(handler, "setChannelTier", channel, 6, true);
         int six = blocks.size();
@@ -577,8 +557,10 @@ public final class SolarNativeTooltipFixture {
             "setUnicodeFlag|func_78264_a",
             row.get("unicode")
                 .getAsBoolean());
-        int width = row.has("windowWidth") ? row.get("windowWidth").getAsInt() : 2560;
-        int height = row.has("windowHeight") ? row.get("windowHeight").getAsInt() : 1440;
+        int width = row.has("windowWidth") ? row.get("windowWidth")
+            .getAsInt() : 2560;
+        int height = row.has("windowHeight") ? row.get("windowHeight")
+            .getAsInt() : 1440;
         if (width != windowWidth || height != windowHeight) setWindowMode(width, height);
         call(mc, "resize|func_71370_a", windowWidth, windowHeight);
         gui = type("net.minecraft.client.gui.inventory.GuiInventory")
@@ -807,7 +789,8 @@ public final class SolarNativeTooltipFixture {
             if (shift) {
                 require(
                     text.contains("主信道") && text.contains("ore_center_sectors")
-                        && text.contains("输入总线") && layouts.isEmpty(),
+                        && text.contains("输入总线")
+                        && layouts.isEmpty(),
                     "Actual native GT structure page");
             } else if (target.equals("OreIntegrationCenter")) {
                 verifyCenterDescription(text, tier, layouts);
@@ -882,13 +865,16 @@ public final class SolarNativeTooltipFixture {
     }
 
     private void verifyCenterDescription(String text, String tier, List<?> layouts) {
-        require(text.contains("机器终端") && !text.contains("ore_center_sectors") && !text.contains("主信道"),
+        require(
+            text.contains("机器终端") && !text.contains("ore_center_sectors") && !text.contains("主信道"),
             "Center descriptions show the terminal route and leave build channels to Shift");
         int tooltipWidth = ((Number) ((Map<?, ?>) current.get("actualRenderEvent")).get("width")).intValue();
-        int maximum = row.get("maxTooltipWidth").getAsInt();
+        int maximum = row.get("maxTooltipWidth")
+            .getAsInt();
         require(tooltipWidth <= maximum, "Center tooltip width " + tooltipWidth + " exceeds " + maximum);
         if (tier.equals("QUICK")) {
-            require(text.contains("队列模式") && text.contains("当前并行数") && layouts.isEmpty(),
+            require(
+                text.contains("队列模式") && text.contains("当前并行数") && layouts.isEmpty(),
                 "Quick contains the queue threshold and no tables");
             return;
         }
@@ -900,11 +886,13 @@ public final class SolarNativeTooltipFixture {
             headers.add(table.get("headers"));
         }
         int expectedTables = tier.equals("COMMON") ? 1 : 2;
-        require(totalRows == 6 * expectedTables && headers.size() == expectedTables,
+        require(
+            totalRows == 6 * expectedTables && headers.size() == expectedTables,
             "Each center table presents all six material rows");
-        if (tier.equals("COMMON")) require(text.contains("模块包") && text.contains("图谱分流"),
-            "Common shows module installation and routing");
-        else require(text.contains("优先级") && text.contains("481 件") && text.contains("等效耗汽减 20%"),
+        if (tier.equals("COMMON"))
+            require(text.contains("模块包") && text.contains("图谱分流"), "Common shows module installation and routing");
+        else require(
+            text.contains("优先级") && text.contains("481 件") && text.contains("等效耗汽减 20%"),
             "Detail explains routing, an actual dose calculation and steam demand");
     }
 
@@ -1270,80 +1258,5 @@ public final class SolarNativeTooltipFixture {
             set(type("org.lwjglx.input.Mouse"), "y", oldMouseY);
             frameOwned = false;
         }
-    }
-
-    private static String sha(Path p) throws Exception {
-        StringBuilder b = new StringBuilder();
-        for (byte v : MessageDigest.getInstance("SHA-256")
-            .digest(Files.readAllBytes(p))) b.append(String.format("%02x", v & 255));
-        return b.toString();
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
-    }
-
-    private static Throwable unwrap(Throwable t) {
-        while (t instanceof InvocationTargetException && t.getCause() != null) t = t.getCause();
-        return t;
-    }
-
-    private static Class<?> type(String name) throws Exception {
-        return Class.forName(name);
-    }
-
-    private static Object field(Object target, String aliases) throws Exception {
-        for (String name : aliases.split("\\|"))
-            for (Class<?> c = target instanceof Class ? (Class<?>) target : target.getClass(); c
-                != null; c = c.getSuperclass()) try {
-                    Field f = c.getDeclaredField(name);
-                    f.setAccessible(true);
-                    return f.get(target instanceof Class ? null : target);
-                } catch (NoSuchFieldException ignored) {}
-        throw new NoSuchFieldException(aliases);
-    }
-
-    private static void set(Object target, String aliases, Object value) throws Exception {
-        for (String name : aliases.split("\\|"))
-            for (Class<?> c = target instanceof Class ? (Class<?>) target : target.getClass(); c
-                != null; c = c.getSuperclass()) try {
-                    Field f = c.getDeclaredField(name);
-                    f.setAccessible(true);
-                    f.set(target instanceof Class ? null : target, value);
-                    return;
-                } catch (NoSuchFieldException ignored) {}
-        throw new NoSuchFieldException(aliases);
-    }
-
-    private static Object call(Object target, String aliases, Object... args) throws Exception {
-        Class<?> root = target instanceof Class ? (Class<?>) target : target.getClass();
-        for (Class<?> c = root; c != null; c = c.getSuperclass())
-            for (Method m : c.getDeclaredMethods()) for (String name : aliases.split("\\|")) {
-                if (!m.getName()
-                    .equals(name) || m.getParameterTypes().length != args.length) continue;
-                Class<?>[] ts = m.getParameterTypes();
-                Object[] converted = args.clone();
-                boolean fits = true;
-                for (int i = 0; i < ts.length; i++) {
-                    Object a = args[i];
-                    if (a == null) {
-                        if (ts[i].isPrimitive()) fits = false;
-                    } else if (ts[i].isPrimitive() && a instanceof Number) {
-                        Number n = (Number) a;
-                        if (ts[i] == long.class) converted[i] = n.longValue();
-                        else if (ts[i] == int.class) converted[i] = n.intValue();
-                        else if (ts[i] == float.class) converted[i] = n.floatValue();
-                        else if (ts[i] == double.class) converted[i] = n.doubleValue();
-                        else if (ts[i] == short.class) converted[i] = n.shortValue();
-                        else if (ts[i] == byte.class) converted[i] = n.byteValue();
-                        else fits = false;
-                    } else if (ts[i] == boolean.class && a instanceof Boolean) {} else
-                        if (!ts[i].isInstance(a)) fits = false;
-                }
-                if (!fits) continue;
-                m.setAccessible(true);
-                return m.invoke(target instanceof Class ? null : target, converted);
-            }
-        throw new NoSuchMethodException(aliases + " on " + root);
     }
 }

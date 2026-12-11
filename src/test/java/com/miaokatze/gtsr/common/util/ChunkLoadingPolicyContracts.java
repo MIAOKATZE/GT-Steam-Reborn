@@ -3,8 +3,9 @@
 
 package com.miaokatze.gtsr.common.util;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,10 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldProvider;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.ForgeChunkManager.Ticket;
 import net.minecraftforge.common.ForgeChunkManager.Type;
@@ -34,16 +33,10 @@ import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 public final class ChunkLoadingPolicyContracts {
 
     private static sun.misc.Unsafe unsafe;
-    private static int checks;
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, ChunkLoadingPolicyContracts.class.getName(), args)) return;
-        Field allocator = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        allocator.setAccessible(true);
-        unsafe = (sun.misc.Unsafe) allocator.get(null);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(ChunkLoadingPolicyContracts.class, args)) return;
+        unsafe = com.miaokatze.gtsr.ContractSupport.unsafe();
         boolean previous = GTValues.enableChunkloaders;
         boolean previousReload = GTValues.alwaysReloadChunkloaders;
         try {
@@ -53,12 +46,7 @@ public final class ChunkLoadingPolicyContracts {
             GTValues.enableChunkloaders = previous;
             GTValues.alwaysReloadChunkloaders = previousReload;
         }
-        System.out.println("PASS chunk loading policy checks=" + checks + "; sparse IO only; no Minecraft process");
-    }
-
-    private static void check(boolean value, String label) {
-        if (!value) throw new AssertionError(label);
-        checks++;
+        System.out.println("PASS chunk loading policy checks=" + checks() + "; sparse IO only; no Minecraft process");
     }
 
     private static SparseWorld world() throws Exception {
@@ -174,7 +162,7 @@ public final class ChunkLoadingPolicyContracts {
         return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
-    private static final class SparseWorld extends World {
+    private static final class SparseWorld extends com.miaokatze.gtsr.BaseSparseWorld {
 
         Set<Long> loaded;
         Map<Integer, TileEntity> tiles;
@@ -183,10 +171,6 @@ public final class ChunkLoadingPolicyContracts {
         int loads;
         int tileReads;
         boolean failLoad;
-
-        private SparseWorld() {
-            super(null, "unused", (WorldProvider) null, null, null);
-        }
 
         @Override
         public boolean blockExists(int x, int y, int z) {
@@ -212,16 +196,6 @@ public final class ChunkLoadingPolicyContracts {
         @Override
         protected IChunkProvider createChunkProvider() {
             return providerStub;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
         }
     }
 }

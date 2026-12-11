@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 
@@ -21,15 +23,12 @@ import cpw.mods.fml.common.registry.GameRegistry;
 public final class SteamRecipeProcessingLogicContract {
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, SteamRecipeProcessingLogicContract.class.getName(), args)) return;
-        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(SteamRecipeProcessingLogicContract.class, args))
+            return;
+        Method setup = com.miaokatze.gtsr.ContractSupport.method(PortableWeaponRecipeContracts.class, "bootstrapGt");
         setup.invoke(null);
-        Method item = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
-        item.setAccessible(true);
+        Method item = com.miaokatze.gtsr.ContractSupport
+            .method(PortableWeaponRecipeContracts.class, "item", String.class);
         Item regular = (Item) item.invoke(null, "gtsr_steam_contract:regular_input");
         Item product = (Item) item.invoke(null, "gtsr_steam_contract:product");
         GameRegistry.addSmelting(new ItemStack(regular, 1), new ItemStack(product, 1), 0);
@@ -54,19 +53,28 @@ public final class SteamRecipeProcessingLogicContract {
                 ItemStack stock = new ItemStack(regular, 8);
                 furnace.mSetTier = 1;
                 furnace.stock = new FluidStack(heated, 1000);
-                require(!furnace.logic(stock, batchSize).process().wasSuccessful() && stock.stackSize == 8,
+                require(
+                    !furnace.logic(stock, batchSize)
+                        .process()
+                        .wasSuccessful() && stock.stackSize == 8,
                     "bronze rejects illegal fuel before material intake, batch size " + batchSize);
 
                 furnace.mSetTier = 2;
                 furnace.stock.amount = 7;
-                require(!furnace.logic(stock, batchSize).process().wasSuccessful() && stock.stackSize == 8,
+                require(
+                    !furnace.logic(stock, batchSize)
+                        .process()
+                        .wasSuccessful() && stock.stackSize == 8,
                     "steel needs a full first tick for at least one lane, batch size " + batchSize);
 
                 furnace.stock.amount = 16;
                 SteamRecipeProcessingLogic partial = furnace.logic(stock, batchSize);
-                require(partial.process().wasSuccessful() && partial.getCalculatedEut() == 4,
+                require(
+                    partial.process()
+                        .wasSuccessful() && partial.getCalculatedEut() == 4,
                     "native first width is two of four, batch size " + batchSize);
-                require(stock.stackSize == (batchSize == 1 ? 6 : 0) && furnace.stock.amount == 16,
+                require(
+                    stock.stackSize == (batchSize == 1 ? 6 : 0) && furnace.stock.amount == 16,
                     "material follows actual native parallel and preview spends no steam");
                 require(partial.plannedFuel() == SteamFuel.SUPERHEATED, "admitted ticket locks its fuel");
             }
@@ -78,12 +86,20 @@ public final class SteamRecipeProcessingLogicContract {
             furnace.creditFuel = SteamFuel.DENSE_SUPERHEATED;
             furnace.credit = 7_999;
             ItemStack stock = new ItemStack(regular, 8);
-            require(!furnace.logic(stock, 1).process().wasSuccessful() && stock.stackSize == 8, "short same-fuel credit");
+            require(
+                !furnace.logic(stock, 1)
+                    .process()
+                    .wasSuccessful() && stock.stackSize == 8,
+                "short same-fuel credit");
             furnace.credit = 8_000;
             SteamRecipeProcessingLogic creditOnly = furnace.logic(stock, 1);
-            require(creditOnly.process().wasSuccessful() && creditOnly.getCurrentParallels() == 1 && stock.stackSize == 7,
+            require(
+                creditOnly.process()
+                    .wasSuccessful() && creditOnly.getCurrentParallels() == 1
+                    && stock.stackSize == 7,
                 "credit alone pays one first tick without a physical tank");
-            require(creditOnly.plannedFuel() == furnace.creditFuel && furnace.credit == 8_000,
+            require(
+                creditOnly.plannedFuel() == furnace.creditFuel && furnace.credit == 8_000,
                 "preview neither clears nor debits credit");
 
             furnace.mSetTier = 6;
@@ -96,10 +112,13 @@ public final class SteamRecipeProcessingLogicContract {
             furnace.credit = 0;
             ItemStack shortStock = new ItemStack(regular, 20);
             SteamRecipeProcessingLogic shortBatch = furnace.logic(shortStock, 128);
-            require(shortBatch.process().wasSuccessful() && shortBatch.getCalculatedEut() == 9,
+            require(
+                shortBatch.process()
+                    .wasSuccessful() && shortBatch.getCalculatedEut() == 9,
                 "short-duration batch retains four-unit native first width");
-            require(shortBatch.getCurrentParallels() == 6 && shortStock.stackSize == 14
-                && shortBatch.workMillis(shortBatch.getDuration()) == 15_360,
+            require(
+                shortBatch.getCurrentParallels() == 6 && shortStock.stackSize == 14
+                    && shortBatch.workMillis(shortBatch.getDuration()) == 15_360,
                 "the first tick admits only the extra partial round that can actually be paid");
         }
     }
@@ -148,9 +167,5 @@ public final class SteamRecipeProcessingLogicContract {
         public int getRepairStatus() {
             return 6;
         }
-    }
-
-    private static void require(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
     }
 }

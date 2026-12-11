@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.weapons;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,14 +38,13 @@ public final class WeaponEnchantmentRegistrationContracts {
 
     private static final String[] NAMES = { "piercing", "incendiary", "hollowPoint", "economy", "destruction",
         "diffusion", "duration", "tearing", "quenching" };
-    private static int checks;
 
     private WeaponEnchantmentRegistrationContracts() {}
 
     public static void main(String[] args) throws Exception {
         Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        java.lang.reflect.Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
+        java.lang.reflect.Method enter = com.miaokatze.gtsr.ContractSupport
+            .method(bootstrap, "enter", String.class, String[].class);
         if (!(Boolean) enter.invoke(null, WeaponEnchantmentRegistrationContracts.class.getName(), args)) return;
         java.lang.reflect.Method gt = Class.forName("com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts")
             .getDeclaredMethod("bootstrapGt");
@@ -52,7 +54,7 @@ public final class WeaponEnchantmentRegistrationContracts {
         if (!ForgeReflectionTransformer.transformed)
             throw new AssertionError("The Java-17 Forge reflection compatibility transformer was not installed");
         System.out.println(
-            "PASS weapon enchantment registration: " + checks
+            "PASS weapon enchantment registration: " + checks()
                 + " checks; native GT config/Enchantment/Postea; synthetic NBT; world_access=false");
     }
 
@@ -162,12 +164,10 @@ public final class WeaponEnchantmentRegistrationContracts {
         nativeSource.save();
         WeaponEnchantments.registerLegacyTransformations(protectedSource);
         Loader loader = Loader.instance();
-        Field controllerField = Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        Field controllerField = com.miaokatze.gtsr.ContractSupport.field(Loader.class, "modController");
         Object previousController = controllerField.get(loader);
         LoadController controller = new LoadController(loader);
-        Field stateField = LoadController.class.getDeclaredField("state");
-        stateField.setAccessible(true);
+        Field stateField = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "state");
         stateField.set(controller, LoaderState.SERVER_ABOUT_TO_START);
         controllerField.set(loader, controller);
         try {
@@ -277,8 +277,7 @@ public final class WeaponEnchantmentRegistrationContracts {
 
     private static void replaceTable(Enchantment[] table) throws Exception {
         Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafeClass.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
+        Field singleton = com.miaokatze.gtsr.ContractSupport.field(unsafeClass, "theUnsafe");
         Object unsafe = singleton.get(null);
         Field field = Enchantment.class.getDeclaredField("enchantmentsList");
         Object base = unsafeClass.getMethod("staticFieldBase", Field.class)
@@ -343,10 +342,5 @@ public final class WeaponEnchantmentRegistrationContracts {
             transformed = true;
             return writer.toByteArray();
         }
-    }
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-        checks++;
     }
 }

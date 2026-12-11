@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.client.tooltip;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
@@ -95,9 +97,5 @@ final class SolarBoilerTooltipContract {
         int index = Arrays.binarySearch(points[0], stock);
         if (index < 0) throw new AssertionError("Missing curve sample at " + stock);
         return points[1][index];
-    }
-
-    private static void check(boolean condition, String what) {
-        if (!condition) throw new AssertionError(what);
     }
 }

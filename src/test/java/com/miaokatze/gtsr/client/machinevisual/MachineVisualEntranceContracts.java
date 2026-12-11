@@ -2,15 +2,11 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.machinevisual;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 /** Real admission policy; the binder supplies one complete group or refuses it without publishing partial cells. */
 public final class MachineVisualEntranceContracts {
-
-    private static int checks;
-
-    private static void check(boolean condition, String message) {
-        checks++;
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) {
         MachineVisualVisibility.Entrance entrance = new MachineVisualVisibility.Entrance();
@@ -39,6 +35,6 @@ public final class MachineVisualEntranceContracts {
             entrance.filter(3, 0, bind) == 0 && reads[0] == 7,
             "unmatched re-entry cannot claim restoration reservations");
         check(entrance.filter(0, 0, bind) == 0 && reads[0] == 7, "empty/effect-only host never queries materials");
-        System.out.println("PASS MachineVisualEntrance contracts: " + checks);
+        System.out.println("PASS MachineVisualEntrance contracts: " + checks());
     }
 }

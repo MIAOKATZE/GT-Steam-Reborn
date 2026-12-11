@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -21,23 +24,16 @@ import java.util.Set;
 /** Standalone Java8 contracts. Expected model streams come from an independent source-OBJ oracle. */
 public final class RigMeshDataContracts {
 
-    private static int checks;
-
     private interface Action {
 
         void run() throws Exception;
-    }
-
-    private static void check(boolean ok, String name) {
-        if (!ok) throw new AssertionError(name);
-        checks++;
     }
 
     private static void rejected(String name, Action action) throws Exception {
         try {
             action.run();
         } catch (IOException expected) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
             return;
         }
         throw new AssertionError("Accepted invalid input: " + name);
@@ -141,7 +137,7 @@ public final class RigMeshDataContracts {
                 .clear();
             throw new AssertionError("Mutable group view");
         } catch (UnsupportedOperationException expected) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
         }
         for (String ending : new String[] { "\r", "\r\n" }) check(
             resolvedDigest(obj(fixture().replace("\n", ending))).equals(resolvedDigest(mesh)),
@@ -315,7 +311,7 @@ public final class RigMeshDataContracts {
         check(models == active.size(), "Exactly the manifest models tested");
         check(indexed < oldPrimitive, "Retained primitive payload actually decreases");
         System.out.println(
-            "PASS checks=" + checks
+            "PASS checks=" + checks()
                 + " models="
                 + models
                 + " triangles="

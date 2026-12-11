@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -16,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,16 +38,11 @@ public final class RemasterCatalogContracts {
 
     private static final String BASE = "assets/gtsr/remaster/";
     private static final String PACKAGE = "com.miaokatze.gtsr.common.dimension.prosperity.remaster.";
-    private static int checks, declarations, knownMismatches;
+    private static int declarations, knownMismatches;
 
     private interface Action {
 
         void run() throws Exception;
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-        checks++;
     }
 
     private static void same(Object expected, Object actual, String message) {
@@ -129,8 +126,8 @@ public final class RemasterCatalogContracts {
         }
 
         Object call(String name, Class<?>[] types, Object... args) throws Exception {
-            Method method = loadClass(PACKAGE + "RemasterCatalog").getDeclaredMethod(name, types);
-            method.setAccessible(true);
+            Method method = com.miaokatze.gtsr.ContractSupport
+                .method(loadClass(PACKAGE + "RemasterCatalog"), name, types);
             return method.invoke(null, args);
         }
 
@@ -148,8 +145,7 @@ public final class RemasterCatalogContracts {
 
         @SuppressWarnings("unchecked")
         Map<Object, Object> cache(String owner, String name) throws Exception {
-            Field field = loadClass(PACKAGE + owner).getDeclaredField(name);
-            field.setAccessible(true);
+            Field field = com.miaokatze.gtsr.ContractSupport.field(loadClass(PACKAGE + owner), name);
             return (Map<Object, Object>) field.get(null);
         }
 
@@ -191,13 +187,10 @@ public final class RemasterCatalogContracts {
     }
 
     private static void declaration(String relative, String raw, JsonObject descriptor) throws Exception {
-        StringBuilder sha = new StringBuilder();
-        for (byte b : MessageDigest.getInstance("SHA-256")
-            .digest(raw.getBytes(StandardCharsets.UTF_8))) sha.append(String.format("%02x", b & 255));
-        if (sha.toString()
-            .equals(
-                descriptor.get("sha256")
-                    .getAsString()))
+        String sha = com.miaokatze.gtsr.ContractSupport.sha256(raw.getBytes(StandardCharsets.UTF_8));
+        if (sha.equals(
+            descriptor.get("sha256")
+                .getAsString()))
             declarations++;
         else {
             same("prefabs/fallen_foundry-v0.json.gz", relative, "Unexpected authored SHA mismatch");
@@ -354,7 +347,7 @@ public final class RemasterCatalogContracts {
                         runs.add(null);
                         throw new AssertionError("Slice runs became mutable");
                     } catch (UnsupportedOperationException expected) {
-                        checks++;
+                        com.miaokatze.gtsr.ContractSupport.recordCheck();
                     }
                     check(
                         loader.cache("RemasterPrefab", "SLICE_CACHE")
@@ -446,7 +439,7 @@ public final class RemasterCatalogContracts {
                 "Preserved authored SHA declarations: matches=" + declarations
                     + "; known fallen_foundry mismatch="
                     + knownMismatches);
-            System.out.println("Remaster contract checks: " + checks);
+            System.out.println("Remaster contract checks: " + checks());
         } finally {
             try (Stream<Path> paths = Files.walk(owned)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder())

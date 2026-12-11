@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.blocks;
 
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -11,7 +14,6 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.init.Blocks;
@@ -21,8 +23,6 @@ import net.minecraft.launchwrapper.Launch;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.util.IChatComponent;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
@@ -40,16 +40,10 @@ import cpw.mods.fml.common.registry.GameRegistry;
 public final class SingularityIdentityDropContract {
 
     private static sun.misc.Unsafe allocator;
-    private static int checks;
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, EventBootstrap.class.getName(), args)) return;
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        allocator = (sun.misc.Unsafe) field.get(null);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(EventBootstrap.class, args)) return;
+        allocator = com.miaokatze.gtsr.ContractSupport.unsafe();
         BlockRunawaySingularity block = new BlockRunawaySingularity();
         BlocksGTSR.runawaySingularity = block;
         GameRegistry.registerBlock(block, ItemBlockRunawaySingularity.class, "contract_singularity");
@@ -63,7 +57,7 @@ public final class SingularityIdentityDropContract {
         harvesting(block);
         knockback();
         System.out
-            .println("PASS singularity identity/drop contract: " + checks + " checks; isolated-patched-MC-no-game");
+            .println("PASS singularity identity/drop contract: " + checks() + " checks; isolated-patched-MC-no-game");
     }
 
     private static void identities(BlockRunawaySingularity block, ItemBlockRunawaySingularity item) throws Exception {
@@ -242,7 +236,8 @@ public final class SingularityIdentityDropContract {
         player.setPosition(2.5, 64.5, .5);
         world.nearby = new ArrayList<>(Arrays.asList(player, player));
         Explosion visual = new Explosion(world, null, .5, 64.5, .5, 4);
-        Method knockback = SingularityDropExplosion.class.getDeclaredMethod(
+        Method knockback = com.miaokatze.gtsr.ContractSupport.method(
+            SingularityDropExplosion.class,
             "knockbackEntities",
             World.class,
             Explosion.class,
@@ -250,7 +245,6 @@ public final class SingularityIdentityDropContract {
             double.class,
             double.class,
             float.class);
-        knockback.setAccessible(true);
         knockback.invoke(null, world, visual, .5, 64.5, .5, 4F);
         Vec3 impulse = (Vec3) visual.func_77277_b()
             .get(player);
@@ -283,14 +277,8 @@ public final class SingularityIdentityDropContract {
     }
 
     private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = com.miaokatze.gtsr.ContractSupport.field(type, name);
         field.set(target, value);
-    }
-
-    private static void require(boolean value, String message) {
-        checks++;
-        if (!value) throw new AssertionError(message);
     }
 
     public static final class EventBootstrap {
@@ -405,13 +393,9 @@ public final class SingularityIdentityDropContract {
         }
     }
 
-    private static final class FixturePlayer extends EntityPlayer {
+    private static final class FixturePlayer extends com.miaokatze.gtsr.BaseFixturePlayer {
 
         private int attacks;
-
-        private FixturePlayer() {
-            super(null, null);
-        }
 
         @Override
         public float getEyeHeight() {
@@ -422,19 +406,6 @@ public final class SingularityIdentityDropContract {
         public boolean attackEntityFrom(net.minecraft.util.DamageSource source, float damage) {
             attacks++;
             return true;
-        }
-
-        @Override
-        public void addChatMessage(IChatComponent message) {}
-
-        @Override
-        public boolean canCommandSenderUseCommand(int level, String command) {
-            return false;
-        }
-
-        @Override
-        public ChunkCoordinates getPlayerCoordinates() {
-            return new ChunkCoordinates(0, 64, 0);
         }
     }
 }

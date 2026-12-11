@@ -3,7 +3,12 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.get;
+import static com.miaokatze.gtsr.ContractSupport.set;
+
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
@@ -59,17 +64,12 @@ public final class KineticArrayContracts {
     private static Item input;
     private static Item product;
     private static GTRecipe recipe;
-    private static int checks;
 
     private KineticArrayContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, KineticArrayContracts.class.getName(), args)) return;
-        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(KineticArrayContracts.class, args)) return;
+        Method setup = com.miaokatze.gtsr.ContractSupport.method(PortableWeaponRecipeContracts.class, "bootstrapGt");
         setup.invoke(null);
         // Initialize the real GT frame metadata before the shared part catalog captures it.
         var materialIds = MaterialsIDMap.class.getDeclaredConstructor();
@@ -86,9 +86,11 @@ public final class KineticArrayContracts {
         BlocksGTSR.aluminiumGearbox = allocate(BlockSteamComponent.class);
         BlocksGTSR.stainlessSteelGearbox = allocate(BlockSteamComponent.class);
         BlocksGTSR.tungstenSteelGearbox = allocate(BlockTungstenSteelGearbox.class);
-        GTModHandler.sSuperHeatedSteamFluidIDs.add(FluidRegistry.getFluid("ic2superheatedsteam").getID());
-        Method item = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
-        item.setAccessible(true);
+        GTModHandler.sSuperHeatedSteamFluidIDs.add(
+            FluidRegistry.getFluid("ic2superheatedsteam")
+                .getID());
+        Method item = com.miaokatze.gtsr.ContractSupport
+            .method(PortableWeaponRecipeContracts.class, "item", String.class);
         input = (Item) item.invoke(null, "gtsr_kinetic_contract:input");
         product = (Item) item.invoke(null, "gtsr_kinetic_contract:product");
         recipe = GTValues.RA.stdBuilder()
@@ -107,12 +109,13 @@ public final class KineticArrayContracts {
         pressureFuelWork();
         constructionMaterialOrder();
         materialSyncAndLegacyNbt();
-        System.out.println("PASS kinetic array: " + checks + " checks; GT=.277; game_started=false");
+        System.out.println("PASS kinetic array: " + checks() + " checks; GT=.277; game_started=false");
     }
 
     private static void oldBudgetBaseline() throws Exception {
         ItemStack stock = new ItemStack(input, 4);
-        OverclockCalculator calculator = OverclockCalculator.ofNoOverclock(recipe).setEUtDiscount(.6);
+        OverclockCalculator calculator = OverclockCalculator.ofNoOverclock(recipe)
+            .setEUtDiscount(.6);
         ParallelHelper old = new ParallelHelper().setRecipe(recipe)
             .setMachine(new Machine(1), false, false)
             .setItemInputs(stock)
@@ -123,7 +126,10 @@ public final class KineticArrayContracts {
             .setOutputCalculation(true)
             .setCalculator(calculator)
             .build();
-        check(old.getResult().wasSuccessful() && old.getCurrentParallel() == 1, "old native budget admits one");
+        check(
+            old.getResult()
+                .wasSuccessful() && old.getCurrentParallel() == 1,
+            "old native budget admits one");
         check(stock.stackSize == 3 && old.getItemOutputs()[0].stackSize == 1, "old native input/output one");
     }
 
@@ -134,7 +140,10 @@ public final class KineticArrayContracts {
             Machine machine = new Machine(tier);
             ItemStack stock = new ItemStack(input, 8);
             ProcessingLogic logic = machine.logic(stock);
-            check(logic.process().wasSuccessful(), "material " + tier + " starts");
+            check(
+                logic.process()
+                    .wasSuccessful(),
+                "material " + tier + " starts");
             check(logic.getCurrentParallels() == parallels[tier - 1], "material native parallel " + tier);
             check(stock.stackSize == 8 - parallels[tier - 1], "material native actual consumption " + tier);
             check(logic.getOutputItems()[0].stackSize == parallels[tier - 1], "material native actual output " + tier);
@@ -149,7 +158,10 @@ public final class KineticArrayContracts {
         largeSupply.maxParallel = 4;
         ItemStack four = new ItemStack(input, 4);
         ProcessingLogic logic = largeSupply.logic(four);
-        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 4, "ample single supply admits four");
+        check(
+            logic.process()
+                .wasSuccessful() && logic.getCurrentParallels() == 4,
+            "ample single supply admits four");
         check(four.stackSize == 0 && logic.getOutputItems()[0].stackSize == 4, "four actual inputs and outputs");
         check(logic.getCalculatedEut() == 58, "four native discounted recipes cost 58 EU/t");
     }
@@ -160,7 +172,8 @@ public final class KineticArrayContracts {
         int[] expected = { 4, 8, 16, 32 };
         for (int i = 0; i < fuels.length; i++) {
             check(MTEKineticProcessingArray.fuelSpeed(fuels[i]) == expected[i], "kinetic fuel speed " + fuels[i]);
-            check(MTEKineticProcessingArray.fuelParallelLimit(8, fuels[i]) == (i < 2 ? 8 : 16),
+            check(
+                MTEKineticProcessingArray.fuelParallelLimit(8, fuels[i]) == (i < 2 ? 8 : 16),
                 "kinetic fuel multiplies the configured base parallel once " + fuels[i]);
         }
         check(SteamWorkBudget.charge(503, 50, 0, 32) == 321, "first 32 units use the exact frozen work fraction");
@@ -180,16 +193,22 @@ public final class KineticArrayContracts {
             ItemStack stock = new ItemStack(input, stockSize);
             ProcessingLogic logic = machine.logic(stock);
             int expectedParallel = Math.min(stockSize, 16);
-            check(logic.process().wasSuccessful() && logic.getCurrentParallels() == expectedParallel,
+            check(
+                logic.process()
+                    .wasSuccessful() && logic.getCurrentParallels() == expectedParallel,
                 "native supercritical preview and commit use the same scaled limit");
-            check(stock.stackSize == stockSize - expectedParallel
-                && logic.getOutputItems()[0].stackSize == expectedParallel,
+            check(
+                stock.stackSize == stockSize - expectedParallel
+                    && logic.getOutputItems()[0].stackSize == expectedParallel,
                 "native supercritical commitment consumes only actual available recipe portions");
             check(machine.steam.getFluid().amount == 10000, "native recipe preflight does not debit steam");
         }
         machine.steam.contents(new FluidStack(supercritical, 1));
         ItemStack stock = new ItemStack(input, 20);
-        check(!machine.logic(stock).process().wasSuccessful() && stock.stackSize == 20,
+        check(
+            !machine.logic(stock)
+                .process()
+                .wasSuccessful() && stock.stackSize == 20,
             "advanced fuel peak admission rejects a shortage before material debit");
     }
 
@@ -199,18 +218,27 @@ public final class KineticArrayContracts {
         panel.setPowerPanelMaxParallel(1);
         ItemStack stock = new ItemStack(input, 4);
         ProcessingLogic logic = panel.logic(stock);
-        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "native panel cap one");
+        check(
+            logic.process()
+                .wasSuccessful() && logic.getCurrentParallels() == 1,
+            "native panel cap one");
         check(stock.stackSize == 3 && logic.getOutputItems()[0].stackSize == 1, "panel actual input/output one");
 
         Machine single = new Machine(1);
         logic = single.logic(new ItemStack(input, 1));
-        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "single input is limiting");
+        check(
+            logic.process()
+                .wasSuccessful() && logic.getCurrentParallels() == 1,
+            "single input is limiting");
 
         Machine limitedOutput = new Machine(1);
         limitedOutput.output.mInventory[0] = new ItemStack(product, 63);
         stock = new ItemStack(input, 4);
         logic = limitedOutput.logic(stock);
-        check(logic.process().wasSuccessful() && logic.getCurrentParallels() == 1, "native output protection cap one");
+        check(
+            logic.process()
+                .wasSuccessful() && logic.getCurrentParallels() == 1,
+            "native output protection cap one");
         check(stock.stackSize == 3 && logic.getOutputItems()[0].stackSize == 1, "output cap consumes one");
         check(limitedOutput.output.mInventory[0].stackSize == 63, "preview leaves output inventory untouched");
 
@@ -219,7 +247,9 @@ public final class KineticArrayContracts {
         stock = new ItemStack(input, 4);
         logic = noSteam.logic(stock);
         CheckRecipeResult result = logic.process();
-        check(!result.wasSuccessful() && stock.stackSize == 4, "one litre short of discounted steam rejects before input");
+        check(
+            !result.wasSuccessful() && stock.stackSize == 4,
+            "one litre short of discounted steam rejects before input");
         check(noSteam.steam.getFluid().amount == 115, "failed preview preserves steam");
 
         Machine fullCooling = new Machine(1);
@@ -227,7 +257,10 @@ public final class KineticArrayContracts {
         list(fullCooling, "mPressureCoolingHatches").add(cooling);
         stock = new ItemStack(input, 4);
         logic = fullCooling.logic(stock);
-        check(!logic.process().wasSuccessful() && stock.stackSize == 4, "full cooling rejects before input");
+        check(
+            !logic.process()
+                .wasSuccessful() && stock.stackSize == 4,
+            "full cooling rejects before input");
         check(fullCooling.steam.getFluid().amount == 10000, "full cooling preserves steam");
     }
 
@@ -242,12 +275,15 @@ public final class KineticArrayContracts {
         Cooling denseTank = new Cooling(dense.coolant());
         var denseCooling = Collections.singletonList(denseTank);
         account.credit(dense, 1, divisor);
-        check(SteamWorkBudget.hasCoolingRoom(account, dense, 1_600, denseCooling),
+        check(
+            SteamWorkBudget.hasCoolingRoom(account, dense, 1_600, denseCooling),
             "a full condenser still permits work that does not use a whole litre of dense steam");
         check(account.spend(dense, 1_600, divisor), "pay work from the dense steam credit");
-        check(SteamWorkBudget.hasCoolingRoom(account, dense, 399, denseCooling),
+        check(
+            SteamWorkBudget.hasCoolingRoom(account, dense, 399, denseCooling),
             "fractional steam remains below one litre");
-        check(!SteamWorkBudget.hasCoolingRoom(account, dense, 400, denseCooling),
+        check(
+            !SteamWorkBudget.hasCoolingRoom(account, dense, 400, denseCooling),
             "one complete litre needs condenser room");
         denseTank.freeOneLitre();
         check(SteamWorkBudget.hasCoolingRoom(account, dense, 400, denseCooling), "one litre of room is enough");
@@ -257,19 +293,24 @@ public final class KineticArrayContracts {
         Cooling waterTank = new Cooling(steam.coolant());
         var waterCooling = Collections.singletonList(waterTank);
         account.credit(steam, 159, 1);
-        check(SteamWorkBudget.hasCoolingRoom(account, steam, 159, waterCooling),
+        check(
+            SteamWorkBudget.hasCoolingRoom(account, steam, 159, waterCooling),
             "159 litres of steam do not produce water");
         check(account.spend(steam, 159, 1), "pay 159 litres of ordinary steam");
         SteamFuelAccount restored = new SteamFuelAccount();
         restored.load(account.save());
-        check(!SteamWorkBudget.hasCoolingRoom(restored, steam, 1, waterCooling),
+        check(
+            !SteamWorkBudget.hasCoolingRoom(restored, steam, 1, waterCooling),
             "after reload 159 plus one litre of steam needs room for one litre of water");
         restored.credit(steam, 1, 1);
         check(restored.spend(steam, 1, 1), "complete one litre of water");
         check(!SteamWorkBudget.hasCoolingRoom(restored, steam, 0, waterCooling), "existing water still needs room");
         waterTank.freeOneLitre();
-        check(SteamWorkBudget.hasCoolingRoom(restored, steam, 0, waterCooling), "one litre of room accepts pending water");
-        check(SteamWorkBudget.hasCoolingRoom(restored, dense, 399, denseCooling) && restored.pendingCoolant() == 1,
+        check(
+            SteamWorkBudget.hasCoolingRoom(restored, steam, 0, waterCooling),
+            "one litre of room accepts pending water");
+        check(
+            SteamWorkBudget.hasCoolingRoom(restored, dense, 399, denseCooling) && restored.pendingCoolant() == 1,
             "previewing a different fuel neither reserves room for old cooling nor changes that account");
     }
 
@@ -301,16 +342,19 @@ public final class KineticArrayContracts {
                 check(account.spend(fuel, 17, 1), "register new work steam as physically consumed");
                 flushCooling.invoke(machine);
             }
-            check(shared.getFluid() == null && account.pendingCoolant() == 17,
+            check(
+                shared.getFluid() == null && account.pendingCoolant() == 17,
                 "shared tank stays free while recipe fluid is pending even on the legacy in-flight path");
             check(machine.finishFluidOutput(), "native fluid output commits before deferred cooling");
-            check(shared.getFluid() != null && shared.getFluid().getFluid() == recipeFluid
-                && shared.getFluid().amount == 12 && account.pendingCoolant() == 17,
+            check(
+                shared.getFluid() != null && shared.getFluid()
+                    .getFluid() == recipeFluid && shared.getFluid().amount == 12 && account.pendingCoolant() == 17,
                 "incompatible shared tank keeps the cooling debt while delivering the actual recipe output");
             shared.drain(12, true);
             flushCooling.invoke(machine);
-            check(shared.getFluid() != null && shared.getFluid().getFluid() == fuel.coolant()
-                && shared.getFluid().amount == 17 && account.pendingCoolant() == 0,
+            check(
+                shared.getFluid() != null && shared.getFluid()
+                    .getFluid() == fuel.coolant() && shared.getFluid().amount == 17 && account.pendingCoolant() == 0,
                 "deferred cooling resumes when the tank is free, with no loss or duplication");
         }
     }
@@ -330,16 +374,18 @@ public final class KineticArrayContracts {
         for (int i = 0; i < savedMaterialIds.length; i++) {
             Pair<Block, Integer> choice = choices.get(i);
             Integer material = materialOf.apply(choice.getLeft(), choice.getRight());
-            check(material != null && material == savedMaterialIds[i],
+            check(
+                material != null && material == savedMaterialIds[i],
                 part + " channel " + (i + 1) + " resolves to the expected saved material ID");
-            check(RebuiltMachineMaterials.materialRank(savedMaterialIds[i]) == i + 2,
+            check(
+                RebuiltMachineMaterials.materialRank(savedMaterialIds[i]) == i + 2,
                 part + " channel " + (i + 1) + " follows steam material progression");
         }
     }
 
     private static void materialSyncAndLegacyNbt() throws Exception {
-        Method texture = MTEKineticProcessingArray.class.getDeclaredMethod("getCasingTextureIndex");
-        texture.setAccessible(true);
+        Method texture = com.miaokatze.gtsr.ContractSupport
+            .method(MTEKineticProcessingArray.class, "getCasingTextureIndex");
         int[] expected = { 16, 50, 48, 17, 49 };
         for (int tier = 1; tier <= expected.length; tier++) {
             Machine server = new Machine(tier);
@@ -358,7 +404,8 @@ public final class KineticArrayContracts {
             legacy.setInteger("mCasingTier", 1);
             Machine restored = new Machine(1);
             restored.loadNBTData(legacy);
-            check(restored.mMaterialTier == tier && restored.mPipeTier == tier && restored.mGearTier == tier,
+            check(
+                restored.mMaterialTier == tier && restored.mPipeTier == tier && restored.mGearTier == tier,
                 "legacy NBT restores shared material " + tier);
             check(((Integer) texture.invoke(restored)) == 16, "unvalidated reload uses steel fallback " + tier);
         }
@@ -367,33 +414,9 @@ public final class KineticArrayContracts {
         check(empty.mMaterialTier == -1 && ((Integer) texture.invoke(empty)) == 16, "old missing material uses steel");
     }
 
-    private static <T> T allocate(Class<T> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field field = unsafe.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        return type.cast(unsafe.getMethod("allocateInstance", Class.class).invoke(field.get(null), type));
-    }
-
-    private static Object get(Object owner, String name) throws Exception {
-        Field field = MTEKineticProcessingArray.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(owner);
-    }
-
-    private static void set(Object owner, String name, Object value) throws Exception {
-        Field field = MTEKineticProcessingArray.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(owner, value);
-    }
-
     @SuppressWarnings("unchecked")
     private static List<Object> list(Object owner, String name) throws Exception {
         return (List<Object>) get(owner, name);
-    }
-
-    private static void check(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
-        checks++;
     }
 
     private static final class Machine extends MTEKineticProcessingArray {
@@ -405,9 +428,7 @@ public final class KineticArrayContracts {
         private Machine(int tier) throws Exception {
             super("kinetic_contract");
             BaseMetaTileEntity tile = new BaseMetaTileEntity();
-            Field facing = BaseMetaTileEntity.class.getDeclaredField("mFacing");
-            facing.setAccessible(true);
-            facing.set(tile, ForgeDirection.NORTH);
+            set(BaseMetaTileEntity.class, tile, "mFacing", ForgeDirection.NORTH);
             setBaseMetaTileEntity(tile);
             setMaterialTier(tier);
             fixAllIssues();

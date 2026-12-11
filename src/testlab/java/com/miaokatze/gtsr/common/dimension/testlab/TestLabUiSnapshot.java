@@ -584,13 +584,6 @@ final class TestLabUiSnapshot {
     }
 
     private static Field field(Class<?> type, String name) throws NoSuchFieldException {
-        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            try {
-                Field field = current.getDeclaredField(name);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) { /* next superclass */ }
-        }
-        throw new NoSuchFieldException(type.getName() + "." + name);
+        return TestLabReflect.findField(type, name);
     }
 }

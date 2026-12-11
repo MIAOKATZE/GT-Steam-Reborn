@@ -3,8 +3,13 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.invoke;
+import static com.miaokatze.gtsr.ContractSupport.set;
+
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -49,23 +54,18 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
  */
 public final class BossCombatContracts {
 
-    private static int checks;
-    private static Object allocator;
-    private static Method allocate;
-
     private BossCombatContracts() {}
 
     public static void main(String[] args) throws Exception {
         // Reuse the existing test bootstrap rather than a second copy of FML/MC initialization.
         Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, EventBootstrap.class.getName(), args)) return;
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafe.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        allocator = singleton.get(null);
-        allocate = unsafe.getMethod("allocateInstance", Class.class);
+        if (!(Boolean) invoke(
+            bootstrap,
+            null,
+            "enter",
+            new Class<?>[] { String.class, String[].class },
+            EventBootstrap.class.getName(),
+            args)) return;
         for (Class<?> type : Arrays.asList(EntityPlayer.class, Potion.class, AttributeModifier.class))
             System.out.println(
                 "BOSS ORACLE " + type.getName()
@@ -79,7 +79,7 @@ public final class BossCombatContracts {
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
-        System.out.println("BOSS CONTRACT PASS checks=" + checks + " scope=isolated-patched-MC-no-game");
+        System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
     }
 
     private static void timing() {
@@ -237,8 +237,7 @@ public final class BossCombatContracts {
         fractional.heal(10);
         equal(10.5, fractional.getHealth(), "fractional healing restriction ends with real Potion expiry");
         // A bounded native RangedAttribute fixture also covers packs retaining vanilla's minimum of one.
-        Field minimum = RangedAttribute.class.getDeclaredField("minimumValue");
-        minimum.setAccessible(true);
+        Field minimum = com.miaokatze.gtsr.ContractSupport.field(RangedAttribute.class, "minimumValue");
         double originalMinimum = minimum.getDouble(SharedMonsterAttributes.maxHealth);
         try {
             minimum.setDouble(SharedMonsterAttributes.maxHealth, 1D);
@@ -266,23 +265,13 @@ public final class BossCombatContracts {
     }
 
     private static FixturePlayer player() throws Exception {
-        WorldServer world = (WorldServer) allocate(WorldServer.class);
+        WorldServer world = allocate(WorldServer.class);
         set(World.class, world, "worldAccesses", new ArrayList<>());
         set(World.class, world, "worldInfo", new WorldInfo(new NBTTagCompound()));
-        FixturePlayer player = (FixturePlayer) allocate(FixturePlayer.class);
+        FixturePlayer player = allocate(FixturePlayer.class);
         player.worldObj = world;
         player.initialize();
         return player;
-    }
-
-    private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
-
-    private static Object allocate(Class<?> type) throws Exception {
-        return allocate.invoke(allocator, type);
     }
 
     public static final class EventBootstrap {
@@ -296,11 +285,6 @@ public final class BossCombatContracts {
 
     private static void equal(double expected, double actual, String message) {
         check(Math.abs(expected - actual) < .0001, message + " expected=" + expected + " actual=" + actual);
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-        checks++;
     }
 
     public static final class HurtCancellation {

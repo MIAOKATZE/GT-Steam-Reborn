@@ -132,10 +132,8 @@ class SteamAccountAndTurbinePropertyTest {
     @Property(tries = 200)
     void predictedCoolantAndCoolantWorkLimitAreExactDuals(@ForAll("fuels") SteamFuel initialFuel,
         @ForAll("fuels") SteamFuel candidate, @ForAll boolean useBillingDivisor,
-        @ForAll @IntRange(min = 0, max = 5000) int preloadWork,
-        @ForAll @IntRange(min = 0, max = 5000) int preSpendWork,
-        @ForAll @IntRange(min = 0, max = 10_000) int room,
-        @ForAll @IntRange(min = 0, max = 200_000) int maximum) {
+        @ForAll @IntRange(min = 0, max = 5000) int preloadWork, @ForAll @IntRange(min = 0, max = 5000) int preSpendWork,
+        @ForAll @IntRange(min = 0, max = 10_000) int room, @ForAll @IntRange(min = 0, max = 200_000) int maximum) {
         int divisor = divisorFor(candidate, useBillingDivisor);
         int initDivisor = divisorFor(initialFuel, useBillingDivisor);
 
@@ -214,8 +212,7 @@ class SteamAccountAndTurbinePropertyTest {
     @Property(tries = 200)
     void fuelSwitchZeroReceiptAndMissingReceiverRulesHold(@ForAll("fuels") SteamFuel first,
         @ForAll("fuels") SteamFuel second, @ForAll @IntRange(min = 1, max = 200) int firstLitres,
-        @ForAll @IntRange(min = 0, max = 5000) int firstSpend,
-        @ForAll @IntRange(min = 1, max = 200) int secondLitres) {
+        @ForAll @IntRange(min = 0, max = 5000) int firstSpend, @ForAll @IntRange(min = 1, max = 200) int secondLitres) {
         int d1 = first.billingDivisor();
         int d2 = second.billingDivisor();
 
@@ -268,8 +265,7 @@ class SteamAccountAndTurbinePropertyTest {
     @Property(tries = 200)
     void nbtSaveLoadRoundTripIsExactAndSanitizesCorruptInput(@ForAll("fuels") SteamFuel fuel,
         @ForAll boolean emptyAccount, @ForAll boolean useBillingDivisor,
-        @ForAll @IntRange(min = 1, max = 500) int litres,
-        @ForAll @IntRange(min = 0, max = 20_000) int spendWork,
+        @ForAll @IntRange(min = 1, max = 500) int litres, @ForAll @IntRange(min = 0, max = 20_000) int spendWork,
         @ForAll @IntRange(min = 0, max = 2000) int probeWork) {
         int divisor = divisorFor(fuel, useBillingDivisor);
         SteamFuelAccount account = new SteamFuelAccount();
@@ -327,7 +323,10 @@ class SteamAccountAndTurbinePropertyTest {
         int rated = HeavySteamTurbineCycle.ratedSteam(tier, fuel);
         int limit = HeavySteamTurbineCycle.efficiencyLimit(tier, fuel);
 
-        assertEquals(0, s.credit() % HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU, "nextCredit must be a multiple of 200");
+        assertEquals(
+            0,
+            s.credit() % HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU,
+            "nextCredit must be a multiple of 200");
         assertTrue(s.credit() >= 0, "nextCredit must be non-negative");
         assertTrue(s.steam() >= 0 && s.steam() <= rated, "steam must lie in [0, rated]");
         assertTrue(s.steam() <= availableSteam && s.steam() <= coolantSteamRoom, "steam must respect supply & coolant");
@@ -384,9 +383,10 @@ class SteamAccountAndTurbinePropertyTest {
         @ForAll @Size(6) List<@IntRange(min = 0, max = 3) Integer> states) {
         // state per fuel in SteamFuel.PRIORITY order: 0=absent(null), 1=blocked(steam=0), 2=partial, 3=fullFlow
         if (prepaidOrdinarySteam > 0) {
-            SteamFuel picked = HeavySteamTurbineCycle.selectFuel(tier, prepaidOrdinarySteam, f -> {
-                throw new AssertionError("prepaidOrdinarySteam > 0 must return STEAM before probing");
-            });
+            SteamFuel picked = HeavySteamTurbineCycle.selectFuel(
+                tier,
+                prepaidOrdinarySteam,
+                f -> { throw new AssertionError("prepaidOrdinarySteam > 0 must return STEAM before probing"); });
             assertEquals(SteamFuel.STEAM, picked);
             return;
         }
@@ -401,7 +401,8 @@ class SteamAccountAndTurbinePropertyTest {
             } else if (mode == 1) {
                 previews.put(f, HeavySteamTurbineCycle.settle(tier, f, 100, 0, rated, 1_000_000, 0));
             } else if (mode == 2) {
-                previews.put(f, HeavySteamTurbineCycle.settle(tier, f, 100, 0, Math.max(1, rated / 2), 1_000_000, rated));
+                previews
+                    .put(f, HeavySteamTurbineCycle.settle(tier, f, 100, 0, Math.max(1, rated / 2), 1_000_000, rated));
             } else {
                 previews.put(f, HeavySteamTurbineCycle.settle(tier, f, 100, 0, rated, 1_000_000, rated));
             }
@@ -410,7 +411,8 @@ class SteamAccountAndTurbinePropertyTest {
         SteamFuel actual = HeavySteamTurbineCycle.selectFuel(tier, 0, previews::get);
 
         // Declarative priority oracle:
-        // 1. Highest speed group with at least one usable fuel (steam > 0): prefer fullFlow over partial, dense over ordinary.
+        // 1. Highest speed group with at least one usable fuel (steam > 0): prefer fullFlow over partial, dense over
+        // ordinary.
         // 2. Otherwise, first stocked allowed fuel in PRIORITY order (or null if none).
         SteamFuel expected = null;
         int[] speedGroups = { 16, 4, 1 };

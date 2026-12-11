@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,7 +20,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
-import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -287,194 +288,205 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                     input.setInventorySlotContents(0, ore.copy());
                     requestBatch(elapsedTicks);
                 }
-            } else if (phase == 17 && restartMeNetwork.ready() && elapsedTicks - restartMeBoundAt >= 60
+            } else if (phase == 17 && restartMeNetwork.ready()
+                && elapsedTicks - restartMeBoundAt >= 60
                 && center.mMachine
                 && center.mInputBusses.contains(input.getMetaTileEntity())
-                && !center.operationStatus().getBoolean("CheckingFormation")) {
-                restartMeNetwork.supplyItem(ore, ORE_COUNT);
-                ItemStack sentinel = new ItemStack(Items.stick);
-                restartMeNetwork.supplyItem(sentinel, 1);
-                Map<String, Long> stock = restartMeNetwork.inputItems();
-                require(
-                    stock.size() == 2 && stock.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == ORE_COUNT
-                        && stock.getOrDefault(TestLabCenterSaturation.key(sentinel), 0L) == 1L,
-                    "The finite native restart cell did not receive the ore and sentinel");
-                requestBatch(elapsedTicks);
-            } else if (phase == 3 && paidBatchCheckpointReady(elapsedTicks)) {
-                blockOutputsForCheckpoint();
-                require(input.getStackInSlot(0) == null, "Paid copper remains in real input bus");
-                require(quantity(output, product) == 0, "Outputs appeared before recipe completion");
-                checkpoint = new NBTTagCompound();
-                center.saveNBTData(checkpoint);
-                require(
-                    center.getProgresstime() == center.batchProgress()
-                        && center.maxProgresstime() == checkpoint.getInteger("CenterDuration")
-                        && center.mOutputItems != null
-                        && Arrays.stream(center.mOutputItems)
-                            .filter(product::isItemEqual)
-                            .mapToInt(s -> s.stackSize)
-                            .sum() == expected,
-                    "GT's recipe panel did not receive the paid batch progress and rolled item quantity");
-                require(
-                    !checkpoint.hasKey("mOutputItemsLength") && !checkpoint.hasKey("mMaxProgresstime"),
-                    "GT UI mirrors became a second saved batch");
-                FluidStack water = cooling.getFluid();
-                coolingAtCheckpoint = water == null ? null : water.copy();
-                require(
-                    checkpoint.getInteger("CenterSteamKind") == SteamGrade.STEAM.ordinal(),
-                    "The ordinary input displaced the dedicated steam hatch");
-                require(ordinaryInput.getFluid().amount == STEAM_FILL, "Ordinary input unexpectedly drained");
-                steamAtPause = steam.getFluid().amount;
-                withheld = steam.drain(steamAtPause, true);
-                require(withheld != null && withheld.amount == steamAtPause, "Could not suspend dedicated steam supply");
-                pauseAt = elapsedTicks;
-                phase = 4;
-            } else if (phase == 4 && elapsedTicks >= pauseAt + 8) {
-                require(
-                    center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
-                    "Discontinuous steam advanced progress");
-                center.loadNBTData(checkpoint);
-                CenterGraph restored = center.graphSnapshot()
-                    .get(0);
-                require(
-                    restored.inputPosition != null && restored.inputPosition.x == -30
-                        && restored.inputPosition.y == 64
-                        && restored.outputPosition != null
-                        && restored.outputPosition.x == 390
-                        && restored.outputPosition.y == 86,
-                    "Controller NBT lost graph bus positions");
-                // Restore the paired tank too: cooling can drain its backlog during a stalled batch.
-                cooling.setFillableStack(coolingAtCheckpoint);
-                require(center.batchSequence() == initialSequence + 1, "NBT restore changed batch identity");
-                require(
-                    center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
-                    "NBT restore lost saved progress");
-                require(steam.fill(ForgeDirection.UNKNOWN, withheld, true) == withheld.amount,
-                    "Could not restore the withheld dedicated steam supply");
-                pauseAt = elapsedTicks;
-                TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, controllerChunk);
-                controllerSuspended = true;
-                world.theChunkProviderServer
-                    .unloadChunksIfNotNearSpawn(controllerChunk.chunkXPos, controllerChunk.chunkZPos);
-                phase = 15;
-            } else if (phase == 15) {
-                if (world.theChunkProviderServer.chunkExists(controllerChunk.chunkXPos, controllerChunk.chunkZPos)) {
-                    require(elapsedTicks - pauseAt < 20, "Controller chunk never unloaded on the native provider tick");
-                    return null;
-                }
-                require(
-                    center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
-                    "Controller ticked while its chunk was unloading");
-                if (controllerSuspended) {
-                    TestLabRuntime.INSTANCE.resumeTaskChunk(this, world, controllerChunk);
-                    controllerSuspended = false;
-                }
-                TestLabFixtures.requireChunk(world, controllerChunk.chunkXPos, controllerChunk.chunkZPos);
-                IGregTechTileEntity restoredController = tile(world, 0);
-                require(restoredController != controller, "Chunk reload reused the original live controller");
-                controller = restoredController;
-                center = (MTEMineralIntegrationCenter) controller.getMetaTileEntity();
-                input = tile(world, 5);
-                output = tile(world, -5);
-                steam = (MTEHatchHighPressureSteamInput) tile(world, 7).getMetaTileEntity();
-                ordinaryInput = (MTEHatchInput) tile(world, 3).getMetaTileEntity();
-                cooling = (MTESteamCoolingHatch) tile(world, -7).getMetaTileEntity();
-                require(
-                    center.batchSequence() == initialSequence + 1
-                        && center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
-                    "Native chunk read did not restore the paid batch");
-                require(
-                    input.getStackInSlot(0) == null && quantity(output, product) == 0,
-                    "Native chunk reload duplicated input or output");
-                require(controller.isAllowedToWork(), "Reload changed the controller's work switch");
-                reloadedController = true;
-                pauseAt = elapsedTicks;
-                phase = 5;
-            } else if (phase == 5) {
-                if (elapsedTicks >= pauseAt + 5) require(
-                    center.operationStatus()
-                        .getInteger("Sectors") == 1,
-                    "Saved formation did not resume promptly with its footprint loaded");
-                if (center.batchProgress() < checkpoint.getInteger("CenterDuration")) return null;
-                require(quantity(output, product) == 0, "Full output bus accepted more products");
-                NBTTagCompound after = new NBTTagCompound();
-                center.saveNBTData(after);
-                require(
-                    after.getTagList("CenterItemOutputs", 10)
-                        .tagCount() > 0,
-                    "Full bus lost pending outputs");
-                long paid = FUEL_FILL - steam.getFluid().amount;
-                int density = SteamGrade.STEAM.getDivisor();
-                require(
-                    paid == (checkpoint.getLong("CenterSteam") + density - 1) / density,
-                    "Steam paid is not the frozen batch total");
-                expectedWater = paid * density / 160;
-                ItemStack nearlyFull = product.copy();
-                nearlyFull.stackSize = nearlyFull.getMaxStackSize() - expected + 1;
-                output.setInventorySlotContents(0, nearlyFull);
-                pauseAt = elapsedTicks;
-                phase = 14;
-            } else if (phase == 14 && elapsedTicks >= pauseAt + 12) {
-                require(
-                    quantity(output, product) == product.getMaxStackSize() - expected + 1,
-                    "Output transaction ejected a partial batch into the available space");
-                require(center.batchSequence() == initialSequence + 1, "An unpaid or undelivered batch started again");
-                for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
-                phase = 6;
-            } else if (phase == 6) {
-                outputCount = quantity(output, product);
-                require(outputCount == 0 || outputCount == expected, "The output bus received part of a batch");
-                FluidStack water = cooling.getFluid();
-                int waterAmount = water == null ? 0 : water.amount;
-                require(
-                    waterAmount <= expectedWater,
-                    "Condensate was duplicated: " + waterAmount + "/" + expectedWater);
-                if (outputCount == expected && waterAmount == expectedWater) {
+                && !center.operationStatus()
+                    .getBoolean("CheckingFormation")) {
+                        restartMeNetwork.supplyItem(ore, ORE_COUNT);
+                        ItemStack sentinel = new ItemStack(Items.stick);
+                        restartMeNetwork.supplyItem(sentinel, 1);
+                        Map<String, Long> stock = restartMeNetwork.inputItems();
+                        require(
+                            stock.size() == 2 && stock.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == ORE_COUNT
+                                && stock.getOrDefault(TestLabCenterSaturation.key(sentinel), 0L) == 1L,
+                            "The finite native restart cell did not receive the ore and sentinel");
+                        requestBatch(elapsedTicks);
+                    } else
+                if (phase == 3 && paidBatchCheckpointReady(elapsedTicks)) {
+                    blockOutputsForCheckpoint();
+                    require(input.getStackInSlot(0) == null, "Paid copper remains in real input bus");
+                    require(quantity(output, product) == 0, "Outputs appeared before recipe completion");
+                    checkpoint = new NBTTagCompound();
+                    center.saveNBTData(checkpoint);
                     require(
-                        water == null || water.getFluid() == FluidRegistry.getFluid("ic2distilledwater"),
-                        "Invalid condensate");
-                    Map<String, Object> report = new LinkedHashMap<>();
-                    report.put("hatchCasingTexturesByTowerTier", hatchTexturesByTier);
-                    report.put("hatchesKeptDuringTowerRebuild", hatches.size());
-                    report.put("restoredGraphBusPositions", true);
-                    report.put("copperCrusherProductAcceptedByNativeWasher", true);
-                    report.put("presetRawSamplesFollowFourProcessStagesWithoutStock", true);
-                    report.put("fourRequiredPortsFormed", true);
-                    report.put("nativeFormationAndTerminalAgreeAfterRemovalAndRestore", true);
-                    report.put("clearedStaleStructureShutdownWithPowerSwitchOff", true);
-                    report.put("ore", ORE_COUNT);
-                    report.put("nativeOutput", expected);
-                    report.put("actualOutput", outputCount);
-                    report.put("legacyItemWaiverIgnored", true);
-                    report.put("atomicOutputAfterPartialSpace", true);
-                    report.put("savedFormationResumed", true);
-                    report.put("nativeControllerChunkUnloadedAndReloaded", reloadedController);
-                    report.put("nativeGtBatchDisplay", true);
-                    report.put("steamAtCheckpoint", steamAtPause);
-                    report.put("condensedDistilledWater", waterAmount);
-                    CenterFixtureGeometry.verifyVirtualModule(controller, 1, CenterModule.CRUSHER, 1);
-                    CenterFixtureGeometry.verifyVirtualModule(controller, 3, CenterModule.LOGISTICS, 1);
-                    report.put("virtualPaidPackagesAfterReload", true);
-                    report.put("footprintSamples", positions.size());
-                    report.put("constructNanos", buildNanos);
-                    report.put("restoreScope", "in-place checkpoint and native chunk reload into a new controller");
-                    report.put("fixtureOriginYOffset", 2);
-                    report.put("actualController", Arrays.asList(x, y, z));
-                    completedReport = report;
-                    controller.disableWorking();
-                    mePackageChecks = new TestLabCenterMePackageChecks(world, x - 100, y, z + 100);
-                    phase = 16;
+                        center.getProgresstime() == center.batchProgress()
+                            && center.maxProgresstime() == checkpoint.getInteger("CenterDuration")
+                            && center.mOutputItems != null
+                            && Arrays.stream(center.mOutputItems)
+                                .filter(product::isItemEqual)
+                                .mapToInt(s -> s.stackSize)
+                                .sum() == expected,
+                        "GT's recipe panel did not receive the paid batch progress and rolled item quantity");
+                    require(
+                        !checkpoint.hasKey("mOutputItemsLength") && !checkpoint.hasKey("mMaxProgresstime"),
+                        "GT UI mirrors became a second saved batch");
+                    FluidStack water = cooling.getFluid();
+                    coolingAtCheckpoint = water == null ? null : water.copy();
+                    require(
+                        checkpoint.getInteger("CenterSteamKind") == SteamGrade.STEAM.ordinal(),
+                        "The ordinary input displaced the dedicated steam hatch");
+                    require(ordinaryInput.getFluid().amount == STEAM_FILL, "Ordinary input unexpectedly drained");
+                    steamAtPause = steam.getFluid().amount;
+                    withheld = steam.drain(steamAtPause, true);
+                    require(
+                        withheld != null && withheld.amount == steamAtPause,
+                        "Could not suspend dedicated steam supply");
+                    pauseAt = elapsedTicks;
+                    phase = 4;
+                } else if (phase == 4 && elapsedTicks >= pauseAt + 8) {
+                    require(
+                        center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
+                        "Discontinuous steam advanced progress");
+                    center.loadNBTData(checkpoint);
+                    CenterGraph restored = center.graphSnapshot()
+                        .get(0);
+                    require(
+                        restored.inputPosition != null && restored.inputPosition.x == -30
+                            && restored.inputPosition.y == 64
+                            && restored.outputPosition != null
+                            && restored.outputPosition.x == 390
+                            && restored.outputPosition.y == 86,
+                        "Controller NBT lost graph bus positions");
+                    // Restore the paired tank too: cooling can drain its backlog during a stalled batch.
+                    cooling.setFillableStack(coolingAtCheckpoint);
+                    require(center.batchSequence() == initialSequence + 1, "NBT restore changed batch identity");
+                    require(
+                        center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
+                        "NBT restore lost saved progress");
+                    require(
+                        steam.fill(ForgeDirection.UNKNOWN, withheld, true) == withheld.amount,
+                        "Could not restore the withheld dedicated steam supply");
+                    pauseAt = elapsedTicks;
+                    TestLabRuntime.INSTANCE.suspendTaskChunk(this, world, controllerChunk);
+                    controllerSuspended = true;
+                    world.theChunkProviderServer
+                        .unloadChunksIfNotNearSpawn(controllerChunk.chunkXPos, controllerChunk.chunkZPos);
+                    phase = 15;
+                } else if (phase == 15) {
+                    if (world.theChunkProviderServer
+                        .chunkExists(controllerChunk.chunkXPos, controllerChunk.chunkZPos)) {
+                        require(
+                            elapsedTicks - pauseAt < 20,
+                            "Controller chunk never unloaded on the native provider tick");
+                        return null;
+                    }
+                    require(
+                        center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
+                        "Controller ticked while its chunk was unloading");
+                    if (controllerSuspended) {
+                        TestLabRuntime.INSTANCE.resumeTaskChunk(this, world, controllerChunk);
+                        controllerSuspended = false;
+                    }
+                    TestLabFixtures.requireChunk(world, controllerChunk.chunkXPos, controllerChunk.chunkZPos);
+                    IGregTechTileEntity restoredController = tile(world, 0);
+                    require(restoredController != controller, "Chunk reload reused the original live controller");
+                    controller = restoredController;
+                    center = (MTEMineralIntegrationCenter) controller.getMetaTileEntity();
+                    input = tile(world, 5);
+                    output = tile(world, -5);
+                    steam = (MTEHatchHighPressureSteamInput) tile(world, 7).getMetaTileEntity();
+                    ordinaryInput = (MTEHatchInput) tile(world, 3).getMetaTileEntity();
+                    cooling = (MTESteamCoolingHatch) tile(world, -7).getMetaTileEntity();
+                    require(
+                        center.batchSequence() == initialSequence + 1
+                            && center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
+                        "Native chunk read did not restore the paid batch");
+                    require(
+                        input.getStackInSlot(0) == null && quantity(output, product) == 0,
+                        "Native chunk reload duplicated input or output");
+                    require(controller.isAllowedToWork(), "Reload changed the controller's work switch");
+                    reloadedController = true;
+                    pauseAt = elapsedTicks;
+                    phase = 5;
+                } else if (phase == 5) {
+                    if (elapsedTicks >= pauseAt + 5) require(
+                        center.operationStatus()
+                            .getInteger("Sectors") == 1,
+                        "Saved formation did not resume promptly with its footprint loaded");
+                    if (center.batchProgress() < checkpoint.getInteger("CenterDuration")) return null;
+                    require(quantity(output, product) == 0, "Full output bus accepted more products");
+                    NBTTagCompound after = new NBTTagCompound();
+                    center.saveNBTData(after);
+                    require(
+                        after.getTagList("CenterItemOutputs", 10)
+                            .tagCount() > 0,
+                        "Full bus lost pending outputs");
+                    long paid = FUEL_FILL - steam.getFluid().amount;
+                    int density = SteamGrade.STEAM.getDivisor();
+                    require(
+                        paid == (checkpoint.getLong("CenterSteam") + density - 1) / density,
+                        "Steam paid is not the frozen batch total");
+                    expectedWater = paid * density / 160;
+                    ItemStack nearlyFull = product.copy();
+                    nearlyFull.stackSize = nearlyFull.getMaxStackSize() - expected + 1;
+                    output.setInventorySlotContents(0, nearlyFull);
+                    pauseAt = elapsedTicks;
+                    phase = 14;
+                } else if (phase == 14 && elapsedTicks >= pauseAt + 12) {
+                    require(
+                        quantity(output, product) == product.getMaxStackSize() - expected + 1,
+                        "Output transaction ejected a partial batch into the available space");
+                    require(
+                        center.batchSequence() == initialSequence + 1,
+                        "An unpaid or undelivered batch started again");
+                    for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
+                    phase = 6;
+                } else if (phase == 6) {
+                    outputCount = quantity(output, product);
+                    require(outputCount == 0 || outputCount == expected, "The output bus received part of a batch");
+                    FluidStack water = cooling.getFluid();
+                    int waterAmount = water == null ? 0 : water.amount;
+                    require(
+                        waterAmount <= expectedWater,
+                        "Condensate was duplicated: " + waterAmount + "/" + expectedWater);
+                    if (outputCount == expected && waterAmount == expectedWater) {
+                        require(
+                            water == null || water.getFluid() == FluidRegistry.getFluid("ic2distilledwater"),
+                            "Invalid condensate");
+                        Map<String, Object> report = new LinkedHashMap<>();
+                        report.put("hatchCasingTexturesByTowerTier", hatchTexturesByTier);
+                        report.put("hatchesKeptDuringTowerRebuild", hatches.size());
+                        report.put("restoredGraphBusPositions", true);
+                        report.put("copperCrusherProductAcceptedByNativeWasher", true);
+                        report.put("presetRawSamplesFollowFourProcessStagesWithoutStock", true);
+                        report.put("fourRequiredPortsFormed", true);
+                        report.put("nativeFormationAndTerminalAgreeAfterRemovalAndRestore", true);
+                        report.put("clearedStaleStructureShutdownWithPowerSwitchOff", true);
+                        report.put("ore", ORE_COUNT);
+                        report.put("nativeOutput", expected);
+                        report.put("actualOutput", outputCount);
+                        report.put("legacyItemWaiverIgnored", true);
+                        report.put("atomicOutputAfterPartialSpace", true);
+                        report.put("savedFormationResumed", true);
+                        report.put("nativeControllerChunkUnloadedAndReloaded", reloadedController);
+                        report.put("nativeGtBatchDisplay", true);
+                        report.put("steamAtCheckpoint", steamAtPause);
+                        report.put("condensedDistilledWater", waterAmount);
+                        CenterFixtureGeometry.verifyVirtualModule(controller, 1, CenterModule.CRUSHER, 1);
+                        CenterFixtureGeometry.verifyVirtualModule(controller, 3, CenterModule.LOGISTICS, 1);
+                        report.put("virtualPaidPackagesAfterReload", true);
+                        report.put("footprintSamples", positions.size());
+                        report.put("constructNanos", buildNanos);
+                        report.put("restoreScope", "in-place checkpoint and native chunk reload into a new controller");
+                        report.put("fixtureOriginYOffset", 2);
+                        report.put("actualController", Arrays.asList(x, y, z));
+                        completedReport = report;
+                        controller.disableWorking();
+                        mePackageChecks = new TestLabCenterMePackageChecks(world, x - 100, y, z + 100);
+                        phase = 16;
+                    }
+                    require(outputCount <= expected, "Output was duplicated");
+                } else if (phase == 16) {
+                    Map<String, Object> paymentReceipt = mePackageChecks.tick();
+                    if (paymentReceipt == null) return null;
+                    completedReport.put("nativeMePackagePaymentBoundary", paymentReceipt);
+                    return new TestLabReport.Result(
+                        TestLabReport.Status.PASS,
+                        "Live assembly, real chunk reload, atomic output and native ME package payment boundary",
+                        completedReport);
                 }
-                require(outputCount <= expected, "Output was duplicated");
-            } else if (phase == 16) {
-                Map<String, Object> paymentReceipt = mePackageChecks.tick();
-                if (paymentReceipt == null) return null;
-                completedReport.put("nativeMePackagePaymentBoundary", paymentReceipt);
-                return new TestLabReport.Result(
-                    TestLabReport.Status.PASS,
-                    "Live assembly, real chunk reload, atomic output and native ME package payment boundary",
-                    completedReport);
-            }
         return null;
     }
 
@@ -638,7 +650,8 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             + " workStage="
             + center.workStage()
             + " shutdown="
-            + controller.getLastShutDownReason().getKey()
+            + controller.getLastShutDownReason()
+                .getKey()
             + (restartMeNetwork == null ? "" : " ME=" + meCheckpointDebug())
             + " steam="
             + (steam == null ? "none" : steam.getFluid());
@@ -647,9 +660,18 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
     private String meCheckpointDebug() {
         MTEHatchInputBusME bus = (MTEHatchInputBusME) input.getMetaTileEntity();
         boolean allowed = bus.isAllowedToWork();
-        return "bound=" + center.mInputBusses.contains(bus) + ",working=" + input.isAllowedToWork()
-            + ",gridActive=" + bus.getProxy().isActive() + ",allowed=" + allowed + ",configured="
-            + bus.getSlotConfig(0) + ",stocks=" + (allowed ? restartMeNetwork.inputItems() : "inactive");
+        return "bound=" + center.mInputBusses.contains(bus)
+            + ",working="
+            + input.isAllowedToWork()
+            + ",gridActive="
+            + bus.getProxy()
+                .isActive()
+            + ",allowed="
+            + allowed
+            + ",configured="
+            + bus.getSlotConfig(0)
+            + ",stocks="
+            + (allowed ? restartMeNetwork.inputItems() : "inactive");
     }
 
     private boolean failedStructure() {
@@ -729,9 +751,5 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             + (cooling == null ? 0 : cooling.getFluidAmount())
             + "/"
             + expectedWater;
-    }
-
-    private static void require(boolean condition, String text) {
-        if (!condition) throw new IllegalStateException(text);
     }
 }

@@ -87,8 +87,7 @@ final class TestLabHeavySteamTurbineProbe {
                 + " generated="
                 + generated);
         require(
-            heated ? coolant == consumed
-                : coolant * 160 + after.getInteger("excessWater") - before.getInteger("excessWater") == consumed,
+            heated ? coolant == consumed : coolant * 160 + waterRemainder(after) - waterRemainder(before) == consumed,
             "native coolant conservation failed");
         require(
             generated == (long) machine.getEntryValue("actual_output"),
@@ -501,6 +500,11 @@ final class TestLabHeavySteamTurbineProbe {
             world.setBlockToAir(x, y, z);
             require(world.isAirBlock(x, y, z) && world.getTileEntity(x, y, z) == null, "NBT fixture cleanup failed");
         }
+    }
+
+    private static int waterRemainder(NBTTagCompound nbt) {
+        return nbt.getCompoundTag("steamFuelAccount")
+            .getInteger("water");
     }
 
     private void require(boolean condition, String message) {

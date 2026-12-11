@@ -61,7 +61,8 @@ final class CenterBindingFixture {
         CenterStructure structure = new CenterStructure();
         CenterStructure.Shape shape = CenterStructure.optionalShape("tower-0");
         CenterRecoveryContracts.set(structure, "towerTier", 0);
-        var sample = CenterStructure.class.getDeclaredMethod(
+        var sample = com.miaokatze.gtsr.ContractSupport.method(
+            CenterStructure.class,
             "sample",
             CenterStructure.Shape.class,
             int.class,
@@ -71,7 +72,6 @@ final class CenterBindingFixture {
             int.class,
             int.class,
             boolean.class);
-        sample.setAccessible(true);
         var frame = new CenterStructure.Frame(tile);
         check(
             sample.invoke(structure, shape, 0, frame, 0, 0, 0, 0, false)

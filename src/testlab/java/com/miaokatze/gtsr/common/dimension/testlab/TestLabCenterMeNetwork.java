@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,18 +99,25 @@ final class TestLabCenterMeNetwork {
         if (!connected) {
             connect(input);
             connect(output);
-            connectedAt = input.controller.getWorldObj().getTotalWorldTime();
+            connectedAt = input.controller.getWorldObj()
+                .getTotalWorldTime();
             connected = true;
         }
         if (finiteInputPower) {
-            long age = input.controller.getWorldObj().getTotalWorldTime() - connectedAt;
+            long age = input.controller.getWorldObj()
+                .getTotalWorldTime() - connectedAt;
             if (age <= 1) return false;
             IAEPowerStorage buffer = (IAEPowerStorage) input.controller;
             if (age == 2) buffer.injectAEPower(6000, Actionable.MODULATE);
             if (age > 120 && (!input.ready() || !output.ready())) {
-                throw new IllegalStateException("Finite ME fixture unavailable: buffer=" + buffer.getAECurrentPower()
-                    + ", networkPowered=" + input.proxy.isPowered() + ", input=" + input.ready()
-                    + ", output=" + output.ready());
+                throw new IllegalStateException(
+                    "Finite ME fixture unavailable: buffer=" + buffer.getAECurrentPower()
+                        + ", networkPowered="
+                        + input.proxy.isPowered()
+                        + ", input="
+                        + input.ready()
+                        + ", output="
+                        + output.ready());
             }
         }
         if (!input.ready() || !output.ready()) return false;
@@ -205,19 +214,29 @@ final class TestLabCenterMeNetwork {
         // Universe cells are finite but each holds nearly Long.MAX_VALUE / 2 items. The two native
         // output disks therefore need the complete long offer, with the rejected remainder as proof.
         long offered = Long.MAX_VALUE;
-        IAEItemStack rejectedItem = output.items().injectItems(
-            AEItemStack.create(item).setStackSize(offered), Actionable.MODULATE,
-            new MachineSource((IActionHost) output.controller));
-        IAEFluidStack rejectedFluid = output.fluids().injectItems(
-            AEFluidStack.create(new FluidStack(fluid, 1)).setStackSize(offered), Actionable.MODULATE,
-            new MachineSource((IActionHost) output.controller));
-        require(rejectedItem != null && rejectedItem.getStackSize() > 0 && rejectedFluid != null
-            && rejectedFluid.getStackSize() > 0, "Output cells must reject a finite excess");
+        IAEItemStack rejectedItem = output.items()
+            .injectItems(
+                AEItemStack.create(item)
+                    .setStackSize(offered),
+                Actionable.MODULATE,
+                new MachineSource((IActionHost) output.controller));
+        IAEFluidStack rejectedFluid = output.fluids()
+            .injectItems(
+                AEFluidStack.create(new FluidStack(fluid, 1))
+                    .setStackSize(offered),
+                Actionable.MODULATE,
+                new MachineSource((IActionHost) output.controller));
+        require(
+            rejectedItem != null && rejectedItem.getStackSize() > 0
+                && rejectedFluid != null
+                && rejectedFluid.getStackSize() > 0,
+            "Output cells must reject a finite excess");
         long acceptedItems = offered - rejectedItem.getStackSize();
         long acceptedFluids = offered - rejectedFluid.getStackSize();
         require(acceptedItems > 0 && acceptedFluids > 0, "Finite native output disks accepted no fixture blockers");
-        require(outputItems().getOrDefault(TestLabCenterSaturation.key(item), 0L) == acceptedItems
-            && outputFluids().getOrDefault(fluid.getName(), 0L) == acceptedFluids,
+        require(
+            outputItems().getOrDefault(TestLabCenterSaturation.key(item), 0L) == acceptedItems
+                && outputFluids().getOrDefault(fluid.getName(), 0L) == acceptedFluids,
             "Native monitor quantities differ from accepted blocker supply");
         Map<String, Long> accepted = new LinkedHashMap<>();
         accepted.put("offeredItems", offered);
@@ -243,7 +262,8 @@ final class TestLabCenterMeNetwork {
     }
 
     static TestLabCenterMeNetwork restore(WorldServer world, NBTTagCompound tag) {
-        return new TestLabCenterMeNetwork(new Grid(world, tag.getCompoundTag("input")),
+        return new TestLabCenterMeNetwork(
+            new Grid(world, tag.getCompoundTag("input")),
             new Grid(world, tag.getCompoundTag("output")));
     }
 
@@ -331,8 +351,7 @@ final class TestLabCenterMeNetwork {
     void dispose() {
         if (disposed) return;
         stop();
-        java.util.Set<AENetworkProxy> retired = java.util.Collections
-            .newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Set<AENetworkProxy> retired = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         // Include registered GT port proxies and owned native drive proxies before retiring the two controllers.
         for (AENetworkProxy proxy : input.proxies) if (retired.add(proxy)) proxy.invalidate();
         for (AENetworkProxy proxy : output.proxies) if (retired.add(proxy)) proxy.invalidate();
@@ -373,10 +392,6 @@ final class TestLabCenterMeNetwork {
         }
     }
 
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
-    }
-
     private static final class Grid {
 
         final TileEntity controller;
@@ -392,43 +407,38 @@ final class TestLabCenterMeNetwork {
             for (int i = 0; i < locations.tagCount(); i++) {
                 NBTTagCompound p = locations.getCompoundTagAt(i);
                 TileEntity drive = world.getTileEntity(p.getInteger("x"), p.getInteger("y"), p.getInteger("z"));
-                require(drive instanceof IGridProxyable && drive instanceof IInventory, "Saved native AE drive missing");
+                require(
+                    drive instanceof IGridProxyable && drive instanceof IInventory,
+                    "Saved native AE drive missing");
                 drives.add(drive);
                 proxies.add(((IGridProxyable) drive).getProxy());
             }
         }
 
         NBTTagCompound locationWitness() {
-            NBTTagCompound tag = position(controller);
+            NBTTagCompound tag = TestLabProfileSupport.position(controller);
             net.minecraft.nbt.NBTTagList list = new net.minecraft.nbt.NBTTagList();
-            for (TileEntity drive : drives) list.appendTag(position(drive));
+            for (TileEntity drive : drives) list.appendTag(TestLabProfileSupport.position(drive));
             tag.setTag("drives", list);
-            return tag;
-        }
-
-        private static NBTTagCompound position(TileEntity tile) {
-            NBTTagCompound tag = new NBTTagCompound();
-            tag.setInteger("x", tile.xCoord);
-            tag.setInteger("y", tile.yCoord);
-            tag.setInteger("z", tile.zCoord);
             return tag;
         }
 
         Grid(WorldServer world, int x, int y, int z, int itemCells, int fluidCells, boolean multiFluid,
             boolean finitePower, boolean oneKilobyte) {
-            var blocks = AEApi.instance().definitions().blocks();
-            controller = place(
-                world,
-                x,
-                y,
-                z,
-                finitePower ? blocks.controller() : blocks.creativeEnergyController());
+            var blocks = AEApi.instance()
+                .definitions()
+                .blocks();
+            controller = place(world, x, y, z, finitePower ? blocks.controller() : blocks.creativeEnergyController());
             proxy = ((IGridProxyable) controller).getProxy();
             List<ItemStack> cells = new ArrayList<>();
-            var items = AEApi.instance().definitions().items();
+            var items = AEApi.instance()
+                .definitions()
+                .items();
             // The Universe disk draws more idle power than a standard controller can store.
             var itemCell = oneKilobyte ? items.cell1k() : items.cellUniverse();
-            for (int i = 0; i < itemCells; i++) cells.add(itemCell.maybeStack(1).get());
+            for (int i = 0; i < itemCells; i++) cells.add(
+                itemCell.maybeStack(1)
+                    .get());
             for (int i = 0; i < fluidCells; i++) cells.add(fluidCell(multiFluid));
             for (int i = 0; i < cells.size(); i++) {
                 if (i % 10 == 0) {

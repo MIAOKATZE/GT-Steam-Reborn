@@ -3,8 +3,10 @@
 
 package com.miaokatze.gtsr.loader.recipes;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,17 +42,13 @@ import gregtech.api.util.GTRecipeBuilder;
  */
 public final class PortableWeaponRecipeContracts {
 
-    private static int checks;
     private static int nextItem = 29000;
 
     private PortableWeaponRecipeContracts() {}
 
     public static void main(String[] args) throws Exception {
         // Reuse the established registry/side bootstrap; this creates no client, server or world.
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, PortableWeaponRecipeContracts.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(PortableWeaponRecipeContracts.class, args)) return;
         bootstrapGt();
         prepareIngredients();
 
@@ -140,7 +138,7 @@ public final class PortableWeaponRecipeContracts {
         check(qlz.mDuration == originalDuration + 17, "receipt audit neither rejects nor restores downstream edits");
         qlz.mDuration = originalDuration;
         System.out.println(
-            "PASS portable recipe lookup: checks=" + checks
+            "PASS portable recipe lookup: checks=" + checks()
                 + " production=10 schematic_fixtures=3 selector=24 game_started=false full_modpack_graph=false");
     }
 
@@ -239,11 +237,11 @@ public final class PortableWeaponRecipeContracts {
 
     private static Item item(String name) throws Exception {
         Item item = new Item().setHasSubtypes(true);
-        Field controllerField = cpw.mods.fml.common.Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        Field controllerField = com.miaokatze.gtsr.ContractSupport
+            .field(cpw.mods.fml.common.Loader.class, "modController");
         Object controller = controllerField.get(cpw.mods.fml.common.Loader.instance());
-        Field active = cpw.mods.fml.common.LoadController.class.getDeclaredField("activeContainer");
-        active.setAccessible(true);
+        Field active = com.miaokatze.gtsr.ContractSupport
+            .field(cpw.mods.fml.common.LoadController.class, "activeContainer");
         Object previous = active.get(controller);
         cpw.mods.fml.common.ModMetadata metadata = new cpw.mods.fml.common.ModMetadata();
         metadata.modId = name.substring(0, name.indexOf(':'));
@@ -281,13 +279,8 @@ public final class PortableWeaponRecipeContracts {
             cpw.mods.fml.common.Loader.instance(),
             "namedMods",
             Collections.singletonMap("gregtech", new cpw.mods.fml.common.DummyModContainer(metadata)));
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field field = unsafe.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        Object allocator = field.get(null);
-        Method allocate = unsafe.getMethod("allocateInstance", Class.class);
-        GTMod.GT = (GTMod) allocate.invoke(allocator, GTMod.class);
-        GTMod.proxy = (gregtech.common.GTProxy) allocate.invoke(allocator, gregtech.common.GTProxy.class);
+        GTMod.GT = com.miaokatze.gtsr.ContractSupport.allocate(GTMod.class);
+        GTMod.proxy = com.miaokatze.gtsr.ContractSupport.allocate(gregtech.common.GTProxy.class);
         for (String name : Arrays.asList(
             "steam",
             "ic2superheatedsteam",
@@ -310,13 +303,8 @@ public final class PortableWeaponRecipeContracts {
     }
 
     private static void set(Class<?> type, Object instance, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = com.miaokatze.gtsr.ContractSupport.field(type, name);
         field.set(instance, value);
     }
 
-    private static void check(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
-        checks++;
-    }
 }

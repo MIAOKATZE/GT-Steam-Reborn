@@ -183,7 +183,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
     private long currentThreadCpu() {
         return threadCpu.isCurrentThreadCpuTimeSupported() && threadCpu.isThreadCpuTimeEnabled()
-            ? threadCpu.getCurrentThreadCpuTime() : -1;
+            ? threadCpu.getCurrentThreadCpuTime()
+            : -1;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -332,21 +333,49 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("allControllerTicksOver1ms", overOneMillisecond(selected));
         result.put("planningIncludesCommit", false);
         result.put("planningCallIncludesCommit", true);
-        result.put("planningChildren", "input_snapshot, graph_advance, batch_finalization and payment_preparation are exclusive within PLANNING");
-        result.put("nativeRecipeQueries", selected.stream().mapToLong(s -> s.nativeQueries).sum());
-        result.put("reusedRecipeQueries", selected.stream().mapToLong(s -> s.reusedQueries).sum());
-        long deadline = selected.stream().mapToLong(s -> s.deadlineYields).sum();
-        long units = selected.stream().mapToLong(s -> s.workLimitYields).sum();
-        long deferred = selected.stream().mapToLong(s -> s.deferredYields).sum();
+        result.put(
+            "planningChildren",
+            "input_snapshot, graph_advance, batch_finalization and payment_preparation are exclusive within PLANNING");
+        result.put(
+            "nativeRecipeQueries",
+            selected.stream()
+                .mapToLong(s -> s.nativeQueries)
+                .sum());
+        result.put(
+            "reusedRecipeQueries",
+            selected.stream()
+                .mapToLong(s -> s.reusedQueries)
+                .sum());
+        long deadline = selected.stream()
+            .mapToLong(s -> s.deadlineYields)
+            .sum();
+        long units = selected.stream()
+            .mapToLong(s -> s.workLimitYields)
+            .sum();
+        long deferred = selected.stream()
+            .mapToLong(s -> s.deferredYields)
+            .sum();
         result.put("yieldedPlanningSlices", deadline + units + deferred);
         Map<String, Long> reasons = new LinkedHashMap<>();
         reasons.put("deadline", deadline);
         reasons.put("workUnits", units);
         reasons.put("deferredRefill", deferred);
         result.put("planningYieldReasons", reasons);
-        result.put("routeCacheHits", selected.stream().mapToLong(s -> s.routeHits).sum());
-        result.put("routeChecks", selected.stream().mapToLong(s -> s.routeChecks).sum());
-        result.put("stockViewEntries", selected.stream().mapToLong(s -> s.stockEntries).sum());
+        result.put(
+            "routeCacheHits",
+            selected.stream()
+                .mapToLong(s -> s.routeHits)
+                .sum());
+        result.put(
+            "routeChecks",
+            selected.stream()
+                .mapToLong(s -> s.routeChecks)
+                .sum());
+        result.put(
+            "stockViewEntries",
+            selected.stream()
+                .mapToLong(s -> s.stockEntries)
+                .sum());
         return result;
     }
 
@@ -358,10 +387,16 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
     private void addCpuFacts(Map<String, Object> result, List<Sample> selected) {
         result.put("planningCursorProbe", planningSnapshot.status());
-        result.put("planningCursorBoundary", "first observed center only; before/after whole server tick, not a stack captured inside the slow call");
-        long unavailable = selected.stream().filter(s -> s.serverCpuNanos < 0).count();
+        result.put(
+            "planningCursorBoundary",
+            "first observed center only; before/after whole server tick, not a stack captured inside the slow call");
+        long unavailable = selected.stream()
+            .filter(s -> s.serverCpuNanos < 0)
+            .count();
         result.put("serverCpuTimeUnavailableSamples", unavailable);
-        result.put("serverCpuTimeBoundary", "whole server-thread tick; not isolated controller CPU; clock may be coarse; wall-minus-CPU is not proof of GC");
+        result.put(
+            "serverCpuTimeBoundary",
+            "whole server-thread tick; not isolated controller CPU; clock may be coarse; wall-minus-CPU is not proof of GC");
         long quantum = 0;
         for (Sample sample : selected) {
             long delta = sample.serverCpuNanos;
@@ -431,9 +466,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
         Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long clockReadNanos,
             long worldTick, int serverTick, long[] stage, long[] stageMax, int[] calls, int[] planningBefore,
-            int[] planningAfter, long[] planningCallOffsets,
-            long nativeQueries, long reusedQueries, long routeHits, long routeChecks, long stockEntries,
-            long deadlineYields, long workLimitYields, long deferredYields) {
+            int[] planningAfter, long[] planningCallOffsets, long nativeQueries, long reusedQueries, long routeHits,
+            long routeChecks, long stockEntries, long deadlineYields, long workLimitYields, long deferredYields) {
             this.serverNanos = serverNanos;
             this.serverCpuNanos = serverCpuNanos;
             this.worldNanos = worldNanos;

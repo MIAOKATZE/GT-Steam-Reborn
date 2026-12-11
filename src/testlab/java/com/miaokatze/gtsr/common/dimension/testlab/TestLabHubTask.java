@@ -56,11 +56,12 @@ final class TestLabHubTask implements TestLabTask {
             || target.name()
                 .contains("FLUID_");
         storage = switch (target) {
-            case HUB_STORAGE_UNIT, REINFORCED_HUB_STORAGE_UNIT, ALUMINIUM_HUB_STORAGE_UNIT,
-                STAINLESS_STEEL_HUB_STORAGE_UNIT, TITANIUM_HUB_STORAGE_UNIT, OVERPRESSURE_HUB_STORAGE_UNIT -> target;
-            default -> target.name().contains("OVERPRESSURE") ? MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT
-                : target.name().contains("REINFORCED") ? MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT
-                    : MetaTileEntityID.HUB_STORAGE_UNIT;
+            case HUB_STORAGE_UNIT, REINFORCED_HUB_STORAGE_UNIT, ALUMINIUM_HUB_STORAGE_UNIT, STAINLESS_STEEL_HUB_STORAGE_UNIT, TITANIUM_HUB_STORAGE_UNIT, OVERPRESSURE_HUB_STORAGE_UNIT -> target;
+            default -> target.name()
+                .contains("OVERPRESSURE") ? MetaTileEntityID.OVERPRESSURE_HUB_STORAGE_UNIT
+                    : target.name()
+                        .contains("REINFORCED") ? MetaTileEntityID.REINFORCED_HUB_STORAGE_UNIT
+                            : MetaTileEntityID.HUB_STORAGE_UNIT;
         };
         material = switch (storage) {
             case REINFORCED_HUB_STORAGE_UNIT -> HubMaterial.STEEL;
@@ -181,11 +182,18 @@ final class TestLabHubTask implements TestLabTask {
                 "structure=FAIL native hub check rejected " + builder.describe() + " " + builder.diagnoseFailure());
             long capacity = (water ? material.waterCapacity() : material.steamCapacity()) * (reinforced ? 20 : 5);
             if (machine.mSetTier != material.channel() || machine.getMatchingUnitCount() != 1
-                || hub.getTotalCapacity() != capacity) return result(
+                || hub.getTotalCapacity() != capacity)
+                return result(
                     TestLabReport.Status.FAIL,
                     "structure=PASS unexpected storage material/count/capacity expected=" + material.channel()
-                        + "/1/" + capacity + " actual=" + machine.mSetTier + "/" + machine.getMatchingUnitCount()
-                        + "/" + hub.getTotalCapacity());
+                        + "/1/"
+                        + capacity
+                        + " actual="
+                        + machine.mSetTier
+                        + "/"
+                        + machine.getMatchingUnitCount()
+                        + "/"
+                        + hub.getTotalCapacity());
             // Probe actual input delegation into storage and actual output delegation out of the same storage.
             FluidStack resource = water ? Materials.Water.getFluid(100000) : Materials.Steam.getGas(100000);
             inserted = ((MTEBasicTank) input.getMetaTileEntity()).fill(resource, true);

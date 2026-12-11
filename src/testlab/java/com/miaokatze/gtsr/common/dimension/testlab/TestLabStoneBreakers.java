@@ -308,8 +308,8 @@ final class TestLabStoneBreakers implements TestLabTask {
     }
 
     private static SingleRecipeCheck loadLock(MTEMultiBlockBase machine, NBTTagCompound saved) throws Exception {
-        var load = MTEMultiBlockBase.class.getDeclaredMethod("loadSingleRecipeChecker", NBTTagCompound.class);
-        load.setAccessible(true);
+        var load = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .method(MTEMultiBlockBase.class, "loadSingleRecipeChecker", NBTTagCompound.class);
         return (SingleRecipeCheck) load.invoke(machine, saved.copy());
     }
 

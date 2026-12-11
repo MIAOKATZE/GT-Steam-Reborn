@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.loader.recipes;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
@@ -55,15 +58,10 @@ import gregtech.api.util.GTUtility;
 /** Actual registered fluids, native IC2 cells, native GT recipe matching and native BQ NBT matching. */
 public final class NativeFluidConsumerContracts {
 
-    private static int checks;
-
     private NativeFluidConsumerContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, NativeFluidConsumerContracts.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(NativeFluidConsumerContracts.class, args)) return;
         Class<?> registrations = Class
             .forName("com.miaokatze.gtsr.common.dimension.prosperity.fluid.NativeFluidRegistrationContracts");
         registrations.getMethod("bootstrapRegistrations")
@@ -75,7 +73,7 @@ public final class NativeFluidConsumerContracts {
             questContracts();
             presentationContracts();
             System.out.println(
-                "PASS native fluid consumers checks=" + checks
+                "PASS native fluid consumers checks=" + checks()
                     + " game_started=false original_world_io=false temporary_stamp_io=true");
         } finally {
             registrations.getMethod("cleanupFixture")
@@ -86,11 +84,9 @@ public final class NativeFluidConsumerContracts {
     /** Calls the real IC2 constructor and uses its native capacity, fill, drain and NBT implementations. */
     @SuppressWarnings({ "unchecked", "rawtypes" })
     public static void bootstrapNativeCell() throws Exception {
-        Field controller = Loader.class.getDeclaredField("modController");
-        controller.setAccessible(true);
+        Field controller = com.miaokatze.gtsr.ContractSupport.field(Loader.class, "modController");
         Object instance = controller.get(Loader.instance());
-        Field active = LoadController.class.getDeclaredField("activeContainer");
-        active.setAccessible(true);
+        Field active = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "activeContainer");
         Object previous = active.get(instance);
         ModMetadata metadata = new ModMetadata();
         metadata.modId = "IC2";
@@ -436,8 +432,8 @@ public final class NativeFluidConsumerContracts {
         check(
             GTSRTooltipCatalog.descriptionKeys(new ItemStack(owned.getItem(), 1, 1)) == null,
             "tooltip does not claim unregistered metadata of a true GTSR dust item");
-        Method itemFactory = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
-        itemFactory.setAccessible(true);
+        Method itemFactory = com.miaokatze.gtsr.ContractSupport
+            .method(PortableWeaponRecipeContracts.class, "item", String.class);
         ItemStack oreLookalike = new ItemStack((Item) itemFactory.invoke(null, "gtsr_native_contract:foreign_dust"));
         GTOreDictUnificator.addItemData(
             oreLookalike,
@@ -457,8 +453,4 @@ public final class NativeFluidConsumerContracts {
             "native water cell retains its original tooltip");
     }
 
-    private static void check(boolean value, String description) {
-        if (!value) throw new AssertionError(description);
-        checks++;
-    }
 }

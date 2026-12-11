@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machine.recovery;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -27,10 +29,7 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 public final class RecoveryMixinRuntimeFixture {
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, RecoveryMixinRuntimeFixture.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(RecoveryMixinRuntimeFixture.class, args)) return;
         Method setup = Class.forName("com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts")
             .getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
@@ -107,15 +106,8 @@ public final class RecoveryMixinRuntimeFixture {
             "PASS actual transformed GT unknown/damaged stop and postTick assertions=7; isolated tile, no world IO");
     }
 
-    private static void require(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
-
     private static ThermalWorld sparseWorld() throws Exception {
-        Field allocator = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        allocator.setAccessible(true);
-        ThermalWorld world = (ThermalWorld) ((sun.misc.Unsafe) allocator.get(null))
-            .allocateInstance(ThermalWorld.class);
+        ThermalWorld world = com.miaokatze.gtsr.ContractSupport.allocate(ThermalWorld.class);
         ((ThermalWorld) world).chunks = (IChunkProvider) Proxy.newProxyInstance(
             RecoveryMixinRuntimeFixture.class.getClassLoader(),
             new Class<?>[] { IChunkProvider.class },
@@ -124,8 +116,7 @@ public final class RecoveryMixinRuntimeFixture {
                     .equals("chunkExists")) return world.loaded;
                 throw new AssertionError("Unexpected thermal chunk IO: " + method.getName());
             });
-        Field provider = World.class.getDeclaredField("provider");
-        provider.setAccessible(true);
+        Field provider = com.miaokatze.gtsr.ContractSupport.field(World.class, "provider");
         provider.set(world, new net.minecraft.world.WorldProviderSurface());
         return world;
     }

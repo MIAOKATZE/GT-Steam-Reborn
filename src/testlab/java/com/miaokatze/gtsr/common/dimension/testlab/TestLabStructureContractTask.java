@@ -3,12 +3,15 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.field;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method;
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.set;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -60,10 +63,8 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
-import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.mojang.authlib.GameProfile;
 
-import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -764,8 +765,8 @@ final class TestLabStructureContractTask implements TestLabTask {
                 // GT183 GTLanguageManager.writeToLangFile injects the registered English text into this fallback
                 // map before choosing a user-language/config translation. Read that actual registered value.
                 if (GTLanguageManager.hasGTLocalizationKey(description)) {
-                    Field fallback = GTLanguageManager.class.getDeclaredField("stringTranslateLanguageListFallBack");
-                    fallback.setAccessible(true);
+                    Field fallback = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                        .findField(GTLanguageManager.class, "stringTranslateLanguageListFallBack");
                     english = ((Map<String, String>) fallback.get(null)).get(description);
                     source = "GTLanguageManager registered English fallback";
                 }
@@ -1223,33 +1224,11 @@ final class TestLabStructureContractTask implements TestLabTask {
     }
 
     private void retain(WorldServer world, int x, int z) {
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(x >> 4, z >> 4);
-        if (!chunks.add(chunk)) return;
-        ForgeChunkManager.Ticket ticket = tickets.isEmpty() ? null : tickets.get(tickets.size() - 1);
-        if (ticket == null || ticket.getChunkListDepth() > 0 && ticket.getChunkList()
-            .size() >= ticket.getChunkListDepth()) {
-            Object mod = Loader.instance()
-                .getIndexedModList()
-                .get(GTSteamReborn.MODID)
-                .getMod();
-            ticket = ForgeChunkManager.requestTicket(mod, world, ForgeChunkManager.Type.NORMAL);
-            if (ticket == null) throw new IllegalStateException("FIXTURE_BLOCKED temporary chunk ticket unavailable");
-            ticket.getModData()
-                .setString("OwnerType", "TestLabTransient");
-            tickets.add(ticket);
-        }
-        ForgeChunkManager.forceChunk(ticket, chunk);
-        if (!ticket.getChunkList()
-            .contains(chunk))
-            throw new IllegalStateException(
-                "FIXTURE_BLOCKED temporary ticket did not retain " + chunk.chunkXPos + ',' + chunk.chunkZPos);
-        TestLabFixtures.requireChunk(world, chunk.chunkXPos, chunk.chunkZPos);
+        TestLabProfileSupport.retainChunk(world, x >> 4, z >> 4, chunks, tickets);
     }
 
     private void release() {
-        for (ForgeChunkManager.Ticket ticket : tickets) TestLabRuntime.releaseOwnedTicket(ticket);
-        tickets.clear();
-        chunks.clear();
+        TestLabProfileSupport.releaseTickets(tickets, chunks);
     }
 
     @Override
@@ -1279,34 +1258,8 @@ final class TestLabStructureContractTask implements TestLabTask {
             && !(GregTechAPI.METATILEENTITIES[id] instanceof MTEMultiBlockBase) ? id : -1;
     }
 
-    private static Field findField(Object owner, String name) throws NoSuchFieldException {
-        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                Field field = type.getDeclaredField(name);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) {}
-        }
-        throw new NoSuchFieldException(name);
-    }
-
-    private static Object field(Object owner, String name) throws Exception {
-        return findField(owner, name).get(owner);
-    }
-
     private static void setField(Object owner, String name, Object value) throws Exception {
-        findField(owner, name).set(owner, value);
-    }
-
-    private static Method method(Object owner, String name, Class<?>... parameters) throws NoSuchMethodException {
-        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                Method method = type.getDeclaredMethod(name, parameters);
-                method.setAccessible(true);
-                return method;
-            } catch (NoSuchMethodException ignored) {}
-        }
-        throw new NoSuchMethodException(name);
+        set(owner, name, value);
     }
 
     private static final class Cell {

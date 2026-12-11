@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.loader.recipes;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -35,17 +38,12 @@ import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 /** Native GT .277 recipe APIs with isolated ingredient identities, not full mod initialization or a running game. */
 public final class OreIntegrationCenterRecipeContracts {
 
-    private static int checks;
-
     private OreIntegrationCenterRecipeContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, OreIntegrationCenterRecipeContracts.class.getName(), args)) return;
-        Method setup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(OreIntegrationCenterRecipeContracts.class, args))
+            return;
+        Method setup = com.miaokatze.gtsr.ContractSupport.method(PortableWeaponRecipeContracts.class, "bootstrapGt");
         setup.invoke(null);
         // This gate reads reviewed upstream/source evidence, before any ingredient placeholders exist.
         CenterIngredientRegistrationContracts.verify();
@@ -69,7 +67,7 @@ public final class OreIntegrationCenterRecipeContracts {
             legacyStack.set(obsoleteSeparator, previousStack);
             legacyUnset.setBoolean(obsoleteSeparator, previousUnset);
         }
-        System.out.println("PASS ore center manufacturing: " + checks + " checks; game_started=false");
+        System.out.println("PASS ore center manufacturing: " + checks() + " checks; game_started=false");
     }
 
     private static void verifyRecipes() {
@@ -79,7 +77,8 @@ public final class OreIntegrationCenterRecipeContracts {
         OreIntegrationCenterRecipes.registerResearchAssemblyLineRecipes();
         check(crafting.size() == start, "early registration leaves workbench recipes for the late pipeline");
         check(
-            RecipeMaps.assemblerRecipes.getAllRecipes().isEmpty(),
+            RecipeMaps.assemblerRecipes.getAllRecipes()
+                .isEmpty(),
             "early registration leaves assembler recipes for the late pipeline");
         OreIntegrationCenterRecipes.register();
         List<IRecipe> addedCrafting = crafting.subList(start, crafting.size());
@@ -216,8 +215,8 @@ public final class OreIntegrationCenterRecipeContracts {
     }
 
     private static void prepareIngredients() throws Exception {
-        Method fixture = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
-        fixture.setAccessible(true);
+        Method fixture = com.miaokatze.gtsr.ContractSupport
+            .method(PortableWeaponRecipeContracts.class, "item", String.class);
         Item components = (Item) fixture.invoke(null, "gtsr_ore_recipe_contract:components");
         int metadata = 0;
         // Reviewed, finite recipe dependencies. Add new identities explicitly when a recipe changes;
@@ -328,15 +327,14 @@ public final class OreIntegrationCenterRecipeContracts {
         Constructor<CenterModuleItems> constructor = CenterModuleItems.class.getDeclaredConstructor();
         constructor.setAccessible(true);
         CenterModuleItems modules = constructor.newInstance();
-        Field instance = CenterModuleItems.class.getDeclaredField("instance");
-        instance.setAccessible(true);
+        Field instance = com.miaokatze.gtsr.ContractSupport.field(CenterModuleItems.class, "instance");
         instance.set(null, modules);
         // Persistent assembly-line hashes require a registered identity even in this isolated fixture.
-        Field controllerField = cpw.mods.fml.common.Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        Field controllerField = com.miaokatze.gtsr.ContractSupport
+            .field(cpw.mods.fml.common.Loader.class, "modController");
         Object controller = controllerField.get(cpw.mods.fml.common.Loader.instance());
-        Field active = cpw.mods.fml.common.LoadController.class.getDeclaredField("activeContainer");
-        active.setAccessible(true);
+        Field active = com.miaokatze.gtsr.ContractSupport
+            .field(cpw.mods.fml.common.LoadController.class, "activeContainer");
         Object previous = active.get(controller);
         cpw.mods.fml.common.ModMetadata owner = new cpw.mods.fml.common.ModMetadata();
         owner.modId = "gtsr_ore_recipe_contract";
@@ -403,13 +401,13 @@ public final class OreIntegrationCenterRecipeContracts {
 
     private static void invalidEnumStack(Enum<?> entry) throws Exception {
         Class<?> owner = entry.getDeclaringClass();
-        Field stack = owner.getDeclaredField("mStack"), unset = owner.getDeclaredField("mHasNotBeenSet");
-        stack.setAccessible(true);
+        Field stack = com.miaokatze.gtsr.ContractSupport.field(owner, "mStack"),
+            unset = owner.getDeclaredField("mHasNotBeenSet");
         unset.setAccessible(true);
         Object previous = stack.get(entry);
         boolean wasUnset = unset.getBoolean(entry);
-        Method item = OreIntegrationCenterRecipes.class.getDeclaredMethod("item", owner, int.class);
-        item.setAccessible(true);
+        Method item = com.miaokatze.gtsr.ContractSupport
+            .method(OreIntegrationCenterRecipes.class, "item", owner, int.class);
         try {
             stack.set(entry, null);
             unset.setBoolean(entry, false);
@@ -444,10 +442,5 @@ public final class OreIntegrationCenterRecipeContracts {
         int total = 0;
         for (ItemStack input : inputs) if (same(input, expected)) total += input.stackSize;
         return total;
-    }
-
-    private static void check(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
-        checks++;
     }
 }

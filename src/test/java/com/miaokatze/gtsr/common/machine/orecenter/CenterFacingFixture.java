@@ -375,19 +375,7 @@ final class CenterFacingFixture {
         }
     }
 
-    private static final class ClientActor extends EntityPlayer {
-
-        private ClientActor() {
-            super(null, null);
-        }
-
-        @Override
-        public void addChatMessage(IChatComponent message) {}
-
-        @Override
-        public boolean canCommandSenderUseCommand(int level, String command) {
-            return false;
-        }
+    private static final class ClientActor extends com.miaokatze.gtsr.BaseFixturePlayer {
 
         @Override
         public ChunkCoordinates getPlayerCoordinates() {

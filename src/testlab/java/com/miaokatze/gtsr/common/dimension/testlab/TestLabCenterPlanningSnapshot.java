@@ -31,7 +31,9 @@ final class TestLabCenterPlanningSnapshot {
                 cursors[i].setAccessible(true);
             }
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
-            status = unavailable.getClass().getSimpleName() + ": " + unavailable.getMessage();
+            status = unavailable.getClass()
+                .getSimpleName() + ": "
+                + unavailable.getMessage();
             planning = null;
         }
     }
@@ -52,7 +54,9 @@ final class TestLabCenterPlanningSnapshot {
                 target[i + 1] = cursors[i].getType() == boolean.class ? (cursors[i].getBoolean(session) ? 1 : 0)
                     : cursors[i].getInt(session);
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
-            status = unavailable.getClass().getSimpleName() + ": " + unavailable.getMessage();
+            status = unavailable.getClass()
+                .getSimpleName() + ": "
+                + unavailable.getMessage();
             planning = null;
             Arrays.fill(target, -1);
         }

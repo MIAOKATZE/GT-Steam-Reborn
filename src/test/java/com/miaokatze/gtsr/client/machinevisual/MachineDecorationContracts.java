@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.client.machinevisual;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -27,8 +30,6 @@ import io.netty.buffer.Unpooled;
 /** Actual authority policy, packaged geometry and bytecode boundaries; no World, GL, game or Testlab fixture. */
 public final class MachineDecorationContracts {
 
-    private static int checks;
-
     private MachineDecorationContracts() {}
 
     public static void main(String[] args) throws Exception {
@@ -36,12 +37,7 @@ public final class MachineDecorationContracts {
         budgetContracts();
         geometryContracts();
         bytecodeContracts();
-        System.out.println("PASS MachineDecoration contracts: " + checks);
-    }
-
-    private static void check(boolean condition, String message) {
-        checks++;
-        if (!condition) throw new AssertionError(message);
+        System.out.println("PASS MachineDecoration contracts: " + checks());
     }
 
     private static MachineVisualSnapshot snapshot(int flags) {

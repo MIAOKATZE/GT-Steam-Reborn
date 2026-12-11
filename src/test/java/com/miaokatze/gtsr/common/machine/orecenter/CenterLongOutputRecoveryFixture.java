@@ -28,8 +28,10 @@ final class CenterLongOutputRecoveryFixture {
     static void run() throws Exception {
         pendingChunkRoundTrip();
         nativeLongCapacityAndExactlyOnce();
-        result.put("longOutputRecovery", "positive int chunks, full NBT budget, native compressed capacity MAX+1, "
-            + "one-item shortage, blocked reload and exactly-once delivery");
+        result.put(
+            "longOutputRecovery",
+            "positive int chunks, full NBT budget, native compressed capacity MAX+1, "
+                + "one-item shortage, blocked reload and exactly-once delivery");
     }
 
     @SuppressWarnings("unchecked")
@@ -45,24 +47,39 @@ final class CenterLongOutputRecoveryFixture {
         }
         NBTTagCompound saved = new NBTTagCompound();
         machine.saveNBTData(saved);
-        check(saved.getTagList("CenterItemOutputs", 10).tagCount() == count
-            && saved.getTagList("CenterFluidOutputs", 10).tagCount() == count,
+        check(
+            saved.getTagList("CenterItemOutputs", 10)
+                .tagCount() == count
+                && saved.getTagList("CenterFluidOutputs", 10)
+                    .tagCount() == count,
             "full shared chunk budget is represented without truncating saved rows");
         MTEMineralIntegrationCenter loaded = center(world);
         loaded.loadNBTData(saved);
         List<ItemStack> restoredItems = (List<ItemStack>) get(loaded, "pendingItems");
         List<FluidStack> restoredFluids = (List<FluidStack>) get(loaded, "pendingFluids");
         long expected = (long) (count - 1) * Integer.MAX_VALUE + 1;
-        check(restoredItems.size() == count && restoredFluids.size() == count
-            && restoredItems.stream().mapToLong(s -> s.stackSize).sum() == expected
-            && restoredFluids.stream().mapToLong(s -> s.amount).sum() == expected,
+        check(
+            restoredItems.size() == count && restoredFluids.size() == count
+                && restoredItems.stream()
+                    .mapToLong(s -> s.stackSize)
+                    .sum() == expected
+                && restoredFluids.stream()
+                    .mapToLong(s -> s.amount)
+                    .sum() == expected,
             "reload retains exact item/fluid totals with repeated full chunks and a one-unit tail");
-        check(restoredItems.stream().allMatch(s -> s.stackSize > 0 && s.getTagCompound() != null
-            && s.getTagCompound().getString("LongOutput").equals("recovery"))
-            && restoredFluids.stream().allMatch(s -> s.amount > 0),
+        check(
+            restoredItems.stream()
+                .allMatch(
+                    s -> s.stackSize > 0 && s.getTagCompound() != null
+                        && s.getTagCompound()
+                            .getString("LongOutput")
+                            .equals("recovery"))
+                && restoredFluids.stream()
+                    .allMatch(s -> s.amount > 0),
             "reload restores positive native quantities and complete item NBT identity");
         eject(loaded);
-        check(restoredItems.size() == count && restoredFluids.size() == count,
+        check(
+            restoredItems.size() == count && restoredFluids.size() == count,
             "blocked delivery retains every restored chunk");
         CenterClaims.unload(world);
     }
@@ -78,14 +95,20 @@ final class CenterLongOutputRecoveryFixture {
         items.add(tagged(1));
         long capacity = (long) Integer.MAX_VALUE + 1;
         bus.setStackLimitOverride(capacity / 64);
-        for (int slot = 1; slot < bus.getAEInventory().getSlots(); slot++) {
+        for (int slot = 1; slot < bus.getAEInventory()
+            .getSlots(); slot++) {
             IAEItemStack occupied = AEItemStack.create(new ItemStack(Items.gold_ingot));
             occupied.setStackSize(capacity);
-            bus.getAEInventory().setStackInSlot(slot, occupied);
+            bus.getAEInventory()
+                .setStackInSlot(slot, occupied);
         }
-        bus.getAEInventory().setStackInSlot(0, AEItemStack.create(tagged(1)));
+        bus.getAEInventory()
+            .setStackInSlot(0, AEItemStack.create(tagged(1)));
         eject(machine);
-        check(items.size() == 2 && bus.getAEInventory().getAEStackInSlot(0).getStackSize() == 1,
+        check(
+            items.size() == 2 && bus.getAEInventory()
+                .getAEStackInSlot(0)
+                .getStackSize() == 1,
             "native capacity one item short rejects the entire MAX+1 batch without insertion");
         NBTTagCompound saved = new NBTTagCompound();
         machine.saveNBTData(saved);
@@ -93,20 +116,36 @@ final class CenterLongOutputRecoveryFixture {
         loaded.loadNBTData(saved);
         ((List<MTEHatchOutputBus>) get(loaded, "mOutputBusses")).add(bus);
         List<ItemStack> pending = (List<ItemStack>) get(loaded, "pendingItems");
-        check(pending.size() == 2 && pending.get(0).stackSize == Integer.MAX_VALUE && pending.get(1).stackSize == 1,
+        check(
+            pending.size() == 2 && pending.get(0).stackSize == Integer.MAX_VALUE && pending.get(1).stackSize == 1,
             "blocked MAX+1 output reloads both chunks without re-paying or narrowing the count");
-        bus.getAEInventory().setStackInSlot(0, (IAEItemStack) null);
+        bus.getAEInventory()
+            .setStackInSlot(0, (IAEItemStack) null);
         eject(loaded);
-        check(pending.isEmpty() && bus.getAEInventory().getAEStackInSlot(0).getStackSize() == capacity,
+        check(
+            pending.isEmpty() && bus.getAEInventory()
+                .getAEStackInSlot(0)
+                .getStackSize() == capacity,
             "native compressed transaction accepts exact MAX+1 same-identity capacity");
-        check(bus.getAEInventory().getAEStackInSlot(0).getItemStack().getTagCompound()
-            .getString("LongOutput").equals("recovery"), "long native delivery preserves output NBT");
+        check(
+            bus.getAEInventory()
+                .getAEStackInSlot(0)
+                .getItemStack()
+                .getTagCompound()
+                .getString("LongOutput")
+                .equals("recovery"),
+            "long native delivery preserves output NBT");
         eject(loaded);
-        check(bus.getAEInventory().getAEStackInSlot(0).getStackSize() == capacity,
+        check(
+            bus.getAEInventory()
+                .getAEStackInSlot(0)
+                .getStackSize() == capacity,
             "completed MAX+1 batch cannot be delivered again");
         NBTTagCompound completed = new NBTTagCompound();
         loaded.saveNBTData(completed);
-        check(completed.getTagList("CenterItemOutputs", 10).tagCount() == 0,
+        check(
+            completed.getTagList("CenterItemOutputs", 10)
+                .tagCount() == 0,
             "post-delivery persistence cannot resurrect a completed long batch");
         CenterClaims.unload(world);
     }
@@ -114,7 +153,8 @@ final class CenterLongOutputRecoveryFixture {
     private static ItemStack tagged(int count) {
         ItemStack stack = new ItemStack(Items.iron_ingot, count);
         stack.setTagCompound(new NBTTagCompound());
-        stack.getTagCompound().setString("LongOutput", "recovery");
+        stack.getTagCompound()
+            .setString("LongOutput", "recovery");
         return stack;
     }
 
@@ -136,8 +176,8 @@ final class CenterLongOutputRecoveryFixture {
     }
 
     private static void eject(MTEMineralIntegrationCenter machine) throws Exception {
-        Method eject = MTEMineralIntegrationCenter.class.getDeclaredMethod("ejectBatch", IGregTechTileEntity.class);
-        eject.setAccessible(true);
+        Method eject = com.miaokatze.gtsr.ContractSupport
+            .method(MTEMineralIntegrationCenter.class, "ejectBatch", IGregTechTileEntity.class);
         eject.invoke(machine, machine.getBaseMetaTileEntity());
     }
 }

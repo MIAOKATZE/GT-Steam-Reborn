@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.machine;
 
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 /** Executes the production output and receipt ledger, without launching a game or fabricating native machine ticks. */
 public final class SteamFluidDrillCycleContract {
-
-    private static int checks;
 
     public static void main(String[] args) {
         fuelCycleSpeeds();
@@ -64,7 +65,7 @@ public final class SteamFluidDrillCycleContract {
         restored.spend(1_000);
         equal(0, restored.select(1_000, 0, 0), "three payments cannot fund a fourth cycle");
         uncertainWithdrawal();
-        System.out.println("PASS drill production arithmetic and payment ledger: " + checks + " checks");
+        System.out.println("PASS drill production arithmetic and payment ledger: " + checks() + " checks");
     }
 
     private static void fuelCycleSpeeds() {
@@ -144,10 +145,5 @@ public final class SteamFluidDrillCycleContract {
 
     private static void equal(int expected, int actual, String message) {
         require(expected == actual, message + ": expected=" + expected + ", actual=" + actual);
-    }
-
-    private static void require(boolean value, String message) {
-        checks++;
-        if (!value) throw new AssertionError(message);
     }
 }

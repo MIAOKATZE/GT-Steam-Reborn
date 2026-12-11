@@ -3,28 +3,18 @@
 
 package com.miaokatze.gtsr.client.network;
 
-import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.net.JarURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
 
 import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraft.launchwrapper.LaunchClassLoader;
 
-import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.lib.ClassReader;
 import org.spongepowered.asm.lib.Opcodes;
 import org.spongepowered.asm.lib.tree.AbstractInsnNode;
@@ -34,13 +24,13 @@ import org.spongepowered.asm.lib.tree.FieldNode;
 import org.spongepowered.asm.lib.tree.MethodInsnNode;
 import org.spongepowered.asm.lib.tree.MethodNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.Mixins;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.miaokatze.gtsr.MixinContractSupport;
 
 /** Applies the real two Mixins to cached Forge-1614 classes without starting Minecraft or opening a channel. */
 public final class LoginIdentityMixinContracts {
@@ -127,16 +117,6 @@ public final class LoginIdentityMixinContracts {
             && (field.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL)) == (Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL);
         check(managerField, "official login handler retains the exact private final NetworkManager shadow field");
 
-        List<URL> urls = new ArrayList<>();
-        urls.add(
-            output.toAbsolutePath()
-                .toUri()
-                .toURL());
-        for (String path : System.getProperty("java.class.path")
-            .split(File.pathSeparator))
-            urls.add(
-                new File(path).toURI()
-                    .toURL());
         JsonArray selected = new JsonArray();
         selected.add(new JsonPrimitive(ACCESS));
         selected.add(new JsonPrimitive(HOOK));
@@ -148,37 +128,13 @@ public final class LoginIdentityMixinContracts {
             output.resolve("mixins.gtsr.login-contract.json"),
             config.toString()
                 .getBytes(StandardCharsets.UTF_8));
-        Launch.classLoader = new LaunchClassLoader(urls.toArray(new URL[0]));
-        Launch.blackboard = new HashMap<>();
-        Launch.blackboard.put("TweakClasses", new ArrayList<String>());
-        Launch.blackboard.put("Tweaks", new ArrayList<>());
-        Launch.blackboard.put("fml.deobfuscatedEnvironment", !srg);
-        for (String prefix : new String[] { "org.spongepowered.", "org.lwjgl.",
-            LoginIdentityMixinContracts.class.getName() }) Launch.classLoader.addClassLoaderExclusion(prefix);
-        Field platform = MixinBootstrap.class.getDeclaredField("platform");
-        platform.setAccessible(true);
-        platform.set(null, new org.spongepowered.asm.launch.platform.MixinPlatformManager() {
-
-            @Override
-            public void init() {}
-
-            @Override
-            public Collection<String> getPhaseProviderClasses() {
-                return Collections.emptyList();
-            }
-        });
-        MixinBootstrap.init();
-        MixinEnvironment.getDefaultEnvironment()
-            .setSide(MixinEnvironment.Side.CLIENT);
-        Mixins.addConfiguration("mixins.gtsr.login-contract.json");
-        Method phase = MixinEnvironment.class.getDeclaredMethod("gotoPhase", MixinEnvironment.Phase.class);
-        phase.setAccessible(true);
-        phase.invoke(null, MixinEnvironment.Phase.DEFAULT);
-        Launch.classLoader.registerTransformer("org.spongepowered.asm.mixin.transformer.Proxy");
-        IClassTransformer transformer = null;
-        for (IClassTransformer candidate : Launch.classLoader.getTransformers()) if (candidate.getClass()
-            .getName()
-            .equals("org.spongepowered.asm.mixin.transformer.Proxy")) transformer = candidate;
+        IClassTransformer transformer = MixinContractSupport.bootstrap(
+            output,
+            "mixins.gtsr.login-contract.json",
+            MixinEnvironment.Side.CLIENT,
+            !srg,
+            false,
+            LoginIdentityMixinContracts.class);
         check(transformer != null, "real Mixin transformer registered");
         ClassNode packet = transform(transformer, "net.minecraft.network.login.server.S02PacketLoginSuccess", output);
         check(

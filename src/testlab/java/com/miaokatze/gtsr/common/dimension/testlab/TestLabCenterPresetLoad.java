@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -538,7 +540,8 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         expectedEU = expectedSteam = sampledEU = 0;
         NBTTagCompound saved = new NBTTagCompound();
         center.saveNBTData(saved);
-        expectedSteamWork = -saved.getCompoundTag("CenterSteamAccount").getLong("credit");
+        expectedSteamWork = -saved.getCompoundTag("CenterSteamAccount")
+            .getLong("credit");
         lastSequence = center.batchSequence();
         for (int i = 0; i < supplies.length; i++) {
             MTEHatchInput hatch = supplies[i];
@@ -584,7 +587,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         NBTTagCompound batch = new NBTTagCompound();
         center.saveNBTData(batch);
         int density = 1_250;
-        require(center.operationStatus().getInteger("SteamDensity") == density,
+        require(
+            center.operationStatus()
+                .getInteger("SteamDensity") == density,
             "Center dense steam discount must be 20%");
         require(
             batch.getInteger("CenterSteamKind") == SteamGrade.DENSE_SUPERCRITICAL_STEAM.ordinal(),
@@ -738,9 +743,5 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             + workload
             + " progress="
             + (center == null ? 0 : center.batchProgress());
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
     }
 }

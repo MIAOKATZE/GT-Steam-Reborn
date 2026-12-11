@@ -2,9 +2,9 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.invoke;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -301,10 +301,12 @@ final class CenterVirtualModuleFixture {
     }
 
     private static void migrate(CenterStructure structure, IGregTechTileEntity tile) throws Exception {
-        Method method = CenterStructure.class
-            .getDeclaredMethod("migrateLegacy", IGregTechTileEntity.class, CenterClaims.class);
-        method.setAccessible(true);
-        method.invoke(structure, tile, CenterClaims.get(tile.getWorld()));
+        invoke(
+            structure,
+            "migrateLegacy",
+            new Class<?>[] { IGregTechTileEntity.class, CenterClaims.class },
+            tile,
+            CenterClaims.get(tile.getWorld()));
         ((SparseWorld) tile.getWorld()).now++;
     }
 

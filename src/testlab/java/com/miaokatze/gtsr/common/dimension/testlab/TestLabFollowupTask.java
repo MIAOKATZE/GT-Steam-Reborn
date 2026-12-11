@@ -105,8 +105,7 @@ public final class TestLabFollowupTask implements TestLabTask {
     private Object invoke(Object target, String name, Class<?>[] types, Object... args) throws Exception {
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
             try {
-                Method m = type.getDeclaredMethod(name, types);
-                m.setAccessible(true);
+                Method m = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(type, name, types);
                 return m.invoke(target, args);
             } catch (NoSuchMethodException missing) {}
         }
@@ -122,8 +121,7 @@ public final class TestLabFollowupTask implements TestLabTask {
             if (oldPressureTile.getTimer() <= 5 || highPressureTile.getTimer() <= 5 || highCoolingTile.getTimer() <= 5)
                 return null;
             pressureHatches();
-        }
-        else gtnl(world);
+        } else gtnl(world);
         evidence.put("checks", checks);
         evidence.put(
             "scope",
@@ -134,14 +132,18 @@ public final class TestLabFollowupTask implements TestLabTask {
     private void pressureHatches() {
         MTEHatchPressureSteamInput old = (MTEHatchPressureSteamInput) oldPressureTile.getMetaTileEntity();
         MTEHatchHighPressureSteamInput high = (MTEHatchHighPressureSteamInput) highPressureTile.getMetaTileEntity();
-        MTEHighPressureFluidCoolingHatch cooling = (MTEHighPressureFluidCoolingHatch) highCoolingTile.getMetaTileEntity();
+        MTEHighPressureFluidCoolingHatch cooling = (MTEHighPressureFluidCoolingHatch) highCoolingTile
+            .getMetaTileEntity();
         pressureCheck("old_capacity", old.getCapacity(), 512_000);
         pressureCheck("high_capacity", high.getCapacity(), 2_048_000);
         pressureCheck("cooling_capacity", cooling.getCapacity(), 4_096_000);
-        evidence.put("registeredMetaTileIds", new int[] { oldPressureTile.getMetaTileID(), highPressureTile.getMetaTileID(),
-            highCoolingTile.getMetaTileID() });
-        evidence.put("nativeTileTimers", new long[] { oldPressureTile.getTimer(), highPressureTile.getTimer(),
-            highCoolingTile.getTimer() });
+        evidence.put(
+            "registeredMetaTileIds",
+            new int[] { oldPressureTile.getMetaTileID(), highPressureTile.getMetaTileID(),
+                highCoolingTile.getMetaTileID() });
+        evidence.put(
+            "nativeTileTimers",
+            new long[] { oldPressureTile.getTimer(), highPressureTile.getTimer(), highCoolingTile.getTimer() });
         ForgeDirection oldSide = oldPressureTile.getFrontFacing();
         ForgeDirection highSide = highPressureTile.getFrontFacing();
         ForgeDirection coolingSide = highCoolingTile.getFrontFacing();
@@ -149,14 +151,18 @@ public final class TestLabFollowupTask implements TestLabTask {
         FluidStack water = GTModHandler.getDistilledWater(17);
         for (SteamFuel fuel : SteamFuel.values()) {
             var fluid = fuel.resolveFluid();
-            String label = fuel.name().toLowerCase(Locale.ROOT);
+            String label = fuel.name()
+                .toLowerCase(Locale.ROOT);
             check(fluid != null, label + "_registered_fluid");
             FluidStack sample = new FluidStack(fluid, 17);
             String expectedStock = stock(sample);
             boolean legacyInput = fuel == SteamFuel.STEAM || fuel == SteamFuel.SUPERHEATED;
             int legacyAmount = legacyInput ? sample.amount : 0;
             pressureCheck(label + "_old_mte_filter", old.isFluidInputAllowed(sample), legacyInput);
-            pressureCheck(label + "_old_pipe_fill_simulated", oldPressureTile.fill(oldSide, sample, false), legacyAmount);
+            pressureCheck(
+                label + "_old_pipe_fill_simulated",
+                oldPressureTile.fill(oldSide, sample, false),
+                legacyAmount);
             pressureCheck(label + "_old_pipe_fill_real", oldPressureTile.fill(oldSide, sample, true), legacyAmount);
             if (!legacyInput) {
                 old.setFillableStack(sample.copy());
@@ -168,25 +174,35 @@ public final class TestLabFollowupTask implements TestLabTask {
                 pressureCheck(label + "_old_container_output_enabled", old.doesFillContainers(), true);
                 pressureCheck(label + "_old_nbt_pipe_refill", oldPressureTile.fill(oldSide, sample, true), 0);
             }
-            pressureCheck(label + "_old_pipe_drain_simulated", stock(oldPressureTile.drain(oldSide, sample, false)),
+            pressureCheck(
+                label + "_old_pipe_drain_simulated",
+                stock(oldPressureTile.drain(oldSide, sample, false)),
                 expectedStock);
-            pressureCheck(label + "_old_pipe_drain_real", stock(oldPressureTile.drain(oldSide, sample, true)),
+            pressureCheck(
+                label + "_old_pipe_drain_real",
+                stock(oldPressureTile.drain(oldSide, sample, true)),
                 expectedStock);
             pressureCheck(label + "_high_pipe_fill_simulated", highPressureTile.fill(highSide, sample, false), 17);
             pressureCheck(label + "_high_pipe_fill_real", highPressureTile.fill(highSide, sample, true), 17);
-            pressureCheck(label + "_high_pipe_drain_real", stock(highPressureTile.drain(highSide, sample, true)),
+            pressureCheck(
+                label + "_high_pipe_drain_real",
+                stock(highPressureTile.drain(highSide, sample, true)),
                 expectedStock);
             pressureCheck(label + "_cooling_blocked_pipe_fill", highCoolingTile.fill(coolingSide, sample, true), 0);
             pressureCheck(label + "_cooling_internal_fill_simulated", cooling.acceptCoolingFluid(sample, false), 17);
             pressureCheck(label + "_cooling_stock_after_simulation", cooling.getFluidAmount(), 0);
             pressureCheck(label + "_cooling_internal_fill_real", cooling.acceptCoolingFluid(sample, true), 17);
             pressureCheck(label + "_cooling_single_tank", cooling.acceptCoolingFluid(water, false), 0);
-            pressureCheck(label + "_cooling_pipe_drain_real", stock(highCoolingTile.drain(coolingSide, sample, true)),
+            pressureCheck(
+                label + "_cooling_pipe_drain_real",
+                stock(highCoolingTile.drain(coolingSide, sample, true)),
                 expectedStock);
         }
         pressureCheck("water_high_input_rejected", highPressureTile.fill(highSide, water, false), 0);
         pressureCheck("water_internal_cooling_fill", cooling.acceptCoolingFluid(water, true), 17);
-        pressureCheck("water_cooling_pipe_drain_real", stock(highCoolingTile.drain(coolingSide, water, true)),
+        pressureCheck(
+            "water_cooling_pipe_drain_real",
+            stock(highCoolingTile.drain(coolingSide, water, true)),
             stock(water));
     }
 
@@ -198,7 +214,11 @@ public final class TestLabFollowupTask implements TestLabTask {
     }
 
     private static String stock(FluidStack stack) {
-        return stack == null ? "empty" : stack.getFluid().getName() + " " + stack.amount + " L";
+        return stack == null ? "empty"
+            : stack.getFluid()
+                .getName() + " "
+                + stack.amount
+                + " L";
     }
 
     private void critical(WorldServer world) {

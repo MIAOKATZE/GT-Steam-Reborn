@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayDeque;
@@ -755,9 +757,5 @@ final class TestLabIntegrationCenter implements TestLabTask {
 
     private static long percentile(long[] sorted, double p) {
         return sorted[(int) Math.ceil(sorted.length * p) - 1];
-    }
-
-    private static void require(boolean condition, String detail) {
-        if (!condition) throw new IllegalStateException(detail);
     }
 }

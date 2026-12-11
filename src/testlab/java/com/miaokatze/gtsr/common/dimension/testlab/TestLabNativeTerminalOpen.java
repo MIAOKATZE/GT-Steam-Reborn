@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -320,7 +322,4 @@ final class TestLabNativeTerminalOpen implements TestLabTask {
         }
     }
 
-    private static void require(boolean reached, String failure) {
-        if (!reached) throw new IllegalStateException(failure);
-    }
 }

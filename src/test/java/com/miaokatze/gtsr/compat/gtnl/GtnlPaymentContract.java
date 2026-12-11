@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.compat.gtnl;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -109,9 +111,7 @@ public final class GtnlPaymentContract {
     }
 
     private static void nativePipeless(Fluid ordinary, Fluid hot) throws Exception {
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        sun.misc.Unsafe allocator = (sun.misc.Unsafe) field.get(null);
+        sun.misc.Unsafe allocator = com.miaokatze.gtsr.ContractSupport.unsafe();
         Class<?> nativeType = PipelessSteamSupport.hatchClass();
         MTEHatch nativeHatch = tank(allocator, nativeType, hot, 1000, 0);
         Sources controller = new Sources();
@@ -233,10 +233,6 @@ public final class GtnlPaymentContract {
     private static Fluid fluid(String name) {
         if (FluidRegistry.getFluid(name) == null) FluidRegistry.registerFluid(new Fluid(name));
         return FluidRegistry.getFluid(name);
-    }
-
-    private static void require(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
     }
 
     private static void equal(long expected, long actual, String label) {

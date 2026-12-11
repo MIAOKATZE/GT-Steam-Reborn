@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.widgets;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,12 +80,5 @@ final class TestLabUiClusterProbe {
         } finally {
             ClusterTerminalData.releaseSession(session);
         }
-    }
-
-    private static List<IWidget> widgets(IWidget root) {
-        List<IWidget> widgets = new ArrayList<>();
-        widgets.add(root);
-        for (IWidget child : root.getChildren()) widgets.addAll(widgets(child));
-        return widgets;
     }
 }

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.machinevisual;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.InputStream;
@@ -20,10 +22,6 @@ import com.google.gson.JsonParser;
 public final class ReviewedEffectsContract {
 
     private static final String PATH = "/assets/gtsr/machinevisual/reviewed/";
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     private static JsonElement resource(String name) throws Exception {
         try (InputStreamReader reader = new InputStreamReader(

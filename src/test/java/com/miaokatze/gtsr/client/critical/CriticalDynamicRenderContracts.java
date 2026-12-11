@@ -2,8 +2,13 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.critical;
 
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.construct;
+import static com.miaokatze.gtsr.ContractSupport.get;
+
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,11 +16,7 @@ import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
-import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldProvider;
-import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.google.gson.JsonObject;
@@ -33,14 +34,8 @@ import com.miaokatze.gtsr.common.critical.TileEntityCriticalRenderAnchor;
 /** Real group admission and lazy mesh lifecycle against a sparse world; no renderer bootstrap or GL context. */
 public final class CriticalDynamicRenderContracts {
 
-    private static int checks;
     private static final Block BLOCK = new Block(Material.iron) {};
     private static final Block OTHER = new Block(Material.iron) {};
-
-    private static void check(boolean value, String message) {
-        checks++;
-        if (!value) throw new AssertionError(message);
-    }
 
     private static final class State extends CriticalMachineState {
 
@@ -126,17 +121,13 @@ public final class CriticalDynamicRenderContracts {
         }
     }
 
-    private static final class SparseWorld extends World {
+    private static final class SparseWorld extends com.miaokatze.gtsr.BaseSparseWorld {
 
         Map<Long, Cell> cells;
         Map<Long, TileEntity> tiles;
         boolean loaded;
         int reads;
         long tick;
-
-        SparseWorld() {
-            super(null, "unused", (WorldProvider) null, null, null);
-        }
 
         @Override
         public Block getBlock(int x, int y, int z) {
@@ -165,21 +156,6 @@ public final class CriticalDynamicRenderContracts {
         @Override
         public long getTotalWorldTime() {
             return tick;
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected int func_152379_p() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            throw new UnsupportedOperationException();
         }
     }
 
@@ -242,17 +218,12 @@ public final class CriticalDynamicRenderContracts {
     }
 
     private static ClientMesh resource(Vao vao) throws Exception {
-        Constructor<ClientMesh> constructor = ClientMesh.class.getDeclaredConstructor(IVertexArrayObject.class);
-        constructor.setAccessible(true);
-        return constructor.newInstance(vao);
+        return construct(ClientMesh.class, new Class<?>[] { IVertexArrayObject.class }, vao);
     }
 
     @SuppressWarnings("unchecked")
     public static void main(String[] args) throws Exception {
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        SparseWorld world = (SparseWorld) unsafe.allocateInstance(SparseWorld.class);
+        SparseWorld world = allocate(SparseWorld.class);
         world.cells = new HashMap<>();
         world.tiles = new HashMap<>();
         world.loaded = true;
@@ -260,9 +231,7 @@ public final class CriticalDynamicRenderContracts {
         state.worldObj = world;
         String main = CriticalGeometry.visualMachineSlug(state), base = CriticalGeometry.visualBaseSlug(state),
             loom = CriticalGeometry.visualLoomSlug(state);
-        Field modelsField = CriticalGeometry.class.getDeclaredField("MODELS");
-        modelsField.setAccessible(true);
-        Map<String, Model> models = (Map<String, Model>) modelsField.get(null);
+        Map<String, Model> models = (Map<String, Model>) get(CriticalGeometry.class, "MODELS");
         Map<String, Model> previous = new HashMap<>();
         for (String key : new String[] { main, base, loom }) previous.put(key, models.get(key));
         JsonObject animations = new JsonObject();
@@ -370,7 +339,7 @@ public final class CriticalDynamicRenderContracts {
                 else models.put(entry.getKey(), entry.getValue());
             }
         }
-        System.out.println("PASS critical physical dynamic render contracts: " + checks);
+        System.out.println("PASS critical physical dynamic render contracts: " + checks());
         com.miaokatze.gtsr.client.render.ClientMeshContracts.main(args);
     }
 }

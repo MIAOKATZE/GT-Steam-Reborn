@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.steam;
 
+import static com.miaokatze.gtsr.ContractSupport.require;
+
 import net.minecraftforge.fluids.Fluid;
 
 public final class SteamFuelAccountContract {
@@ -10,8 +12,8 @@ public final class SteamFuelAccountContract {
     public static void main(String[] args) {
         int[] minimumRanks = { 1, 2, 5, 4, 4, 5 };
         int[] speeds = { 1, 4, 16, 1, 4, 16 };
-        String[] names = { "steam", "ic2superheatedsteam", "supercriticalsteam", "densesteam",
-            "densesuperheatedsteam", "densesupercriticalsteam" };
+        String[] names = { "steam", "ic2superheatedsteam", "supercriticalsteam", "densesteam", "densesuperheatedsteam",
+            "densesupercriticalsteam" };
         for (SteamFuel fuel : SteamFuel.values()) {
             require(fuel == SteamFuel.of(new Fluid(names[fuel.ordinal()])), "registered steam identity");
             require(fuel.speed() == speeds[fuel.ordinal()], "temperature rate for " + fuel);
@@ -52,10 +54,7 @@ public final class SteamFuelAccountContract {
         reloaded.credit(steam, 1, 1);
         reloaded.spend(steam, 1, 1);
         require(reloaded.pendingCoolant() == 1, "same steam recovers 1 L after reload");
-        System.out.println("PASS six fuels, material gates, fractional billing, coolant, reload and real fuel switching");
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
+        System.out
+            .println("PASS six fuels, material gates, fractional billing, coolant, reload and real fuel switching");
     }
 }

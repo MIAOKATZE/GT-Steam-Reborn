@@ -48,8 +48,9 @@ final class TestLabMetadata {
                 task.id(),
                 task.displayName(),
                 "server",
-                new LinkedHashSet<>(Arrays.asList("gui:mui2", "in-process-test-player", "input:no-os-input",
-                    "mutation:owned-fixtures")),
+                new LinkedHashSet<>(
+                    Arrays
+                        .asList("gui:mui2", "in-process-test-player", "input:no-os-input", "mutation:owned-fixtures")),
                 false,
                 false);
         }

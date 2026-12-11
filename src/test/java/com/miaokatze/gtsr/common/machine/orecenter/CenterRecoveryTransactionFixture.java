@@ -45,12 +45,13 @@ final class CenterRecoveryTransactionFixture {
 
     private static void fixedSteamSettlementAndReload() throws Exception {
         int[] expectedTicks = { 80, 67, 54, 80, 67, 54 };
-        for (SteamFuel fuel : SteamFuel.values())
-            check(MTEMineralIntegrationCenter.steamDuration(80, fuel) == expectedTicks[fuel.ordinal()],
-                "center adopts duration 80/67/54 without changing the temperature pairing");
+        for (SteamFuel fuel : SteamFuel.values()) check(
+            MTEMineralIntegrationCenter.steamDuration(80, fuel) == expectedTicks[fuel.ordinal()],
+            "center adopts duration 80/67/54 without changing the temperature pairing");
         SteamFuel fuel = SteamFuel.DENSE_SUPERCRITICAL;
         int divisor = MTEMineralIntegrationCenter.steamDivisor(fuel, true);
-        check(divisor == 1250 && MTEMineralIntegrationCenter.steamDivisor(fuel, false) == 2000,
+        check(
+            divisor == 1250 && MTEMineralIntegrationCenter.steamDivisor(fuel, false) == 2000,
             "new and previous dense batches retain their own billing basis");
         long batch = 125001L, paid = 0;
         int duration = MTEMineralIntegrationCenter.steamDuration(80, fuel);
@@ -60,23 +61,28 @@ final class CenterRecoveryTransactionFixture {
             long needed = account.required(fuel, charge, divisor);
             paid += needed;
             account.credit(fuel, needed, divisor);
-            check(charge <= SteamWorkBudget.peak(batch, duration, 1) && account.spend(fuel, charge, divisor),
+            check(
+                charge <= SteamWorkBudget.peak(batch, duration, 1) && account.spend(fuel, charge, divisor),
                 "planned peak bounds each paid tick and does not displace the original bill");
         }
-        check(paid == 101 && account.available(fuel) == 1249 && account.pendingCoolant() == 100,
+        check(
+            paid == 101 && account.available(fuel) == 1249 && account.pendingCoolant() == 100,
             "physical dense draw, the residual ledger, and completed returns agree with the full bill");
 
         var previous = new SteamFuelAccount();
         previous.credit(fuel, 2, 2000);
         check(previous.spend(fuel, 2500, 2000), "old dense batch spends one full and one partial litre");
         var rebased = previous.withBillingDivisor(2000, 1250);
-        check(previous.available(fuel) == 1500 && rebased.available(fuel) == 937 && rebased.pendingCoolant() == 1,
+        check(
+            previous.available(fuel) == 1500 && rebased.available(fuel) == 937 && rebased.pendingCoolant() == 1,
             "requote retains paid physical work proportionally, with existing returns and no preview mutation");
-        check(rebased.spend(fuel, 937, 1250) && rebased.pendingCoolant() == 2,
+        check(
+            rebased.spend(fuel, 937, 1250) && rebased.pendingCoolant() == 2,
             "finishing the carried partial litre makes exactly one additional physical return");
         check(previous.spend(fuel, 1499, 2000), "old dense credit keeps the last indivisible work unit");
         var last = previous.withBillingDivisor(2000, 1250);
-        check(last.available(fuel) == 1 && last.spend(fuel, 1, 1250) && last.pendingCoolant() == 2,
+        check(
+            last.available(fuel) == 1 && last.spend(fuel, 1, 1250) && last.pendingCoolant() == 2,
             "requote does not discard the last paid fraction before its physical return");
 
         for (boolean fixed : new boolean[] { false, true }) {
@@ -102,17 +108,21 @@ final class CenterRecoveryTransactionFixture {
             var resumed = center(world);
             resumed.loadNBTData(state);
             NBTTagCompound bill = resumed.operationStatus();
-            check(bill.getInteger("Duration") == ticks && bill.getInteger("SteamDensity") == activeDivisor
-                && bill.getLong("SteamUnits") == (fixed ? 67 : 42),
+            check(
+                bill.getInteger("Duration") == ticks && bill.getInteger("SteamDensity") == activeDivisor
+                    && bill.getLong("SteamUnits") == (fixed ? 67 : 42),
                 "each settled model reloads its saved duration, divisor and physical quote");
             method("payTick", IGregTechTileEntity.class).invoke(resumed, resumed.getBaseMetaTileEntity());
             long charge = fixed ? SteamWorkBudget.charge(steam, ticks, 4, 1) : 16000L;
-            check((Integer) get(resumed, "elapsed") == 5
-                && ((SteamFuelAccount) get(resumed, "steamAccount")).available(fuel) == 9L * activeDivisor - charge,
+            check(
+                (Integer) get(resumed, "elapsed") == 5
+                    && ((SteamFuelAccount) get(resumed, "steamAccount")).available(fuel) == 9L * activeDivisor - charge,
                 "first resumed tick charges the saved policy's exact work progression");
             CenterClaims.unload(world);
         }
-        result.put("centerSteamSettlement", "80/67/54 t, dense 1250, exact per-tick sums, retained physical credit and historical NBT");
+        result.put(
+            "centerSteamSettlement",
+            "80/67/54 t, dense 1250, exact per-tick sums, retained physical credit and historical NBT");
     }
 
     private static void workingSteamCreditAndReload() throws Exception {
@@ -159,8 +169,7 @@ final class CenterRecoveryTransactionFixture {
     }
 
     private static Method method(String name, Class<?>... parameters) throws Exception {
-        Method method = MTEMineralIntegrationCenter.class.getDeclaredMethod(name, parameters);
-        method.setAccessible(true);
+        Method method = com.miaokatze.gtsr.ContractSupport.method(MTEMineralIntegrationCenter.class, name, parameters);
         return method;
     }
 
@@ -233,30 +242,40 @@ final class CenterRecoveryTransactionFixture {
             List<FluidStack> mixed = Arrays.asList(water, lava);
             Method stage = method("stageFluidOutputs", List.class);
             check(water.amount + lava.amount < tank.getCapacity(), "the mixed batch fits the old capacity estimate");
-            check(stage.invoke(machine, mixed) == null && tank.getFillableStack() == null,
+            check(
+                stage.invoke(machine, mixed) == null && tank.getFillableStack() == null,
                 "one empty native tank rejects two different fluids without inserting either");
 
             tank.lockFluid(true);
             tank.setLockedFluid(FluidRegistry.WATER);
-            check(stage.invoke(machine, Collections.singletonList(lava)) == null && tank.getFillableStack() == null,
+            check(
+                stage.invoke(machine, Collections.singletonList(lava)) == null && tank.getFillableStack() == null,
                 "an empty locked tank rejects a different fluid");
-            check(stage.invoke(machine, Collections.singletonList(water)) != null && tank.getFillableStack() == null,
+            check(
+                stage.invoke(machine, Collections.singletonList(water)) != null && tank.getFillableStack() == null,
                 "a matching fluid can be staged without filling an empty locked tank");
-            check(tank.isFluidLocked() && tank.getLockedFluid() == FluidRegistry.WATER,
+            check(
+                tank.isFluidLocked() && tank.getLockedFluid() == FluidRegistry.WATER,
                 "simulation leaves the native lock unchanged");
 
             MTEHatchOutput second = new MTEHatchOutput("admission_output_tank_b", 1, new String[0], null);
             bind(second, world);
             hatches.add(second);
-            check(stage.invoke(machine, mixed) != null && tank.getFillableStack() == null
-                && second.getFillableStack() == null && water.amount == 1000 && lava.amount == 500,
+            check(
+                stage.invoke(machine, mixed) != null && tank.getFillableStack() == null
+                    && second.getFillableStack() == null
+                    && water.amount == 1000
+                    && lava.amount == 500,
                 "two compatible native tanks stage the whole mixed batch without applying it or changing its bill");
 
             List<FluidStack> pending = (List<FluidStack>) get(machine, "pendingFluids");
             pending.addAll(mixed);
             method("ejectBatch", IGregTechTileEntity.class).invoke(machine, machine.getBaseMetaTileEntity());
-            check(pending.isEmpty() && water.isFluidEqual(tank.getFluid()) && tank.getFluidAmount() == 1000
-                && lava.isFluidEqual(second.getFluid()) && second.getFluidAmount() == 500,
+            check(
+                pending.isEmpty() && water.isFluidEqual(tank.getFluid())
+                    && tank.getFluidAmount() == 1000
+                    && lava.isFluidEqual(second.getFluid())
+                    && second.getFluidAmount() == 500,
                 "delivery uses the same native routing and commits both fluid identities and amounts exactly");
         } finally {
             CenterClaims.unload(world);

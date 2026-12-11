@@ -2,18 +2,14 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.render;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.IVertexArrayObject;
 import com.gtnewhorizon.gtnhlib.client.renderer.vbo.IVertexBuffer;
 
 /** Driver-level sharing, failure and release contracts; no OpenGL context required. */
 public final class ClientMeshContracts {
-
-    private static int checks;
-
-    private static void check(boolean value, String message) {
-        checks++;
-        if (!value) throw new AssertionError(message);
-    }
 
     private static final class Vao implements IVertexArrayObject {
 
@@ -107,6 +103,6 @@ public final class ClientMeshContracts {
                 "cleanup removes ownership then attempts every buffer");
         }
         cache.clear();
-        System.out.println("PASS shared VBO contracts: " + checks);
+        System.out.println("PASS shared VBO contracts: " + checks());
     }
 }

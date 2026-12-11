@@ -23,11 +23,25 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipInput;
 public final class ReviewedTooltipCatalogContract {
 
     private static final Set<String> STEAM_UPDATE_MACHINES = ImmutableSet.of(
-        "LargeSteamFurnace", "LargeCokeOven", "AirCompressor", "AtmosphericCentrifuge", "SteamFluidDrill",
-        "CrustSteamBorer", "VeinSteamPyrolyzer", "LargeGeothermalSteamBoiler", "HeavySteamTurbine",
-        "SteamHubArray", "WaterHubArray", "OreIntegrationCenter", "KineticProcessingArray",
-        "HighPressureSteamHatch", "HighPressureFluidCoolingHatch", "PressureSteamHatch",
-        "AluminiumHubStorageUnit", "StainlessSteelHubStorageUnit", "TitaniumHubStorageUnit");
+        "LargeSteamFurnace",
+        "LargeCokeOven",
+        "AirCompressor",
+        "AtmosphericCentrifuge",
+        "SteamFluidDrill",
+        "CrustSteamBorer",
+        "VeinSteamPyrolyzer",
+        "LargeGeothermalSteamBoiler",
+        "HeavySteamTurbine",
+        "SteamHubArray",
+        "WaterHubArray",
+        "OreIntegrationCenter",
+        "KineticProcessingArray",
+        "HighPressureSteamHatch",
+        "HighPressureFluidCoolingHatch",
+        "PressureSteamHatch",
+        "AluminiumHubStorageUnit",
+        "StainlessSteelHubStorageUnit",
+        "TitaniumHubStorageUnit");
 
     public static void main(String[] args) throws Exception {
         Set<String> ids = new HashSet<>(), owners = new HashSet<>(), state = new HashSet<>();
@@ -192,36 +206,49 @@ public final class ReviewedTooltipCatalogContract {
                     for (JsonElement block : tier.getValue()
                         .getAsJsonArray()) {
                         JsonObject value = block.getAsJsonObject();
-                        if ("curve".equals(value.get("type")
-                            .getAsString())) GTSRReviewedCurve.chart(value);
+                        if ("curve".equals(
+                            value.get("type")
+                                .getAsString()))
+                            GTSRReviewedCurve.chart(value);
                         else check(NativeTooltipBlocks.append(page, value), locale + " invalid steam block " + name);
                     }
                 }
                 if ("SteamFluidDrill".equals(name)) {
                     String drill = tiers.toString();
-                    check(drill.contains(locale.equals("zh_CN") ? "每轮 5 tick" : "5 ticks per cycle")
-                        && !drill.contains("16 倍") && !drill.contains("16×"),
+                    check(
+                        drill.contains(locale.equals("zh_CN") ? "每轮 5 tick" : "5 ticks per cycle")
+                            && !drill.contains("16 倍")
+                            && !drill.contains("16×"),
                         locale + " drill speed is specific to superheated steam");
                 }
                 if (!"OreIntegrationCenter".equals(name)) continue;
                 check(
-                    tiers.entrySet().size() == 3 && tiers.getAsJsonArray("quick")
-                        .size() == 5
-                        && tiers.getAsJsonArray("common").size() <= 13
-                        && tiers.getAsJsonArray("detail").size() >= 20
-                        && tiers.getAsJsonArray("detail").size() <= 24,
+                    tiers.entrySet()
+                        .size() == 3
+                        && tiers.getAsJsonArray("quick")
+                            .size() == 5
+                        && tiers.getAsJsonArray("common")
+                            .size() <= 13
+                        && tiers.getAsJsonArray("detail")
+                            .size() >= 20
+                        && tiers.getAsJsonArray("detail")
+                            .size() <= 24,
                     locale + " center tier lengths");
                 String center = tiers.toString()
                     .toLowerCase(java.util.Locale.ROOT);
                 check(
                     !center.contains("\u5b50\u4fe1\u9053") && !center.contains("subchannel")
-                        && !center.contains("\u5f00\u6279") && !center.contains("蒸馏水")
+                        && !center.contains("\u5f00\u6279")
+                        && !center.contains("蒸馏水")
                         && !center.contains("distilled water"),
                     locale + " center contains retired or structure-only wording");
-                check(center.contains("§6") && center.contains("§b") && center.contains("§d"),
+                check(
+                    center.contains("§6") && center.contains("§b") && center.contains("§d"),
                     locale + " center grades, fuel and costs have visual cues");
-                check(center.contains("20%") && center.contains("50%")
-                    && !center.contains("×16") && !center.contains("耗汽减半"),
+                check(
+                    center.contains("20%") && center.contains("50%")
+                        && !center.contains("×16")
+                        && !center.contains("耗汽减半"),
                     locale + " center uses its own steam speed and density discount");
             }
         }

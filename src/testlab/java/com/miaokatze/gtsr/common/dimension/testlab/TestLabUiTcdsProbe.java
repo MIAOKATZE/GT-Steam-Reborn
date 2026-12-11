@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.widgets;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,8 +48,8 @@ final class TestLabUiTcdsProbe {
                 .getField(sourceNames[i]);
             original[i] = sourceFields[i].get(machine);
         }
-        Field cache = TcdsTerminalPanel.Session.class.getDeclaredField("snapshot");
-        cache.setAccessible(true);
+        Field cache = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+            .findField(TcdsTerminalPanel.Session.class, "snapshot");
         Object originalCache = cache.get(handler);
         List<IWidget> before = widgets(panel);
         Map<String, SyncHandler<?>> beforeHandlers = new LinkedHashMap<>(manager.handlers);
@@ -178,12 +180,5 @@ final class TestLabUiTcdsProbe {
                 return text;
         }
         return null;
-    }
-
-    private static List<IWidget> widgets(IWidget root) {
-        List<IWidget> widgets = new ArrayList<>();
-        widgets.add(root);
-        for (IWidget child : root.getChildren()) widgets.addAll(widgets(child));
-        return widgets;
     }
 }

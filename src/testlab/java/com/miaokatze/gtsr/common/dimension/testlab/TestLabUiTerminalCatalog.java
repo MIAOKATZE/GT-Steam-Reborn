@@ -36,11 +36,17 @@ import gregtech.api.metatileentity.CommonMetaTileEntity;
 final class TestLabUiTerminalCatalog {
 
     static final List<MetaTileEntityID> CACHE_NODES = Collections.unmodifiableList(
-        Arrays.asList(MetaTileEntityID.STEAM_CACHE_NODE, MetaTileEntityID.REINFORCED_STEAM_CACHE_NODE,
-            MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE, MetaTileEntityID.WATER_CACHE_NODE,
-            MetaTileEntityID.REINFORCED_WATER_CACHE_NODE, MetaTileEntityID.OVERPRESSURE_WATER_CACHE_NODE,
-            MetaTileEntityID.SINGULARITY_STEAM_COMPARTMENT, MetaTileEntityID.SINGULARITY_STEAM_OUTPUT_COMPARTMENT,
-            MetaTileEntityID.SINGULARITY_FLUID_INPUT_COMPARTMENT, MetaTileEntityID.SINGULARITY_FLUID_OUTPUT_COMPARTMENT));
+        Arrays.asList(
+            MetaTileEntityID.STEAM_CACHE_NODE,
+            MetaTileEntityID.REINFORCED_STEAM_CACHE_NODE,
+            MetaTileEntityID.OVERPRESSURE_STEAM_CACHE_NODE,
+            MetaTileEntityID.WATER_CACHE_NODE,
+            MetaTileEntityID.REINFORCED_WATER_CACHE_NODE,
+            MetaTileEntityID.OVERPRESSURE_WATER_CACHE_NODE,
+            MetaTileEntityID.SINGULARITY_STEAM_COMPARTMENT,
+            MetaTileEntityID.SINGULARITY_STEAM_OUTPUT_COMPARTMENT,
+            MetaTileEntityID.SINGULARITY_FLUID_INPUT_COMPARTMENT,
+            MetaTileEntityID.SINGULARITY_FLUID_OUTPUT_COMPARTMENT));
 
     private TestLabUiTerminalCatalog() {}
 

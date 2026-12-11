@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -40,17 +43,13 @@ import gregtech.api.recipe.RecipeMaps;
 public final class CenterQueueMigrationContracts {
 
     private static Method fixtureItem;
-    private static int checks;
 
     private CenterQueueMigrationContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, CenterQueueMigrationContracts.class.getName(), args)) return;
-        Method nativeSetup = PortableWeaponRecipeContracts.class.getDeclaredMethod("bootstrapGt");
-        nativeSetup.setAccessible(true);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(CenterQueueMigrationContracts.class, args)) return;
+        Method nativeSetup = com.miaokatze.gtsr.ContractSupport
+            .method(PortableWeaponRecipeContracts.class, "bootstrapGt");
         nativeSetup.invoke(null);
         fixtureItem = PortableWeaponRecipeContracts.class.getDeclaredMethod("item", String.class);
         fixtureItem.setAccessible(true);
@@ -68,7 +67,7 @@ public final class CenterQueueMigrationContracts {
         queueAdmission();
         queuePersistence();
         migrationRecipes();
-        System.out.println("PASS center queue and legacy migration: " + checks + " checks; game_started=false");
+        System.out.println("PASS center queue and legacy migration: " + checks() + " checks; game_started=false");
     }
 
     private static Item item(String key) throws Exception {
@@ -203,8 +202,7 @@ public final class CenterQueueMigrationContracts {
         GTSRItemList.OreIntegrationCenter.set(ore(item("new_controller"), 1));
         Constructor<CenterModuleItems> constructor = CenterModuleItems.class.getDeclaredConstructor();
         constructor.setAccessible(true);
-        Field instance = CenterModuleItems.class.getDeclaredField("instance");
-        instance.setAccessible(true);
+        Field instance = com.miaokatze.gtsr.ContractSupport.field(CenterModuleItems.class, "instance");
         instance.set(null, constructor.newInstance());
         List<IRecipe> recipes = CraftingManager.getInstance()
             .getRecipeList();
@@ -331,10 +329,5 @@ public final class CenterQueueMigrationContracts {
                 && restored.getTagList("CenterChainTimes", 10)
                     .tagCount() == 0,
             "old saves mark the unavailable breakdown unknown and do not retain a previous batch ledger");
-    }
-
-    private static void check(boolean condition, String description) {
-        if (!condition) throw new AssertionError(description);
-        checks++;
     }
 }

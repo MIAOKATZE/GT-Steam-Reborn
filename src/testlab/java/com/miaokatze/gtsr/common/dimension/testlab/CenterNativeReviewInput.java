@@ -63,9 +63,7 @@ final class CenterNativeReviewInput {
     }
 
     private static Field field(Class<?> type, String name) throws ReflectiveOperationException {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
+        return TestLabReflect.findField(type, name);
     }
 
     boolean isReady() {

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.dimension.prosperity.fluid;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -8,7 +11,6 @@ import java.net.JarURLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -60,17 +62,14 @@ import gregtech.api.util.GTUtility;
 public final class NativeFluidRegistrationContracts {
 
     private static boolean registered;
-    private static int checks;
     private static final List<Materials> FLUID_FACADES = new ArrayList<>();
     private static final OrePrefixes[] FORMS = { OrePrefixes.dust, OrePrefixes.dustSmall, OrePrefixes.dustTiny };
 
     private NativeFluidRegistrationContracts() {}
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, NativeFluidRegistrationContracts.class.getName(), args)) return;
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(NativeFluidRegistrationContracts.class, args))
+            return;
         bootstrapRegistrations();
         foreignNameRejectedBeforeMutation();
         Class.forName("com.miaokatze.gtsr.loader.recipes.NativeFluidConsumerContracts")
@@ -88,7 +87,7 @@ public final class NativeFluidRegistrationContracts {
         posteaIntegrationContracts();
         ProsperityIndustrialMaterials.auditRegistration();
         GTSRProsperityAirMaterials.logRegistrationProbe();
-        System.out.println("PASS NativeFluidRegistrationContracts checks=" + checks);
+        System.out.println("PASS NativeFluidRegistrationContracts checks=" + checks());
         System.out.println(
             "BOUNDARY: real Forge126 items, GT277 ores/64 fluids, FML ItemData, IC2 cells and Postea dispatch; no world or client render claim");
     }
@@ -114,11 +113,9 @@ public final class NativeFluidRegistrationContracts {
         tableType.getMethod("register")
             .invoke(table);
         check(Materials.DistilledWater.mMetaItemSubID == 705, "native705 remains distilled water");
-        Field controller = Loader.class.getDeclaredField("modController");
-        controller.setAccessible(true);
+        Field controller = com.miaokatze.gtsr.ContractSupport.field(Loader.class, "modController");
         Object instance = controller.get(Loader.instance());
-        Field active = LoadController.class.getDeclaredField("activeContainer");
-        active.setAccessible(true);
+        Field active = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "activeContainer");
         Object previous = active.get(instance);
         ModMetadata metadata = new ModMetadata();
         metadata.modId = "gtsr";
@@ -132,15 +129,13 @@ public final class NativeFluidRegistrationContracts {
             active.set(instance, previous);
         }
         // Native Materials.init populates only the genuine native numeric identities after addon callbacks.
-        Field array = Materials.class.getDeclaredField("MATERIALS_ARRAY");
-        array.setAccessible(true);
+        Field array = com.miaokatze.gtsr.ContractSupport.field(Materials.class, "MATERIALS_ARRAY");
         array.set(
             null,
             Materials.getMaterialsMap()
                 .values()
                 .toArray(new Materials[0]));
-        Method fill = Materials.class.getDeclaredMethod("fillGeneratedMaterialsMap");
-        fill.setAccessible(true);
+        Method fill = com.miaokatze.gtsr.ContractSupport.method(Materials.class, "fillGeneratedMaterialsMap");
         fill.invoke(null);
         check(GregTechAPI.sGeneratedMaterials[705] == Materials.DistilledWater, "native final705 ownership unchanged");
         Map<String, Integer> itemData = GameData.buildItemDataList().idMap;
@@ -291,8 +286,7 @@ public final class NativeFluidRegistrationContracts {
         mods.setAccessible(true);
         Object previousController = controllers.get(loader), previousMods = mods.get(loader);
         LoadController controller = new LoadController(loader);
-        Field state = LoadController.class.getDeclaredField("state");
-        state.setAccessible(true);
+        Field state = com.miaokatze.gtsr.ContractSupport.field(LoadController.class, "state");
         state.set(controller, LoaderState.SERVER_ABOUT_TO_START);
         Map<String, ModContainer> present = new HashMap<>(loader.getIndexedModList());
         ModMetadata metadata = new ModMetadata();
@@ -403,14 +397,7 @@ public final class NativeFluidRegistrationContracts {
     public static void cleanupFixture() {}
 
     private static String sha256(byte[] bytes) throws Exception {
-        StringBuilder text = new StringBuilder();
-        for (byte value : MessageDigest.getInstance("SHA-256")
-            .digest(bytes)) text.append(String.format("%02x", value & 255));
-        return text.toString();
+        return com.miaokatze.gtsr.ContractSupport.sha256(bytes);
     }
 
-    private static void check(boolean condition, String label) {
-        if (!condition) throw new AssertionError(label);
-        checks++;
-    }
 }

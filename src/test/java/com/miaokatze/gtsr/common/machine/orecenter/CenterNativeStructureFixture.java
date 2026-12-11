@@ -120,14 +120,18 @@ final class CenterNativeStructureFixture {
             int index = raw.index(0, 3, -19);
             check(index >= 0, "every service tower has a casing immediately above the controller");
             int color = raw.color[index];
-            check(raw.blocks[color] == casings[channel - 1] && raw.meta[color] == metadata[channel - 1],
+            check(
+                raw.blocks[color] == casings[channel - 1] && raw.meta[color] == metadata[channel - 1],
                 "construction channel selects the correct raw tier casing " + channel);
-            check(MTEMineralIntegrationCenter.constructionTier(tower) == channel,
+            check(
+                MTEMineralIntegrationCenter.constructionTier(tower) == channel,
                 "stable native tower identity maps back to the construction channel " + channel);
         }
-        check(MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 0)) == 0,
+        check(
+            MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 0)) == 0,
             "empty construction quantity clamps to bronze");
-        check(MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 9)) == 3,
+        check(
+            MTEMineralIntegrationCenter.selectedTier(new ItemStack(Items.stick, 9)) == 3,
             "oversized construction quantity clamps to tungsten steel");
         result.put("centerConstructionChannel", "six ascending material choices round-trip to their stable tower IDs");
     }

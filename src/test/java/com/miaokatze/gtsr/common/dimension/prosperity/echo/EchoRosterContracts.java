@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.checks;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,8 +25,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources;
 
 /** Pure Java admission/asset contract; real entity NBT migration is checked separately in a native world. */
 public final class EchoRosterContracts {
-
-    private static int checks;
 
     private EchoRosterContracts() {}
 
@@ -79,7 +80,7 @@ public final class EchoRosterContracts {
             EchoKind.byCode("dr-99");
             throw new AssertionError("Unknown species was accepted");
         } catch (IllegalArgumentException expectedFailure) {
-            checks++;
+            com.miaokatze.gtsr.ContractSupport.recordCheck();
         }
         String[] bosses = { "di-02", "di-05", "di-08", "di-10", "di-13", "dc-02", "dc-08" };
         String[] relics = { "patina_seal", "webbed_shuttle", "cracked_sighting_lens", "bridge_pass", "resonant_clapper",
@@ -143,7 +144,7 @@ public final class EchoRosterContracts {
         }
         for (String name : inactive) check(Files.isRegularFile(resources.resolve(name)), "Retired author OGG retained");
         System.out.println(
-            "ECHO_ROSTER PASS checks=" + checks + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg=154");
+            "ECHO_ROSTER PASS checks=" + checks() + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg=154");
     }
 
     private static long count(Set<String> codes, String prefix) {
@@ -167,8 +168,4 @@ public final class EchoRosterContracts {
         return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 
-    private static void check(boolean condition, String message) {
-        checks++;
-        if (!condition) throw new AssertionError(message);
-    }
 }

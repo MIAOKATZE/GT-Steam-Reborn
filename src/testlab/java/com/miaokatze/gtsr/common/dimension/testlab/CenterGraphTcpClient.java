@@ -808,10 +808,7 @@ public final class CenterGraphTcpClient {
     }
 
     private static Object readField(Object receiver, String name) throws ReflectiveOperationException {
-        Field field = receiver.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(receiver);
+        return TestLabReflect.field(receiver, name);
     }
 
     private static void click(ModularScreen screen, String name) throws ReflectiveOperationException {
@@ -840,9 +837,8 @@ public final class CenterGraphTcpClient {
     private static void mouse(ModularScreen screen, IWidget widget, int x, int y, boolean pressed)
         throws ReflectiveOperationException {
         aim(screen, widget, x, y);
-        Field button = GuiContext.class.getDeclaredField("mouseButton");
-        button.setAccessible(true);
-        button.setInt(screen.getContext(), 0);
+        TestLabReflect.findField(GuiContext.class, "mouseButton")
+            .setInt(screen.getContext(), 0);
         boolean handled = screen.onMouseInputPre(0, pressed)
             || (pressed ? screen.onMousePressed(0) : screen.onMouseRelease(0));
         if (pressed) CenterGraphTcpFixture.require(handled, "MUI2 rejected mouse press on " + widget.getName());

@@ -4,30 +4,22 @@
 package com.miaokatze.gtsr.common.machine.recovery;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
 
 import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraft.launchwrapper.LaunchClassLoader;
 
-import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.lib.ClassReader;
 import org.spongepowered.asm.lib.Opcodes;
 import org.spongepowered.asm.lib.tree.ClassNode;
 import org.spongepowered.asm.lib.tree.MethodInsnNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.Mixins;
+
+import com.miaokatze.gtsr.MixinContractSupport;
 
 /** Applies the production injections to actual dependency classes; does not start Minecraft. */
 public final class RecoveryMixinTransformContracts {
@@ -35,53 +27,17 @@ public final class RecoveryMixinTransformContracts {
     public static void main(String[] args) throws Exception {
         Path output = java.nio.file.Paths.get(args.length == 0 ? "build/recovery-mixin-contract" : args[0]);
         Files.createDirectories(output);
-        List<URL> urls = new ArrayList<>();
-        urls.add(
-            output.toAbsolutePath()
-                .toUri()
-                .toURL());
-        for (String path : System.getProperty("java.class.path")
-            .split(File.pathSeparator))
-            urls.add(
-                new File(path).toURI()
-                    .toURL());
         String config = "{\"required\":true,\"minVersion\":\"0.8.5-GTNH\",\"target\":\"@env(DEFAULT)\",\"compatibilityLevel\":\"JAVA_8\","
             + "\"package\":\"com.miaokatze.gtsr.mixin\",\"refmap\":\"mixins.gtsr.refmap.json\","
             + "\"mixins\":[\"StructureCheckerMixin\",\"MTEMultiBlockRedstoneLifecycleMixin\",\"MTEMultiBlockRecoveryMixin\",\"MTEEnhancedRecoveryMixin\",\"MixinGtsrChunkLoadingPolicy\",\"ChunkStructureDependenciesMixin\",\"BaseMetaTileEntityMixin\",\"MixinWorldCriticalClearance\"]}";
         Files.write(output.resolve("mixins.gtsr.recovery-contract.json"), config.getBytes(StandardCharsets.UTF_8));
-        Launch.classLoader = new LaunchClassLoader(urls.toArray(new URL[0]));
-        Launch.blackboard = new HashMap<>();
-        Launch.blackboard.put("TweakClasses", new ArrayList<String>());
-        Launch.blackboard.put("Tweaks", new ArrayList<>());
-        Launch.blackboard.put("fml.deobfuscatedEnvironment", true);
-        for (String prefix : new String[] { "org.spongepowered.", "com.llamalad7.mixinextras.", "org.lwjgl.",
-            RecoveryMixinTransformContracts.class.getName() }) Launch.classLoader.addClassLoaderExclusion(prefix);
-        Field platform = MixinBootstrap.class.getDeclaredField("platform");
-        platform.setAccessible(true);
-        platform.set(null, new org.spongepowered.asm.launch.platform.MixinPlatformManager() {
-
-            @Override
-            public void init() {}
-
-            @Override
-            public Collection<String> getPhaseProviderClasses() {
-                return Collections.emptyList();
-            }
-        });
-        MixinBootstrap.init();
-        com.llamalad7.mixinextras.MixinExtrasBootstrap.init();
-        MixinEnvironment.getDefaultEnvironment()
-            .setSide(MixinEnvironment.Side.SERVER);
-        Mixins.addConfiguration("mixins.gtsr.recovery-contract.json");
-        Method phase = MixinEnvironment.class.getDeclaredMethod("gotoPhase", MixinEnvironment.Phase.class);
-        phase.setAccessible(true);
-        phase.invoke(null, MixinEnvironment.Phase.DEFAULT);
-        Launch.classLoader.registerTransformer("org.spongepowered.asm.mixin.transformer.Proxy");
-        IClassTransformer transformer = null;
-        // Registering a new proxy deactivates the earlier one installed by MixinBootstrap.
-        for (IClassTransformer candidate : Launch.classLoader.getTransformers()) if (candidate.getClass()
-            .getName()
-            .equals("org.spongepowered.asm.mixin.transformer.Proxy")) transformer = candidate;
+        IClassTransformer transformer = MixinContractSupport.bootstrap(
+            output,
+            "mixins.gtsr.recovery-contract.json",
+            MixinEnvironment.Side.SERVER,
+            true,
+            true,
+            RecoveryMixinTransformContracts.class);
         if (transformer == null) throw new AssertionError("Mixin proxy missing");
         if (args.length > 1 && args[1].equals("runtime")) {
             Launch.classLoader.loadClass("cpw.mods.fml.common.Loader")

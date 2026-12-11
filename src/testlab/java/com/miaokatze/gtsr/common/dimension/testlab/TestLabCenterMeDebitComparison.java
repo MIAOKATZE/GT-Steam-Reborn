@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -51,8 +53,12 @@ final class TestLabCenterMeDebitComparison {
         Class<?> owner = MTEMineralIntegrationCenter.class;
         Class<?> me = Class.forName(owner.getName() + "$MeSlot");
         itemSlots = method(owner, "itemSlots");
-        get = MethodHandles.lookup().unreflect(method(me, "get")).asType(MethodType.methodType(ItemStack.class, Object.class));
-        take = MethodHandles.lookup().unreflect(method(me, "take", int.class)).asType(MethodType.methodType(int.class, Object.class, int.class));
+        get = MethodHandles.lookup()
+            .unreflect(method(me, "get"))
+            .asType(MethodType.methodType(ItemStack.class, Object.class));
+        take = MethodHandles.lookup()
+            .unreflect(method(me, "take", int.class))
+            .asType(MethodType.methodType(int.class, Object.class, int.class));
     }
 
     /** One complete native payment window stays inside this one main-thread callback. */
@@ -64,29 +70,42 @@ final class TestLabCenterMeDebitComparison {
         row.put("round", round + 1);
         row.put("order", order + 1);
         row.put("path", PATHS[path]);
-        row.put("worldTick", center.getBaseMetaTileEntity().getWorld().getTotalWorldTime());
+        row.put(
+            "worldTick",
+            center.getBaseMetaTileEntity()
+                .getWorld()
+                .getTotalWorldTime());
         List<BusState> saved = new ArrayList<>();
         try {
-            require(!center.getBaseMetaTileEntity().isAllowedToWork(), "Comparison requires the scored controller to be disabled");
+            require(
+                !center.getBaseMetaTileEntity()
+                    .isAllowedToWork(),
+                "Comparison requires the scored controller to be disabled");
             for (MTEHatchInputBusME bus : buses) saved.add(new BusState(bus));
             long supplyAt = System.nanoTime();
             for (ItemStack ore : ores) network.supplyItem(ore, 2L * amount);
             row.put("probeSupplyNanosExcluded", System.nanoTime() - supplyAt);
             Map<String, Long> before = network.inputItems();
-            require(before.size() == 256 && ores.size() == 256 && buses.size() == 16, "Comparison requires the same 256-ore, 16-bus fixture");
-            for (ItemStack ore : ores) require(before.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == 2L * amount,
+            require(
+                before.size() == 256 && ores.size() == 256 && buses.size() == 16,
+                "Comparison requires the same 256-ore, 16-bus fixture");
+            for (ItemStack ore : ores) require(
+                before.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == 2L * amount,
                 "Native ME supply must contain the equal comparison bill plus one reserved batch");
             network.verifyInputCells();
             row.put("actualMonitorBefore", before);
             if (path == 0) nativeWindow(row);
             else production(row);
-            row.put("totalMeasuredPathNanos", ((Number) row.get("endpointPreparationNanos")).longValue()
-                + ((Number) row.get("simulationValidationNanos")).longValue()
-                + ((Number) row.get("actualDebitNanos")).longValue());
+            row.put(
+                "totalMeasuredPathNanos",
+                ((Number) row.get("endpointPreparationNanos")).longValue()
+                    + ((Number) row.get("simulationValidationNanos")).longValue()
+                    + ((Number) row.get("actualDebitNanos")).longValue());
             Map<String, Long> after = network.inputItems();
             row.put("actualMonitorAfter", after);
             require(after.size() == ores.size(), "Comparison payment changed the native ME ore identity set");
-            for (ItemStack ore : ores) require(after.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == amount,
+            for (ItemStack ore : ores) require(
+                after.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == amount,
                 "Comparison path did not debit exactly one bill while retaining its reserved batch");
             network.verifyInputCells();
             row.put("paidRoots", (long) ores.size() * amount);
@@ -99,13 +118,16 @@ final class TestLabCenterMeDebitComparison {
             failed = true;
             row.put("status", "FAIL");
             row.put("error", failure.toString());
-            try { row.put("actualMonitorAfterFailure", network.inputItems()); } catch (RuntimeException unavailable) {
+            try {
+                row.put("actualMonitorAfterFailure", network.inputItems());
+            } catch (RuntimeException unavailable) {
                 row.put("monitorReadFailure", unavailable.toString());
             }
         } finally {
             boolean restored = true;
             for (int i = 0; i < saved.size(); i++) try {
-                saved.get(i).restore();
+                saved.get(i)
+                    .restore();
             } catch (ReflectiveOperationException | RuntimeException failure) {
                 failed = true;
                 restored = false;
@@ -127,7 +149,8 @@ final class TestLabCenterMeDebitComparison {
             Map<String, Long> before = network.inputItems();
             reserveCleanup.put("actualReserveBeforeRemoval", before);
             require(before.size() == ores.size(), "Final diagnostic reserve lost an ore identity");
-            for (ItemStack ore : ores) require(before.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == amount,
+            for (ItemStack ore : ores) require(
+                before.getOrDefault(TestLabCenterSaturation.key(ore), 0L) == amount,
                 "Final diagnostic reserve differs from its one owned batch");
             network.verifyInputCells();
             Map<String, Long> removed = network.removeUnusedInput();
@@ -144,8 +167,11 @@ final class TestLabCenterMeDebitComparison {
             failed = true;
             reserveCleanup.put("status", "FAIL");
             reserveCleanup.put("error", failure.toString());
-            try { reserveCleanup.put("actualMonitorRemainingAfterFailure", network.inputItems()); }
-            catch (RuntimeException unavailable) { reserveCleanup.put("monitorReadFailure", unavailable.toString()); }
+            try {
+                reserveCleanup.put("actualMonitorRemainingAfterFailure", network.inputItems());
+            } catch (RuntimeException unavailable) {
+                reserveCleanup.put("monitorReadFailure", unavailable.toString());
+            }
         } finally {
             reserveCleanup.put("excludedCleanupNanos", System.nanoTime() - at);
         }
@@ -154,17 +180,27 @@ final class TestLabCenterMeDebitComparison {
     private void nativeWindow(Map<String, Object> row) throws Throwable {
         boolean[] opened = new boolean[buses.size()], endAttempted = new boolean[buses.size()];
         int starts = 0, ends = 0;
-        long worldTick = center.getBaseMetaTileEntity().getWorld().getTotalWorldTime();
+        long worldTick = center.getBaseMetaTileEntity()
+            .getWorld()
+            .getTotalWorldTime();
         try {
             long at = System.nanoTime();
-            for (int i = 0; i < buses.size(); i++) { opened[i] = true; starts++; buses.get(i).startRecipeProcessing(); }
+            for (int i = 0; i < buses.size(); i++) {
+                opened[i] = true;
+                starts++;
+                buses.get(i)
+                    .startRecipeProcessing();
+            }
             row.put("endpointPreparationNanos", System.nanoTime() - at);
             at = System.nanoTime();
             int oreIndex = 0;
             for (MTEHatchInputBusME bus : buses) for (int slot = 0; slot < MTEHatchInputBusME.SLOT_COUNT; slot++) {
                 ItemStack shadow = bus.getStackInSlot(slot), ore = ores.get(oreIndex++);
-                require(shadow != null && shadow.stackSize == 2L * amount && shadow.isItemEqual(ore)
-                    && ItemStack.areItemStackTagsEqual(shadow, ore), "Native recipe-window shadow differs from the two-batch stock");
+                require(
+                    shadow != null && shadow.stackSize == 2L * amount
+                        && shadow.isItemEqual(ore)
+                        && ItemStack.areItemStackTagsEqual(shadow, ore),
+                    "Native recipe-window shadow differs from the two-batch stock");
             }
             require(oreIndex == 256, "Native window omitted a configured ore");
             for (MTEHatchInputBusME bus : buses) for (int slot = 0; slot < MTEHatchInputBusME.SLOT_COUNT; slot++)
@@ -174,7 +210,11 @@ final class TestLabCenterMeDebitComparison {
             for (int i = 0; i < buses.size(); i++) {
                 endAttempted[i] = true; // A throwing/partial native end must never be paid a second time.
                 ends++;
-                require(buses.get(i).endRecipeProcessing(center).wasSuccessful(), "Native recipe-window extraction failed");
+                require(
+                    buses.get(i)
+                        .endRecipeProcessing(center)
+                        .wasSuccessful(),
+                    "Native recipe-window extraction failed");
             }
             row.put("actualDebitNanos", System.nanoTime() - at);
         } finally {
@@ -194,8 +234,15 @@ final class TestLabCenterMeDebitComparison {
             row.put("nativeStartAttempts", starts);
             row.put("nativeEndAttempts", ends);
             row.put("nativeWindowStartWorldTick", worldTick);
-            row.put("nativeWindowEndWorldTick", center.getBaseMetaTileEntity().getWorld().getTotalWorldTime());
-            require(starts == ends && worldTick == center.getBaseMetaTileEntity().getWorld().getTotalWorldTime(),
+            row.put(
+                "nativeWindowEndWorldTick",
+                center.getBaseMetaTileEntity()
+                    .getWorld()
+                    .getTotalWorldTime());
+            require(
+                starts == ends && worldTick == center.getBaseMetaTileEntity()
+                    .getWorld()
+                    .getTotalWorldTime(),
                 "Every native window must close exactly once within its opening world tick");
         }
     }
@@ -203,28 +250,34 @@ final class TestLabCenterMeDebitComparison {
     private void production(Map<String, Object> row) throws Throwable {
         long oracleAt = System.nanoTime();
         Map<ItemId, ItemStack> expected = new LinkedHashMap<>();
-        for (ItemStack ore : ores) require(expected.put(ItemId.create(ore), ore) == null,
+        for (ItemStack ore : ores) require(
+            expected.put(ItemId.create(ore), ore) == null,
             "Expected comparison bill contains a duplicate complete ore identity");
         row.put("expectedIdentityOraclePreparationNanosExcluded", System.nanoTime() - oracleAt);
         long at = System.nanoTime();
         List<Object> slots = new ArrayList<>();
-        for (Object slot : (List<?>) itemSlots.invoke(center))
-            if (slot.getClass().getSimpleName().equals("MeSlot")) slots.add(slot);
+        for (Object slot : (List<?>) itemSlots.invoke(center)) if (slot.getClass()
+            .getSimpleName()
+            .equals("MeSlot")) slots.add(slot);
         require(slots.size() == 256, "Production endpoint discovery did not retain all 256 ME identities");
         row.put("endpointPreparationNanos", System.nanoTime() - at);
         at = System.nanoTime();
         for (Object slot : slots) {
             ItemStack live = (ItemStack) get.invokeExact(slot);
             ItemStack ore = live == null ? null : expected.remove(ItemId.create(live));
-            require(live != null && ore != null && live.stackSize == 2L * amount && live.isItemEqual(ore)
-                && ItemStack.areItemStackTagsEqual(live, ore), "Production MeSlot simulation differs from the two-batch stock");
+            require(
+                live != null && ore != null
+                    && live.stackSize == 2L * amount
+                    && live.isItemEqual(ore)
+                    && ItemStack.areItemStackTagsEqual(live, ore),
+                "Production MeSlot simulation differs from the two-batch stock");
         }
         require(expected.isEmpty(), "Production MeSlot simulation omitted an expected complete ore identity");
         row.put("simulationValidationNanos", System.nanoTime() - at);
         row.put("simulationValidationIncludesDiagnosticIdentityLookup", true);
         at = System.nanoTime();
-        for (Object slot : slots) require((int) take.invokeExact(slot, amount) == amount,
-            "Production MeSlot item payment was partial");
+        for (Object slot : slots)
+            require((int) take.invokeExact(slot, amount) == amount, "Production MeSlot item payment was partial");
         row.put("actualDebitNanos", System.nanoTime() - at);
         row.put("reflectiveItemSlotsDiscoveryCalls", 1);
         row.put("methodHandleSimulationCalls", slots.size());
@@ -246,21 +299,38 @@ final class TestLabCenterMeDebitComparison {
         result.put("expectedRetainedReserveRoots", (long) ores.size() * amount);
         if (reserveCleanup.isEmpty()) reserveCleanup.put("status", "SKIPPED_AFTER_PAYMENT_FAILURE");
         result.put("reserveCleanup", reserveCleanup);
-        result.put("inventoryPolicy", "every path starts with two batches and pays one; all 256 identities remain present during every measured extraction. The final owned reserve is collected separately only after all payments pass");
+        result.put(
+            "inventoryPolicy",
+            "every path starts with two batches and pays one; all 256 identities remain present during every measured extraction. The final owned reserve is collected separately only after all payments pass");
         result.put("requestedDiagnosticPaidRoots", (long) ROUNDS * PATHS.length * ores.size() * amount);
-        result.put("successfulDiagnosticPaidRoots", samples.stream().filter(row -> "PASS".equals(row.get("status")))
-            .count() * ores.size() * amount);
+        result.put(
+            "successfulDiagnosticPaidRoots",
+            samples.stream()
+                .filter(row -> "PASS".equals(row.get("status")))
+                .count() * ores.size()
+                * amount);
         result.put("excludedFromScoredBusinessPaymentsAndTiming", true);
         result.put("samples", samples);
-        result.put("boundary", "item payment call paths only; the explicit MeSlot.get SIMULATE loop is not Admission.validate, recipe/output-capacity admission, full controller or server performance acceptance");
-        result.put("timingPolicy", "scored timing is closed before this diagnostic; monitor/cell receipts, supply and control-state capture/restore are excluded; cached method-handle private calls are included without overhead subtraction");
-        result.put("stagePolicy", "native start includes shadow SIMULATE preparation, then shadow validation/edit and native end payment; production endpoints prepare separately, then the explicit MeSlot.get SIMULATE loop, then production MeSlot.take");
-        result.put("dispatchOverhead", "native window calls are direct; production endpoint discovery uses reflection and private get/take use cached MethodHandles. Per-sample call counts are reported; extra dispatch is included and not separately quantified or subtracted. This is not a dispatch-neutral full-machine comparison");
-        result.put("failurePolicy", "each native end is attempted at most once; unfinished windows cancel only unpaid shadow deltas before end; paid inventory is never replayed or rolled back");
+        result.put(
+            "boundary",
+            "item payment call paths only; the explicit MeSlot.get SIMULATE loop is not Admission.validate, recipe/output-capacity admission, full controller or server performance acceptance");
+        result.put(
+            "timingPolicy",
+            "scored timing is closed before this diagnostic; monitor/cell receipts, supply and control-state capture/restore are excluded; cached method-handle private calls are included without overhead subtraction");
+        result.put(
+            "stagePolicy",
+            "native start includes shadow SIMULATE preparation, then shadow validation/edit and native end payment; production endpoints prepare separately, then the explicit MeSlot.get SIMULATE loop, then production MeSlot.take");
+        result.put(
+            "dispatchOverhead",
+            "native window calls are direct; production endpoint discovery uses reflection and private get/take use cached MethodHandles. Per-sample call counts are reported; extra dispatch is included and not separately quantified or subtracted. This is not a dispatch-neutral full-machine comparison");
+        result.put(
+            "failurePolicy",
+            "each native end is attempted at most once; unfinished windows cancel only unpaid shadow deltas before end; paid inventory is never replayed or rolled back");
         return result;
     }
 
     private final class BusState {
+
         final MTEHatchInputBusME bus;
         final MTEHatchInputBusME.Slot[] original;
         final ItemStack[] configs = new ItemStack[16], extracted = new ItemStack[16];
@@ -270,7 +340,9 @@ final class TestLabCenterMeDebitComparison {
 
         BusState(MTEHatchInputBusME bus) throws IllegalAccessException {
             this.bus = bus;
-            require(!processing.getBoolean(bus), "A pre-existing native recipe window cannot be borrowed by the diagnostic");
+            require(
+                !processing.getBoolean(bus),
+                "A pre-existing native recipe window cannot be borrowed by the diagnostic");
             cached = activity.getBoolean(bus);
             original = ((MTEHatchInputBusME.Slot[]) nativeSlots.get(bus)).clone();
             for (int i = 0; i < 16; i++) if (original[i] != null) {
@@ -295,26 +367,22 @@ final class TestLabCenterMeDebitComparison {
                 live[i].extractedAmount = amounts[i];
             }
             require(configsUnchanged, "Diagnostic changed a native bus filter");
-            require(ItemStack.areItemStacksEqual(circuit, bus.getStackInSlot(bus.getCircuitSlot()))
-                && ItemStack.areItemStacksEqual(manual, bus.getStackInSlot(bus.getManualSlot())),
+            require(
+                ItemStack.areItemStacksEqual(circuit, bus.getStackInSlot(bus.getCircuitSlot()))
+                    && ItemStack.areItemStacksEqual(manual, bus.getStackInSlot(bus.getManualSlot())),
                 "Diagnostic changed a native physical circuit or manual slot");
         }
     }
 
-    private static ItemStack copy(ItemStack stack) { return stack == null ? null : stack.copy(); }
+    private static ItemStack copy(ItemStack stack) {
+        return stack == null ? null : stack.copy();
+    }
 
     private static Field field(Class<?> owner, String name) {
-        try { Field field = owner.getDeclaredField(name); field.setAccessible(true); return field; }
-        catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
+        return TestLabReflect.findFieldUnchecked(owner, name);
     }
 
     private static Method method(Class<?> owner, String name, Class<?>... parameters) throws NoSuchMethodException {
-        Method method = owner.getDeclaredMethod(name, parameters);
-        method.setAccessible(true);
-        return method;
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
+        return TestLabReflect.method(owner, name, parameters);
     }
 }

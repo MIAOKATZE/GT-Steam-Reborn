@@ -4,7 +4,6 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -13,7 +12,6 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -38,17 +36,9 @@ public final class CenterNativeSurvivalFixture {
     private static int errorHints;
 
     public static void main(String[] args) throws Exception {
-        Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
-        Method enter = bootstrap.getDeclaredMethod("enter", String.class, String[].class);
-        enter.setAccessible(true);
-        if (!(Boolean) enter.invoke(null, CenterNativeSurvivalFixture.class.getName(), args)) return;
-        java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        Method setup = Class.forName("com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts")
-            .getDeclaredMethod("bootstrapGt");
-        setup.setAccessible(true);
-        setup.invoke(null);
+        if (!com.miaokatze.gtsr.ContractSupport.enterNativeBootstrap(CenterNativeSurvivalFixture.class, args)) return;
+        unsafe = com.miaokatze.gtsr.ContractSupport.unsafe();
+        CenterContractHelpers.bootstrapGt();
         palette();
         run();
     }
@@ -425,19 +415,7 @@ public final class CenterNativeSurvivalFixture {
         }
     }
 
-    private static final class Actor extends EntityPlayer {
-
-        private Actor() {
-            super(null, null);
-        }
-
-        @Override
-        public void addChatMessage(IChatComponent message) {}
-
-        @Override
-        public boolean canCommandSenderUseCommand(int level, String command) {
-            return false;
-        }
+    private static final class Actor extends com.miaokatze.gtsr.BaseFixturePlayer {
 
         @Override
         public ChunkCoordinates getPlayerCoordinates() {

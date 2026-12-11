@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -86,17 +88,29 @@ final class TestLabCenterLongOutput implements TestLabTask {
     private long billedEnergy, billedSteam;
     private NBTTagCompound paid;
 
-    TestLabCenterLongOutput() { this(false); }
+    TestLabCenterLongOutput() {
+        this(false);
+    }
 
-    TestLabCenterLongOutput(boolean restartCheckpoint) { this.restartCheckpoint = restartCheckpoint; }
+    TestLabCenterLongOutput(boolean restartCheckpoint) {
+        this.restartCheckpoint = restartCheckpoint;
+    }
 
-    public String id() { return ID; }
+    public String id() {
+        return ID;
+    }
 
-    public String displayName() { return "Native >int item/fluid batch and finite ME backpressure"; }
+    public String displayName() {
+        return "Native >int item/fluid batch and finite ME backpressure";
+    }
 
-    public int timeoutTicks() { return 12000; }
+    public int timeoutTicks() {
+        return 12000;
+    }
 
-    public int fixtureChunkWidth() { return FIXTURE_CHUNK_WIDTH; }
+    public int fixtureChunkWidth() {
+        return FIXTURE_CHUNK_WIDTH;
+    }
 
     public void start(WorldServer world, int originX, int originY, int originZ) {
         require(world.provider instanceof TestLabWorldProvider, "Expected owned lab dimension");
@@ -107,10 +121,17 @@ final class TestLabCenterLongOutput implements TestLabTask {
         coil = ItemList.Casing_Coil_AwakenedDraconium.get(1);
         gem = GTOreDictUnificator.get(OrePrefixes.gem, Materials.Mercury, 1);
         require(coil != null && gem != null, "Required real GT recipe inputs are missing");
-        GTRecipe itemRecipe = RecipeMaps.maceratorRecipes.findRecipeQuery().items(coil.copy()).voltage(Long.MAX_VALUE).find();
-        GTRecipe fluidRecipe = RecipeMaps.fluidExtractionRecipes.findRecipeQuery().items(gem.copy()).voltage(Long.MAX_VALUE).find();
+        GTRecipe itemRecipe = RecipeMaps.maceratorRecipes.findRecipeQuery()
+            .items(coil.copy())
+            .voltage(Long.MAX_VALUE)
+            .find();
+        GTRecipe fluidRecipe = RecipeMaps.fluidExtractionRecipes.findRecipeQuery()
+            .items(gem.copy())
+            .voltage(Long.MAX_VALUE)
+            .find();
         require(itemRecipe != null && fluidRecipe != null, "Required real GT recipes are missing");
-        require(itemRecipe.mInputs.length == 1 && itemRecipe.mInputs[0].stackSize == 1,
+        require(
+            itemRecipe.mInputs.length == 1 && itemRecipe.mInputs[0].stackSize == 1,
             "Coil recipe input ratio changed");
         for (int i = 0; i < itemRecipe.mOutputs.length; i++) {
             ItemStack stack = itemRecipe.mOutputs[i];
@@ -118,13 +139,23 @@ final class TestLabCenterLongOutput implements TestLabTask {
             require(itemRecipe.getOutputChance(i) == 10000, "Coil recipe must have deterministic outputs");
             expectedItems.merge(TestLabCenterSaturation.key(stack), (long) stack.stackSize * COILS, Long::sum);
         }
-        require(fluidRecipe.mInputs.length == 1 && fluidRecipe.mInputs[0].stackSize == 1
-            && fluidRecipe.mFluidOutputs.length == 1 && fluidRecipe.mFluidOutputs[0].amount == 1000,
+        require(
+            fluidRecipe.mInputs.length == 1 && fluidRecipe.mInputs[0].stackSize == 1
+                && fluidRecipe.mFluidOutputs.length == 1
+                && fluidRecipe.mFluidOutputs[0].amount == 1000,
             "Mercury single recipe input/output ratio changed");
-        for (FluidStack fluid : fluidRecipe.mFluidOutputs)
-            expectedFluids.merge(fluid.getFluid().getName(), (long) fluid.amount * GEMS, Long::sum);
-        require(expectedItems.values().stream().anyMatch(amount -> amount > Integer.MAX_VALUE)
-            && expectedFluids.values().stream().anyMatch(amount -> amount > Integer.MAX_VALUE),
+        for (FluidStack fluid : fluidRecipe.mFluidOutputs) expectedFluids.merge(
+            fluid.getFluid()
+                .getName(),
+            (long) fluid.amount * GEMS,
+            Long::sum);
+        require(
+            expectedItems.values()
+                .stream()
+                .anyMatch(amount -> amount > Integer.MAX_VALUE)
+                && expectedFluids.values()
+                    .stream()
+                    .anyMatch(amount -> amount > Integer.MAX_VALUE),
             "The real recipes no longer exercise both long output boundaries");
         speed = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.SPEED);
         parallel = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.PARALLEL);
@@ -142,7 +173,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
             place(world);
             phase = 1;
         } else if (phase == 1) {
-            if (!center.mMachine || center.terminalState().getInteger("Sectors") != 63) return null;
+            if (!center.mMachine || center.terminalState()
+                .getInteger("Sectors") != 63) return null;
             while (module < MODULES.length && MODULES[module] == null) module++;
             if (module < MODULES.length) {
                 bootstrapInput.setInventorySlotContents(0, CenterModuleItems.stack(MODULES[module], 3));
@@ -168,14 +200,20 @@ final class TestLabCenterLongOutput implements TestLabTask {
             since = tick;
         } else if (phase == 3) {
             replenish();
-            require(center.batchSequence() == sequence && network.inputItems().equals(expectedInput()),
+            require(
+                center.batchSequence() == sequence && network.inputItems()
+                    .equals(expectedInput()),
                 "Finite ME backpressure admitted or debited an unpaid batch");
-            require(center.mOutputItems == null && center.mOutputFluids == null,
+            require(
+                center.mOutputItems == null && center.mOutputFluids == null,
                 "Unpaid blocked batch published GT output mirrors");
             if (tick - since < 200 || !nativeAdmissionBlocked()) return null;
-            require(totalEnergy == 0 && totalSteam == 0
-                && network.inputFluids().getOrDefault(speed.getName(), 0L) == 1_000_000
-                && network.inputFluids().getOrDefault(parallel.getName(), 0L) == 1_000_000,
+            require(
+                totalEnergy == 0 && totalSteam == 0
+                    && network.inputFluids()
+                        .getOrDefault(speed.getName(), 0L) == 1_000_000
+                    && network.inputFluids()
+                        .getOrDefault(parallel.getName(), 0L) == 1_000_000,
                 "Unpaid output rejection consumed energy, steam or boost fluid");
             evidence.put("beforeAdmissionBlockedTicks", tick - since);
             evidence.put("beforeAdmissionInputUnchanged", true);
@@ -185,25 +223,34 @@ final class TestLabCenterLongOutput implements TestLabTask {
             // Only fixture blockers exist at this stage; their native removal permits an actual admission.
             network.collectOutputStock();
             replenish();
-            if (output.getProvider().getCachedAmount() > 0 || fluidOutput.getProvider().getCachedAmount() > 0) return null;
+            if (output.getProvider()
+                .getCachedAmount() > 0
+                || fluidOutput.getProvider()
+                    .getCachedAmount() > 0)
+                return null;
             network.collectOutputStock();
             phase = 5;
         } else if (phase == 5) {
             replenish();
             if (center.batchSequence() == sequence) return null;
-            require(center.batchSequence() == sequence + 1 && network.inputItems().isEmpty(),
+            require(
+                center.batchSequence() == sequence + 1 && network.inputItems()
+                    .isEmpty(),
                 "Native ME input did not debit the two complete real recipe supplies once");
             paid = snapshot();
-            require(!paid.getBoolean("CenterDebugFluids") && !paid.getBoolean("CenterDebugEnergy"),
+            require(
+                !paid.getBoolean("CenterDebugFluids") && !paid.getBoolean("CenterDebugEnergy"),
                 "Long-output batch enabled a debug resource exemption");
             billedEnergy = paid.getLong("CenterEnergy");
             NBTTagCompound bill = center.operationStatus();
             require(bill.getInteger("SteamDensity") == 1_250, "Center dense steam discount must be 20%");
             billedSteam = (paid.getLong("CenterSteam") + 1_249) / 1_250;
             require(bill.getLong("SteamUnits") == billedSteam, "Published dense steam bill differs from the batch");
-            require(paid.getInteger("CenterBatchRoots") == COILS + GEMS,
+            require(
+                paid.getInteger("CenterBatchRoots") == COILS + GEMS,
                 "Fixture was split into smaller batches and did not exercise the required long products");
-            require(items(center.mOutputItems).equals(expectedItems) && fluids(center.mOutputFluids).equals(expectedFluids),
+            require(
+                items(center.mOutputItems).equals(expectedItems) && fluids(center.mOutputFluids).equals(expectedFluids),
                 "GT mirrors differ from full real recipe long outputs");
             evidence.put("gtItemOutputSlices", center.mOutputItems.length);
             evidence.put("gtFluidOutputSlices", center.mOutputFluids.length);
@@ -213,12 +260,24 @@ final class TestLabCenterLongOutput implements TestLabTask {
             since = tick;
         } else if (phase == 6) {
             replenish();
-            require(center.batchSequence() == sequence + 1 && network.inputItems().isEmpty(),
+            require(
+                center.batchSequence() == sequence + 1 && network.inputItems()
+                    .isEmpty(),
                 "Blocked paid batch consumed another recipe supply");
-            require(items(center.mOutputItems).equals(expectedItems) && fluids(center.mOutputFluids).equals(expectedFluids),
+            require(
+                items(center.mOutputItems).equals(expectedItems) && fluids(center.mOutputFluids).equals(expectedFluids),
                 "Blocked paid batch lost some of its GT mirrors");
-            require(!network.outputItems().containsKey(expectedItems.keySet().iterator().next())
-                && !network.outputFluids().containsKey(Materials.Mercury.getFluid(1).getFluid().getName()),
+            require(
+                !network.outputItems()
+                    .containsKey(
+                        expectedItems.keySet()
+                            .iterator()
+                            .next())
+                    && !network.outputFluids()
+                        .containsKey(
+                            Materials.Mercury.getFluid(1)
+                                .getFluid()
+                                .getName()),
                 "Paid products leaked into blocked finite output cells");
             if (tick - since < 400 || center.batchProgress() < center.maxProgresstime()) return null;
             evidence.put("afterPaymentBlockedTicks", tick - since);
@@ -227,20 +286,43 @@ final class TestLabCenterLongOutput implements TestLabTask {
             phase = 7;
         } else if (phase == 7) {
             // Drain the fixture blockers only. Keep all paid products for the final exact native receipt.
-            network.collect(Collections.singletonMap(TestLabCenterSaturation.key(new ItemStack(Items.stick)),
-                network.outputItems().getOrDefault(TestLabCenterSaturation.key(new ItemStack(Items.stick)), 0L)),
-                Collections.singletonMap(FluidRegistry.WATER.getName(), network.outputFluids().getOrDefault(FluidRegistry.WATER.getName(), 0L)));
+            network.collect(
+                Collections.singletonMap(
+                    TestLabCenterSaturation.key(new ItemStack(Items.stick)),
+                    network.outputItems()
+                        .getOrDefault(TestLabCenterSaturation.key(new ItemStack(Items.stick)), 0L)),
+                Collections.singletonMap(
+                    FluidRegistry.WATER.getName(),
+                    network.outputFluids()
+                        .getOrDefault(FluidRegistry.WATER.getName(), 0L)));
             replenish();
-            if (output.getProvider().getCachedAmount() > 0 || fluidOutput.getProvider().getCachedAmount() > 0
-                || !network.outputItems().equals(expectedItems) || !network.outputFluids().equals(expectedFluids)) return null;
+            if (output.getProvider()
+                .getCachedAmount() > 0
+                || fluidOutput.getProvider()
+                    .getCachedAmount() > 0
+                || !network.outputItems()
+                    .equals(expectedItems)
+                || !network.outputFluids()
+                    .equals(expectedFluids))
+                return null;
             network.verifyOutputCells();
-            require(totalEnergy == billedEnergy && totalSteam == billedSteam, "Physical paid energy/steam differs from bill");
+            require(
+                totalEnergy == billedEnergy && totalSteam == billedSteam,
+                "Physical paid energy/steam differs from bill");
             phase = 8;
             since = tick;
         } else if (phase == 8) {
-            require(center.batchSequence() == sequence + 1 && network.inputItems().isEmpty()
-                && network.outputItems().equals(expectedItems) && network.outputFluids().equals(expectedFluids)
-                && output.getProvider().getCachedAmount() == 0 && fluidOutput.getProvider().getCachedAmount() == 0,
+            require(
+                center.batchSequence() == sequence + 1 && network.inputItems()
+                    .isEmpty()
+                    && network.outputItems()
+                        .equals(expectedItems)
+                    && network.outputFluids()
+                        .equals(expectedFluids)
+                    && output.getProvider()
+                        .getCachedAmount() == 0
+                    && fluidOutput.getProvider()
+                        .getCachedAmount() == 0,
                 "Paid long batch was delivered more than once");
             if (tick - since < 100) return null;
             verifyLedger();
@@ -252,8 +334,10 @@ final class TestLabCenterLongOutput implements TestLabTask {
             evidence.put("physicalEU", totalEnergy);
             evidence.put("physicalSteamL", totalSteam);
             evidence.put("me", network.receipt());
-            return new TestLabReport.Result(TestLabReport.Status.PASS,
-                "Real >int item/fluid outputs paid once, blocked by finite ME capacity and delivered whole once", evidence);
+            return new TestLabReport.Result(
+                TestLabReport.Status.PASS,
+                "Real >int item/fluid outputs paid once, blocked by finite ME capacity and delivered whole once",
+                evidence);
         }
         return null;
     }
@@ -270,34 +354,54 @@ final class TestLabCenterLongOutput implements TestLabTask {
         for (int i = 0; i < 4; i++) energy.add(placePort(world, ItemList.Hatch_Energy_UXV.get(1)));
         steam = (MTEHatchInput) placePort(world, GTSRItemList.OverpressureTurbineInputHatch.get(1)).getMetaTileEntity();
         bootstrapFluid = placePort(world, ItemList.Hatch_Input_MAX.get(1));
-        bootstrapInput = (MTEHatchInputBusCompressed) placePort(world, ItemList.CompressedInputBusUXV.get(1)).getMetaTileEntity();
+        bootstrapInput = (MTEHatchInputBusCompressed) placePort(world, ItemList.CompressedInputBusUXV.get(1))
+            .getMetaTileEntity();
         bootstrapOutput = placePort(world, ItemList.CompressedOutputBusUXV.get(1));
         bootstrapFluidOutput = placePort(world, ItemList.Hatch_Output_MAX.get(1));
     }
 
     private void expand(WorldServer world) {
-        input = (MTEHatchInputBusME) replace(world, bootstrapInput.getBaseMetaTileEntity(), ItemList.Hatch_Input_Bus_ME.get(1)).getMetaTileEntity();
-        ingredients = (MTEHatchCriticalInputME) replace(world, bootstrapFluid, GTSRItemList.CriticalInputHatchME.get(1)).getMetaTileEntity();
-        output = (MTEHatchOutputBusME) replace(world, bootstrapOutput, ItemList.Hatch_Output_Bus_ME.get(1)).getMetaTileEntity();
-        fluidOutput = (MTEHatchOutputME) replace(world, bootstrapFluidOutput, ItemList.Hatch_Output_ME.get(1)).getMetaTileEntity();
+        input = (MTEHatchInputBusME) replace(
+            world,
+            bootstrapInput.getBaseMetaTileEntity(),
+            ItemList.Hatch_Input_Bus_ME.get(1)).getMetaTileEntity();
+        ingredients = (MTEHatchCriticalInputME) replace(world, bootstrapFluid, GTSRItemList.CriticalInputHatchME.get(1))
+            .getMetaTileEntity();
+        output = (MTEHatchOutputBusME) replace(world, bootstrapOutput, ItemList.Hatch_Output_Bus_ME.get(1))
+            .getMetaTileEntity();
+        fluidOutput = (MTEHatchOutputME) replace(world, bootstrapFluidOutput, ItemList.Hatch_Output_ME.get(1))
+            .getMetaTileEntity();
         network = new TestLabCenterMeNetwork(world, x - 128, y, z - 100, expectedItems.size(), expectedFluids.size());
         input.setConnectsToAllSides(false);
-        input.getBaseMetaTileEntity().enableWorking();
+        input.getBaseMetaTileEntity()
+            .enableWorking();
         input.setSlotConfig(0, coil);
         input.setSlotConfig(1, gem);
         ingredients.setConnectsToAllSides(false);
-        ingredients.getBaseMetaTileEntity().enableWorking();
+        ingredients.getBaseMetaTileEntity()
+            .enableWorking();
         ingredients.setSlotConfig(0, new FluidStack(speed, 1));
         ingredients.setSlotConfig(1, new FluidStack(parallel, 1));
         output.setConnectsToAllSides(false);
         fluidOutput.setConnectsToAllSides(false);
-        output.setInventorySlotContents(0, AEApi.instance().definitions().items().cellUniverse().maybeStack(1).get());
+        output.setInventorySlotContents(
+            0,
+            AEApi.instance()
+                .definitions()
+                .items()
+                .cellUniverse()
+                .maybeStack(1)
+                .get());
         fluidOutput.setInventorySlotContents(0, TestLabCenterMeNetwork.fluidCell(true));
-        output.getProvider().setCacheMode(false);
-        fluidOutput.getProvider().setCacheMode(false);
+        output.getProvider()
+            .setCacheMode(false);
+        fluidOutput.getProvider()
+            .setCacheMode(false);
         // Exact physical capacity is required at both admission and delivery; disable GT's optional permissive check.
-        output.getProvider().setCheckMode(true);
-        fluidOutput.getProvider().setCheckMode(true);
+        output.getProvider()
+            .setCheckMode(true);
+        fluidOutput.getProvider()
+            .setCheckMode(true);
         network.input(input);
         network.input(ingredients);
         network.output(output);
@@ -306,20 +410,40 @@ final class TestLabCenterLongOutput implements TestLabTask {
 
     private void block() {
         Map<String, Long> disks = network.blockOutput(new ItemStack(Items.stick), FluidRegistry.WATER);
-        long itemSpace = output.getProvider().getPhysicalSpace(), fluidSpace = fluidOutput.getProvider().getPhysicalSpace();
-        require(itemSpace > 0 && fluidSpace > 0 && itemSpace < Long.MAX_VALUE && fluidSpace < Long.MAX_VALUE,
+        long itemSpace = output.getProvider()
+            .getPhysicalSpace(),
+            fluidSpace = fluidOutput.getProvider()
+                .getPhysicalSpace();
+        require(
+            itemSpace > 0 && fluidSpace > 0 && itemSpace < Long.MAX_VALUE && fluidSpace < Long.MAX_VALUE,
             "Fixture needs real finite nonvoid ME cache capacity");
-        output.getProvider().addToCache(AEItemStack.create(new ItemStack(Items.stick)).setStackSize(itemSpace));
-        fluidOutput.getProvider().addToCache(AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1)).setStackSize(fluidSpace));
-        require(output.getProvider().getPhysicalSpace() == 0 && fluidOutput.getProvider().getPhysicalSpace() == 0,
+        output.getProvider()
+            .addToCache(
+                AEItemStack.create(new ItemStack(Items.stick))
+                    .setStackSize(itemSpace));
+        fluidOutput.getProvider()
+            .addToCache(
+                AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1))
+                    .setStackSize(fluidSpace));
+        require(
+            output.getProvider()
+                .getPhysicalSpace() == 0
+                && fluidOutput.getProvider()
+                    .getPhysicalSpace() == 0,
             "Actual ME output provider caches were not full");
         evidence.put(paid == null ? "beforeAdmissionNativeCapacity" : "afterPaymentNativeCapacity", disks);
     }
 
     private CenterGraph graph() {
         String coilRule = rule(coil), gemRule = rule(gem);
-        return new CenterGraph(930001, "native-long-output", 0, true, Arrays.asList(coilRule, gemRule),
-            Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[0]),
+        return new CenterGraph(
+            930001,
+            "native-long-output",
+            0,
+            true,
+            Arrays.asList(coilRule, gemRule),
+            Arrays.asList(
+                new CenterGraph.Node(CenterProcess.CRUSHER, new int[0]),
                 new CenterGraph.Node(CenterProcess.FLUID_EXTRACTOR, new int[0])),
             Arrays.asList(new CenterGraph.EntryRoute(0, coilRule), new CenterGraph.EntryRoute(1, gemRule)),
             Collections.emptyList());
@@ -343,7 +467,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
             totalEnergy += charge;
         }
         int amount = steam.getCapacity() - steam.getFluidAmount();
-        if (amount > 0) require(steam.fill(ForgeDirection.UNKNOWN, new FluidStack(steamType, amount), true) == amount,
+        if (amount > 0) require(
+            steam.fill(ForgeDirection.UNKNOWN, new FluidStack(steamType, amount), true) == amount,
             "Steam fixture refill failed");
         totalSteam += amount;
     }
@@ -356,12 +481,12 @@ final class TestLabCenterLongOutput implements TestLabTask {
 
     private boolean nativeAdmissionBlocked() {
         try {
-            java.lang.reflect.Field admission = MTEMineralIntegrationCenter.class.getDeclaredField("admission");
-            admission.setAccessible(true);
+            java.lang.reflect.Field admission = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .findField(MTEMineralIntegrationCenter.class, "admission");
             Object value = admission.get(center);
             if (value == null) return false;
-            java.lang.reflect.Field blocked = value.getClass().getDeclaredField("outputBlocked");
-            blocked.setAccessible(true);
+            java.lang.reflect.Field blocked = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .findField(value.getClass(), "outputBlocked");
             return blocked.getBoolean(value);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Cannot observe native unpaid output rejection", failure);
@@ -381,7 +506,11 @@ final class TestLabCenterLongOutput implements TestLabTask {
         Map<String, Long> result = new LinkedHashMap<>();
         if (stacks != null) for (FluidStack stack : stacks) {
             require(stack != null && stack.amount > 0, "Invalid native GT fluid output slice");
-            result.merge(stack.getFluid().getName(), (long) stack.amount, Long::sum);
+            result.merge(
+                stack.getFluid()
+                    .getName(),
+                (long) stack.amount,
+                Long::sum);
         }
         return result;
     }
@@ -395,7 +524,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
             if (row.getLong("C0") != 0) debits.put(key, row.getLong("C0"));
             if (row.getLong("C1") != 0) deliveries.put(key, row.getLong("C1"));
         }
-        require(debits.equals(expectedInput()) && deliveries.equals(expectedItems),
+        require(
+            debits.equals(expectedInput()) && deliveries.equals(expectedItems),
             "Long debit/delivery ledger differs from native stocks");
     }
 
@@ -403,11 +533,17 @@ final class TestLabCenterLongOutput implements TestLabTask {
         return restartCheckpoint && phase == 6 && evidence.containsKey("awaitingDeliveryWithFullMirrors");
     }
 
-    boolean prepareRestartCheckpoint(int tick) { return prepareRestartCheckpoint(); }
+    boolean prepareRestartCheckpoint(int tick) {
+        return prepareRestartCheckpoint();
+    }
 
-    IGregTechTileEntity restartController() { return controller; }
+    IGregTechTileEntity restartController() {
+        return controller;
+    }
 
-    TestLabCenterMeNetwork restartNetwork() { return network; }
+    TestLabCenterMeNetwork restartNetwork() {
+        return network;
+    }
 
     List<IGregTechTileEntity> restartPorts() {
         List<IGregTechTileEntity> result = new ArrayList<>(energy);
@@ -435,7 +571,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
         for (ItemStack item : center.mOutputItems) templates.put(TestLabCenterSaturation.key(item), item);
         NBTTagList itemTotals = new NBTTagList();
         for (Map.Entry<String, Long> entry : expectedItems.entrySet()) {
-            ItemStack identity = templates.get(entry.getKey()).copy();
+            ItemStack identity = templates.get(entry.getKey())
+                .copy();
             identity.stackSize = 1;
             NBTTagCompound row = identity.writeToNBT(new NBTTagCompound());
             row.setLong("CenterQuantity", entry.getValue());
@@ -448,11 +585,13 @@ final class TestLabCenterLongOutput implements TestLabTask {
         tag.setTag("expectedItemTotals", itemTotals);
         NBTTagList fluidTotals = new NBTTagList();
         for (FluidStack fluid : center.mOutputFluids) {
-            String key = fluid.getFluid().getName();
+            String key = fluid.getFluid()
+                .getName();
             if (!expectedFluids.containsKey(key)) continue;
             boolean duplicate = false;
-            for (int i = 0; i < fluidTotals.tagCount(); i++)
-                if (fluidTotals.getCompoundTagAt(i).getString("FluidName").equals(key)) duplicate = true;
+            for (int i = 0; i < fluidTotals.tagCount(); i++) if (fluidTotals.getCompoundTagAt(i)
+                .getString("FluidName")
+                .equals(key)) duplicate = true;
             if (duplicate) continue;
             FluidStack identity = fluid.copy();
             identity.amount = 1;
@@ -499,15 +638,16 @@ final class TestLabCenterLongOutput implements TestLabTask {
         return TestLabFixtures.machine(world, px, py, pz, stack.getItemDamage());
     }
 
-    public void stop(WorldServer world) { if (network != null) network.stop(); }
-
-    public String debug(WorldServer world) {
-        return "long-output phase=" + phase + ",sequence=" + (center == null ? -1 : center.batchSequence())
-            + ",formed=" + (center != null && center.mMachine)
-            + (center == null ? "" : ",status=" + center.operationStatus());
+    public void stop(WorldServer world) {
+        if (network != null) network.stop();
     }
 
-    private static void require(boolean condition, String detail) {
-        if (!condition) throw new IllegalStateException(detail);
+    public String debug(WorldServer world) {
+        return "long-output phase=" + phase
+            + ",sequence="
+            + (center == null ? -1 : center.batchSequence())
+            + ",formed="
+            + (center != null && center.mMachine)
+            + (center == null ? "" : ",status=" + center.operationStatus());
     }
 }

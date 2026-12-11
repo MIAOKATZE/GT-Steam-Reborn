@@ -51,8 +51,7 @@ class CriticalGeometryAndMonitorPropertyTest {
 
     @Provide
     Arbitrary<List<CriticalStructureMonitor.Sample>> matchOrUnloadedSamples() {
-        return Arbitraries
-            .of(CriticalStructureMonitor.Sample.MATCH, CriticalStructureMonitor.Sample.UNLOADED)
+        return Arbitraries.of(CriticalStructureMonitor.Sample.MATCH, CriticalStructureMonitor.Sample.UNLOADED)
             .list()
             .ofMinSize(1)
             .ofMaxSize(96);
@@ -162,20 +161,21 @@ class CriticalGeometryAndMonitorPropertyTest {
             CriticalStructureAlignment.shapeA(CriticalLayoutDefinition.V2_CONTROLLER_X, selector),
             CriticalStructureAlignment.controllerA(selector));
         assertEquals(
-            CriticalStructureAlignment.shapeC(
-                selector ? CriticalLayoutDefinition.V2_LOOM_Z : CriticalLayoutDefinition.V2_MAIN_Z,
-                selector),
+            CriticalStructureAlignment
+                .shapeC(selector ? CriticalLayoutDefinition.V2_LOOM_Z : CriticalLayoutDefinition.V2_MAIN_Z, selector),
             CriticalStructureAlignment.controllerC(selector));
 
         ForgeDirection expectedFacing = selector ? frame : frame.getOpposite();
-        assertEquals(expectedFacing, CriticalStructureAlignment.facing(frame, selector).getDirection());
+        assertEquals(
+            expectedFacing,
+            CriticalStructureAlignment.facing(frame, selector)
+                .getDirection());
     }
 
     @Property(tries = 200)
     void nonHorizontalDirectionsNormalizeToNorth(@ForAll("nonHorizontalDirections") ForgeDirection nonHorizontal,
-        @ForAll("horizontalDirections") ForgeDirection horizontal,
-        @ForAll @IntRange(min = -5000, max = 5000) int x, @ForAll @IntRange(min = -5000, max = 5000) int z,
-        @ForAll boolean selector) {
+        @ForAll("horizontalDirections") ForgeDirection horizontal, @ForAll @IntRange(min = -5000, max = 5000) int x,
+        @ForAll @IntRange(min = -5000, max = 5000) int z, @ForAll boolean selector) {
         assertEquals(ForgeDirection.NORTH, CriticalStructureAlignment.horizontal(nonHorizontal));
         assertEquals(horizontal, CriticalStructureAlignment.horizontal(horizontal));
         assertEquals(x, CriticalStructureAlignment.rotateX(x, z, nonHorizontal));

@@ -412,6 +412,8 @@ mapOf(
     "verifyHeavySteamTurbineCycle" to "com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycleContract",
     "verifyKineticArrayContracts" to "com.miaokatze.gtsr.common.machine.KineticArrayContracts",
     "verifySingularityIdentityDrop" to "com.miaokatze.gtsr.common.blocks.SingularityIdentityDropContract",
+    "verifySingularityScanOrder" to "com.miaokatze.gtsr.common.blocks.SingularityScanOrderContract",
+    "verifySingularityClientFx" to "com.miaokatze.gtsr.common.tick.SingularityClientFxContracts",
     "verifyCenterQueueMigration" to "com.miaokatze.gtsr.common.machine.orecenter.CenterQueueMigrationContracts",
     "verifyCenterParallelBalance" to "com.miaokatze.gtsr.common.machine.orecenter.CenterParallelBalanceContracts",
     "verifyCenterRecipes" to "com.miaokatze.gtsr.loader.recipes.OreIntegrationCenterRecipeContracts",
