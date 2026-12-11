@@ -19,7 +19,7 @@ const designs = [
     'critical-singularity-compressor-new', 'dense-state-manipulator-dev',
     'steam-singularity-entangler-dev', 'spacetime-calibration-dev11',
 ];
-const acceptedWithAltar = 'b86ca07d841bf1533d5b393fc4cd03028c7e800f0d3ed15814db549fe8ba3e10';
+const acceptedWithAltar = 'b609374b9bf0f58d9947f200edc462817d687949adea4a1a80faad9d5bc5cd22';
 const output = new URL('../src/main/resources/assets/gtsr/structures/reviewed/', import.meta.url);
 const digest = data => createHash('sha256').update(data).digest('hex');
 const runKey = coord => coord.join(',');
@@ -38,8 +38,7 @@ const faceVectors = {
 const approachPolicies = {
     'gtsr/steam-hub-array-new': { examplesOnly: true, portCount: 2, controller: true },
     'gtsr/water-hub-array-new': { examplesOnly: true, portCount: 4 },
-    'gtsr/vein-steam-pyrolyzer-dev10': { portCount: 8, controller: true },
-    'gtsr/thermo-chemical-dense-steam-generator-new-r2': { portCount: 160 },
+    'gtsr/vein-steam-pyrolyzer-new': { portCount: 8, controller: true },
 };
 
 function assert(condition, message) {
@@ -168,7 +167,7 @@ function convert(source, channels, facing) {
         const abc = toAbc(protectedCell.coord);
         const key = runKey(abc);
         const before = grid.get(key);
-        const registry = protectedCell.registry === 'minecraft:air' && doc.id === 'gtsr/crust-matter-aggregator-dev'
+        const registry = protectedCell.registry === 'minecraft:air' && doc.id === 'gtsr/crust-matter-aggregator-new-r2'
             ? 'gtsr:RunawaySingularity' : protectedCell.registry;
         assert(registry === 'gtsr:RunawaySingularity' || registry === 'gtsr:SpacetimeSingularity',
             `${doc.id}: unknown protected cell ${key}, ${registry}`);
