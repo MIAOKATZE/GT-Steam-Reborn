@@ -12,12 +12,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.IntRange;
+import net.jqwik.api.constraints.LongRange;
 
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicy;
+import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes;
+import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 
@@ -263,5 +267,60 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
                 savings <= MegaSteamTurbinePolicy.savingsPercent(powerParam, rings, material, singularity + 1),
                 "Higher singularity tier must never reduce savingsPercent");
         }
+    }
+
+    @Example
+    void overlimitPreservesEverySupportedUnchippedSteamBill() {
+        int checked = 0;
+        int legacyMismatches = 0;
+        long largestDrift = 0;
+        int[] materials = { RebuiltMachineMaterials.STEEL, RebuiltMachineMaterials.ALUMINIUM,
+            RebuiltMachineMaterials.STAINLESS_STEEL, RebuiltMachineMaterials.TITANIUM,
+            RebuiltMachineMaterials.TUNGSTEN_STEEL };
+        for (int tier = 1; tier <= MegaSteamTurbinePolicy.MAX_CASING_TIER; tier++) {
+            long voltage = 8L << (2 * tier);
+            for (int material : materials) {
+                int rank = RebuiltMachineMaterials.materialRank(material);
+                for (int power = 2; power <= 10; power += 2) {
+                    for (int mode = 0; mode <= 2; mode++) {
+                        // Four extra rings activate the chip and give six power groups.
+                        long nominal = voltage * 4 * power * 6 * MegaSteamTurbinePolicy.powerMultiplier(mode);
+                        float savings = MegaSteamTurbinePolicy.savingsPercent(power, 4, material, mode) / 100.0f;
+                        float discounted = nominal * Math.max(0, 1 - savings);
+                        for (SteamType type : SteamTurbineSteamTypes.PRIORITY) {
+                            if (type.requiresHighTier() && tier < 6) continue;
+                            if (!type.fuel()
+                                .isAllowed(rank)) continue;
+                            long withoutChip = legacySteamBill(type, discounted, false);
+                            long withChip = legacySteamBill(type, discounted, true);
+                            assertEquals(withoutChip, type.steamDemand(nominal, savings));
+                            if (withoutChip != withChip) legacyMismatches++;
+                            largestDrift = Math.max(largestDrift, Math.abs(withoutChip - withChip));
+                            checked++;
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(1_650, checked);
+        assertEquals(32, legacyMismatches);
+        assertEquals(16L, largestDrift);
+    }
+
+    private static long legacySteamBill(SteamType type, float discounted, boolean chip) {
+        return (long) (discounted * SteamTurbineSteamTypes.effectiveSteamEffFactor(type, chip)
+            / SteamTurbineSteamTypes.effectiveSteamEuPerL(type, chip));
+    }
+
+    @Property(tries = 200)
+    void steamDebitUsesDensityAtAnyOutputMultiplier(@ForAll SteamType type,
+        @ForAll @LongRange(min = 0, max = 12_000_000_000L) long nominal,
+        @ForAll @IntRange(min = 0, max = 100) int savingsPercent) {
+        float savings = savingsPercent / 100.0f;
+        long expected = type == SteamType.NONE ? 0
+            : (long) (nominal * (1 - savings)
+                / type.fuel()
+                    .density());
+        assertEquals(expected, type.steamDemand(nominal, savings));
     }
 }

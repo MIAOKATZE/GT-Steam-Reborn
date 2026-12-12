@@ -74,15 +74,12 @@ public class TerminalNet {
     /** 每玩家上次放行请求的服务端 tick（仅主线程访问：排水后分发） */
     private static final Map<UUID, Long> LAST_REQUEST_TICK = new HashMap<UUID, Long>();
 
-    /**
-     * 快照版本单调序列（PLAN §4.2：每服务端组装自增；客户端仅接受版本 ≥ 已缓存回包，
-     * 防 Netty 迟到旧包回写覆盖新数据。仅 ServerDrain 主线程访问，与 {@link #LAST_REQUEST_TICK} 同口径）。
-     */
     private static int SNAPSHOT_VERSION_SEQ;
 
     /** Global snapshot envelope version; only call from the server thread, including MUI2 session sampling. */
     public static int nextSnapshotVersion() {
-        return ++SNAPSHOT_VERSION_SEQ;
+        SNAPSHOT_VERSION_SEQ = SnapshotVersion.next(SNAPSHOT_VERSION_SEQ);
+        return SNAPSHOT_VERSION_SEQ;
     }
 
     /** Release legacy state after the final server tick, including integrated-server world switches. */

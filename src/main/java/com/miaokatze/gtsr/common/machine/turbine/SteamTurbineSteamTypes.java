@@ -60,6 +60,12 @@ public final class SteamTurbineSteamTypes {
             };
         }
 
+        /** Keep the unchipped float operation order. Output boosts must never round the input bill. */
+        public long steamDemand(long nominalPower, float savings) {
+            if (this == NONE) return 0;
+            return (long) (nominalPower * Math.max(0, 1 - savings) * steamEffFactor / euPerL);
+        }
+
         public boolean requiresHighTier() {
             return this == DENSE_STEAM || this == DENSE_SH_STEAM || this == SC_STEAM || this == DENSE_SC_STEAM;
         }
@@ -104,9 +110,7 @@ public final class SteamTurbineSteamTypes {
         };
     }
 
-    /**
-     * 输出倍率配套的等效 EU/L。将芯片倍率同时应用到分母，使同一蒸汽类型的消耗保持不变。
-     */
+    /** Output-side EU/L for compatibility. Use SteamType.steamDemand for physical receipts. */
     public static float effectiveSteamEuPerL(SteamType type, boolean overlimitActive) {
         if (type == SteamType.NONE || type.steamEffFactor <= 0.0f) return type.euPerL;
         return type.euPerL * effectiveSteamEffFactor(type, overlimitActive) / type.steamEffFactor;

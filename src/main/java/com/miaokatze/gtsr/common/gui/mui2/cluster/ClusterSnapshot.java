@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.gui.mui2.cluster;
 import net.minecraft.network.PacketBuffer;
 
 import com.miaokatze.gtsr.common.terminal.ClusterTerminalData;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.Unpooled;
@@ -50,7 +51,7 @@ public final class ClusterSnapshot {
     }
 
     public static ClusterSnapshot merge(ClusterSnapshot previous, int version, byte[] payload) {
-        if (previous != null && version < previous.version) return previous;
+        if (previous != null && !SnapshotVersion.atLeast(version, previous.version)) return previous;
         Object[] decoded = decode(payload);
         if (decoded == null) return previous;
         int mask = mask(payload);

@@ -94,13 +94,13 @@ public final class SteamFuelAccount {
     public boolean credit(SteamFuel candidate, long actualAmount, int divisor) {
         if (actualAmount <= 0) return false;
         boolean changed = candidate != fuel;
+        long nextCredit = Math.addExact(changed ? 0 : credit, Math.multiplyExact(actualAmount, divisor));
         if (changed) {
             fuel = candidate;
-            credit = 0;
             waterRemainder = 0;
             pendingCoolant = 0;
         }
-        credit = Math.addExact(credit, Math.multiplyExact(actualAmount, divisor));
+        credit = nextCredit;
         return changed;
     }
 
@@ -110,16 +110,21 @@ public final class SteamFuelAccount {
 
     public boolean spend(SteamFuel candidate, long work, int divisor, boolean collectCooling) {
         if (candidate != fuel || credit < work) return false;
-        long consumed = divideUp(credit, divisor) - divideUp(credit - work, divisor);
-        credit -= work;
-        if (!collectCooling) return true;
-        if (fuel.condenses()) {
-            long total = waterRemainder + Math.multiplyExact(consumed, fuel.density());
-            waterRemainder = (int) (total % STEAM_PER_WATER);
-            pendingCoolant = Math.addExact(pendingCoolant, total / STEAM_PER_WATER);
-        } else {
-            pendingCoolant = Math.addExact(pendingCoolant, consumed);
+        long nextCredit = Math.subtractExact(credit, work);
+        long consumed = divideUp(credit, divisor) - divideUp(nextCredit, divisor);
+        // No ledger field may change until the complete physical return fits.
+        if (collectCooling) {
+            if (fuel.condenses()) {
+                int density = fuel.density();
+                long tail = consumed % STEAM_PER_WATER * density + waterRemainder;
+                long whole = Math.multiplyExact(consumed / STEAM_PER_WATER, density);
+                pendingCoolant = Math.addExact(pendingCoolant, Math.addExact(whole, tail / STEAM_PER_WATER));
+                waterRemainder = (int) (tail % STEAM_PER_WATER);
+            } else {
+                pendingCoolant = Math.addExact(pendingCoolant, consumed);
+            }
         }
+        credit = nextCredit;
         return true;
     }
 

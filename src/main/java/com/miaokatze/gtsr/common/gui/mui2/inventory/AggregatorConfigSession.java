@@ -19,6 +19,7 @@ import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData.OreEntry;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 
@@ -170,7 +171,7 @@ public final class AggregatorConfigSession extends SyncHandler<AggregatorConfigS
             byte[] bytes = new byte[length];
             buffer.readBytes(bytes);
             AggregatorTerminalData.Snapshot decoded = AggregatorTerminalData.readSnapshot(bytes);
-            if (decoded != null && revision > clientRevision) {
+            if (decoded != null && (snapshot == null || SnapshotVersion.newer(revision, clientRevision))) {
                 clientRevision = revision;
                 snapshot = decoded;
             }

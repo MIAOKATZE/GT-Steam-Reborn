@@ -7,6 +7,7 @@ import net.minecraft.network.PacketBuffer;
 
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.common.terminal.PacketTerminalData;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.relauncher.Side;
@@ -20,8 +21,6 @@ import io.netty.buffer.Unpooled;
  * <ul>
  * <li><b>锚点匹配</b>：快照携带 pos+dim，GUI 只渲染锚点与自身一致的快照（防跨机错位）；</li>
  * <li><b>整体替换防撕裂</b>：解码成功后以不可变快照一次赋值替换（绘制侧只会读到完整旧/新快照）；</li>
- * <li><b>snapshotVersion 单调门控</b>：同锚点仅接受版本 ≥ 已缓存回包（防迟到旧包回写；
- * 当前服务端每包独立组装恒 version=0，位留作总装后增量回包的防回退闸）。</li>
  * </ul>
  * 内容 = 8 标量（oreMode/fortune/steamMult/denseState/directionalMode/uuMult/
  * weightIncrease/dimIncrease）+ oreList（≤512 条），由
@@ -83,7 +82,8 @@ public final class AggregatorClientCache {
             return; // 解码失败：整包丢弃（保留旧快照，防撕裂）
         }
         Snapshot prev = snapshot;
-        if (prev != null && prev.matchesAnchor(x, y, z, dim) && version < prev.snapshotVersion) {
+        if (prev != null && prev.matchesAnchor(x, y, z, dim)
+            && !SnapshotVersion.atLeast(version, prev.snapshotVersion)) {
             return; // 迟到旧包：单调门控拒绝
         }
         snapshot = new Snapshot(x, y, z, dim, version, data);

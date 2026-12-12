@@ -6,14 +6,17 @@ package com.miaokatze.gtsr.common.steam;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
@@ -29,6 +32,36 @@ import com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycle;
  * without booting Minecraft.
  */
 class SteamAccountAndTurbinePropertyTest {
+
+    @Property(tries = 200)
+    void workSlicesMatchExactCumulativeFractions(@ForAll long rawTotal, @ForAll @IntRange(min = 1) int duration,
+        @ForAll int rawOffset, @ForAll int rawLength) {
+        long total = rawTotal & Long.MAX_VALUE;
+        int offset = Math.floorMod(rawOffset, duration);
+        int length = 1 + Math.floorMod(rawLength, duration - offset);
+        BigInteger bill = BigInteger.valueOf(total);
+        BigInteger ticks = BigInteger.valueOf(duration);
+        long before = bill.multiply(BigInteger.valueOf(offset))
+            .divide(ticks)
+            .longValueExact();
+        long after = bill.multiply(BigInteger.valueOf(offset + length))
+            .divide(ticks)
+            .longValueExact();
+        long slice = SteamWorkBudget.charge(total, duration, offset, length);
+        long peak = SteamWorkBudget.peak(total, duration, length);
+        assertEquals(after - before, slice);
+        assertEquals(
+            bill.multiply(BigInteger.valueOf(length))
+                .add(ticks)
+                .subtract(BigInteger.ONE)
+                .divide(ticks)
+                .longValueExact(),
+            peak);
+        assertTrue(slice == peak || slice == peak - 1);
+        assertEquals(
+            total,
+            before + slice + SteamWorkBudget.charge(total, duration, offset + length, duration - offset - length));
+    }
 
     private static long divideUp(long amount, int divisor) {
         return amount / divisor + (amount % divisor == 0 ? 0 : 1);
@@ -306,6 +339,57 @@ class SteamAccountAndTurbinePropertyTest {
         assertEquals(null, sanitized.fuel());
         assertEquals(0L, sanitized.available(fuel));
         assertEquals(0L, sanitized.pendingCoolant());
+    }
+
+    @Example
+    void oneSuperheatedLitreCannotDebitASaturatedLedger() {
+        assertAtomicFailure(SteamFuel.SUPERHEATED, 0, 0);
+    }
+
+    @Property(tries = 200)
+    void failedFuelChangesAndCoolantOverflowsPreserveTheWholeLedger(@ForAll("fuels") SteamFuel fuel,
+        @ForAll @IntRange(min = 0, max = 4096) int headroom, @ForAll int water) {
+        assertAtomicFailure(fuel, headroom, water);
+    }
+
+    private static void assertAtomicFailure(SteamFuel fuel, int headroom, int water) {
+        int divisor = fuel.billingDivisor();
+        long litres = fuel.condenses() ? (headroom + 1L) * SteamFuelAccount.STEAM_PER_WATER + 1 : headroom + 1L;
+        long work = litres * divisor;
+        NBTTagCompound nbt = new NBTTagCompound();
+        nbt.setString("fuel", fuel.name());
+        nbt.setLong("credit", work);
+        nbt.setInteger("water", water);
+        nbt.setLong("coolant", Long.MAX_VALUE - headroom);
+        SteamFuelAccount account = new SteamFuelAccount();
+        account.load(nbt);
+        NBTTagCompound before = account.save();
+        assertEquals(Math.floorMod(water, SteamFuelAccount.STEAM_PER_WATER), before.getInteger("water"));
+
+        assertThrows(ArithmeticException.class, () -> account.spend(fuel, work, divisor));
+        assertEquals(before, account.save());
+        assertThrows(ArithmeticException.class, () -> account.credit(fuel, Long.MAX_VALUE, 1));
+        assertEquals(before, account.save());
+        SteamFuel other = fuel == SteamFuel.DENSE_STEAM ? SteamFuel.DENSE_SUPERHEATED : SteamFuel.DENSE_STEAM;
+        assertThrows(ArithmeticException.class, () -> account.credit(other, Long.MAX_VALUE, other.billingDivisor()));
+        assertEquals(before, account.save());
+
+        assertTrue(account.spend(fuel, work, divisor, false));
+        before.setLong("credit", 0);
+        assertEquals(before, account.save());
+    }
+
+    @Example
+    void maximumSteamAndCarriedWaterProduceAnExactRepresentableReturn() {
+        SteamFuelAccount account = new SteamFuelAccount();
+        account.credit(SteamFuel.STEAM, Long.MAX_VALUE, 1);
+        account.importLegacyCooling(1, 0);
+        assertEquals(57646075230342348L, account.predictedCoolant(SteamFuel.STEAM, Long.MAX_VALUE, 1));
+        assertTrue(account.spend(SteamFuel.STEAM, Long.MAX_VALUE, 1));
+        NBTTagCompound after = account.save();
+        assertEquals(0L, after.getLong("credit"));
+        assertEquals(57646075230342348L, after.getLong("coolant"));
+        assertEquals(128, after.getInteger("water"));
     }
 
     // ==================== HeavySteamTurbineCycle Properties ====================

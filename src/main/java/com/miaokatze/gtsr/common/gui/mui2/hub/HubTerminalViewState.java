@@ -14,6 +14,7 @@ import java.util.function.Function;
 
 import net.minecraft.network.PacketBuffer;
 
+import com.miaokatze.gtsr.common.machine.base.WorkerNodeName;
 import com.miaokatze.gtsr.common.terminal.CacheHubTerminalData.CacheNodeInfo;
 import com.miaokatze.gtsr.common.terminal.SingularityHubTerminalData.HubNodeInfo;
 
@@ -198,7 +199,7 @@ public final class HubTerminalViewState {
         if (row == null) return null;
         PacketBuffer out = position(row.key);
         if (target != null) out.writeBoolean(target);
-        if (name != null) ByteBufUtils.writeUTF8String(out, name);
+        if (name != null) ByteBufUtils.writeUTF8String(out, WorkerNodeName.clean(name));
         return bytes(out);
     }
 

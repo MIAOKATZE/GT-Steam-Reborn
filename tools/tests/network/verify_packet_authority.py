@@ -100,7 +100,9 @@ def main():
             sources.append(target)
         sources.append(test)
         if mode == 'patched':
-            sources.append(ROOT / 'tools/tests/network/BoundedRequestQueueRegression.java')
+            version = ROOT / 'src/main/java/com/miaokatze/gtsr/common/terminal/SnapshotVersion.java'
+            hashes[version.relative_to(ROOT).as_posix()] = sha(version)
+            sources.extend([version, ROOT / 'tools/tests/network/BoundedRequestQueueRegression.java'])
         run(mode + '-compile', 'javac', ['-encoding', 'UTF-8', '-proc:none', '-sourcepath', empty,
                                          '-cp', cp, '-d', classes, *sources])
         runtime = str(classes) + ':' + cp

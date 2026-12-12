@@ -88,18 +88,8 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         this.mCustomName = name == null ? "" : name;
     }
 
-    /**
-     * 服务端侧自定义名安全裁剪：剔除 § 颜色码、去首尾空白、截断到 24 字符以内；
-     * 裁剪后为空表示清除自定义名（回退默认名）。防恶意长名/颜色码注入。
-     */
     public static String sanitizeCustomName(String name) {
-        if (name == null) return "";
-        String cleaned = name.replace("§", "")
-            .trim();
-        if (cleaned.length() > 24) {
-            cleaned = cleaned.substring(0, 24);
-        }
-        return cleaned;
+        return WorkerNodeName.clean(name);
     }
 
     /**

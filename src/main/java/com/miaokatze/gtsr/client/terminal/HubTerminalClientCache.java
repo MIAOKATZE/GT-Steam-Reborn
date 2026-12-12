@@ -7,9 +7,11 @@ import java.util.List;
 
 import net.minecraft.network.PacketBuffer;
 
+import com.miaokatze.gtsr.common.machine.base.WorkerNodeName;
 import com.miaokatze.gtsr.common.terminal.CacheHubTerminalData;
 import com.miaokatze.gtsr.common.terminal.PacketTerminalData;
 import com.miaokatze.gtsr.common.terminal.SingularityHubTerminalData;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -26,8 +28,6 @@ import io.netty.buffer.Unpooled;
  * （防跨机错位，GTSWN GuiQuantumTerminal :79-84 范式）；锚点不同的新包整体换仓。</li>
  * <li><b>整体替换防撕裂</b>：解码成功后以不可变快照对象一次赋值替换，绘制侧只会读到
  * 完整旧快照或完整新快照（GTSWN DeviceTerminalClientCache :28-69 语义）。</li>
- * <li><b>snapshotVersion 单调门控</b>：同锚点仅接受版本 ≥ 已缓存回包的包
- * （防 Netty 迟到旧包回写；当前服务端每包独立组装，位留作总装后增量回包的防回退闸）。</li>
  * </ul>
  * 线程模型：写入仅在客户端主线程（TerminalClientPacketSink 切线程后调用），
  * 绘制/轮询亦在主线程；volatile 修饰作为跨线程可见性的兜底防御。
@@ -117,7 +117,8 @@ public final class HubTerminalClientCache {
                 return; // 解码失败：整包丢弃（保留旧快照，防撕裂）
             }
             DrillingSnapshot prev = drilling;
-            if (prev != null && prev.matchesAnchor(x, y, z, dim) && version < prev.snapshotVersion) {
+            if (prev != null && prev.matchesAnchor(x, y, z, dim)
+                && !SnapshotVersion.atLeast(version, prev.snapshotVersion)) {
                 return; // 迟到旧包：单调门控拒绝
             }
             drilling = new DrillingSnapshot(x, y, z, dim, version, nodes);
@@ -128,7 +129,8 @@ public final class HubTerminalClientCache {
                     return; // 解码失败：整包丢弃（保留旧快照，防撕裂）
                 }
                 CacheSnapshot prev = cache;
-                if (prev != null && prev.matchesAnchor(x, y, z, dim) && version < prev.snapshotVersion) {
+                if (prev != null && prev.matchesAnchor(x, y, z, dim)
+                    && !SnapshotVersion.atLeast(version, prev.snapshotVersion)) {
                     return; // 迟到旧包：单调门控拒绝
                 }
                 cache = new CacheSnapshot(x, y, z, dim, version, nodes);
@@ -186,7 +188,7 @@ public final class HubTerminalClientCache {
         pb.writeInt(y);
         pb.writeInt(z);
         pb.writeInt(dim);
-        ByteBufUtils.writeUTF8String(pb, name == null ? "" : name);
+        ByteBufUtils.writeUTF8String(pb, WorkerNodeName.clean(name));
         return readAll(pb);
     }
 

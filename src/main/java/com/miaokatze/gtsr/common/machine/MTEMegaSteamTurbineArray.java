@@ -796,26 +796,16 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         return SteamTurbineSteamTypes.effectiveSteamEffFactor(type, isCycleOverlimitActive());
     }
 
-    /**
-     * 输出倍率配套的等效 EU/L。将芯片倍率同时应用到分母，使同一蒸汽类型的消耗保持不变。
-     */
-    private float getEffectiveSteamEuPerL(SteamType type) {
-        return SteamTurbineSteamTypes.effectiveSteamEuPerL(type, isCycleOverlimitActive());
+    private long nominalPower() {
+        return getVoltage() * BASE_POWER_MULTIPLIER
+            * mPowerParameter
+            * getPowerGroupCount()
+            * getSingularityPowerMult();
     }
 
     public long calcSteamConsumption(SteamType type) {
         if (type == SteamType.NONE) return 0;
-        int groupCount = getPowerGroupCount();
-        long voltage = getVoltage();
-        float savings = getSteamSavings();
-        int powerMult = getSingularityPowerMult();
-        return (long) (voltage * BASE_POWER_MULTIPLIER
-            * mPowerParameter
-            * groupCount
-            * powerMult
-            * Math.max(0, 1 - savings)
-            * getEffectiveSteamEffFactor(type)
-            / getEffectiveSteamEuPerL(type));
+        return type.steamDemand(nominalPower(), getSteamSavings());
     }
 
     @Override
@@ -838,11 +828,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
         }
 
-        int groupCount = getPowerGroupCount();
-        long voltage = getVoltage();
+        long nominal = nominalPower();
         float efficiency = getCustomEfficiency();
         float savings = getSteamSavings();
-        int powerMult = getSingularityPowerMult();
 
         EnumSet<SteamType> availableTypes = EnumSet.noneOf(SteamType.class);
         for (FluidStack fs : tFluids) {
@@ -886,19 +874,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             if (!availableTypes.contains(type)) continue;
             // 基础 EU/t: 不含当前效率，由 onRunningTick 覆写（mFullBaseEUt long 路径）统一乘 mEfficiency/10000 后输出
             // 当前理论 EU/t = baseEUt × efficiency
-            long base = (long) (voltage * BASE_POWER_MULTIPLIER
-                * mPowerParameter
-                * groupCount
-                * powerMult
-                * getEffectiveSteamEffFactor(type));
+            long base = (long) (nominal * getEffectiveSteamEffFactor(type));
             long eu = (long) (base * efficiency);
-            long consumption = (long) (voltage * BASE_POWER_MULTIPLIER
-                * mPowerParameter
-                * groupCount
-                * powerMult
-                * Math.max(0, 1 - savings)
-                * getEffectiveSteamEffFactor(type)
-                / getEffectiveSteamEuPerL(type));
+            long consumption = type.steamDemand(nominal, savings);
             // v1.10.61：门控 long 化——UIV/UMV 级（V[11]=33.6M、V[12]=134M）+ 3 组/临界模式时
             // 蒸汽消耗 > int max，int 求和溢出为负导致永久假 NO_FUEL（见 getTotalSteamAmount）
             long totalAvailable = getTotalSteamAmount(type, tFluids, consumption);

@@ -28,6 +28,7 @@ import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.ClusterTerminalActions;
 import com.miaokatze.gtsr.common.terminal.ClusterTerminalData;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 
@@ -59,7 +60,7 @@ public final class ClusterSessionSyncHandler extends SyncHandler<ClusterSessionS
     private int submittedRevision, submittedPeak, submittedSlot;
     private long submittedGeneration;
     private List<Integer> submittedChain;
-    private int acceptedVersion = -1;
+    private int acceptedVersion = SnapshotVersion.NO_DELTA;
     private boolean saveAccepted;
     private long rejectUntil;
     private boolean clearArmed;
@@ -133,7 +134,7 @@ public final class ClusterSessionSyncHandler extends SyncHandler<ClusterSessionS
             machine,
             data.getPlayer()
                 .getUniqueID());
-        if (ClusterSnapshot.mask(payload) == 0 && sentGeneration == serverGeneration) return -1;
+        if (ClusterSnapshot.mask(payload) == 0 && sentGeneration == serverGeneration) return SnapshotVersion.NO_DELTA;
         int version = TerminalNet.nextSnapshotVersion();
         sentGeneration = serverGeneration;
         syncToClient(0, buffer -> {
@@ -163,7 +164,7 @@ public final class ClusterSessionSyncHandler extends SyncHandler<ClusterSessionS
             try {
                 if (!active()) return;
                 if (seq <= processedSequence) {
-                    result(seq, seq == processedSequence ? lastResultStatus : 2, -1);
+                    result(seq, seq == processedSequence ? lastResultStatus : 2, SnapshotVersion.NO_DELTA);
                     return;
                 }
                 processedSequence = seq;
@@ -310,7 +311,7 @@ public final class ClusterSessionSyncHandler extends SyncHandler<ClusterSessionS
         if (!saveAccepted || submittedDraft == null
             || snapshot == null
             || generation != submittedGeneration
-            || snapshot.version < acceptedVersion
+            || !SnapshotVersion.coversReceipt(snapshot.version, acceptedVersion)
             || selectedSlot() != submittedSlot) return;
         if (chain().equals(submittedChain) && peak() == submittedPeak) {
             if (submittedDraft.revision == submittedRevision) submittedDraft.dirty = false;

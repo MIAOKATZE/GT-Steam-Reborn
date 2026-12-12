@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL11;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.common.terminal.PacketTerminalData;
+import com.miaokatze.gtsr.common.terminal.SnapshotVersion;
 import com.miaokatze.gtsr.common.terminal.TcdsTerminalData;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GtsrNumFormat;
@@ -127,7 +128,7 @@ public class GuiTcdsTerminalScreen extends GuiTerminalBase {
         }
         CachedSnapshot prev = cache;
         if (prev != null && prev.matchesAnchor(msg.getX(), msg.getY(), msg.getZ(), msg.getDim())
-            && msg.getSnapshotVersion() < prev.version) {
+            && !SnapshotVersion.atLeast(msg.getSnapshotVersion(), prev.version)) {
             return; // 迟到旧包：单调门控拒绝
         }
         cache = new CachedSnapshot(msg.getX(), msg.getY(), msg.getZ(), msg.getDim(), msg.getSnapshotVersion(), data);
