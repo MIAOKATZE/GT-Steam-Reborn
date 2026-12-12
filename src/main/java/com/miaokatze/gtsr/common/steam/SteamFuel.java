@@ -5,11 +5,11 @@ package com.miaokatze.gtsr.common.steam;
 
 import java.util.List;
 
-import com.google.common.collect.ImmutableList;
-
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.google.common.collect.ImmutableList;
 
 import gregtech.api.util.GTModHandler;
 
@@ -22,8 +22,8 @@ public enum SteamFuel {
     DENSE_SUPERHEATED("densesuperheatedsteam", 4, 4, 1000, DENSE_STEAM),
     DENSE_SUPERCRITICAL("densesupercriticalsteam", 5, 16, 1000, DENSE_SUPERHEATED);
 
-    public static final List<SteamFuel> PRIORITY = ImmutableList.of(
-        DENSE_SUPERCRITICAL, SUPERCRITICAL, DENSE_SUPERHEATED, SUPERHEATED, DENSE_STEAM, STEAM);
+    public static final List<SteamFuel> PRIORITY = ImmutableList
+        .of(DENSE_SUPERCRITICAL, SUPERCRITICAL, DENSE_SUPERHEATED, SUPERHEATED, DENSE_STEAM, STEAM);
 
     private final String registryName;
     private final int minimumRank;

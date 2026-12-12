@@ -54,7 +54,8 @@ public final class RebuiltMachineMaterials {
 
     /** Construction options follow material progression from steel, independently of the saved IDs. */
     public static List<Pair<Block, Integer>> shellChoices() {
-        return OrdinarySteamMaterials.casingChoices().subList(1, 6);
+        return OrdinarySteamMaterials.casingChoices()
+            .subList(1, 6);
     }
 
     public static Integer shellTier(Block block, int meta) {
@@ -67,7 +68,8 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> pipeChoices() {
-        return OrdinarySteamMaterials.pipeChoices().subList(1, 6);
+        return OrdinarySteamMaterials.pipeChoices()
+            .subList(1, 6);
     }
 
     public static Integer pipeTier(Block block, int meta) {
@@ -77,7 +79,8 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> frameChoices() {
-        return OrdinarySteamMaterials.frameChoices().subList(1, 6);
+        return OrdinarySteamMaterials.frameChoices()
+            .subList(1, 6);
     }
 
     public static Integer frameTier(Block block, int meta) {
@@ -91,7 +94,8 @@ public final class RebuiltMachineMaterials {
     }
 
     public static List<Pair<Block, Integer>> gearChoices() {
-        return OrdinarySteamMaterials.gearChoices().subList(1, 6);
+        return OrdinarySteamMaterials.gearChoices()
+            .subList(1, 6);
     }
 
     public static Integer gearTier(Block block, int meta) {

@@ -122,7 +122,8 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
             return steamBase.addToMachineList(te, idx);
         }
         return false;
-    }, () -> ImmutableList.of(highPressureCoolingHatchClass(), pressureSteamCoolingHatchClass(), steamCoolingHatchClass())) {
+    }, () -> ImmutableList
+        .of(highPressureCoolingHatchClass(), pressureSteamCoolingHatchClass(), steamCoolingHatchClass())) {
 
         @Override
         public long count(MTEMultiBlockBase t) {
@@ -148,15 +149,17 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
         }
     },
 
-    HighPressureFluidCoolingHatch("GTSR.HatchElement.HighPressureFluidCoolingHatch", (t, te, idx) -> {
-        return t instanceof MTESteamMultiBlockBase<?> steamBase && steamBase.addToMachineList(te, idx);
-    }, () -> ImmutableList.of(highPressureCoolingHatchClass())) {
+    HighPressureFluidCoolingHatch("GTSR.HatchElement.HighPressureFluidCoolingHatch",
+        (t, te, idx) -> {
+            return t instanceof MTESteamMultiBlockBase<?>steamBase && steamBase.addToMachineList(te, idx);
+        }, () -> ImmutableList.of(highPressureCoolingHatchClass())) {
 
         @Override
         public long count(MTEMultiBlockBase t) {
-            return t instanceof ICoolingHatchHolder holder
-                ? holder.gtsr$getPressureHatches().stream().filter(highPressureCoolingHatchClass()::isInstance).count()
-                : 0;
+            return t instanceof ICoolingHatchHolder holder ? holder.gtsr$getPressureHatches()
+                .stream()
+                .filter(highPressureCoolingHatchClass()::isInstance)
+                .count() : 0;
         }
     },
 
@@ -195,15 +198,16 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
         }
     },
 
-    HighPressureSteamInputHatch("GTSR.HatchElement.HighPressureSteamInputHatch", (t, te, idx) -> {
-        return t instanceof MTESteamMultiBlockBase<?> steamBase && steamBase.addToMachineList(te, idx);
-    }, () -> ImmutableList.of(highPressureSteamInputHatchClass())) {
+    HighPressureSteamInputHatch("GTSR.HatchElement.HighPressureSteamInputHatch",
+        (t, te, idx) -> {
+            return t instanceof MTESteamMultiBlockBase<?>steamBase && steamBase.addToMachineList(te, idx);
+        }, () -> ImmutableList.of(highPressureSteamInputHatchClass())) {
 
         @Override
         public long count(MTEMultiBlockBase t) {
-            return t instanceof MTESteamMultiBlockBase<?> steamBase
-                ? steamBase.mSteamInputFluids.stream().filter(highPressureSteamInputHatchClass()::isInstance).count()
-                : 0;
+            return t instanceof MTESteamMultiBlockBase<?>steamBase ? steamBase.mSteamInputFluids.stream()
+                .filter(highPressureSteamInputHatchClass()::isInstance)
+                .count() : 0;
         }
     };
 

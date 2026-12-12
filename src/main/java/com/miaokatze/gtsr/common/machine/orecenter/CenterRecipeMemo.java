@@ -82,8 +82,10 @@ final class CenterRecipeMemo {
     }
 
     static boolean ordinaryLookup(RecipeMap<?> map) {
-        return map != null && map.getBackend().getClass() == RecipeMapBackend.class
-            && !map.getBackend().getProperties().specialSlotSensitive;
+        return map != null && map.getBackend()
+            .getClass() == RecipeMapBackend.class
+            && !map.getBackend()
+                .getProperties().specialSlotSensitive;
     }
 
     boolean requiresDetachedInputs() {

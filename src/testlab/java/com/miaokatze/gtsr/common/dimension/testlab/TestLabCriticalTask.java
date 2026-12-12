@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -23,6 +24,7 @@ import net.minecraftforge.fluids.FluidTankInfo;
 
 import com.miaokatze.gtsr.common.critical.CompoundRecipe;
 import com.miaokatze.gtsr.common.critical.CriticalChemicalRecipes;
+import com.miaokatze.gtsr.common.critical.CriticalConfiguration;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
 import com.miaokatze.gtsr.common.critical.CriticalGTRecipes;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
@@ -61,6 +63,7 @@ import gtnhintergalactic.config.IGConfig;
 public final class TestLabCriticalTask implements TestLabTask {
 
     private enum Phase {
+        FROZEN,
         LOOM,
         TRACK,
         CONSTRUCT,
@@ -70,6 +73,7 @@ public final class TestLabCriticalTask implements TestLabTask {
     }
 
     private static final int PORT_RECHECK_TIMEOUT_TICKS = 2400;
+    private static final String FROZEN_REASON = "维护冻结";
 
     private final String key;
     private final CriticalMachineKind kind;
@@ -122,6 +126,7 @@ public final class TestLabCriticalTask implements TestLabTask {
 
     @Override
     public String displayName() {
+        if (frozenCase()) return "临界" + key + "冻结配置与旧档施工拒绝";
         return "临界" + key + "真实织机与最小功能";
     }
 
@@ -132,7 +137,7 @@ public final class TestLabCriticalTask implements TestLabTask {
 
     @Override
     public void start(WorldServer world, int x, int y, int z) throws Exception {
-        if (!loomOnly && (!kind.isReleased() || !implemented())) return;
+        if (!loomOnly && !implemented() && !frozenCase()) return;
         TestLabFixtures.attach(world);
         tile = TestLabFixtures.machine(world, x + 80, y + 4, z + 80, CriticalRuntime.getLoomMetaId());
         machine = (MTECriticalMachine) tile.getMetaTileEntity();
@@ -142,6 +147,10 @@ public final class TestLabCriticalTask implements TestLabTask {
         player.isDead = false;
         // The fake is never added to playerEntities; permission checks still use its real proximity and UUID.
         player.setPosition(tile.getXCoord() + .5, tile.getYCoord() + .5, tile.getZCoord() - 2.5);
+        if (frozenCase()) {
+            phase = Phase.FROZEN;
+            return;
+        }
         if (!state.configure(player, CriticalTier.T3, kind, 8, 0, 0))
             throw new IllegalStateException("Test owner/configuration rejected");
         MachineDebugRegistry.Adapter debug = MachineDebugRegistry.findFamily("construction");
@@ -169,7 +178,7 @@ public final class TestLabCriticalTask implements TestLabTask {
 
     @Override
     public TestLabReport.Result tick(WorldServer world, int elapsedTicks) throws Exception {
-        if (!loomOnly && !kind.isReleased()) return result(TestLabReport.Status.UNSUPPORTED, "该临界种类处于维护冻结，未施工");
+        if (frozenCase()) return verifyFrozen();
         if (!loomOnly && !implemented())
             return result(TestLabReport.Status.UNSUPPORTED, "本真实施工测试尚无该种类的专用生产fixture，未施工；不代表生产后端未实现");
         switch (phase) {
@@ -285,6 +294,79 @@ public final class TestLabCriticalTask implements TestLabTask {
             || kind == CriticalMachineKind.SUN;
     }
 
+    private boolean frozenCase() {
+        return !loomOnly && (kind == CriticalMachineKind.PROCESSING || kind == CriticalMachineKind.ENTANGLER
+            || kind == CriticalMachineKind.DIMENSION
+            || kind == CriticalMachineKind.ASSEMBLY
+            || kind == CriticalMachineKind.ACCELERATOR);
+    }
+
+    private TestLabReport.Result verifyFrozen() {
+        if (kind.isReleased() || phase != Phase.FROZEN || machine.getCriticalState() != state)
+            return result(TestLabReport.Status.FAIL, "freeze contract or live controller changed");
+        // A positive control on the same loom rules out an absent player, invalid owner or obsolete layout.
+        if (!state.configure(player, CriticalTier.T3, CriticalMachineKind.SOLAR, 8, 0, 0))
+            return result(TestLabReport.Status.FAIL, "released control configuration rejected");
+        NBTTagCompound control = new NBTTagCompound();
+        state.writeToNBT(control);
+        try {
+            if (state.getStatus()
+                .contains(FROZEN_REASON) || state.configure(player, CriticalTier.T3, kind, 8, 0, 0)
+                || state.getConfiguration().kind != CriticalMachineKind.SOLAR
+                || !state.getStatus()
+                    .contains(FROZEN_REASON))
+                return result(TestLabReport.Status.FAIL, "frozen configuration was not rejected atomically");
+            NBTTagCompound saved = (NBTTagCompound) control.copy();
+            saved.setTag("config", new CriticalConfiguration(CriticalTier.T3, kind, 8, 0, 0).write());
+            state.readFromNBT(saved);
+            if (state.getConfiguration().kind != kind || state.getStatus()
+                .contains(FROZEN_REASON)
+                || state.startConstruction(player)
+                || !state.getStatus()
+                    .contains(FROZEN_REASON)
+                || state.getState() != 0
+                || !state.canRemove()
+                || state.getConstructionPlaced() != 0
+                || !state.getJobId()
+                    .isEmpty()
+                || !state.getBatchId()
+                    .isEmpty())
+                return result(
+                    TestLabReport.Status.FAIL,
+                    "frozen legacy configuration not retained or construction started");
+        } finally {
+            state.readFromNBT(control);
+        }
+        if (state.getConfiguration().kind != CriticalMachineKind.SOLAR || state.getState() != 0)
+            return result(TestLabReport.Status.FAIL, "control configuration was not restored");
+        return result(
+            TestLabReport.Status.PASS,
+            "scope=frozen_guard control=accepted configure=rejected legacy=retained construction=rejected production=NOT_APPLICABLE");
+    }
+
+    static final class SolarBatch {
+
+        static final int MODE = 5;
+        static final CriticalSolarPolicy.Entry COOLANT = CriticalSolarPolicy.COOLANTS.get(0);
+        static final CriticalSolarPolicy.Entry EXCITER = CriticalSolarPolicy.EXCITERS.get(0);
+        final long output, water;
+        final int coolant, exciter;
+
+        SolarBatch(long stock, double factor) {
+            BigInteger heat = CriticalSolarPolicy
+                .batchWaterHalfHeat(BigInteger.valueOf(stock), factor, COOLANT, EXCITER, MODE);
+            output = CriticalSolarPolicy.steamLitres(heat, MODE)
+                .longValueExact();
+            water = CriticalSolarPolicy.batchWaterLitres(heat, MODE)
+                .longValueExact();
+            BigInteger work = heat.multiply(BigInteger.TEN);
+            coolant = CriticalSolarPolicy.costLitres(COOLANT, work)
+                .intValueExact();
+            exciter = CriticalSolarPolicy.costLitres(EXCITER, work)
+                .intValueExact();
+        }
+    }
+
     private TestLabReport.Result prepare(WorldServer world) throws Exception {
         if (kind == CriticalMachineKind.BATTERY) return prepareChemical();
         if (kind == CriticalMachineKind.SUN) return prepareStellar();
@@ -299,59 +381,50 @@ public final class TestLabCriticalTask implements TestLabTask {
         fluidOutput = (MTEHatchOutput) install(ItemList.Hatch_Output_IV).getMetaTileEntity();
         MTEHatchInput solarCoolant = null, solarExciter = null;
         if (kind == CriticalMachineKind.SOLAR) {
-            solarCoolant = (MTEHatchInput) install(ItemList.Hatch_Input_IV).getMetaTileEntity();
-            solarExciter = (MTEHatchInput) install(ItemList.Hatch_Input_IV).getMetaTileEntity();
+            // ZPM is the first single hatch that can pay 800,000 L in one 400-tick batch.
+            solarCoolant = (MTEHatchInput) install(ItemList.Hatch_Input_ZPM).getMetaTileEntity();
+            solarExciter = (MTEHatchInput) install(ItemList.Hatch_Input_ZPM).getMetaTileEntity();
         }
         machine.forceLoomStructureCheck();
         sourceFluid = kind == CriticalMachineKind.SOLAR ? GTModHandler.getDistilledWater(100)
             : GTModHandler.getSteam(1600);
-        targetFluid = kind == CriticalMachineKind.SOLAR ? CriticalEnergyRuntime.steam(5)
+        targetFluid = kind == CriticalMachineKind.SOLAR ? CriticalEnergyRuntime.steam(SolarBatch.MODE)
             : GTModHandler.getDistilledWater(1);
         if (sourceFluid == null || targetFluid == null) return result(TestLabReport.Status.BLOCKED, "所需GT流体未注册");
         suppliedFluid = fluidInput.fill(ForgeDirection.UNKNOWN, sourceFluid.copy(), true);
         if (suppliedFluid != sourceFluid.amount) return result(TestLabReport.Status.FAIL, "真实输入仓拒绝最小流体");
         if (kind == CriticalMachineKind.SOLAR) {
             leaseSolarFactor(world);
-            CriticalSolarPolicy.Entry coolant = CriticalSolarPolicy.COOLANTS.get(0);
-            CriticalSolarPolicy.Entry exciter = CriticalSolarPolicy.EXCITERS.get(0);
-            BigInteger dense = CriticalSolarPolicy.batchDenseSupercriticalLitres(
-                BigInteger.valueOf(suppliedFluid),
-                CriticalEnergyRuntime.dimensionFactor(world),
-                coolant,
-                exciter);
-            BigInteger heat = dense.multiply(com.miaokatze.gtsr.common.critical.CriticalEnergyMath.steamHeatPerL(5));
-            expectedFluid = CriticalSolarPolicy.steamLitres(heat, 5)
-                .longValueExact();
-            consumedFluid = CriticalSolarPolicy.waterLitres(BigInteger.valueOf(expectedFluid), 5)
-                .longValueExact();
+            SolarBatch batch = new SolarBatch(suppliedFluid, CriticalEnergyRuntime.dimensionFactor(world));
+            expectedFluid = batch.output;
+            consumedFluid = batch.water;
             if (consumedFluid <= 0 || consumedFluid > suppliedFluid)
                 return result(TestLabReport.Status.BLOCKED, "最小锅炉样例不能完整支付工作流体");
-            BigInteger work = heat.multiply(BigInteger.TEN);
-            FluidStack coolantInput = CriticalEnergyRuntime.solarCoolant(coolant)
+            FluidStack coolantInput = CriticalEnergyRuntime.solarCoolant(SolarBatch.COOLANT)
                 .copy();
-            coolantInput.amount = CriticalSolarPolicy.costLitres(coolant, work)
-                .intValueExact();
-            FluidStack exciterInput = CriticalEnergyRuntime.solarExciter(exciter)
+            coolantInput.amount = batch.coolant;
+            FluidStack exciterInput = CriticalEnergyRuntime.solarExciter(SolarBatch.EXCITER)
                 .copy();
-            exciterInput.amount = CriticalSolarPolicy.costLitres(exciter, work)
-                .intValueExact();
+            exciterInput.amount = batch.exciter;
             if (solarCoolant.fill(ForgeDirection.UNKNOWN, coolantInput.copy(), true) != coolantInput.amount
                 || solarExciter.fill(ForgeDirection.UNKNOWN, exciterInput.copy(), true) != exciterInput.amount)
                 return result(TestLabReport.Status.FAIL, "真实输入仓拒绝冷却剂或激活剂");
-            // Explicit saved-state fixture; never borrow a mutable runtime object from production.
+            reactionInputs.add(solarCoolant);
+            reactionStock.add(coolantInput);
+            reactionInputs.add(solarExciter);
+            reactionStock.add(exciterInput);
             NBTTagCompound fixture = new NBTTagCompound();
             state.writeToNBT(fixture);
-            fixture.getCompoundTag("criticalEnergyRuntime")
-                .setInteger("steamMode", 5);
-            fixture.getCompoundTag("criticalEnergyRuntime")
-                .setBoolean("solarSaltMode", false);
+            NBTTagCompound energy = fixture.getCompoundTag("criticalEnergyRuntime");
+            energy.setInteger("steamMode", SolarBatch.MODE);
+            energy.setBoolean("solarSaltMode", false);
+            energy.setBoolean("solarPlasmaMode", false);
             state.readFromNBT(fixture);
         } else {
             // Refuse even a test UUID that somebody has explicitly joined to a different team.
             if (!TestLabFixtures.OWNER.equals(SpaceProjectManager.getLeader(TestLabFixtures.OWNER)))
                 return result(TestLabReport.Status.BLOCKED, "测试UUID已加入其他无线团队，拒绝触碰其账户");
-            WirelessNetworkManager.strongCheckOrAddUser(TestLabFixtures.OWNER);
-            wirelessBefore = WirelessNetworkManager.getUserEU(TestLabFixtures.OWNER);
+            prepareWireless();
             expectedWireless = BigInteger.valueOf(suppliedFluid)
                 .divide(BigInteger.valueOf(2));
             consumedFluid = suppliedFluid;
@@ -376,6 +449,29 @@ public final class TestLabCriticalTask implements TestLabTask {
             throw new IllegalStateException("测试UUID已加入其他无线团队");
         WirelessNetworkManager.strongCheckOrAddUser(TestLabFixtures.OWNER);
         wirelessBefore = WirelessNetworkManager.getUserEU(TestLabFixtures.OWNER);
+    }
+
+    static BigInteger wirelessRollback(BigInteger before, BigInteger current, BigInteger expected) {
+        if (current.equals(before)) return BigInteger.ZERO;
+        if (expected == null || expected.signum() <= 0 || !current.equals(before.add(expected)))
+            throw new IllegalStateException("Unexpected wireless balance, refusing to debit");
+        return expected.negate();
+    }
+
+    private void restoreWireless() {
+        if (wirelessBefore == null) return;
+        UUID owner = TestLabFixtures.OWNER;
+        if (!owner.equals(SpaceProjectManager.getLeader(owner)))
+            throw new IllegalStateException("Wireless fixture team changed");
+        BigInteger current = WirelessNetworkManager.getUserEU(owner);
+        BigInteger rollback = wirelessRollback(wirelessBefore, current, expectedWireless);
+        if (rollback.signum() != 0) {
+            if (!WirelessNetworkManager.addEUToGlobalEnergyMap(owner, rollback)
+                || !wirelessBefore.equals(WirelessNetworkManager.getUserEU(owner)))
+                throw new IllegalStateException("Wireless fixture rollback failed");
+        }
+        wirelessBefore = null;
+        production += " wirelessRestored=true";
     }
 
     private TestLabReport.Result prepareChemical() throws Exception {
@@ -674,6 +770,27 @@ public final class TestLabCriticalTask implements TestLabTask {
         if (actualConsumed != consumedFluid || output != expectedFluid) return result(
             TestLabReport.Status.FAIL,
             "真实流体差额不符 remaining=" + remaining + " output=" + output + "; " + production);
+        if (kind == CriticalMachineKind.SOLAR) {
+            NBTTagCompound energy = state.runtimeSnapshot()
+                .energy();
+            if (energy.getInteger("solarBatchSteamMode") != SolarBatch.MODE || !Long.toString(consumedFluid)
+                .equals(energy.getString("solarWater"))
+                || !Integer.toString(reactionStock.get(0).amount)
+                    .equals(energy.getString("solarCoolantLitres"))
+                || !Integer.toString(reactionStock.get(1).amount)
+                    .equals(energy.getString("solarExciterLitres")))
+                return result(TestLabReport.Status.FAIL, "锅炉账本与实仓不符");
+            for (int i = 0; i < reactionInputs.size(); i++) {
+                FluidStack stock = reactionStock.get(i);
+                long left = amount(
+                    reactionInputs.get(i)
+                        .getTankInfo(ForgeDirection.UNKNOWN),
+                    stock);
+                production += " " + stock.getFluid()
+                    .getName() + "Consumed=" + (stock.amount - left);
+                if (left != 0) return result(TestLabReport.Status.FAIL, "锅炉介质未完整扣除");
+            }
+        }
         if (kind == CriticalMachineKind.TURBINE) {
             BigInteger delta = WirelessNetworkManager.getUserEU(TestLabFixtures.OWNER)
                 .subtract(wirelessBefore);
@@ -713,6 +830,7 @@ public final class TestLabCriticalTask implements TestLabTask {
     }
 
     private TestLabReport.Result result(TestLabReport.Status status, String message) {
+        if (status == TestLabReport.Status.PASS) restoreWireless();
         if (leasedSolarFactors != null) {
             try {
                 state.setEnabled(player, false);
@@ -785,7 +903,11 @@ public final class TestLabCriticalTask implements TestLabTask {
             // Keep the journal/region as inspectable evidence. Explicit fixture regeneration releases it before
             // removal.
         } finally {
-            restoreSolarFactor();
+            try {
+                restoreWireless();
+            } finally {
+                restoreSolarFactor();
+            }
         }
     }
 }

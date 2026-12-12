@@ -31,8 +31,8 @@ public enum HubMaterial {
 
     // Construction follows declaration order. Formed machines use the stable codes below.
     private static final HubMaterial[] CONSTRUCTION_ORDER = values();
-    private static final List<HubMaterial> CHANNEL_ORDER = ImmutableList.of(
-        BRONZE, STEEL, TUNGSTEN_STEEL, ALUMINIUM, STAINLESS_STEEL, TITANIUM);
+    private static final List<HubMaterial> CHANNEL_ORDER = ImmutableList
+        .of(BRONZE, STEEL, TUNGSTEN_STEEL, ALUMINIUM, STAINLESS_STEEL, TITANIUM);
 
     private final int channel;
     private final String displayName;

@@ -24,7 +24,8 @@ public final class MTEMaterialHubStorageUnit extends MTESteamStorageUnit {
         this.material = material;
     }
 
-    private MTEMaterialHubStorageUnit(String name, HubMaterial material, String[] description, ITexture[][][] textures) {
+    private MTEMaterialHubStorageUnit(String name, HubMaterial material, String[] description,
+        ITexture[][][] textures) {
         super(name, material.steamCapacity(), description, textures);
         this.material = material;
     }
@@ -49,12 +50,13 @@ public final class MTEMaterialHubStorageUnit extends MTESteamStorageUnit {
         return new String[] { StatCollector.translateToLocal("gtsr.tooltip.hub_storage_unit.dual_hub"),
             formattedCapacity("gtsr.tooltip.hub_storage_unit.steam_water_hub", material.steamCapacity()),
             formattedCapacity("gtsr.tooltip.hub_storage_unit.water_hub", material.waterCapacity()),
-            StatCollector.translateToLocalFormatted("gtsr.tooltip.hub_storage_unit.material_only", material.localizedName()),
+            StatCollector
+                .translateToLocalFormatted("gtsr.tooltip.hub_storage_unit.material_only", material.localizedName()),
             GTSRUtils.getAddedByLine() };
     }
 
     private static String formattedCapacity(String label, long capacity) {
-        return EnumChatFormatting.AQUA + StatCollector.translateToLocal(label) + " "
-            + EnumChatFormatting.GOLD + String.format("%,d", capacity) + " L";
+        return EnumChatFormatting.AQUA + StatCollector
+            .translateToLocal(label) + " " + EnumChatFormatting.GOLD + String.format("%,d", capacity) + " L";
     }
 }

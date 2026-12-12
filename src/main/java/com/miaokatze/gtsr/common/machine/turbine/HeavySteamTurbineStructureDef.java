@@ -18,9 +18,9 @@ import net.minecraft.init.Blocks;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.gtnewhorizon.structurelib.structure.ITierConverter;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.ITierConverter;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
@@ -40,16 +40,24 @@ public final class HeavySteamTurbineStructureDef {
 
     private static IStructureElement<MTEHeavySteamTurbine> material(ITierConverter<Integer> lookup,
         List<Pair<net.minecraft.block.Block, Integer>> blocks) {
-        return withChannel("casing", ofBlocksTiered(lookup, blocks, -1,
-            (machine, tier) -> machine.mMaterialTier = tier, machine -> machine.mMaterialTier));
+        return withChannel(
+            "casing",
+            ofBlocksTiered(
+                lookup,
+                blocks,
+                -1,
+                (machine, tier) -> machine.mMaterialTier = tier,
+                machine -> machine.mMaterialTier));
     }
 
     public static IStructureDefinition<MTEHeavySteamTurbine> definition() {
         if (definition == null) {
             IStructureElement<MTEHeavySteamTurbine> casing = material(
-                OrdinarySteamMaterials::casingRank, OrdinarySteamMaterials.casingChoices());
+                OrdinarySteamMaterials::casingRank,
+                OrdinarySteamMaterials.casingChoices());
             IStructureElement<MTEHeavySteamTurbine> pipe = material(
-                OrdinarySteamMaterials::pipeRank, OrdinarySteamMaterials.pipeChoices());
+                OrdinarySteamMaterials::pipeRank,
+                OrdinarySteamMaterials.pipeChoices());
             IStructureElement<MTEHeavySteamTurbine> casingWithHatches = ofChain(
                 buildHatchAdder(MTEHeavySteamTurbine.class)
                     .atLeast(

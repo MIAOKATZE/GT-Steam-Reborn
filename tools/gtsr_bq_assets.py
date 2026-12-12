@@ -8,10 +8,14 @@ import argparse
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EDITOR_ROOT = REPO_ROOT.parent / "MiaoBQ"
+if not EDITOR_ROOT.is_dir() and (REPO_ROOT.parent / "ToolGT-MiaoBQ").is_dir():
+    EDITOR_ROOT = REPO_ROOT.parent / "ToolGT-MiaoBQ"
+EDITOR_ROOT = Path(os.environ.get("GTSR_BQ_EDITOR_ROOT", EDITOR_ROOT))
 LINE_HIGH = 5139824686389002240
 LINE_LOW = 1
 RAW_GAS_CELL_MARKERS = {

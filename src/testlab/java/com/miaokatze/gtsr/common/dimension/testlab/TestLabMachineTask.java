@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.MTEAirCompressor;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTECrustSteamBorer;
+import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
 import com.miaokatze.gtsr.common.machine.MTELargeSolarOverpressureArray;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
@@ -67,8 +68,9 @@ final class TestLabMachineTask implements TestLabTask {
     private GTRecipe recipe;
     private int phase, portCursor, startedProcessing, outputLocks;
     private boolean formed, itemConsumed, preheated, energyPrimed, energyConsumed;
-    private boolean redstoneSawInitialLow, redstoneSawHigh, redstoneSawFinalLow;
+    private final RedstoneCycle redstone = new RedstoneCycle();
     private int lastRedstoneSignal;
+    private long firstRedstoneSample;
     private long inputItemCount;
     private long focusedSteamPaid;
     private String setup = "", expected = "", lastState = "";
@@ -109,6 +111,12 @@ final class TestLabMachineTask implements TestLabTask {
 
     static TestLabTask hatchTask(MetaTileEntityID id) {
         switch (id) {
+            case CRITICAL_INPUT_HATCH_ME:
+            case CRITICAL_INPUT_BUS_ME:
+                return new TestLabCriticalMeInput(id);
+            case CRITICAL_OUTPUT_HATCH_ME:
+            case CRITICAL_OUTPUT_BUS_ME:
+                return new TestLabCriticalMeOutput(id);
             case STEAM_INPUT_HATCH_GENERIC:
             case STEAM_COOLING_HATCH:
                 return new TestLabMachineTask(id, MetaTileEntityID.AIR_COMPRESSOR, 1);
@@ -226,8 +234,20 @@ final class TestLabMachineTask implements TestLabTask {
         seedInputs();
         preheatFixture();
         inputItemCount = countInputItems();
-        startedProcessing = 0;
         setup += " existing_layout=true rebuild=false direct_thermal_writes=" + directThermalWrites + ";";
+        startProcessing(0);
+    }
+
+    private void startProcessing(int tick) {
+        startedProcessing = tick;
+        // Take over the real steam hatch before GT can spend any unobserved ticks on the generic supply.
+        if (machineId == MetaTileEntityID.HEAVY_STEAM_TURBINE && !verifyTurbineReload) {
+            heavyTurbineProbe = new TestLabHeavySteamTurbineProbe(
+                (MTEHeavySteamTurbine) multi,
+                ports,
+                tick,
+                variant == 3);
+        }
         controller.enableWorking();
         phase = 2;
     }
@@ -365,29 +385,44 @@ final class TestLabMachineTask implements TestLabTask {
                 hatch.setEntryKey("working");
                 hatch.setThreshold(0.5);
                 hatch.setInverted(false);
+                // Changing the interval does not move the update already scheduled on the hatch.
+                firstRedstoneSample = focusedPort.getTimer() + Math.max(1, hatch.getUpdateInterval());
                 hatch.setUpdateInterval(1);
                 focusedPort.enableWorking();
                 setup += " redstone=real_working_entry_threshold_0.5_six_strong_sides;";
             }
             inputItemCount = countInputItems();
-            startedProcessing = elapsedTicks;
             if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY)
                 kineticArrayProbe = new TestLabKineticArrayProbe(
                     (com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray) multi,
                     controller,
                     ports,
                     recipe);
-            controller.enableWorking();
-            phase = 2;
+            if (targetId == MetaTileEntityID.REDSTONE_HATCH) {
+                // Keep the controller disabled until the real hatch has driven all six sides low.
+                phase = 3;
+            } else startProcessing(elapsedTicks);
             return null;
         }
+        if (targetId == MetaTileEntityID.REDSTONE_HATCH) {
+            if (focusedPort.getTimer() < firstRedstoneSample) return null;
+            sampleRedstone();
+            if (phase == 3) {
+                if (redstone.stage == 1) startProcessing(elapsedTicks);
+                return null;
+            }
+        }
         if (kineticArrayProbe != null) return kineticArrayProbe.tick(elapsedTicks);
+        if (heavyTurbineProbe != null) {
+            String evidence = heavyTurbineProbe.tick(elapsedTicks);
+            return evidence == null ? null
+                : result(TestLabReport.Status.PASS, "structure=PASS production=PASS " + evidence);
+        }
         if (elapsedTicks - startedProcessing < 5) return null;
         if (verifyTurbineReload) {
             if (turbineReload == null) turbineReload = new TestLabTurbineReload(controller, ports);
             return turbineReload.tick(this, world, elapsedTicks);
         }
-        sampleRedstone();
         itemConsumed |= countInputItems() < inputItemCount;
         boolean consumed = itemConsumed;
         for (IGregTechTileEntity port : ports) {
@@ -404,18 +439,6 @@ final class TestLabMachineTask implements TestLabTask {
         }
         consumed |= energyConsumed;
         String output = observedOutput();
-        if (machineId == MetaTileEntityID.HEAVY_STEAM_TURBINE) {
-            if (heavyTurbineProbe == null) {
-                heavyTurbineProbe = new TestLabHeavySteamTurbineProbe(
-                    (com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine) multi,
-                    ports,
-                    elapsedTicks,
-                    variant == 3);
-            }
-            String evidence = heavyTurbineProbe.tick(elapsedTicks);
-            return evidence == null ? null
-                : result(TestLabReport.Status.PASS, "structure=PASS production=PASS " + evidence);
-        }
         if (!output.isEmpty() && consumed && focusedPortUsed()) return result(
             diagnosedProblem.isEmpty() ? TestLabReport.Status.PASS : TestLabReport.Status.FAIL,
             "structure=PASS production=PASS real_input_consumption=true diagnosedProblem=" + diagnosedProblem
@@ -645,7 +668,7 @@ final class TestLabMachineTask implements TestLabTask {
         if (focusedPort == null) return false;
         if (targetId == MetaTileEntityID.REDSTONE_HATCH)
             return ((com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch) focusedPort.getMetaTileEntity())
-                .getController() == multi && redstoneSawInitialLow && redstoneSawHigh && redstoneSawFinalLow;
+                .getController() == multi && redstone.stage == 3;
         if (targetId == MetaTileEntityID.DISTILLED_WATER_HATCH) {
             MTEBasicTank hatch = (MTEBasicTank) focusedPort.getMetaTileEntity();
             FluidStack stack = hatch.getFluid();
@@ -661,24 +684,27 @@ final class TestLabMachineTask implements TestLabTask {
         return TestLabSupply.replenished(focusedPort) > 0;
     }
 
+    static final class RedstoneCycle {
+
+        int stage;
+
+        void sample(double working, int matchingStrongSides) {
+            if (stage < 3 && matchingStrongSides == 6 && working == (stage & 1)) stage++;
+        }
+    }
+
     private void sampleRedstone() {
-        if (targetId != MetaTileEntityID.REDSTONE_HATCH || focusedPort == null) return;
+        if (focusedPort == null) return;
         com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch hatch = (com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch) focusedPort
             .getMetaTileEntity();
         if (hatch.getController() != multi) return;
-        boolean allLow = true, allHigh = true;
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-            int actual = focusedPort.getStrongOutputRedstoneSignal(side);
-            lastRedstoneSignal = actual;
-            allLow &= actual == 0;
-            allHigh &= actual == 15;
-        }
         double working = hatch.readValue("working");
-        if (working == 0 && allLow) {
-            if (redstoneSawHigh) redstoneSawFinalLow = true;
-            else redstoneSawInitialLow = true;
+        int matching = 0;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            lastRedstoneSignal = focusedPort.getStrongOutputRedstoneSignal(side);
+            if (focusedPort.getRedstoneOutputStrength(side) && lastRedstoneSignal == working * 15) matching++;
         }
-        if (working == 1 && allHigh && redstoneSawInitialLow) redstoneSawHigh = true;
+        redstone.sample(working, matching);
     }
 
     private void selectRecipe(RecipeMap<?> map) {
@@ -951,11 +977,11 @@ final class TestLabMachineTask implements TestLabTask {
     public String debug(WorldServer world) {
         StringBuilder debug = new StringBuilder("diagnosedProblem=").append(diagnosedProblem)
             .append(" redstoneCycle=")
-            .append(redstoneSawInitialLow)
+            .append(redstone.stage >= 1)
             .append('/')
-            .append(redstoneSawHigh)
+            .append(redstone.stage >= 2)
             .append('/')
-            .append(redstoneSawFinalLow)
+            .append(redstone.stage == 3)
             .append(" lastStrongRedstone=")
             .append(lastRedstoneSignal)
             .append(" phase=")

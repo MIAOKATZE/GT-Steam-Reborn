@@ -61,11 +61,12 @@ final class TestLabHeavySteamTurbineProbe {
         probeTick = tick;
         prepareNextTick();
         snapshot();
+        require(matchesPulseWarmup(before, 0), "bounded feed requires a cold rotor with no prior working ticks");
     }
 
     String tick(int tick) {
+        require(tick == probeTick + 1, "missing native tick between samples " + probeTick + " and " + tick);
         probeTick = tick;
-        if (samples == 0 && tick == started) return null;
         NBTTagCompound after = state();
         long consumed = steamBefore - inputSteam() + before.getInteger("paidSteam") - after.getInteger("paidSteam");
         long generated = energy() - energyBefore;
@@ -124,8 +125,12 @@ final class TestLabHeavySteamTurbineProbe {
                     if (consumed > 0) pulseWorkTicks++;
                     require(pulseTicks <= 200, "five-tick pulse feed did not accumulate 20 actual working ticks");
                     require(
-                        rotor == (pulseWorkTicks < 20 ? 0 : 2),
-                        "pulse feed lost cumulative warm-up: workTicks=" + pulseWorkTicks + " rotor=" + rotor);
+                        matchesPulseWarmup(after, pulseWorkTicks),
+                        "pulse feed lost cumulative warm-up: workTicks=" + pulseWorkTicks
+                            + " nativeWorkingTicks="
+                            + after.getInteger("workingTicks")
+                            + " rotor="
+                            + rotor);
                     if (pulseWorkTicks == 20) pulseComplete = true;
                 }
                 if (lowFlowStarted && pulseComplete) require(
@@ -500,6 +505,13 @@ final class TestLabHeavySteamTurbineProbe {
             world.setBlockToAir(x, y, z);
             require(world.isAirBlock(x, y, z) && world.getTileEntity(x, y, z) == null, "NBT fixture cleanup failed");
         }
+    }
+
+    // Check the first second against real steam debits, independently of GT's recipe and wall-clock timers.
+    static boolean matchesPulseWarmup(NBTTagCompound nbt, int workTicks) {
+        return nbt.hasKey("workingTicks", 3) && nbt.hasKey("turbineEfficiency", 3)
+            && nbt.getInteger("workingTicks") == workTicks % 20
+            && nbt.getInteger("turbineEfficiency") == (workTicks < 20 ? 0 : 2);
     }
 
     private static int waterRemainder(NBTTagCompound nbt) {

@@ -30,7 +30,8 @@ public final class OrdinarySteamMaterials {
 
     public static String displayName(int rank) {
         if (rank < 1 || rank > 6) return StatCollector.translateToLocal("gtsr.gui.none");
-        return Parts.MATERIALS.get(index(rank)).getLocalizedName();
+        return Parts.MATERIALS.get(index(rank))
+            .getLocalizedName();
     }
 
     public static int casingTexture(int rank) {
@@ -125,9 +126,10 @@ public final class OrdinarySteamMaterials {
             Pair.of(BlocksGTSR.stainlessSteelFirebox, 0),
             Pair.of(GregTechAPI.sBlockCasings4, 3),
             Pair.of(GregTechAPI.sBlockCasings3, 15));
-        private static final List<Pair<Block, Integer>> FRAMES = Collections.unmodifiableList(MATERIALS.stream()
-            .map(material -> Pair.of((Block) GregTechAPI.sBlockFrames, material.mMetaItemSubID))
-            .collect(Collectors.toList()));
+        private static final List<Pair<Block, Integer>> FRAMES = Collections.unmodifiableList(
+            MATERIALS.stream()
+                .map(material -> Pair.of((Block) GregTechAPI.sBlockFrames, material.mMetaItemSubID))
+                .collect(Collectors.toList()));
 
         @SafeVarargs
         private static <T> List<T> tiers(T... choices) {

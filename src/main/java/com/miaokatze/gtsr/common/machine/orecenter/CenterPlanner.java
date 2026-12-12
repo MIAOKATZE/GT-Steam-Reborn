@@ -41,8 +41,7 @@ public final class CenterPlanner {
     private static final double BATCH_TICKS = 200;
     // Stable tower IDs: bronze, steel, titanium, tungsten steel, aluminium, stainless steel.
     private static final int[] STEAM = { 4000, 24000, 112000, 384000, 42000, 72000 },
-        WIDTH = { 24, 48, 72, 136, 56, 60 },
-        BASE_PARALLEL = { 240, 960, 2160, 5440, 1120, 1440 },
+        WIDTH = { 24, 48, 72, 136, 56, 60 }, BASE_PARALLEL = { 240, 960, 2160, 5440, 1120, 1440 },
         VOLTAGE = { 32, 128, 512, 2048, 128, 128 }, CONTROL_EU = { 0, 32, 128, 512, 48, 64 };
     static final int[] HEAT = { 0, 0, 2700, 4500, 0, 0 };
     private static final double[] MACHINE_SPEED = { 1, 2.5, 5.5, 11, 3, 3.75 }, GRADE_STEAM = { 1, 1.45, 2.1 };
@@ -414,7 +413,8 @@ public final class CenterPlanner {
             int count = matchedFluids.size();
             if (!ordinaryLookup || !reuseFluidInputs) {
                 FluidStack[] detached = new FluidStack[count];
-                for (int i = 0; i < count; i++) detached[i] = matchedFluids.get(i).copy();
+                for (int i = 0; i < count; i++) detached[i] = matchedFluids.get(i)
+                    .copy();
                 return detached;
             }
             if (workingFluids.length != count) {
@@ -672,7 +672,9 @@ public final class CenterPlanner {
         Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
             int sectors, long voltage, long maxEUt, int heat, long seed, boolean ignoreFluids, boolean ignoreEnergy,
             int rootLimit, int batchRounds, RouteCache cache, long routingRevision) {
-            if (tier < 0 || tier >= BASE_PARALLEL.length || sectors < 1 || sectors > 6
+            if (tier < 0 || tier >= BASE_PARALLEL.length
+                || sectors < 1
+                || sectors > 6
                 || configured.size() > CenterGraph.MAX_GRAPHS) {
                 throw new IllegalArgumentException("Invalid center configuration");
             }
@@ -1051,8 +1053,10 @@ public final class CenterPlanner {
                     finished = true;
                     return true;
                 }
-                finishItems = consumed.values().iterator();
-                finishOrigins = origins.values().iterator();
+                finishItems = consumed.values()
+                    .iterator();
+                finishOrigins = origins.values()
+                    .iterator();
             }
             if (finishPhase < 4) {
                 long start = timed ? System.nanoTime() : 0;
@@ -1095,7 +1099,8 @@ public final class CenterPlanner {
                         finishPhase++;
                         if (finishPhase < 3) finishQuantities = (finishPhase == 1 ? outputs : bonuses).values()
                             .iterator();
-                        else if (finishPhase == 3) finishFluids = outputFluids.values().iterator();
+                        else if (finishPhase == 3) finishFluids = outputFluids.values()
+                            .iterator();
                     }
                 } finally {
                     if (timed) listNanos = System.nanoTime() - start;
@@ -1208,7 +1213,8 @@ public final class CenterPlanner {
                 // sees a legal stack, and successful continuations still spend the existing work budget.
                 lot.quantity -= paid;
                 lot.recipe = recipe;
-                work.input.get(nodeIndex).repeat();
+                work.input.get(nodeIndex)
+                    .repeat();
             } else if (itemStocks[0].stackSize > 0) send(itemStocks[0], false);
             for (int i = 0; i < matchedAuxiliary.size(); i++) {
                 ItemStack original = matchedAuxiliary.get(i);

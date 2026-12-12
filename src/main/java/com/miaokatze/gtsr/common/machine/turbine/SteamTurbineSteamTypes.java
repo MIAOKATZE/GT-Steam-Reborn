@@ -9,7 +9,6 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
-
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 /**

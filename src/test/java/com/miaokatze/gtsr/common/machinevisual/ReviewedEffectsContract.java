@@ -39,12 +39,16 @@ public final class ReviewedEffectsContract {
             MachineVisualDefinition current;
             if ("critical_singularity_compressor".equals(id)) {
                 current = MachineVisualDefinition.decorative(PATH + id + ".json");
-                require(current.id.equals("reviewed_" + id) && !current.groups.isEmpty(), "Missing reviewed motion " + id);
+                require(
+                    current.id.equals("reviewed_" + id) && !current.groups.isEmpty(),
+                    "Missing reviewed motion " + id);
             } else {
                 MachineVisualDefinition old = MachineVisualDefinition.get(id);
                 current = old.reviewed();
                 require(old != current && old.id.equals(id) && current.id.equals("reviewed_" + id), id);
-                require(old.shapeLayers().length > 0 && !current.groups.isEmpty(), "Lost legacy shape or new motion " + id);
+                require(
+                    old.shapeLayers().length > 0 && !current.groups.isEmpty(),
+                    "Lost legacy shape or new motion " + id);
             }
             int discs = 0, journals = 0;
             Set<String> occupied = new HashSet<>();

@@ -24,26 +24,22 @@ public final class HubStorageGuiHelper {
         IntSupplier total) {
         list.child(
             IKey.dynamic(
-                () -> EnumChatFormatting.RED + StatCollector.translateToLocal(
-                    missingUnitKey(tier.getAsInt()))
+                () -> EnumChatFormatting.RED + StatCollector.translateToLocal(missingUnitKey(tier.getAsInt()))
                     + EnumChatFormatting.RESET)
                 .asWidget()
                 .name(MISSING_WARNING_NAME)
-                .setEnabledIf(
-                    w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
+                .setEnabledIf(w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
                 .marginBottom(2)
                 .fullWidth());
         list.child(
             IKey.dynamic(
-                () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal(
-                    total.getAsInt() == 0
-                        ? "gtsr.gui.hub.storage_no_capacity"
-                        : "gtsr.gui.hub.storage_cannot_form")
+                () -> EnumChatFormatting.YELLOW
+                    + StatCollector.translateToLocal(
+                        total.getAsInt() == 0 ? "gtsr.gui.hub.storage_no_capacity" : "gtsr.gui.hub.storage_cannot_form")
                     + EnumChatFormatting.RESET)
                 .asWidget()
                 .name(CONSEQUENCE_WARNING_NAME)
-                .setEnabledIf(
-                    w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
+                .setEnabledIf(w -> isMissing(tier.getAsInt(), matching.getAsInt(), total.getAsInt()))
                 .marginBottom(2)
                 .fullWidth());
     }

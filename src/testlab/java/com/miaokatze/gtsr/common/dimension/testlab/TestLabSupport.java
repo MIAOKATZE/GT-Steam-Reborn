@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
+import com.miaokatze.gtsr.main.LabLifecycle;
 import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabModule;
 import com.miaokatze.miaokatzecore.api.testlab.LabRegistry;
@@ -23,11 +24,10 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 
 /** Complete testlab variant only. The normal mod loads this solely after an explicit opt in. */
-public final class TestLabSupport implements LabModule {
+public final class TestLabSupport implements LabModule, LabLifecycle {
 
-    private static final TestLabSupport MODULE = new TestLabSupport();
-
-    public static void preInit() {
+    @Override
+    public void register() {
         try {
             Class
                 .forName("com.miaokatze.miaokatzecore.testlab.LabDriver", false, TestLabSupport.class.getClassLoader());
@@ -37,8 +37,8 @@ public final class TestLabSupport implements LabModule {
         TestLabDimension.register();
         if (TestLabDimension.enabled()) {
             TestLabRuntime.register();
-            LabRegistry.register(MODULE);
-            MiaoTestCommand.registerOpisHoldHook(MODULE.id(), new MiaoTestCommand.OpisHoldHook() {
+            LabRegistry.register(this);
+            MiaoTestCommand.registerOpisHoldHook(id(), new MiaoTestCommand.OpisHoldHook() {
 
                 @Override
                 public void acquireHold(String reason) {
@@ -59,7 +59,8 @@ public final class TestLabSupport implements LabModule {
         }
     }
 
-    public static void serverStarting(FMLServerStartingEvent event) {
+    @Override
+    public void serverStarting(FMLServerStartingEvent event) {
         if (!TestLabDimension.enabled()) return;
         TestLabResearchStartup.capture();
         TestLabRuntime.INSTANCE.serverStarting();

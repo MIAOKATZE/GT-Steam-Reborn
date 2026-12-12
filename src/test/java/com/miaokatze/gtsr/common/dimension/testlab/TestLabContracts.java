@@ -171,7 +171,7 @@ public final class TestLabContracts {
     }
 
     private static void bootstrapWithoutImplementation() throws Exception {
-        final String bootstrap = "com.miaokatze.gtsr.common.testlab.TestLabBootstrap";
+        final String bootstrap = "com.miaokatze.gtsr.main.LabLifecycle";
         final int[] resolutions = { 0 };
         ClassLoader isolated = new ClassLoader(TestLabContracts.class.getClassLoader()) {
 

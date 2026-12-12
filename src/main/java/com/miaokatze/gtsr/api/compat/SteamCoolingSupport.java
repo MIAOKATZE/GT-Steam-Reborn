@@ -47,11 +47,16 @@ public final class SteamCoolingSupport {
     }
 
     public static boolean hasFuelCoolingReceiver(ICoolingHatchHolder holder, SteamFuel fuel) {
-        if (fuel.condenses() && holder.gtsr$getCoolingHatches().stream().anyMatch(h -> h != null && h.isValid())) {
+        if (fuel.condenses() && holder.gtsr$getCoolingHatches()
+            .stream()
+            .anyMatch(h -> h != null && h.isValid())) {
             return true;
         }
-        return holder.gtsr$getPressureHatches().stream().anyMatch(h -> h != null && h.isValid()
-            && (fuel == SteamFuel.SUPERHEATED || h instanceof MTEHighPressureFluidCoolingHatch));
+        return holder.gtsr$getPressureHatches()
+            .stream()
+            .anyMatch(
+                h -> h != null && h.isValid()
+                    && (fuel == SteamFuel.SUPERHEATED || h instanceof MTEHighPressureFluidCoolingHatch));
     }
 
     /** Flushes a single typed cooling balance; detached ports leave existing obligations in place. */
@@ -63,7 +68,8 @@ public final class SteamCoolingSupport {
             for (ICoolingHatch hatch : holder.gtsr$getCoolingHatches()) {
                 if (hatch == null || !hatch.isValid()) continue;
                 hasReceiver = true;
-                account.takeCoolant(hatch.pushCoolingWater((int) Math.min(Integer.MAX_VALUE, account.pendingCoolant())));
+                account
+                    .takeCoolant(hatch.pushCoolingWater((int) Math.min(Integer.MAX_VALUE, account.pendingCoolant())));
                 if (account.pendingCoolant() == 0) return true;
             }
         }

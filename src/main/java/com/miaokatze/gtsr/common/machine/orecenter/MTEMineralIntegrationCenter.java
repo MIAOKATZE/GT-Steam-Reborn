@@ -39,22 +39,22 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
-import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
-import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
+import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamInputHatchGeneric;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
 import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureError;
-import com.miaokatze.gtsr.common.steam.SteamFuel;
-import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
-import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
+import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
+import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -429,7 +429,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private static List<String> structureDescription() {
         var lines = ImmutableList.<String>builder()
-            .add(StatCollector.translateToLocal("gtsr.ore_center.structure.tier"),
+            .add(
+                StatCollector.translateToLocal("gtsr.ore_center.structure.tier"),
                 StatCollector.translateToLocal("gtsr.ore_center.structure.sectors"),
                 StatCollector.translateToLocal("gtsr.ore_center.structure.port_positions"),
                 StatCollector.translateToLocal("gtsr.ore_center.structure.required_ports"),
@@ -624,8 +625,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     @Override
     public ITexture[] getTexture(IGregTechTileEntity te, ForgeDirection side, ForgeDirection facing, int colorIndex,
         boolean active, boolean redstone) {
-        ITexture casing = Textures.BlockIcons
-            .getCasingTextureForId(CenterStructure.casingTexture(textureTier));
+        ITexture casing = Textures.BlockIcons.getCasingTextureForId(CenterStructure.casingTexture(textureTier));
         if (side != facing) return new ITexture[] { casing };
         return new ITexture[] { casing,
             TextureFactory.of(
@@ -1229,9 +1229,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int routeChecks = timed ? planning.routeChecks() : 0;
         int stockEntries = timed ? planning.stockViewEntries() : 0;
         boolean ready = planning.advanceUntil(64, deadline, timed);
-        if (timed) CenterTickTiming.graph(te, graph, planning,
-            planning.nativeRecipeQueries() - queries, planning.reusedRecipeQueries() - hits, routeCache.hits() - routeHits,
-            planning.routeChecks() - routeChecks, planning.stockViewEntries() - stockEntries);
+        if (timed) CenterTickTiming.graph(
+            te,
+            graph,
+            planning,
+            planning.nativeRecipeQueries() - queries,
+            planning.reusedRecipeQueries() - hits,
+            routeCache.hits() - routeHits,
+            planning.routeChecks() - routeChecks,
+            planning.stockViewEntries() - stockEntries);
         queueParallel = planning.parallelLimit();
         if (!ready) return;
         CenterPlanner.Batch batch = planning.batch();
@@ -1341,7 +1347,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean fluidsReady;
         try {
             if (admission.fluidFragments == null) admission.fluidFragments = new FluidFragments(
-                admission.fluidSnapshots, admission.fluidAmounts, CenterPlanner.MAX_OUTPUTS);
+                admission.fluidSnapshots,
+                admission.fluidAmounts,
+                CenterPlanner.MAX_OUTPUTS);
             fluidsReady = admission.fluidFragments.advance(deadline);
         } finally {
             CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_FLUID_FRAGMENTS, fragments);
@@ -1359,9 +1367,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             getMaxInputEu(),
             CenterPlanner.HEAT[tier],
             getBaseMetaTileEntity().getWorld()
-                .getSeed() ^ sequence
-                ^ (long) te.getXCoord() * 341873128712L
-                ^ (long) te.getZCoord() * 132897987541L,
+                .getSeed() ^ sequence ^ (long) te.getXCoord() * 341873128712L ^ (long) te.getZCoord() * 132897987541L,
             debugIgnoreFluids,
             debugIgnoreEnergy,
             planningRootLimit,
@@ -1432,9 +1438,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         Map<FluidSlot, Long> ingredients = payment.ingredients;
         SteamFuelAccount nextSteamAccount = steamAccount;
         SteamFuel creditedFuel = steamAccount.fuel();
-        if (!fixedSteamSettlement && creditedFuel != null)
-            nextSteamAccount = steamAccount
-                .withBillingDivisor(steamDivisor(creditedFuel, false), steamDivisor(creditedFuel, true));
+        if (!fixedSteamSettlement && creditedFuel != null) nextSteamAccount = steamAccount
+            .withBillingDivisor(steamDivisor(creditedFuel, false), steamDivisor(creditedFuel, true));
         int accepted = 0;
         if (!debugIgnoreFluids) {
             List<FluidSlot> dedicated = steamSlots();
@@ -1463,7 +1468,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 } else taken = debit.getKey()
                     .take(debit.getValue());
                 if (taken != debit.getValue()) {
-                    paymentFault(te, payment, appliedItems, appliedFluids, taken,
+                    paymentFault(
+                        te,
+                        payment,
+                        appliedItems,
+                        appliedFluids,
+                        taken,
                         taken < 0 ? "item:native_window" : "item");
                     return false;
                 }
@@ -1736,9 +1746,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (!reserve(supply, new FluidStack(fluid, (int) needed), money)) return;
             try {
                 for (var debit : money.entrySet()) {
-                    int paid = debit.getKey().take(debit.getValue());
-                    if (steamAccount.credit(fuel, paid, divisor)
-                        && legacyCoolingFuel != null
+                    int paid = debit.getKey()
+                        .take(debit.getValue());
+                    if (steamAccount.credit(fuel, paid, divisor) && legacyCoolingFuel != null
                         && legacyCoolingFuel != fuel) {
                         coolingSteam = 0;
                         legacyCoolingFuel = null;
@@ -1747,7 +1757,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 }
             } catch (RuntimeException failure) {
                 admissionFault = new NBTTagCompound();
-                admissionFault.setString("Reason", "working_steam:" + failure.getClass().getName());
+                admissionFault.setString(
+                    "Reason",
+                    "working_steam:" + failure.getClass()
+                        .getName());
                 admissionFault.setLong("Sequence", sequence);
                 te.markDirty();
                 return;
@@ -1759,8 +1772,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             te.markDirty();
         }
         boolean collectCooling = !coolingHatches.isEmpty();
-        if (workingEnergyCredit < eu
-            || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling)) return;
+        if (workingEnergyCredit < eu || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling)) return;
         workingEnergyCredit -= eu;
         if (collectCooling) drainCooling(te);
         elapsed++;
@@ -1804,7 +1816,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private FluidEjectionHelper stageFluidOutputs(List<FluidStack> outputs) {
-        FluidEjectionHelper transaction = new FluidEjectionHelper(getOutputHatches(outputs.toArray(new FluidStack[0])),
+        FluidEjectionHelper transaction = new FluidEjectionHelper(
+            getOutputHatches(outputs.toArray(new FluidStack[0])),
             true);
         return transaction.ejectFluids(outputs, 1) == 1 ? transaction : null;
     }
@@ -2018,7 +2031,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             for (var debit : ingredients.entrySet()) {
                 FluidStack expected = fluidIdentity.get(debit.getKey());
                 long amount = debit.getValue();
-                if (debit.getKey().available(expected.getFluid(), expected, amount) < amount) return false;
+                if (debit.getKey()
+                    .available(expected.getFluid(), expected, amount) < amount) return false;
             }
             return true;
         }
@@ -2105,7 +2119,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean has(ItemStack expected, int quantity) {
             if (te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid()) return false;
             ItemStack live = get();
-            return live != null && live.stackSize >= quantity && live.isItemEqual(expected)
+            return live != null && live.stackSize >= quantity
+                && live.isItemEqual(expected)
                 && ItemStack.areItemStackTagsEqual(live, expected);
         }
 
@@ -2329,7 +2344,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     return true;
                 }
                 if (bus instanceof MTEHatchInputBusCompressed packed) {
-                    if (size < 0) size = packed.getAEInventory().getSlots();
+                    if (size < 0) size = packed.getAEInventory()
+                        .getSlots();
                     if (index < size) slots.add(new CompressedSlot(packed, index++));
                 } else {
                     IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
@@ -2440,7 +2456,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
 
         private int add(int index, long count) {
-            FluidStack part = identities.get(index).copy();
+            FluidStack part = identities.get(index)
+                .copy();
             part.amount = (int) Math.min(Integer.MAX_VALUE, count);
             result.add(part);
             return part.amount;

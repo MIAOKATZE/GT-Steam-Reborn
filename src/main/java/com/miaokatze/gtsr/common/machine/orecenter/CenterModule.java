@@ -66,7 +66,6 @@ public enum CenterModule {
 
     public boolean acceptsGrade(int grade, int centerTier) {
         int capabilityTier = centerTier == 4 || centerTier == 5 ? 1 : centerTier;
-        return capabilityTier >= tier && grade >= 1
-            && grade <= (capabilityTier >= 3 ? 3 : capabilityTier >= 2 ? 2 : 1);
+        return capabilityTier >= tier && grade >= 1 && grade <= (capabilityTier >= 3 ? 3 : capabilityTier >= 2 ? 2 : 1);
     }
 }

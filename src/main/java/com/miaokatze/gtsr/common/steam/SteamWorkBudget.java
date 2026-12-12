@@ -29,7 +29,10 @@ public final class SteamWorkBudget {
     public static boolean hasEnergy(long required, Iterable<? extends MTEHatch> hatches) {
         for (MTEHatch hatch : hatches) {
             if (required == 0) return true;
-            if (hatch.isValid()) required -= Math.min(required, hatch.getBaseMetaTileEntity().getStoredEU());
+            if (hatch.isValid()) required -= Math.min(
+                required,
+                hatch.getBaseMetaTileEntity()
+                    .getStoredEU());
         }
         return required == 0;
     }
@@ -60,8 +63,8 @@ public final class SteamWorkBudget {
         var coolant = fuel.coolant();
         if (coolant == null) return false;
         for (MTESteamCoolingHatch hatch : hatches) {
-            if (hatch.isValid()) returns -= hatch.acceptCoolingFluid(
-                new FluidStack(coolant, (int) Math.min(Integer.MAX_VALUE, returns)), false);
+            if (hatch.isValid()) returns -= hatch
+                .acceptCoolingFluid(new FluidStack(coolant, (int) Math.min(Integer.MAX_VALUE, returns)), false);
             if (returns == 0) return true;
         }
         return false;

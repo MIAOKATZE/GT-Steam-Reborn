@@ -120,8 +120,8 @@ abstract class SteamRecipeProcessingLogic extends ProcessingLogic {
         long paidWork = previewFuel == null ? workPerTick : previewBudget / workRate(recipe, previewParallel);
         // A short recipe may fit while the resulting first batched tick does not.
         long window = paidWork < workPerTick ? paidWork : BATCH_TICKS * workPerTick;
-        int nativeBatchLimit = (int) Math.min(batchSize,
-            isRecipeLocked ? window / baseWork : roundUp(window, baseWork));
+        int nativeBatchLimit = (int) Math
+            .min(batchSize, isRecipeLocked ? window / baseWork : roundUp(window, baseWork));
         helper.enableBatchMode(Math.max(1, nativeBatchLimit));
         if (nativeBatchLimit <= 1 || isRecipeLocked) return helper;
 

@@ -685,8 +685,7 @@ public final class CenterStructure {
         if (frame.world.getTileEntity(wx, frame.y, wz) instanceof IGregTechTileEntity hatch) {
             hatch.setInitialValuesAsNBT(null, id);
             hatch.setFrontFacing(frame.facing);
-            if (hatch.getMetaTileEntity() instanceof MTEHatch port)
-                port.updateTexture(casingTexture(tier));
+            if (hatch.getMetaTileEntity() instanceof MTEHatch port) port.updateTexture(casingTexture(tier));
         }
     }
 
@@ -1423,14 +1422,15 @@ public final class CenterStructure {
     void dependencyChanged(int x, int y, int z) {
         boolean body = y == 2 && z == -18 && java.util.Arrays.binarySearch(HATCH_X, x) >= 0;
         if (!body && x >= -22 && x <= 22 && z >= -22 && z <= 22 && y >= 0 && y <= 64) {
-            for (int tier = 0; tier < TOWER_TIERS && !body; tier++) for (boolean service : new boolean[] { false, true }) {
-                Shape shape = towerShape(tier, service);
-                shape.prepareLookup();
-                if (shape.lookup(x, y, z) >= 0) {
-                    body = true;
-                    break;
+            for (int tier = 0; tier < TOWER_TIERS && !body; tier++)
+                for (boolean service : new boolean[] { false, true }) {
+                    Shape shape = towerShape(tier, service);
+                    shape.prepareLookup();
+                    if (shape.lookup(x, y, z) >= 0) {
+                        body = true;
+                        break;
+                    }
                 }
-            }
         }
         if (body) {
             invalidateReadiness();

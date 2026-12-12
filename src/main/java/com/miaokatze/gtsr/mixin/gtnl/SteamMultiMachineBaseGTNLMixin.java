@@ -52,7 +52,8 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
     private void gtsr$recognizeAdditionalSteam(CallbackInfoReturnable<ArrayList<FluidStack>> cir) {
         ArrayList<FluidStack> known = cir.getReturnValue();
         for (FluidStack stack : getStoredSteamFluids()) {
-            if (SteamFuel.of(stack) != null && known.stream().noneMatch(stack::isFluidEqual)) known.add(stack);
+            if (SteamFuel.of(stack) != null && known.stream()
+                .noneMatch(stack::isFluidEqual)) known.add(stack);
         }
     }
 
@@ -77,7 +78,8 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
             return;
         }
 
-        for (SteamFuel fuel : gtsr$recipeFuel == null ? SteamFuel.PRIORITY : Collections.singletonList(gtsr$recipeFuel)) {
+        for (SteamFuel fuel : gtsr$recipeFuel == null ? SteamFuel.PRIORITY
+            : Collections.singletonList(gtsr$recipeFuel)) {
             Fluid fluid = fuel.resolveFluid();
             int advance = Math.min(remaining, fuel.speed());
             if (fluid == null || base > Long.MAX_VALUE / advance) continue;
@@ -96,17 +98,20 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
                 if (paid > 0) {
                     gtsr$recipeFuel = fuel;
                     SteamCoolingSupport.recordFuelPayment(cooling, gtsr$steamAccount, fuel, paid, divisor);
-                    self.getBaseMetaTileEntity().markDirty();
+                    self.getBaseMetaTileEntity()
+                        .markDirty();
                 }
             }
-            if (!gtsr$steamAccount.spend(fuel, work, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(cooling, fuel))) {
+            if (!gtsr$steamAccount
+                .spend(fuel, work, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(cooling, fuel))) {
                 if (gtsr$recipeFuel != null) break;
                 continue;
             }
             self.mProgresstime += advance - 1;
             gtsr$recipeFuel = advance == remaining ? null : fuel;
             SteamCoolingSupport.flushFuelCooling(cooling, gtsr$steamAccount);
-            self.getBaseMetaTileEntity().markDirty();
+            self.getBaseMetaTileEntity()
+                .markDirty();
             cir.setReturnValue(true);
             return;
         }

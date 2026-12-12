@@ -128,7 +128,8 @@ public class MTEHatchCriticalInputME extends MTEHatchInputME {
                 if (!current()) return 0;
                 IAEFluidStack request = AEFluidStack.create(prototype);
                 request.setStackSize(wanted);
-                return CriticalMETransfer.extract(getProxy().getEnergy(), inventory, request, longRequestSource(), commit);
+                return CriticalMETransfer
+                    .extract(getProxy().getEnergy(), inventory, request, longRequestSource(), commit);
             } catch (GridAccessException unavailable) {
                 return 0;
             }

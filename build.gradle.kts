@@ -490,6 +490,7 @@ tasks.named("check") {
     dependsOn(verifyPortableWeaponRecipeContracts)
     dependsOn(verifyTurbineCasingLightContracts)
     dependsOn(verifyTurbineMeshContracts)
+    dependsOn(verifySharedMeshContracts, verifyCriticalDynamicRenderContracts, verifyVirtualStructureContracts)
     dependsOn(verifyMachineDecorationContracts)
     dependsOn(verifyProsperityClientIdentityContracts)
     dependsOn(verifyProsperityLoginMixinContracts)
@@ -557,14 +558,15 @@ listOf(
     "verifyCriticalPhysicalConstruction" to "com.miaokatze.gtsr.common.critical.CriticalPhysicalConstructionContract",
     "verifyCriticalPhysicalEconomy" to "com.miaokatze.gtsr.common.critical.CriticalConstructionEconomyContract"
 ).forEach { (taskName, entry) ->
-    tasks.register<JavaExec>(taskName) {
+    val physicalContract = tasks.register<JavaExec>(taskName) {
         group = "verification"
         description = "Verify physical construction against the current production classes or an explicit built candidate."
         dependsOn(tasks.named(physicalConstructionContracts.classesTaskName))
         val candidate = providers.gradleProperty("criticalContractJar")
         classpath = physicalConstructionContracts.output +
             (if (candidate.isPresent) files(candidate.get()) else sourceSets.main.get().output) +
-            sourceSets.main.get().compileClasspath + sourceSets["patchedMc"].output
+            sourceSets.main.get().compileClasspath + sourceSets["patchedMc"].output +
+            portableRecipeContractRuntime.filter { it.name.startsWith("jvmdowngrader-java-api-") }
         if (candidate.isPresent) args(candidate.get())
         mainClass.set(entry)
         providers.gradleProperty("gtnhContractJava").orNull?.let { setExecutable(it) }
@@ -574,6 +576,7 @@ listOf(
         workingDir(runtime)
         doFirst { runtime.mkdirs() }
     }
+    tasks.named("check") { dependsOn(physicalContract) }
 }
 sourceSets.test {
     compileClasspath += testlabSourceSet.output

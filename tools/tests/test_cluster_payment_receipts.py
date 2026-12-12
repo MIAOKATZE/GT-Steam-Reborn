@@ -13,27 +13,6 @@ import subprocess
 import tempfile
 import zipfile
 
-p=argparse.ArgumentParser()
-p.add_argument('--javac', required=True)
-cp=p.add_mutually_exclusive_group(required=True)
-cp.add_argument('--classpath')
-cp.add_argument('--classpath-file', type=Path)
-p.add_argument('--source-dir', type=Path)
-p.add_argument('--case', choices=('receipts', 'rounds', 'batch', 'all'), default='receipts')
-a=p.parse_args()
-classpath=a.classpath or a.classpath_file.read_text(encoding='utf-8-sig').strip()
-repo=Path(__file__).resolve().parents[2]
-entries=[]
-for entry in classpath.split(os.pathsep):
-    path=Path(entry)
-    if path.suffix == '.jar' and path.exists():
-        with zipfile.ZipFile(path) as jar:
-            if 'META-INF/services/com.sun.source.util.Plugin' in jar.namelist():
-                continue
-    entries.append(entry)
-classpath=os.pathsep.join([str(repo/'build/classes/java/patchedMc'),*entries])
-src=a.source_dir or repo/'src/main/java/com/miaokatze/gtsr/common/machine/cluster'
-cluster='com.miaokatze.gtsr.common.machine.cluster'
 
 def method(text, marker):
     start=text.index(marker); brace=text.index('{', start); depth=1; i=brace+1
@@ -41,9 +20,32 @@ def method(text, marker):
         depth += (text[i]=='{')-(text[i]=='}'); i+=1
     return text[start:i]
 
-unit=(src/'MTEBasicLogisticsUnit.java').read_text(encoding='utf-8')
-close=method(unit, 'public '+('boolean' if 'public boolean endMEBusProcessing' in unit else 'void')+' endMEBusProcessing')
-fixtures={
+
+def run():
+    p=argparse.ArgumentParser()
+    p.add_argument('--javac', required=True)
+    cp=p.add_mutually_exclusive_group(required=True)
+    cp.add_argument('--classpath')
+    cp.add_argument('--classpath-file', type=Path)
+    p.add_argument('--source-dir', type=Path)
+    p.add_argument('--case', choices=('receipts', 'rounds', 'batch', 'all'), default='receipts')
+    a=p.parse_args()
+    classpath=a.classpath or a.classpath_file.read_text(encoding='utf-8-sig').strip()
+    repo=Path(__file__).resolve().parents[2]
+    entries=[]
+    for entry in classpath.split(os.pathsep):
+        path=Path(entry)
+        if path.suffix == '.jar' and path.exists():
+            with zipfile.ZipFile(path) as jar:
+                if 'META-INF/services/com.sun.source.util.Plugin' in jar.namelist():
+                    continue
+        entries.append(entry)
+    classpath=os.pathsep.join([str(repo/'build/classes/java/patchedMc'),*entries])
+    src=a.source_dir or repo/'src/main/java/com/miaokatze/gtsr/common/machine/cluster'
+    cluster='com.miaokatze.gtsr.common.machine.cluster'
+    unit=(src/'MTEBasicLogisticsUnit.java').read_text(encoding='utf-8')
+    close=method(unit, 'public '+('boolean' if 'public boolean endMEBusProcessing' in unit else 'void')+' endMEBusProcessing')
+    fixtures={
 'net.minecraftforge.common.util.ForgeDirection': 'public enum ForgeDirection {UNKNOWN}',
 'net.minecraftforge.fluids.Fluid': 'public class Fluid {private final String name; public Fluid(String s){name=s;}public String getName(){return name;}}',
 'net.minecraftforge.fluids.FluidRegistry': 'public class FluidRegistry {public static final Fluid WATER=new Fluid("water");}',
@@ -79,8 +81,8 @@ cluster+'.ClusterPreheatController': 'public class ClusterPreheatController {pub
 cluster+'.ClusterParams': '''public class ClusterParams {public static final int BATCH_FAIL_BACKOFF_TICKS=20,SIMPLE_WASH_RECIPE_PROBE_MB=1000,TIER_COUNT=4,PREHEAT_SECONDS=30;public static final double CRUSH_BYPRODUCT_MULT_HIGH_TIER=1,CRUSH_BYPRODUCT_MULT_STEEL=.5,CRUSH_BYPRODUCT_MULT_NORMAL=.1;public static final int[] CLUSTER_LUBRICANT_LPS={10,10,10,10},LOGISTICS_UNIT_LUBRICANT_LPS={10,10,10,10};public enum ClusterTier{BASE;public static ClusterTier get(int i){return BASE;}}public enum SteamGrade{DENSE_SUPERCRITICAL_STEAM,DENSE_SUPERHEATED_STEAM,DENSE_STEAM,SUPERCRITICAL_STEAM,SUPERHEATED_STEAM,STEAM;private static final net.minecraftforge.fluids.Fluid fluid=new net.minecraftforge.fluids.Fluid("steam");public int getDivisor(){return 1;}public boolean isAcceptedBy(ClusterTier t){return this==STEAM;}public net.minecraftforge.fluids.Fluid resolveFluid(){return fluid;}}}''',
 cluster+'.MTESteamMineralLogisticsCluster': '''public class MTESteamMineralLogisticsCluster implements ClusterBatchHost {public boolean stopped;public int throughput;public ClusterTopology topology=new ClusterTopology();public int getStructureTierIndex(){return 0;}public ClusterTopology getTopology(){return topology;}public boolean isMachineEnabled(){return !stopped;}public void addStatInput(net.minecraft.item.ItemStack s,int n){}public void addStatOutput(net.minecraft.item.ItemStack s,int n){}public void addStatBonusEntries(java.util.Map<Long,Long> m){}public void recordBatchLinks(java.util.EnumSet<ChainLink> s){}public void addProcessedOre(int n){}public double heatFraction(){return 1;}public void addRealBatchThroughput(int n){throughput+=n;}public void stopMachine(Object r){stopped=true;}public double runFixedSteamLps(){return 100;}public ClusterPreheatController getPreheat(){return new ClusterPreheatController();}public java.util.List<gregtech.api.metatileentity.implementations.MTEHatch> getClusterFluidInputHatches(){return java.util.Collections.emptyList();}}''',
 cluster+'.MTEBasicLogisticsUnit': '''import java.util.*;import net.minecraft.item.ItemStack;import gregtech.api.metatileentity.implementations.*;import gregtech.common.tileentities.machines.MTEHatchInputBusME;public class MTEBasicLogisticsUnit {public List<MTEHatchInputBus> mInputBusses=new ArrayList<>();public List<MTEHatchOutputBus> outs=new ArrayList<>();public List<ItemStack> pending;public boolean aborted,batchMode,queue;public long cooldown;public int started,lastParallel,lastSize;public boolean isBatchModeEnabled(){return batchMode;}public int getMaxBatchSize(){return 128;}public LogisticsChain chain=new LogisticsChain();public LogisticsChain getChain(){return chain;}public boolean isModuleEnabled(){return true;}public boolean isPowerAllowed(){return true;}public long getChainCooldownTicks(){return 0;}public boolean hasPendingOutputs(){return pending!=null;}public boolean beginMEBusProcessingIfDue(){return true;}public void armMeProbeThrottle(){}public boolean isQueueMode(){return queue;}public int getLastEffectivePeak(){return 0;}public void setLastEffectivePeak(int i){}public void setChainCooldownTicks(long t){cooldown=t;}public void markDirty(){}public void setLastBatchFluidSummary(List<String> s){}public void recordBatchSize(int p,int n){lastParallel=p;lastSize=n;}public void onBatchProcessed(int n){started++;}public void stashPendingOutputs(List<ItemStack> s){pending=s;}public List<MTEHatchInputBus> getLogisticsInputBusses(){return mInputBusses;}public List<MTEHatchInput> getLogisticsInputHatches(){return Collections.emptyList();}public List<MTEHatchOutputBus> getLogisticsOutputBusses(){return outs;}public MTESteamMineralLogisticsCluster getCluster(){return null;}public void abortPendingRun(){pending=null;aborted=true;}public boolean isWorkInProgress(){return false;}public int getUnitStructureTier(){return 0;}'''+close+'}',
-}
-main='''package com.miaokatze.gtsr.common.machine.cluster;
+    }
+    main='''package com.miaokatze.gtsr.common.machine.cluster;
 import net.minecraft.item.*;import java.util.*;import gregtech.api.metatileentity.implementations.*;import gregtech.common.tileentities.machines.MTEHatchInputBusME;import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;import net.minecraftforge.fluids.*;
 public class PaymentReceiptsTest {
  static int failures;static void check(boolean b,String s){if(!b){failures++;System.err.println("FAIL: "+s);}else System.out.println("PASS: "+s);}
@@ -131,14 +133,18 @@ public class PaymentReceiptsTest {
  if(args.length>0&&args[0].equals("all")){rounds();batch();}
  if(failures>0)throw new AssertionError(failures+" receipt failures");System.out.println("All payment receipt cases passed");}
 }'''
-with tempfile.TemporaryDirectory(prefix='gtsr-cluster-payment-') as td:
-    td=Path(td); files=[]
-    for name,body in fixtures.items():
-        package,classname=name.rsplit('.',1); f=td/(classname+'.java'); f.write_text('package '+package+';'+body,encoding='utf-8'); files.append(f)
-    f=td/'PaymentReceiptsTest.java';f.write_text(main,encoding='utf-8');files.append(f)
-    files.extend(src/n for n in ['ClusterChainExecutor.java','ClusterSteamEconomy.java'])
-    classes=td/'classes';classes.mkdir()
-    result=subprocess.run([a.javac,'-encoding','UTF-8','-proc:none','-cp',classpath,'-d',str(classes)]+[str(f) for f in files])
-    if result.returncode: raise SystemExit(result.returncode)
-    result=subprocess.run([str(Path(a.javac).with_name('java')),'-cp',str(classes)+os.pathsep+classpath,cluster+'.PaymentReceiptsTest',a.case])
-    raise SystemExit(result.returncode)
+    with tempfile.TemporaryDirectory(prefix='gtsr-cluster-payment-') as td:
+        td=Path(td); files=[]
+        for name,body in fixtures.items():
+            package,classname=name.rsplit('.',1); f=td/(classname+'.java'); f.write_text('package '+package+';'+body,encoding='utf-8'); files.append(f)
+        f=td/'PaymentReceiptsTest.java';f.write_text(main,encoding='utf-8');files.append(f)
+        files.extend(src/n for n in ['ClusterChainExecutor.java','ClusterSteamEconomy.java'])
+        classes=td/'classes';classes.mkdir()
+        result=subprocess.run([a.javac,'-encoding','UTF-8','-proc:none','-cp',classpath,'-d',str(classes)]+[str(f) for f in files])
+        if result.returncode: raise SystemExit(result.returncode)
+        result=subprocess.run([str(Path(a.javac).with_name('java')),'-cp',str(classes)+os.pathsep+classpath,cluster+'.PaymentReceiptsTest',a.case])
+        raise SystemExit(result.returncode)
+
+
+if __name__ == "__main__":
+    run()

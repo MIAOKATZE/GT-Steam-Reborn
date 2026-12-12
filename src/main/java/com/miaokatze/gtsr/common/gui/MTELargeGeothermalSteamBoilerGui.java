@@ -54,19 +54,24 @@ public class MTELargeGeothermalSteamBoilerGui extends MTEMultiBlockBaseGui<MTEEn
     protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager syncManager, ModularPanel parent) {
         ListWidget<IWidget, ?> list = super.createTerminalTextWidget(syncManager, parent);
         // 文本行：芯片等级警告（热量/结垢/蒸汽输出数值行已迁移至 GTSRProgressBar 词条系统）
-        list.child(IKey.dynamic(
-            () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
-                + EnumChatFormatting.GOLD
-                + OrdinarySteamMaterials.displayName(mSetTierSync.getValue())).asWidget().marginBottom(2).fullWidth())
+        list.child(
+            IKey.dynamic(
+                () -> EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.tier")
+                    + EnumChatFormatting.GOLD
+                    + OrdinarySteamMaterials.displayName(mSetTierSync.getValue()))
+                .asWidget()
+                .marginBottom(2)
+                .fullWidth())
             .child(IKey.dynamic(() -> {
-            boolean hasInvalidChip = hasInvalidChip();
-            return hasInvalidChip
-                ? EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.geothermal_boiler.chip_tier2_warn")
-                : " ";
-        })
-            .asWidget()
-            .marginBottom(2)
-            .fullWidth());
+                boolean hasInvalidChip = hasInvalidChip();
+                return hasInvalidChip
+                    ? EnumChatFormatting.RED
+                        + StatCollector.translateToLocal("gtsr.gui.geothermal_boiler.chip_tier2_warn")
+                    : " ";
+            })
+                .asWidget()
+                .marginBottom(2)
+                .fullWidth());
         GTSRProgressBarGuiHelper.appendEntryRows(list, syncManager, boiler);
         return list;
     }

@@ -269,7 +269,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     private List<MTEHatch> gtsr$workingSteamSources() {
         ArrayList<MTEHatch> sources = new ArrayList<>(mSteamInputFluids);
         sources.addAll(mInputHatches);
-        if (this instanceof IAdditionalSteamSourceHolder holder) sources.addAll(holder.gtsr$getAdditionalSteamSources());
+        if (this instanceof IAdditionalSteamSourceHolder holder)
+            sources.addAll(holder.gtsr$getAdditionalSteamSources());
         return sources;
     }
 
@@ -281,8 +282,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     }
 
     @Unique
-    private FluidStack gtsr$probeFuel(SteamFuel fuel, int rank, long remaining, long rate,
-        List<MTEHatch> sources, List<FluidStack> stored) {
+    private FluidStack gtsr$probeFuel(SteamFuel fuel, int rank, long remaining, long rate, List<MTEHatch> sources,
+        List<FluidStack> stored) {
         if (fuel == null || !fuel.isAllowed(rank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel) return null;
         int budget = gtsr$tickFuel == null ? 1000 * fuel.speed() : gtsr$workBudget;
         int work = (int) Math.min(budget, remaining);
@@ -291,8 +292,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         if (needed > Integer.MAX_VALUE) return null;
         for (FluidStack tank : stored) {
             if (SteamFuel.of(tank) != fuel) continue;
-            if (needed == 0 || GTSRHatchFluidAccess.probeWorkingFluid(
-                sources, mDualInputHatches, new FluidStack(tank, (int) needed)) >= needed) {
+            if (needed == 0 || GTSRHatchFluidAccess
+                .probeWorkingFluid(sources, mDualInputHatches, new FluidStack(tank, (int) needed)) >= needed) {
                 return new FluidStack(tank, 1);
             }
         }
@@ -315,7 +316,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         FluidStack identity = gtsr$batchFuel;
         if (identity == null) {
             if (gtsr$groupMode != cycleMode || gtsr$groupMaterial != materialRank
-                || gtsr$groupCyclesLeft == 0 || gtsr$workTotalMillis > gtsr$groupWorkLeft) gtsr$groupFuel = null;
+                || gtsr$groupCyclesLeft == 0
+                || gtsr$workTotalMillis > gtsr$groupWorkLeft) gtsr$groupFuel = null;
             List<FluidStack> stored = gtsr$workingSteamIdentities();
             SteamFuel plannedFuel = host.steamPlannedRecipeFuel();
             if (plannedFuel != null) {
@@ -330,7 +332,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             }
         }
         SteamFuel fuel = SteamFuel.of(identity);
-        if (fuel == null || !fuel.isAllowed(materialRank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel) return false;
+        if (fuel == null || !fuel.isAllowed(materialRank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel)
+            return false;
         if (fuel == gtsr$fuelAccount.fuel() && gtsr$fuelAccount.pendingCoolant() > 0) {
             boolean flushed = SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
             markDirty();
@@ -380,8 +383,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         gtsr$completedWork = gtsr$workDoneMillis == gtsr$workTotalMillis;
         // Native runMachine increments once after onRunningTick succeeds.
         mProgresstime = gtsr$completedWork ? mMaxProgresstime - 1
-            : (int) Math.min(mMaxProgresstime - 1L,
-                gtsr$workDoneMillis * (double) mMaxProgresstime / gtsr$workTotalMillis) - 1;
+            : (int) Math
+                .min(mMaxProgresstime - 1L, gtsr$workDoneMillis * (double) mMaxProgresstime / gtsr$workTotalMillis) - 1;
         SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
         markDirty();
         return true;
@@ -419,8 +422,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         MTESteamMultiBlockBase self = gtsr$self();
         if (self.lEUt < 0) {
             if ((Object) this instanceof SteamFuelHost host) {
-                long base = self.lEUt < -Long.MAX_VALUE / 10000
-                    ? Long.MAX_VALUE
+                long base = self.lEUt < -Long.MAX_VALUE / 10000 ? Long.MAX_VALUE
                     : -self.lEUt * 10000 / Math.max(1000, self.mEfficiency);
                 cir.setReturnValue(gtsr$advanceSteamWork(host, Math.max(1, base)));
                 return;
@@ -1013,7 +1015,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         List<MTEHatch> sources = gtsr$workingSteamSources();
         for (FluidStack identity : gtsr$workingSteamIdentities()) {
             if (SteamFuel.of(identity) == null) continue;
-            if (aFluids.stream().anyMatch(identity::isFluidEqual)) continue;
+            if (aFluids.stream()
+                .anyMatch(identity::isFluidEqual)) continue;
             FluidStack request = new FluidStack(identity, Integer.MAX_VALUE);
             int amount = GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, request);
             if (amount > 0) aFluids.add(new FluidStack(identity, amount));

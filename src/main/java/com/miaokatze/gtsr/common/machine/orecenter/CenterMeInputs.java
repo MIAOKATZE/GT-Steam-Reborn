@@ -73,8 +73,7 @@ final class CenterMeInputs {
                 return;
             try {
                 var proxy = bus.getProxy();
-                IMEMonitor<IAEItemStack> network = proxy
-                    .getStorage()
+                IMEMonitor<IAEItemStack> network = proxy.getStorage()
                     .getItemInventory();
                 IGregTechTileEntity owner = bus.getBaseMetaTileEntity();
                 if (!(owner instanceof IActionHost host)) return;
@@ -90,7 +89,8 @@ final class CenterMeInputs {
                     ItemStack config = bus.getSlotConfig(index);
                     if (config == null) continue;
                     configured++;
-                    // GT returns a private copy. Keep it for identity checks and create a template only for accepted slots.
+                    // GT returns a private copy. Keep it for identity checks and create a template only for accepted
+                    // slots.
                     config.stackSize = 1;
                     ItemId identity = ItemId.createNoCopy(config);
                     if (!types.containsKey(identity)) {
@@ -144,7 +144,8 @@ final class CenterMeInputs {
                     FluidId identity = FluidId.create(config);
                     if (!types.containsKey(identity)) {
                         LongFluidSource longSource = hatch instanceof MTEHatchCriticalInputME critical
-                            ? critical.getLongInputSource(index) : null;
+                            ? critical.getLongInputSource(index)
+                            : null;
                         if (hatch instanceof MTEHatchCriticalInputME && longSource == null) continue;
                         FluidSource source = new FluidSource(hatch, index, network, config, longSource);
                         types.put(identity, source);
@@ -218,7 +219,11 @@ final class CenterMeInputs {
         private IAEItemStack simulate(int amount) {
             try {
                 if (liveGrid() == null) return null;
-                return network.extractItems(requestTemplate.copy().setStackSize(amount), Actionable.SIMULATE, actionSource);
+                return network.extractItems(
+                    requestTemplate.copy()
+                        .setStackSize(amount),
+                    Actionable.SIMULATE,
+                    actionSource);
             } catch (GridAccessException unavailable) {
                 return null;
             }
@@ -288,7 +293,8 @@ final class CenterMeInputs {
                 IAEItemStack taken = Platform.poweredExtraction(
                     energy,
                     network,
-                    requestTemplate.copy().setStackSize(amount),
+                    requestTemplate.copy()
+                        .setStackSize(amount),
                     actionSource);
                 return taken == null ? 0 : (int) Math.min(Integer.MAX_VALUE, Math.max(0, taken.getStackSize()));
             } catch (GridAccessException unavailable) {

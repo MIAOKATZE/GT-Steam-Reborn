@@ -72,6 +72,8 @@ import gregtech.api.structure.error.StructureErrorRegistry;
  */
 public class CommonProxy {
 
+    private LabLifecycle lab;
+
     /** Client context only; common providers must not link Minecraft on a dedicated server. */
     public net.minecraft.entity.Entity getRenderCamera(net.minecraft.world.World world) {
         return null;
@@ -114,8 +116,7 @@ public class CommonProxy {
             }
         }
         Config.synchronizeConfiguration(newConfigFile);
-        // 调用方先守卫，关闭时不加载测试维度及 Runtime 类，也不注册监听。
-        com.miaokatze.gtsr.common.testlab.TestLabBootstrap.preInit(Config.testLabEnabled);
+        lab = LabLifecycle.preInit(Config.testLabEnabled);
         // dim1 S3：繁荣四空气材料 handler 必须在 GTSR 自身首次触碰 gregtech Materials 类之前登记
         // （此处为 CommonProxy.preInit 最早处）。Materials.add 仅登记；GT 于自身 preInit 的
         // Materials.init()（参考库 GTMod.java:337）末尾回调 onMaterialsInit 完成注册——gtsr 为
@@ -353,7 +354,7 @@ public class CommonProxy {
      * 用于注册服务器端命令。
      */
     public void serverStarting(FMLServerStartingEvent event) {
-        com.miaokatze.gtsr.common.testlab.TestLabBootstrap.serverStarting(event);
+        if (lab != null) lab.serverStarting(event);
         event.registerServerCommand(new GTSRCommand());
         event.registerServerCommand(new SpacetimeAuditCommand());
         event.registerServerCommand(new com.miaokatze.gtsr.common.commands.WeaponAuditCommand());

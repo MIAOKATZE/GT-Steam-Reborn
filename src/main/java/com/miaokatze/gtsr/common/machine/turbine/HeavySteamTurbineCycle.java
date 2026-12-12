@@ -95,8 +95,14 @@ public final class HeavySteamTurbineCycle {
     /** Discard sub-EU generation each tick; retain prepaid whole EU from litre rounding or refused output. */
     public static Settlement settle(int tier, boolean superheated, int efficiency, int credit, int availableSteam,
         long outputRoom, int coolantSteamRoom) {
-        return settle(tier, superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM, efficiency, credit,
-            availableSteam, outputRoom, coolantSteamRoom);
+        return settle(
+            tier,
+            superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM,
+            efficiency,
+            credit,
+            availableSteam,
+            outputRoom,
+            coolantSteamRoom);
     }
 
     public static Settlement settle(int tier, SteamFuel fuel, int efficiency, int credit, int availableSteam,

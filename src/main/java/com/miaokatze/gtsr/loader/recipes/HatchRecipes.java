@@ -93,7 +93,10 @@ public final class HatchRecipes {
             new Object[] { "ABA", "CDC", "ABA", 'A', "screwSteel", 'B', "plateSteel", 'C', "plateSteel", 'D',
                 GTSRItemList.SteamCoolingHatch.get(1) });
         registerHighPressureHatch(GTSRItemList.PressureSteamHatch, GTSRItemList.HighPressureSteamHatch, 20);
-        registerHighPressureHatch(GTSRItemList.PressureSteamCoolingHatch, GTSRItemList.HighPressureFluidCoolingHatch, 30);
+        registerHighPressureHatch(
+            GTSRItemList.PressureSteamCoolingHatch,
+            GTSRItemList.HighPressureFluidCoolingHatch,
+            30);
 
         // 巨型空气输入仓：装配机配方 = 64×HV输入仓 + 1×蒸汽纠缠奇点（v1.8.5 起不再用流体，
         // 彻底规避 Air/NetherAir 流体/单元在运行时返回 null 导致注册异常的历史问题，见 v1.8.4 Bug2）
@@ -146,19 +149,40 @@ public final class HatchRecipes {
             GTModHandler.RecipeBits.BITSD,
             new Object[] { "ABA", "CDC", "ABA", 'A', "screwSteel", 'B', "plateTripleSteel", 'C', "plateTripleBronze",
                 'D', GTSRItemList.HubStorageUnit.get(1) });
-        registerHubUnit(GTSRItemList.ReinforcedHubStorageUnit, GTSRItemList.AluminiumHubStorageUnit,
-            ItemList.Super_Tank_LV, Materials.Aluminium, OrePrefixes.plateTriple, TierEU.RECIPE_LV, 20);
-        registerHubUnit(GTSRItemList.AluminiumHubStorageUnit, GTSRItemList.StainlessSteelHubStorageUnit,
-            ItemList.Super_Tank_MV, Materials.StainlessSteel, OrePrefixes.plateTriple, TierEU.RECIPE_MV, 30);
-        registerHubUnit(GTSRItemList.StainlessSteelHubStorageUnit, GTSRItemList.TitaniumHubStorageUnit,
-            ItemList.Super_Tank_EV, Materials.Titanium, OrePrefixes.plateDense, TierEU.RECIPE_EV, 50);
+        registerHubUnit(
+            GTSRItemList.ReinforcedHubStorageUnit,
+            GTSRItemList.AluminiumHubStorageUnit,
+            ItemList.Super_Tank_LV,
+            Materials.Aluminium,
+            OrePrefixes.plateTriple,
+            TierEU.RECIPE_LV,
+            20);
+        registerHubUnit(
+            GTSRItemList.AluminiumHubStorageUnit,
+            GTSRItemList.StainlessSteelHubStorageUnit,
+            ItemList.Super_Tank_MV,
+            Materials.StainlessSteel,
+            OrePrefixes.plateTriple,
+            TierEU.RECIPE_MV,
+            30);
+        registerHubUnit(
+            GTSRItemList.StainlessSteelHubStorageUnit,
+            GTSRItemList.TitaniumHubStorageUnit,
+            ItemList.Super_Tank_EV,
+            Materials.Titanium,
+            OrePrefixes.plateDense,
+            TierEU.RECIPE_EV,
+            50);
 
         log("Hatch recipes done.");
     }
 
     private static void registerHighPressureHatch(GTSRItemList input, GTSRItemList output, int seconds) {
         GTValues.RA.stdBuilder()
-            .itemInputs(input.get(1), ItemList.Super_Tank_MV.get(1), ItemList.Electric_Pump_MV.get(2),
+            .itemInputs(
+                input.get(1),
+                ItemList.Super_Tank_MV.get(1),
+                ItemList.Electric_Pump_MV.get(2),
                 get(OrePrefixes.plateTriple, Materials.StainlessSteel, 4))
             .itemOutputs(output.get(1))
             .duration(seconds * SECONDS)

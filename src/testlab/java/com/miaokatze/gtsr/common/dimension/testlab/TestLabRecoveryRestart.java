@@ -503,7 +503,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             fixture = switch (key) {
                 case "center" -> new TestLabIntegrationCenterMachine(true);
                 case "center_long" -> new TestLabCenterLongOutput(true);
-                case "heavy" -> new TestLabMachineTask(MetaTileEntityID.HEAVY_STEAM_TURBINE, 3);
+                case "heavy" -> TestLabMachineTask.turbineReload(MetaTileEntityID.HEAVY_STEAM_TURBINE);
                 case "mega" -> new TestLabMachineTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 1);
                 case "critical_turbine" -> new TestLabCriticalTask("turbine");
                 default -> throw new IllegalStateException(key);

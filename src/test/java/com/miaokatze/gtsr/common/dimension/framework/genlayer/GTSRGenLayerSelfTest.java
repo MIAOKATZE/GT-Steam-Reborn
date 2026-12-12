@@ -6,7 +6,7 @@ package com.miaokatze.gtsr.common.dimension.framework.genlayer;
 import java.util.Arrays;
 
 /**
- * GenLayer 链离线自测（切片 A；包内 main，不接入构建主流程，不进任何运行期路径）。
+ * GenLayer 链离线自测（切片 A；JUnit 及离线 main 入口）。
  * <p>
  * 对多 seed × 正/负象限采样粗层，断言四件事（tools/dim1 断言脚本风格的 fail-fast main）：
  * <ol>
@@ -27,7 +27,7 @@ import java.util.Arrays;
  * 口径直接失真（本轮快档那条 12.47pp "均分红"就是这个，见该方法注释）。
  * <p>
  * 运行需要 MC 类路径（链复用 vanilla GenLayer），例：
- * {@code java -cp build/classes/java/main;<minecraft+deps> com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerSelfTest}
+ * {@code java -cp build/classes/java/test;build/classes/java/main;<minecraft+deps> com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerSelfTest}
  * 纯 int 语义，不触碰 BiomeGenBase 注册表，id 用 [0,254] 内哑元（对齐 BiomeZoneCheck 的 ID_START=180）。
  */
 public final class GTSRGenLayerSelfTest {
@@ -198,7 +198,10 @@ public final class GTSRGenLayerSelfTest {
     private static final double VORONOI_JITTER_MIN = 0.005 / (1 << (GTSRGenLayerChain.DEFAULT_ZOOM_LEVELS - 5));
     private static final double VORONOI_JITTER_MAX = 0.50;
 
-    private GTSRGenLayerSelfTest() {}
+    @org.junit.jupiter.api.Test
+    void verifyGeneratedRegions() {
+        main(new String[0]);
+    }
 
     public static void main(String[] args) {
         constructorValidation();
