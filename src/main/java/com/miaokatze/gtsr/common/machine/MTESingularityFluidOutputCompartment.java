@@ -19,6 +19,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEWaterHubOutputHatch;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.register.TextureManager;
 
+import gregtech.GTMod;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -275,12 +276,15 @@ public class MTESingularityFluidOutputCompartment extends MTEWaterHubOutputHatch
     // ===== 终端登记与渲染同步 =====
 
     /**
-     * 近亲链的 MTEHatchOutput.onPostTick 全量推送经 GTUtility.moveFluid 抽取（drain(正面方向)），
-     * 已被方向参数版 drain 的 UNKNOWN 门阻断为 no-op，此处照常 super + 枢纽登记/渲染同步。
+     * 不调用 super.onPostTick——drain(side, ...) 已阻断非 UNKNOWN 方向抽取，跳过 MTEHatchOutput
+     * 每 tick 正面 TE 查询与 moveFluid 空转；仅保留 CommonMetaTileEntity 层的客户端隐藏管道纹理更新检测。
      */
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
-        super.onPostTick(aBaseMetaTileEntity, aTick);
+        if (aBaseMetaTileEntity.isClientSide() && GTMod.clientProxy()
+            .changeDetected() == 4) {
+            aBaseMetaTileEntity.issueTextureUpdate();
+        }
         onCompartmentHubTick(aBaseMetaTileEntity, aTick);
     }
 

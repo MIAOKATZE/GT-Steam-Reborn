@@ -236,12 +236,26 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     @Unique
     private int gtsr$groupCyclesLeft;
 
+    @Unique
+    private long gtsr$currentTick;
+
+    @Unique
+    private boolean gtsr$dirtyPending;
+
+    @Unique
+    private final ArrayList<MTEHatch> gtsr$steamSourcesScratch = new ArrayList<>();
+
+    @Unique
+    private FluidStack gtsr$requestScratch;
+
     @Override
     protected void runMachine(IGregTechTileEntity tile, long tick) {
         if (!((Object) this instanceof SteamFuelHost) || gtsr$usesOwnSteamImplementation()) {
             super.runMachine(tile, tick);
             return;
         }
+        gtsr$currentTick = tick;
+        boolean wasRunning = mMaxProgresstime > 0;
         gtsr$tickFuel = null;
         gtsr$workBudget = 0;
         if (mMaxProgresstime <= 0) {
@@ -256,6 +270,11 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             if (mMaxProgresstime <= 0) gtsr$groupFuel = null;
             if (!gtsr$completedWork || gtsr$workBudget <= 0 || mMaxProgresstime <= 0 || !tile.isAllowedToWork()) break;
         }
+        boolean isRunning = mMaxProgresstime > 0;
+        if (gtsr$dirtyPending && (wasRunning != isRunning || !isRunning)) {
+            markDirty();
+            gtsr$dirtyPending = false;
+        }
     }
 
     @Unique
@@ -267,11 +286,34 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
 
     @Unique
     private List<MTEHatch> gtsr$workingSteamSources() {
-        ArrayList<MTEHatch> sources = new ArrayList<>(mSteamInputFluids);
-        sources.addAll(mInputHatches);
-        if (this instanceof IAdditionalSteamSourceHolder holder)
-            sources.addAll(holder.gtsr$getAdditionalSteamSources());
-        return sources;
+        gtsr$steamSourcesScratch.clear();
+        for (int i = 0, n = mSteamInputFluids.size(); i < n; i++) {
+            MTEHatch hatch = mSteamInputFluids.get(i);
+            if (hatch != null && hatch.isValid()) gtsr$steamSourcesScratch.add(hatch);
+        }
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatch hatch = mInputHatches.get(i);
+            if (hatch != null && hatch.isValid()) gtsr$steamSourcesScratch.add(hatch);
+        }
+        if (this instanceof IAdditionalSteamSourceHolder holder) {
+            List<? extends MTEHatch> extra = holder.gtsr$getAdditionalSteamSources();
+            for (int i = 0, n = extra.size(); i < n; i++) {
+                MTEHatch hatch = extra.get(i);
+                if (hatch != null && hatch.isValid()) gtsr$steamSourcesScratch.add(hatch);
+            }
+        }
+        return gtsr$steamSourcesScratch;
+    }
+
+    @Unique
+    private FluidStack gtsr$reuseRequest(FluidStack identity, int amount) {
+        if (gtsr$requestScratch != null && gtsr$requestScratch.getFluid() == identity.getFluid()
+            && java.util.Objects.equals(gtsr$requestScratch.tag, identity.tag)) {
+            gtsr$requestScratch.amount = amount;
+            return gtsr$requestScratch;
+        }
+        gtsr$requestScratch = new FluidStack(identity, amount);
+        return gtsr$requestScratch;
     }
 
     @Unique
@@ -293,7 +335,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         for (FluidStack tank : stored) {
             if (SteamFuel.of(tank) != fuel) continue;
             if (needed == 0 || GTSRHatchFluidAccess
-                .probeWorkingFluid(sources, mDualInputHatches, new FluidStack(tank, (int) needed)) >= needed) {
+                .probeWorkingFluid(sources, mDualInputHatches, gtsr$reuseRequest(tank, (int) needed)) >= needed) {
                 return new FluidStack(tank, 1);
             }
         }
@@ -309,6 +351,9 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             gtsr$workDoneMillis = gtsr$workTotalMillis / mMaxProgresstime * nativeProgress
                 + gtsr$workTotalMillis % mMaxProgresstime * nativeProgress / mMaxProgresstime;
         }
+        boolean isStart = gtsr$workDoneMillis == 0;
+        SteamFuel prevGroupFuel = gtsr$groupFuel;
+        FluidStack prevBatchFuel = gtsr$batchFuel;
         long remaining = gtsr$workTotalMillis - gtsr$workDoneMillis;
         int materialRank = host.steamMaterialRank();
         int cycleMode = host.steamCycleGroupKey();
@@ -336,8 +381,12 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             return false;
         if (fuel == gtsr$fuelAccount.fuel() && gtsr$fuelAccount.pendingCoolant() > 0) {
             boolean flushed = SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
-            markDirty();
-            if (!flushed) return false;
+            gtsr$dirtyPending = true;
+            if (!flushed) {
+                markDirty();
+                gtsr$dirtyPending = false;
+                return false;
+            }
         }
         if (gtsr$tickFuel == null) {
             gtsr$tickFuel = fuel;
@@ -353,15 +402,23 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         if (needed > Integer.MAX_VALUE) return false;
         if (needed != 0) {
             FluidStack paidIdentity = identity;
-            FluidStack request = new FluidStack(identity, (int) needed);
+            FluidStack request = gtsr$reuseRequest(identity, (int) needed);
             if (GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, request) < needed) return false;
             GTSRHatchFluidAccess.payWorkingFluid(sources, mDualInputHatches, request, actual -> {
-                gtsr$batchFuel = new FluidStack(paidIdentity, 1);
+                if (gtsr$batchFuel == null || !gtsr$batchFuel.isFluidEqual(paidIdentity)) {
+                    gtsr$batchFuel = new FluidStack(paidIdentity, 1);
+                } else {
+                    gtsr$batchFuel.amount = 1;
+                }
                 SteamCoolingSupport.recordFuelPayment(this, gtsr$fuelAccount, fuel, actual, divisor);
-                markDirty();
+                gtsr$dirtyPending = true;
             });
         }
         if (!gtsr$fuelAccount.spend(fuel, work, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(this, fuel))) {
+            if (gtsr$dirtyPending) {
+                markDirty();
+                gtsr$dirtyPending = false;
+            }
             return false;
         }
         if (gtsr$workDoneMillis == 0 && cycleMode >= 0) {
@@ -386,7 +443,15 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             : (int) Math
                 .min(mMaxProgresstime - 1L, gtsr$workDoneMillis * (double) mMaxProgresstime / gtsr$workTotalMillis) - 1;
         SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
-        markDirty();
+        gtsr$dirtyPending = true;
+        boolean stateTransition = isStart || gtsr$completedWork
+            || prevGroupFuel != gtsr$groupFuel
+            || prevBatchFuel == null;
+        if (com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray.MarkDirtyThrottle
+            .shouldMarkDirty(gtsr$currentTick, stateTransition, gtsr$dirtyPending)) {
+            markDirty();
+            gtsr$dirtyPending = false;
+        }
         return true;
     }
 

@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.machine;
 
 import java.util.List;
+import java.util.Objects;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -22,6 +23,7 @@ import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.base.IHubArray;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
+import com.miaokatze.gtsr.common.machine.base.MTEFilteredCacheNode.RegistrationBackoff;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
@@ -80,11 +82,16 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
 
         public boolean registered = false;
 
-        /** 下次登记重试的最早 tick（登记失败后 20t 退避）。 */
+        /** 下次登记重试的最早 tick（登记失败后指数退避 20->40->80->160->200t）。 */
         public long nextRegistrationTick = 0;
 
-        /** 渲染状态同步去重 key（bound|fluid 拼接），服务端 tick 维护，变化才 issueTileUpdate。 */
-        public String lastSyncKey = null;
+        /** 当前失败退避间隔（tick），0 表示尚未退避；成功/绑定/解绑/读档立即清零。 */
+        public int registrationRetryDelay = 0;
+
+        /** 渲染状态同步去重字段（替代 bound|fluid 拼接，稳态零分配），服务端 tick 维护，变化才 issueTileUpdate。 */
+        public boolean syncStateInitialized = false;
+        public boolean lastSyncBound = false;
+        public String lastSyncFluidName = null;
 
         /** S4 容量上限档百分比（默认 100=基量；仅接收仓生效，发送仓不参与容量档）。 */
         public int capacityLimitPercent = 100;
@@ -105,6 +112,29 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
          * 新流体到来覆盖记忆，方块破坏即重置（物品 NBT 不写记忆键，旧档无键=空串）。
          */
         public String memoryFluidName = "";
+    }
+
+    /** Pure zero-allocation sync-state change detector shared with unit tests without initializing MC/GT classes. */
+    final class CompartmentSyncState {
+
+        private boolean initialized = false;
+        private boolean lastBound = false;
+        private String lastFluidName = null;
+
+        public static boolean hasChanged(boolean initialized, boolean lastBound, String lastFluidName, boolean bound,
+            String fluidName) {
+            return !initialized || lastBound != bound || !Objects.equals(lastFluidName, fluidName);
+        }
+
+        public boolean checkAndUpdate(boolean bound, String fluidName) {
+            if (!hasChanged(initialized, lastBound, lastFluidName, bound, fluidName)) {
+                return false;
+            }
+            initialized = true;
+            lastBound = bound;
+            lastFluidName = fluidName;
+            return true;
+        }
     }
 
     // ===== 子类语义常量（四仓各自实现）=====
@@ -391,6 +421,7 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
         HubCompartmentState s = getHubState();
         s.registered = false;
         s.nextRegistrationTick = 0;
+        s.registrationRetryDelay = 0;
         // S4 容量档读回（旧档/发送仓无键时保持默认 100，存档兼容）
         s.capacityLimitPercent = 100;
         if (supportsCapacityTier() && aNBT.hasKey("mCapacityLimitPercent")) {
@@ -497,17 +528,31 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
     default void onCompartmentHubTick(IGregTechTileEntity baseTE, long tick) {
         if (!baseTE.isServerSide()) return;
         HubCompartmentState s = getHubState();
-        if (s.bound && tick >= s.nextRegistrationTick) {
-            s.registered = registerCompartmentWithHub(baseTE);
-            s.nextRegistrationTick = tick + (s.registered ? 600 : 20);
+        if (s.bound) {
+            if (tick >= s.nextRegistrationTick) {
+                s.registered = registerCompartmentWithHub(baseTE);
+                if (s.registered) {
+                    s.registrationRetryDelay = 0;
+                    s.nextRegistrationTick = tick + 600;
+                } else {
+                    s.registrationRetryDelay = RegistrationBackoff.nextFailureDelay(s.registrationRetryDelay);
+                    s.nextRegistrationTick = tick + s.registrationRetryDelay;
+                }
+            }
+        } else {
+            s.registrationRetryDelay = 0;
+            s.nextRegistrationTick = 0;
         }
         // 窗流体记忆维护（服务端）：罐内非空即刷新记忆名，覆盖枢纽灌入/近亲 fill/读档恢复全路径，
         // 每 tick 收敛；清空后记忆保持，新流体覆盖旧记忆
         String current = getStoredFluidName();
         if (!current.isEmpty()) s.memoryFluidName = current;
-        String syncKey = s.bound + "|" + getDisplayedWindowFluidName();
-        if (!syncKey.equals(s.lastSyncKey)) {
-            s.lastSyncKey = syncKey;
+        String displayedFluid = current.isEmpty() ? s.memoryFluidName : current;
+        if (CompartmentSyncState
+            .hasChanged(s.syncStateInitialized, s.lastSyncBound, s.lastSyncFluidName, s.bound, displayedFluid)) {
+            s.syncStateInitialized = true;
+            s.lastSyncBound = s.bound;
+            s.lastSyncFluidName = displayedFluid;
             baseTE.issueTileUpdate();
         }
     }

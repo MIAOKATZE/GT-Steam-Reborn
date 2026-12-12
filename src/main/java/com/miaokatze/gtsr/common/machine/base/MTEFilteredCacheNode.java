@@ -75,6 +75,7 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
     private long mHubTransferRate = -1;
     private long mFluidCapacityLimit = -1;
     private long mNextRegistrationTick;
+    private int mRegistrationRetryDelay = 0;
     // 是否已绑定到枢纽（独立于 mHubDim，避免主世界 dim=0 被误判为未绑定）
     protected boolean mBound = false;
 
@@ -127,6 +128,38 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
             mLastSyncOutputMode = outputMode;
             mLastSyncFluidName = fluidName;
             return true;
+        }
+    }
+
+    /**
+     * Pure-Java exponential retry backoff helper (zero MC/GT class initialization dependency).
+     * Schedule on consecutive failures: {@code 20 -> 40 -> 80 -> 160 -> 200} ticks (capped at 200),
+     * resetting immediately to {@code 0} on success, bind/unbind, or NBT load.
+     */
+    public static final class RegistrationBackoff {
+
+        public static final int INITIAL_DELAY = 20;
+        public static final int MAX_DELAY = 200;
+
+        private int currentDelay = 0;
+
+        public static int nextFailureDelay(int previousDelay) {
+            if (previousDelay < INITIAL_DELAY) return INITIAL_DELAY;
+            int doubled = previousDelay >= MAX_DELAY ? MAX_DELAY : previousDelay * 2;
+            return Math.min(doubled, MAX_DELAY);
+        }
+
+        public int onFailure() {
+            currentDelay = nextFailureDelay(currentDelay);
+            return currentDelay;
+        }
+
+        public void reset() {
+            currentDelay = 0;
+        }
+
+        public int currentDelay() {
+            return currentDelay;
         }
     }
 
@@ -699,6 +732,7 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
         // The hub may load after this node. Always rebuild the registration handshake on the server.
         mRegistered = false;
         mNextRegistrationTick = 0;
+        mRegistrationRetryDelay = 0;
         mIsOutputMode = aNBT.hasKey("mIsOutputMode") ? aNBT.getBoolean("mIsOutputMode") : true;
         // 速率档读回；旧档无键或非法值（不在档位表内）回退默认 100
         mTransferRatePercent = 100;
@@ -875,10 +909,21 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
         }
         if (!aBaseMetaTileEntity.isServerSide()) return;
 
-        // 用 mBound 判断绑定状态，避免主世界 dim=0 被误判为未绑定；成功登记每 600t 周期复查
-        if (mBound && aTick >= mNextRegistrationTick) {
-            mRegistered = registerWithHub(aBaseMetaTileEntity);
-            mNextRegistrationTick = aTick + (mRegistered ? 600 : 20);
+        // 用 mBound 判断绑定状态，避免主世界 dim=0 被误判为未绑定；成功登记每 600t 周期复查，失败指数退避 20->40->80->160->200t
+        if (mBound) {
+            if (aTick >= mNextRegistrationTick) {
+                mRegistered = registerWithHub(aBaseMetaTileEntity);
+                if (mRegistered) {
+                    mRegistrationRetryDelay = 0;
+                    mNextRegistrationTick = aTick + 600;
+                } else {
+                    mRegistrationRetryDelay = RegistrationBackoff.nextFailureDelay(mRegistrationRetryDelay);
+                    mNextRegistrationTick = aTick + mRegistrationRetryDelay;
+                }
+            }
+        } else {
+            mRegistrationRetryDelay = 0;
+            mNextRegistrationTick = 0;
         }
 
         // 渲染状态同步：绑定/方向模式/流体类型任一变化才发 description packet（覆盖绑定/解绑/模式切换/
@@ -887,7 +932,7 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
         // 每 tick 收敛；清空后记忆保持，新流体覆盖旧记忆
         String current = getStoredFluidName();
         if (!current.isEmpty()) mMemoryFluidName = current;
-        String displayedFluid = getDisplayedWindowFluidName();
+        String displayedFluid = current.isEmpty() ? mMemoryFluidName : current;
         if (SyncState.hasChanged(
             mSyncStateInitialized,
             mLastSyncBound,

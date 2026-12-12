@@ -105,6 +105,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     protected int mWorkProgress = 0;
     protected static final int WORK_CYCLE = 20;
     private static final int CHUNK_REQUEST_RETRY_DELAY = 20;
+    private static final int HUB_CHUNK_REFRESH_INTERVAL = 100;
 
     // 区块加载申请标志：运行态即可，不写 NBT——世界重载后 Forge ticket 失效，
     // 标志随 MetaTileEntity 重建自然复位为 false，首个 postTick 会重新申请
@@ -114,6 +115,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     private int mSelfChunkRequestRetryTicks = 0;
     private int mWorkChunkRequestRetryTicks = 0;
     private int mHubChunkRefreshTicks = 0;
+    private int mHubChunkRetryDelay = 0;
 
     public MTERemoteWorkerNode(int aID, String aName, String aNameRegional, int aInvSlotCount) {
         super(aID, aName, aNameRegional, aInvSlotCount);
@@ -191,6 +193,8 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         mPendingMiningPipe = ItemStack.loadItemStackFromNBT(aNBT.getCompoundTag("gtsr.pendingMiningPipe"));
+        mHubChunkRefreshTicks = 0;
+        mHubChunkRetryDelay = 0;
         if (aNBT.hasKey("gtsr.hubPos")) {
             NBTTagCompound hubTag = aNBT.getCompoundTag("gtsr.hubPos");
             mHubX = hubTag.getInteger("x");
@@ -343,7 +347,14 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
                 if (!(hub instanceof IGregTechTileEntity gt) || !(gt.getMetaTileEntity() instanceof IHubArray))
                     hub = null;
                 RemoteWorkerChunkTickets.bindHub((TileEntity) aBaseMetaTileEntity, hub);
-                mHubChunkRefreshTicks = CHUNK_REQUEST_RETRY_DELAY;
+                if (hub != null) {
+                    mHubChunkRetryDelay = 0;
+                    mHubChunkRefreshTicks = HUB_CHUNK_REFRESH_INTERVAL;
+                } else {
+                    mHubChunkRetryDelay = MTEFilteredCacheNode.RegistrationBackoff
+                        .nextFailureDelay(mHubChunkRetryDelay);
+                    mHubChunkRefreshTicks = mHubChunkRetryDelay;
+                }
             }
             // 允许工作时再额外加载工作范围区块
             if (aBaseMetaTileEntity.isAllowedToWork()) {
@@ -454,6 +465,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         mSelfChunkRequestRetryTicks = 0;
         mWorkChunkRequestRetryTicks = 0;
         mHubChunkRefreshTicks = 0;
+        mHubChunkRetryDelay = 0;
     }
 
     /**

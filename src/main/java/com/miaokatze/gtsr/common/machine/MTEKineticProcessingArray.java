@@ -235,6 +235,23 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
     }
 
+    /**
+     * Pure-Java helper governing throttled {@code markDirty()} cadence: always marks dirty immediately
+     * on real state transitions (start/stop/completion/mode change) and otherwise checkpoints at
+     * 20-tick boundaries while dirty work is pending.
+     */
+    public static final class MarkDirtyThrottle {
+
+        public static final int CHECKPOINT_INTERVAL_TICKS = 20;
+
+        private MarkDirtyThrottle() {}
+
+        public static boolean shouldMarkDirty(long tick, boolean stateTransition, boolean dirtyPending) {
+            if (stateTransition) return true;
+            return dirtyPending && (tick % CHECKPOINT_INTERVAL_TICKS == 0L);
+        }
+    }
+
     public double mSteamRate = 0;
     public long mSteamPerAmp = 0;
     public long mRealtimeSteamCost = 0;
@@ -251,6 +268,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private int workDone;
     private boolean recipeInputsConsumed;
     private boolean fuelPaymentUncertain;
+    private boolean dirtyPending;
+    private final ArrayList<MTEHatch> workingSteamHatchesScratch = new ArrayList<>();
+    private FluidStack steamRequestScratch;
+    private FluidStack coolantRequestScratch;
     public int mFuelParallelMultiplier = 1;
     public int mParallelCount = 0;
     public String mMachineName = "";
@@ -865,6 +886,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         timeBudget = TIME_PER_TICK;
         tickEnergy = 0;
         tickSteam = 0;
+        boolean wasRunning = mMaxProgresstime > 0;
+        SteamFuel prevFuel = recipeFuel;
         do {
             workDone = 0;
             super.runMachine(te, tick);
@@ -872,6 +895,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         if (steamAccount.fuel() != null) {
             mRealtimeSteamCost = tickSteam;
             drainRecipeCooling();
+        }
+        boolean isRunning = mMaxProgresstime > 0;
+        boolean stateTransition = (wasRunning != isRunning) || (prevFuel != recipeFuel) || fuelPaymentUncertain;
+        if (MarkDirtyThrottle.shouldMarkDirty(tick, stateTransition, dirtyPending)) {
+            markDirty();
+            dirtyPending = false;
         }
     }
 
@@ -892,7 +921,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             || !payRecipeSteam(recipeFuel, steam)) return false;
         if (unpaidEnergy > 0) {
             paidEnergy += SteamWorkBudget.takeEnergy(unpaidEnergy, hatches);
-            markDirty();
+            dirtyPending = true;
         }
         boolean collectCooling = !mPressureCoolingHatches.isEmpty() || !mOutputHatches.isEmpty();
         if (paidEnergy < eu
@@ -902,6 +931,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         tickEnergy += eu;
         workDone = work;
         timeBudget -= work * timePerWork;
+        dirtyPending = true;
         drainRecipeCooling();
         return true;
     }
@@ -917,16 +947,42 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private List<MTEHatch> workingSteamHatches() {
-        List<MTEHatch> hatches = new ArrayList<>(mPressureSteamInputs.size() + mInputHatches.size());
-        hatches.addAll(mPressureSteamInputs);
-        hatches.addAll(mInputHatches);
-        return hatches;
+        workingSteamHatchesScratch.clear();
+        for (int i = 0, n = mPressureSteamInputs.size(); i < n; i++) {
+            MTEHatch hatch = mPressureSteamInputs.get(i);
+            if (hatch != null && hatch.isValid()) workingSteamHatchesScratch.add(hatch);
+        }
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatch hatch = mInputHatches.get(i);
+            if (hatch != null && hatch.isValid()) workingSteamHatchesScratch.add(hatch);
+        }
+        return workingSteamHatchesScratch;
+    }
+
+    private FluidStack reuseSteamRequest(net.minecraftforge.fluids.Fluid fluid, int amount) {
+        if (steamRequestScratch != null && steamRequestScratch.getFluid() == fluid && steamRequestScratch.tag == null) {
+            steamRequestScratch.amount = amount;
+            return steamRequestScratch;
+        }
+        steamRequestScratch = new FluidStack(fluid, amount);
+        return steamRequestScratch;
+    }
+
+    private FluidStack reuseCoolantRequest(net.minecraftforge.fluids.Fluid fluid, int amount) {
+        if (coolantRequestScratch != null && coolantRequestScratch.getFluid() == fluid
+            && coolantRequestScratch.tag == null) {
+            coolantRequestScratch.amount = amount;
+            return coolantRequestScratch;
+        }
+        coolantRequestScratch = new FluidStack(fluid, amount);
+        return coolantRequestScratch;
     }
 
     private boolean hasRecipeSteam(SteamFuel fuel, long needed) {
         if (needed == 0) return true;
-        if (needed > Integer.MAX_VALUE || fuel.resolveFluid() == null) return false;
-        FluidStack request = new FluidStack(fuel.resolveFluid(), (int) needed);
+        net.minecraftforge.fluids.Fluid fluid = fuel.resolveFluid();
+        if (needed > Integer.MAX_VALUE || fluid == null) return false;
+        FluidStack request = reuseSteamRequest(fluid, (int) needed);
         long supplied = GTSRHatchFluidAccess.probeWorkingFluid(workingSteamHatches(), mDualInputHatches, request);
         return supplied + PipelessSteamSupport.drain(this, request, needed - supplied, true) >= needed;
     }
@@ -935,8 +991,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         int divisor = fuel.billingDivisor();
         long needed = steamAccount.required(fuel, steam, divisor);
         if (needed == 0) return true;
-        if (needed > Integer.MAX_VALUE || fuel.resolveFluid() == null) return false;
-        FluidStack request = new FluidStack(fuel.resolveFluid(), (int) needed);
+        net.minecraftforge.fluids.Fluid fluid = fuel.resolveFluid();
+        if (needed > Integer.MAX_VALUE || fluid == null) return false;
+        FluidStack request = reuseSteamRequest(fluid, (int) needed);
         List<MTEHatch> hatches = workingSteamHatches();
         int local = GTSRHatchFluidAccess.probeWorkingFluid(hatches, mDualInputHatches, request);
         if (local + PipelessSteamSupport.drain(this, request, needed - local, true) < needed) return false;
@@ -944,7 +1001,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             GTSRHatchFluidAccess.payWorkingFluid(hatches, mDualInputHatches, request, paid -> {
                 steamAccount.credit(fuel, paid, divisor);
                 tickSteam += paid;
-                markDirty();
+                dirtyPending = true;
             });
             long outstanding = steamAccount.required(fuel, steam, divisor);
             if (outstanding > 0) {
@@ -952,12 +1009,13 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 if (paid > 0) {
                     steamAccount.credit(fuel, paid, divisor);
                     tickSteam += paid;
-                    markDirty();
+                    dirtyPending = true;
                 }
             }
         } catch (RuntimeException uncertain) {
             fuelPaymentUncertain = true;
             markDirty();
+            dirtyPending = false;
             return false;
         }
         return steamAccount.required(fuel, steam, divisor) == 0;
@@ -971,19 +1029,20 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             // must stay available until that commit, even when a heating step has already finished.
             if (mOutputHatches.isEmpty() || mOutputFluids != null && mOutputFluids.length != 0) return;
             int pending = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
-            FluidStack coolant = new FluidStack(source.coolant(), pending);
+            FluidStack coolant = reuseCoolantRequest(source.coolant(), pending);
             addOutputPartial(coolant);
             steamAccount.takeCoolant(pending - coolant.amount);
-            if (pending != coolant.amount) markDirty();
+            if (pending != coolant.amount) dirtyPending = true;
             return;
         }
-        for (MTEPressureSteamCoolingHatch hatch : mPressureCoolingHatches) {
-            if (!hatch.isValid()) continue;
+        for (int i = 0, n = mPressureCoolingHatches.size(); i < n; i++) {
+            MTEPressureSteamCoolingHatch hatch = mPressureCoolingHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             int pending = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
-            int moved = hatch.acceptCoolingFluid(new FluidStack(source.coolant(), pending), true);
+            int moved = hatch.acceptCoolingFluid(reuseCoolantRequest(source.coolant(), pending), true);
             if (moved > 0) {
                 steamAccount.takeCoolant(moved);
-                markDirty();
+                dirtyPending = true;
             }
             if (steamAccount.pendingCoolant() == 0) break;
         }
@@ -1637,6 +1696,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         recipeEnergyBill = 0;
         recipeSteamBill = 0;
         paidEnergy = 0;
+        markDirty();
+        dirtyPending = false;
     }
 
     /**

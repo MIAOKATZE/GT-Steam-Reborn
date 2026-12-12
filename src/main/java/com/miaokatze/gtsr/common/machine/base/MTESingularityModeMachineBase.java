@@ -129,14 +129,21 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
         if (mSingularityModeTicks > 0) mSingularityModeTicks--;
         if (++mSingularityCheckCooldown >= 20) {
             mSingularityCheckCooldown = 0;
-            // 包配方窗口使 ME 输入总线的虚拟引用可读（getStackInSlot 仅窗口内有效）；
-            // v1.10.61：dual 样板仓消耗分支已删除，窗口包装仅服务于输入总线奇点消耗，仍须保留；
-            // 父 tick 的配方窗口已结束；这里只打开独立读取窗口。ME 燃料直接实扣，不改虚拟视图。
-            startRecipeProcessing();
-            try {
+            if (mSingularityMode > 0 && mSingularityModeTicks > 0) {
+                // 模式倒计时未耗尽，无需打开配方窗口或扫描输入总线
+            } else if (!canConsumeSingularity()) {
+                // 关机/停机仅结算到期退出，不消耗奇点，无需打开配方窗口
                 checkSingularityMode();
-            } finally {
-                endRecipeProcessing();
+            } else {
+                // 包配方窗口使 ME 输入总线的虚拟引用可读（getStackInSlot 仅窗口内有效）；
+                // v1.10.61：dual 样板仓消耗分支已删除，窗口包装仅服务于输入总线奇点消耗，仍须保留；
+                // 父 tick 的配方窗口已结束；这里只打开独立读取窗口。ME 燃料直接实扣，不改虚拟视图。
+                startRecipeProcessing();
+                try {
+                    checkSingularityMode();
+                } finally {
+                    endRecipeProcessing();
+                }
             }
         }
     }

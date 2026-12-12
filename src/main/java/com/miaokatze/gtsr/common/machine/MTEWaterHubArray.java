@@ -337,6 +337,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         mCasingAmount = 0;
         mWaterInputHatches.clear();
         mWaterOutputHatches.clear();
+        mAutoOutputBackoff.resetAll();
     }
 
     @Override
@@ -656,28 +657,46 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     protected void autoOutputStored(long totalCapacity) {
-        if (mWaterStored <= 0 || mStoredFluidType == null || mWaterOutputHatches.isEmpty()) return;
+        if (mWaterStored <= 0 || mStoredFluidType == null) {
+            mAutoOutputBackoff.onStorageEmpty();
+            return;
+        }
+        int hatchCount = mWaterOutputHatches.size();
+        if (hatchCount == 0) return;
         Fluid fluid = resolveStoredFluid();
         if (fluid == null) return;
+        mAutoOutputBackoff.prepareForTick(hatchCount);
         long overflowThreshold = HubArrayOptSupport.computeOverflowThreshold(totalCapacity);
-        for (MTEWaterHubOutputHatch hatch : mWaterOutputHatches) {
+        for (int i = 0; i < hatchCount; i++) {
             if (mWaterStored <= 0) break;
+            MTEWaterHubOutputHatch hatch = mWaterOutputHatches.get(i);
             if (!HubArrayOptSupport.canAutoOutput(mWaterStored, overflowThreshold, hatch.mOverflowOutput)) continue;
+            if (!mAutoOutputBackoff.shouldAttempt(i)) continue;
             IGregTechTileEntity hatchBase = hatch.getBaseMetaTileEntity();
-            if (hatchBase == null) continue;
+            if (hatchBase == null) {
+                mAutoOutputBackoff.recordIdle(i);
+                continue;
+            }
             ForgeDirection hatchFront = hatchBase.getFrontFacing();
             IFluidHandler adjacent = hatchBase.getITankContainerAtSide(hatchFront);
-            if (adjacent == null) continue;
+            if (adjacent == null) {
+                mAutoOutputBackoff.recordIdle(i);
+                continue;
+            }
 
             int toPush = (int) Math.min(AUTO_OUTPUT_RATE, mWaterStored);
             FluidStack toExport = new FluidStack(fluid, toPush);
             int pushed = adjacent.fill(hatchFront.getOpposite(), toExport, true);
             if (pushed > 0) {
+                mAutoOutputBackoff.recordFlow(i);
                 mWaterStored -= pushed;
                 if (mWaterStored <= 0) {
                     setStoredFluid(null);
+                    mAutoOutputBackoff.onStorageEmpty();
                     return;
                 }
+            } else {
+                mAutoOutputBackoff.recordIdle(i);
             }
         }
     }

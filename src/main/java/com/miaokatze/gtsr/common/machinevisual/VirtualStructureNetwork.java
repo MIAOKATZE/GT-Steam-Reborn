@@ -35,6 +35,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 /** Chunk-observation index for loaded owners. No fake world block, client request or owner chunk loading. */
 public final class VirtualStructureNetwork {
@@ -56,7 +57,11 @@ public final class VirtualStructureNetwork {
     public static void observe(MTEMineralIntegrationCenter center) {
         IGregTechTileEntity gt = center.getBaseMetaTileEntity();
         if (!(gt instanceof TileEntity tile) || !(tile.getWorldObj() instanceof WorldServer world)) return;
-        Index index = WORLDS.computeIfAbsent(world, ignored -> new Index(world));
+        Index index = WORLDS.get(world);
+        if (index == null) {
+            index = new Index(world);
+            WORLDS.put(world, index);
+        }
         TrackedSource previous = index.sources.get(sourceKey(tile, false));
         VirtualSource source = previous instanceof VirtualSource virtual && virtual.owner == tile ? virtual : null;
         long revision = center.moduleVisualRevision();
@@ -198,8 +203,8 @@ public final class VirtualStructureNetwork {
     private static final class Index {
 
         final WorldServer world;
-        final Map<Long, TrackedSource> sources = new HashMap<>();
-        final Map<Long, Set<TrackedSource>> chunks = new HashMap<>();
+        final Long2ObjectOpenHashMap<TrackedSource> sources = new Long2ObjectOpenHashMap<>();
+        final Long2ObjectOpenHashMap<Set<TrackedSource>> chunks = new Long2ObjectOpenHashMap<>();
 
         Index(WorldServer world) {
             this.world = world;
@@ -216,8 +221,12 @@ public final class VirtualStructureNetwork {
             if (previous != null) remove(previous);
             sources.put(source.key, source);
             for (long area : source.indexedChunks) {
-                chunks.computeIfAbsent(area, ignored -> new HashSet<>())
-                    .add(source);
+                Set<TrackedSource> bucket = chunks.get(area);
+                if (bucket == null) {
+                    bucket = new HashSet<>();
+                    chunks.put(area, bucket);
+                }
+                bucket.add(source);
             }
             // Seed existing observers once. Later changes reuse the native chunk-watch events.
             for (Object object : world.playerEntities) if (object instanceof EntityPlayerMP player) {
@@ -228,7 +237,7 @@ public final class VirtualStructureNetwork {
         }
 
         void remove(TrackedSource source) {
-            sources.remove(source.key, source);
+            if (sources.get(source.key) == source) sources.remove(source.key);
             for (long area : source.indexedChunks) {
                 Set<TrackedSource> bucket = chunks.get(area);
                 if (bucket == null) continue;

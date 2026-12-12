@@ -675,11 +675,6 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
 
         tickCalcificationWarning();
 
-        World world = aBaseMetaTileEntity.getWorld();
-        boolean isClearWeather = !world.isRaining() && !world.isThundering()
-            || aBaseMetaTileEntity.getBiome().rainfall == 0.0F;
-        boolean isDay = world.isDaytime();
-
         if (aTick % 200 == 0) {
             calculateSunRatio();
         }
@@ -705,6 +700,10 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 GTSRMachineEvent.sendToOwner(getBaseMetaTileEntity().getOwnerUuid(), "gtsr.chat.overpressure.off");
             }
 
+            World world = aBaseMetaTileEntity.getWorld();
+            boolean isClearWeather = !world.isRaining() && !world.isThundering()
+                || aBaseMetaTileEntity.getBiome().rainfall == 0.0F;
+            boolean isDay = world.isDaytime();
             boolean canHeat = isClearWeather && isDay && mSunRatio > 0;
             boolean wasHeating = mIsHeating;
 

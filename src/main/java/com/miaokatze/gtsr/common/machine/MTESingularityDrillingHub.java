@@ -132,6 +132,12 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             return DRILL_NODE_STEAM_COST[Math.min(clampedTier, DRILL_NODE_STEAM_COST.length - 1)];
         }
 
+        public static int nodeSteamContribution(boolean isActive, boolean workerPresent, boolean working,
+            boolean isMiner, int tier) {
+            if (!isActive || !workerPresent || !working) return 0;
+            return nodeSteamCost(isMiner, tier);
+        }
+
         public boolean shouldRefresh(long aTick) {
             return dirty || (aTick % REFRESH_INTERVAL_TICKS == 0L);
         }
@@ -230,6 +236,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     public int mSteamCost = 0;
     public boolean mIsSuperheated = false;
     public boolean mIsActivelyRunning = false;
+    private boolean mLastFireboxWorking = false;
+    private boolean mFireboxWorkingSynced = false;
 
     // v1.10.61：voidingMode 保护模式下的输出余量缓冲（机器内部暂存，onPostTick 每 tick 重试推送直至清空）
     private ArrayList<ItemStack> gtsr$pendingItemOutputs = null;
@@ -505,6 +513,11 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     }
 
     @Override
+    protected void runMachine(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        // Hub does not use the GT recipe system; steam consumption and active state are handled in onPostTick().
+    }
+
+    @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         if (aBaseMetaTileEntity.isClientSide() && ControllerRevision.isNew(mName)) {
             com.miaokatze.gtsr.main.GTSteamReborn.proxy
@@ -512,7 +525,12 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
         if (!aBaseMetaTileEntity.isServerSide() || !mMachine) {
             super.onPostTick(aBaseMetaTileEntity, aTick);
-            if (aBaseMetaTileEntity.isServerSide()) FireboxEffects.setWorking(aBaseMetaTileEntity, false);
+            if (aBaseMetaTileEntity.isServerSide()
+                && (!mFireboxWorkingSynced || mLastFireboxWorking || aTick % 20 == 0)) {
+                mLastFireboxWorking = false;
+                mFireboxWorkingSynced = true;
+                FireboxEffects.setWorking(aBaseMetaTileEntity, false);
+            }
             return;
         }
 
@@ -521,10 +539,10 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             int computedCost = CostCache.BASE_STEAM_PER_SECOND;
             for (BoundDrillNode node : mBoundNodes) {
                 if (!node.isActive) continue;
-                boolean working = resolveNodeWorking(node);
-                if (!working) continue;
-                int tier = resolveNodeTier(node);
-                computedCost += CostCache.nodeSteamCost(node.isMiner, tier);
+                MTERemoteWorkerNode worker = resolveWorkerNode(node, false);
+                if (worker == null) continue;
+                computedCost += CostCache
+                    .nodeSteamContribution(true, true, worker.isActivelyWorking(), node.isMiner, worker.getDrillTier());
             }
             mCostCache.update(computedCost, hasSuperheatedSteamInHatch());
         }
@@ -559,13 +577,19 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
         super.onPostTick(aBaseMetaTileEntity, aTick);
 
-        // Override active state: super.onPostTick() calls setActive(mMaxProgresstime > 0),
-        // but since checkProcessing() always returns NO_RECIPE, mMaxProgresstime stays 0.
-        // We directly set the active state based on actual working condition,
-        // which triggers scheduleTexturePacket() to sync the active texture to the client.
-        aBaseMetaTileEntity.setActive(shouldBeActive && !mSteamInsufficient);
-        mIsActivelyRunning = shouldBeActive && !mSteamInsufficient;
-        FireboxEffects.setWorking(aBaseMetaTileEntity, mMachine && mIsActivelyRunning);
+        // Active state is managed directly by the hub (runMachine is a no-op so super.onPostTick no longer
+        // flips setActive(false) every tick).
+        boolean active = shouldBeActive && !mSteamInsufficient;
+        if (aBaseMetaTileEntity.isActive() != active) {
+            aBaseMetaTileEntity.setActive(active);
+        }
+        mIsActivelyRunning = active;
+        boolean fireboxWorking = mMachine && mIsActivelyRunning;
+        if (!mFireboxWorkingSynced || fireboxWorking != mLastFireboxWorking || aTick % 20 == 0) {
+            mLastFireboxWorking = fireboxWorking;
+            mFireboxWorkingSynced = true;
+            FireboxEffects.setWorking(aBaseMetaTileEntity, fireboxWorking);
+        }
 
         if (aTick % 20 == 0) {
             transferWithBoundNodes();
@@ -831,16 +855,6 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         return "miner";
     }
 
-    private int resolveNodeTier(BoundDrillNode node) {
-        MTERemoteWorkerNode workerNode = resolveWorkerNode(node, false);
-        return workerNode == null ? 0 : workerNode.getDrillTier();
-    }
-
-    private boolean resolveNodeWorking(BoundDrillNode node) {
-        MTERemoteWorkerNode workerNode = resolveWorkerNode(node, false);
-        return workerNode != null && workerNode.isActivelyWorking();
-    }
-
     private void sendBindingDebug(EntityPlayer aPlayer) {
         GTUtility.sendChatToPlayer(aPlayer, StatCollector.translateToLocal("gtsr.drilling.debug_title"));
         if (mBoundNodes.isEmpty()) {
@@ -1047,13 +1061,12 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
     private boolean isLiveCachedWorker(BoundDrillNode bound) {
         IGregTechTileEntity tile = bound.cachedWorker.getBaseMetaTileEntity();
-        World world = DimensionManager.getWorld(bound.dimensionId);
-        return tile != null && !tile.isDead()
-            && world != null
-            && tile.getWorld() == world
-            && tile.getMetaTileEntity() == bound.cachedWorker
-            && world.blockExists(bound.x, bound.y, bound.z)
-            && world.getTileEntity(bound.x, bound.y, bound.z) == tile;
+        if (tile == null || tile.isDead()) return false;
+        if (tile instanceof TileEntity cachedTile) {
+            return !cachedTile.isInvalid() && cachedTile.getWorldObj() != null
+                && tile.getMetaTileEntity() == bound.cachedWorker;
+        }
+        return tile.getWorld() != null && tile.getMetaTileEntity() == bound.cachedWorker;
     }
 
     private boolean isWorkerBoundToThisHub(MTERemoteWorkerNode node) {
@@ -1080,9 +1093,9 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             tag.setInteger("z", node.z);
             tag.setInteger("dim", node.dimensionId);
             tag.setBoolean("isMiner", node.isMiner);
-            tag.setInteger("tier", resolveNodeTier(node));
-            tag.setBoolean("working", resolveNodeWorking(node));
             MTERemoteWorkerNode worker = resolveWorkerNode(node, false);
+            tag.setInteger("tier", worker == null ? 0 : worker.getDrillTier());
+            tag.setBoolean("working", worker != null && worker.isActivelyWorking());
             boolean allowed = false;
             boolean retractable = false;
             if (worker != null && worker.getBaseMetaTileEntity() != null) {
@@ -1567,10 +1580,10 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         int totalCost = CostCache.BASE_STEAM_PER_SECOND;
         for (BoundDrillNode node : mBoundNodes) {
             if (!node.isActive) continue;
-            boolean working = resolveNodeWorking(node);
-            if (!working) continue;
-            int tier = resolveNodeTier(node);
-            totalCost += CostCache.nodeSteamCost(node.isMiner, tier);
+            MTERemoteWorkerNode worker = resolveWorkerNode(node, false);
+            if (worker == null) continue;
+            totalCost += CostCache
+                .nodeSteamContribution(true, true, worker.isActivelyWorking(), node.isMiner, worker.getDrillTier());
         }
         info.add(
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")

@@ -24,6 +24,7 @@ public final class MachineVisualState {
     private final long generation = GENERATIONS.incrementAndGet();
     private long workSequence, lastAdvanceTick = Long.MIN_VALUE, sequence, lastSentTick = Long.MIN_VALUE;
     private int previousProgress, previousFlags = -1, previousOrientation = -1, previousDuration = -1;
+    private int lastFireboxState = -1, lastFireboxOrientation = -1;
     private int dimension, x, y, z, registryId;
     private long session, revision, sampledTick, sampledWorkSequence, sampledLastAdvanceTick;
     private MachineVisualSnapshot diagnostic;
@@ -58,12 +59,28 @@ public final class MachineVisualState {
             VirtualStructureNetwork.observe(center);
         // A successful advance can finish and restart a one-tick recipe before postTick observes it.
         boolean advancing = formed && lastAdvanceTick == tick;
-        if (host instanceof FireboxEffects.Host) {
-            FireboxEffects.setWorking(tile, advancing && tile.isAllowedToWork());
-        }
-        int flags = (formed ? 1 : 0) | (motionShape ? 2 : 0) | (advancing ? 4 : 0) | (!tile.isAllowedToWork() ? 8 : 0);
+        boolean allowed = tile.isAllowedToWork();
         int orientation = host.visualFacing()
             .getIndex();
+        if (host instanceof FireboxEffects.Host) {
+            boolean working = advancing && allowed;
+            int fireboxState = (formed ? 2 : 0) | (working ? 1 : 0);
+            if (fireboxState != lastFireboxState || orientation != lastFireboxOrientation) {
+                lastFireboxState = fireboxState;
+                lastFireboxOrientation = orientation;
+                FireboxEffects.setWorking(tile, working);
+            }
+        }
+        int flags = (formed ? 1 : 0) | (motionShape ? 2 : 0) | (advancing ? 4 : 0) | (!allowed ? 8 : 0);
+        // Lock-free fast path on steady-state ticks when unsubscribed and within the 20-tick heartbeat window.
+        if (subscriptions == null && previousFlags == flags
+            && previousOrientation == orientation
+            && previousDuration == duration
+            && progress >= previousProgress
+            && lastSentTick != Long.MIN_VALUE
+            && tick - lastSentTick < 20) {
+            return;
+        }
         sample(
             host,
             tick,

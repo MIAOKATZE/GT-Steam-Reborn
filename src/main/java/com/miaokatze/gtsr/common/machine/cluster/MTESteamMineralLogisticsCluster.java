@@ -779,6 +779,11 @@ public class MTESteamMineralLogisticsCluster extends MTEGTSRMultiBlockBase<MTESt
     }
 
     @Override
+    protected void runMachine(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        // Cluster controller has zero native recipes; orchestration and active state are handled in onPostTick().
+    }
+
+    @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
         // 客户端：'e' 精准候选边沿注册/清理（成型信号 = 字节同步 mCasingTier ≥ 0，段数增长沿自动
@@ -791,16 +796,21 @@ public class MTESteamMineralLogisticsCluster extends MTEGTSRMultiBlockBase<MTESt
         }
 
         // 总控工作态覆写（SR-Cluster-r5 决策 6 + r-logi-power-bind 口径统一，范式
-        // MTEClusterUnitBase.onPostTick）：本控零配方 → GT5U 基类 setActive(mMaxProgresstime>0)
-        // 恒 false，正面贴图恒停机；改为显式覆写（isClusterWorkingForDisplay：成型+供给锁存+
+        // MTEClusterUnitBase.onPostTick）：本控零配方，runMachine 已覆写为空操作不再每 tick 翻转
+        // setActive(false)；改为显式覆写（isClusterWorkingForDisplay：成型+供给锁存+
         // [开机且允许工作 || 有在飞物流配方]），满热+供汽自然保持，关电/断供只挡下一批、
         // 在飞收尾期间动画照常；未成型时亦为 false（覆盖下方早退分支的工作态清位）
         if (GtsrStructureRecovery.isRecovering(this)) {
-            aBaseMetaTileEntity.setActive(false);
+            if (aBaseMetaTileEntity.isActive()) {
+                aBaseMetaTileEntity.setActive(false);
+            }
             return;
         }
 
-        aBaseMetaTileEntity.setActive(isClusterWorkingForDisplay());
+        boolean workingDisplay = isClusterWorkingForDisplay();
+        if (aBaseMetaTileEntity.isActive() != workingDisplay) {
+            aBaseMetaTileEntity.setActive(workingDisplay);
+        }
 
         // 结构未成型：停机衰减（-5/tick）、经济红标清位、吞吐清 0；满热丢失边沿日志。
         // 懒加载守卫（SR-Cluster-r5 决策 13）：GT5U 重载后 mUpdate=100 首检窗口内 mMachine

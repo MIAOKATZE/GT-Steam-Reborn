@@ -311,12 +311,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     private boolean isLiveCachedNode(BoundCacheNode bound) {
         IGregTechTileEntity tile = bound.cachedTile;
-        World world = DimensionManager.getWorld(bound.dimensionId);
-        return tile != null && !tile.isDead()
-            && world != null
-            && tile.getWorld() == world
-            && world.blockExists(bound.x, bound.y, bound.z)
-            && world.getTileEntity(bound.x, bound.y, bound.z) == tile;
+        if (tile == null || tile.isDead()) return false;
+        if (tile instanceof TileEntity te) {
+            return !te.isInvalid() && te.getWorldObj() != null;
+        }
+        return tile.getWorld() != null;
     }
 
     private boolean isNodeBoundToThisHub(IHubCacheNode node) {
@@ -591,6 +590,84 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         }
     }
 
+    protected final AutoOutputBackoff mAutoOutputBackoff = new AutoOutputBackoff();
+
+    /**
+     * Pure-Java per-hatch auto-output backoff tracker (no MC/GT class initialization dependency).
+     * Active flow ({@code filled > 0}) keeps an immediate 1-tick push cadence; idle/blocked hatches
+     * ({@code adjacent == null} or {@code filled == 0}) back off {@code 5t -> 10t -> 20t}, resetting
+     * immediately on flow resume, storage {@code 0 -> >0} transition, or structure rebuild.
+     */
+    public static final class AutoOutputBackoff {
+
+        public static final int ACTIVE_INTERVAL = 1;
+        public static final int INITIAL_IDLE_INTERVAL = 5;
+        public static final int MAX_IDLE_INTERVAL = 20;
+
+        private int[] intervals = new int[0];
+        private int[] cooldowns = new int[0];
+        private boolean wasEmpty = true;
+
+        public static int nextIdleInterval(int previousInterval) {
+            if (previousInterval < INITIAL_IDLE_INTERVAL) return INITIAL_IDLE_INTERVAL;
+            int doubled = previousInterval >= MAX_IDLE_INTERVAL ? MAX_IDLE_INTERVAL : previousInterval * 2;
+            return Math.min(doubled, MAX_IDLE_INTERVAL);
+        }
+
+        public void resetAll() {
+            Arrays.fill(intervals, ACTIVE_INTERVAL);
+            Arrays.fill(cooldowns, 0);
+            wasEmpty = true;
+        }
+
+        public void onStorageEmpty() {
+            wasEmpty = true;
+        }
+
+        public void prepareForTick(int hatchCount) {
+            if (intervals.length < hatchCount) {
+                int prevLen = intervals.length;
+                intervals = Arrays.copyOf(intervals, hatchCount);
+                cooldowns = Arrays.copyOf(cooldowns, hatchCount);
+                Arrays.fill(intervals, prevLen, hatchCount, ACTIVE_INTERVAL);
+            }
+            if (wasEmpty) {
+                wasEmpty = false;
+                for (int i = 0; i < hatchCount; i++) {
+                    intervals[i] = ACTIVE_INTERVAL;
+                    cooldowns[i] = 0;
+                }
+            }
+        }
+
+        public boolean shouldAttempt(int index) {
+            if (cooldowns[index] > 0) {
+                cooldowns[index]--;
+                return false;
+            }
+            return true;
+        }
+
+        public void recordFlow(int index) {
+            intervals[index] = ACTIVE_INTERVAL;
+            cooldowns[index] = 0;
+        }
+
+        public void recordIdle(int index) {
+            int next = nextIdleInterval(intervals[index]);
+            intervals[index] = next;
+            cooldowns[index] = next - 1;
+        }
+
+        public int currentInterval(int index) {
+            return intervals[index];
+        }
+
+        public int currentCooldown(int index) {
+            return cooldowns[index];
+        }
+    }
+
     /**
      * 服务端成形后每 tick 骨架：容量钳制 → 自动输出 → 存储流体名同步去重 → 周期传输分派。
      * 族差异经钩子保留（储量表量/自动输出/同步流体名/传输触发节奏——Steam 用持久化 mTickCounter
@@ -614,7 +691,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         if (!current.isEmpty()) mMemoryFluidName = current;
 
         // 存储流体名变化才发 description packet（首流锁定、抽干清空后保持记忆流体，量变化不发包，稳态零流量）
-        String syncKey = displayFluidNameForSync();
+        String syncKey = current.isEmpty() ? mMemoryFluidName : current;
         if (!syncKey.equals(mLastSyncKey)) {
             mLastSyncKey = syncKey;
             aBaseMetaTileEntity.issueTileUpdate();

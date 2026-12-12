@@ -51,15 +51,50 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     private int dynamoPacketsSpentThisTick;
     private final java.util.Map<MTEHatch, Long> hatchEnergySpent = new java.util.IdentityHashMap<>();
     private final java.util.Map<MTEHatch, Integer> dynamoPacketsSpent = new java.util.IdentityHashMap<>();
+
+    /**
+     * Pure-Java steady-state gate helpers for hatch discovery caching and native recipe-result diffing.
+     */
+    public static final class SteadyStateGates {
+
+        public static final int HATCH_DISCOVERY_INTERVAL_TICKS = 20;
+        public static final int RESULT_NONE = 0;
+        public static final int RESULT_INSUFFICIENT_POWER = 1;
+        public static final int RESULT_SUCCESSFUL = 2;
+
+        private SteadyStateGates() {}
+
+        public static boolean shouldRunHatchDiscovery(boolean force, boolean dirty, boolean sameOwner,
+            long cachedRevision, long currentRevision, long lastDiscoveryTick, long nowTick) {
+            if (force || dirty || !sameOwner || cachedRevision != currentRevision) return true;
+            if (lastDiscoveryTick == Long.MIN_VALUE) return true;
+            return nowTick - lastDiscoveryTick >= HATCH_DISCOVERY_INTERVAL_TICKS || nowTick < lastDiscoveryTick;
+        }
+
+        public static int displayResultKind(int reasonCode, boolean working) {
+            if (reasonCode == 1) return RESULT_INSUFFICIENT_POWER;
+            return working ? RESULT_SUCCESSFUL : RESULT_NONE;
+        }
+
+        public static boolean shouldUpdateDisplayResult(int prevKind, long prevEu, int nextKind, long nextEu) {
+            return prevKind != nextKind || (nextKind == RESULT_INSUFFICIENT_POWER && prevEu != nextEu);
+        }
+    }
+
     private final java.util.Map<Long, TileEntity> portSnapshot = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Long, TileEntity> portProbeScratch = new java.util.LinkedHashMap<>();
     private int previousJournalState = -1;
     private boolean previousCanonicalValidation;
     private boolean loomStructureValid, loomGeometryValid;
     private boolean loomValidationPending;
     private long loomValidationTick = Long.MIN_VALUE, meSnapshotTick = Long.MIN_VALUE;
     private long hatchDiscoveryTick = Long.MIN_VALUE;
-    private int hatchDiscoveryJournalState = -1;
+    private CriticalMachineState hatchDiscoveryOwner;
+    private long hatchDiscoveryRevision = Long.MIN_VALUE;
+    private List<CriticalGeometry.Voxel> cachedResourcePorts;
     private boolean hatchesDirty = true;
+    private int lastDisplayResultKind = Integer.MIN_VALUE;
+    private long lastDisplayResultEu = Long.MIN_VALUE;
     private ItemStack[] meItemsSnapshot = new ItemStack[0];
     private FluidStack[] meFluidsSnapshot = new FluidStack[0];
     private final java.util.List<gregtech.api.metatileentity.implementations.MTEHatchDataAccess> criticalDataHatches = new java.util.ArrayList<>();
@@ -422,36 +457,65 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         meSnapshotTick = Long.MIN_VALUE;
     }
 
+    private static long hatchLayoutRevision(CriticalMachineState current) {
+        long rev = current.getState() & 0xFFL;
+        rev = (rev << 8) | (current.getGeometryVersion() & 0xFFL);
+        rev = (rev << 16) | (current.getV2LayoutRevision() & 0xFFFFL);
+        rev = (rev << 1) | (current.isLoomJournalOwner() ? 1L : 0L);
+        rev = (rev << 8) | (current.getConfiguration().kind.ordinal() & 0xFFL);
+        return rev;
+    }
+
     private void discoverHatches(boolean force) {
         CriticalMachineState current = getCriticalState();
         if (current.getWorldObj() == null) return;
         long now = current.getWorldObj()
             .getTotalWorldTime();
-        if (!force && !hatchesDirty
-            && hatchDiscoveryJournalState == current.getState()
-            && hatchDiscoveryTick != Long.MIN_VALUE
-            && now - hatchDiscoveryTick < 20) return;
+        long revision = hatchLayoutRevision(current);
+        boolean sameOwner = hatchDiscoveryOwner == current;
+        if (!SteadyStateGates.shouldRunHatchDiscovery(
+            force,
+            hatchesDirty,
+            sameOwner,
+            hatchDiscoveryRevision,
+            revision,
+            hatchDiscoveryTick,
+            now)) {
+            return;
+        }
+        boolean layoutChanged = !sameOwner || hatchDiscoveryRevision != revision;
         hatchDiscoveryTick = now;
-        hatchDiscoveryJournalState = current.getState();
-        java.util.Map<Long, TileEntity> next = new java.util.LinkedHashMap<>();
-        for (CriticalGeometry.Voxel port : current.getResourceHatchPorts())
-            next.put(port.positionKey(), current.findStandardHatch(port));
-        boolean changed = next.size() != portSnapshot.size();
-        for (java.util.Map.Entry<Long, TileEntity> entry : next.entrySet())
-            if (!portSnapshot.containsKey(entry.getKey()) || portSnapshot.get(entry.getKey()) != entry.getValue())
-                changed = true;
+        hatchDiscoveryOwner = current;
+        hatchDiscoveryRevision = revision;
+        if (force || hatchesDirty || layoutChanged || cachedResourcePorts == null || current.getState() != 2) {
+            cachedResourcePorts = current.getResourceHatchPorts();
+        }
+        portProbeScratch.clear();
+        for (int i = 0, n = cachedResourcePorts.size(); i < n; i++) {
+            CriticalGeometry.Voxel port = cachedResourcePorts.get(i);
+            portProbeScratch.put(port.positionKey(), current.findStandardHatch(port));
+        }
+        boolean changed = portProbeScratch.size() != portSnapshot.size();
+        if (!changed) {
+            for (java.util.Map.Entry<Long, TileEntity> entry : portProbeScratch.entrySet()) {
+                if (!portSnapshot.containsKey(entry.getKey()) || portSnapshot.get(entry.getKey()) != entry.getValue()) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
         if (!force && !hatchesDirty && !changed) return;
         clearHatches();
         meSnapshotTick = Long.MIN_VALUE;
         portSnapshot.clear();
-        portSnapshot.putAll(next);
-        for (TileEntity tile : next.values()) if (tile instanceof IGregTechTileEntity gt
+        portSnapshot.putAll(portProbeScratch);
+        for (TileEntity tile : portSnapshot.values()) if (tile instanceof IGregTechTileEntity gt
             && gt.getMetaTileEntity() instanceof gregtech.api.metatileentity.implementations.MTEHatchDataAccess data
             && !criticalDataHatches.contains(data)) criticalDataHatches.add(data);
-        for (TileEntity tile : next.values()) if (tile instanceof IGregTechTileEntity gt && gt
+        for (TileEntity tile : portSnapshot.values()) if (tile instanceof IGregTechTileEntity gt && gt
             .getMetaTileEntity() instanceof gregtech.api.metatileentity.implementations.MTEHatchBulkCatalystHousing catalyst
             && !criticalCatalystHatches.contains(catalyst)) criticalCatalystHatches.add(catalyst);
-        for (TileEntity tile : next.values())
+        for (TileEntity tile : portSnapshot.values())
             if (CriticalMachineState.isStandardHatchHost(tile) && tile instanceof IGregTechTileEntity gt)
                 if (!addExoticEnergyInputToMachineList(
                     gt,
@@ -488,8 +552,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         energySpentThisTick = 0;
         energyEmittedThisTick = 0;
         dynamoPacketsSpentThisTick = 0;
-        hatchEnergySpent.clear();
-        dynamoPacketsSpent.clear();
+        if (!hatchEnergySpent.isEmpty()) hatchEnergySpent.clear();
+        if (!dynamoPacketsSpent.isEmpty()) dynamoPacketsSpent.clear();
         current.updateEntity();
         chargeBattery();
         if (tick % 20 == 0)
@@ -529,11 +593,18 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         mEfficiency = current.isWorking() || lEUt != 0L ? 10000 : 0;
         if (current.isWorking()) mLastWorkingTick = mTotalRunTime;
         // Structure validity and maintenance bits remain the result of GT's real checks.
-        setCheckRecipeResult(
-            current.getReasonCode() == 1
-                ? gregtech.api.recipe.check.CheckRecipeResultRegistry.insufficientPower(current.getBatchEuPerTick())
-                : current.isWorking() ? gregtech.api.recipe.check.CheckRecipeResultRegistry.SUCCESSFUL
-                    : gregtech.api.recipe.check.CheckRecipeResultRegistry.NONE);
+        int nextKind = SteadyStateGates.displayResultKind(current.getReasonCode(), current.isWorking());
+        long nextEu = nextKind == SteadyStateGates.RESULT_INSUFFICIENT_POWER ? current.getBatchEuPerTick() : 0L;
+        if (SteadyStateGates.shouldUpdateDisplayResult(lastDisplayResultKind, lastDisplayResultEu, nextKind, nextEu)) {
+            lastDisplayResultKind = nextKind;
+            lastDisplayResultEu = nextEu;
+            setCheckRecipeResult(
+                nextKind == SteadyStateGates.RESULT_INSUFFICIENT_POWER
+                    ? gregtech.api.recipe.check.CheckRecipeResultRegistry.insufficientPower(nextEu)
+                    : nextKind == SteadyStateGates.RESULT_SUCCESSFUL
+                        ? gregtech.api.recipe.check.CheckRecipeResultRegistry.SUCCESSFUL
+                        : gregtech.api.recipe.check.CheckRecipeResultRegistry.NONE);
+        }
     }
 
     @Override
@@ -553,6 +624,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             && reason == gregtech.api.util.shutdown.ShutDownReasonRegistry.STRUCTURE_INCOMPLETE;
         try {
             super.stopMachine(reason);
+            lastDisplayResultKind = Integer.MIN_VALUE;
+            lastDisplayResultEu = Long.MIN_VALUE;
             // Keep monitoring and player repair recovery alive after either loom or target damage.
             if (preserveBatchDuringStructureStop) getBaseMetaTileEntity().enableWorking();
         } finally {

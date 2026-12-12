@@ -61,7 +61,7 @@ public class MTEWaterHubOutputHatch extends MTEHatchOutput {
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
-        if (mController != null && mController.isFormed() && mFluid == null) {
+        if (mController != null && mController.isFormed()) {
             return;
         }
         super.onPostTick(aBaseMetaTileEntity, aTick);

@@ -361,6 +361,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         mGearTier = -1;
         mSteamInputHatches.clear();
         mSteamOutputHatches.clear();
+        mAutoOutputBackoff.resetAll();
     }
 
     @Override
@@ -658,27 +659,45 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     protected void autoOutputStored(long totalCapacity) {
-        if (mSteamStored <= 0 || mStoredFluidType == null || mSteamOutputHatches.isEmpty()) return;
+        if (mSteamStored <= 0 || mStoredFluidType == null) {
+            mAutoOutputBackoff.onStorageEmpty();
+            return;
+        }
+        int hatchCount = mSteamOutputHatches.size();
+        if (hatchCount == 0) return;
         long overflowThreshold = HubArrayOptSupport.computeOverflowThreshold(totalCapacity);
         Fluid fluid = mStoredFluidType.getFluid();
-        for (MTESteamHubOutputHatch hatch : mSteamOutputHatches) {
+        mAutoOutputBackoff.prepareForTick(hatchCount);
+        for (int i = 0; i < hatchCount; i++) {
             if (mSteamStored <= 0) break;
+            MTESteamHubOutputHatch hatch = mSteamOutputHatches.get(i);
             if (!HubArrayOptSupport.canAutoOutput(mSteamStored, overflowThreshold, hatch.mOverflowOutput)) continue;
+            if (!mAutoOutputBackoff.shouldAttempt(i)) continue;
             IGregTechTileEntity hatchBase = hatch.getBaseMetaTileEntity();
-            if (hatchBase == null) continue;
+            if (hatchBase == null) {
+                mAutoOutputBackoff.recordIdle(i);
+                continue;
+            }
             ForgeDirection hatchFront = hatchBase.getFrontFacing();
             IFluidHandler adjacent = hatchBase.getITankContainerAtSide(hatchFront);
-            if (adjacent == null) continue;
+            if (adjacent == null) {
+                mAutoOutputBackoff.recordIdle(i);
+                continue;
+            }
 
             int toPush = (int) Math.min(AUTO_OUTPUT_RATE, mSteamStored);
             FluidStack toExport = new FluidStack(fluid, toPush);
             int pushed = adjacent.fill(hatchFront.getOpposite(), toExport, true);
             if (pushed > 0) {
+                mAutoOutputBackoff.recordFlow(i);
                 mSteamStored -= pushed;
                 if (mSteamStored <= 0) {
                     mStoredFluidType = null;
+                    mAutoOutputBackoff.onStorageEmpty();
                     return;
                 }
+            } else {
+                mAutoOutputBackoff.recordIdle(i);
             }
         }
     }
