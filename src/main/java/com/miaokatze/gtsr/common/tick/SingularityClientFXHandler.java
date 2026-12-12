@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.blocks.GTSRSingularityFX;
@@ -65,22 +66,23 @@ public class SingularityClientFXHandler {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
-        World world = mc.theWorld;
-        // A disconnect is also a world boundary; do not retain the previous world's long-lived particles.
+        tick(mc.theWorld, mc.thePlayer, mc.isGamePaused());
+    }
+
+    void tick(World world, EntityPlayer player, boolean paused) {
         if (world != this.lastWorld) resetForWorld(world);
-        if (world == null || mc.isGamePaused()) return;
+        if (world == null || paused) return;
+        TileRunawaySingularity[] tiles = SingularityFxIndex.snapshot(world);
+        if (tiles.length == 0 && this.lastSeen.isEmpty()) return;
         this.current.clear();
-        for (Object obj : world.loadedTileEntityList) {
-            if (obj == null || !(obj instanceof TileRunawaySingularity)) {
-                continue;
-            }
-            TileRunawaySingularity t = (TileRunawaySingularity) obj;
-            if (t.isInvalid() || !t.usesLegacyVisual()) {
-                continue;
-            }
+        for (TileRunawaySingularity t : tiles) {
+            if (t.getWorldObj() != world || t.isInvalid() || !t.usesLegacyVisual()) continue;
             boolean altar = t instanceof com.miaokatze.gtsr.common.dimension.prosperity.altar.TileSpacetimeAltar;
             boolean spacetime = t instanceof TileSpacetimeSingularity || altar;
             if (spacetime && !altar && t.getActiveFactor() <= 0) continue;
+            // Validation can precede chunk publication. Never create a replacement tile while checking ownership.
+            if (!world.blockExists(t.xCoord, t.yCoord, t.zCoord) || world.getChunkFromBlockCoords(t.xCoord, t.zCoord)
+                .getTileEntityUnsafe(t.xCoord & 15, t.yCoord, t.zCoord & 15) != t) continue;
             this.current.add(t);
             this.lastSeen.add(t);
             double cx = t.xCoord + 0.5D;
@@ -88,7 +90,7 @@ public class SingularityClientFXHandler {
             double cz = t.zCoord + (altar ? 0.9D : 0.5D);
             // 距离裁剪（对齐原渲染侧 64/100 格裁剪；粒子管道无渲染侧裁剪，改在生成侧限制）：
             // 玩家超过 100 格不维护该奇点 FX（仅记录 lastSeen，防消散误判）
-            if (mc.thePlayer == null || mc.thePlayer.getDistanceSq(cx, cy, cz) > 10000.0D) {
+            if (player == null || player.getDistanceSq(cx, cy, cz) > 10000.0D) {
                 // Culling spawning alone leaves 10,000-tick beams/glows updating in EffectRenderer.
                 retireEffects(t);
                 continue;
@@ -231,7 +233,7 @@ public class SingularityClientFXHandler {
             double tx = gone.xCoord + 0.5D;
             double ty = gone.yCoord + 0.5D;
             double tz = gone.zCoord + 0.5D;
-            if (mc.thePlayer == null || mc.thePlayer.getDistanceSq(tx, ty, tz) > 10000.0D) continue;
+            if (player == null || player.getDistanceSq(tx, ty, tz) > 10000.0D) continue;
             // 暗色收缩过渡辉光：颜色接近黑、随 shrinkPerTick 收缩、随寿命渐出
             GTSRGlowFX fade = GTSRGlowFX.spawn(world, tx, ty, tz, 1.0F, 0.1F, 0.1F, 0.12F, 10);
             fade.setShrinkPerTick(0.1F);

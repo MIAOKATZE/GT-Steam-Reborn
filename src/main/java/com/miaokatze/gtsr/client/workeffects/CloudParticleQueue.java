@@ -154,6 +154,7 @@ public final class CloudParticleQueue {
             requestWorld = world;
             return;
         }
+        if (REQUESTS.isEmpty()) return;
         List<Request> requests = new ArrayList<>(REQUESTS.values());
         REQUESTS.clear();
         int size = requests.size();

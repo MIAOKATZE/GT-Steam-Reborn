@@ -3,9 +3,12 @@
 
 package com.miaokatze.gtsr.common.machinevisual;
 
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
@@ -21,11 +24,25 @@ public final class MachineVisualState {
     private final long generation = GENERATIONS.incrementAndGet();
     private long workSequence, lastAdvanceTick = Long.MIN_VALUE, sequence, lastSentTick = Long.MIN_VALUE;
     private int previousProgress, previousFlags = -1, previousOrientation = -1, previousDuration = -1;
-    private MachineVisualSnapshot current;
-    private final Map<EntityPlayerMP, Long> subscriptions = new java.util.IdentityHashMap<>();
+    private int dimension, x, y, z, registryId;
+    private long session, revision, sampledTick, sampledWorkSequence, sampledLastAdvanceTick;
+    private MachineVisualSnapshot diagnostic;
+    private Map<EntityPlayerMP, Long> subscriptions;
+    private final BiPredicate<EntityPlayerMP, MachineVisualHost> canObserve;
+    private final BiConsumer<EntityPlayerMP, MachineVisualSnapshot> send;
+
+    public MachineVisualState() {
+        this(MachineVisualNetwork::canObserve, MachineVisualNetwork::send);
+    }
+
+    MachineVisualState(BiPredicate<EntityPlayerMP, MachineVisualHost> canObserve,
+        BiConsumer<EntityPlayerMP, MachineVisualSnapshot> send) {
+        this.canObserve = canObserve;
+        this.send = send;
+    }
 
     /** Invoked only after the original protected increment method returns normally. */
-    public void advanced(long tick) {
+    public synchronized void advanced(long tick) {
         workSequence++;
         lastAdvanceTick = tick;
     }
@@ -47,14 +64,9 @@ public final class MachineVisualState {
         int flags = (formed ? 1 : 0) | (motionShape ? 2 : 0) | (advancing ? 4 : 0) | (!tile.isAllowedToWork() ? 8 : 0);
         int orientation = host.visualFacing()
             .getIndex();
-        boolean changed = flags != previousFlags || orientation != previousOrientation
-            || duration != previousDuration
-            || progress < previousProgress;
-        previousProgress = progress;
-        previousFlags = flags;
-        previousOrientation = orientation;
-        previousDuration = duration;
-        current = new MachineVisualSnapshot(
+        sample(
+            host,
+            tick,
             tile.getWorld().provider.dimensionId,
             tile.getXCoord(),
             tile.getYCoord(),
@@ -62,38 +74,83 @@ public final class MachineVisualState {
             tile.getMetaTileID(),
             orientation,
             flags,
-            Math.max(0, Math.min(progress, duration)),
-            Math.max(0, duration),
+            progress,
+            duration,
             MachineVisualNetwork.session(),
-            0,
-            generation,
-            host.renderDefinition().revision,
-            ++sequence,
-            tick,
-            workSequence,
-            lastAdvanceTick);
-        if (!changed && lastSentTick != Long.MIN_VALUE && tick - lastSentTick < 20) return;
-        lastSentTick = tick;
+            host.renderDefinition().revision);
+    }
+
+    /** Sample every server observation, including the heartbeat clock, without retaining the host or its world. */
+    void sample(MachineVisualHost host, long tick, int dimension, int x, int y, int z, int registryId, int orientation,
+        int flags, int progress, int duration, long session, long revision) {
+        synchronized (this) {
+            boolean changed = flags != previousFlags || orientation != previousOrientation
+                || duration != previousDuration
+                || progress < previousProgress;
+            previousProgress = progress;
+            previousFlags = flags;
+            previousOrientation = orientation;
+            previousDuration = duration;
+            this.dimension = dimension;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.registryId = registryId;
+            this.session = session;
+            this.revision = revision;
+            sampledTick = tick;
+            sampledWorkSequence = workSequence;
+            sampledLastAdvanceTick = lastAdvanceTick;
+            sequence++;
+            diagnostic = null;
+            if (!changed && lastSentTick != Long.MIN_VALUE && tick - lastSentTick < 20) return;
+            lastSentTick = tick;
+        }
+        if (subscriptions == null) return;
         Iterator<Map.Entry<EntityPlayerMP, Long>> iterator = subscriptions.entrySet()
             .iterator();
         while (iterator.hasNext()) {
             Map.Entry<EntityPlayerMP, Long> subscription = iterator.next();
-            if (!MachineVisualNetwork.canObserve(subscription.getKey(), host)) {
+            if (!canObserve.test(subscription.getKey(), host)) {
                 iterator.remove();
                 continue;
             }
-            MachineVisualNetwork.send(subscription.getKey(), current.withNonce(subscription.getValue()));
+            send.accept(subscription.getKey(), frame(subscription.getValue()));
         }
+        if (subscriptions.isEmpty()) subscriptions = null;
     }
 
     void subscribe(MachineVisualHost host, EntityPlayerMP player, long nonce) {
-        if (current == null || !MachineVisualNetwork.canObserve(player, host)) return;
+        if (previousFlags < 0 || !canObserve.test(player, host)) return;
+        if (subscriptions == null) subscriptions = new IdentityHashMap<>();
         subscriptions.put(player, nonce);
-        MachineVisualNetwork.send(player, current.withNonce(nonce));
+        send.accept(player, frame(nonce));
     }
 
-    /** Diagnostic authority frame; reading it cannot start, advance or finish production. */
-    public MachineVisualSnapshot snapshot() {
-        return current;
+    private MachineVisualSnapshot frame(long nonce) {
+        return new MachineVisualSnapshot(
+            dimension,
+            x,
+            y,
+            z,
+            registryId,
+            previousOrientation,
+            previousFlags,
+            Math.max(0, Math.min(previousProgress, previousDuration)),
+            Math.max(0, previousDuration),
+            session,
+            nonce,
+            generation,
+            revision,
+            sequence,
+            sampledTick,
+            sampledWorkSequence,
+            sampledLastAdvanceTick);
+    }
+
+    /** Diagnostic readers see one immutable sample even when advanced() has already begun the next tick. */
+    public synchronized MachineVisualSnapshot snapshot() {
+        if (diagnostic == null && previousFlags >= 0) diagnostic = frame(0);
+        return diagnostic;
     }
 }

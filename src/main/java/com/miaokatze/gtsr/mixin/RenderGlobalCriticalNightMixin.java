@@ -45,7 +45,14 @@ public abstract class RenderGlobalCriticalNightMixin {
         }
         if (strength <= 0F) return;
         Vec3 night = CriticalNightClient.skyColor(theWorld, mc.renderViewEntity, partialTicks, 1F);
-        try (MatrixAttributeScope ignored = new MatrixAttributeScope(GL11.GL_ALL_ATTRIB_BITS)) {
+        try (MatrixAttributeScope ignored = new MatrixAttributeScope(
+            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_POLYGON_BIT
+                | GL11.GL_FOG_BIT)) {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_ALPHA_TEST);

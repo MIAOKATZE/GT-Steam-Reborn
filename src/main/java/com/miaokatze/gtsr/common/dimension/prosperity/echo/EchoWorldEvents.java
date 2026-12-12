@@ -28,6 +28,7 @@ public final class EchoWorldEvents {
 
     public static final int WORLD_CAP = 24, KIND_CAP = 8, PLAYER_CAP = 4;
     private static final EchoKind[] NIGHT_KINDS = { EchoKind.DR01, EchoKind.DR12, EchoKind.DR20 };
+    private final Set<Integer> daytimeSweptDims = new HashSet<Integer>();
 
     /** Pure eligibility predicate for provider/night/sky regression, independent of any World fixture. */
     public static boolean nightEligible(boolean prosperityProvider, boolean daytime, long time, boolean seesSky) {
@@ -78,26 +79,36 @@ public final class EchoWorldEvents {
         long now = world.getTotalWorldTime();
         if (now % 20 != 0) return;
         boolean night = nightEligible(true, world.isDaytime(), world.getWorldTime(), true);
+        int dim = world.provider.dimensionId;
+        if (!night) {
+            if (daytimeSweptDims.contains(dim) && (world.playerEntities.isEmpty() || now % 200 != 0)) return;
+            if (!world.loadedEntityList.isEmpty()) {
+                for (Object object : world.loadedEntityList) {
+                    if (!(object instanceof EntityOldEcho)) continue;
+                    EntityOldEcho echo = (EntityOldEcho) object;
+                    if (!echo.isNightSpawn() || echo.isDead) continue;
+                    fadeAtSunrise(world, echo);
+                }
+            }
+            daytimeSweptDims.add(dim);
+            return;
+        }
+        daytimeSweptDims.remove(dim);
+        if (world.playerEntities.isEmpty()) return;
+        List<EntityPlayer> players = players(world);
+        if (players.isEmpty()) return;
+        // Ritual proximity is cheap and independent of natural spawn density.
+        triggerRituals(world, players);
+        if (now % 200 != 0 || !world.getGameRules()
+            .getGameRuleBooleanValue("doMobSpawning") || world.difficultySetting == EnumDifficulty.PEACEFUL) return;
         List<EntityOldEcho> nightMobs = new ArrayList<EntityOldEcho>();
         for (Object object : world.loadedEntityList) {
             if (!(object instanceof EntityOldEcho)) continue;
             EntityOldEcho echo = (EntityOldEcho) object;
             if (!echo.isNightSpawn() || echo.isDead) continue;
-            if (night) {
-                if (echo.isEntityAlive()) nightMobs.add(echo);
-            } else {
-                fadeAtSunrise(world, echo);
-            }
+            if (echo.isEntityAlive()) nightMobs.add(echo);
         }
-        if (!night) return;
-        List<EntityPlayer> players = players(world);
-        // Ritual proximity is cheap and independent of natural spawn density.
-        triggerRituals(world, players);
-        if (now % 200 != 0 || players.isEmpty()
-            || nightMobs.size() >= WORLD_CAP
-            || !world.getGameRules()
-                .getGameRuleBooleanValue("doMobSpawning")
-            || world.difficultySetting == EnumDifficulty.PEACEFUL) return;
+        if (nightMobs.size() >= WORLD_CAP) return;
         spawnNight(world, players, nightMobs);
     }
 

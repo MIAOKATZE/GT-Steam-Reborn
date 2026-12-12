@@ -47,6 +47,7 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTESteamHubArrayGui;
+import com.miaokatze.gtsr.common.machine.base.HubArrayOptSupport;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
@@ -235,8 +236,17 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         }
     }
 
+    private static final class SteamStructureSnapshot {
+
+        int casingAmount;
+        int gearTier;
+        int inputHatchSize;
+        int outputHatchSize;
+    }
+
     private final ArrayList<MTESteamHubInputHatch> mSteamInputHatches = new ArrayList<>();
     private final ArrayList<MTESteamHubOutputHatch> mSteamOutputHatches = new ArrayList<>();
+    private final SteamStructureSnapshot mStructureSnapshot = new SteamStructureSnapshot();
 
     private int mCasingAmount = 0;
     private int mGearTier = -1;
@@ -351,6 +361,30 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         mGearTier = -1;
         mSteamInputHatches.clear();
         mSteamOutputHatches.clear();
+    }
+
+    @Override
+    protected Object snapshotFamilyStructureState() {
+        mStructureSnapshot.casingAmount = mCasingAmount;
+        mStructureSnapshot.gearTier = mGearTier;
+        mStructureSnapshot.inputHatchSize = mSteamInputHatches.size();
+        mStructureSnapshot.outputHatchSize = mSteamOutputHatches.size();
+        return mStructureSnapshot;
+    }
+
+    @Override
+    protected void restoreFamilyStructureState(Object snapshot) {
+        if (!(snapshot instanceof SteamStructureSnapshot s)) return;
+        mCasingAmount = s.casingAmount;
+        mGearTier = s.gearTier;
+        for (int i = mSteamInputHatches.size() - 1; i >= s.inputHatchSize; i--) {
+            MTESteamHubInputHatch hatch = mSteamInputHatches.remove(i);
+            if (hatch.mController == this) hatch.mController = null;
+        }
+        for (int i = mSteamOutputHatches.size() - 1; i >= s.outputHatchSize; i--) {
+            MTESteamHubOutputHatch hatch = mSteamOutputHatches.remove(i);
+            if (hatch.mController == this) hatch.mController = null;
+        }
     }
 
     @Override
@@ -574,8 +608,13 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
+    protected long unitCapacityForMaterial(HubMaterial material) {
+        return material.steamCapacity();
+    }
+
+    @Override
     public long getTotalCapacity() {
-        long base = getUnitCapacity(HubMaterial::steamCapacity);
+        long base = getCachedBaseUnitCapacity();
         if (hasReinforcedChipInstalled()) return base * 20;
         return hasHubChipInstalled() ? base * 5 : base;
     }
@@ -618,12 +657,13 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
-    protected void autoOutputStored() {
-        if (mSteamStored <= 0 || mStoredFluidType == null) return;
-        long capacity = getTotalCapacity();
+    protected void autoOutputStored(long totalCapacity) {
+        if (mSteamStored <= 0 || mStoredFluidType == null || mSteamOutputHatches.isEmpty()) return;
+        long overflowThreshold = HubArrayOptSupport.computeOverflowThreshold(totalCapacity);
+        Fluid fluid = mStoredFluidType.getFluid();
         for (MTESteamHubOutputHatch hatch : mSteamOutputHatches) {
             if (mSteamStored <= 0) break;
-            if (hatch.mOverflowOutput && mSteamStored < (long) (capacity * 0.9)) continue;
+            if (!HubArrayOptSupport.canAutoOutput(mSteamStored, overflowThreshold, hatch.mOverflowOutput)) continue;
             IGregTechTileEntity hatchBase = hatch.getBaseMetaTileEntity();
             if (hatchBase == null) continue;
             ForgeDirection hatchFront = hatchBase.getFrontFacing();
@@ -631,7 +671,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
             if (adjacent == null) continue;
 
             int toPush = (int) Math.min(AUTO_OUTPUT_RATE, mSteamStored);
-            FluidStack toExport = new FluidStack(mStoredFluidType.getFluid(), toPush);
+            FluidStack toExport = new FluidStack(fluid, toPush);
             int pushed = adjacent.fill(hatchFront.getOpposite(), toExport, true);
             if (pushed > 0) {
                 mSteamStored -= pushed;

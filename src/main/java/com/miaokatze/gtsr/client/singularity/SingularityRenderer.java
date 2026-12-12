@@ -216,7 +216,13 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         boolean coreGL = GLContext.getCapabilities().OpenGL20;
         int program = coreGL ? GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) : 0;
         int buffer = coreGL ? GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING) : 0;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_POLYGON_BIT);
         GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
         try {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);

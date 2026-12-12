@@ -103,7 +103,11 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
     @Override
     public void updateEntity() {
         // Deliberately do not enter the parent's expiry, absorption, damage or pull paths.
-        if (worldObj == null || worldObj.isRemote) return;
+        if (worldObj == null) return;
+        if (worldObj.isRemote) {
+            refreshClientFx();
+            return;
+        }
         if (!leased) {
             // A persisted identity survives its lease. Retire orphan cores only after the owner chunk loads.
             if (hasOwner && worldObj.blockExists(ownerX, ownerY, ownerZ)) {

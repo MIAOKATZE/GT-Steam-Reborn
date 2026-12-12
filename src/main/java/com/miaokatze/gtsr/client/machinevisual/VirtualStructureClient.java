@@ -128,7 +128,13 @@ public final class VirtualStructureClient {
         CenterModuleRenderer.beginFrame();
         float previousLightX = net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX;
         float previousLightY = net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_TRANSFORM_BIT);
         GL11.glPushMatrix();
         try {
             mc.getTextureManager()

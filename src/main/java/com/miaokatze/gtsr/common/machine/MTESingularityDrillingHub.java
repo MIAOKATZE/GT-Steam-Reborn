@@ -107,9 +107,57 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     private static final int VERTICAL_OFF_SET = 10;
     private static final int DEPTH_OFF_SET = 0;
 
-    private static final int BASE_STEAM_PER_SECOND = 8_000;
-    private static final int[] DRILL_NODE_STEAM_COST = { 2_000, 6_000, 12_000, 20_000 };
-    private static final int[] MINER_NODE_STEAM_COST = { 5_000, 10_000, 20_000, 80_000, 240_000 };
+    private static final int BASE_STEAM_PER_SECOND = CostCache.BASE_STEAM_PER_SECOND;
+
+    /**
+     * Pure cache-gate and cost helper for {@link #onPostTick}. Refreshes cached steam cost and
+     * superheated status only on 20-tick boundaries or when invalidated by structure/NBT/node mutations.
+     */
+    public static final class CostCache {
+
+        public static final int REFRESH_INTERVAL_TICKS = 20;
+        public static final int BASE_STEAM_PER_SECOND = 8_000;
+        private static final int[] DRILL_NODE_STEAM_COST = { 2_000, 6_000, 12_000, 20_000 };
+        private static final int[] MINER_NODE_STEAM_COST = { 5_000, 10_000, 20_000, 80_000, 240_000 };
+
+        private boolean dirty = true;
+        private int cachedSteamCost = BASE_STEAM_PER_SECOND;
+        private boolean cachedSuperheated = false;
+
+        public static int nodeSteamCost(boolean isMiner, int tier) {
+            int clampedTier = Math.max(0, tier);
+            if (isMiner) {
+                return MINER_NODE_STEAM_COST[Math.min(clampedTier, MINER_NODE_STEAM_COST.length - 1)];
+            }
+            return DRILL_NODE_STEAM_COST[Math.min(clampedTier, DRILL_NODE_STEAM_COST.length - 1)];
+        }
+
+        public boolean shouldRefresh(long aTick) {
+            return dirty || (aTick % REFRESH_INTERVAL_TICKS == 0L);
+        }
+
+        public void markDirty() {
+            dirty = true;
+        }
+
+        public boolean isDirty() {
+            return dirty;
+        }
+
+        public void update(int steamCost, boolean superheated) {
+            this.cachedSteamCost = steamCost;
+            this.cachedSuperheated = superheated;
+            this.dirty = false;
+        }
+
+        public int steamCost() {
+            return cachedSteamCost;
+        }
+
+        public boolean isSuperheated() {
+            return cachedSuperheated;
+        }
+    }
 
     private static IStructureDefinition<MTESingularityDrillingHub> STRUCTURE_DEFINITION = null;
     private static ReviewedStructure<MTESingularityDrillingHub> REVIEWED_DEFINITION;
@@ -176,6 +224,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     }
 
     private final ArrayList<BoundDrillNode> mBoundNodes = new ArrayList<>();
+    private final CostCache mCostCache = new CostCache();
     private int mCasingCount = 0;
     public int mBoundNodeCount = 0;
     public int mSteamCost = 0;
@@ -399,6 +448,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         mMechanicalCasingCount = 0;
         mCasingCount = 0;
+        mCostCache.markDirty();
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
@@ -467,20 +517,20 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
 
         mBoundNodeCount = mBoundNodes.size();
-        int totalCost = BASE_STEAM_PER_SECOND;
-        for (BoundDrillNode node : mBoundNodes) {
-            if (!node.isActive) continue;
-            boolean working = resolveNodeWorking(node);
-            if (!working) continue;
-            int tier = resolveNodeTier(node);
-            if (node.isMiner) {
-                totalCost += MINER_NODE_STEAM_COST[Math.min(tier, MINER_NODE_STEAM_COST.length - 1)];
-            } else {
-                totalCost += DRILL_NODE_STEAM_COST[Math.min(tier, DRILL_NODE_STEAM_COST.length - 1)];
+        if (mCostCache.shouldRefresh(aTick)) {
+            int computedCost = CostCache.BASE_STEAM_PER_SECOND;
+            for (BoundDrillNode node : mBoundNodes) {
+                if (!node.isActive) continue;
+                boolean working = resolveNodeWorking(node);
+                if (!working) continue;
+                int tier = resolveNodeTier(node);
+                computedCost += CostCache.nodeSteamCost(node.isMiner, tier);
             }
+            mCostCache.update(computedCost, hasSuperheatedSteamInHatch());
         }
+        int totalCost = mCostCache.steamCost();
         mSteamCost = totalCost;
-        mIsSuperheated = hasSuperheatedSteamInHatch();
+        mIsSuperheated = mCostCache.isSuperheated();
 
         // The hub power switch controls the hub itself. Superheated steam maintains the hub,
         // while working bound nodes only add their tier-dependent cost.
@@ -523,16 +573,22 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     }
 
     private void transferWithBoundNodes() {
-        ArrayList<BoundDrillNode> invalidNodes = new ArrayList<>();
+        ArrayList<BoundDrillNode> invalidNodes = null;
 
         for (BoundDrillNode node : mBoundNodes) {
             MTERemoteWorkerNode worker = resolveWorkerNode(node, true);
             if (worker == null && node.lastLookupLoaded) {
+                if (invalidNodes == null) {
+                    invalidNodes = new ArrayList<>();
+                }
                 invalidNodes.add(node);
             }
         }
 
-        mBoundNodes.removeAll(invalidNodes);
+        if (invalidNodes != null) {
+            mBoundNodes.removeAll(invalidNodes);
+            mCostCache.markDirty();
+        }
     }
 
     @Override
@@ -740,6 +796,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             String type = resolveNodeTypeAt(x, y, z, dim);
             boolean isMiner = "miner".equals(type);
             mBoundNodes.add(new BoundDrillNode(x, y, z, dim, isMiner));
+            mCostCache.markDirty();
         }
     }
 
@@ -749,6 +806,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         if (existing != null) {
             existing.cachedWorker = null;
             mBoundNodes.remove(existing);
+            mCostCache.markDirty();
         }
     }
 
@@ -1060,6 +1118,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         BoundDrillNode bound = findBoundNode(x, y, z, dim);
         if (bound != null) {
             bound.isActive = active;
+            mCostCache.markDirty();
         }
     }
 
@@ -1068,7 +1127,11 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
      */
     public boolean upgradeNodeFromGui(EntityPlayer player, int x, int y, int z, int dim) {
         MTERemoteWorkerNode node = resolveWorkerNode(x, y, z, dim);
-        return node != null && node.tryUpgrade(player);
+        boolean upgraded = node != null && node.tryUpgrade(player);
+        if (upgraded) {
+            mCostCache.markDirty();
+        }
+        return upgraded;
     }
 
     /**
@@ -1406,6 +1469,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                 mBoundNodes.add(node);
             }
         }
+        mCostCache.markDirty();
     }
 
     private boolean hasSuperheatedSteamInHatch() {
@@ -1500,17 +1564,13 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                 + EnumChatFormatting.GOLD
                 + mBoundNodes.size()
                 + EnumChatFormatting.RESET);
-        int totalCost = BASE_STEAM_PER_SECOND;
+        int totalCost = CostCache.BASE_STEAM_PER_SECOND;
         for (BoundDrillNode node : mBoundNodes) {
             if (!node.isActive) continue;
             boolean working = resolveNodeWorking(node);
             if (!working) continue;
             int tier = resolveNodeTier(node);
-            if (node.isMiner) {
-                totalCost += MINER_NODE_STEAM_COST[Math.min(tier, MINER_NODE_STEAM_COST.length - 1)];
-            } else {
-                totalCost += DRILL_NODE_STEAM_COST[Math.min(tier, DRILL_NODE_STEAM_COST.length - 1)];
-            }
+            totalCost += CostCache.nodeSteamCost(node.isMiner, tier);
         }
         info.add(
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")

@@ -46,6 +46,7 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEWaterHubArrayGui;
+import com.miaokatze.gtsr.common.machine.base.HubArrayOptSupport;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
@@ -211,12 +212,21 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         }
     }
 
+    private static final class WaterStructureSnapshot {
+
+        int casingAmount;
+        int inputHatchSize;
+        int outputHatchSize;
+    }
+
     private final ArrayList<MTEWaterHubInputHatch> mWaterInputHatches = new ArrayList<>();
     private final ArrayList<MTEWaterHubOutputHatch> mWaterOutputHatches = new ArrayList<>();
+    private final WaterStructureSnapshot mStructureSnapshot = new WaterStructureSnapshot();
 
     private int mCasingAmount = 0;
     public long mWaterStored = 0;
     private String mStoredFluidType = null;
+    private transient Fluid mStoredFluid = null;
 
     public MTEWaterHubArray(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -330,6 +340,28 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
+    protected Object snapshotFamilyStructureState() {
+        mStructureSnapshot.casingAmount = mCasingAmount;
+        mStructureSnapshot.inputHatchSize = mWaterInputHatches.size();
+        mStructureSnapshot.outputHatchSize = mWaterOutputHatches.size();
+        return mStructureSnapshot;
+    }
+
+    @Override
+    protected void restoreFamilyStructureState(Object snapshot) {
+        if (!(snapshot instanceof WaterStructureSnapshot s)) return;
+        mCasingAmount = s.casingAmount;
+        for (int i = mWaterInputHatches.size() - 1; i >= s.inputHatchSize; i--) {
+            MTEWaterHubInputHatch hatch = mWaterInputHatches.remove(i);
+            if (hatch.mController == this) hatch.mController = null;
+        }
+        for (int i = mWaterOutputHatches.size() - 1; i >= s.outputHatchSize; i--) {
+            MTEWaterHubOutputHatch hatch = mWaterOutputHatches.remove(i);
+            if (hatch.mController == this) hatch.mController = null;
+        }
+    }
+
+    @Override
     protected boolean areTiersComplete() {
         return mCasingTier > 0 && mPipeTier > 0 && mFrameTier > 0;
     }
@@ -397,6 +429,30 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         return extractWater(amount, doDrain);
     }
 
+    private void setStoredFluid(@Nullable Fluid fluid) {
+        if (fluid == null) {
+            mStoredFluid = null;
+            mStoredFluidType = null;
+        } else {
+            mStoredFluid = fluid;
+            mStoredFluidType = fluid.getName();
+        }
+    }
+
+    @Nullable
+    private Fluid resolveStoredFluid() {
+        if (mStoredFluidType == null) {
+            mStoredFluid = null;
+            return null;
+        }
+        Fluid fluid = mStoredFluid;
+        if (fluid == null || !mStoredFluidType.equals(fluid.getName())) {
+            fluid = FluidRegistry.getFluid(mStoredFluidType);
+            mStoredFluid = fluid;
+        }
+        return fluid;
+    }
+
     public int receiveWater(FluidStack aFluid, boolean doFill) {
         if (aFluid == null || aFluid.amount <= 0) return 0;
         if (!isWaterFluid(aFluid)) return 0;
@@ -411,8 +467,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         if (mOverflowInput) {
             if (doFill) {
                 if (mStoredFluidType == null) {
-                    mStoredFluidType = aFluid.getFluid()
-                        .getName();
+                    setStoredFluid(aFluid.getFluid());
                 }
                 long actualStore = Math.min(aFluid.amount, canAccept);
                 mWaterStored += actualStore;
@@ -424,8 +479,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
         if (doFill && toAccept > 0) {
             if (mStoredFluidType == null) {
-                mStoredFluidType = aFluid.getFluid()
-                    .getName();
+                setStoredFluid(aFluid.getFluid());
             }
             mWaterStored += toAccept;
         }
@@ -437,12 +491,13 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         if (maxDrain <= 0 || mWaterStored <= 0 || mStoredFluidType == null) return null;
 
         int toDrain = (int) Math.min(maxDrain, mWaterStored);
-        FluidStack result = FluidStack.loadFluidStackFromNBT(createFluidTag(mStoredFluidType, toDrain));
+        Fluid fluid = resolveStoredFluid();
+        FluidStack result = fluid != null ? new FluidStack(fluid, toDrain) : null;
 
         if (doDrain) {
             mWaterStored -= toDrain;
             if (mWaterStored <= 0) {
-                mStoredFluidType = null;
+                setStoredFluid(null);
             }
         }
 
@@ -451,15 +506,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     public FluidStack getStoredFluidStack() {
         if (mStoredFluidType == null || mWaterStored <= 0) return null;
+        Fluid fluid = resolveStoredFluid();
+        if (fluid == null) return null;
         int amount = (int) Math.min(mWaterStored, Integer.MAX_VALUE);
-        return FluidStack.loadFluidStackFromNBT(createFluidTag(mStoredFluidType, amount));
-    }
-
-    private static NBTTagCompound createFluidTag(String fluidName, int amount) {
-        NBTTagCompound tag = new NBTTagCompound();
-        tag.setString("FluidName", fluidName);
-        tag.setInteger("Amount", amount);
-        return tag;
+        return new FluidStack(fluid, amount);
     }
 
     private static int getConstructTotalHeight(ItemStack trigger) {
@@ -553,8 +603,13 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
+    protected long unitCapacityForMaterial(HubMaterial material) {
+        return material.waterCapacity();
+    }
+
+    @Override
     public long getTotalCapacity() {
-        long base = getUnitCapacity(HubMaterial::waterCapacity);
+        long base = getCachedBaseUnitCapacity();
         // 强化芯片 ×20 优先，普通奇点芯片 ×5 兜底（镜像蒸汽枢纽 getTotalCapacity 结构与优先级）
         if (hasReinforcedChipInstalled()) return base * 20;
         return hasHubChipInstalled() ? base * 5 : base;
@@ -600,12 +655,14 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
-    protected void autoOutputStored() {
-        if (mWaterStored <= 0 || mStoredFluidType == null) return;
-        long capacity = getTotalCapacity();
+    protected void autoOutputStored(long totalCapacity) {
+        if (mWaterStored <= 0 || mStoredFluidType == null || mWaterOutputHatches.isEmpty()) return;
+        Fluid fluid = resolveStoredFluid();
+        if (fluid == null) return;
+        long overflowThreshold = HubArrayOptSupport.computeOverflowThreshold(totalCapacity);
         for (MTEWaterHubOutputHatch hatch : mWaterOutputHatches) {
             if (mWaterStored <= 0) break;
-            if (hatch.mOverflowOutput && mWaterStored < (long) (capacity * 0.9)) continue;
+            if (!HubArrayOptSupport.canAutoOutput(mWaterStored, overflowThreshold, hatch.mOverflowOutput)) continue;
             IGregTechTileEntity hatchBase = hatch.getBaseMetaTileEntity();
             if (hatchBase == null) continue;
             ForgeDirection hatchFront = hatchBase.getFrontFacing();
@@ -613,12 +670,12 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
             if (adjacent == null) continue;
 
             int toPush = (int) Math.min(AUTO_OUTPUT_RATE, mWaterStored);
-            FluidStack toExport = FluidStack.loadFluidStackFromNBT(createFluidTag(mStoredFluidType, toPush));
+            FluidStack toExport = new FluidStack(fluid, toPush);
             int pushed = adjacent.fill(hatchFront.getOpposite(), toExport, true);
             if (pushed > 0) {
                 mWaterStored -= pushed;
                 if (mWaterStored <= 0) {
-                    mStoredFluidType = null;
+                    setStoredFluid(null);
                     return;
                 }
             }
@@ -626,7 +683,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     /**
-     * 单节点传输（Water String 锁 + createFluidTag）：output 分支直扣 mWaterStored 后 fill 实放，
+     * 单节点传输（Water String 锁 + 缓存 Fluid 引用）：output 分支直扣 mWaterStored 后 fill 实放，
      * input 分支 drain→receiveWater（异种拒收由 receiveWater 的单一类型锁负责）。
      * v1.10.61：按节点实际速率（交互速率百分比）传输，镜像蒸汽枢纽结构。
      */
@@ -634,13 +691,15 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     protected void transferOneNode(BoundCacheNode node, IGregTechTileEntity gtTile, int nodeRate) {
         if (node.isOutputMode) {
             if (mWaterStored <= 0 || mStoredFluidType == null) return;
+            Fluid fluid = resolveStoredFluid();
+            if (fluid == null) return;
             int toTransfer = (int) Math.min(nodeRate, mWaterStored);
-            FluidStack toExport = FluidStack.loadFluidStackFromNBT(createFluidTag(mStoredFluidType, toTransfer));
+            FluidStack toExport = new FluidStack(fluid, toTransfer);
             int filled = gtTile.fill(ForgeDirection.UNKNOWN, toExport, true);
             if (filled > 0) {
                 mWaterStored -= filled;
                 if (mWaterStored <= 0) {
-                    mStoredFluidType = null;
+                    setStoredFluid(null);
                 }
             }
         } else {
@@ -776,6 +835,9 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         loadUnitCounts(aNBT, "mHubUnitCount", "mReinforcedHubUnitCount", "mOverpressureHubUnitCount");
         if (aNBT.hasKey("mStoredFluidType")) {
             mStoredFluidType = aNBT.getString("mStoredFluidType");
+            mStoredFluid = FluidRegistry.getFluid(mStoredFluidType);
+        } else {
+            setStoredFluid(null);
         }
     }
 

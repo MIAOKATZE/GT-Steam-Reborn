@@ -8,6 +8,7 @@ import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_PIPE;
 import static net.minecraft.util.StatCollector.translateToLocal;
 
 import java.util.List;
+import java.util.Objects;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
@@ -89,8 +90,45 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
     protected String mClientHubType = "";
     protected String mClientFluidName = "";
 
-    /** 渲染状态同步去重 key（bound|out|fluid 拼接），服务端 onPostTick 维护，变化才 issueTileUpdate。 */
-    private String mLastSyncKey = null;
+    /** 渲染状态同步去重字段（替代 bound|out|fluid 拼接，稳态零分配），服务端 onPostTick 维护，变化才 issueTileUpdate。 */
+    private boolean mSyncStateInitialized = false;
+    private boolean mLastSyncBound = false;
+    private boolean mLastSyncOutputMode = false;
+    private String mLastSyncFluidName = null;
+
+    /** Pure zero-allocation sync-state change detector shared with unit tests without initializing MC/GT classes. */
+    public static final class SyncState {
+
+        private boolean mSyncStateInitialized = false;
+        private boolean mLastSyncBound = false;
+        private boolean mLastSyncOutputMode = false;
+        private String mLastSyncFluidName = null;
+
+        public static boolean hasChanged(boolean initialized, boolean lastBound, boolean lastOutputMode,
+            String lastFluidName, boolean bound, boolean outputMode, String fluidName) {
+            return !initialized || lastBound != bound
+                || lastOutputMode != outputMode
+                || !Objects.equals(lastFluidName, fluidName);
+        }
+
+        public boolean checkAndUpdate(boolean bound, boolean outputMode, String fluidName) {
+            if (!hasChanged(
+                mSyncStateInitialized,
+                mLastSyncBound,
+                mLastSyncOutputMode,
+                mLastSyncFluidName,
+                bound,
+                outputMode,
+                fluidName)) {
+                return false;
+            }
+            mSyncStateInitialized = true;
+            mLastSyncBound = bound;
+            mLastSyncOutputMode = outputMode;
+            mLastSyncFluidName = fluidName;
+            return true;
+        }
+    }
 
     /**
      * 窗流体记忆名（服务端真值）：罐内有流体时每 tick 刷新为当前罐内流体名，清空后保持不变；
@@ -849,9 +887,19 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
         // 每 tick 收敛；清空后记忆保持，新流体覆盖旧记忆
         String current = getStoredFluidName();
         if (!current.isEmpty()) mMemoryFluidName = current;
-        String syncKey = mBound + "|" + mIsOutputMode + "|" + getDisplayedWindowFluidName();
-        if (!syncKey.equals(mLastSyncKey)) {
-            mLastSyncKey = syncKey;
+        String displayedFluid = getDisplayedWindowFluidName();
+        if (SyncState.hasChanged(
+            mSyncStateInitialized,
+            mLastSyncBound,
+            mLastSyncOutputMode,
+            mLastSyncFluidName,
+            mBound,
+            mIsOutputMode,
+            displayedFluid)) {
+            mSyncStateInitialized = true;
+            mLastSyncBound = mBound;
+            mLastSyncOutputMode = mIsOutputMode;
+            mLastSyncFluidName = displayedFluid;
             aBaseMetaTileEntity.issueTileUpdate();
         }
 

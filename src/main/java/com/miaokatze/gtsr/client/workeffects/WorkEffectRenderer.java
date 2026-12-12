@@ -205,7 +205,13 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
         camera.setPosition(cx, cy, cz);
         drawn.clear();
         GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_POLYGON_BIT);
         try {
             mc.getTextureManager()
                 .bindTexture(FOREGROUND);

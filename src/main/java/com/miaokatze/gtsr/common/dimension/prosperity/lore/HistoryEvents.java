@@ -179,25 +179,48 @@ public final class HistoryEvents {
         if (event.phase != TickEvent.Phase.END || !prosperity(event.world) || event.world.getTotalWorldTime() % 20 != 0)
             return;
         WorldServer world = (WorldServer) event.world;
-        Set<UUID> aliveBosses = new HashSet<UUID>();
-        List<EntityOldEcho> apparitions = new ArrayList<EntityOldEcho>();
-        for (Object object : world.loadedEntityList) {
-            if (object instanceof EntityOldEcho) {
-                EntityOldEcho echo = (EntityOldEcho) object;
-                if (echo.isEntityAlive() && echo.getKind()
-                    .hasBossBar()) aliveBosses.add(echo.getUniqueID());
-                if (echo.isEntityAlive() && echo.getKind()
-                    .isRitual()) apparitions.add(echo);
+        boolean hasPlayers = !world.playerEntities.isEmpty();
+        int dim = world.provider.dimensionId;
+        boolean hasDimCombat = false;
+        if (!combat.isEmpty()) {
+            for (CombatRecord record : combat.values()) {
+                if (record.dimension == dim) {
+                    hasDimCombat = true;
+                    break;
+                }
             }
         }
-        // Loaded encounter participation is transient; unloading/retiring cannot leave an unbounded UUID ledger.
-        Iterator<Map.Entry<UUID, CombatRecord>> iterator = combat.entrySet()
-            .iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<UUID, CombatRecord> entry = iterator.next();
-            if (entry.getValue().dimension == world.provider.dimensionId && !aliveBosses.contains(entry.getKey()))
-                iterator.remove();
+        if (!hasPlayers && !hasDimCombat) return;
+        Set<UUID> aliveBosses = null;
+        List<EntityOldEcho> apparitions = null;
+        if (!world.loadedEntityList.isEmpty()) {
+            for (Object object : world.loadedEntityList) {
+                if (!(object instanceof EntityOldEcho)) continue;
+                EntityOldEcho echo = (EntityOldEcho) object;
+                if (!echo.isEntityAlive()) continue;
+                if (hasDimCombat && echo.getKind()
+                    .hasBossBar()) {
+                    if (aliveBosses == null) aliveBosses = new HashSet<UUID>();
+                    aliveBosses.add(echo.getUniqueID());
+                }
+                if (hasPlayers && echo.getKind()
+                    .isRitual()) {
+                    if (apparitions == null) apparitions = new ArrayList<EntityOldEcho>();
+                    apparitions.add(echo);
+                }
+            }
         }
+        if (hasDimCombat) {
+            // Loaded encounter participation is transient; unloading/retiring cannot leave an unbounded UUID ledger.
+            Iterator<Map.Entry<UUID, CombatRecord>> iterator = combat.entrySet()
+                .iterator();
+            while (iterator.hasNext()) {
+                Map.Entry<UUID, CombatRecord> entry = iterator.next();
+                if (entry.getValue().dimension == dim && (aliveBosses == null || !aliveBosses.contains(entry.getKey())))
+                    iterator.remove();
+            }
+        }
+        if (!hasPlayers) return;
         for (Object object : world.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
             // Entry presentation accepts real creative players; inventory and combat evidence do not.
@@ -222,7 +245,9 @@ public final class HistoryEvents {
                 }
             }
             // Gifts can append an EntityItem to loadedEntityList; use the earlier apparition snapshot.
-            for (EntityOldEcho echo : apparitions) witnessRitual((EntityPlayerMP) player, echo);
+            if (apparitions != null) {
+                for (EntityOldEcho echo : apparitions) witnessRitual((EntityPlayerMP) player, echo);
+            }
         }
     }
 

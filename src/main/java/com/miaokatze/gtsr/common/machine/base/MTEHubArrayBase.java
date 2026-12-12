@@ -15,6 +15,7 @@ import java.util.function.ToLongFunction;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -98,6 +99,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     // 构造并静态缓存，getTexture 复用勿每调用 new，服务端类加载不触碰渲染类
     protected static ITexture FRAME_UNBOUND_FACING;
 
+    private static Item sHubChipItem;
+    private static boolean sHubChipResolved;
+    private static Item sReinforcedChipItem;
+    private static boolean sReinforcedChipResolved;
+
     /**
      * 绑定缓存节点记录（坐标 + 解析缓存）。
      * NBT 序列化两侧格式不同（Steam：NBTTagList 逐项；Water：count+nodeN），读写实现留子类。
@@ -140,6 +146,10 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     public int mSetTier = -1;
     private final int[] unitCounts = new int[HubMaterial.channels()
         .size()];
+    private final int[] mUnitCountsScratch = new int[HubMaterial.channels()
+        .size()];
+    private long mCachedBaseUnitCapacity = -1L;
+    private boolean mHasCompletedStructureCheck = false;
     public int mStackCount = 0;
     protected int mCasingTier = -1;
     protected int mPipeTier = -1;
@@ -471,23 +481,47 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     // region 芯片判定 / 绑定调试 / 螺丝刀 / 节点传输速率
 
+    protected static boolean isHubChipStack(ItemStack stack) {
+        if (stack == null) return false;
+        if (!sHubChipResolved) {
+            ItemStack ref = GTSRItemList.HubSingularityChip.get(1);
+            if (ref != null) {
+                sHubChipItem = ref.getItem();
+                sHubChipResolved = true;
+            } else {
+                return GTSRItemList.HubSingularityChip.isStackEqual(stack, true, true);
+            }
+        }
+        return stack.getItem() == sHubChipItem;
+    }
+
+    protected static boolean isReinforcedChipStack(ItemStack stack) {
+        if (stack == null) return false;
+        if (!sReinforcedChipResolved) {
+            ItemStack ref = GTSRItemList.ReinforcedHubSingularityChip.get(1);
+            if (ref != null) {
+                sReinforcedChipItem = ref.getItem();
+                sReinforcedChipResolved = true;
+            } else {
+                return GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(stack, true, true);
+            }
+        }
+        return stack.getItem() == sReinforcedChipItem;
+    }
+
     /** 普通或强化奇点芯片任一在位（绑定/传输门控）。 */
     protected boolean hasChipInstalled() {
         ItemStack stack = getControllerSlot();
-        return stack != null && (GTSRItemList.HubSingularityChip.isStackEqual(stack, true, true)
-            || GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(stack, true, true));
+        return stack != null && (isHubChipStack(stack) || isReinforcedChipStack(stack));
     }
 
     protected boolean hasHubChipInstalled() {
-        ItemStack stack = getControllerSlot();
-        return stack != null && GTSRItemList.HubSingularityChip.isStackEqual(stack, true, true);
+        return isHubChipStack(getControllerSlot());
     }
 
     /** 强化奇点芯片（等级3 前置）：容量×20 与超压节点绑定门控共用。 */
     protected boolean hasReinforcedChipInstalled() {
-        if (!supportsReinforcedChip(mSetTier)) return false;
-        ItemStack stack = getControllerSlot();
-        return stack != null && GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(stack, true, true);
+        return supportsReinforcedChip(mSetTier) && isReinforcedChipStack(getControllerSlot());
     }
 
     /** 手持芯片右击的绑定列表调试输出（节点不足/无芯片提示 + 逐节点坐标与方向）。 */
@@ -547,6 +581,17 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     // region 周期服务 tick / 跨节点传输 / 存档 NBT 骨架（A04-H3）
 
     /**
+     * Pure storage hubs never run recipes; skip GT5U's startRecipeProcessing / ValidMTEList hatch iteration while
+     * keeping all base onPostTick structure/maintenance/timer behavior intact.
+     */
+    @Override
+    protected void runMachine(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        if (mEfficiency > 0) {
+            mEfficiency = Math.max(0, mEfficiency - efficiencyDecrease);
+        }
+    }
+
+    /**
      * 服务端成形后每 tick 骨架：容量钳制 → 自动输出 → 存储流体名同步去重 → 周期传输分派。
      * 族差异经钩子保留（储量表量/自动输出/同步流体名/传输触发节奏——Steam 用持久化 mTickCounter
      * 计数、Water 用世界 aTick 取模，触发语义两侧原样保留）。
@@ -561,7 +606,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             setStoredFluidAmount(totalCapacity);
         }
 
-        autoOutputStored();
+        autoOutputStored(totalCapacity);
 
         // 窗流体记忆维护（服务端）：存储非空即刷新记忆名，覆盖枢纽灌入/近亲注入/读档恢复全路径，
         // 每 tick 收敛；抽干清空后窗保持记忆流体
@@ -585,8 +630,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 写当前存储量（容量钳制用）。 */
     protected abstract void setStoredFluidAmount(long amount);
 
-    /** 自动输出族差异钩子（溢流输出 hatch 循环；水侧 toExport 经 createFluidTag）。 */
-    protected abstract void autoOutputStored();
+    /** 自动输出族差异钩子（溢流输出 hatch 循环；传入已计算的 totalCapacity 避免重复计算）。 */
+    protected abstract void autoOutputStored(long totalCapacity);
 
     /** 存储流体名同步 key（空串=无存储；蒸汽侧取 FluidStack 名、水侧取 String 名）。 */
     protected abstract String storedFluidNameForSync();
@@ -611,17 +656,22 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
      * 全部收敛在 transferOneNode 钩子内。
      */
     protected void transferWithBoundNodes() {
+        if (mBoundNodes.isEmpty()) return;
         boolean chipInstalled = hasChipInstalled();
-        ArrayList<BoundCacheNode> invalidNodes = new ArrayList<>();
+        ArrayList<BoundCacheNode> invalidNodes = null;
 
         for (BoundCacheNode node : mBoundNodes) {
             // 节点类型过滤对齐 resolveNodeType+acceptsNodeType，而非硬 instanceof
             IHubCacheNode cacheNode = resolveCacheNode(node, true);
             if (cacheNode == null) {
-                if (node.lastLookupLoaded) invalidNodes.add(node);
+                if (node.lastLookupLoaded) {
+                    if (invalidNodes == null) invalidNodes = new ArrayList<>();
+                    invalidNodes.add(node);
+                }
                 continue;
             }
             if (!acceptsNodeType(resolveNodeType(cacheNode)) || node.cachedTile == null) {
+                if (invalidNodes == null) invalidNodes = new ArrayList<>();
                 invalidNodes.add(node);
                 continue;
             }
@@ -631,7 +681,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             transferOneNode(node, node.cachedTile, getNodeTransferRate(node.cachedTile));
         }
 
-        mBoundNodes.removeAll(invalidNodes);
+        if (invalidNodes != null) {
+            mBoundNodes.removeAll(invalidNodes);
+        }
     }
 
     /** 单节点传输钩子：output 分支枢纽→节点（extract 族），input 分支节点→枢纽（receive 族）。 */
@@ -747,8 +799,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             return true;
         }
 
-        if (held != null && (GTSRItemList.HubSingularityChip.isStackEqual(held, true, true)
-            || GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(held, true, true))) {
+        if (held != null && (isHubChipStack(held) || isReinforcedChipStack(held))) {
             if (aBaseMetaTileEntity.isServerSide()) {
                 sendBindingDebug(aPlayer);
             }
@@ -951,8 +1002,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     protected abstract int unitsPerStack();
 
     public final int getTotalUnitCount() {
-        return Arrays.stream(unitCounts)
-            .sum();
+        int sum = 0;
+        for (int c : unitCounts) {
+            sum += c;
+        }
+        return sum;
     }
 
     public final int getMatchingUnitCount() {
@@ -965,6 +1019,30 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     private void setUnitCount(HubMaterial material, int count) {
         unitCounts[material.channel() - 1] = Math.max(0, count);
+        mCachedBaseUnitCapacity = -1L;
+    }
+
+    protected abstract long unitCapacityForMaterial(HubMaterial material);
+
+    protected final void invalidateCachedBaseUnitCapacity() {
+        mCachedBaseUnitCapacity = -1L;
+    }
+
+    protected final long getCachedBaseUnitCapacity() {
+        long cached = mCachedBaseUnitCapacity;
+        if (cached < 0L) {
+            long total = 0L;
+            List<HubMaterial> channels = HubMaterial.channels();
+            for (int i = 0, n = channels.size(); i < n; i++) {
+                int count = unitCounts[i];
+                if (count > 0) {
+                    total += count * unitCapacityForMaterial(channels.get(i));
+                }
+            }
+            cached = total;
+            mCachedBaseUnitCapacity = cached;
+        }
+        return cached;
     }
 
     protected final long getUnitCapacity(ToLongFunction<HubMaterial> perUnit) {
@@ -1126,7 +1204,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             .widget(new TextWidget().setStringSupplier(() -> {
                 ItemStack chip = getControllerSlot();
                 String chipText;
-                if (chip != null && GTSRItemList.ReinforcedHubSingularityChip.isStackEqual(chip, true, true)) {
+                if (isReinforcedChipStack(chip)) {
                     if (supportsReinforcedChip(mSetTier)) {
                         chipText = EnumChatFormatting.GREEN
                             + StatCollector.translateToLocal("gtsr.gui.chip.reinforced_installed");
@@ -1134,7 +1212,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                         chipText = EnumChatFormatting.RED
                             + StatCollector.translateToLocal("gtsr.gui.chip.need_higher_tier");
                     }
-                } else if (chip != null && GTSRItemList.HubSingularityChip.isStackEqual(chip, true, true)) {
+                } else if (isHubChipStack(chip)) {
                     chipText = EnumChatFormatting.GREEN
                         + StatCollector.translateToLocal("gtsr.gui.chip.singularity_installed");
                 } else {
@@ -1300,6 +1378,14 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 族结构状态复位（计数/族 tier/列表清空）；公共 tier 与堆叠字段由模板先复位。 */
     protected abstract void resetFamilyStructureState();
 
+    /** 事务性探层快照：保存可选堆叠层校验前可被修改的族状态（如外壳计数、族 tier、仓列表长度）。 */
+    protected Object snapshotFamilyStructureState() {
+        return null;
+    }
+
+    /** 事务性探层回滚：仅撤销失败堆叠层新增的族仓引用与计数/tier 变更。 */
+    protected void restoreFamilyStructureState(Object snapshot) {}
+
     /** CAP 件校验钩子：蒸汽侧校验顶盖件（垂直偏移 -1），蓄水侧无 CAP（默认通过）。 */
     protected boolean checkCapPiece(List<StructureError> errors) {
         return true;
@@ -1331,13 +1417,31 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         mFrameTier = -1;
         mStackCount = 0;
         Arrays.fill(unitCounts, 0);
+        mCachedBaseUnitCapacity = -1L;
     }
 
     private boolean probeStackLayers(List<StructureError> errors) {
         for (int i = 0; i < 30; i++) {
             int bOffset = 1 + i;
+            int prevCasingTier = mCasingTier;
+            int prevPipeTier = mPipeTier;
+            int prevFrameTier = mFrameTier;
+            int prevInputHatches = mInputHatches.size();
+            int prevOutputHatches = mOutputHatches.size();
+            System.arraycopy(unitCounts, 0, mUnitCountsScratch, 0, unitCounts.length);
+            Object familySnapshot = snapshotFamilyStructureState();
+
             if (!checkPiece(STRUCTURE_PIECE_STACK, horizontalOffset(), bOffset, depthOffset(), null)) {
-                return recheckAcceptedLayers(mStackCount, errors);
+                if (mInputHatches.size() != prevInputHatches || mOutputHatches.size() != prevOutputHatches) {
+                    return recheckAcceptedLayers(mStackCount, errors);
+                }
+                mCasingTier = prevCasingTier;
+                mPipeTier = prevPipeTier;
+                mFrameTier = prevFrameTier;
+                System.arraycopy(mUnitCountsScratch, 0, unitCounts, 0, unitCounts.length);
+                restoreFamilyStructureState(familySnapshot);
+                mCachedBaseUnitCapacity = -1L;
+                return true;
             }
             mStackCount++;
         }
@@ -1388,13 +1492,38 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return true;
     }
 
+    private void issueTileUpdateIfStructureChanged(boolean prevFormed, int prevSetTier, int prevStackCount,
+        int prevTotalUnits, boolean newFormed) {
+        if (HubArrayOptSupport.shouldIssueStructureUpdate(
+            mHasCompletedStructureCheck,
+            prevFormed,
+            newFormed,
+            prevSetTier,
+            mSetTier,
+            prevStackCount,
+            mStackCount,
+            prevTotalUnits,
+            getTotalUnitCount())) {
+            mHasCompletedStructureCheck = true;
+            IGregTechTileEntity base = getBaseMetaTileEntity();
+            if (base != null) {
+                base.issueTileUpdate();
+            }
+        }
+    }
+
     /**
-     * checkMachine 骨架（reset→BASE→探高→CAP→tier 一致→三段互斥→贴图→issueTileUpdate）：
+     * checkMachine 骨架（reset→BASE→探高→CAP→tier 一致→三段互斥→贴图→diff-gated issueTileUpdate）：
      * 失败分支的复位动作时序逐字保留；piece 序列与 tier 字段集差异经钩子参数化
      * （蒸汽有 CAP+Gear，蓄水无——O2-A04 施工图 4.1 迁移表末行落地）。
      */
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
+        final boolean prevFormed = mMachine;
+        final int prevSetTier = mSetTier;
+        final int prevStackCount = mStackCount;
+        final int prevTotalUnits = getTotalUnitCount();
+
         detachHatchControllers();
         resetCommonStructureState();
         resetFamilyStructureState();
@@ -1402,7 +1531,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         int requiredCasings;
         if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
             if (!checkReviewedStructure(reviewed, errors)) {
-                getBaseMetaTileEntity().issueTileUpdate();
+                issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
                 return;
             }
             requiredCasings = minimumCasings(reviewed, reviewed.piece(mStackCount), 0);
@@ -1411,35 +1540,41 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 || !probeStackLayers(errors)
                 || !require(mStackCount > 0, errors)
                 || !checkCapPiece(errors)) {
-                getBaseMetaTileEntity().issueTileUpdate();
+                issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
                 return;
             }
             requiredCasings = minimumCasings(getMechanicalCasingSlots());
         }
 
         if (!require(getMechanicalCasingCount() >= requiredCasings, errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
+            issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
             return;
         }
 
         if (!require(areTiersComplete(), errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
+            issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
             return;
         }
         if (!require(areTiersConsistent(), errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
+            issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
             return;
         }
         mSetTier = mCasingTier;
 
         if (!checkUnitRules(errors)) {
-            getBaseMetaTileEntity().issueTileUpdate();
+            issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
             return;
         }
 
+        getCachedBaseUnitCapacity();
         updateHatchTextures(tierCasingTextureIndex());
 
-        getBaseMetaTileEntity().issueTileUpdate();
+        issueTileUpdateIfStructureChanged(
+            prevFormed,
+            prevSetTier,
+            prevStackCount,
+            prevTotalUnits,
+            errors == null || errors.isEmpty());
     }
 
     // endregion

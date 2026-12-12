@@ -152,7 +152,12 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
 
     @Override
     public void updateEntity() {
-        if (worldObj == null || worldObj.isRemote || instance.isEmpty()) return;
+        if (worldObj == null) return;
+        if (worldObj.isRemote) {
+            refreshClientFx();
+            return;
+        }
+        if (instance.isEmpty()) return;
         if (paid && activationTicks < ACTIVATION_TICKS) {
             activationTicks++;
             markDirty();
