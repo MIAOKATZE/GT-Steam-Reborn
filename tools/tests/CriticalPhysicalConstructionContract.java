@@ -42,7 +42,9 @@ import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
 
+import gregtech.api.GregTechAPI;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 
 /** Actual physical writes, collision, ownership, funding checkpoints and teardown with a sparse World. */
@@ -191,10 +193,83 @@ public final class CriticalPhysicalConstructionContract {
             "An unloaded hatch position is rejected without reading its tile");
     }
 
+    private static final class BlockReads extends HashMap<String, Block> {
+        final List<String> positions = new ArrayList<>();
+
+        @Override
+        public Block getOrDefault(Object cell, Block fallback) {
+            positions.add((String) cell);
+            return super.getOrDefault(cell, fallback);
+        }
+    }
+
+    private static String worldCell(CriticalMachineState machine, CriticalGeometry.Voxel voxel) {
+        return key(machine.blockWorldX(voxel), machine.blockWorldY(voxel.y), machine.blockWorldZ(voxel));
+    }
+
+    private static void nativeTileReadiness() throws Exception {
+        Block previous = GregTechAPI.sBlockMachines;
+        try {
+            GregTechAPI.sBlockMachines = new Block(Material.iron) {};
+            for (boolean selector : new boolean[] { true, false }) {
+                SparseWorld world = world();
+                CriticalMachineState machine = state(world, 33, selector ? ForgeDirection.WEST : ForgeDirection.SOUTH);
+                machine.setLoomController(selector);
+                machine.xCoord = -17;
+                machine.zCoord = -33;
+                CriticalCompiledLayout layout = CriticalCompiledLayout.forState(machine);
+                List<CriticalGeometry.Voxel> controllers = layout.voxels(CriticalCompiledLayout.Role.CONTROLLER);
+                check(controllers.size() == 2 && !layout.optionalWorkPorts().isEmpty(),
+                    "Current layout must exercise both controllers and optional work ports");
+                List<String> expected = new ArrayList<>();
+                for (CriticalGeometry.Voxel voxel : layout.hatchPorts()) expected.add(worldCell(machine, voxel));
+                for (CriticalGeometry.Voxel voxel : controllers) expected.add(worldCell(machine, voxel));
+                BlockReads blocks = new BlockReads();
+                TileReads tiles = new TileReads();
+                world.blocks = blocks;
+                world.tiles = tiles;
+                check(!machine.areLoomNativeTilesPending() && blocks.positions.equals(expected) && tiles.reads == 0,
+                    "Only indexed ports then controllers are read, with no tile lookup for ordinary blocks");
+                blocks.positions.clear();
+                world.loaded = false;
+                check(machine.areLoomNativeTilesPending() && blocks.positions.isEmpty()
+                    && tiles.reads == 0 && world.unloadedReads == 0, "Unload invalidates readiness before any world read");
+                world.loaded = true;
+
+                List<CriticalGeometry.Voxel> targets = new ArrayList<>(controllers);
+                targets.add(layout.hatchPorts().stream().filter(v -> !CriticalStructures.isOptionalWorkPort(v))
+                    .findFirst().orElseThrow(() -> new AssertionError("Missing ordinary hatch port")));
+                targets.add(layout.optionalWorkPorts().get(0));
+                for (CriticalGeometry.Voxel voxel : targets) {
+                    String cell = worldCell(machine, voxel);
+                    blocks.put(cell, GregTechAPI.sBlockMachines);
+                    blocks.positions.clear();
+                    tiles.reads = 0;
+                    check(machine.areLoomNativeTilesPending() && tiles.reads == 1
+                        && blocks.positions.equals(expected.subList(0, expected.indexOf(cell) + 1)),
+                        "Missing native tile stops the scan at " + cell);
+                    BaseMetaTileEntity tile = (BaseMetaTileEntity) unsafe.allocateInstance(BaseMetaTileEntity.class);
+                    tiles.put(cell, tile);
+                    check(machine.areLoomNativeTilesPending() && tiles.reads == 2,
+                        "Native tile without meta remains pending at " + cell);
+                    // Pending is an availability verdict only. Even a wrong meta must reach geometry validation.
+                    MetaTileEntity meta = (MetaTileEntity) unsafe.allocateInstance(MTEHatchInput.class);
+                    meta.setBaseMetaTileEntity(tile);
+                    check(!machine.areLoomNativeTilesPending() && tiles.reads == 3,
+                        "Native meta arriving at the same position clears pending at " + cell);
+                    tiles.remove(cell);
+                    blocks.remove(cell);
+                }
+            }
+        } finally {
+            GregTechAPI.sBlockMachines = previous;
+        }
+    }
+
     private static void sourceOrigins(String[] args) throws Exception {
         if (args.length == 0) return;
-        for (Class<?> type : new Class<?>[] { CriticalMachineState.class, CriticalConstructionLedger.class,
-            CriticalRenderAnchors.class, CriticalBlockProtection.class }) {
+        for (Class<?> type : new Class<?>[] { CriticalMachineState.class, CriticalCompiledLayout.class,
+            CriticalConstructionLedger.class, CriticalRenderAnchors.class, CriticalBlockProtection.class }) {
             java.nio.file.Path origin = java.nio.file.Paths.get(type.getProtectionDomain().getCodeSource().getLocation().toURI());
             check(origin.toRealPath().equals(java.nio.file.Paths.get(args[0]).toRealPath()),
                 "Requested product source bound: " + type.getSimpleName());
@@ -212,6 +287,7 @@ public final class CriticalPhysicalConstructionContract {
         materials();
         singularityLocator();
         loomOffsetsAndHatchLookup();
+        nativeTileReadiness();
         SparseWorld world = world();
         java.lang.reflect.Field provider = World.class.getDeclaredField("provider"); provider.setAccessible(true);
         provider.set(world, unsafe.allocateInstance(WorldProviderSurface.class));

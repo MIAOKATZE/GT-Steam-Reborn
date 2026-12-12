@@ -15,6 +15,8 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.critical.recipe.CriticalShellCatalog;
+
 /** Real ledger and NBT with an explicit frozen manifest; no world, ME simulation or FML startup. */
 public final class CriticalConstructionEconomyContract {
     private static int checks;
@@ -243,6 +245,79 @@ public final class CriticalConstructionEconomyContract {
             "Settled physical refunds have no replayable entitlement or withdrawn virtual journal");
     }
 
+    private static final class CountedPaid extends java.util.AbstractList<CriticalGeometry.Voxel> {
+        private final List<CriticalGeometry.Voxel> paid;
+        private long reads;
+
+        CountedPaid(List<CriticalGeometry.Voxel> paid) { this.paid = paid; }
+
+        @Override public int size() { return paid.size(); }
+
+        @Override public CriticalGeometry.Voxel get(int index) {
+            reads++;
+            return paid.get(index);
+        }
+    }
+
+    // Independent v9 oracle: scan and sort the full group, in the original component order.
+    private static void verifySchedule(CriticalMachineKind kind, List<CriticalGeometry.Voxel> paid,
+        java.util.Map<String, Long> anchors, NBTTagCompound schedule) {
+        List<String> groups = new ArrayList<>(anchors.keySet());
+        if (kind == CriticalMachineKind.TURBINE)
+            groups.sort(java.util.Comparator.comparingInt(group -> group.charAt(group.length() - 1)));
+        java.util.Map<Long, Integer> installation = new java.util.HashMap<>();
+        List<Long> retained = new ArrayList<>();
+        for (String group : groups) {
+            CriticalGeometry.Voxel first = null;
+            for (CriticalGeometry.Voxel v : paid) if (v.stage == 4 && group.equals(v.group)
+                && (first == null || v.positionKey() < first.positionKey())) first = v;
+            check(first != null && first.positionKey() == anchors.get(group), "Signed minimum anchor " + group);
+            CriticalShellCatalog.Family family = CriticalShellCatalog.family(first.material);
+            List<Long> sorted = new ArrayList<>();
+            for (CriticalGeometry.Voxel v : paid) if (v.stage == 4 && group.equals(v.group)
+                && !CriticalStructures.isController(v) && CriticalShellCatalog.family(v.material) == family)
+                sorted.add(v.positionKey());
+            sorted.sort(Long::compare);
+            int[] stages = switch (kind) {
+                case SOLAR -> group.equals("receiver") ? new int[] { 8, 9, 9, 8, 7 } : new int[] { 7, 8, 8, 8, 9, 9, 8 };
+                case TURBINE -> group.startsWith("rotor_") ? new int[] { 7, 7, 8, 9, 9, 7, 7, 7 } : new int[] { 8, 9, 8 };
+                case BATTERY -> new int[] { 8, 7, 8, 9, 9, 7, 7, 7, 7, 8 };
+                case SUN -> new int[] { 8, 8, 9, 9, 7, 9, 8 };
+                default -> throw new AssertionError(kind);
+            };
+            // Transferred pipe, shaft and carbon bills lose their carrier but keep their physical stage.
+            int moved = switch (kind) {
+                case SOLAR -> group.equals("receiver") ? 3 : 6;
+                case TURBINE -> group.startsWith("rotor_") ? 6 : -1;
+                case BATTERY -> 8;
+                default -> -1;
+            };
+            for (int i = 0; i < stages.length; i++) {
+                Long key = sorted.get(i);
+                check(installation.put(key, stages[i]) == null, "Distinct v9 position " + key);
+                if (i != moved) retained.add(key);
+            }
+        }
+        NBTTagList units = schedule.getTagList("carriers", 10);
+        check(units.tagCount() == retained.size(), "Retained v9 carriers " + kind);
+        for (int i = 0; i < retained.size(); i++)
+            check(units.getCompoundTagAt(i).getLong("position") == retained.get(i), "Carrier order " + kind + "/" + i);
+        NBTTagList work = schedule.getTagList("workSchedule", 10);
+        check(work.tagCount() == paid.size(), "Exact paid position count " + kind);
+        int body = 0, equipment = paid.size() - installation.size() - 1;
+        for (CriticalGeometry.Voxel v : paid) {
+            Integer stage = CriticalStructures.isController(v) ? Integer.valueOf(9) : installation.get(v.positionKey());
+            NBTTagCompound entry = work.getCompoundTagAt(stage == null ? body++ : equipment++);
+            if (stage == null) stage = switch (CriticalShellCatalog.family(v.material)) {
+                case S, H -> 4;
+                case E, F -> 5;
+                case O, G, M, C -> 6;
+            };
+            if (entry.getLong("position") != v.positionKey() || entry.getInteger("stage") != stage)
+                throw new AssertionError("Changed v9 work order or stage " + kind + "/" + v.positionKey());
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static void productionLayouts() throws Exception {
         java.lang.reflect.Field access = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); access.setAccessible(true);
@@ -287,13 +362,19 @@ public final class CriticalConstructionEconomyContract {
             check(mains == 1 && paid.size() - 1 == expectedShells[k], "Real compiled r31 " + kinds[k]
                 + " shell total and separate main actual=" + (paid.size() - mains) + "/" + mains + " stages=" + Arrays.toString(stages));
             check(Arrays.equals(stages, expectedStages[k]), "Real compiled r31 " + kinds[k] + " all four stage identities resolve");
-            java.util.Map<String, Long> carriers = CriticalConstructionEconomy.carrierPositions(kinds[k], paid);
+            CountedPaid counted = new CountedPaid(paid);
+            java.util.Map<String, Long> carriers = CriticalConstructionEconomy.carrierPositions(kinds[k], counted);
+            check(counted.reads <= paid.size(), "Carrier selector visits paid positions at most once " + kinds[k]);
             check(carriers.size() == expectedCarriers[k] && new java.util.HashSet<>(carriers.values()).size() == carriers.size(),
                 "Real compiled r31 " + kinds[k] + " every macro unit owns one distinct stable equipment carrier");
             int surplus = 0;
             for (int quantity : quantities.values()) surplus += (quantity + 15) / 16 * 16 - quantity;
             check(surplus == expectedSurplus[k], "Full-job per-identity manufacturing rounds once and leaves the original-table surplus");
-            CriticalConstructionEconomy frozen = CriticalConstructionEconomy.freeze(config, paid, layout.cacheKey());
+            counted.reads = 0;
+            CriticalConstructionEconomy frozen = CriticalConstructionEconomy.freeze(config, counted, layout.cacheKey());
+            check(counted.reads <= 6L * paid.size(), "Bounded full-list reads " + kinds[k] + "/" + counted.reads);
+            System.out.println("FREEZE kind=" + kinds[k] + " paid=" + paid.size() + " groups=" + carriers.size()
+                + " legacyPaidReads=" + (3L * carriers.size() + 30) * paid.size() + " paidReads=" + counted.reads);
             check(frozen.version() == 9 && count(frozen.demand(), CONTROLLER) == 1, "New full job freezes v9 and one complete controller " + kinds[k]);
             check(count(frozen.demand(), SINGULARITY) == expectedSingularities[k], "New construction adds the complete machine-specific singularity price " + kinds[k]);
             long shellsPaid = 0;
@@ -383,6 +464,7 @@ public final class CriticalConstructionEconomyContract {
                     "SUN sensing/wiring row pays all sensors, circuits, fine wires and the controller");
             }
             NBTTagCompound schedule = new NBTTagCompound(); frozen.write(schedule);
+            verifySchedule(kinds[k], paid, carriers, schedule);
             CriticalConstructionEconomy restored = CriticalConstructionEconomy.read(schedule);
             boolean rowsEqual = true;
             for (CriticalGeometry.Voxel voxel : paid) rowsEqual &= restored.stage(voxel) == frozen.stage(voxel);

@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.critical;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,11 +45,6 @@ public final class CriticalConstructionEconomy {
     private final Map<Long, ItemStack[]> carriers;
     private ItemStack[] demand;
 
-    private CriticalConstructionEconomy(String layoutKey, ItemStack controller, Map<String, ItemStack> shells,
-        Map<Long, ItemStack[]> carriers, ItemStack[] demand) {
-        this(2, layoutKey, controller, shells, carriers, demand);
-    }
-
     private CriticalConstructionEconomy(int version, String layoutKey, ItemStack controller,
         Map<String, ItemStack> shells, Map<Long, ItemStack[]> carriers, ItemStack[] demand) {
         this.version = version;
@@ -65,15 +61,15 @@ public final class CriticalConstructionEconomy {
         Map<String, ItemStack> shells = new LinkedHashMap<>();
         Map<Long, ItemStack[]> carriers = new LinkedHashMap<>();
         ItemStack controller = controller(config.kind);
-        for (CriticalGeometry.Voxel voxel : paid) if (!CriticalStructures.isController(voxel)) {
-            String canonical = CriticalMaterialDefinitions.canonicalId(voxel.material);
-            shells.putIfAbsent(voxel.material, CriticalShellCatalog.shell(canonical, 1));
-        }
+        Map<String, Long> anchors = carrierPositions(config.kind, paid);
+        for (CriticalGeometry.Voxel voxel : paid) if (!CriticalStructures.isController(voxel)) shells.computeIfAbsent(
+            voxel.material,
+            alias -> CriticalShellCatalog.shell(CriticalMaterialDefinitions.canonicalId(alias), 1));
         switch (config.kind) {
             case SOLAR -> {
                 for (int n = 0; n < 8; n++) carrier(
                     carriers,
-                    paid,
+                    anchors,
                     "petal_" + n,
                     new ItemStack[] { ItemList.Electric_Motor_UHV.get(4), ItemList.Electric_Pump_UHV.get(16),
                         ItemList.Field_Generator_UHV.get(2), ItemList.Emitter_UHV.get(16), ItemList.Sensor_UHV.get(4),
@@ -81,7 +77,7 @@ public final class CriticalConstructionEconomy {
                         ore(OrePrefixes.pipeMedium, Materials.Neutronium, 64) });
                 carrier(
                     carriers,
-                    paid,
+                    anchors,
                     "receiver",
                     new ItemStack[] { ItemList.Electric_Pump_UHV.get(48), ItemList.Sensor_UHV.get(16),
                         ore(OrePrefixes.circuit, Materials.UHV, 16),
@@ -92,7 +88,7 @@ public final class CriticalConstructionEconomy {
                 for (int n = 0; n < 4; n++) {
                     carrier(
                         carriers,
-                        paid,
+                        anchors,
                         "rotor_" + n,
                         new ItemStack[] { ItemList.Electric_Motor_UHV.get(48), ItemList.Electric_Piston_UHV.get(32),
                             ItemList.Field_Generator_UHV.get(8), ItemList.Sensor_UHV.get(8),
@@ -102,7 +98,7 @@ public final class CriticalConstructionEconomy {
                             quantity(ore(OrePrefixes.rotor, Materials.NaquadahAlloy, 1), 96) });
                     carrier(
                         carriers,
-                        paid,
+                        anchors,
                         "guide_vane_" + n,
                         new ItemStack[] { ItemList.Electric_Pump_UHV.get(16),
                             ore(OrePrefixes.circuit, Materials.UHV, 8),
@@ -112,7 +108,7 @@ public final class CriticalConstructionEconomy {
             case BATTERY -> {
                 for (int n = 0; n < 4; n++) carrier(
                     carriers,
-                    paid,
+                    anchors,
                     "electrode_" + n,
                     new ItemStack[] { ItemList.Electric_Pump_UHV.get(48), ItemList.Electric_Motor_UHV.get(16),
                         ItemList.Emitter_UHV.get(8), ItemList.Sensor_UHV.get(16),
@@ -125,7 +121,7 @@ public final class CriticalConstructionEconomy {
             case SUN -> {
                 for (int n = 0; n < 4; n++) carrier(
                     carriers,
-                    paid,
+                    anchors,
                     "confinement_" + n,
                     new ItemStack[] { quantity(ItemList.Field_Generator_UHV.get(1), 96), ItemList.Emitter_UHV.get(48),
                         ItemList.Sensor_UHV.get(16), ore(OrePrefixes.circuit, Materials.UHV, 32),
@@ -135,19 +131,13 @@ public final class CriticalConstructionEconomy {
             }
             default -> throw new IllegalArgumentException("Unsupported RC2 construction kind " + config.kind);
         }
-        CriticalConstructionEconomy partial = new CriticalConstructionEconomy(
-            layoutKey,
-            controller,
-            shells,
-            carriers,
-            new ItemStack[0]);
         CriticalConstructionEconomy result = new CriticalConstructionEconomy(
             VERSION,
             layoutKey,
             controller,
             shells,
             carriers,
-            partial.costs(paid, 0, paid.size()));
+            new ItemStack[0]);
         // UV fusion plasmas join/condition the structure; UHV grade-7 water flushes and cools the work.
         // Volumes are per paid position, except equipment recipes which belong to one macro-unit carrier.
         result.baseFluids.put(1, media(9, 0, 0, 125));
@@ -267,41 +257,36 @@ public final class CriticalConstructionEconomy {
         Map<String, ItemStack> standard = new LinkedHashMap<>();
         for (String alias : shells.keySet())
             standard.put(alias, CriticalShellCatalog.shell(CriticalShellCatalog.family(alias).identities.get(0), 1));
-        Map<Long, ItemStack[]> equipment = new LinkedHashMap<>();
-        // Keep each macro unit's complete equipment count. Each component gets a genuine deterministic
-        // installation carrier of the same shell family, instead of hiding a ten-item bill in one row.
-        for (Map.Entry<Long, ItemStack[]> unit : carriers.entrySet()) {
-            CriticalGeometry.Voxel anchor = null;
-            for (CriticalGeometry.Voxel voxel : paid) if (voxel.positionKey() == unit.getKey()) anchor = voxel;
-            if (anchor == null) throw new IllegalStateException("Missing equipment anchor");
-            List<CriticalGeometry.Voxel> candidates = new ArrayList<>();
-            for (CriticalGeometry.Voxel voxel : paid) if (voxel.stage == 4 && voxel.group.equals(anchor.group)
-                && !CriticalStructures.isController(voxel)
-                && same(standard.get(voxel.material), standard.get(anchor.material))) candidates.add(voxel);
-            candidates.sort(java.util.Comparator.comparingLong(CriticalGeometry.Voxel::positionKey));
-            if (candidates.size() < unit.getValue().length)
-                throw new IllegalStateException("Insufficient equipment carriers");
-            for (int i = 0; i < unit.getValue().length; i++) {
-                long key = candidates.get(i)
-                    .positionKey();
-                if (equipment.put(key, new ItemStack[] { unit.getValue()[i].copy() }) != null)
-                    throw new IllegalStateException("Overlapping equipment carriers");
-            }
+        Map<Long, CriticalGeometry.Voxel> anchors = new HashMap<>();
+        Map<String, List<CriticalGeometry.Voxel>> groups = new HashMap<>();
+        for (CriticalGeometry.Voxel voxel : paid) {
+            long key = voxel.positionKey();
+            if (carriers.containsKey(key)) anchors.put(key, voxel);
+            if (voxel.stage == 4 && !CriticalStructures.isController(voxel))
+                groups.computeIfAbsent(voxel.group, ignored -> new ArrayList<>())
+                    .add(voxel);
         }
-        CriticalConstructionEconomy basis = new CriticalConstructionEconomy(
-            VERSION,
-            layoutKey,
-            controller,
-            standard,
-            equipment,
-            new ItemStack[0]);
+        Map<Long, ItemStack[]> equipment = new LinkedHashMap<>();
+        for (Map.Entry<Long, ItemStack[]> unit : carriers.entrySet()) {
+            CriticalGeometry.Voxel anchor = anchors.get(unit.getKey());
+            if (anchor == null) throw new IllegalStateException("Missing equipment anchor");
+            ItemStack[] bill = unit.getValue();
+            long[] positions = equipmentPositions(
+                groups.getOrDefault(anchor.group, java.util.Collections.emptyList()),
+                standard,
+                standard.get(anchor.material),
+                bill.length);
+            for (int i = 0; i < bill.length; i++)
+                if (equipment.put(positions[i], new ItemStack[] { bill[i].copy() }) != null)
+                    throw new IllegalStateException("Overlapping equipment carriers");
+        }
         CriticalConstructionEconomy next = new CriticalConstructionEconomy(
             VERSION,
             layoutKey,
             controller,
             standard,
             equipment,
-            basis.costs(paid, 0, paid.size()));
+            new ItemStack[0]);
         next.baseFluids.putAll(baseFluids);
         next.materialFluids.putAll(materialFluids);
         List<CriticalGeometry.Voxel> body = new ArrayList<>(), installation = new ArrayList<>();
@@ -310,12 +295,18 @@ public final class CriticalConstructionEconomy {
                 .add(voxel);
         next.assignRows(body, 4);
         next.assignRows(installation, 7);
-        // Each new job freezes a local machine-specific commissioning recipe at every position.
-        for (CriticalGeometry.Voxel voxel : paid)
-            next.positionFluids.put(voxel.positionKey(), commissioningMedia(kind, next.stage(voxel)));
+        // Rounding depends on paid order. Transfers move bills, never the frozen position stages.
+        List<List<CriticalGeometry.Voxel>> rows = new ArrayList<>(6);
+        for (int i = 0; i < 6; i++) rows.add(new ArrayList<>());
+        for (CriticalGeometry.Voxel voxel : paid) {
+            int stage = next.stage(voxel);
+            rows.get(stage - 4)
+                .add(voxel);
+            next.positionFluids.put(voxel.positionKey(), commissioningMedia(kind, stage));
+        }
         int[][] workSteps = new int[2][3];
         for (int group = 1; group <= 2; group++) for (int row = 0; row < 3; row++) {
-            List<CriticalGeometry.Voxel> positions = next.displayRow(group, row, paid);
+            List<CriticalGeometry.Voxel> positions = rows.get((group - 1) * 3 + row);
             ItemStack[] items = next.costs(positions, 0, positions.size());
             FluidStack[] fluids = next.fluidCosts(positions, 0, positions.size());
             // Freeze exactly the previous material/fluid totals before reallocating complete components.
@@ -332,20 +323,45 @@ public final class CriticalConstructionEconomy {
             default -> {}
         }
         for (int group = 1; group <= 2; group++) for (int row = 0; row < 3; row++) {
-            List<CriticalGeometry.Voxel> positions = next.displayRow(group, row, paid);
+            List<CriticalGeometry.Voxel> positions = rows.get((group - 1) * 3 + row);
             int steps = workSteps[group - 1][row];
             next.installSingularities(positions, Math.multiplyExact(steps, singularitiesPerStep(kind, group, row)));
-            ItemStack[] items = orderCommissioningItems(next.costs(positions, 0, positions.size()), kind, group, row);
+            ItemStack[] totals = next.costs(positions, 0, positions.size());
             FluidStack[] fluids = next.fluidCosts(positions, 0, positions.size());
+            if (totals.length > 6 || fluids.length > 2)
+                throw new IllegalStateException("Construction row exceeds six items/two fluids");
+            ItemStack[] items = orderCommissioningItems(totals, kind, group, row);
             next.stepProfiles
                 .put((group == 1 ? 4 : 7) + row, new DisplayRow(steps, divide(items, steps), divide(fluids, steps)));
         }
         next.demand = next.costs(paid, 0, paid.size());
-        for (int group = 1; group <= 2; group++)
-            for (int row = 0; row < 3; row++) if (next.itemsForDisplayRow(group, row, paid).length > 6
-                || next.fluidsForDisplayRow(group, row, paid).length > 2)
-                throw new IllegalStateException("Construction row exceeds six items/two fluids");
         return next;
+    }
+
+    /** Keep the first bill-sized prefix in signed key order, including ties for the overlap check. */
+    static long[] equipmentPositions(List<CriticalGeometry.Voxel> group, Map<String, ItemStack> standard,
+        ItemStack shell, int count) {
+        if (count == 0) return new long[0];
+        long[] keys = new long[count];
+        int size = 0;
+        for (CriticalGeometry.Voxel voxel : group) {
+            long key = voxel.positionKey();
+            if (size == count && key >= keys[count - 1]) continue;
+            if (!same(standard.get(voxel.material), shell)) continue;
+            size = insertSmallestKey(keys, size, count, key);
+        }
+        if (size < count) throw new IllegalStateException("Insufficient equipment carriers");
+        return keys;
+    }
+
+    static int insertSmallestKey(long[] keys, int size, int count, long key) {
+        int slot = Math.min(size, count - 1);
+        while (slot > 0 && key < keys[slot - 1]) {
+            keys[slot] = keys[slot - 1];
+            slot--;
+        }
+        keys[slot] = key;
+        return size < count ? size + 1 : size;
     }
 
     /** The doses follow each machine's load paths, heat transfer and active working assemblies. */
@@ -726,18 +742,10 @@ public final class CriticalConstructionEconomy {
         fluids.add(fluid.copy());
     }
 
-    private static void carrier(Map<Long, ItemStack[]> carriers, List<CriticalGeometry.Voxel> paid, String group,
+    private static void carrier(Map<Long, ItemStack[]> carriers, Map<String, Long> anchors, String group,
         ItemStack[] bill) {
-        long position = carrierPosition(paid, group);
-        if (carriers.put(position, bill) != null) throw new IllegalStateException("Duplicate equipment carrier");
-    }
-
-    private static long carrierPosition(List<CriticalGeometry.Voxel> paid, String group) {
-        CriticalGeometry.Voxel first = null;
-        for (CriticalGeometry.Voxel voxel : paid) if (voxel.stage == 4 && group.equals(voxel.group)
-            && (first == null || voxel.positionKey() < first.positionKey())) first = voxel;
-        if (first == null) throw new IllegalStateException("Missing RC2 equipment carrier " + group);
-        return first.positionKey();
+        if (carriers.put(anchors.get(group), bill) != null)
+            throw new IllegalStateException("Duplicate equipment carrier");
     }
 
     /** Read-only layout gate, using the exact carrier selector used when freezing prices. */
@@ -752,7 +760,16 @@ public final class CriticalConstructionEconomy {
             case SUN -> new String[] { "confinement_0", "confinement_1", "confinement_2", "confinement_3" };
             default -> throw new IllegalArgumentException("Unsupported RC2 equipment layout " + kind);
         };
-        for (String group : groups) result.put(group, carrierPosition(paid, group));
+        Map<String, CriticalGeometry.Voxel> minima = new HashMap<>();
+        for (CriticalGeometry.Voxel voxel : paid) if (voxel.stage == 4) {
+            CriticalGeometry.Voxel prior = minima.get(voxel.group);
+            if (prior == null || voxel.positionKey() < prior.positionKey()) minima.put(voxel.group, voxel);
+        }
+        for (String group : groups) {
+            CriticalGeometry.Voxel first = minima.get(group);
+            if (first == null) throw new IllegalStateException("Missing RC2 equipment carrier " + group);
+            result.put(group, first.positionKey());
+        }
         return java.util.Collections.unmodifiableMap(result);
     }
 

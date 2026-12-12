@@ -974,7 +974,10 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             int x = wx(voxel), y = wy(voxel), z = wz(voxel);
             if (!worldObj.getChunkProvider()
                 .chunkExists(x >> 4, z >> 4)) return CriticalStructureMonitor.Sample.UNLOADED;
-            if (isNativeTilePending(voxel)) return CriticalStructureMonitor.Sample.UNLOADED;
+            if (worldObj.getBlock(x, y, z) == gregtech.api.GregTechAPI.sBlockMachines
+                && (CriticalStructures.isHatchPosition(this, voxel) || CriticalStructures.isController(voxel)
+                    || CriticalStructures.isOptionalWorkPort(voxel))
+                && missingNativeTile(worldObj.getTileEntity(x, y, z))) return CriticalStructureMonitor.Sample.UNLOADED;
             boolean matches = optional ? worldObj.isAirBlock(x, y, z) || isStandardHatch(voxel) : matches(voxel);
             if (!optional && !matches) observeDamagedPlacement(voxel);
             rememberDamage(voxel, !matches);
@@ -989,25 +992,69 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     /** A native machine block can arrive before its GT tile/meta during chunk restoration. */
-    private boolean isNativeTilePending(CriticalGeometry.Voxel voxel) {
-        int x = wx(voxel), y = wy(voxel), z = wz(voxel);
-        if (!worldObj.getChunkProvider()
-            .chunkExists(x >> 4, z >> 4)) return true;
-        if (worldObj.getBlock(x, y, z) != gregtech.api.GregTechAPI.sBlockMachines) return false;
-        if (!CriticalStructures.isHatchPosition(this, voxel) && !CriticalStructures.isController(voxel)
-            && !CriticalStructures.isOptionalWorkPort(voxel)) return false;
-        TileEntity tile = worldObj.getTileEntity(x, y, z);
+    private static boolean missingNativeTile(TileEntity tile) {
         return tile == null || tile instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity gt
             && gt.getMetaTileEntity() == null;
     }
 
+    static boolean needsNativeScan(boolean loaded, boolean cachedGeometry, boolean preservingHeat) {
+        return loaded && (!cachedGeometry || preservingHeat);
+    }
+
     public boolean areLoomNativeTilesPending() {
-        if (worldObj == null) return true;
-        for (CriticalGeometry.Voxel voxel : CriticalCompiledLayout.forState(this)
-            .hatchPorts()) if (isNativeTilePending(voxel)) return true;
-        for (CriticalGeometry.Voxel voxel : CriticalCompiledLayout.forState(this)
-            .voxels(CriticalCompiledLayout.Role.CONTROLLER)) if (isNativeTilePending(voxel)) return true;
-        return false;
+        net.minecraft.world.World world = worldObj;
+        if (world == null) return true;
+        CriticalLayoutDefinition def = CriticalLayoutDefinition.forState(this);
+        CriticalCompiledLayout compiled = CriticalCompiledLayout.get(def, getConfiguration());
+        NativeTileScan scan = new NativeTileScan(def, loomController, getStructureFacing(), xCoord, yCoord, zCoord) {
+
+            @Override
+            boolean chunkExists(int x, int z) {
+                return world.getChunkProvider()
+                    .chunkExists(x, z);
+            }
+
+            @Override
+            boolean pendingLoaded(int x, int y, int z) {
+                return world.getBlock(x, y, z) == gregtech.api.GregTechAPI.sBlockMachines
+                    && missingNativeTile(world.getTileEntity(x, y, z));
+            }
+        };
+        // Both indices already enforce the native role predicate, including optional ports.
+        return scan.pending(compiled.hatchPorts())
+            || scan.pending(compiled.voxels(CriticalCompiledLayout.Role.CONTROLLER));
+    }
+
+    /** One server-thread scan. Only the coordinate frame is fixed, never chunk or tile readiness. */
+    abstract static class NativeTileScan {
+
+        private final int originX, originY, originZ, cos, sin;
+
+        NativeTileScan(CriticalLayoutDefinition layout, boolean selector, ForgeDirection frame, int x, int y, int z) {
+            cos = CriticalStructureAlignment.rotateX(1, 0, frame);
+            sin = CriticalStructureAlignment.rotateZ(1, 0, frame);
+            int cx = layout.controllerX(), cz = layout.controllerZ(selector);
+            originX = x - cx * cos + cz * sin;
+            originY = y - layout.controllerY();
+            originZ = z - cx * sin - cz * cos;
+        }
+
+        private boolean pending(List<CriticalGeometry.Voxel> cells) {
+            for (int i = 0; i < cells.size(); i++) {
+                CriticalGeometry.Voxel cell = cells.get(i);
+                if (pending(cell.x, cell.y, cell.z)) return true;
+            }
+            return false;
+        }
+
+        final boolean pending(int x, int y, int z) {
+            int wx = originX + x * cos - z * sin, wz = originZ + x * sin + z * cos;
+            return !chunkExists(wx >> 4, wz >> 4) || pendingLoaded(wx, originY + y, wz);
+        }
+
+        abstract boolean chunkExists(int x, int z);
+
+        abstract boolean pendingLoaded(int x, int y, int z);
     }
 
     /** Precise dependency lookup, shared by block, metadata and TE lifecycle notifications. */
@@ -2459,8 +2506,13 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (!placementInvalidationsReconciled) reconcilePlacementInvalidations();
         updateSolarPowerDemand();
         boolean loomLoaded = areLoomChunksLoaded();
-        boolean loomNativePending = loomLoaded && areLoomNativeTilesPending();
-        boolean loomGeometry = loomLoaded && isLoomGeometryValid();
+        com.miaokatze.gtsr.common.machine.MTECriticalMachine machine = gtMachine();
+        boolean recovering = state == 2
+            && com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery.isRecovering(machine);
+        boolean cachedGeometry = loomLoaded && !recovering && machine != null && machine.hasCachedLoomGeometry(this);
+        boolean loomNativePending = needsNativeScan(loomLoaded, cachedGeometry, recovering)
+            && areLoomNativeTilesPending();
+        boolean loomGeometry = cachedGeometry || loomLoaded && isLoomGeometryValid();
         // Positive loom damage revokes protection before this tick can preserve any heat.
         if (loomLoaded && !loomGeometry && !loomNativePending) revokeGeometryValidation();
         boolean loomPending = !loomLoaded || loomNativePending

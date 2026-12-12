@@ -647,6 +647,14 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             && tile.getMetaTileEntity() instanceof MTECriticalMachine machine ? machine : this;
     }
 
+    /** Only the current owner can reuse a positive verdict. Cold or pending owners must recheck their ports. */
+    public boolean hasCachedLoomGeometry(CriticalMachineState expected) {
+        return state == expected && loomGeometryValid
+            && !loomValidationPending
+            && loomValidationTick != Long.MIN_VALUE
+            && getCriticalState() == expected;
+    }
+
     public boolean isLoomGeometryValid() {
         MTECriticalMachine owner = loomValidationOwner();
         if (owner != this) return owner.isLoomGeometryValid();
