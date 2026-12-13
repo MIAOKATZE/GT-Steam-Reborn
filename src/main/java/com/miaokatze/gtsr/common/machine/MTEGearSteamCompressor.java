@@ -217,6 +217,23 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     public long mWaterOutputLastTick = 0;
     /** Water numerator carried in twentieths of a litre; only paid cycles advance it. */
     private int mWaterOutputRemainder;
+    private final Set<Fluid> probedFluidsScratch = new HashSet<>();
+    private FluidStack steamProbeScratch;
+
+    /**
+     * Pure-Java 20-tick adaptive batching helper for {@link MTEGearSteamCompressor}.
+     */
+    public static final class BatchCycle {
+
+        public static final int MAX_BATCH_TICKS = 20;
+
+        private BatchCycle() {}
+
+        public static int computeBatchTicks(long availableSteam, long steamPerTick) {
+            if (steamPerTick <= 0L || availableSteam < steamPerTick) return 0;
+            return (int) Math.min(MAX_BATCH_TICKS, availableSteam / steamPerTick);
+        }
+    }
 
     public MTEGearSteamCompressor(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -477,10 +494,56 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         return !mSteamCoolingHatches.isEmpty() || !mPressureCoolingHatches.isEmpty();
     }
 
-    private boolean depleteSteam(long required) {
+    private FluidStack reuseSteamProbe(FluidStack template, int amount) {
+        if (steamProbeScratch != null && steamProbeScratch.isFluidEqual(template)) {
+            steamProbeScratch.amount = amount;
+            return steamProbeScratch;
+        }
+        steamProbeScratch = new FluidStack(template, amount);
+        return steamProbeScratch;
+    }
+
+    private long probeAvailableSteam(long maxNeeded) {
+        if (maxNeeded <= 0) return 0;
         if (PipelessSteamSupport.count(this) > 0) {
-            if (required <= 0) return true;
-            if (!hasEnoughSteam(required)) return false;
+            long available = 0;
+            for (FluidStack fluid : IndependentSteamSupport.steamKinds(this, getStoredFluids(), mPressureSteamInputs)) {
+                available += IndependentSteamSupport
+                    .available(this, mInputHatches, mPressureSteamInputs, fluid, maxNeeded - available);
+                if (available >= maxNeeded) return maxNeeded;
+            }
+            return available;
+        }
+        long available = 0;
+        probedFluidsScratch.clear();
+        List<FluidStack> stored = getStoredFluids();
+        int probeCap = (int) Math.min(maxNeeded, Integer.MAX_VALUE);
+        for (int i = 0, n = stored.size(); i < n; i++) {
+            FluidStack fs = stored.get(i);
+            if (fs == null || !GTModHandler.isAnySteam(fs) || fs.amount <= 0) continue;
+            if (!probedFluidsScratch.add(fs.getFluid())) continue;
+            available += GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, reuseSteamProbe(fs, probeCap));
+            if (available >= maxNeeded) return maxNeeded;
+        }
+        for (int i = 0, n = mPressureSteamInputs.size(); i < n; i++) {
+            MTEHatchPressureSteamInput hatch = mPressureSteamInputs.get(i);
+            FluidStack fs = hatch.getFluid();
+            if (fs != null && GTModHandler.isAnySteam(fs) && fs.amount > 0) {
+                available += fs.amount;
+                if (available >= maxNeeded) return maxNeeded;
+            }
+        }
+        return available;
+    }
+
+    private boolean depleteSteam(long required) {
+        return depleteSteam(required, false);
+    }
+
+    private boolean depleteSteam(long required, boolean alreadyVerified) {
+        if (required <= 0) return true;
+        if (!alreadyVerified && !hasEnoughSteam(required)) return false;
+        if (PipelessSteamSupport.count(this) > 0) {
             long remaining = required;
             for (FluidStack fluid : IndependentSteamSupport.steamKinds(this, getStoredFluids(), mPressureSteamInputs)) {
                 long amount = Math.min(
@@ -491,22 +554,18 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             }
             return remaining <= 0;
         }
-        if (required <= 0) return true;
-        // v1.10.61：先探测后实扣——原实现在门控后直接扣减，不足时窗口内已真实消耗的蒸汽
-        // 由 endRecipeProcessing 结算，导致每 idle tick 损失 ≤1280L 蒸汽。
-        if (!hasEnoughSteam(required)) return false;
         long remaining = required;
-        // v1.10.8：mInputHatches 段改用 GTSRHatchFluidAccess.depleteFluidAcross 跨仓按需取流。
-        // 原实现用 getStoredFluids() 聚合（对 MTEHatchInputME 按流体类型去重——同流体跨多
-        // ME 仓只算最后一只，导致多 ME 仓供汽时欠计/误报 NO_FUEL）。
-        for (FluidStack fs : getStoredFluids()) {
+        List<FluidStack> stored = getStoredFluids();
+        for (int i = 0, n = stored.size(); i < n; i++) {
+            FluidStack fs = stored.get(i);
             if (fs == null || !GTModHandler.isAnySteam(fs) || fs.amount <= 0 || remaining <= 0) continue;
             int toDrain = (int) Math.min(remaining, fs.amount);
-            int drained = GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(fs, toDrain));
+            int drained = GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, reuseSteamProbe(fs, toDrain));
             remaining -= drained;
             if (remaining <= 0) return true;
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (int i = 0, n = mPressureSteamInputs.size(); i < n; i++) {
+            MTEHatchPressureSteamInput hatch = mPressureSteamInputs.get(i);
             FluidStack fs = hatch.getFluid();
             if (fs != null && GTModHandler.isAnySteam(fs) && fs.amount > 0) {
                 int canDrain = (int) Math.min(remaining, fs.amount);
@@ -518,39 +577,8 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         return remaining <= 0;
     }
 
-    /**
-     * v1.10.61：跨仓探测蒸汽可得量（仅模拟，不消耗）。输入仓段经
-     * GTSRHatchFluidAccess.probeFluidAmountAcross 逐仓 getTankInfo 探测（同流体跨多仓/ME
-     * 网络正确合计，按流体去重防 getStoredFluids 对普通仓逐仓出条目造成双计）；压力蒸汽
-     * 输入仓为本地罐直接读存量。合计 ≥ required 才算充足，供 depleteSteam 先探测后实扣。
-     */
     private boolean hasEnoughSteam(long required) {
-        if (PipelessSteamSupport.count(this) > 0) {
-            long available = 0;
-            for (FluidStack fluid : IndependentSteamSupport.steamKinds(this, getStoredFluids(), mPressureSteamInputs)) {
-                available += IndependentSteamSupport
-                    .available(this, mInputHatches, mPressureSteamInputs, fluid, required);
-                if (available >= required) break;
-            }
-            return available >= required;
-        }
-        long available = 0;
-        Set<Fluid> probedFluids = new HashSet<>();
-        for (FluidStack fs : getStoredFluids()) {
-            if (fs == null || !GTModHandler.isAnySteam(fs) || fs.amount <= 0) continue;
-            if (!probedFluids.add(fs.getFluid())) continue;
-            available += GTSRHatchFluidAccess
-                .probeFluidAmountAcross(mInputHatches, new FluidStack(fs, (int) Math.min(required, Integer.MAX_VALUE)));
-            if (available >= required) return true;
-        }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
-            FluidStack fs = hatch.getFluid();
-            if (fs != null && GTModHandler.isAnySteam(fs) && fs.amount > 0) {
-                available += fs.amount;
-                if (available >= required) return true;
-            }
-        }
-        return false;
+        return probeAvailableSteam(required) >= required;
     }
 
     private void outputSuperheatedSteam(long amount) {
@@ -594,16 +622,18 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         int tier = getEffectiveTier();
         if (tier <= 0 || tier > 2) return CheckRecipeResultRegistry.INTERNAL_ERROR;
 
-        long steamRequired = STEAM_CONSUMPTION_PER_SEC[tier] / 20;
-        if (!depleteSteam(steamRequired)) {
+        long steamPerTick = STEAM_CONSUMPTION_PER_SEC[tier] / 20;
+        long available = probeAvailableSteam(steamPerTick * BatchCycle.MAX_BATCH_TICKS);
+        int batchTicks = BatchCycle.computeBatchTicks(available, steamPerTick);
+        if (batchTicks <= 0 || !depleteSteam(steamPerTick * batchTicks, true)) {
             mSteamConsumedLastTick = 0;
             mSuperheatedOutputLastTick = 0;
             mWaterOutputLastTick = 0;
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
         }
 
-        long superheatedOut = SUPERHEATED_OUTPUT_PER_SEC[tier] / 20;
-        long waterNumerator = DISTILLED_WATER_OUTPUT_PER_SEC[tier] + mWaterOutputRemainder;
+        long superheatedOut = (SUPERHEATED_OUTPUT_PER_SEC[tier] / 20) * batchTicks;
+        long waterNumerator = DISTILLED_WATER_OUTPUT_PER_SEC[tier] * (long) batchTicks + mWaterOutputRemainder;
         long waterOut = waterNumerator / 20;
         mWaterOutputRemainder = (int) (waterNumerator % 20);
 
@@ -614,7 +644,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         mSuperheatedOutputLastTick = SUPERHEATED_OUTPUT_PER_SEC[tier];
         mWaterOutputLastTick = DISTILLED_WATER_OUTPUT_PER_SEC[tier];
 
-        mMaxProgresstime = 1;
+        mMaxProgresstime = batchTicks;
         mEUt = 0;
         return CheckRecipeResultRegistry.GENERATING;
     }

@@ -272,6 +272,11 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     // —— 蒸汽档位（checkProcessing 时缓存，供周期内每 tick 扣减与完成时产出）——
     private int mActiveGrade = -1;
     private boolean mActiveDense = false;
+    private int mUnbatchedTicksRemaining = 0;
+    private boolean mWeightCacheDirty = true;
+    private boolean mWeightCacheForActivePool = false;
+    private float mCachedFilteredWeightSum = 0.0f;
+    private double mCachedDirectionalLowestWeightSum = 0.0d;
     // 产出实数累积（NBT 持久化）
     private double mOreAccumulator = 0.0d;
     /** Exact remainder of an already-accounted ore group; never reroll or replay its placed prefix. */
@@ -677,6 +682,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     private void rebuildPool(List<String> abbrs) {
         mPoolDirty = false;
+        mWeightCacheDirty = true;
         mPool = buildPool(abbrs, mCurrentDimId);
         lastDimAbbr = abbrs.isEmpty() ? "None" : String.join("+", abbrs);
         mDefaultDimSupported = abbrs.isEmpty() && !mPool.isEmpty();
@@ -778,20 +784,45 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         } else {
             mFilteredOres.remove(id);
         }
+        mWeightCacheDirty = true;
         if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
+    }
+
+    private void refreshWeightCacheIfNeeded() {
+        boolean forActive = mMaxProgresstime > 0;
+        if (!mWeightCacheDirty && mWeightCacheForActivePool == forActive) return;
+        List<PoolDim> pool = forActive ? mActivePool : mPool;
+        float filteredSum = 0.0f;
+        List<Float> directionalWeights = mDirectionalOres.isEmpty() ? null : new ArrayList<>();
+        if (!mFilteredOres.isEmpty() || directionalWeights != null) {
+            for (PoolDim pd : pool) {
+                for (Map.Entry<GTUtility.ItemId, Float> entry : pd.dropMap.getInternalMap()
+                    .entrySet()) {
+                    GTUtility.ItemId key = entry.getKey();
+                    float w = entry.getValue();
+                    if (mFilteredOres.contains(key)) filteredSum += w;
+                    if (directionalWeights != null && mDirectionalOres.contains(key)) directionalWeights.add(w);
+                }
+            }
+        }
+        mCachedFilteredWeightSum = filteredSum;
+        if (directionalWeights == null || directionalWeights.isEmpty()) {
+            mCachedDirectionalLowestWeightSum = 0.0d;
+        } else {
+            Collections.sort(directionalWeights);
+            double sum = 0.0d;
+            for (int i = 0; i < Math.min(3, directionalWeights.size()); i++) sum += directionalWeights.get(i);
+            mCachedDirectionalLowestWeightSum = sum;
+        }
+        mWeightCacheForActivePool = forActive;
+        mWeightCacheDirty = false;
     }
 
     /** 被过滤矿石跨维权重和（蒸汽倍率加成用）。 */
     public float getFilteredWeightSum() {
         if (mFilteredOres.isEmpty()) return 0.0f;
-        float sum = 0.0f;
-        for (PoolDim pd : billingPool()) {
-            for (Map.Entry<GTUtility.ItemId, Float> entry : pd.dropMap.getInternalMap()
-                .entrySet()) {
-                if (mFilteredOres.contains(entry.getKey())) sum += entry.getValue();
-            }
-        }
-        return sum;
+        refreshWeightCacheIfNeeded();
+        return mCachedFilteredWeightSum;
     }
 
     // —— 定向模式（定向抽取：全部维度槽矿池 + 定向矿石集合，UU 物质驱动；v1.10.55 不再限制维度）——
@@ -813,6 +844,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         } else {
             mDirectionalOres.remove(id);
         }
+        mWeightCacheDirty = true;
         if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
     }
 
@@ -830,18 +862,9 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     /** 定向内容最低 3 个权重之和（跨池逐 (矿,维) 条目收集后取最小 3 个，不足 3 个累加全部；无定向返回 0）。 */
     private double getDirectionalLowestWeightSum() {
-        List<Float> weights = new ArrayList<>();
-        for (PoolDim pd : billingPool()) {
-            for (Map.Entry<GTUtility.ItemId, Float> entry : pd.dropMap.getInternalMap()
-                .entrySet()) {
-                if (mDirectionalOres.contains(entry.getKey())) weights.add(entry.getValue());
-            }
-        }
-        if (weights.isEmpty()) return 0.0d;
-        Collections.sort(weights);
-        double sum = 0.0d;
-        for (int i = 0; i < Math.min(3, weights.size()); i++) sum += weights.get(i);
-        return sum;
+        if (mDirectionalOres.isEmpty()) return 0.0d;
+        refreshWeightCacheIfNeeded();
+        return mCachedDirectionalLowestWeightSum;
     }
 
     /** 定向倍率 = 1 + 2500% ÷ 最低 3 个定向权重之和（权重和为 0 返回 0，表示不可运行）。 */
@@ -913,6 +936,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         } else {
             mFilteredOres.clear();
         }
+        mWeightCacheDirty = true;
         if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
     }
 
@@ -1125,6 +1149,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         boolean dense = probeGrade(grade, true, true);
         mActiveGrade = grade;
         mActiveDense = dense;
+        mUnbatchedTicksRemaining = 0;
+        mWeightCacheDirty = true;
         mActiveDimensionCount = mDimensionCount;
         mActivePool = mPool;
         mActiveDimensions = lastDimAbbr;
@@ -1317,18 +1343,40 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     @Override
     public boolean onRunningTick(ItemStack stack) {
         if (!super.onRunningTick(stack)) return false;
-        if (mActiveGrade >= 0 && payWorkingTick()) return true;
+        if (mActiveGrade < 0) {
+            mProgresstime = 0;
+            mMaxProgresstime = 0;
+            markDirty();
+            return false;
+        }
+        if (mUnbatchedTicksRemaining > 0) {
+            mUnbatchedTicksRemaining--;
+            if (payWorkingTicks(1)) return true;
+        } else if (mProgresstime % 20 == 0) {
+            int remainingInCycle = Math.max(1, mMaxProgresstime - mProgresstime);
+            int batchTicks = Math.min(20, remainingInCycle);
+            if (payWorkingTicks(batchTicks)) return true;
+            if (batchTicks > 1 && payWorkingTicks(1)) {
+                mUnbatchedTicksRemaining = batchTicks - 1;
+                return true;
+            }
+        } else {
+            return true;
+        }
         mProgresstime = 0;
         mMaxProgresstime = 0;
+        mUnbatchedTicksRemaining = 0;
         markDirty();
         return false;
     }
 
-    private boolean payWorkingTick() {
+    private boolean payWorkingTicks(int ticks) {
         double uuRate = getUUMultiplier();
         double steamMultiplier = mDirectionalMode ? DIRECTIONAL_STEAM_FACTOR * uuRate : getSteamMultiplier();
-        double steamDue = Math.ceil((mActiveDense ? DENSE_STEAM_PER_TICK : NORMAL_STEAM_PER_TICK) * steamMultiplier);
-        double uuTwentieths = mUuTwentieths + uuRate;
+        double steamPerTick = Math
+            .ceil((mActiveDense ? DENSE_STEAM_PER_TICK : NORMAL_STEAM_PER_TICK) * steamMultiplier);
+        double steamDue = steamPerTick * ticks;
+        double uuTwentieths = mUuTwentieths + uuRate * ticks;
         double uuBalance = uuTwentieths / 20.0d;
         // A cast to long saturates at 2^63. Such a bill cannot be paid in the native fluid ledger.
         if (!(steamDue >= 1 && steamDue < 0x1p63 && uuBalance >= 0 && uuBalance < 0x1p63)) return false;
@@ -1611,6 +1659,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         rebuildPool();
         mActiveGrade = -1;
         mActiveDense = false;
+        mUnbatchedTicksRemaining = 0;
+        mWeightCacheDirty = true;
         mActivePool = Collections.emptyList();
         if (mMaxProgresstime > 0) {
             NBTTagCompound cycle = aNBT.getCompoundTag("aggregationCycle");

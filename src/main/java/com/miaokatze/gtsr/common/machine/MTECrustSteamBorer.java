@@ -102,7 +102,27 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     private static final int[] COLD_TICKS = { 500, 500, 360, 270, 200, 140 };
     private static final int[] ORE_DRAWS = { 1, 1, 2, 4, 6, 10 };
     private final List<ItemStack> pendingOres = new ArrayList<>();
+    private final List<ItemStack> pendingRemainderScratch = new ArrayList<>();
     private int paidDrawCount = 1;
+
+    /**
+     * Pure-Java gate for output-full hibernation: retries pending ore flushes at 20-tick boundaries
+     * and only triggers {@code markDirty()} when at least one item actually moved.
+     */
+    public static final class OutputFlushGate {
+
+        public static final int RETRY_INTERVAL_TICKS = 20;
+
+        private OutputFlushGate() {}
+
+        public static boolean shouldRetryFlush(long tick, boolean hasPending) {
+            return hasPending && (tick % RETRY_INTERVAL_TICKS == 0L);
+        }
+
+        public static boolean didItemsMove(int totalBefore, int totalAfter) {
+            return totalAfter < totalBefore;
+        }
+    }
 
     private static IStructureDefinition<MTECrustSteamBorer> STRUCTURE_DEFINITION = null;
     private static ReviewedStructure<MTECrustSteamBorer> REVIEWED_DEFINITION;
@@ -453,7 +473,10 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
-        if (aBaseMetaTileEntity.isServerSide() && mMachine && !pendingOres.isEmpty()) flushPaidOres();
+        if (aBaseMetaTileEntity.isServerSide() && mMachine
+            && OutputFlushGate.shouldRetryFlush(aTick, !pendingOres.isEmpty())) {
+            flushPaidOres();
+        }
         super.onPostTick(aBaseMetaTileEntity, aTick);
         machineVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
         if (aTick % 20 != 0) return;
@@ -494,6 +517,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
 
     @Override
     protected void outputAfterRecipe() {
+        boolean added = false;
         if (dropMap != null && dropMap.getTotalWeight() > 0) {
             for (int draw = 0; draw < paidDrawCount; draw++) {
                 GTUtility.ItemId oreId = dropMap.nextOre();
@@ -501,25 +525,40 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                 if (ore == null) continue;
                 pendingOres.add(ore);
                 mLastOreName = ore.getDisplayName();
+                added = true;
             }
         }
         paidDrawCount = 1;
-        flushPaidOres();
+        boolean flushed = flushPaidOres();
+        if (added && !flushed) markDirty();
     }
 
-    private void flushPaidOres() {
-        if (pendingOres.isEmpty()) return;
+    private boolean flushPaidOres() {
+        if (pendingOres.isEmpty()) return false;
         var output = new ItemEjectionHelper(this);
-        List<ItemStack> remainder = new ArrayList<>();
-        for (ItemStack paid : pendingOres) {
+        pendingRemainderScratch.clear();
+        int totalBefore = 0;
+        int totalAfter = 0;
+        for (int i = 0, n = pendingOres.size(); i < n; i++) {
+            ItemStack paid = pendingOres.get(i);
+            totalBefore += paid.stackSize;
             ItemStack copy = paid.copy();
             output.ejectStack(copy);
-            if (copy.stackSize > 0) remainder.add(copy);
+            if (copy.stackSize > 0) {
+                totalAfter += copy.stackSize;
+                pendingRemainderScratch.add(copy);
+            }
+        }
+        if (!OutputFlushGate.didItemsMove(totalBefore, totalAfter)) {
+            pendingRemainderScratch.clear();
+            return false;
         }
         output.commit();
         pendingOres.clear();
-        pendingOres.addAll(remainder);
+        pendingOres.addAll(pendingRemainderScratch);
+        pendingRemainderScratch.clear();
         markDirty();
+        return true;
     }
 
     @Override

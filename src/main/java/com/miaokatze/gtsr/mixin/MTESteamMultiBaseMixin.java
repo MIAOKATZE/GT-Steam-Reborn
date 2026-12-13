@@ -8,6 +8,7 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,11 +27,13 @@ import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
+import com.miaokatze.gtsr.common.machine.base.MTEHighPressureFluidCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
+import com.miaokatze.gtsr.common.steam.SteamWorkTrancheHelper;
 
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -207,6 +210,15 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     private FluidStack gtsr$batchFuel;
 
     @Unique
+    private SteamFuel gtsr$batchSteamFuel;
+
+    @Unique
+    private MTEHatch gtsr$lastWorkingHatch;
+
+    @Unique
+    private FluidStack gtsr$lastWorkingIdentity;
+
+    @Unique
     private SteamFuel gtsr$tickFuel;
 
     @Unique
@@ -280,6 +292,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     @Unique
     private void gtsr$clearBatchWork() {
         gtsr$batchFuel = null;
+        gtsr$batchSteamFuel = null;
         gtsr$workDoneMillis = 0;
         gtsr$workTotalMillis = 0;
     }
@@ -343,6 +356,63 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
     }
 
     @Unique
+    private void gtsr$recordBatchPayment(FluidStack paidIdentity, SteamFuel fuel, int actual, int divisor) {
+        if (gtsr$batchFuel == null || !gtsr$batchFuel.isFluidEqual(paidIdentity)) {
+            gtsr$batchFuel = new FluidStack(paidIdentity, 1);
+        } else {
+            gtsr$batchFuel.amount = 1;
+        }
+        gtsr$batchSteamFuel = fuel;
+        SteamCoolingSupport.recordFuelPayment(this, gtsr$fuelAccount, fuel, actual, divisor);
+        gtsr$dirtyPending = true;
+    }
+
+    @Unique
+    private boolean gtsr$hasFuelCoolingReceiver(SteamFuel fuel) {
+        if (fuel.condenses()) {
+            for (int i = 0, n = gtsr$mSteamCoolingHatches.size(); i < n; i++) {
+                MTESteamCoolingHatch h = gtsr$mSteamCoolingHatches.get(i);
+                if (h != null && h.isValid()) return true;
+            }
+        }
+        for (int i = 0, n = gtsr$mPressureCoolingHatches.size(); i < n; i++) {
+            MTEPressureSteamCoolingHatch h = gtsr$mPressureCoolingHatches.get(i);
+            if (h != null && h.isValid()
+                && (fuel == SteamFuel.SUPERHEATED || h instanceof MTEHighPressureFluidCoolingHatch)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Unique
+    private FluidStack gtsr$probeCachedHatchFuel(SteamFuel fuel, int rank, long remaining, long rate) {
+        if (fuel == null || !fuel.isAllowed(rank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel) return null;
+        int budget = gtsr$tickFuel == null ? 1000 * fuel.speed() : gtsr$workBudget;
+        int work = (int) Math.min(budget, remaining);
+        if (work <= 0 || rate > Long.MAX_VALUE / work) return null;
+        long needed = gtsr$fuelAccount.required(fuel, rate * work, 1000 * fuel.billingDivisor());
+        if (needed > Integer.MAX_VALUE) return null;
+        FluidStack prototype = gtsr$lastWorkingIdentity != null && SteamFuel.of(gtsr$lastWorkingIdentity) == fuel
+            ? gtsr$lastWorkingIdentity
+            : null;
+        if (prototype == null) {
+            Fluid resolved = fuel.resolveFluid();
+            if (resolved == null) return null;
+            prototype = new FluidStack(resolved, 1);
+        }
+        if (needed == 0) return prototype;
+        MTEHatch cached = gtsr$lastWorkingHatch;
+        if (cached == null || !cached.isValid()) {
+            gtsr$lastWorkingHatch = null;
+            gtsr$lastWorkingIdentity = null;
+            return null;
+        }
+        FluidStack sim = GTSRHatchFluidAccess.probeFluidAmount(cached, gtsr$reuseRequest(prototype, (int) needed));
+        return sim != null && sim.amount >= needed ? prototype : null;
+    }
+
+    @Unique
     private boolean gtsr$advanceSteamWork(SteamFuelHost host, long perBaseTick) {
         if (mMaxProgresstime <= 0) return false;
         if (gtsr$workTotalMillis == 0) {
@@ -357,26 +427,34 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         long remaining = gtsr$workTotalMillis - gtsr$workDoneMillis;
         int materialRank = host.steamMaterialRank();
         int cycleMode = host.steamCycleGroupKey();
-        List<MTEHatch> sources = gtsr$workingSteamSources();
+        List<MTEHatch> sources = null;
         FluidStack identity = gtsr$batchFuel;
         if (identity == null) {
             if (gtsr$groupMode != cycleMode || gtsr$groupMaterial != materialRank
                 || gtsr$groupCyclesLeft == 0
                 || gtsr$workTotalMillis > gtsr$groupWorkLeft) gtsr$groupFuel = null;
-            List<FluidStack> stored = gtsr$workingSteamIdentities();
             SteamFuel plannedFuel = host.steamPlannedRecipeFuel();
-            if (plannedFuel != null) {
-                identity = gtsr$probeFuel(plannedFuel, materialRank, remaining, perBaseTick, sources, stored);
-            } else {
-                identity = gtsr$probeFuel(gtsr$groupFuel, materialRank, remaining, perBaseTick, sources, stored);
-                if (identity == null && gtsr$tickFuel == null) gtsr$groupFuel = null;
-                for (SteamFuel candidate : SteamFuel.PRIORITY) {
-                    if (identity != null) break;
-                    identity = gtsr$probeFuel(candidate, materialRank, remaining, perBaseTick, sources, stored);
+            SteamFuel fastFuel = plannedFuel != null ? plannedFuel : gtsr$groupFuel;
+            if (fastFuel != null) {
+                identity = gtsr$probeCachedHatchFuel(fastFuel, materialRank, remaining, perBaseTick);
+            }
+            if (identity == null) {
+                sources = gtsr$workingSteamSources();
+                List<FluidStack> stored = gtsr$workingSteamIdentities();
+                if (plannedFuel != null) {
+                    identity = gtsr$probeFuel(plannedFuel, materialRank, remaining, perBaseTick, sources, stored);
+                } else {
+                    identity = gtsr$probeFuel(gtsr$groupFuel, materialRank, remaining, perBaseTick, sources, stored);
+                    if (identity == null && gtsr$tickFuel == null) gtsr$groupFuel = null;
+                    for (SteamFuel candidate : SteamFuel.PRIORITY) {
+                        if (identity != null) break;
+                        identity = gtsr$probeFuel(candidate, materialRank, remaining, perBaseTick, sources, stored);
+                    }
                 }
             }
         }
-        SteamFuel fuel = SteamFuel.of(identity);
+        SteamFuel fuel = (identity == gtsr$batchFuel && gtsr$batchSteamFuel != null) ? gtsr$batchSteamFuel
+            : SteamFuel.of(identity);
         if (fuel == null || !fuel.isAllowed(materialRank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel)
             return false;
         if (fuel == gtsr$fuelAccount.fuel() && gtsr$fuelAccount.pendingCoolant() > 0) {
@@ -401,20 +479,92 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         long needed = gtsr$fuelAccount.required(fuel, work, divisor);
         if (needed > Integer.MAX_VALUE) return false;
         if (needed != 0) {
+            long stepMillis = 1000L * fuel.speed();
+            int maxEfficiency = getMaxEfficiency(mInventory != null && mInventory.length > 1 ? mInventory[1] : null);
+            boolean allowTranche = mEfficiency >= maxEfficiency && maxEfficiency > 0;
+            int singleNeeded = (int) needed;
+            long trancheTarget = SteamWorkTrancheHelper.computeTrancheTargetLitres(
+                gtsr$fuelAccount.available(fuel),
+                perBaseTick,
+                remaining,
+                advance,
+                stepMillis,
+                divisor,
+                allowTranche);
+            int targetLitres = (int) Math.max(singleNeeded, Math.min(Integer.MAX_VALUE, trancheTarget));
+
             FluidStack paidIdentity = identity;
-            FluidStack request = gtsr$reuseRequest(identity, (int) needed);
-            if (GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, request) < needed) return false;
-            GTSRHatchFluidAccess.payWorkingFluid(sources, mDualInputHatches, request, actual -> {
-                if (gtsr$batchFuel == null || !gtsr$batchFuel.isFluidEqual(paidIdentity)) {
-                    gtsr$batchFuel = new FluidStack(paidIdentity, 1);
+            FluidStack request = gtsr$reuseRequest(identity, targetLitres);
+            boolean paidFromCache = false;
+            MTEHatch cached = gtsr$lastWorkingHatch;
+            if (cached != null && cached.isValid()) {
+                FluidStack sim = GTSRHatchFluidAccess.probeFluidAmount(cached, request);
+                int cachedAvail = sim == null ? 0 : sim.amount;
+                if (cachedAvail >= targetLitres) {
+                    int actual = GTSRHatchFluidAccess.drainFluidExact(cached, request);
+                    if (actual > 0) {
+                        gtsr$recordBatchPayment(paidIdentity, fuel, actual, divisor);
+                        gtsr$lastWorkingIdentity = gtsr$batchFuel;
+                    }
+                    if (actual >= singleNeeded) {
+                        paidFromCache = true;
+                    } else {
+                        gtsr$lastWorkingHatch = null;
+                        gtsr$lastWorkingIdentity = null;
+                        needed = gtsr$fuelAccount.required(fuel, work, divisor);
+                        if (needed == 0) {
+                            paidFromCache = true;
+                        } else if (needed > Integer.MAX_VALUE) {
+                            return false;
+                        } else {
+                            singleNeeded = (int) needed;
+                            trancheTarget = SteamWorkTrancheHelper.computeTrancheTargetLitres(
+                                gtsr$fuelAccount.available(fuel),
+                                perBaseTick,
+                                remaining,
+                                advance,
+                                stepMillis,
+                                divisor,
+                                allowTranche);
+                            targetLitres = (int) Math.max(singleNeeded, Math.min(Integer.MAX_VALUE, trancheTarget));
+                            request.amount = targetLitres;
+                        }
+                    }
                 } else {
-                    gtsr$batchFuel.amount = 1;
+                    gtsr$lastWorkingHatch = null;
+                    gtsr$lastWorkingIdentity = null;
                 }
-                SteamCoolingSupport.recordFuelPayment(this, gtsr$fuelAccount, fuel, actual, divisor);
-                gtsr$dirtyPending = true;
-            });
+            }
+            if (!paidFromCache) {
+                if (sources == null) sources = gtsr$workingSteamSources();
+                int available = GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, request);
+                long payLitres = SteamWorkTrancheHelper.computeAffordablePayLitres(
+                    available,
+                    singleNeeded,
+                    targetLitres,
+                    gtsr$fuelAccount.available(fuel),
+                    perBaseTick,
+                    remaining,
+                    advance,
+                    stepMillis,
+                    divisor);
+                if (payLitres < singleNeeded) return false;
+                request.amount = (int) payLitres;
+                GTSRHatchFluidAccess.payWorkingFluid(
+                    sources,
+                    mDualInputHatches,
+                    request,
+                    actual -> { gtsr$recordBatchPayment(paidIdentity, fuel, actual, divisor); });
+                if (sources.size() == 1 && (mDualInputHatches == null || mDualInputHatches.isEmpty())) {
+                    MTEHatch only = sources.get(0);
+                    if (only != null && only.isValid()) {
+                        gtsr$lastWorkingHatch = only;
+                        gtsr$lastWorkingIdentity = gtsr$batchFuel;
+                    }
+                }
+            }
         }
-        if (!gtsr$fuelAccount.spend(fuel, work, divisor, SteamCoolingSupport.hasFuelCoolingReceiver(this, fuel))) {
+        if (!gtsr$fuelAccount.spend(fuel, work, divisor, gtsr$hasFuelCoolingReceiver(fuel))) {
             if (gtsr$dirtyPending) {
                 markDirty();
                 gtsr$dirtyPending = false;
@@ -435,6 +585,7 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             }
         }
         gtsr$batchFuel = identity;
+        gtsr$batchSteamFuel = fuel;
         gtsr$workBudget -= advance;
         gtsr$workDoneMillis += advance;
         gtsr$completedWork = gtsr$workDoneMillis == gtsr$workTotalMillis;
@@ -442,7 +593,9 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         mProgresstime = gtsr$completedWork ? mMaxProgresstime - 1
             : (int) Math
                 .min(mMaxProgresstime - 1L, gtsr$workDoneMillis * (double) mMaxProgresstime / gtsr$workTotalMillis) - 1;
-        SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
+        if (gtsr$fuelAccount.pendingCoolant() > 0) {
+            SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
+        }
         gtsr$dirtyPending = true;
         boolean stateTransition = isStart || gtsr$completedWork
             || prevGroupFuel != gtsr$groupFuel
@@ -457,8 +610,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
 
     @Unique
     private boolean gtsr$protectedOutputsBlocked() {
-        boolean items = protectsExcessItem() && mOutputItems != null && mOutputItems.length != 0;
-        boolean fluids = protectsExcessFluid() && mOutputFluids != null && mOutputFluids.length != 0;
+        boolean items = protectsExcessItem() && gtsr$hasAnyNonNull(mOutputItems);
+        boolean fluids = protectsExcessFluid() && gtsr$hasAnyNonNull(mOutputFluids);
         if (!items && !fluids) return false;
 
         // Native completion clears output arrays even when a formerly available port rejects them.
@@ -467,6 +620,15 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         if (fluids) outputs.setFluidOutputs(mOutputFluids);
         outputs.build();
         return outputs.isItemFull() || outputs.isFluidFull();
+    }
+
+    @Unique
+    private static boolean gtsr$hasAnyNonNull(Object[] array) {
+        if (array == null || array.length == 0) return false;
+        for (int i = 0, n = array.length; i < n; i++) {
+            if (array[i] != null) return true;
+        }
+        return false;
     }
 
     // region Steam Consumption & Cooling
@@ -795,6 +957,8 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         // 移除 self-managed 守卫：self-managed 机器继承父类注入的 ICoolingHatchHolder 字段，清理无副作用
         // self-managed clearHatches 调 super，mixin 触发，让 self-managed 机器也清理冷却舱室列表
         SteamCoolingSupport.clearHatches((ICoolingHatchHolder) this);
+        gtsr$lastWorkingHatch = null;
+        gtsr$lastWorkingIdentity = null;
     }
 
     @Inject(method = "saveNBTData", at = @At("RETURN"))
@@ -829,6 +993,9 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
         if ((Object) this instanceof SteamFuelHost) {
             gtsr$fuelAccount.load(aNBT.getCompoundTag("gtsr.processingSteam"));
             gtsr$batchFuel = FluidStack.loadFluidStackFromNBT(aNBT.getCompoundTag("gtsr.batchFuel"));
+            gtsr$batchSteamFuel = SteamFuel.of(gtsr$batchFuel);
+            gtsr$lastWorkingHatch = null;
+            gtsr$lastWorkingIdentity = null;
             gtsr$workTotalMillis = Math.max(0, aNBT.getLong("gtsr.workTotalMillis"));
             gtsr$workDoneMillis = Math.max(0, Math.min(gtsr$workTotalMillis, aNBT.getLong("gtsr.workDoneMillis")));
             gtsr$groupFuel = SteamFuel.load(aNBT.getString("gtsr.groupFuel"));

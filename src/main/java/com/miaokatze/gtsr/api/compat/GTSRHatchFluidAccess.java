@@ -9,6 +9,8 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
 
 import net.minecraftforge.common.util.ForgeDirection;
@@ -43,7 +45,74 @@ import gregtech.common.tileentities.machines.MTEHatchInputME;
  */
 public final class GTSRHatchFluidAccess {
 
+    private static final WeakHashMap<IActionHost, MachineSource> MACHINE_SOURCES = new WeakHashMap<>();
+    private static final ConcurrentHashMap<Fluid, IAEFluidStack> AE_FLUID_PROTOTYPES = new ConcurrentHashMap<>();
+
     private GTSRHatchFluidAccess() {}
+
+    private static MachineSource machineSourceOf(MTEHatchInputME me) {
+        IActionHost host = (IActionHost) me.getBaseMetaTileEntity();
+        synchronized (MACHINE_SOURCES) {
+            MachineSource cached = MACHINE_SOURCES.get(host);
+            if (cached == null) {
+                cached = new MachineSource(host);
+                MACHINE_SOURCES.put(host, cached);
+            }
+            return cached;
+        }
+    }
+
+    private static IAEFluidStack createAeFluidRequest(FluidStack identity, long amount) {
+        IAEFluidStack request;
+        if (identity.tag == null) {
+            Fluid fluid = identity.getFluid();
+            IAEFluidStack prototype = AE_FLUID_PROTOTYPES.get(fluid);
+            if (prototype == null && fluid != null) {
+                prototype = AEFluidStack.create(new FluidStack(fluid, 1));
+                if (prototype != null) {
+                    AE_FLUID_PROTOTYPES.putIfAbsent(fluid, prototype);
+                }
+            }
+            request = prototype != null ? prototype.copy() : AEFluidStack.create(new FluidStack(identity, 1));
+        } else {
+            request = AEFluidStack.create(new FluidStack(identity, 1));
+        }
+        if (request != null) {
+            request.setStackSize(amount);
+        }
+        return request;
+    }
+
+    private static boolean isMeConfigured(MTEHatchInputME me, FluidStack identity) {
+        if (me.getClass() != MTEHatchInputME.class || !me.isAllowedToWork()) return false;
+        for (FluidStack fluid : me.getStoredFluids()) {
+            if (fluid != null && fluid.isFluidEqual(identity)) return true;
+        }
+        return false;
+    }
+
+    private static MTEHatch resolveSingleHatch(List<? extends MTEHatch> hatches) {
+        MTEHatch hatch = hatches.get(0);
+        if (hatch == null || !hatch.isValid()) return null;
+        if (hatch instanceof MTEHatchInputME me) {
+            if (me.getClass() != MTEHatchInputME.class && me.getClass() != MTEHatchCriticalInputME.class) return null;
+            if (me.getClass() == MTEHatchCriticalInputME.class) {
+                try {
+                    me.getProxy()
+                        .getStorage()
+                        .getFluidInventory();
+                } catch (GridAccessException unavailable) {
+                    return null;
+                }
+            }
+        }
+        return hatch;
+    }
+
+    private static long probeSingleHatchAmount(MTEHatch hatch, FluidStack identity, long amount) {
+        return hatch instanceof MTEHatchInputME me ? probeMeFluidAmount(me, identity, amount)
+            : probeOrdinaryFluidAmount(hatch, identity, amount);
+    }
 
     public static FluidStack probeFluidAmount(MTEHatch hatch, Fluid fluid, int amount) {
         return fluid == null ? null : probeFluidAmount(hatch, new FluidStack(fluid, amount));
@@ -51,8 +120,7 @@ public final class GTSRHatchFluidAccess {
 
     public static FluidStack probeFluidAmount(MTEHatch hatch, FluidStack want) {
         if (hatch == null || want == null || want.amount <= 0) return null;
-        long available = hatch instanceof MTEHatchInputME me ? probeMeFluidAmount(me, want, want.amount)
-            : probeOrdinaryFluidAmount(hatch, want, want.amount);
+        long available = probeSingleHatchAmount(hatch, want, want.amount);
         if (available <= 0) return null;
         FluidStack result = want.copy();
         result.amount = (int) available;
@@ -63,23 +131,14 @@ public final class GTSRHatchFluidAccess {
         if (me.getClass() == MTEHatchCriticalInputME.class) {
             return accessCriticalFluid((MTEHatchCriticalInputME) me, identity, amount, false);
         }
-        if (me.getClass() != MTEHatchInputME.class || !me.isAllowedToWork()) return 0;
-        boolean configured = false;
-        for (FluidStack fluid : me.getStoredFluids()) if (fluid != null && fluid.isFluidEqual(identity)) {
-            configured = true;
-            break;
-        }
-        if (!configured) return 0;
-        IAEFluidStack request = AEFluidStack.create(new FluidStack(identity, 1));
-        request.setStackSize(amount);
+        if (!isMeConfigured(me, identity)) return 0;
+        IAEFluidStack request = createAeFluidRequest(identity, amount);
+        if (request == null) return 0;
         try {
             IAEFluidStack available = me.getProxy()
                 .getStorage()
                 .getFluidInventory()
-                .extractItems(
-                    request,
-                    Actionable.SIMULATE,
-                    new MachineSource((IActionHost) me.getBaseMetaTileEntity()));
+                .extractItems(request, Actionable.SIMULATE, machineSourceOf(me));
             return available == null ? 0 : Math.min(amount, available.getStackSize());
         } catch (GridAccessException unavailable) {
             return 0;
@@ -117,31 +176,31 @@ public final class GTSRHatchFluidAccess {
 
     /** 返回实际扣除量；请求的 NBT 始终保留。 */
     public static int drainFluidExact(MTEHatch hatch, FluidStack want) {
-        FluidStack request = probeFluidAmount(hatch, want);
-        if (request == null) return 0;
-        FluidStack real;
+        if (hatch == null || want == null || want.amount <= 0) return 0;
         if (hatch instanceof MTEHatchInputME me) {
             // 不修改 extracted，父 endRecipeProcessing 不会再次收费。
-            if (me.getClass() == MTEHatchCriticalInputME.class)
-                return (int) accessCriticalFluid((MTEHatchCriticalInputME) me, want, request.amount, true);
-            if (me.getClass() != MTEHatchInputME.class) return 0;
+            if (me.getClass() == MTEHatchCriticalInputME.class) {
+                return (int) accessCriticalFluid((MTEHatchCriticalInputME) me, want, want.amount, true);
+            }
+            if (!isMeConfigured(me, want)) return 0;
+            IAEFluidStack request = createAeFluidRequest(want, want.amount);
+            if (request == null) return 0;
             try {
                 AENetworkProxy proxy = me.getProxy();
                 IAEFluidStack extracted = Platform.poweredExtraction(
                     proxy.getEnergy(),
                     proxy.getStorage()
                         .getFluidInventory(),
-                    AEFluidStack.create(request),
-                    new MachineSource((IActionHost) me.getBaseMetaTileEntity()));
-                real = extracted == null ? null : extracted.getFluidStack();
+                    request,
+                    machineSourceOf(me));
+                return extracted == null ? 0 : (int) Math.max(0, Math.min(want.amount, extracted.getStackSize()));
             } catch (GridAccessException unavailable) {
                 return 0;
             }
-        } else {
-            real = hatch.drain(ForgeDirection.UNKNOWN, request.copy(), true);
         }
+        FluidStack real = hatch.drain(ForgeDirection.UNKNOWN, want.copy(), true);
         if (real == null || !real.isFluidEqual(want)) return 0;
-        return Math.max(0, Math.min(request.amount, real.amount));
+        return Math.max(0, Math.min(want.amount, real.amount));
     }
 
     public static boolean hasFluid(MTEHatch hatch, Fluid fluid, int amount) {
@@ -154,6 +213,11 @@ public final class GTSRHatchFluidAccess {
     }
 
     private static List<MTEHatch> distinctSources(List<? extends MTEHatch> hatches, FluidStack want, long amount) {
+        if (hatches == null || hatches.isEmpty()) return Collections.emptyList();
+        if (hatches.size() == 1) {
+            MTEHatch single = resolveSingleHatch(hatches);
+            return single == null ? Collections.emptyList() : Collections.singletonList(single);
+        }
         IdentityHashMap<Object, MTEHatch> sources = new IdentityHashMap<>();
         for (MTEHatch hatch : GTUtility.validMTEList(hatches)) {
             Object identity = hatch;
@@ -168,24 +232,29 @@ public final class GTSRHatchFluidAccess {
                 }
             }
             MTEHatch previous = sources.get(identity);
-            long current = hatch instanceof MTEHatchInputME me ? probeMeFluidAmount(me, want, amount)
-                : probeOrdinaryFluidAmount(hatch, want, amount);
-            long old = previous == null ? 0
-                : previous instanceof MTEHatchInputME me ? probeMeFluidAmount(me, want, amount)
-                    : probeOrdinaryFluidAmount(previous, want, amount);
-            if (previous == null || current > old) {
+            if (previous == null) {
                 sources.put(identity, hatch);
+            } else {
+                long current = probeSingleHatchAmount(hatch, want, amount);
+                long old = probeSingleHatchAmount(previous, want, amount);
+                if (current > old) {
+                    sources.put(identity, hatch);
+                }
             }
         }
         return new ArrayList<>(sources.values());
     }
 
     public static int depleteFluidAcross(List<? extends MTEHatch> hatches, FluidStack want) {
-        if (hatches == null || want == null || want.amount <= 0) return 0;
+        if (hatches == null || hatches.isEmpty() || want == null || want.amount <= 0) return 0;
+        if (hatches.size() == 1) {
+            MTEHatch single = resolveSingleHatch(hatches);
+            return single == null ? 0 : drainFluidExact(single, want);
+        }
         int remaining = want.amount;
+        FluidStack request = want.copy();
         for (MTEHatch hatch : distinctSources(hatches, want)) {
             if (remaining <= 0) break;
-            FluidStack request = want.copy();
             request.amount = remaining;
             remaining -= drainFluidExact(hatch, request);
         }
@@ -197,11 +266,14 @@ public final class GTSRHatchFluidAccess {
     }
 
     public static long probeFluidAmountAcross(List<? extends MTEHatch> hatches, FluidStack want) {
-        if (hatches == null || want == null || want.amount <= 0) return 0;
+        if (hatches == null || hatches.isEmpty() || want == null || want.amount <= 0) return 0;
+        if (hatches.size() == 1) {
+            MTEHatch single = resolveSingleHatch(hatches);
+            return single == null ? 0 : probeSingleHatchAmount(single, want, want.amount);
+        }
         long available = 0;
         for (MTEHatch hatch : distinctSources(hatches, want)) {
-            FluidStack sim = probeFluidAmount(hatch, want);
-            if (sim != null) available += sim.amount;
+            available += probeSingleHatchAmount(hatch, want, want.amount - available);
             if (available >= want.amount) break;
         }
         return Math.min(available, want.amount);
@@ -209,52 +281,67 @@ public final class GTSRHatchFluidAccess {
 
     /** Long 请求保留完整 AE 数量；普通仓每个真实罐只探测一次，同一 ME 网络只计一次。 */
     public static long probeFluidAmountAcross(List<? extends MTEHatch> hatches, FluidStack identity, long amount) {
-        if (hatches == null || identity == null || amount <= 0) return 0;
+        if (hatches == null || hatches.isEmpty() || identity == null || amount <= 0) return 0;
+        if (hatches.size() == 1) {
+            MTEHatch single = resolveSingleHatch(hatches);
+            return single == null ? 0 : probeSingleHatchAmount(single, identity, amount);
+        }
         long remaining = amount;
         for (MTEHatch hatch : longRequestSources(hatches, identity, amount)) {
-            remaining -= hatch instanceof MTEHatchInputME me ? probeMeFluidAmount(me, identity, remaining)
-                : probeOrdinaryFluidAmount(hatch, identity, remaining);
+            remaining -= probeSingleHatchAmount(hatch, identity, remaining);
             if (remaining == 0) break;
         }
         return amount - remaining;
     }
 
+    private static long depleteSingleHatchLong(MTEHatch hatch, FluidStack identity, long remaining) {
+        if (hatch instanceof MTEHatchInputME me) {
+            if (me.getClass() == MTEHatchCriticalInputME.class) {
+                return accessCriticalFluid((MTEHatchCriticalInputME) me, identity, remaining, true);
+            }
+            if (!isMeConfigured(me, identity)) return 0;
+            IAEFluidStack request = createAeFluidRequest(identity, remaining);
+            if (request == null) return 0;
+            try {
+                AENetworkProxy proxy = me.getProxy();
+                IAEFluidStack extracted = Platform.poweredExtraction(
+                    proxy.getEnergy(),
+                    proxy.getStorage()
+                        .getFluidInventory(),
+                    request,
+                    machineSourceOf(me));
+                return extracted == null ? 0 : Math.min(remaining, extracted.getStackSize());
+            } catch (GridAccessException unavailable) {
+                return 0;
+            }
+        }
+        long drained = 0;
+        FluidStack chunk = null;
+        while (remaining > 0) {
+            int step = (int) Math.min(remaining, Integer.MAX_VALUE);
+            if (chunk == null) {
+                chunk = new FluidStack(identity, step);
+            } else {
+                chunk.amount = step;
+            }
+            int taken = drainFluidExact(hatch, chunk);
+            if (taken == 0) break;
+            drained += taken;
+            remaining -= taken;
+        }
+        return drained;
+    }
+
     /** 返回实际 long 支付量；AE 单次有界提取，普通仓按 int 块实扣后才继续下一块。 */
     public static long depleteFluidAcross(List<? extends MTEHatch> hatches, FluidStack identity, long amount) {
-        if (hatches == null || identity == null || amount <= 0) return 0;
+        if (hatches == null || hatches.isEmpty() || identity == null || amount <= 0) return 0;
+        if (hatches.size() == 1) {
+            MTEHatch single = resolveSingleHatch(hatches);
+            return single == null ? 0 : depleteSingleHatchLong(single, identity, amount);
+        }
         long remaining = amount;
         for (MTEHatch hatch : longRequestSources(hatches, identity, amount)) {
-            if (hatch instanceof MTEHatchInputME me) {
-                if (me.getClass() == MTEHatchCriticalInputME.class) {
-                    remaining -= accessCriticalFluid((MTEHatchCriticalInputME) me, identity, remaining, true);
-                    if (remaining == 0) break;
-                    continue;
-                }
-                long available = probeMeFluidAmount(me, identity, remaining);
-                if (available == 0) continue;
-                IAEFluidStack request = AEFluidStack.create(new FluidStack(identity, 1));
-                request.setStackSize(available);
-                try {
-                    AENetworkProxy proxy = me.getProxy();
-                    IAEFluidStack extracted = Platform.poweredExtraction(
-                        proxy.getEnergy(),
-                        proxy.getStorage()
-                            .getFluidInventory(),
-                        request,
-                        new MachineSource((IActionHost) me.getBaseMetaTileEntity()));
-                    if (extracted != null) remaining -= Math.min(available, extracted.getStackSize());
-                } catch (GridAccessException unavailable) {
-                    continue;
-                }
-            } else {
-                while (remaining > 0) {
-                    int taken = drainFluidExact(
-                        hatch,
-                        new FluidStack(identity, (int) Math.min(remaining, Integer.MAX_VALUE)));
-                    if (taken == 0) break;
-                    remaining -= taken;
-                }
-            }
+            remaining -= depleteSingleHatchLong(hatch, identity, remaining);
             if (remaining == 0) break;
         }
         return amount - remaining;
@@ -324,7 +411,7 @@ public final class GTSRHatchFluidAccess {
 
     private static long accessDuals(List<? extends IDualInputHatch> duals, FluidStack want, long amount,
         boolean consume, IntConsumer paid) {
-        if (duals == null || want == null || amount <= 0) return 0;
+        if (duals == null || duals.isEmpty() || want == null || amount <= 0) return 0;
         Set<IDualInputInventory> inventories = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<FluidStack> stacks = Collections.newSetFromMap(new IdentityHashMap<>());
         long remaining = amount;
@@ -358,6 +445,7 @@ public final class GTSRHatchFluidAccess {
 
     /** Type discovery only: quantities must be probed against the real paid pattern inventories. */
     public static List<FluidStack> getDualFluidIdentities(List<? extends IDualInputHatch> duals) {
+        if (duals == null || duals.isEmpty()) return Collections.emptyList();
         List<FluidStack> fluids = new ArrayList<>();
         for (IDualInputHatch dual : duals) {
             if (nativeOwner(dual) == null) continue;
@@ -399,31 +487,49 @@ public final class GTSRHatchFluidAccess {
         FluidStack want) {
         if (want == null || want.amount <= 0) return 0;
         int ordinary = (int) probeFluidAmountAcross(hatches, want);
-        FluidStack remaining = want.copy();
-        remaining.amount -= ordinary;
-        return ordinary + probeFluidAmountFromDuals(duals, remaining);
+        if (ordinary >= want.amount || duals == null || duals.isEmpty()) return ordinary;
+        return ordinary + (int) accessDuals(duals, want, want.amount - ordinary, false, null);
     }
 
     public static int drainWorkingFluid(List<? extends MTEHatch> hatches, List<? extends IDualInputHatch> duals,
         FluidStack want) {
         if (want == null || want.amount <= 0) return 0;
         int ordinary = depleteFluidAcross(hatches, want);
-        FluidStack remaining = want.copy();
-        remaining.amount -= ordinary;
-        return ordinary + depleteFluidFromDuals(duals, remaining);
+        if (ordinary >= want.amount || duals == null || duals.isEmpty()) return ordinary;
+        return ordinary + (int) accessDuals(duals, want, want.amount - ordinary, true, null);
     }
 
     /** 每笔确定支付立即回写托管；后续源异常不能丢掉已经支付的前缀。 */
     public static void payWorkingFluid(List<? extends MTEHatch> hatches, List<? extends IDualInputHatch> duals,
         FluidStack want, IntConsumer paid) {
-        FluidStack remaining = want.copy();
-        for (MTEHatch hatch : distinctSources(hatches, want)) {
-            if (remaining.amount <= 0) break;
-            int taken = drainFluidExact(hatch, remaining);
-            if (taken > 0) paid.accept(taken);
-            remaining.amount -= taken;
+        if (want == null || want.amount <= 0) return;
+        int remaining = want.amount;
+        if (hatches != null && !hatches.isEmpty()) {
+            if (hatches.size() == 1) {
+                MTEHatch single = resolveSingleHatch(hatches);
+                if (single != null) {
+                    int taken = drainFluidExact(single, want);
+                    if (taken > 0) {
+                        if (paid != null) paid.accept(taken);
+                        remaining -= taken;
+                    }
+                }
+            } else {
+                FluidStack request = want.copy();
+                for (MTEHatch hatch : distinctSources(hatches, want)) {
+                    if (remaining <= 0) break;
+                    request.amount = remaining;
+                    int taken = drainFluidExact(hatch, request);
+                    if (taken > 0) {
+                        if (paid != null) paid.accept(taken);
+                        remaining -= taken;
+                    }
+                }
+            }
         }
-        if (remaining.amount > 0) accessDuals(duals, remaining, remaining.amount, true, paid);
+        if (remaining > 0 && duals != null && !duals.isEmpty()) {
+            accessDuals(duals, want, remaining, true, paid);
+        }
     }
 
     public static void updateDualHatchTextures(List<? extends IDualInputHatch> duals, int textureID) {

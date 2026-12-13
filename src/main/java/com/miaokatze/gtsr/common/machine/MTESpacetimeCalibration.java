@@ -94,6 +94,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     private Vec3 lastPublishedCentre;
     private int preheatTicks;
     private boolean portalActive;
+    private boolean mChunksChecked;
+    private boolean mCachedChunksLoaded;
+    private int mBatchedMaintainTicks;
 
     public MTESpacetimeCalibration(int id, String name, String localizedName) {
         super(id, name, localizedName);
@@ -184,6 +187,8 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         mCasingCount = 0;
         Offsets offsets = mainOffsets();
         boolean footprintLoaded = chunksLoaded();
+        mCachedChunksLoaded = footprintLoaded;
+        mChunksChecked = true;
         if (!footprintLoaded) GtsrStructureRecovery.markUnknown(this);
         if (!legalFacing() || !footprintLoaded
             || !checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)
@@ -242,12 +247,24 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         super.onPostTick(tile, tick);
         if (!tile.isServerSide()) return;
         if (GtsrStructureRecovery.isRecovering(this)) {
-            tile.setActive(false);
+            if (tile.isActive()) tile.setActive(false);
             portalActive = false;
+            mBatchedMaintainTicks = 0;
             return;
         }
-        checkMaintenance();
-        if (!chunksLoaded() || !legalFacing() || !mMachine) {
+        if (!mMachine) {
+            stopWithState(3);
+            return;
+        }
+        boolean coarseTick = (tick % 20 == 0);
+        if (coarseTick || getRepairStatus() != getIdealStatus()) {
+            checkMaintenance();
+        }
+        if (!mChunksChecked || coarseTick) {
+            mCachedChunksLoaded = chunksLoaded();
+            mChunksChecked = true;
+        }
+        if (!mCachedChunksLoaded || !legalFacing()) {
             stopWithState(3);
             return;
         }
@@ -259,11 +276,21 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             stopWithState(4);
             return;
         }
-        if (!ensureCore()) {
+        if ((!corePositionKnown || coarseTick) && !ensureCore()) {
             stopWithState(7);
             return;
         }
-        if (!drainEnergyInput(preheatTicks < 600 ? 30720 : 15360)) {
+        if (preheatTicks < 600) {
+            mBatchedMaintainTicks = 0;
+            if (!drainEnergyInput(30720)) {
+                stopWithState(5);
+                return;
+            }
+        } else if (mBatchedMaintainTicks > 0) {
+            mBatchedMaintainTicks--;
+        } else if (drainEnergyInput(15360L * 20L)) {
+            mBatchedMaintainTicks = 19;
+        } else if (!drainEnergyInput(15360L)) {
             stopWithState(5);
             return;
         }
@@ -271,18 +298,29 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         if (preheatTicks < 600) preheatTicks++;
         portalActive = preheatTicks >= 600;
         guiState = portalActive ? 2 : 1;
-        tile.setActive(true);
-        TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
-        if (core == null) {
-            stopWithState(7);
-            return;
+        if (!tile.isActive()) tile.setActive(true);
+        if (!portalActive || portalActive != wasActive || coarseTick) {
+            TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
+            if (core == null) {
+                stopWithState(7);
+                return;
+            }
+            core.updateCalibration(tile, getExtendedFacing().getDirection(), preheatTicks, portalActive);
         }
-        core.updateCalibration(tile, getExtendedFacing().getDirection(), preheatTicks, portalActive);
-        if (!ControllerRevision.isNew(mName) && (tick % 20 == 0 || !lastPublishedVisible || portalActive != wasActive))
+        if (!ControllerRevision.isNew(mName) && (coarseTick || !lastPublishedVisible || portalActive != wasActive))
             publish(portalActive, coreCentre());
     }
 
     private void stopWithState(int state) {
+        if (!corePositionKnown && preheatTicks == 0
+            && !portalActive
+            && !lastPublishedVisible
+            && mBatchedMaintainTicks == 0) {
+            IGregTechTileEntity tile = getBaseMetaTileEntity();
+            if (tile != null && tile.isServerSide() && tile.isActive()) tile.setActive(false);
+            guiState = state;
+            return;
+        }
         deactivate();
         guiState = state;
     }
@@ -325,9 +363,10 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         retireCore();
         preheatTicks = 0;
         portalActive = false;
+        mBatchedMaintainTicks = 0;
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile != null && tile.isServerSide()) {
-            tile.setActive(false);
+            if (tile.isActive()) tile.setActive(false);
             if (lastPublishedVisible) publish(false, lastPublishedCentre);
         }
     }

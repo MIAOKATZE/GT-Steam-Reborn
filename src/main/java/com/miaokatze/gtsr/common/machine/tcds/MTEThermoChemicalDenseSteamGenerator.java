@@ -278,6 +278,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     protected boolean mWorkingForFX = false;
     /** 客户端 'e' 候选登记边沿标记（true = 已登记） */
     private boolean fxCandidatesRegistered = false;
+    private boolean mChipCacheInitialized = false;
+    private boolean mCachedHasDenseSteamChip = false;
 
     public MTEThermoChemicalDenseSteamGenerator(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -451,6 +453,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         // 保留现行缺仓接受集合；四类仓室没有独立的全局数量断言。
         int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
         if (mCasingCount < requiredCasings) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+        mChipCacheInitialized = false;
     }
 
     /** Matches the existing standard fluid-input adder without narrowing its world acceptance. */
@@ -709,24 +712,56 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
 
+        // TST 20-tick steady-state batching: when buffer & inputs cover 20 ticks, batch into one 20-tick cycle;
+        // otherwise fall back to exact 1-tick settlement.
+        int batchTicks = 1;
+        if (output <= (STEAM_BUFFER_CAPACITY - mSteamEquivalentBuffer) / 20L && gasFlow <= Integer.MAX_VALUE / 20
+            && liquidFlow <= Integer.MAX_VALUE / 20
+            && airToConsume <= Long.MAX_VALUE / 20L
+            && waterToConsume <= Integer.MAX_VALUE / 20) {
+            int gasBatchProbe = gasFlow * 20;
+            int liquidBatchProbe = liquidFlow * 20;
+            long airBatchProbe = airToConsume * 20L;
+            int waterBatchProbe = waterToConsume * 20;
+            boolean batchReady = (gasBatchProbe == 0
+                || GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, new FluidStack(gas.fluid, gasBatchProbe))
+                    >= gasBatchProbe)
+                && (liquidBatchProbe == 0 || GTSRHatchFluidAccess
+                    .probeFluidAmountAcross(mInputHatches, new FluidStack(liquid.fluid, liquidBatchProbe))
+                    >= liquidBatchProbe)
+                && GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, air, airBatchProbe) == airBatchProbe
+                && (waterBatchProbe == 0 || GTSRHatchFluidAccess
+                    .hasEnoughAcross(mInputHatches, GTModHandler.getDistilledWater(waterBatchProbe)));
+            if (batchReady) {
+                batchTicks = 20;
+            }
+        }
+
+        int gasDebit = gasFlow * batchTicks;
+        int liquidDebit = liquidFlow * batchTicks;
+        long airDebit = airToConsume * batchTicks;
+        int waterDebit = waterToConsume * batchTicks;
+        FluidStack waterDebitStack = batchTicks == 1 ? waterWant
+            : (waterDebit > 0 ? GTModHandler.getDistilledWater(waterDebit) : null);
+
         // g. Stock previews are not payment receipts: native ME extraction can run out of power
         // between ingredients. Stop at the first short debit and never credit unpaid steam.
         // A known paid prefix remains consumed; no speculative rollback or refund is created.
-        if (gasFlow > 0
-            && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(gas.fluid, gasFlow)) != gasFlow
-            || liquidFlow > 0
-                && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(liquid.fluid, liquidFlow))
-                    != liquidFlow
-            || GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, air, airToConsume) != airToConsume
-            || waterToConsume > 0
-                && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, waterWant) != waterToConsume) {
+        if (gasDebit > 0
+            && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(gas.fluid, gasDebit)) != gasDebit
+            || liquidDebit > 0
+                && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, new FluidStack(liquid.fluid, liquidDebit))
+                    != liquidDebit
+            || GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, air, airDebit) != airDebit
+            || waterDebit > 0
+                && GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, waterDebitStack) != waterDebit) {
             mMaxProgresstime = 0;
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
 
         // h. 缓冲入账 + 产出档位判定（单燃料按族阈值 / 双燃料需双过热；芯片在落仓时选择致密变体）+ GUI 显示字段
         mCurrentOutputEquivalent = (int) Math.min(Integer.MAX_VALUE, output);
-        mSteamEquivalentBuffer += output;
+        mSteamEquivalentBuffer += output * batchTicks;
         boolean dual = gas != null && liquid != null;
         if (dual) {
             mCurrentFuelKind = 3;
@@ -757,8 +792,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         mCurrentWaterConsumption = waterToConsume;
         mLastHeatCap = capTarget;
 
-        // mMaxProgresstime = 1：基类 runMachine 每 tick 完成一次并立刻 checkRecipe 重启，实现连续逐 tick 生产
-        mMaxProgresstime = 1;
+        mMaxProgresstime = batchTicks;
         mEfficiency = 10000;
         mEfficiencyIncrease = 10000;
         return CheckRecipeResultRegistry.SUCCESSFUL;
@@ -773,6 +807,15 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
 
     /** 控制器槽装入致密蒸汽芯片 → 产出致密变体（普通档 ÷1000 / 过热档 ÷1000） */
     public boolean hasDenseSteamChip() {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base != null && base.isServerSide()) {
+            if (!mChipCacheInitialized || base.hasInventoryBeenModified()) {
+                ItemStack stack = getControllerSlot();
+                mCachedHasDenseSteamChip = stack != null && GTSRItemList.TcdsBoostChip.isStackEqual(stack, true, true);
+                mChipCacheInitialized = true;
+            }
+            return mCachedHasDenseSteamChip;
+        }
         ItemStack stack = getControllerSlot();
         return stack != null && GTSRItemList.TcdsBoostChip.isStackEqual(stack, true, true);
     }
@@ -835,7 +878,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
 
         // 每 tick 分摊输出（缓冲 → 输出仓）
         if (GtsrStructureRecovery.isRecovering(this)) {
-            aBaseMetaTileEntity.setActive(false);
+            if (aBaseMetaTileEntity.isActive()) aBaseMetaTileEntity.setActive(false);
             return;
         }
 

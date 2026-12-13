@@ -94,6 +94,49 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     private int pendingSteam, turbineEfficiency, workingTicks, idleTicks, fullFlowTicks;
     private int actualOutput, actualSteam, effectiveEfficiency;
     private boolean superheated, workedThisTick, fullFlowThisTick;
+    private final List<MTEHatch> fuelSourcesScratch = new ArrayList<>();
+    private final List<FluidStack> storedFluidsScratch = new ArrayList<>();
+    private final List<FluidStack> steamInputsScratch = new ArrayList<>();
+    private FluidStack steamProbeScratch;
+    private FluidStack coolantProbeScratch;
+    private long storedFluidsTick = Long.MIN_VALUE;
+    private SteamFuel lastSelectedFuel;
+    private Settlement lastSelectedPlan;
+    private boolean dirtyPending;
+
+    /**
+     * Pure-Java adaptive batch planner (up to 20 ticks per settlement) preserving exact per-tick
+     * EU generation, steam consumption, coolant output, and rotor warm-up boundaries.
+     */
+    public static final class BatchPlanner {
+
+        public static final int MAX_BATCH_TICKS = HeavySteamTurbineCycle.TICKS_PER_SECOND;
+
+        private BatchPlanner() {}
+
+        public static int maxTicksBeforeEfficiencyChange(int turbineEfficiency, int efficiencyLimit, int workingTicks,
+            int fullFlowTicks, boolean fullFlow) {
+            if (turbineEfficiency < 100) {
+                return Math.max(1, MAX_BATCH_TICKS - Math.max(0, workingTicks));
+            }
+            if (fullFlow && turbineEfficiency < efficiencyLimit) {
+                return Math.max(1, MAX_BATCH_TICKS - Math.max(0, fullFlowTicks));
+            }
+            return MAX_BATCH_TICKS;
+        }
+
+        public static int computeBatchTicks(int maxBatchTicks, int steamPerTick, int energyCreditBefore,
+            int energyCreditAfter, int availableSteam, int coolantSteamRoom) {
+            if (maxBatchTicks <= 1 || steamPerTick <= 0 || energyCreditBefore != 0 || energyCreditAfter != 0) {
+                return 1;
+            }
+            int bySteam = availableSteam / steamPerTick;
+            int byCoolant = coolantSteamRoom / steamPerTick;
+            int affordable = Math.min(bySteam, byCoolant);
+            return Math.max(1, Math.min(maxBatchTicks, affordable));
+        }
+    }
+
     private static final CheckRecipeResult ENERGY_OUTPUT_FULL = SimpleCheckRecipeResult
         .ofFailure("gtsr.heavy_turbine.energy_output_full");
     private static final CheckRecipeResult STEAM_OUTPUT_FULL = SimpleCheckRecipeResult
@@ -283,7 +326,12 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        for (MTEHatch hatch : dynamos()) hatch.updateTexture(casingIndex());
+        for (MTEHatch hatch : mDynamoHatches) {
+            if (hatch != null && hatch.isValid()) hatch.updateTexture(casingIndex());
+        }
+        for (MTEHatch hatch : multiDynamos) {
+            if (hatch != null && hatch.isValid()) hatch.updateTexture(casingIndex());
+        }
         for (MTEHatch hatch : mInputHatches) hatch.updateTexture(casingIndex());
         for (MTEHatch hatch : pressureInputs) hatch.updateTexture(casingIndex());
         for (var hatch : mDualInputHatches) hatch.updateTexture(casingIndex());
@@ -323,13 +371,6 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         return SteamType.STEAM.nameKey;
     }
 
-    private List<MTEHatch> dynamos() {
-        List<MTEHatch> result = new ArrayList<>();
-        for (MTEHatch hatch : GTUtility.validMTEList(mDynamoHatches)) result.add(hatch);
-        for (MTEHatch hatch : GTUtility.validMTEList(multiDynamos)) result.add(hatch);
-        return result;
-    }
-
     private long availableOutput(MTEHatch hatch) {
         return HeavySteamTurbineCycle.usableDynamoCapacity(
             hatch.maxEUOutput(),
@@ -344,54 +385,142 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         long needed = (long) HeavySteamTurbineCycle.output(mMaterialTier) * 325 / 100
             + energyCredit / HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU
             + 1;
-        for (MTEHatch hatch : dynamos()) {
+        for (int i = 0, n = mDynamoHatches.size(); i < n; i++) {
+            MTEHatch hatch = mDynamoHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             room += Math.min(needed - room, availableOutput(hatch));
-            if (room == needed) break;
+            if (room == needed) return room;
+        }
+        for (int i = 0, n = multiDynamos.size(); i < n; i++) {
+            MTEHatch hatch = multiDynamos.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            room += Math.min(needed - room, availableOutput(hatch));
+            if (room == needed) return room;
         }
         return room;
     }
 
+    private long pushEnergyToHatches(List<? extends MTEHatch> hatches, long remaining) {
+        for (int i = 0, n = hatches.size(); i < n && remaining > 0; i++) {
+            MTEHatch hatch = hatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            long amount = Math.min(remaining, availableOutput(hatch));
+            if (amount > 0 && hatch.getBaseMetaTileEntity()
+                .increaseStoredEnergyUnits(amount, false)) {
+                remaining -= amount;
+            }
+        }
+        return remaining;
+    }
+
+    private FluidStack reuseSteamProbe(FluidStack template, int amount) {
+        if (steamProbeScratch != null && steamProbeScratch.isFluidEqual(template)) {
+            steamProbeScratch.amount = amount;
+            return steamProbeScratch;
+        }
+        steamProbeScratch = new FluidStack(template, amount);
+        return steamProbeScratch;
+    }
+
+    private FluidStack reuseCoolantProbe(Fluid fluid, int amount) {
+        if (coolantProbeScratch != null && coolantProbeScratch.getFluid() == fluid && coolantProbeScratch.tag == null) {
+            coolantProbeScratch.amount = amount;
+            return coolantProbeScratch;
+        }
+        coolantProbeScratch = new FluidStack(fluid, amount);
+        return coolantProbeScratch;
+    }
+
+    private List<FluidStack> collectStoredFluids() {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        long now = base != null ? base.getTimer() : Long.MIN_VALUE;
+        if (now != Long.MIN_VALUE && storedFluidsTick == now) {
+            return storedFluidsScratch;
+        }
+        storedFluidsScratch.clear();
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatchInput hatch = mInputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            if (hatch instanceof gregtech.api.metatileentity.implementations.MTEHatchMultiInput multi) {
+                for (FluidStack f : multi.getStoredFluid()) {
+                    if (f != null && f.amount > 0) storedFluidsScratch.add(f);
+                }
+            } else {
+                FluidStack f = hatch.getFillableStack();
+                if (f != null && f.amount > 0) storedFluidsScratch.add(f);
+            }
+        }
+        if (!mDualInputHatches.isEmpty()) {
+            storedFluidsScratch.addAll(GTSRHatchFluidAccess.getDualFluidIdentities(mDualInputHatches));
+        }
+        for (int i = 0, n = pressureInputs.size(); i < n; i++) {
+            MTEHatchPressureSteamInput hatch = pressureInputs.get(i);
+            if (hatch != null && hatch.isValid() && hatch.getFluid() != null && hatch.getFluid().amount > 0) {
+                storedFluidsScratch.add(hatch.getFluid());
+            }
+        }
+        storedFluidsTick = now;
+        return storedFluidsScratch;
+    }
+
     private List<FluidStack> steamInputs(SteamFuel fuel) {
-        List<FluidStack> inputs = new ArrayList<>();
-        List<FluidStack> stored = getStoredFluids();
-        stored.addAll(GTSRHatchFluidAccess.getDualFluidIdentities(mDualInputHatches));
-        for (MTEHatchPressureSteamInput hatch : GTUtility.validMTEList(pressureInputs)) {
-            if (hatch.getFluid() != null) stored.add(hatch.getFluid());
-        }
-        for (FluidStack fluid : stored) {
+        steamInputsScratch.clear();
+        List<FluidStack> stored = collectStoredFluids();
+        for (int i = 0, n = stored.size(); i < n; i++) {
+            FluidStack fluid = stored.get(i);
             if (SteamFuel.of(fluid) != fuel) continue;
-            if (inputs.stream()
-                .noneMatch(fluid::isFluidEqual)) inputs.add(fluid);
+            boolean exists = false;
+            for (int j = 0, m = steamInputsScratch.size(); j < m; j++) {
+                if (steamInputsScratch.get(j)
+                    .isFluidEqual(fluid)) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) steamInputsScratch.add(fluid);
         }
-        return inputs;
+        return steamInputsScratch;
     }
 
     private List<MTEHatch> fuelSources() {
-        List<MTEHatch> sources = new ArrayList<>(mInputHatches);
-        sources.addAll(pressureInputs);
-        return sources;
+        fuelSourcesScratch.clear();
+        fuelSourcesScratch.addAll(mInputHatches);
+        fuelSourcesScratch.addAll(pressureInputs);
+        return fuelSourcesScratch;
     }
 
     private int availableSteam(SteamFuel fuel, int limit) {
         if (fuel == null) return 0;
         int rawLimit = (int) steamAccount.required(fuel, limit, fuel.density());
         int available = fuel == SteamFuel.STEAM ? Math.min(rawLimit, paidSteam) : 0;
-        List<MTEHatch> sources = fuelSources();
-        for (FluidStack fluid : steamInputs(fuel)) {
-            if (available >= rawLimit) break;
-            available += GTSRHatchFluidAccess
-                .probeWorkingFluid(sources, mDualInputHatches, new FluidStack(fluid, rawLimit - available));
+        List<FluidStack> inputs = steamInputs(fuel);
+        if (!inputs.isEmpty() && available < rawLimit) {
+            List<MTEHatch> sources = fuelSources();
+            for (int i = 0, n = inputs.size(); i < n; i++) {
+                if (available >= rawLimit) break;
+                available += GTSRHatchFluidAccess.probeWorkingFluid(
+                    sources,
+                    mDualInputHatches,
+                    reuseSteamProbe(inputs.get(i), rawLimit - available));
+            }
         }
         return (int) Math.min(limit, steamAccount.available(fuel) + (long) available * fuel.density());
     }
 
     private SteamFuel selectSteam(long outputRoom, SteamFuel blockedCooling) {
+        lastSelectedFuel = null;
+        lastSelectedPlan = null;
         return HeavySteamTurbineCycle.selectFuel(mMaterialTier, paidSteam, fuel -> {
             int available = availableSteam(fuel, HeavySteamTurbineCycle.ratedSteam(mMaterialTier, fuel));
             if (available == 0) return null;
             int coolingRoom = fuel == blockedCooling ? 0 : coolantSteamRoom(fuel);
-            return HeavySteamTurbineCycle
+            Settlement settled = HeavySteamTurbineCycle
                 .settle(mMaterialTier, fuel, turbineEfficiency, energyCredit, available, outputRoom, coolingRoom);
+            if (settled != null && (settled.steam() > 0 || settled.output() > 0)) {
+                lastSelectedFuel = fuel;
+                lastSelectedPlan = settled;
+            }
+            return settled;
         });
     }
 
@@ -404,16 +533,18 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             remaining -= paid;
         }
         List<MTEHatch> sources = fuelSources();
-        for (FluidStack fluid : steamInputs(fuel)) {
+        List<FluidStack> inputs = steamInputs(fuel);
+        for (int i = 0, n = inputs.size(); i < n; i++) {
             if (remaining <= 0) break;
             long previous = steamAccount.available(fuel);
             GTSRHatchFluidAccess.payWorkingFluid(
                 sources,
                 mDualInputHatches,
-                new FluidStack(fluid, remaining),
+                reuseSteamProbe(inputs.get(i), remaining),
                 paid -> recordSteam(fuel, paid));
             remaining -= (int) ((steamAccount.available(fuel) - previous) / fuel.density());
         }
+        storedFluidsTick = Long.MIN_VALUE;
     }
 
     private void recordSteam(SteamFuel fuel, int paid) {
@@ -426,7 +557,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             pendingSteam = 0;
             excessWater = 0;
         }
-        markDirty();
+        dirtyPending = true;
     }
 
     private boolean flushCoolant(SteamFuel fuel) {
@@ -435,22 +566,26 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             previous = superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM;
         }
         if (fuel != null && previous != null && previous != fuel) return true;
+        if (pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0) return true;
         int waterBefore = pendingWater;
         int steamBefore = pendingSteam;
         long coolantBefore = steamAccount.pendingCoolant();
         Fluid coolant = fuel == null ? null : fuel.coolant();
-        for (var hatch : GTUtility.validMTEList(mOutputHatches)) {
+        for (int i = 0, n = mOutputHatches.size(); i < n; i++) {
+            MTEHatchOutput hatch = mOutputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             if (pendingWater > 0)
                 pendingWater -= fillCoolant(hatch, GTModHandler.getDistilledWater(pendingWater), true);
             if (pendingSteam > 0) pendingSteam -= fillCoolant(hatch, Materials.Steam.getGas(pendingSteam), true);
             if (coolant != null && steamAccount.pendingCoolant() > 0) {
                 int amount = (int) Math.min(Integer.MAX_VALUE, steamAccount.pendingCoolant());
-                steamAccount.takeCoolant(fillCoolant(hatch, new FluidStack(coolant, amount), true));
+                steamAccount.takeCoolant(fillCoolant(hatch, reuseCoolantProbe(coolant, amount), true));
             }
+            if (pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0) break;
         }
         if (waterBefore != pendingWater || steamBefore != pendingSteam
             || coolantBefore != steamAccount.pendingCoolant()) {
-            markDirty();
+            dirtyPending = true;
         }
         return pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0;
     }
@@ -467,18 +602,23 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     }
 
     private int coolantSteamRoom(SteamFuel fuel) {
-        if (fuel == null) return 0;
+        return coolantSteamRoom(fuel, HeavySteamTurbineCycle.ratedSteam(mMaterialTier, fuel));
+    }
+
+    private int coolantSteamRoom(SteamFuel fuel, int maxSteam) {
+        if (fuel == null || maxSteam <= 0) return 0;
         Fluid coolant = fuel.coolant();
         if (coolant == null) return 0;
-        int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, fuel);
-        int required = steamAccount.predictedCoolant(fuel, rated, fuel.density());
+        int required = steamAccount.predictedCoolant(fuel, maxSteam, fuel.density());
         int room = 0;
-        for (var hatch : GTUtility.validMTEList(mOutputHatches)) {
+        for (int i = 0, n = mOutputHatches.size(); i < n; i++) {
+            MTEHatchOutput hatch = mOutputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             int remaining = required - room;
             if (remaining == 0) break;
-            room += fillCoolant(hatch, new FluidStack(coolant, remaining), false);
+            room += fillCoolant(hatch, reuseCoolantProbe(coolant, remaining), false);
         }
-        return steamAccount.coolantWorkLimit(fuel, room, fuel.density(), rated);
+        return steamAccount.coolantWorkLimit(fuel, room, fuel.density(), maxSteam);
     }
 
     private Settlement settlement(SteamFuel fuel, int steam, long room) {
@@ -493,7 +633,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         // Keep a successfully fueled tick continuous; the next running tick still charges real fuel.
         if (workedThisTick) {
             mEfficiencyIncrease = 0;
-            mMaxProgresstime = 1;
+            mMaxProgresstime = HeavySteamTurbineCycle.TICKS_PER_SECOND;
             return CheckRecipeResultRegistry.GENERATING;
         }
         long outputRoom = outputRoom();
@@ -504,14 +644,21 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             return blockedCooling.condenses() ? WATER_OUTPUT_FULL : STEAM_OUTPUT_FULL;
         if (type == null && energyCredit < HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU)
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
-        int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
-        int availableSteam = availableSteam(type, rated);
-        Settlement plan = settlement(type, availableSteam, outputRoom);
+        Settlement plan;
+        int availableSteam;
+        if (type != null && type == lastSelectedFuel && lastSelectedPlan != null) {
+            plan = lastSelectedPlan;
+            availableSteam = plan.steam();
+        } else {
+            int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
+            availableSteam = availableSteam(type, rated);
+            plan = settlement(type, availableSteam, outputRoom);
+        }
         if (plan.steam() == 0 && plan.output() == 0)
             return availableSteam == 0 ? CheckRecipeResultRegistry.NO_FUEL_FOUND
                 : type != null && !type.condenses() ? STEAM_OUTPUT_FULL : WATER_OUTPUT_FULL;
         mEfficiencyIncrease = 0;
-        mMaxProgresstime = 1;
+        mMaxProgresstime = HeavySteamTurbineCycle.TICKS_PER_SECOND;
         return CheckRecipeResultRegistry.GENERATING;
     }
 
@@ -523,14 +670,22 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         SteamFuel blockedCooling = flushPendingBeforePayment();
         SteamFuel type = selectSteam(room, blockedCooling);
         if (blockedCooling != null && (type == null || type == blockedCooling)) return pauseCycle();
-        int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
-        Settlement plan = settlement(type, availableSteam(type, rated), room);
+        Settlement plan;
+        if (type != null && type == lastSelectedFuel && lastSelectedPlan != null) {
+            plan = lastSelectedPlan;
+        } else {
+            int rated = HeavySteamTurbineCycle.ratedSteam(mMaterialTier, type);
+            plan = settlement(type, availableSteam(type, rated), room);
+        }
         int purchased = 0;
         if (type != null && plan.steam() > 0) {
             long before = steamAccount.available(type);
             consumeSteam(type, (int) steamAccount.required(type, plan.steam(), type.density()));
-            purchased = (int) ((steamAccount.available(type) - before) / type.density());
-            plan = settlement(type, (int) Math.min(plan.steam(), steamAccount.available(type)), room);
+            long after = steamAccount.available(type);
+            purchased = (int) ((after - before) / type.density());
+            if (after < plan.steam()) {
+                plan = settlement(type, (int) after, room);
+            }
         }
         int consumed = plan.steam();
         if (consumed == 0 && plan.output() == 0) return pauseCycle();
@@ -545,21 +700,18 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             workedThisTick = true;
             fullFlowThisTick = plan.fullFlow();
             flushCoolant(type);
+        } else {
+            flushCoolant(steamAccount.fuel());
         }
 
         long remaining = actualOutput;
-        for (MTEHatch hatch : dynamos()) {
-            long amount = Math.min(remaining, availableOutput(hatch));
-            if (amount > 0 && hatch.getBaseMetaTileEntity()
-                .increaseStoredEnergyUnits(amount, false)) remaining -= amount;
-            if (remaining == 0) break;
-        }
+        remaining = pushEnergyToHatches(mDynamoHatches, remaining);
+        if (remaining > 0) remaining = pushEnergyToHatches(multiDynamos, remaining);
         // A refused insertion remains prepaid energy rather than disappearing.
         energyCredit += (int) remaining * HeavySteamTurbineCycle.ENERGY_UNITS_PER_EU;
         actualOutput -= (int) remaining;
         mEUt = actualOutput;
-        flushCoolant(steamAccount.fuel());
-        markDirty();
+        dirtyPending = true;
         return true;
     }
 
@@ -807,14 +959,17 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
                 }
             } else if (!GtsrStructureRecovery.isRecovering(this)) {
                 fullFlowTicks = 0;
-                if (++idleTicks == HeavySteamTurbineCycle.TICKS_PER_SECOND) {
+                if (turbineEfficiency > 0 && ++idleTicks == HeavySteamTurbineCycle.TICKS_PER_SECOND) {
                     turbineEfficiency = HeavySteamTurbineCycle.coolDown(turbineEfficiency);
                     idleTicks = 0;
                 }
             }
             mEfficiency = effectiveEfficiency * 100;
             mEfficiencyIncrease = 0;
-            if (turbineEfficiency != previousEfficiency) markDirty();
+            if (turbineEfficiency != previousEfficiency || (dirtyPending && tick % 20 == 0)) {
+                markDirty();
+                dirtyPending = false;
+            }
         }
         machineVisualState.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
     }

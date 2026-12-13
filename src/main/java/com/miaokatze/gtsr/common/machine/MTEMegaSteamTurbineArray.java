@@ -165,6 +165,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     private final List<MTEPressureSteamCoolingHatch> mPressureCoolingHatches = new ArrayList<>();
     private final ArrayList<MTEHatchDynamoMulti> eDynamoMulti = new ArrayList<>();
     protected final List<RenderOverlay.OverlayTicket> overlayTickets = new ArrayList<>();
+    private boolean mOverlimitChipCacheInitialized = false;
+    private boolean mCachedHasOverlimitChip = false;
+    private int mCachedMaterialRank = 0;
+    private final EnumSet<SteamType> mReusableAvailableTypes = EnumSet.noneOf(SteamType.class);
+    private final Set<GTUtility.FluidId> mReusableSeenFluids = new HashSet<>();
 
     /**
      * Local hatch elements for the mega steam turbine array.
@@ -550,6 +555,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         mMaterialTier = tier;
         mPipeTier = tier;
         mGearTier = tier;
+        mCachedMaterialRank = RebuiltMachineMaterials.materialRank(tier);
     }
 
     @Override
@@ -716,6 +722,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             return;
         }
 
+        mCachedMaterialRank = RebuiltMachineMaterials.materialRank(mMaterialTier);
+        mOverlimitChipCacheInitialized = false;
         updateAllHatchTextures();
     }
 
@@ -777,6 +785,16 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
      * 是否安装了蒸汽轮机循环超限芯片（读控制器槽）。
      */
     private boolean hasCycleOverlimitChip() {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base != null && base.isServerSide()) {
+            if (!mOverlimitChipCacheInitialized || base.hasInventoryBeenModified()) {
+                ItemStack stack = getControllerSlot();
+                mCachedHasOverlimitChip = stack != null
+                    && GTSRItemList.SteamTurbineCycleOverlimitChip.isStackEqual(stack, true, true);
+                mOverlimitChipCacheInitialized = true;
+            }
+            return mCachedHasOverlimitChip;
+        }
         ItemStack stack = getControllerSlot();
         return stack != null && GTSRItemList.SteamTurbineCycleOverlimitChip.isStackEqual(stack, true, true);
     }
@@ -832,7 +850,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         float efficiency = getCustomEfficiency();
         float savings = getSteamSavings();
 
-        EnumSet<SteamType> availableTypes = EnumSet.noneOf(SteamType.class);
+        EnumSet<SteamType> availableTypes = mReusableAvailableTypes;
+        availableTypes.clear();
         for (FluidStack fs : tFluids) {
             SteamType type = classifyFluid(fs);
             if (type != SteamType.NONE) availableTypes.add(type);
@@ -860,7 +879,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             availableTypes.remove(SteamType.DENSE_SC_STEAM);
         }
 
-        int materialRank = RebuiltMachineMaterials.materialRank(mMaterialTier);
+        int materialRank = mCachedMaterialRank > 0 ? mCachedMaterialRank
+            : RebuiltMachineMaterials.materialRank(mMaterialTier);
         availableTypes.removeIf(
             type -> !type.fuel()
                 .isAllowed(materialRank));
@@ -869,6 +889,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         long baseEUt = 0;
         long generatedEUt = 0;
         long steamConsumption = 0;
+        long selectedAvailable = 0;
 
         for (SteamType type : SteamTurbineSteamTypes.PRIORITY) {
             if (!availableTypes.contains(type)) continue;
@@ -879,12 +900,15 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             long consumption = type.steamDemand(nominal, savings);
             // v1.10.61：门控 long 化——UIV/UMV 级（V[11]=33.6M、V[12]=134M）+ 3 组/临界模式时
             // 蒸汽消耗 > int max，int 求和溢出为负导致永久假 NO_FUEL（见 getTotalSteamAmount）
-            long totalAvailable = getTotalSteamAmount(type, tFluids, consumption);
+            long probeTarget = (mFullBaseEUt == base && consumption <= Long.MAX_VALUE / 20L) ? consumption * 20L
+                : consumption;
+            long totalAvailable = getTotalSteamAmount(type, tFluids, probeTarget);
             if (totalAvailable >= consumption) {
                 selectedType = type;
                 baseEUt = base;
                 generatedEUt = eu;
                 steamConsumption = consumption;
+                selectedAvailable = totalAvailable;
                 break;
             }
         }
@@ -899,6 +923,10 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             return CheckRecipeResultRegistry.NO_FUEL_FOUND;
         }
 
+        int batchTicks = (mFullBaseEUt == baseEUt && steamConsumption <= Long.MAX_VALUE / 20L
+            && selectedAvailable >= steamConsumption * 20L) ? 20 : 1;
+        long steamToDeplete = steamConsumption * batchTicks;
+
         // v1.10.8：饱和钳制到 int 范围——tier 11+（UIV/UMV）baseEUt 可达 13B+，
         // 原 (int) 强转溢出为负导致父类 onRunningTick 走耗电分支/输出异常。
         this.mTheoreticalEUt = (int) Math.min(Integer.MAX_VALUE, generatedEUt);
@@ -910,7 +938,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
         // A stocking snapshot is not a receipt (e.g. an ME network may have stock but no extraction power).
         // Never authorize energy or cooling products when the real input sources did not pay the full demand.
-        if (!depleteSteamByType(selectedType, steamConsumption)) {
+        if (!depleteSteamByType(selectedType, steamToDeplete, tFluids)) {
             mEUt = 0;
             mFullBaseEUt = 0;
             mTheoreticalEUt = 0;
@@ -921,7 +949,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         }
         if (lastCoolingFuel != SteamType.NONE && selectedType != lastCoolingFuel) excessWater = 0;
         lastCoolingFuel = selectedType;
-        outputCoolingProduct(selectedType, steamConsumption);
+        outputCoolingProduct(selectedType, steamToDeplete);
 
         // mFullBaseEUt 存储全精度基础 EU/t，平滑插值在 long 域进行（公式不变：每 tick 1% 或 10）；
         // int mEUt 保留钳制派生值仅供父类内部使用，实际输出走 onRunningTick 覆写的 long 路径
@@ -934,7 +962,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         }
         mEUt = (int) Math.min(Integer.MAX_VALUE, mFullBaseEUt);
 
-        mMaxProgresstime = 1;
+        mMaxProgresstime = batchTicks;
         int maxEff = getMaxEfficiencyLimit(selectedType);
         // v1.10.8：换低限蒸汽类型时钳制回落（防止高限类型残留效率超限运行）
         if (mEfficiency > maxEff) {
@@ -1047,11 +1075,17 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public boolean addEnergyOutputMultipleDynamos(long aEU, boolean aAllowMixedVoltageDynamos) {
         long totalOutput = 0;
-        for (MTEHatchDynamo aDynamo : GTUtility.validMTEList(mDynamoHatches)) {
-            totalOutput += aDynamo.maxAmperesOut() * aDynamo.maxEUOutput();
+        for (int i = 0, n = mDynamoHatches.size(); i < n; i++) {
+            MTEHatchDynamo aDynamo = mDynamoHatches.get(i);
+            if (aDynamo != null && aDynamo.isValid()) {
+                totalOutput += aDynamo.maxAmperesOut() * aDynamo.maxEUOutput();
+            }
         }
-        for (MTEHatchDynamoMulti aDynamo : GTUtility.validMTEList(eDynamoMulti)) {
-            totalOutput += aDynamo.maxAmperesOut() * aDynamo.maxEUOutput();
+        for (int i = 0, n = eDynamoMulti.size(); i < n; i++) {
+            MTEHatchDynamoMulti aDynamo = eDynamoMulti.get(i);
+            if (aDynamo != null && aDynamo.isValid()) {
+                totalOutput += aDynamo.maxAmperesOut() * aDynamo.maxEUOutput();
+            }
         }
         if (totalOutput < aEU) {
             // 输出仓总吞吐不足 -> 与原版 GT5U 一致直接爆炸
@@ -1059,11 +1093,17 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             return false;
         }
         long injected = 0;
-        for (MTEHatchDynamo aDynamo : GTUtility.validMTEList(mDynamoHatches)) {
-            injected = injectEnergyIntoDynamo(aEU, injected, aDynamo);
+        for (int i = 0, n = mDynamoHatches.size(); i < n; i++) {
+            MTEHatchDynamo aDynamo = mDynamoHatches.get(i);
+            if (aDynamo != null && aDynamo.isValid()) {
+                injected = injectEnergyIntoDynamo(aEU, injected, aDynamo);
+            }
         }
-        for (MTEHatchDynamoMulti aDynamo : GTUtility.validMTEList(eDynamoMulti)) {
-            injected = injectEnergyIntoDynamo(aEU, injected, aDynamo);
+        for (int i = 0, n = eDynamoMulti.size(); i < n; i++) {
+            MTEHatchDynamoMulti aDynamo = eDynamoMulti.get(i);
+            if (aDynamo != null && aDynamo.isValid()) {
+                injected = injectEnergyIntoDynamo(aEU, injected, aDynamo);
+            }
         }
         return injected > 0;
     }
@@ -1098,7 +1138,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     // Stocking stacks identify a fluid; their int quantity cannot bound a long network request.
     private long getTotalSteamAmount(SteamType type, List<FluidStack> stored, long required) {
         long total = 0;
-        Set<GTUtility.FluidId> seen = new HashSet<>();
+        Set<GTUtility.FluidId> seen = mReusableSeenFluids;
+        seen.clear();
         for (FluidStack fluid : stored) {
             if (classifyFluid(fluid) != type || !seen.add(GTUtility.FluidId.create(fluid))) continue;
             total += GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, fluid, required - total);
@@ -1119,10 +1160,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     }
 
     // Native ME uses one bounded long payment; physical steam hatches keep their int tank API.
-    private boolean depleteSteamByType(SteamType type, long amount) {
+    private boolean depleteSteamByType(SteamType type, long amount, List<FluidStack> inputs) {
         long remaining = amount;
-        Set<GTUtility.FluidId> seen = new HashSet<>();
-        for (FluidStack fluid : workingSteamInputs()) {
+        Set<GTUtility.FluidId> seen = mReusableSeenFluids;
+        seen.clear();
+        for (FluidStack fluid : inputs) {
             if (classifyFluid(fluid) != type || !seen.add(GTUtility.FluidId.create(fluid))) continue;
             remaining -= GTSRHatchFluidAccess.depleteFluidAcross(mInputHatches, fluid, remaining);
             remaining -= GTSRHatchFluidAccess.depleteFluidFromDuals(mDualInputHatches, fluid, remaining);

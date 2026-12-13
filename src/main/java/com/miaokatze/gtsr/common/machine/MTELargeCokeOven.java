@@ -137,6 +137,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     // 客户端在收到第一次 onValueUpdate 之前会保持该值，
     // 此时 getCasingTextureID() 返回等级1（青铜）贴图，避免显示错误的等级2底材。
     public int mTier = -1;
+    private int mCachedParallel = PARALLEL[0];
     private final List<ItemStack> pendingItems = new ArrayList<>();
     private final List<FluidStack> pendingFluids = new ArrayList<>();
     private int activeBatchParallel;
@@ -509,12 +510,13 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
             return;
         }
 
+        mCachedParallel = PARALLEL[OrdinarySteamMaterials.index(mTier)];
         updateHatchTexture();
     }
 
     @Override
     public int getMaxParallelRecipes() {
-        return PARALLEL[OrdinarySteamMaterials.index(mTier)];
+        return mCachedParallel;
     }
 
     @Override
@@ -558,7 +560,10 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     @Override
     public void onPostTick(IGregTechTileEntity tile, long tick) {
-        if (tile.isServerSide() && mMachine) retryPendingOutputs();
+        boolean coarseTick = (tick % TICKS_PER_SECOND == 0L);
+        if (tile.isServerSide() && mMachine && coarseTick && (!pendingItems.isEmpty() || !pendingFluids.isEmpty())) {
+            retryPendingOutputs();
+        }
         long completedBeforeTick = recipesDone;
         completedBatchParallel = -1;
         super.onPostTick(tile, tick);
@@ -569,7 +574,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
         // 父类在 outputAfterRecipe 后按 max(current,last) 累加，还可能同 tick 开下一批。
         // 完成批只使用该批捕获值，不读取下一批状态，也不受旧 lastParallel 影响。
         if (completedBatchParallel >= 0) recipesDone = completedBeforeTick + completedBatchParallel;
-        updateHeat(tile.isActive());
+        if (coarseTick) updateHeat(tile.isActive());
         workVisualState.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
     }
 
@@ -615,47 +620,60 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     private void retryPendingOutputs() {
         if (pendingItems.isEmpty() && pendingFluids.isEmpty()) return;
-        retryPendingItems();
-        retryPendingFluids();
-        markDirty();
+        boolean changed = retryPendingItems() | retryPendingFluids();
+        if (changed) markDirty();
     }
 
-    private void retryPendingItems() {
-        if (pendingItems.isEmpty()) return;
+    private boolean retryPendingItems() {
+        if (pendingItems.isEmpty()) return false;
         ItemEjectionHelper helper = new ItemEjectionHelper(this);
         // helper 只扣副本内已安排交付的部分；提交后只保留剩余量，绝不整组重试。
         List<ItemStack> remaining = new ArrayList<>();
+        boolean changed = false;
         for (ItemStack original : pendingItems) {
             ItemStack stack = original.copy();
             helper.ejectStack(stack);
+            if (stack.stackSize != original.stackSize) changed = true;
             if (stack.stackSize > 0) remaining.add(stack);
         }
         helper.commit();
-        pendingItems.clear();
-        pendingItems.addAll(remaining);
+        if (changed) {
+            pendingItems.clear();
+            pendingItems.addAll(remaining);
+        }
+        return changed;
     }
 
-    private void retryPendingFluids() {
-        if (pendingFluids.isEmpty()) return;
+    private boolean retryPendingFluids() {
+        if (pendingFluids.isEmpty()) return false;
         FluidEjectionHelper helper = new FluidEjectionHelper(
             getOutputHatches(pendingFluids.toArray(new FluidStack[0])),
             protectsExcessFluid());
         List<FluidStack> remaining = new ArrayList<>();
+        boolean changed = false;
         for (FluidStack original : pendingFluids) {
             FluidStack stack = original.copy();
             helper.ejectStack(stack);
+            if (stack.amount != original.amount) changed = true;
             if (stack.amount > 0) remaining.add(stack);
         }
         helper.commit();
-        pendingFluids.clear();
-        pendingFluids.addAll(remaining);
+        if (changed) {
+            pendingFluids.clear();
+            pendingFluids.addAll(remaining);
+        }
+        return changed;
     }
 
     private void updateHeat(boolean active) {
         if (GtsrStructureRecovery.isRecovering(this)) return;
         boolean working = mMachine && (mMaxProgresstime > 0 || active);
-        double changePerSecond = working ? HEAT_UP_PER_SECOND : -HEAT_DOWN_PER_SECOND;
-        setHeat(getHeat() + changePerSecond / TICKS_PER_SECOND);
+        double current = getHeat();
+        if (working) {
+            if (current < 1.0d) setHeat(current + HEAT_UP_PER_SECOND);
+        } else {
+            if (current > 0.0d) setHeat(current - HEAT_DOWN_PER_SECOND);
+        }
     }
 
     public double getHeat() {
@@ -672,6 +690,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
 
     public void setCokeTier(int tier) {
         mTier = tier >= 1 && tier <= 6 ? tier : TIER_UNKNOWN;
+        mCachedParallel = PARALLEL[OrdinarySteamMaterials.index(mTier)];
     }
 
     public String getTemperatureText() {

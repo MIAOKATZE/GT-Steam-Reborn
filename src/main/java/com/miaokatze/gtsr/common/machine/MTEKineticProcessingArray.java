@@ -252,6 +252,32 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
     }
 
+    /**
+     * Pure-Java helper for TST-inspired upfront / 20-tick tranche bill settlement.
+     */
+    public static final class BillSettlement {
+
+        public static final int TRANCHE_TICKS = 20;
+
+        private BillSettlement() {}
+
+        public static int computeTrancheWork(int remainingWork, int fuelSpeed, int minWork) {
+            if (remainingWork <= 0) return 0;
+            long maxWindow = (long) Math.max(1, fuelSpeed) * TRANCHE_TICKS;
+            long clamped = Math.min(remainingWork, Math.max(Math.max(1, minWork), maxWindow));
+            return (int) Math.min(Integer.MAX_VALUE, clamped);
+        }
+
+        public static boolean canUsePrepaidFastPath(int progress, int work, int trancheSettledUntil, long eu,
+            long maxInputPower, long tickEnergy, long paidEnergy, long steam, long availableSteam,
+            boolean coolingVerified) {
+            return progress + work <= trancheSettledUntil && eu <= maxInputPower - tickEnergy
+                && paidEnergy >= eu
+                && (steam == 0L || availableSteam >= steam)
+                && coolingVerified;
+        }
+    }
+
     public double mSteamRate = 0;
     public long mSteamPerAmp = 0;
     public long mRealtimeSteamCost = 0;
@@ -269,6 +295,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private boolean recipeInputsConsumed;
     private boolean fuelPaymentUncertain;
     private boolean dirtyPending;
+    private int trancheSettledUntil;
+    private boolean trancheCoolingVerified;
+    private long cachedMaxInputPower;
+    private boolean lastBoostActive;
     private final ArrayList<MTEHatch> workingSteamHatchesScratch = new ArrayList<>();
     private FluidStack steamRequestScratch;
     private FluidStack coolantRequestScratch;
@@ -701,6 +731,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private boolean isBoostModeActive() {
+        if (boostModeUntil <= 0L) return false;
         IGregTechTileEntity base = getBaseMetaTileEntity();
         return base != null && base.getWorld() != null
             && boostModeUntil > base.getWorld()
@@ -834,8 +865,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isServerSide()) {
-            updateBoostDisplay();
-            if (mMaxProgresstime <= 0) mParallelCount = 0;
+            boolean boostActive = isBoostModeActive();
+            if (aTick % 20L == 0L || boostActive != lastBoostActive) {
+                lastBoostActive = boostActive;
+                updateBoostDisplay();
+            }
+            if (mMaxProgresstime <= 0 && mParallelCount != 0) mParallelCount = 0;
         }
         machineVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
     }
@@ -894,7 +929,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         } while (workDone > 0 && timeBudget > 0 && mMaxProgresstime > 0 && recipeFuel != null);
         if (steamAccount.fuel() != null) {
             mRealtimeSteamCost = tickSteam;
-            drainRecipeCooling();
+            if (mMaxProgresstime <= 0 || mProgresstime >= trancheSettledUntil) {
+                drainRecipeCooling();
+            }
         }
         boolean isRunning = mMaxProgresstime > 0;
         boolean stateTransition = (wasRunning != isRunning) || (prevFuel != recipeFuel) || fuelPaymentUncertain;
@@ -906,34 +943,110 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     private boolean payRecipeWork() {
         if (fuelPaymentUncertain) return false;
-        int timePerWork = TIME_PER_TICK / fuelSpeed(recipeFuel);
+        int speed = fuelSpeed(recipeFuel);
+        int timePerWork = TIME_PER_TICK / speed;
         int work = Math.min(timeBudget / timePerWork, mMaxProgresstime - mProgresstime);
         if (work <= 0) return false;
         if (mProgresstime + work == mMaxProgresstime && !hasRecipeOutputRoom()) return false;
         long eu = SteamWorkBudget.charge(recipeEnergyBill, mMaxProgresstime, mProgresstime, work);
         long steam = SteamWorkBudget.charge(recipeSteamBill, mMaxProgresstime, mProgresstime, work);
-        if (eu > getMaxInputPower() - tickEnergy) return false;
-        long unpaidEnergy = Math.max(0, eu - paidEnergy);
-        var hatches = getExoticAndNormalEnergyHatchList();
-        drainRecipeCooling();
-        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, recipeFuel, steam, mPressureCoolingHatches)
-            || !SteamWorkBudget.hasEnergy(unpaidEnergy, hatches)
-            || !payRecipeSteam(recipeFuel, steam)) return false;
-        if (unpaidEnergy > 0) {
-            paidEnergy += SteamWorkBudget.takeEnergy(unpaidEnergy, hatches);
-            dirtyPending = true;
-        }
+        int divisor = recipeFuel.billingDivisor();
         boolean collectCooling = !mPressureCoolingHatches.isEmpty() || !mOutputHatches.isEmpty();
-        if (paidEnergy < eu
-            || steam > 0 && !steamAccount.spend(recipeFuel, steam, recipeFuel.billingDivisor(), collectCooling))
+
+        if (!BillSettlement.canUsePrepaidFastPath(
+            mProgresstime,
+            work,
+            trancheSettledUntil,
+            eu,
+            cachedMaxInputPower,
+            tickEnergy,
+            paidEnergy,
+            steam,
+            steamAccount.available(recipeFuel),
+            mPressureCoolingHatches.isEmpty() || trancheCoolingVerified)) {
+            cachedMaxInputPower = getMaxInputPower();
+            if (eu > cachedMaxInputPower - tickEnergy) return false;
+            if (!settleTranche(recipeFuel, mProgresstime, work, eu, steam)) return false;
+        }
+        if (paidEnergy < eu || steam > 0 && !steamAccount.spend(recipeFuel, steam, divisor, collectCooling)) {
             return false;
+        }
         paidEnergy -= eu;
         tickEnergy += eu;
+        tickSteam += steam > 0 ? Math.max(1L, steam / divisor) : 0L;
         workDone = work;
         timeBudget -= work * timePerWork;
         dirtyPending = true;
-        drainRecipeCooling();
+        if (mProgresstime + work >= trancheSettledUntil) {
+            drainRecipeCooling();
+        }
         return true;
+    }
+
+    private boolean settleTranche(SteamFuel fuel, int offset, int minWork, long minEu, long minSteam) {
+        int remaining = mMaxProgresstime - offset;
+        int trancheWork = BillSettlement.computeTrancheWork(remaining, fuelSpeed(fuel), minWork);
+        int divisor = fuel.billingDivisor();
+        var hatches = getExoticAndNormalEnergyHatchList();
+        drainRecipeCooling();
+
+        if (trancheWork > minWork) {
+            long trancheEu = SteamWorkBudget.charge(recipeEnergyBill, mMaxProgresstime, offset, trancheWork);
+            long trancheSteam = SteamWorkBudget.charge(recipeSteamBill, mMaxProgresstime, offset, trancheWork);
+            long unpaidTrancheEu = Math.max(0L, trancheEu - paidEnergy);
+            long neededTrancheSteam = steamAccount.required(fuel, trancheSteam, divisor);
+            if (SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, trancheSteam, mPressureCoolingHatches)
+                && SteamWorkBudget.hasEnergy(unpaidTrancheEu, hatches)
+                && hasRecipeSteam(fuel, neededTrancheSteam)
+                && payRecipeSteam(fuel, trancheSteam)) {
+                if (unpaidTrancheEu > 0) {
+                    paidEnergy += SteamWorkBudget.takeEnergy(unpaidTrancheEu, hatches);
+                    dirtyPending = true;
+                }
+                trancheSettledUntil = offset + trancheWork;
+                trancheCoolingVerified = true;
+                return true;
+            }
+        }
+
+        long unpaidStep = Math.max(0L, minEu - paidEnergy);
+        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, minSteam, mPressureCoolingHatches)
+            || !SteamWorkBudget.hasEnergy(unpaidStep, hatches)
+            || !payRecipeSteam(fuel, minSteam)) {
+            return false;
+        }
+        if (unpaidStep > 0) {
+            paidEnergy += SteamWorkBudget.takeEnergy(unpaidStep, hatches);
+            dirtyPending = true;
+        }
+        trancheSettledUntil = offset + minWork;
+        trancheCoolingVerified = false;
+        return true;
+    }
+
+    private void trySettleInitialTranche(SteamFuel fuel) {
+        if (fuel == null || mMaxProgresstime <= 0 || fuelPaymentUncertain) return;
+        int speed = fuelSpeed(fuel);
+        int trancheWork = BillSettlement.computeTrancheWork(mMaxProgresstime, speed, Math.min(mMaxProgresstime, speed));
+        if (trancheWork <= 0) return;
+        int divisor = fuel.billingDivisor();
+        long trancheEu = SteamWorkBudget.charge(recipeEnergyBill, mMaxProgresstime, 0, trancheWork);
+        long trancheSteam = SteamWorkBudget.charge(recipeSteamBill, mMaxProgresstime, 0, trancheWork);
+        long unpaidTrancheEu = Math.max(0L, trancheEu - paidEnergy);
+        long neededTrancheSteam = steamAccount.required(fuel, trancheSteam, divisor);
+        var hatches = getExoticAndNormalEnergyHatchList();
+        drainRecipeCooling();
+        if (SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, trancheSteam, mPressureCoolingHatches)
+            && SteamWorkBudget.hasEnergy(unpaidTrancheEu, hatches)
+            && hasRecipeSteam(fuel, neededTrancheSteam)
+            && payRecipeSteam(fuel, trancheSteam)) {
+            if (unpaidTrancheEu > 0) {
+                paidEnergy += SteamWorkBudget.takeEnergy(unpaidTrancheEu, hatches);
+                dirtyPending = true;
+            }
+            trancheSettledUntil = trancheWork;
+            trancheCoolingVerified = true;
+        }
     }
 
     private boolean hasRecipeOutputRoom() {
@@ -1000,7 +1113,6 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         try {
             GTSRHatchFluidAccess.payWorkingFluid(hatches, mDualInputHatches, request, paid -> {
                 steamAccount.credit(fuel, paid, divisor);
-                tickSteam += paid;
                 dirtyPending = true;
             });
             long outstanding = steamAccount.required(fuel, steam, divisor);
@@ -1008,7 +1120,6 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 int paid = (int) PipelessSteamSupport.drain(this, request, outstanding, false);
                 if (paid > 0) {
                     steamAccount.credit(fuel, paid, divisor);
-                    tickSteam += paid;
                     dirtyPending = true;
                 }
             }
@@ -1085,9 +1196,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                     recipeFuel = candidate;
                     recipeEnergyBill = getActualEnergyUsage() * mMaxProgresstime;
                     recipeSteamBill = steamCostForEUt(recipeEnergyBill);
-                    paidEnergy = 0;
+                    trancheSettledUntil = 0;
+                    trancheCoolingVerified = false;
+                    cachedMaxInputPower = getMaxInputPower();
                     mFuelParallelMultiplier = candidate.isSupercritical() ? 2 : 1;
                     mParallelCount = processingLogic.getCurrentParallels();
+                    trySettleInitialTranche(candidate);
                     return attempt;
                 }
                 if (recipeInputsConsumed) return attempt;
@@ -1696,6 +1810,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         recipeEnergyBill = 0;
         recipeSteamBill = 0;
         paidEnergy = 0;
+        trancheSettledUntil = 0;
+        trancheCoolingVerified = false;
         markDirty();
         dirtyPending = false;
     }

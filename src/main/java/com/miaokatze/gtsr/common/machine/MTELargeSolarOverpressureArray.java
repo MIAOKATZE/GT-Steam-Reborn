@@ -250,6 +250,10 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     // 太阳可见比例（0~1）：顶面被遮挡时加热与产出按比例下降
     public double mSunRatio = 1.0d;
     private boolean needsWaterFill = false;
+    private int[] mCachedSunWorldOffsets = null;
+    private com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing mCachedSunFacing = null;
+    private boolean mSolarBoosterCacheInitialized = false;
+    private float mCachedSolarBooster = 1.0f;
 
     // 钙化延迟统一为 1 小时；满垢后产出降至 1%，并每 10 分钟向所有者发送提醒
     private static final long CALCIFICATION_DELAY_TICKS = 3600L * 20;
@@ -588,6 +592,8 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
 
         updateAllHatchTextures();
         needsWaterFill = true;
+        mCachedSunWorldOffsets = null;
+        mSolarBoosterCacheInitialized = false;
         calculateSunRatio();
     }
 
@@ -620,10 +626,29 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
      * 用 canBlockSeeTheSky(wy + 1) 判定可见性（y+1 防止顶面方块自身遮挡；1.7.10 heightMap O(1) 查询）。
      */
     private void calculateSunRatio() {
-        List<Offsets> offsets = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-            ? reviewed.topSurface(STRUCTURE_PIECE_MAIN)
-            : getTopSurfaceOffsets();
-        if (offsets.isEmpty()) {
+        com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing = getExtendedFacing();
+        if (mCachedSunWorldOffsets == null || mCachedSunFacing != facing) {
+            List<Offsets> offsets = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+                ? reviewed.topSurface(STRUCTURE_PIECE_MAIN)
+                : getTopSurfaceOffsets();
+            if (offsets.isEmpty()) {
+                mCachedSunWorldOffsets = new int[0];
+            } else {
+                int[] flat = new int[offsets.size() * 3];
+                for (int i = 0, n = offsets.size(); i < n; i++) {
+                    Offsets off = offsets.get(i);
+                    Vec3Impl worldOff = facing.getWorldOffset(new Vec3Impl(off.a(), off.b(), off.c()));
+                    int idx = i * 3;
+                    flat[idx] = worldOff.get0();
+                    flat[idx + 1] = worldOff.get1() + 1;
+                    flat[idx + 2] = worldOff.get2();
+                }
+                mCachedSunWorldOffsets = flat;
+            }
+            mCachedSunFacing = facing;
+        }
+        int total = mCachedSunWorldOffsets.length / 3;
+        if (total == 0) {
             mSunRatio = 1.0d;
             return;
         }
@@ -633,13 +658,15 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         int cy = base.getYCoord();
         int cz = base.getZCoord();
         int visible = 0;
-        for (Offsets off : offsets) {
-            Vec3Impl worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off.a(), off.b(), off.c()));
-            if (world.canBlockSeeTheSky(cx + worldOff.get0(), cy + worldOff.get1() + 1, cz + worldOff.get2())) {
+        for (int i = 0; i < mCachedSunWorldOffsets.length; i += 3) {
+            if (world.canBlockSeeTheSky(
+                cx + mCachedSunWorldOffsets[i],
+                cy + mCachedSunWorldOffsets[i + 1],
+                cz + mCachedSunWorldOffsets[i + 2])) {
                 visible++;
             }
         }
-        mSunRatio = (double) visible / offsets.size();
+        mSunRatio = (double) visible / total;
     }
 
     @Override
@@ -662,24 +689,30 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         }
         if (!mMachine || mSetTier <= 0) {
             // 结构失效时热量仍按衰减速度降至 0，保证客户端经 updateData 同步后停止粒子渲染
-            mHeat -= getHeatDecreaseSpeed();
-            if (mHeat < 0) mHeat = 0;
+            if (mHeat > 0.0d) {
+                mHeat -= getHeatDecreaseSpeed();
+                if (mHeat < 0.0d) mHeat = 0.0d;
+            }
             workVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
             return;
         }
 
-        if (!aBaseMetaTileEntity.isAllowedToWork()) {
+        boolean allowedToWork = aBaseMetaTileEntity.isAllowedToWork();
+        if (!allowedToWork) {
             mIsOperating = false;
             mCurrentSteamOutput = 0;
         }
 
-        tickCalcificationWarning();
+        boolean coarseTick = (aTick % 20 == 0);
+        if (coarseTick) {
+            tickCalcificationWarning();
+        }
 
         if (aTick % 200 == 0) {
             calculateSunRatio();
         }
 
-        if (needsWaterFill && aTick % 20 == 0) {
+        if (needsWaterFill && coarseTick) {
             needsWaterFill = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
                 ? !fillReviewedWater(reviewed, STRUCTURE_PIECE_MAIN, aBaseMetaTileEntity, getExtendedFacing(), 'E')
                 : !GTStructureUtility.fillStructureWithWater(
@@ -692,7 +725,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                     'E');
         }
 
-        if (aTick % 20 == 0) {
+        if (coarseTick) {
             // 超压模式热量跌破 100% 时自动退出（关闭后 mOverpressure 已为 false，提示仅触发一次）
             if (mOverpressure && mHeat < 1.0d) {
                 mOverpressure = false;
@@ -710,15 +743,17 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             // 统一原生恢复窗口内冻结热量；窗口结束后按实际运行状态结算。
             if (GtsrStructureRecovery.isRecovering(this)) {
                 mIsHeating = false;
-            } else if (canHeat && aBaseMetaTileEntity.isAllowedToWork()) {
+            } else if (canHeat && allowedToWork) {
                 // 超压模式升温速率 ×0.2
                 mHeat += getHeatIncreaseSpeed() * mSunRatio * (mOverpressure ? 0.2d : 1.0d);
                 if (mHeat > (mOverpressure ? 2.0d : 1.0d)) mHeat = mOverpressure ? 2.0d : 1.0d;
                 mIsHeating = true;
             } else {
                 // 超压模式降温速率 ×2
-                mHeat -= getHeatDecreaseSpeed() * (mOverpressure ? 2.0d : 1.0d);
-                if (mHeat < 0) mHeat = 0;
+                if (mHeat > 0.0d) {
+                    mHeat -= getHeatDecreaseSpeed() * (mOverpressure ? 2.0d : 1.0d);
+                    if (mHeat < 0.0d) mHeat = 0.0d;
+                }
                 mIsHeating = false;
             }
 
@@ -733,7 +768,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 outputSteam();
             }
             workVisualState.advanced(aTick);
-        } else {
+        } else if (allowedToWork && coarseTick) {
             setCheckRecipeResult(checkProcessing());
         }
         workVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
@@ -1083,6 +1118,10 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     }
 
     private float calculateSolarBooster() {
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base != null && base.isServerSide() && mSolarBoosterCacheInitialized && !base.hasInventoryBeenModified()) {
+            return mCachedSolarBooster;
+        }
         float booster = 1.0f;
 
         ItemStack stack = getControllerSlot();
@@ -1094,7 +1133,12 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             }
         }
 
-        return Math.min(booster, 3.0f);
+        float clamped = Math.min(booster, 3.0f);
+        if (base != null && base.isServerSide()) {
+            mCachedSolarBooster = clamped;
+            mSolarBoosterCacheInitialized = true;
+        }
+        return clamped;
     }
 
     // v1.9.40 修复：蒸汽输出分配开放——蒸汽输出仓/耐压蒸汽输出仓优先，剩余量回退到全部流体输出仓
@@ -1203,7 +1247,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 mCalcificationWarnTimer = CALCIFICATION_WARN_INTERVAL_TICKS;
                 GTSRMachineEvent.sendToOwner(getBaseMetaTileEntity().getOwnerUuid(), "gtsr.chat.calcification_full");
             } else {
-                mCalcificationWarnTimer--;
+                mCalcificationWarnTimer = Math.max(0L, mCalcificationWarnTimer - 20L);
             }
         } else {
             mCalcificationWarnTimer = 0L;

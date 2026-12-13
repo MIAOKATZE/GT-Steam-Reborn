@@ -26,6 +26,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
@@ -75,7 +77,6 @@ import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import gregtech.api.util.VoidProtectionHelper;
 import gregtech.common.blocks.BlockCasings1;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.tileentities.machines.IDualInputHatch;
@@ -100,6 +101,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private final SteamCycleFluidOutput paidCycleOutput = new SteamCycleFluidOutput();
+    private final FluidStack[] outputFluidsScratch = new FluidStack[1];
+    private FluidStack outputProbeScratch;
+    private Fluid cachedOutputFluid;
+    private int cachedOutputDim = Integer.MIN_VALUE;
+    private boolean pendingFlushMoved;
     private boolean mMotionShape;
 
     // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
@@ -412,11 +418,60 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         return null;
     }
 
+    private void ejectPaidFluid(FluidStack stack) {
+        int before = stack.amount;
+        addOutputPartial(stack);
+        if (stack.amount < before) pendingFlushMoved = true;
+    }
+
+    private Fluid resolveOutputFluid(World world, int dimensionId) {
+        if (cachedOutputFluid != null && cachedOutputDim == dimensionId) {
+            return cachedOutputFluid;
+        }
+        FluidStack resolved;
+        if (Config.prosperityDimId >= 0 && dimensionId == Config.prosperityDimId) {
+            final Materials prosperityAir = ProsperityAirLookup
+                .of(world, getBaseMetaTileEntity().getXCoord(), getBaseMetaTileEntity().getZCoord());
+            resolved = prosperityAir != null && prosperityAir.mGas != null ? prosperityAir.getGas(1)
+                : Materials.Air.getGas(1);
+        } else if (dimensionId == -1) {
+            resolved = Materials.NetherAir.getFluid(1);
+        } else {
+            resolved = Materials.Air.getGas(1);
+        }
+        cachedOutputFluid = resolved != null ? resolved.getFluid() : null;
+        cachedOutputDim = dimensionId;
+        return cachedOutputFluid;
+    }
+
+    private boolean hasFluidOutputRoom(FluidStack outputFluid) {
+        if (!protectsExcessFluid()) return true;
+        int remaining = outputFluid.amount;
+        if (remaining <= 0) return true;
+        if (outputProbeScratch == null || outputProbeScratch.getFluid() != outputFluid.getFluid()
+            || outputProbeScratch.tag != null) {
+            outputProbeScratch = new FluidStack(outputFluid.getFluid(), remaining);
+        } else {
+            outputProbeScratch.amount = remaining;
+        }
+        for (int i = 0, n = mOutputHatches.size(); i < n; i++) {
+            var hatch = mOutputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            if (!hatch.canStoreFluid(outputProbeScratch)) continue;
+            outputProbeScratch.amount = remaining;
+            int accepted = hatch.fill(ForgeDirection.UNKNOWN, outputProbeScratch, false);
+            remaining -= accepted;
+            if (remaining <= 0) return true;
+        }
+        return false;
+    }
+
     @Override
     public CheckRecipeResult checkProcessing() {
         if (paidCycleOutput.hasPending()) {
-            boolean emptied = paidCycleOutput.flush(this::addOutputPartial);
-            markDirty();
+            pendingFlushMoved = false;
+            boolean emptied = paidCycleOutput.flush(this::ejectPaidFluid);
+            if (pendingFlushMoved) markDirty();
             if (!emptied) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
         }
         if (getTotalSteamStored() <= 0) {
@@ -427,45 +482,18 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         final int dimensionId = world.provider.dimensionId;
         int material = OrdinarySteamMaterials.index(mSetTier);
         final int amount = OUTPUT_PER_CYCLE[material];
-        final FluidStack outputFluid;
-        if (Config.prosperityDimId >= 0 && dimensionId == Config.prosperityDimId) {
-            final Materials prosperityAir = ProsperityAirLookup
-                .of(world, getBaseMetaTileEntity().getXCoord(), getBaseMetaTileEntity().getZCoord());
-            outputFluid = prosperityAir != null && prosperityAir.mGas != null ? prosperityAir.getGas(amount)
-                : Materials.Air.getGas(amount);
-        } else if (dimensionId == -1) {
-            outputFluid = Materials.NetherAir.getFluid(amount);
-        } else {
-            outputFluid = Materials.Air.getGas(amount);
-        }
+        final Fluid fluid = resolveOutputFluid(world, dimensionId);
+        final FluidStack outputFluid = fluid != null ? new FluidStack(fluid, amount) : Materials.Air.getGas(amount);
 
-        // v1.7.26 修复：先预检查输出仓空间是否足够。
-        // 原实现直接设置 mOutputFluids 后由 onPostTick 的 addFluidOutputs 尝试输出，
-        // 若输出仓已满则触发 stopMachine(FLUID_OUTPUT_FAILED) 强制关机。
-        // 现改为先预检查，若空间不足则返回 FLUID_OUTPUT_FULL（GUI 显示"流体输出空间不足"），
-        // 机器保持待机状态，等输出仓有空间后继续工作，而不是强制关机。
-        // 压缩空气（Air）和下界空气（NetherAir）共用同一条输出仓，故两种产物都需要预检查。
-        //
-        // v1.7.30 修复：将 lEUt/mMaxProgresstime/mEfficiencyIncrease 的设置移到 VPH 检查通过之后。
-        // 原实现将这些字段设置在 VPH 检查之前，导致 VPH 返回 FLUID_OUTPUT_FULL 时
-        // mMaxProgresstime 仍然是 20，vanilla runMachine() 看到 mMaxProgresstime > 0
-        // 认为机器正在运行配方，但 mOutputFluids=null（VPH 失败时直接 return 未设置），
-        // 表现为"GUI 显示流体输出空间不足但机器仍然在工作"。
-        // 与 vanilla MTEMultiBlockBase.checkProcessing() 的顺序保持一致：
-        // if (!result.wasSuccessful()) return result; // 失败时直接 return，mMaxProgresstime 保持 0
-        // mMaxProgresstime = processingLogic.getDuration(); // 只有成功时才设置
-        VoidProtectionHelper vph = new VoidProtectionHelper().setMachine(this)
-            .setFluidOutputs(new FluidStack[] { outputFluid })
-            .setMaxParallel(1)
-            .build();
-        if (vph.isFluidFull()) {
+        if (!hasFluidOutputRoom(outputFluid)) {
             return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
         }
 
         lEUt = -STEAM_RATE[material];
         mMaxProgresstime = CYCLE_TICKS[material];
         mEfficiencyIncrease = 10000;
-        mOutputFluids = new FluidStack[] { outputFluid };
+        outputFluidsScratch[0] = outputFluid;
+        mOutputFluids = outputFluidsScratch;
         updateSlots();
         return CheckRecipeResultRegistry.SUCCESSFUL;
     }
@@ -473,8 +501,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     @Override
     protected boolean addFluidOutputs(FluidStack[] fluids) {
         if (fluids.length != 1 || fluids[0] == null) return super.addFluidOutputs(fluids);
+        boolean hadPending = paidCycleOutput.hasPending();
         paidCycleOutput.complete(fluids[0], this::addOutputPartial);
-        markDirty();
+        if (hadPending || paidCycleOutput.hasPending()) {
+            markDirty();
+        }
         return true;
     }
 

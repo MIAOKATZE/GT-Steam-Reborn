@@ -91,7 +91,36 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     private static final int PREHEAT_GAS_PER_TICK = PREHEAT_REFINERY_GAS_PER_SEC / 20;
     private static final int MAINTAIN_STEAM_PER_TICK = MAINTAIN_STEAM_PER_SEC / 20;
     private static final int MAINTAIN_GAS_PER_TICK = MAINTAIN_REFINERY_GAS_PER_SEC / 20;
+    private static final int THERMAL_BATCH_TICKS = 20;
     private static final int EXTRA_STEAM_FORMULA_CONSTANT = 16000;
+
+    /**
+     * Pure-Java steady-state batching and transition helpers (zero MC/GT {@code <clinit>} dependency).
+     */
+    public static final class ThermalBatchGate {
+
+        public static final int BATCH_TICKS = THERMAL_BATCH_TICKS;
+
+        private ThermalBatchGate() {}
+
+        public static boolean isBatchTick(long tick) {
+            return (tick % BATCH_TICKS) == 0L;
+        }
+
+        public static int advanceHeatTwentieths(int currentTwentieths, int maxTwentieths, int deltaTwentieths) {
+            int next = currentTwentieths + deltaTwentieths;
+            if (next < 0) return 0;
+            return Math.min(maxTwentieths, next);
+        }
+
+        public static int batchAmount(int perTickAmount, int ticks) {
+            return perTickAmount * ticks;
+        }
+
+        public static boolean shouldEmitTransition(boolean initialized, boolean lastValue, boolean currentValue) {
+            return !initialized || lastValue != currentValue;
+        }
+    }
 
     private static final int[][] CATALYST_DATA = { { 80, 64 }, { 96, 48 }, { 128, 32 }, { 192, 24 }, { 256, 16 },
         { 256, 8 }, { 256, 1 } };
@@ -123,6 +152,11 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     // Confirmed converted steam remains owned across unload and controller-item transfer.
     private long gtsr$pendingSuperheatedSteam = 0L;
     private boolean thermalOutputUncertain;
+    private boolean mCatalystInitialized = false;
+    private boolean mFireboxWorkingInitialized = false;
+    private boolean mLastFireboxWorking = false;
+    private final AmmoniaThermalPayment.Port mGasPort = thermalPort(false);
+    private final AmmoniaThermalPayment.Port mSteamPort = thermalPort(true);
 
     private int mCasingCount = 0;
 
@@ -311,6 +345,8 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
             return;
         }
         updateCatalyst();
+        mCatalystInitialized = true;
+        mFireboxWorkingInitialized = false;
         updateAllHatchTextures();
     }
 
@@ -431,6 +467,9 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     public CheckRecipeResult checkProcessing() {
         if (!getBaseMetaTileEntity().isServerSide()) return CheckRecipeResultRegistry.NO_RECIPE;
 
+        updateCatalyst();
+        mCatalystInitialized = true;
+
         if (mHeatLevel < HEAT_MAX) return CheckRecipeResultRegistry.NO_RECIPE;
 
         if (!hasMaintainInputs()) return CheckRecipeResultRegistry.NO_RECIPE;
@@ -467,13 +506,16 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
 
     @Override
     public boolean onRunningTick(ItemStack aStack) {
-        if (!getBaseMetaTileEntity().isServerSide()) return true;
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (!base.isServerSide()) return true;
 
         if (mHeatLevel < HEAT_MAX && mMaxProgresstime > 0) {
-            boolean paid = consumeFuelAndSteam(PREHEAT_GAS_PER_TICK, PREHEAT_STEAM_PER_TICK);
-            if (paid) adjustHeat(HEAT_INCREASE_PER_SEC);
-            mRealtimeSteamCost = paid ? PREHEAT_STEAM_PER_SEC : 0;
-            mRealtimeSteamOutput = mRealtimeSteamCost;
+            if (ThermalBatchGate.isBatchTick(base.getTimer())) {
+                boolean paid = consumeFuelAndSteam(PREHEAT_REFINERY_GAS_PER_SEC, PREHEAT_STEAM_PER_SEC);
+                if (paid) adjustHeat(HEAT_INCREASE_PER_SEC * THERMAL_BATCH_TICKS);
+                mRealtimeSteamCost = paid ? PREHEAT_STEAM_PER_SEC : 0;
+                mRealtimeSteamOutput = mRealtimeSteamCost;
+            }
             return false;
         }
         if (mHeatLevel >= HEAT_MAX && mMaxProgresstime > 0) {
@@ -482,12 +524,14 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
                 mBatchExtraSteamPerSec = (long) mParallelCount * EXTRA_STEAM_FORMULA_CONSTANT / mReactionTimeSec;
             }
             long extraSteamPerSec = mBatchExtraSteamPerSec;
-            int steamPerTick = MAINTAIN_STEAM_PER_TICK + (int) (extraSteamPerSec / 20);
-            // Probe the whole running tick before paying either resource, not base and reaction steam separately.
-            if (!consumeFuelAndSteam(MAINTAIN_GAS_PER_TICK, steamPerTick)) {
-                mRealtimeSteamCost = 0;
-                mRealtimeSteamOutput = 0;
-                return false;
+            if (ThermalBatchGate.isBatchTick(mProgresstime)) {
+                int steamPerBatch = (MAINTAIN_STEAM_PER_TICK + (int) (extraSteamPerSec / 20)) * THERMAL_BATCH_TICKS;
+                // Probe the whole 20-tick batch before paying either resource, not base and reaction steam separately.
+                if (!consumeFuelAndSteam(MAINTAIN_REFINERY_GAS_PER_SEC, steamPerBatch)) {
+                    mRealtimeSteamCost = 0;
+                    mRealtimeSteamOutput = 0;
+                    return false;
+                }
             }
 
             mRealtimeSteamCost = MAINTAIN_STEAM_PER_SEC + extraSteamPerSec;
@@ -500,33 +544,42 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         boolean runningAtTickStart = mMaxProgresstime > 0;
-        if (aBaseMetaTileEntity.isServerSide()) updateCatalyst();
+        if (aBaseMetaTileEntity.isServerSide()
+            && (!mCatalystInitialized || aBaseMetaTileEntity.hasInventoryBeenModified())) {
+            updateCatalyst();
+            mCatalystInitialized = true;
+        }
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (!aBaseMetaTileEntity.isServerSide()) return;
 
-        FireboxEffects.setWorking(
-            aBaseMetaTileEntity,
-            mMachine && aBaseMetaTileEntity.isAllowedToWork()
-                && aBaseMetaTileEntity.isActive()
-                && !GtsrStructureRecovery.isRecovering(this)
-                && !GtsrStructureRecovery.isUnknownStructurePause(this));
-        if (aTick % 20 == 0) pushSuperheatedSteam(0);
+        boolean fireboxWorking = mMachine && aBaseMetaTileEntity.isAllowedToWork()
+            && aBaseMetaTileEntity.isActive()
+            && !GtsrStructureRecovery.isRecovering(this)
+            && !GtsrStructureRecovery.isUnknownStructurePause(this);
+        if (ThermalBatchGate.shouldEmitTransition(mFireboxWorkingInitialized, mLastFireboxWorking, fireboxWorking)) {
+            FireboxEffects.setWorking(aBaseMetaTileEntity, fireboxWorking);
+            mLastFireboxWorking = fireboxWorking;
+            mFireboxWorkingInitialized = true;
+        }
+
+        boolean batchTick = ThermalBatchGate.isBatchTick(aTick);
+        if (batchTick && gtsr$pendingSuperheatedSteam > 0L) pushSuperheatedSteam(0);
 
         if (GtsrStructureRecovery.isRecovering(this)) return;
 
         if (mMachine && aBaseMetaTileEntity.isAllowedToWork()) {
-            if (mMaxProgresstime <= 0 && !runningAtTickStart) {
+            if (mMaxProgresstime <= 0 && !runningAtTickStart && batchTick) {
                 boolean consumed = false;
 
                 if (mHeatLevel < HEAT_MAX) {
-                    if (consumeFuelAndSteam(PREHEAT_GAS_PER_TICK, PREHEAT_STEAM_PER_TICK)) {
-                        adjustHeat(HEAT_INCREASE_PER_SEC);
+                    if (consumeFuelAndSteam(PREHEAT_REFINERY_GAS_PER_SEC, PREHEAT_STEAM_PER_SEC)) {
+                        adjustHeat(HEAT_INCREASE_PER_SEC * THERMAL_BATCH_TICKS);
                         mRealtimeSteamCost = PREHEAT_STEAM_PER_SEC;
                         mRealtimeSteamOutput = PREHEAT_STEAM_PER_SEC;
                         consumed = true;
                     }
                 } else {
-                    if (consumeFuelAndSteam(MAINTAIN_GAS_PER_TICK, MAINTAIN_STEAM_PER_TICK)) {
+                    if (consumeFuelAndSteam(MAINTAIN_REFINERY_GAS_PER_SEC, MAINTAIN_STEAM_PER_SEC)) {
                         mRealtimeSteamCost = MAINTAIN_STEAM_PER_SEC;
                         mRealtimeSteamOutput = MAINTAIN_STEAM_PER_SEC;
                         consumed = true;
@@ -534,7 +587,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
                 }
 
                 if (!consumed) {
-                    adjustHeat(-HEAT_DECREASE_PER_SEC);
+                    if (mHeatLevel > 0 || mHeatRemainder > 0) adjustHeat(-HEAT_DECREASE_PER_SEC * THERMAL_BATCH_TICKS);
                     mRealtimeSteamCost = 0;
                     mRealtimeSteamOutput = 0;
                 }
@@ -543,18 +596,22 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
             if (mMaxProgresstime > 0) {
                 stopMachine();
             }
-            adjustHeat(-HEAT_DECREASE_PER_SEC);
-            mRealtimeSteamCost = 0;
-            mRealtimeSteamOutput = 0;
+            if (batchTick) {
+                if (mHeatLevel > 0 || mHeatRemainder > 0) adjustHeat(-HEAT_DECREASE_PER_SEC * THERMAL_BATCH_TICKS);
+                mRealtimeSteamCost = 0;
+                mRealtimeSteamOutput = 0;
+            }
         } else if (!mMachine) {
-            adjustHeat(-HEAT_DECREASE_PER_SEC);
-            mRealtimeSteamCost = 0;
-            mRealtimeSteamOutput = 0;
+            if (batchTick) {
+                if (mHeatLevel > 0 || mHeatRemainder > 0) adjustHeat(-HEAT_DECREASE_PER_SEC * THERMAL_BATCH_TICKS);
+                mRealtimeSteamCost = 0;
+                mRealtimeSteamOutput = 0;
+            }
         }
     }
 
     private void adjustHeat(int twentieths) {
-        int heat = Math.max(0, Math.min(HEAT_MAX * 20, mHeatLevel * 20 + mHeatRemainder + twentieths));
+        int heat = ThermalBatchGate.advanceHeatTwentieths(mHeatLevel * 20 + mHeatRemainder, HEAT_MAX * 20, twentieths);
         mHeatLevel = heat / 20;
         mHeatRemainder = heat % 20;
     }
@@ -564,16 +621,14 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
         if (thermalOutputUncertain || FluidRegistry.getFluid("ic2superheatedsteam") == null) return false;
         if (steamAmount < 0 || gasAmount < 0 || gtsr$pendingSuperheatedSteam > Long.MAX_VALUE - steamAmount)
             return false;
-        if (!thermalPayment.pay(gasAmount, steamAmount, thermalPort(false), thermalPort(true), this::markDirty))
-            return false;
+        if (!thermalPayment.pay(gasAmount, steamAmount, mGasPort, mSteamPort, this::markDirty)) return false;
         // Both confirmed reserves have been consumed together; partial extraction never creates side output.
         pushSuperheatedSteam(steamAmount);
         return true;
     }
 
     private boolean hasMaintainInputs() {
-        return thermalPayment
-            .available(MAINTAIN_GAS_PER_TICK, MAINTAIN_STEAM_PER_TICK, thermalPort(false), thermalPort(true));
+        return thermalPayment.available(MAINTAIN_GAS_PER_TICK, MAINTAIN_STEAM_PER_TICK, mGasPort, mSteamPort);
     }
 
     private AmmoniaThermalPayment.Port thermalPort(boolean steam) {

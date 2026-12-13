@@ -531,60 +531,69 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
 
         if (GtsrStructureRecovery.isRecovering(this)) return;
 
+        boolean batchTick = (aTick % 20 == 0);
         if (mMachine && aBaseMetaTileEntity.isAllowedToWork()) {
             if (mFurnaceTemperature < 1.0d && mMaxProgresstime > 0) {
                 stopMachine(ShutDownReasonRegistry.POWER_LOSS);
             }
 
-            // Determine steam cost based on temperature and running state
-            int steamCost = SUPERHEATED_STEAM_COST; // default 300 L/tick = 6000 L/s
-            if (mMaxProgresstime > 0) {
-                if (mFurnaceTemperature >= MAX_OVERHEAT) {
-                    steamCost = SUPERHEATED_STEAM_COST_MAX / 20; // 75 L/tick = 1500 L/s
-                } else if (mFurnaceTemperature >= 1.0d) {
-                    steamCost = SUPERHEATED_STEAM_COST_OVERHEAT / 20; // 150 L/tick = 3000 L/s
+            if (batchTick) {
+                // Determine 20-tick (1s) steam cost based on temperature and running state
+                int steamCostPerSec = SUPERHEATED_STEAM_COST * 20; // default 6000 L/s
+                if (mMaxProgresstime > 0) {
+                    if (mFurnaceTemperature >= MAX_OVERHEAT) {
+                        steamCostPerSec = SUPERHEATED_STEAM_COST_MAX; // 1500 L/s
+                    } else if (mFurnaceTemperature >= 1.0d) {
+                        steamCostPerSec = SUPERHEATED_STEAM_COST_OVERHEAT; // 3000 L/s
+                    }
                 }
-            }
 
-            if (consumeSuperheatedSteam(steamCost)) {
-                // 运行配方时消耗空气（预热不消耗空气），空气不足时停止机器（类似蒸汽不足）
-                if (mMaxProgresstime > 0 && !consumeAir(AIR_COST_PER_TICK)) {
-                    mAirSupplyOK = false;
-                    mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT);
-                    stopMachine(ShutDownReasonRegistry.POWER_LOSS);
+                if (consumeSuperheatedSteam(steamCostPerSec)) {
+                    // 运行配方时消耗空气（预热不消耗空气），空气不足时停止机器（类似蒸汽不足）
+                    if (mMaxProgresstime > 0 && !consumeAir(AIR_COST_PER_SECOND)) {
+                        mAirSupplyOK = false;
+                        mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT * 20.0d);
+                        stopMachine(ShutDownReasonRegistry.POWER_LOSS);
+                    } else {
+                        mAirSupplyOK = true;
+                        if (mFurnaceTemperature < 1.0d) {
+                            mFurnaceTemperature = Math.min(1.0d, mFurnaceTemperature + TEMPERATURE_INCREMENT * 20.0d);
+                        }
+                        // Overheat: only when running recipe, applied per second
+                        else if (mMaxProgresstime > 0) {
+                            mFurnaceTemperature = Math.min(MAX_OVERHEAT, mFurnaceTemperature + OVERHEAT_INCREMENT);
+                        }
+                    }
                 } else {
                     mAirSupplyOK = true;
-                    if (mFurnaceTemperature < 1.0d) {
-                        mFurnaceTemperature = Math.min(1.0d, mFurnaceTemperature + TEMPERATURE_INCREMENT);
+                    if (mFurnaceTemperature > 0.0d) {
+                        mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT * 20.0d);
                     }
-                    // Overheat: only when running recipe, applied per second
-                    else if (mMaxProgresstime > 0 && aTick % 20 == 0) {
-                        mFurnaceTemperature = Math.min(MAX_OVERHEAT, mFurnaceTemperature + OVERHEAT_INCREMENT);
+                    if (mMaxProgresstime > 0) {
+                        stopMachine(ShutDownReasonRegistry.POWER_LOSS);
                     }
                 }
-            } else {
-                mAirSupplyOK = true;
-                mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT);
-                if (mMaxProgresstime > 0) {
-                    stopMachine(ShutDownReasonRegistry.POWER_LOSS);
-                }
-            }
 
-            // Overheat decay when not running recipe, applied per second
-            if (mMaxProgresstime <= 0 && mFurnaceTemperature > 1.0d && aTick % 20 == 0) {
-                mFurnaceTemperature = Math.max(1.0d, mFurnaceTemperature - OVERHEAT_DECREMENT);
+                // Overheat decay when not running recipe, applied per second
+                if (mMaxProgresstime <= 0 && mFurnaceTemperature > 1.0d) {
+                    mFurnaceTemperature = Math.max(1.0d, mFurnaceTemperature - OVERHEAT_DECREMENT);
+                }
             }
         } else if (mMachine && !aBaseMetaTileEntity.isAllowedToWork()) {
             if (mMaxProgresstime > 0) {
                 stopMachine(ShutDownReasonRegistry.POWER_LOSS);
             }
-            mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT);
-            // Overheat decay when not allowed to work
-            if (mFurnaceTemperature > 1.0d && aTick % 20 == 0) {
-                mFurnaceTemperature = Math.max(1.0d, mFurnaceTemperature - OVERHEAT_DECREMENT);
+            if (batchTick && mFurnaceTemperature > 0.0d) {
+                mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT * 20.0d);
+                // Overheat decay when not allowed to work
+                if (mFurnaceTemperature > 1.0d) {
+                    mFurnaceTemperature = Math.max(1.0d, mFurnaceTemperature - OVERHEAT_DECREMENT);
+                }
             }
         } else if (!mMachine) {
-            mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT);
+            if (batchTick && mFurnaceTemperature > 0.0d) {
+                mFurnaceTemperature = Math.max(0.0d, mFurnaceTemperature - TEMPERATURE_DECREMENT * 20.0d);
+            }
         }
         workVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
     }
@@ -613,8 +622,10 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         // v1.10.8：实扣顺序调整——ME 仓先扣（易变源，网络量可能被其他机器抽走）、压力仓殿后（本地罐稳定），
         // 降低 TOCTOU 下"压力仓已扣但 ME 不足"的整 tick 蒸汽浪费。
         int remaining = amount;
-        for (MTEHatch hatch : GTUtility.validMTEList(mInputHatches)) {
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
             if (remaining <= 0) break;
+            MTEHatch hatch = mInputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             int drained = GTSRHatchFluidAccess.drainFluidExact(hatch, new FluidStack(superheated, remaining));
             remaining -= drained;
         }
@@ -662,7 +673,9 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                 if (totalAvailable >= amount) return true;
             }
         }
-        for (MTEHatch hatch : GTUtility.validMTEList(mInputHatches)) {
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatch hatch = mInputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             FluidStack sim = GTSRHatchFluidAccess.probeFluidAmount(hatch, want);
             if (sim != null) {
                 totalAvailable += sim.amount;

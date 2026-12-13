@@ -12,6 +12,7 @@ import java.util.Objects;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -19,6 +20,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
+import com.miaokatze.gtsr.common.critical.CriticalWorldData;
 import com.miaokatze.gtsr.common.machine.MTEAirCompressor;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTECrustSteamBorer;
@@ -268,6 +270,15 @@ final class TestLabMachineTask implements TestLabTask {
         world.rainingStrength = 0.0F;
         world.prevThunderingStrength = 0.0F;
         world.thunderingStrength = 0.0F;
+        String releasedNightOwner = "";
+        CriticalWorldData criticalData = CriticalWorldData.get(world);
+        if (criticalData.hasNightOwner()) {
+            NBTTagCompound snapshot = new NBTTagCompound();
+            criticalData.writeToNBT(snapshot);
+            releasedNightOwner = snapshot.getString("nightOwner");
+            if (!releasedNightOwner.isEmpty()) criticalData.releaseNight(releasedNightOwner);
+        }
+        solarEnvironmentFixture.put("releasedStaleCriticalNightOwner", releasedNightOwner);
         solarEnvironmentFixture.put("sharedWorldInfoMutated", false);
         solarEnvironmentFixture.put("worldTimeMutated", false);
         solarEnvironmentFixture.put(
