@@ -56,14 +56,12 @@ import com.miaokatze.gtsr.common.api.gui.OreEntryInfo;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
 import com.miaokatze.gtsr.common.gui.MTECrustMatterAggregatorGui;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.terminal.AggregatorGuiHandler;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.OreCrushedUtil;
@@ -1697,30 +1695,16 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return list;
     }
 
-    /** NBT 列表 → 矿石 ID 集合（先清空目标集再填充；旧档无键时 getTagList 返回空列表，安全）。 */
+    /** NBT 列表 → 矿石 ID 集合（先清空目标集再填充；无键时 getTagList 返回空列表）。 */
     private static void readOreIdList(NBTTagList list, Set<GTUtility.ItemId> target) {
         target.clear();
         for (int i = 0; i < list.tagCount(); i++) {
-            NBTTagCompound tag = list.getCompoundTagAt(i);
-            ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
+            ItemStack stack = ItemStack.loadItemStackFromNBT(list.getCompoundTagAt(i));
             if (stack != null) {
-                // 新格式（v1.10.55，ItemStack 中转，保留 NBT）
                 GTUtility.ItemId id = GTUtility.ItemId.create(stack);
                 if (id != null) target.add(id);
-                continue;
             }
-            // 旧格式回退（v1.10.54 及更早存档：注册名 "modid:name" + meta，无 NBT）
-            Item item = findItemByName(tag.getString("item"));
-            if (item != null) target.add(GTUtility.ItemId.createNoCopy(item, tag.getShort("meta"), null));
         }
-    }
-
-    /** 按 "modid:name" 解析物品注册名（无法解析返回 null；旧格式 NBT 回退用）。 */
-    private static Item findItemByName(String itemName) {
-        if (itemName == null || itemName.isEmpty()) return null;
-        String[] parts = itemName.split(":", 2);
-        if (parts.length != 2) return null;
-        return GameRegistry.findItem(parts[0], parts[1]);
     }
 
     // —— tooltip / GUI / 信息数据 ——
@@ -1808,24 +1792,13 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     }
 
     /**
-     * 服务端调用：默认通过 MUI2 factory 打开同源61格配置窗口；独立route关闭时保留
-     * {@link AggregatorGuiHandler} 的FML原生窗口回退，不迁移或复制机器库存。
+     * 服务端调用：通过 MUI2 factory 打开同源61格配置窗口，不迁移或复制机器库存。
      */
     public void openConfigGui(EntityPlayer player) {
         if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
         IGregTechTileEntity base = this.getBaseMetaTileEntity();
         if (base == null) return;
-        if (Mui2TerminalRoutes.aggregatorConfig) {
-            AggregatorConfigFactory.open(player, base);
-            return;
-        }
-        player.openGui(
-            AggregatorGuiHandler.modInstance(),
-            AggregatorGuiHandler.ID_AGGREGATOR,
-            base.getWorld(),
-            base.getXCoord(),
-            base.getYCoord(),
-            base.getZCoord());
+        AggregatorConfigFactory.open(player, base);
     }
 
     /** 螺丝刀右击：切换定向模式（服务端；幂等；不清空过滤/定向配置，仅强制刷新矿池并重置奇点模式，见 toggleDirectionalMode）。 */

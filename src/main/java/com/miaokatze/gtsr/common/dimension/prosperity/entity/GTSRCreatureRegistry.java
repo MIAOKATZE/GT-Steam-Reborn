@@ -185,8 +185,7 @@ public final class GTSRCreatureRegistry {
 
         @Override
         public void fill(GTSRBiomeBase biome, BiomeId key) {
-            // P34: retired creatures retain registration for old-save compatibility, no natural spawns.
-
+            // No natural creature spawns in Prosperity Ruins.
         }
 
         @Override

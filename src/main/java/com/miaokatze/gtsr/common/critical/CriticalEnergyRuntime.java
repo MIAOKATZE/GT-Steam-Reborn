@@ -40,13 +40,8 @@ public final class CriticalEnergyRuntime {
 
     public static final int CYCLE_TICKS = CriticalEnergyMath.CYCLE_TICKS;
     public static final int CHEMICAL_COMPOUND_SCHEMA = 5;
-    private static final int CHEMICAL_POLICY_LEGACY_V2 = 2;
-    private static final int CHEMICAL_POLICY_COMPOUND_V3 = 3;
-    private static final int CHEMICAL_POLICY_CIRCUIT_V4 = 4;
     private static final int CHEMICAL_POLICY_REACTION_V5 = 5;
     private static final int TURBINE_POLICY = 5;
-    private static final int LAST_WARMUP_POLICY = 4;
-    private static final int LEGACY_TURBINE_WARMUP_TICKS = 3600;
     private static final ItemStack[] NO_ITEMS = new ItemStack[0];
     private static final FluidStack[] NO_FLUIDS = new FluidStack[0];
 
@@ -56,7 +51,6 @@ public final class CriticalEnergyRuntime {
     public static void idleTick(CriticalMachineState state) {
         if (!adaptive(state)) return;
         NBTTagCompound data = state.mutableEnergyRuntimeData();
-        migrateTurbineWarmth(state, data);
         long now = state.worldObj.getTotalWorldTime();
         if (data.hasKey("lastIdleTick") && data.getLong("lastIdleTick") == now) return;
         data.setLong("lastIdleTick", now);
@@ -81,30 +75,6 @@ public final class CriticalEnergyRuntime {
 
     private static boolean adaptive(CriticalMachineState state) {
         return state.getMachineKind() == CriticalMachineKind.TURBINE;
-    }
-
-    /** Preserve the old warmth fraction independently of every already-paid batch receipt. */
-    private static void migrateTurbineWarmth(CriticalMachineState state, NBTTagCompound data) {
-        int policy = data.getInteger("turbinePolicy");
-        if (policy < 2 || policy > LAST_WARMUP_POLICY || data.getInteger("turbineWarmthScale") == LAST_WARMUP_POLICY)
-            return;
-        int ticks = 0, target = 0;
-        if (policy == 2 || policy == 3) {
-            ticks = Math.max(0, Math.min(LEGACY_TURBINE_WARMUP_TICKS, data.getInteger("turbineRunTicks")));
-            target = policy == 2 ? LEGACY_TURBINE_WARMUP_TICKS
-                : Math.max(0, Math.min(LEGACY_TURBINE_WARMUP_TICKS, data.getInteger("turbineTargetWarmupTicks")));
-            ticks = ticks * CriticalEnergyMath.TURBINE_WARMUP_TICKS / LEGACY_TURBINE_WARMUP_TICKS;
-            target = target * CriticalEnergyMath.TURBINE_WARMUP_TICKS / LEGACY_TURBINE_WARMUP_TICKS;
-        } else if (policy == LAST_WARMUP_POLICY) {
-            ticks = Math.max(0, Math.min(CriticalEnergyMath.TURBINE_WARMUP_TICKS, data.getInteger("turbineRunTicks")));
-            target = Math
-                .max(0, Math.min(CriticalEnergyMath.TURBINE_WARMUP_TICKS, data.getInteger("turbineTargetWarmupTicks")));
-        }
-        data.setInteger("turbineRunTicks", ticks);
-        data.setInteger("turbineTargetWarmupTicks", target);
-        data.setInteger("turbineWarmthScale", LAST_WARMUP_POLICY);
-        data.setInteger("efficiency", CriticalEnergyMath.runningEfficiency(ticks));
-        state.markDirty();
     }
 
     public static FluidStack steam(int mode) {
@@ -160,7 +130,6 @@ public final class CriticalEnergyRuntime {
             state.failRuntime("runtime.uncertain", "批次提交结果不确定，已锁定以保护原料和无线电量");
             return;
         }
-        if (adaptive(state)) migrateTurbineWarmth(state, data);
         if (!data.getBoolean("funded")) {
             if (GTSRHatchFluidAccess.hasUnsupportedDuals(host.getCriticalDualInputHatches())) {
                 state.fail("不支持的工作流体输入实现；当前仅支持GT205原生样板仓与Slave");
@@ -175,19 +144,6 @@ public final class CriticalEnergyRuntime {
         if (progress < CYCLE_TICKS) {
             data.setInteger("progress", ++progress);
             data.setLong("lastWorkTick", state.worldObj.getTotalWorldTime());
-            if (adaptive(state) && (data.getInteger("turbinePolicy") == 2 || data.getInteger("turbinePolicy") == 3
-                || data.getInteger("turbinePolicy") == LAST_WARMUP_POLICY)) {
-                int ticks = Math
-                    .max(0, Math.min(CriticalEnergyMath.TURBINE_WARMUP_TICKS, data.getInteger("turbineRunTicks")));
-                int target = data.getInteger("turbinePolicy") != 2
-                    ? Math.max(
-                        0,
-                        Math.min(CriticalEnergyMath.TURBINE_WARMUP_TICKS, data.getInteger("turbineTargetWarmupTicks")))
-                    : CriticalEnergyMath.TURBINE_WARMUP_TICKS;
-                ticks += Integer.compare(target, ticks);
-                data.setInteger("turbineRunTicks", ticks);
-                data.setInteger("efficiency", CriticalEnergyMath.runningEfficiency(ticks));
-            }
             boolean periodicDirty = progress == 1 || progress == CYCLE_TICKS || progress % 20 == 0;
             state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "工作 " + progress + "/" + CYCLE_TICKS, periodicDirty);
             if (progress < CYCLE_TICKS) return;
@@ -294,12 +250,6 @@ public final class CriticalEnergyRuntime {
                 .filter(hatch -> hatch.getClass() != MTEHatchCriticalInputME.class)
                 .collect(Collectors.toList()),
             host.getCriticalDualInputHatches())) return state.fail("不支持的化学流体输入实现，原料保留");
-        // Funded v1 batches finish their frozen EU before migration. Residual v1 heat is
-        // paid at its recorded base value to the recorded owner, never repriced.
-        if (data.getTagList("chemicalCredits", 10)
-            .tagCount() != 0 && !settleChemicalEscrow(state, host)) return false;
-        // Existing payments retain their catalogue policy before the envelope upgrades.
-        // Only a fresh manifest reads today's bus circuit and uses the new catalogue.
         if (data.hasKey("chemicalCompoundPayment")) compoundPaymentPolicy(data, schema);
         if (schema != CHEMICAL_COMPOUND_SCHEMA || data.hasKey("chemicalWindow")) {
             data.setInteger("chemicalSchema", CHEMICAL_COMPOUND_SCHEMA);
@@ -445,16 +395,10 @@ public final class CriticalEnergyRuntime {
 
     /** Persisted catalogue policy belongs to this manifest, never to the machine's idle epoch. */
     private static int compoundPaymentPolicy(NBTTagCompound data, int schema) {
-        if (!data.hasKey("chemicalPaymentPolicy")) {
-            if (schema != CHEMICAL_POLICY_LEGACY_V2) throw new IllegalStateException("Missing compound payment policy");
-            data.setInteger("chemicalPaymentPolicy", CHEMICAL_POLICY_LEGACY_V2);
-        }
+        if (!data.hasKey("chemicalPaymentPolicy")) throw new IllegalStateException("Missing compound payment policy");
         int policy = data.getInteger("chemicalPaymentPolicy");
-        if (policy != CHEMICAL_POLICY_LEGACY_V2 && policy != CHEMICAL_POLICY_COMPOUND_V3
-            && policy != CHEMICAL_POLICY_CIRCUIT_V4
-            && policy != CHEMICAL_POLICY_REACTION_V5)
-            throw new IllegalStateException("Unknown compound payment policy");
-        if (schema < CHEMICAL_POLICY_LEGACY_V2 || policy > schema)
+        if (policy != CHEMICAL_POLICY_REACTION_V5) throw new IllegalStateException("Unknown compound payment policy");
+        if (schema != CHEMICAL_COMPOUND_SCHEMA)
             throw new IllegalStateException("Compound payment policy does not match schema");
         return policy;
     }
@@ -468,9 +412,7 @@ public final class CriticalEnergyRuntime {
         CriticalChemicalMath.Evaluation evaluation = match.evaluation;
         data.setString("owner", owner.toString());
         data.setString("chemicalRecipe", match.recipe.id);
-        data.setInteger(
-            "chemicalBatchCircuit",
-            policy >= CHEMICAL_POLICY_CIRCUIT_V4 ? data.getInteger("chemicalPaymentCircuit") : 0);
+        data.setInteger("chemicalBatchCircuit", data.getInteger("chemicalPaymentCircuit"));
         data.setInteger("chemicalBatchRule", policy);
         data.setInteger("chemicalEfficiencyHundredths", evaluation.efficiencyHundredths());
         data.setString("chemicalBatchHeat", match.rawHeat.toString());
@@ -500,7 +442,7 @@ public final class CriticalEnergyRuntime {
 
     private static CriticalChemicalRecipes.Match compoundPaymentMatch(NBTTagCompound data, boolean requireFullyPaid) {
         NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
-        int policy = compoundPaymentPolicy(data, data.getInteger("chemicalSchema"));
+        compoundPaymentPolicy(data, data.getInteger("chemicalSchema"));
         List<CriticalGTRecipes.ChemicalFuel> fuels = new ArrayList<>();
         Map<GTUtility.FluidId, BigInteger> paid = new LinkedHashMap<>();
         for (int i = 0; i < payment.tagCount(); i++) {
@@ -514,45 +456,18 @@ public final class CriticalEnergyRuntime {
             if (price.signum() > 0)
                 fuels.add(new CriticalGTRecipes.ChemicalFuel(fluid, price, entry.getInteger("spectrum")));
         }
-        if (policy == CHEMICAL_POLICY_LEGACY_V2) return CriticalChemicalRecipes.bestLegacyV2(fuels, paid);
-        if (policy == CHEMICAL_POLICY_COMPOUND_V3) return CriticalChemicalRecipes.bestLegacyV3(fuels, paid);
         int circuit = data.getInteger("chemicalPaymentCircuit");
         String recipe = data.getString("chemicalPaymentRecipe");
         if (circuit < 2 || circuit > 9 || recipe.isEmpty())
             throw new IllegalStateException("Missing frozen compound selection");
-        return policy == CHEMICAL_POLICY_CIRCUIT_V4
-            ? CriticalChemicalRecipes.matchExactLegacyV4(fuels, paid, circuit, recipe)
-            : CriticalChemicalRecipes.matchExact(fuels, paid, circuit, recipe);
+        return CriticalChemicalRecipes.matchExact(fuels, paid, circuit, recipe);
     }
 
     public static boolean hasChemicalEscrow(NBTTagCompound data) {
-        return data.getTagList("chemicalCredits", 10)
-            .tagCount() != 0 || data.hasKey("chemicalCompoundPayment");
+        return data.hasKey("chemicalCompoundPayment");
     }
 
-    /** Legacy paid heat is valued at extraction time; migration never reprices it. */
-    public static BigInteger[] chemicalPaidHeat(NBTTagCompound data) {
-        BigInteger[] heat = { BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO };
-        NBTTagList credits = data.getTagList("chemicalCredits", 10);
-        for (int i = 0; i < credits.tagCount(); i++) {
-            NBTTagCompound credit = credits.getCompoundTagAt(i);
-            int spectrum = credit.getInteger("spectrum");
-            BigInteger remaining = number(credit, "remainingHeat");
-            BigInteger price = number(credit, "euPerL"), litres = number(credit, "paidLitres");
-            if (spectrum < 0 || spectrum > 2
-                || remaining.signum() <= 0
-                || price.signum() <= 0
-                || litres.signum() <= 0
-                || remaining.compareTo(price.multiply(litres)) > 0
-                || credit.getInteger("ruleVersion") != CriticalChemicalMath.RULE_VERSION
-                || FluidStack.loadFluidStackFromNBT(credit) == null)
-                throw new IllegalStateException("Invalid chemical escrow");
-            heat[spectrum] = heat[spectrum].add(remaining);
-        }
-        return heat;
-    }
-
-    /** Legacy migration or dismantling: paid base heat gets exactly 1x, without another fluid refund. */
+    /** Dismantling closeout: paid base heat gets exactly 1x, without another fluid refund. */
     public static boolean settleChemicalEscrow(CriticalMachineState state, MTECriticalMachine host) {
         NBTTagCompound data = state.mutableEnergyRuntimeData();
         if (data.getBoolean("funded") || data.getBoolean("uncertain")) return false;
@@ -560,7 +475,7 @@ public final class CriticalEnergyRuntime {
         int schema = data.getInteger("chemicalSchema");
         if (schema < 0 || schema > CHEMICAL_COMPOUND_SCHEMA) return state.fail("化学燃料账本版本未知，不能结清托管");
         try {
-            BigInteger eu = CriticalChemicalMath.sum(chemicalPaidHeat(data));
+            BigInteger eu = BigInteger.ZERO;
             if (data.hasKey("chemicalCompoundPayment")) {
                 compoundPaymentPolicy(data, schema);
                 NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
@@ -582,7 +497,6 @@ public final class CriticalEnergyRuntime {
             WirelessNetworkManager.strongCheckOrAddUser(owner);
             if (eu.signum() > 0 && !WirelessNetworkManager.addEUToGlobalEnergyMap(owner, eu))
                 throw new IllegalStateException("Wireless chemical closeout rejected");
-            data.removeTag("chemicalCredits");
             data.removeTag("chemicalCompoundPayment");
             data.removeTag("chemicalPaymentPolicy");
             data.removeTag("chemicalPaymentCircuit");
@@ -604,7 +518,6 @@ public final class CriticalEnergyRuntime {
 
     private static boolean fundAdaptive(CriticalMachineState state, NBTTagCompound data,
         List<CriticalEnergyPorts.Debit> debits, List<FluidAmount> outputs, BigInteger heat, int waterRemainder) {
-        migrateTurbineWarmth(state, data);
         BigInteger previous = number(data, "lastRawHeat");
         int efficiency = CriticalEnergyMath.trendEfficiency(data.getInteger("efficiency"), previous, heat);
         // Common unit is half-EU; keep even fractional efficiency EU across batches (denominator 200).

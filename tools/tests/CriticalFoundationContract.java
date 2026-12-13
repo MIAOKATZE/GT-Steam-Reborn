@@ -23,22 +23,21 @@ public final class CriticalFoundationContract {
         chunkSchedule();
         CriticalWorldData world = new CriticalWorldData();
         CriticalFoundationChunk chunk = world.foundation(-2, 7);
-        chunk.useLegacySchedule();
         check(chunk == world.foundation(-2, 7), "Two looms share the exact chunk journal");
-        chunk.pour(400, 1);
+        chunk.pour(40, 1);
         check(chunk.completedCells() == 0, "Unpaid work cannot advance");
         chunk.setFunded();
-        chunk.pour(50, 1);
-        chunk.pour(350, 1);
-        check(chunk.cellProgress() == 50, "Two looms cannot advance one chunk in the same tick");
+        chunk.pour(15, 1);
+        chunk.pour(25, 1);
+        check(chunk.cellProgress() == 15, "Two looms cannot advance one chunk in the same tick");
         NBTTagCompound saved = new NBTTagCompound();
         world.writeToNBT(saved);
         CriticalWorldData reloaded = new CriticalWorldData();
         reloaded.readFromNBT(saved);
         chunk = reloaded.foundation(-2, 7);
-        check(chunk.funded() && chunk.cellProgress() == 50, "Reload preserves debit and exact progress");
-        check(chunk.curingRemaining() == 1_440_000, "72,000 seconds survive world NBT");
-        chunk.pour(350, 2);
+        check(chunk.funded() && chunk.cellProgress() == 15, "Reload preserves debit and exact progress");
+        check(chunk.curingRemaining() == CriticalFoundationChunk.CURING_DURATION, "86,400 seconds survive world NBT");
+        chunk.pour(25, 2);
         check(chunk.completedCells() == 1 && !chunk.funded(), "Completing one cell requests the next debit");
         check(chunk.cellProgress() == 0, "Next cell starts at zero");
         check(CriticalFoundationChunk.overclockWork(8, 7) == 0, "Insufficient voltage rejected");
@@ -49,12 +48,14 @@ public final class CriticalFoundationContract {
         long tick = 3;
         for (int cell = 1; cell < 16; cell++) {
             chunk.setFunded();
-            chunk.pour(400, tick++);
+            chunk.pour(40, tick++);
         }
         check(chunk.poured() && !chunk.complete(), "Pouring all sixteen cells still requires curing");
+        chunk.fundHeating(chunk.heatingRemaining());
+        chunk.heat(chunk.heatingRemaining(), tick++);
         int before = chunk.curingRemaining();
         chunk.cure(tick - 1);
-        check(chunk.curingRemaining() == before, "Last pouring tick cannot also cure through another loom");
+        check(chunk.curingRemaining() == before, "Last heating tick cannot also cure through another loom");
         chunk.cure(tick++);
         chunk.cure(tick - 1);
         check(chunk.curingRemaining() == before - 1, "Shared curing advances once per world tick");

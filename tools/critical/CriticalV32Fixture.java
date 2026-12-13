@@ -17,8 +17,6 @@ import net.minecraft.world.WorldProvider;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.util.ForgeDirection;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 /** Native geometry/matching/state methods with a sparse World; no FML bootstrap or full server. */
@@ -33,11 +31,10 @@ public final class CriticalV32Fixture {
     @SuppressWarnings("unchecked") static void materials()throws Exception {
         Constructor<CriticalMaterials.MaterialBlock> c=CriticalMaterials.MaterialBlock.class.getDeclaredConstructor(
             CriticalMaterialDefinitions.Definition.class);c.setAccessible(true);
-        for(Map.Entry<String,JsonElement> entry:CriticalGeometry.readJson("materials.json").entrySet()) {
-            JsonObject p=entry.getValue().getAsJsonObject();String id=p.get("id").getAsString();
-            Field f=CriticalMaterials.class.getDeclaredField("MATERIALS");
-            f.setAccessible(true);Map<String,Block> map=(Map<String,Block>)f.get(null);
-            if(!map.containsKey(id))map.put(id,c.newInstance(CriticalMaterialDefinitions.definition(id)));
+        Field f=CriticalMaterials.class.getDeclaredField("MATERIALS");
+        f.setAccessible(true);Map<String,Block> map=(Map<String,Block>)f.get(null);
+        for(CriticalMaterialDefinitions.Definition def:CriticalMaterialDefinitions.catalog().definitions().values()) {
+            if(!map.containsKey(def.id))map.put(def.id,c.newInstance(def));
         }
     }
     static SparseWorld world()throws Exception {

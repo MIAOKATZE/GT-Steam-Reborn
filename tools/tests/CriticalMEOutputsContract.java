@@ -238,28 +238,6 @@ class CriticalMEOutputsRuntime {
         valid.setTag("cache", entries);
         try { bus.getProvider().loadNBTData(valid); throw new AssertionError("oversized NBT"); }
         catch (IllegalStateException expected) { checks++; }
-        var fluid = fluidHatch();
-        NBTTagCompound fluidTag = new NBTTagCompound();
-        fluid.saveNBTData(fluidTag);
-        net.minecraft.nbt.NBTTagList oldFluids = new net.minecraft.nbt.NBTTagList();
-        oldFluids.appendTag(fluid.saveStackToNBT(appeng.util.item.AEFluidStack.create(
-            new FluidStack(FluidRegistry.getFluid("steam"), 1)).setStackSize(100_000_000_000L)));
-        fluidTag.setTag("cachedFluids", oldFluids);
-        fluid.loadNBTData(fluidTag);
-        fluid.loadNBTData(fluidTag);
-        check(fluid.getProvider().getCachedAmount() == 100_000_000_000L, "legacy native fluid NBT migrates once");
-        NBTTagCompound itemTag = new NBTTagCompound();
-        bus.saveNBTData(itemTag);
-        net.minecraft.nbt.NBTTagList oldItems = new net.minecraft.nbt.NBTTagList();
-        oldItems.appendTag(bus.saveStackToNBT(ae.copy().setStackSize(100_000_000_000L)));
-        itemTag.setTag("cachedItems", oldItems);
-        bus.loadNBTData(itemTag);
-        bus.loadNBTData(itemTag);
-        check(bus.getProvider().getCachedAmount() == 100_000_000_000L, "legacy native item NBT migrates once");
-        NBTTagCompound rewritten = new NBTTagCompound();
-        bus.saveNBTData(rewritten);
-        check(!rewritten.hasKey("cachedItems") && rewritten.getTagList("cache", 10).getCompoundTagAt(0).getLong("size") == 100_000_000_000L,
-            "save uses one native cache entry with long amount");
     }
     static void partialAndNativeTransactions() throws Exception {
         var hatch = fluidHatch();

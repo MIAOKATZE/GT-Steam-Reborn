@@ -41,13 +41,12 @@ public final class CriticalCompiledLayout {
             : Collections.emptyList();
         optionalPorts = CriticalGeometry.compileOptionalWorkPorts(layout);
         Map<Long, CriticalGeometry.Voxel> cells = new LinkedHashMap<>();
-        if (!layout.v2 || layout.legacy) put(cells, loom);
+        if (!layout.v2) put(cells, loom);
         if (layout.v2) {
             put(cells, CriticalGeometry.getModel(layout.baseSlug).voxels);
             put(cells, CriticalGeometry.getModel(layout.machineSlug).voxels);
             put(cells, plugins);
-            // Manual loom ownership wins shared coordinates, except for the frozen legacy merge order.
-            if (!layout.legacy) put(cells, loom);
+            put(cells, loom);
         } else {
             put(cells, CriticalGeometry.get(layout.tier, layout.kind));
             cells.remove(CriticalGeometry.Voxel.positionKey(40, 0, 33));

@@ -681,11 +681,6 @@ final class CriticalConstructionLedger {
         round++;
     }
 
-    /** Legacy escrow appends without merging: entry order determines the seeded recovery result. */
-    void recordLegacyItem(ItemStack item) {
-        spent.add(item.copy());
-    }
-
     ItemStack[] recoveryItems(long seed) {
         if (integrityError) throw new IllegalStateException("Construction economy requires manual verification");
         if (physicalJob != null) {

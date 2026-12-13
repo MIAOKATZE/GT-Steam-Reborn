@@ -10,7 +10,6 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtsr.client.gui.mui2.lore.ProsperityNavigatorScreen;
 import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -31,12 +30,9 @@ public final class NavigatorClient {
             public void run() {
                 if (!audience.current() || !NavigatorNetwork.holdsCompass(mc.thePlayer)) return;
                 if (result.status == 0) {
-                    if (Mui2TerminalRoutes.storyScreens) ProsperityNavigatorScreen.open();
-                    else mc.displayGuiScreen(new GuiProsperityNavigator());
+                    ProsperityNavigatorScreen.open();
                 } else if (ModularScreen.getCurrent() instanceof ProsperityNavigatorScreen navigator)
                     navigator.receive(result);
-                else if (mc.currentScreen instanceof GuiProsperityNavigator)
-                    ((GuiProsperityNavigator) mc.currentScreen).receive(result);
             }
         });
     }

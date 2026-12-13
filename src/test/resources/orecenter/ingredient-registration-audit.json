@@ -14,7 +14,7 @@
     "src/main/java/com/miaokatze/gtsr/common/api/enums/ControllerRevision.java": "ee02424bf1b7ad50044f74a9eeecc264ae37094a01f3a8c74194505de8ced293",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/MetaTileEntityID.java": "2c1a678959f1a58a743eaf67b4f6cdc41bf87bf851920b3a55552f9208baf41e",
     "src/main/java/com/miaokatze/gtsr/common/items/CenterModuleItems.java": "952e4e5689ff536b60220f7b27ee54e6a82b74b1529afccabd44f5e03f554f10",
-    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "e23478c34d7859f5efd701ead1eb8cc58b31354e7b52ce0322fa0be75cf577ea",
+    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "8a4ce572ebb53678f51ee4765b112664b250ac0b0c35cf0ce9f132929e9bf795",
     "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "86f691184a2f51e332d60c7ec235598a79633aaa31a1307f9325530335e7a8d9"
   },
   "providerClassSha256": {

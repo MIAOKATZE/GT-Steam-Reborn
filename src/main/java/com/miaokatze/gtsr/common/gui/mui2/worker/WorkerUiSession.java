@@ -17,7 +17,6 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.value.sync.SyncHandler;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2SessionGate;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
@@ -72,7 +71,7 @@ public final class WorkerUiSession extends SyncHandler<WorkerUiSession> {
     }
 
     private boolean active() {
-        return Mui2SessionGate.active(this, data, connection) && Mui2TerminalRoutes.remoteWorkerNodes && canUse();
+        return Mui2SessionGate.active(this, data, connection) && canUse();
     }
 
     @Override

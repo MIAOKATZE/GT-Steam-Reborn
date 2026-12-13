@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
-import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
+import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 
 /** Persistence and owner-scope contract; native transformed tick behavior is covered by the runtime fixtures. */
 public final class RecoveryNativeClockContracts {

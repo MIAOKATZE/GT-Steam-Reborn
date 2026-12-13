@@ -151,79 +151,8 @@ public final class CriticalStellarRuntime {
         port.changed();
     }
 
-    /** Known paid sessions retain their frozen ignition targets; unknown or uncertain journals stay locked. */
     private static boolean migrate(NBTTagCompound n, PowerPort port, String structureId) {
-        if (supported(n)) return true;
-        if (n.getInteger("schema") == SCHEMA && n.getInteger("billingVersion") == 3
-            && !n.getBoolean("uncertain")
-            && !n.getBoolean("itemCopy")
-            && sameHost(n, port)
-            && structureId != null
-            && structureId.equals(n.getString("structure"))) {
-            // Actual paid litres keep their original value; only the next sustain debit uses the new rate.
-            if (!n.getBoolean("hot") && ignitionInFlight(n))
-                n.setLong("ignitionHe3Required", CriticalStellarPolicy.LEGACY_IGNITION_HELIUM3_L);
-            n.setInteger("billingVersion", CriticalStellarPolicy.VERSION);
-            port.changed();
-            return true;
-        }
-        if (n.getInteger("schema") == 2 && n.getInteger("billingVersion") == 2
-            && !n.getBoolean("uncertain")
-            && !n.getBoolean("itemCopy")
-            && sameHost(n, port)
-            && structureId != null
-            && structureId.equals(n.getString("structure"))) {
-            long fuel = n.getLong("ignitionHelium3Paid");
-            long paid = n.getLong("ignitionPaid");
-            if (fuel < 0 || fuel > CriticalStellarPolicy.LEGACY_IGNITION_HELIUM3_L
-                || paid < 0
-                || paid > CriticalStellarPolicy.LEGACY_IGNITION_EU) return false;
-            int progress = (int) Math.min(
-                fuel / (CriticalStellarPolicy.LEGACY_IGNITION_HELIUM3_L / CriticalStellarPolicy.DURATION_TICKS),
-                paid / (CriticalStellarPolicy.LEGACY_IGNITION_EU / CriticalStellarPolicy.DURATION_TICKS));
-            // A fully prepaid journal still needs its final real loaded tick to become hot.
-            n.setInteger("ignitionProgress", Math.min(CriticalStellarPolicy.DURATION_TICKS - 1, progress));
-            n.setInteger("sustainProgress", 0);
-            n.setLong(
-                "ignitionEuRequired",
-                n.getBoolean("hot") || paid > 0 || fuel > 0 ? CriticalStellarPolicy.LEGACY_IGNITION_EU
-                    : CriticalStellarPolicy.IGNITION_EU);
-            if (!n.getBoolean("hot") && (paid > 0 || fuel > 0))
-                n.setLong("ignitionHe3Required", CriticalStellarPolicy.LEGACY_IGNITION_HELIUM3_L);
-            n.setInteger("schema", SCHEMA);
-            n.setInteger("billingVersion", CriticalStellarPolicy.VERSION);
-            port.changed();
-            return true;
-        }
-        if (n.getInteger("schema") != 1 || n.getInteger("billingVersion") != 1
-            || n.getBoolean("uncertain")
-            || n.getBoolean("itemCopy")
-            || !sameHost(n, port)
-            || structureId == null
-            || !structureId.equals(n.getString("structure"))) return false;
-        n.setLong(
-            "refund",
-            Math.addExact(
-                n.getLong("refund"),
-                Math.addExact(
-                    n.getLong("ignitionPaid"),
-                    Math.addExact(n.getLong("reserve"), n.getLong("processingPaid")))));
-        n.setLong("ignitionPaid", 0);
-        n.setLong("reserve", 0);
-        n.setLong("processingPaid", 0);
-        n.setBoolean("hot", false);
-        n.setInteger("ignitionProgress", 0);
-        n.setInteger("sustainProgress", 0);
-        n.setString("processingBatch", "");
-        n.setLong("runEuPerTick", 0);
-        n.removeTag("holdPaid");
-        n.removeTag("initializingTicks");
-        n.removeTag("lostTicks");
-        n.setInteger("schema", SCHEMA);
-        n.setInteger("billingVersion", CriticalStellarPolicy.VERSION);
-        n.setBoolean("migratedFromV1", true);
-        port.changed();
-        return true;
+        return supported(n);
     }
 
     private static boolean bind(NBTTagCompound n, PowerPort port, String structureId) {
@@ -446,23 +375,11 @@ public final class CriticalStellarRuntime {
     }
 
     private static long ignitionRequired(NBTTagCompound n) {
-        if (n.hasKey("ignitionEuRequired")) return n.getLong("ignitionEuRequired");
-        if (n.getInteger("schema") == 2 && n.getInteger("billingVersion") == 2
-            && (n.getBoolean("hot") || ignitionInFlight(n))) return CriticalStellarPolicy.LEGACY_IGNITION_EU;
-        return CriticalStellarPolicy.IGNITION_EU;
-    }
-
-    private static boolean ignitionInFlight(NBTTagCompound n) {
-        return n.getLong("ignitionPaid") > 0 || n.getLong("ignitionHelium3Paid") > 0
-            || n.getInteger("ignitionProgress") > 0;
+        return n.hasKey("ignitionEuRequired") ? n.getLong("ignitionEuRequired") : CriticalStellarPolicy.IGNITION_EU;
     }
 
     private static long ignitionHelium3Required(NBTTagCompound n) {
-        if (n.hasKey("ignitionHe3Required")) return n.getLong("ignitionHe3Required");
-        if (!n.getBoolean("hot") && ignitionInFlight(n)
-            && (n.getInteger("schema") == 2 && n.getInteger("billingVersion") == 2
-                || n.getInteger("schema") == SCHEMA && n.getInteger("billingVersion") == 3))
-            return CriticalStellarPolicy.LEGACY_IGNITION_HELIUM3_L;
-        return CriticalStellarPolicy.IGNITION_HELIUM3_L;
+        return n.hasKey("ignitionHe3Required") ? n.getLong("ignitionHe3Required")
+            : CriticalStellarPolicy.IGNITION_HELIUM3_L;
     }
 }

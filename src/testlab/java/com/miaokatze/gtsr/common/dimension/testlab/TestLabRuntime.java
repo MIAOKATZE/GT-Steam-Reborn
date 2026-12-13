@@ -227,19 +227,6 @@ public final class TestLabRuntime {
         begin(selected, "ui:" + requested, "UI", sender);
     }
 
-    /** Existing-layout verification deliberately bypasses run/reset and never reconstructs its station. */
-    public void runExisting(String requested, ICommandSender sender) {
-        List<TestLabTask> selected = new ArrayList<>();
-        for (TestLabTask task : TestLabCatalog.tasks()) {
-            if (("all".equals(requested) || task.id()
-                .equals(requested)) && TestLabExistingLayoutTask.supports(task))
-                selected.add(new TestLabExistingLayoutTask(task));
-        }
-        if (selected.isEmpty())
-            throw new IllegalArgumentException("Unknown non-loom existing-layout task: " + requested);
-        begin(selected, "existing-layout:" + requested, "EXISTING_LAYOUT", sender);
-    }
-
     public void runStructure(String requested, ICommandSender sender) {
         begin(TestLabStructureContractTask.select(requested), "structure:" + requested, "STRUCTURE_CONTRACT", sender);
     }
@@ -291,13 +278,11 @@ public final class TestLabRuntime {
         report.fmlVersion = Loader.instance()
             .getFMLVersionString();
         report.category = category;
-        report.executionScope = "EXISTING_LAYOUT".equals(category)
-            ? "EXISTING_SAVED_STATIONS_NO_REBUILD; PRE_MUTATION_STOCK_SNAPSHOT_THEN_ISOLATED_FIXTURE_RESUPPLY_AND_NATURAL_TICKS"
-            : "STRUCTURE_CONTRACT".equals(category) ? "ISOLATED_STRUCTURE_CONTRACT_FIXTURES"
-                : "PERFORMANCE".equals(category)
-                    ? "BOUNDED_MODULE_REPRESENTATIVES_AND_SERVER_UI; NOT_EXHAUSTIVE_MACHINE_COVERAGE; BACKGROUND_NOT_STRICT_ATTRIBUTION"
-                    : "UI".equals(category) ? "SERVER_UI_MODEL_AND_SYNC_PROBES; CLIENT_GL_AND_FONT_RENDER_NOT_EXECUTED"
-                        : "REAL_SERVER_WORLD_TICKS";
+        report.executionScope = "STRUCTURE_CONTRACT".equals(category) ? "ISOLATED_STRUCTURE_CONTRACT_FIXTURES"
+            : "PERFORMANCE".equals(category)
+                ? "BOUNDED_MODULE_REPRESENTATIVES_AND_SERVER_UI; NOT_EXHAUSTIVE_MACHINE_COVERAGE; BACKGROUND_NOT_STRICT_ATTRIBUTION"
+                : "UI".equals(category) ? "SERVER_UI_MODEL_AND_SYNC_PROBES; CLIENT_GL_AND_FONT_RENDER_NOT_EXECUTED"
+                    : "REAL_SERVER_WORLD_TICKS";
         if (TestLabNativeTerminalOpen.ID.equals(requested)) {
             report.executionScope = "DEDICATED_SERVER_MUI2_CONTAINER_AND_SYNC; IN_PROCESS_TEST_PLAYER";
             report.cleanupScope = "OWNED_GT_FIXTURES_REMOVED; TEST_PLAYER_AND_SYNC_RESOURCES_RELEASED; JOURNAL_RETAINED";
@@ -873,24 +858,12 @@ public final class TestLabRuntime {
         entry.name = name;
         entry.status = result.status;
         entry.detail = result.detail;
-        entry.category = "EXISTING_LAYOUT".equals(report.category) ? "EXISTING_LAYOUT"
-            : "STRUCTURE_CONTRACT".equals(report.category) ? "STRUCTURE_CONTRACT"
-                : id.startsWith("perf.") ? "PERFORMANCE" : id.startsWith("ui.") ? "UI" : "MACHINE";
+        entry.category = "STRUCTURE_CONTRACT".equals(report.category) ? "STRUCTURE_CONTRACT"
+            : id.startsWith("perf.") ? "PERFORMANCE" : id.startsWith("ui.") ? "UI" : "MACHINE";
         entry.details = new java.util.LinkedHashMap<>(result.details);
         if ("UI".equals(entry.category)) {
             entry.details.put("clientGlExecuted", false);
             entry.details.put("fontRenderingExecuted", false);
-        }
-        if ("EXISTING_LAYOUT".equals(entry.category)) {
-            Map<String, Object> restoration = new java.util.LinkedHashMap<>();
-            restoration.put("task", id);
-            restoration
-                .put("scope", "SAVED_LAYOUT_RESUMED_WITHOUT_REBUILD; FIXTURE_RESUPPLY_AND_OUTPUT_MUTATION_RETAINED");
-            restoration.put("result", "OBSERVED_ONLY; NO_FULL_WORLD_ROLLBACK");
-            restoration.put("evidenceEntryId", id);
-            restoration.put("evidenceStatus", result.status.name());
-            restoration.put("evidenceKeys", new ArrayList<>(entry.details.keySet()));
-            report.restoration.add(restoration);
         }
         entry.elapsedTicks = elapsed;
         entry.originY = 65;

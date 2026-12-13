@@ -87,11 +87,6 @@ public final class CriticalMaterialDefinitions {
         return new Catalog(definitions, aliases);
     }
 
-    /** Compatibility adapter for CriticalGeometry.readJson and historical Java fixtures. */
-    public static JsonObject expandLegacyPalette(JsonObject source) {
-        return source.has("schemaVersion") ? fromJson(source).legacyPalette() : source;
-    }
-
     private static JsonObject copy(JsonObject source) {
         return new JsonParser().parse(source.toString())
             .getAsJsonObject();
@@ -101,18 +96,10 @@ public final class CriticalMaterialDefinitions {
 
         private final Map<String, Definition> definitions;
         private final Map<String, String> aliases;
-        private final Map<String, JsonObject> legacyCanonical = new LinkedHashMap<>();
-        private final JsonObject legacyPalette = new JsonObject();
 
         private Catalog(Map<String, Definition> definitions, Map<String, String> aliases) {
             this.definitions = Collections.unmodifiableMap(new LinkedHashMap<>(definitions));
             this.aliases = Collections.unmodifiableMap(new LinkedHashMap<>(aliases));
-            for (Definition definition : definitions.values())
-                legacyCanonical.put(definition.id, definition.properties());
-            for (Map.Entry<String, String> entry : aliases.entrySet()) legacyPalette.add(
-                entry.getKey(),
-                definitions.get(entry.getValue())
-                    .properties());
         }
 
         public Map<String, Definition> definitions() {
@@ -127,16 +114,6 @@ public final class CriticalMaterialDefinitions {
             Definition result = definitions.get(aliases.getOrDefault(aliasOrId, aliasOrId));
             if (result == null) throw new IllegalArgumentException("Unknown critical material: " + aliasOrId);
             return result;
-        }
-
-        /** Cached legacy view: callers must treat it as read-only, just as the old palette API. */
-        public JsonObject legacyPalette() {
-            return legacyPalette;
-        }
-
-        public JsonObject legacyProperties(String aliasOrId) {
-            JsonElement value = legacyPalette.get(aliasOrId);
-            return value == null ? legacyCanonical.get(definition(aliasOrId).id) : value.getAsJsonObject();
         }
     }
 

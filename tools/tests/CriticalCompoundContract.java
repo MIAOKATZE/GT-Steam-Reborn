@@ -77,51 +77,8 @@ class CriticalCompoundRuntime {
         try {catalog.clear();throw new AssertionError("mutable catalogue");}
         catch(UnsupportedOperationException expected){checks++;}
         verifyDiversity(catalog);
-        verifyLegacy(fuels,2,256);verifyLegacy(fuels,3,512);verifyLegacy(fuels,4,1024);
-        check(CriticalChemicalRecipes.byId("pair.0.1")!=null,"legacy in-flight receipt retains display labels");
         System.out.println("CATALOG count="+catalog.size()+" complexity="+Arrays.toString(counts)
             +" minPeak="+Arrays.toString(minPeak)+" maxPeak="+Arrays.toString(maxPeak));
-    }
-    static void verifyLegacy(List<CriticalGTRecipes.ChemicalFuel> fuels,int version,int count) {
-        var catalog=version==2?CriticalChemicalRecipes.catalogLegacyV2(fuels):version==3?CriticalChemicalRecipes.catalogLegacyV3(fuels):CriticalChemicalRecipes.catalogLegacyV4(fuels);
-        check(catalog.size()==count,"legacy frozen count "+version);
-        for(var recipe:catalog) {
-            var input=idealInput(recipe);
-            var match=version==2?CriticalChemicalRecipes.bestLegacyV2(fuels,input):version==3?CriticalChemicalRecipes.bestLegacyV3(fuels,input):
-                CriticalChemicalRecipes.matchExactLegacyV4(fuels,input,recipe.selectorCircuit,recipe.id);
-            check(match!=null&&match.recipe.id.equals(recipe.id)
-                &&match.evaluation.generatedEU.equals(raw(fuels,input).multiply(b(recipe.peakMultiplier))),
-                "frozen legacy ideal "+version+" "+recipe.id);
-            if(version==2) check(recipe.peakMultiplier==legacyPeak(recipe.id),"original legacy2 multiplier "+recipe.id);
-            if(version==4) verifyLegacyV4Recipe(fuels,recipe,input);
-
-        }
-    }
-    static Fluid originalMaterial(String field) {
-        try {return ((Materials)Materials.class.getField(field).get(null)).getFluid(1).getFluid();}
-        catch(Exception e){throw new AssertionError(e);}
-    }
-    static Fluid originalRocket(String field) {
-        try {return (Fluid)GTPPFluids.class.getField(field).get(null);}catch(Exception e){throw new AssertionError(e);}
-    }
-    static void verifyLegacyV4Recipe(List<CriticalGTRecipes.ChemicalFuel> fuels,CompoundRecipe recipe,
-        Map<GTUtility.FluidId,BigInteger> input) {
-        check(CriticalChemicalRecipes.matchExact(fuels,input,recipe.selectorCircuit,recipe.id)==null,"new catalog rejects old V4 identity");
-        check(CriticalChemicalRecipes.byId(recipe.id)!=null,"V4 receipt retains label "+recipe.id);
-        String[] fields=recipe.id.split("\\.");int size=Integer.parseInt(fields[1]),first=Integer.parseInt(fields[2]),second=Integer.parseInt(fields[3]);
-        check(recipe.components.get(0).ratio==4+first%3&&recipe.components.get(1).ratio==2+second%3,"V4 original ratios "+recipe.id);
-        String[] base={"Diesel","LightFuel","HeavyFuel","NitroFuel","Ethanol","Methanol","Hydrogen","Methane","Benzene",
-            "Ethylene","Propene","Butene","Butadiene","Ethane","Propane","Butane","Toluene"};
-        check(recipe.components.get(0).fuel.fluid.getFluid()==originalMaterial(base[first])
-            &&recipe.components.get(1).fuel.fluid.getFluid()==originalMaterial(base[second]),"V4 original two feedstocks "+recipe.id);
-        int variant=first*(33-first)/2+second-first-1;
-        int[] minimum={2,13,25,37,49,61,73,87},maximum={12,24,36,48,60,72,86,100};
-        check(recipe.peakMultiplier==minimum[size-2]+variant%(maximum[size-2]-minimum[size-2]+1),"V4 original reward "+recipe.id);
-        Fluid[] chain={originalMaterial("GasolineRegular"),originalMaterial("GasolinePremium"),originalRocket("RP1RocketFuel"),
-            originalRocket("DenseHydrazineFuelMixture"),originalRocket("CN3H7O3RocketFuel"),originalRocket("H8N4C2O4RocketFuel"),
-            FluidRegistry.getFluid("combustionpromotor")};
-        for(int i=2;i<size;i++)check(recipe.components.get(i).fuel.fluid.getFluid()==chain[i-2]
-            &&recipe.components.get(i).ratio==(i<5?3:1),"V4 original fixed tail "+recipe.id);
     }
 
     static void verifyDiversity(List<CompoundRecipe> catalog) {
@@ -245,30 +202,9 @@ class CriticalCompoundRuntime {
         check(equalFloorDistinctRational,"candidate fixture shares rounded output with different exact rationals");
         check(CriticalChemicalRecipes.best(fuels,roundedTie,2).recipe.id.equals(rationalBest.recipe.id),"selection compares exact rationals before final floor");
         check(CriticalChemicalRecipes.matchExact(fuels,roundedTie,2,recipe.id).recipe.id.equals(recipe.id),"frozen identity never reselects");
-        List<CriticalGTRecipes.ChemicalFuel> legacyOnly=new ArrayList<>();
-        for(var fuel:fuels) if(fuel.fluid.isFluidEqual(Materials.GasolineRegular.getFluid(1))
-            ||fuel.fluid.isFluidEqual(Materials.GasolinePremium.getFluid(1)))legacyOnly.add(fuel);
-        Map<GTUtility.FluidId,BigInteger> oldOnly=new LinkedHashMap<>();
-        oldOnly.put(GTUtility.FluidId.create(Materials.GasolineRegular.getFluid(1)),b(1));
-        oldOnly.put(GTUtility.FluidId.create(Materials.GasolinePremium.getFluid(1)),b(3));
-        var legacy4=CriticalChemicalRecipes.catalogLegacyV4(fuels).get(1023);
-        var legacy4Input=idealInput(legacy4);
-        List<CriticalGTRecipes.ChemicalFuel> legacy4Prices=new ArrayList<>();
-        for(var fuel:fuels)if(legacy4Input.containsKey(GTUtility.FluidId.create(fuel.fluid)))legacy4Prices.add(fuel);
-        check(CriticalChemicalRecipes.matchExactLegacyV4(legacy4Prices,legacy4Input,9,legacy4.id).evaluation.generatedEU.equals(
-            raw(fuels,legacy4Input).multiply(b(legacy4.peakMultiplier))),"V4 receipt price subset preserves frozen nine-fluid reaction");
-        check(CriticalChemicalRecipes.matchExactLegacyV4(legacy4Prices,legacy4Input,8,legacy4.id)==null,"V4 exact cannot cross selector");
-        check(CriticalChemicalRecipes.catalog(legacyOnly).isEmpty(),"legacy receipt may have no new catalogue candidates");
-        check(CriticalChemicalRecipes.bestLegacyV2(legacyOnly,oldOnly).recipe.id.equals("pair.4.5")
-            &&CriticalChemicalRecipes.bestLegacyV3(legacyOnly,oldOnly).recipe.id.equals("pair.4.5"),
-            "empty new catalogue cannot reuse stale legacy prices or lose old receipt");
-        check(CriticalChemicalRecipes.catalog(fuels).size()==1024&&CriticalChemicalRecipes.catalogLegacyV2(fuels).size()==256
-            &&CriticalChemicalRecipes.catalogLegacyV3(fuels).size()==512&&CriticalChemicalRecipes.catalogLegacyV4(fuels).size()==1024,"full to legacy-only to full signature restores all three catalogues");
-        check(CriticalChemicalRecipes.catalog(Collections.emptyList()).isEmpty()
-            &&CriticalChemicalRecipes.catalogLegacyV3(Collections.emptyList()).isEmpty()&&CriticalChemicalRecipes.catalogLegacyV4(Collections.emptyList()).isEmpty(),"empty manifest has no stale legacy catalogue");
-        check(CriticalChemicalRecipes.catalog(fuels).size()==1024&&CriticalChemicalRecipes.catalogLegacyV2(fuels).size()==256
-            &&CriticalChemicalRecipes.catalogLegacyV3(fuels).size()==512&&CriticalChemicalRecipes.catalogLegacyV4(fuels).size()==1024,"empty to full signature restores all three catalogues");
-        check(CriticalChemicalRecipes.byId(recipe.id).id.equals(recipe.id)&&CriticalChemicalRecipes.byId("pair.0.1")!=null,
+        check(CriticalChemicalRecipes.catalog(Collections.emptyList()).isEmpty(),"empty manifest has no stale catalogue");
+        check(CriticalChemicalRecipes.catalog(fuels).size()==1024,"empty to full signature restores catalogue");
+        check(CriticalChemicalRecipes.byId(recipe.id).id.equals(recipe.id),
             "subset and empty pricing never erase full display labels");
         FluidStack tagged=Materials.LightFuel.getFluid(1);tagged.tag=new net.minecraft.nbt.NBTTagCompound();tagged.tag.setString("identity","different");
         Map<GTUtility.FluidId,BigInteger> taggedInput=idealInput(recipe);taggedInput.remove(GTUtility.FluidId.create(Materials.LightFuel.getFluid(1)));

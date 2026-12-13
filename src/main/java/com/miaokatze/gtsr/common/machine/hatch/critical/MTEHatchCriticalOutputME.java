@@ -4,7 +4,6 @@
 package com.miaokatze.gtsr.common.machine.hatch.critical;
 
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -94,26 +93,6 @@ public class MTEHatchCriticalOutputME extends MTEHatchOutputME {
         tag.setTag("fluidStack", identity.writeToNBT(new NBTTagCompound()));
         tag.setLong("size", stack.getStackSize());
         return tag;
-    }
-
-    @Override
-    public void loadNBTData(NBTTagCompound original) {
-        NBTTagCompound tag = (NBTTagCompound) original.copy();
-        NBTTagList cache = tag.getTagList("cache", 10);
-        NBTTagList legacy = tag.getTagList("cachedFluids", 10);
-        for (int i = 0; i < legacy.tagCount(); i++) {
-            NBTTagCompound entry = legacy.getCompoundTagAt(i);
-            cache.appendTag(entry.copy());
-        }
-        tag.removeTag("cachedFluids");
-        tag.setTag("cache", cache);
-        super.loadNBTData(tag);
-    }
-
-    @Override
-    public void saveNBTData(NBTTagCompound tag) {
-        super.saveNBTData(tag);
-        tag.removeTag("cachedFluids");
     }
 
     public final class Batch implements IOutputHatchTransaction {

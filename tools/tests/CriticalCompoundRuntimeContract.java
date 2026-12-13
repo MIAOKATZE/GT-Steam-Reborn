@@ -257,41 +257,6 @@ class CriticalCompoundRuntime {
             "old schema2 funded EU stays frozen and GT wireless preserves 10^60 EU");
         migrationPolicies(unsafe, state, host, tile, start, owner);
         strictProportions(unsafe, state, host, tile, start, circuitItem);
-        state.setRuntime(new NBTTagCompound());
-        state.n.setInteger("chemicalSchema", 1);
-        state.n.setString("chemicalEscrowOwner", owner.toString());
-        NBTTagCompound legacy = premium.fluid.writeToNBT(new NBTTagCompound());
-        legacy.setInteger("ruleVersion", 1);
-        legacy.setInteger("spectrum", 0);
-        legacy.setString("euPerL", "480");
-        legacy.setString("paidLitres", "3");
-        legacy.setString("remainingHeat", "439");
-        NBTTagList credits = new NBTTagList();
-        credits.appendTag(legacy);
-        state.n.setTag("chemicalCredits", credits);
-        var migrationPair = CriticalChemicalRecipes.catalog(CriticalGTRecipes.chemicalFuels())
-            .stream()
-            .filter(r -> r.components.size() == 2)
-            .findFirst()
-            .orElseThrow();
-        set(host, "mInputHatches", recipeHatches(unsafe, tile, migrationPair, volumes(migrationPair, 20)));
-        before = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
-        check(
-            (boolean) start.invoke(null, state, host, state.n) && state.n.getInteger("chemicalSchema") == 5
-                && !state.n.hasKey("chemicalCredits")
-                && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner)
-                    .subtract(before)
-                    .equals(b(439)),
-            "v1 residual migrates at frozen base heat before new compound starts");
-        state.setRuntime((NBTTagCompound) state.n.copy());
-        state.n.setInteger("progress", 399);
-        CriticalEnergyRuntime.tick(state, host);
-        BigInteger afterMigration = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
-        CriticalEnergyRuntime.tick(state, host);
-        check(
-            gregtech.common.misc.WirelessNetworkManager.getUserEU(owner)
-                .equals(afterMigration),
-            "finished legacy closeout never pays twice on NBT reload or empty next start");
         System.out.println("PASS CriticalCompoundRuntimeContract checks=" + checks);
     }
 
@@ -328,105 +293,6 @@ class CriticalCompoundRuntime {
             CriticalChemicalRecipes.catalog(fuels)
                 .size() == 1024,
             "migration fixture registers the complete diverse catalogue");
-        var promoted = CriticalChemicalRecipes.catalogLegacyV3(fuels)
-            .stream()
-            .filter(r -> r.id.equals("promoted.3"))
-            .findFirst()
-            .orElseThrow();
-        var amounts = volumes(promoted, 13);
-        var old = CriticalChemicalRecipes.bestLegacyV2(fuels, amounts);
-        var v3 = CriticalChemicalRecipes.bestLegacyV3(fuels, amounts);
-        check(
-            old.recipe.peakMultiplier == 100 && v3.recipe.peakMultiplier == 40,
-            "old policies keep independent peaks");
-        set(host, "mInputBusses", new ArrayList<>());
-        for (int policy : new int[] { 2, 3 }) {
-            var hatches = recipeHatches(unsafe, tile, promoted, amounts);
-            state.setRuntime(new NBTTagCompound());
-            state.n.setInteger("chemicalSchema", policy);
-            state.n.setString("chemicalEscrowOwner", owner.toString());
-            NBTTagList pending = payment(promoted, amounts);
-            pending.getCompoundTagAt(0)
-                .setString("confirmedLitres", "1");
-            hatches.get(0).stock--;
-            state.n.setTag("chemicalCompoundPayment", pending);
-            if (policy == 3) state.n.setInteger("chemicalPaymentPolicy", 3);
-            hatches.get(0).limit = 1;
-            set(host, "mInputHatches", hatches);
-            check(
-                !(boolean) start.invoke(null, state, host, state.n) && !state.n.getBoolean("uncertain")
-                    && state.n.getInteger("chemicalSchema") == 5
-                    && state.n.getInteger("chemicalPaymentPolicy") == policy,
-                "legacy pending upgrades envelope without circuit or repricing " + policy);
-            state.setRuntime(reload(state.n));
-            hatches.get(0).limit = Integer.MAX_VALUE;
-            var expected = policy == 2 ? old : v3;
-            check(
-                (boolean) start.invoke(null, state, host, state.n) && state.n.getInteger("chemicalBatchRule") == policy
-                    && state.n.getString("eu")
-                        .equals(expected.evaluation.generatedEU.toString())
-                    && hatches.stream()
-                        .allMatch(h -> h.stock == 0),
-                "legacy receipt pays only missing litres using frozen policy " + policy);
-            BigInteger before = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
-            state.setRuntime(reload(state.n));
-            state.n.setInteger("progress", 399);
-            CriticalEnergyRuntime.tick(state, host);
-            check(
-                gregtech.common.misc.WirelessNetworkManager.getUserEU(owner)
-                    .subtract(before)
-                    .equals(expected.evaluation.generatedEU),
-                "legacy funded batch delivers frozen output " + policy);
-        }
-        // A v4 debit must still use the original recipe identities, ratios and captured prices.
-        var v4Recipe = CriticalChemicalRecipes.catalogLegacyV4(fuels)
-            .stream()
-            .filter(r -> r.id.equals("compound.2.0.1"))
-            .findFirst()
-            .orElseThrow();
-        var v4Amounts = volumes(v4Recipe, 37);
-        var v4Expected = CriticalChemicalRecipes.matchExactLegacyV4(fuels, v4Amounts, 2, v4Recipe.id);
-        var v4Hatches = recipeHatches(unsafe, tile, v4Recipe, v4Amounts);
-        state.setRuntime(new NBTTagCompound());
-        state.n.setInteger("chemicalSchema", 4);
-        state.n.setInteger("chemicalPaymentPolicy", 4);
-        state.n.setInteger("chemicalPaymentCircuit", 2);
-        state.n.setString("chemicalPaymentRecipe", v4Recipe.id);
-        state.n.setString("chemicalEscrowOwner", owner.toString());
-        NBTTagList v4Payment = payment(v4Recipe, v4Amounts);
-        v4Payment.getCompoundTagAt(0)
-            .setString("confirmedLitres", "1");
-        v4Hatches.get(0).stock--;
-        state.n.setTag("chemicalCompoundPayment", v4Payment);
-        v4Hatches.get(0).limit = 2;
-        set(host, "mInputHatches", v4Hatches);
-        check(
-            !(boolean) start.invoke(null, state, host, state.n) && state.n.getInteger("chemicalSchema") == 5
-                && state.n.getInteger("chemicalPaymentPolicy") == 4
-                && state.n.getString("chemicalPaymentRecipe")
-                    .equals(v4Recipe.id),
-            "v4 partial debit upgrades only envelope and retains its exact old manifest without a selector");
-        state.setRuntime(reload(state.n));
-        v4Hatches.get(0).limit = Integer.MAX_VALUE;
-        check(
-            (boolean) start.invoke(null, state, host, state.n) && state.n.getInteger("chemicalBatchRule") == 4
-                && state.n.getInteger("chemicalBatchCircuit") == 2
-                && state.n.getString("chemicalRecipe")
-                    .equals(v4Recipe.id)
-                && state.n.getString("eu")
-                    .equals(v4Expected.evaluation.generatedEU.toString())
-                && v4Hatches.stream()
-                    .allMatch(h -> h.stock == 0),
-            "v4 receipt completes with its original ratio and frozen valuation after NBT reload");
-        BigInteger v4Before = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
-        state.setRuntime(reload(state.n));
-        state.n.setInteger("progress", 399);
-        CriticalEnergyRuntime.tick(state, host);
-        check(
-            gregtech.common.misc.WirelessNetworkManager.getUserEU(owner)
-                .subtract(v4Before)
-                .equals(v4Expected.evaluation.generatedEU),
-            "v4 funded receipt settles once to the captured owner");
         Item circuitItem = gregtech.api.enums.ItemList.Circuit_Integrated.getItem();
         FakeBus bus = bus(unsafe, circuitItem, 9);
         set(host, "mInputBusses", new ArrayList<>(List.of(bus)));
@@ -435,7 +301,7 @@ class CriticalCompoundRuntime {
             .filter(r -> r.components.size() == 2)
             .findFirst()
             .orElseThrow();
-        amounts = volumes(pair, 37);
+        var amounts = volumes(pair, 37);
         var hatches = recipeHatches(unsafe, tile, pair, amounts);
         set(host, "mInputHatches", hatches);
         state.setRuntime(new NBTTagCompound());

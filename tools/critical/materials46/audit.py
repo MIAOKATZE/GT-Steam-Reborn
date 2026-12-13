@@ -54,7 +54,7 @@ def main():
             identifier = palette[row[3]]['id']; dynamic = row[4] in model['animationGroups']
             usage[identifier].add(slug)
             if slug.startswith('v2_') and not slug.startswith(('v2_v','v2_legacy')): current.add(identifier)
-            if slug in ['loom','v2_loom','v2_v25_loom','v2_v27_loom','v2_v30_loom','v2_legacy_loom']:
+            if slug in ['loom','v2_loom','v2_v25_loom','v2_v27_loom','v2_v30_loom']:
                 loom_forms.add((identifier,dynamic))
             if slug == 'v2_loom': current_forms.add((identifier,dynamic))
     sprites = set(); inventory = []

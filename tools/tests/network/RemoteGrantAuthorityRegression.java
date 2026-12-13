@@ -45,7 +45,6 @@ public final class RemoteGrantAuthorityRegression {
         set(world,World.class,"provider",new WorldProviderSurface());
         ((Map)get(null,DimensionManager.class,"worlds")).put(0,world);
         fixtures();next.tile=target;
-        com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheHubTerminal=true;
         com.miaokatze.gtsr.common.items.HubTerminal item=bare(com.miaokatze.gtsr.common.items.HubTerminal.class);
         Object delegate=Proxy.newProxyInstance(cpw.mods.fml.common.registry.RegistryDelegate.class.getClassLoader(),
             new Class<?>[]{cpw.mods.fml.common.registry.RegistryDelegate.class},

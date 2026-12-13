@@ -18,7 +18,6 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
@@ -96,17 +95,9 @@ public final class HubTerminalFactory implements UIFactory<PosGuiData> {
     }
 
     public boolean enabled() {
-        switch (type) {
-            case STEAM_HUB:
-            case WATER_HUB:
-                return Mui2TerminalRoutes.cacheHubTerminal;
-            case SINGULARITY_HUB:
-                return Mui2TerminalRoutes.singularityHubTerminal;
-            case CACHE_NODE:
-                return Mui2TerminalRoutes.cacheNodeEditor;
-            default:
-                return false;
-        }
+        return type == TerminalUiType.STEAM_HUB || type == TerminalUiType.WATER_HUB
+            || type == TerminalUiType.SINGULARITY_HUB
+            || type == TerminalUiType.CACHE_NODE;
     }
 
     public IMetaTileEntity machine(PosGuiData data) {

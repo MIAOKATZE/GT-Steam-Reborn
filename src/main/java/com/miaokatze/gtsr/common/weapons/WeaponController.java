@@ -177,7 +177,6 @@ public final class WeaponController {
                 cancelCharge(s);
             }
             WeaponKind heldKind = PortableWeapons.kind(held);
-            repairClock(held, p.worldObj.getTotalWorldTime());
             selected(held, p, heldKind);
             if (c.switchMode && !s.modeDown) switchMode(s, heldKind);
             s.modeDown = c.switchMode;
@@ -253,9 +252,7 @@ public final class WeaponController {
 
     private static void cool(ItemStack gun, long now) {
         WeaponKind k = PortableWeapons.kind(gun);
-        if (k == null) return;
-        repairClock(gun, now);
-        if (k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY) return;
+        if (k == null || k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY) return;
         NBTTagCompound n = data(gun);
         long previous = n.hasKey("heatTick") ? n.getLong("heatTick") : now - 1;
         // Count only tick endpoints in (previous, now] that have reached the 20-tick quiet window.
@@ -266,21 +263,6 @@ public final class WeaponController {
         float heat = Math.max(0, Math.min(1, n.getFloat("heat")) - Math.min(1000, elapsed) * coolingRate(k));
         n.setFloat("heat", heat);
         if (heat <= .25f) n.setBoolean("hot", false);
-    }
-
-    /** Save rollback or transferred legacy NBT must not leave a gun locked behind an unbounded future deadline. */
-    private static void repairClock(ItemStack gun, long now) {
-        WeaponKind kind = PortableWeapons.kind(gun);
-        if (kind == null) return;
-        NBTTagCompound n = data(gun);
-        // A mode change must retain the last shot's legal interval, rather than shorten it to the new mode's rate.
-        int maximum = kind == WeaponKind.LM12 ? 16 : kind.interval;
-        int interval = n.hasKey("shotInterval") ? Math.max(1, Math.min(maximum, n.getInteger("shotInterval")))
-            : maximum;
-        long next = n.getLong("nextShot");
-        if (next > now && next - now > interval) n.setLong("nextShot", now + interval);
-        if (n.hasKey("lastShot") && n.getLong("lastShot") > now) n.setLong("lastShot", now);
-        if (n.hasKey("heatTick") && n.getLong("heatTick") > now) n.setLong("heatTick", now);
     }
 
     private static void removeEmpty(EntityPlayerMP player, ItemStack item, WeaponKind k) {
@@ -340,26 +322,15 @@ public final class WeaponController {
         return type == 0 || type == 10;
     }
 
-    /** Paid rounds retain their source tags; legacy magazines have only the old final-pack identity. */
+    /** Paid rounds retain their source tags. */
     private static NBTTagList magazinePayments(NBTTagCompound n) {
-        if (!n.hasKey("magazinePayments", 9)) {
-            NBTTagList payments = new NBTTagList();
-            int paid = Math.max(0, Math.min(n.getInteger("magazine"), n.getInteger("paidMagazine")));
-            if (paid > 0) {
-                NBTTagCompound legacy = new NBTTagCompound();
-                legacy.setInteger("paid", paid);
-                legacy.setString("id", n.getString("returnPack"));
-                payments.appendTag(legacy);
-            }
-            n.setTag("magazinePayments", payments);
-        }
+        if (!n.hasKey("magazinePayments", 9)) n.setTag("magazinePayments", new NBTTagList());
         return n.getTagList("magazinePayments", 10);
     }
 
     private static void rememberPayment(NBTTagCompound n, ItemStack source, WeaponKind k, int paid) {
-        // Even an all-free top-up overwrites returnPack below; migrate legacy paid provenance first.
-        NBTTagList payments = magazinePayments(n);
         if (paid <= 0) return;
+        NBTTagList payments = magazinePayments(n);
         NBTTagCompound payment = new NBTTagCompound();
         payment.setInteger("paid", paid);
         payment.setString("id", k == WeaponKind.SINGULARITY ? "" : packId(source));
@@ -494,7 +465,6 @@ public final class WeaponController {
             n.setInteger("paidMagazine", n.getInteger("paidMagazine") + cost);
             n.setInteger("magazine", Math.min(capacity, n.getInteger("magazine") + units));
             n.setInteger("loadedType", selected(s.gun, s.player, k));
-            n.setString("returnPack", k == WeaponKind.SINGULARITY ? "" : packId(a));
             removeEmpty(s.player, a, k);
         } else {
             // Linking a new belt is a reload state change, never a round debit.
@@ -555,7 +525,6 @@ public final class WeaponController {
         int oldMagazine = n.getInteger("magazine"), oldDamage = a == null ? 0 : a.getItemDamage();
         if (k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY) {
             if (!readablePayments(n)) return;
-            magazinePayments(n); // Migrate legacy counts before decrementing this shot's magazine.
             n.setInteger("magazine", n.getInteger("magazine") - 1);
         } else
             if (!debit(a, paidUnits(1, WeaponEnchantments.level(s.gun, WeaponEnchantments.economy), s.player.getRNG())))

@@ -13,57 +13,13 @@ import net.minecraft.world.biome.BiomeGenBase;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
-import com.miaokatze.gtsr.common.dimension.framework.structure.PlacementGate;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.city.CityPlanner;
 import com.miaokatze.gtsr.config.Config;
 
 /**
  * dim78 生物层名册（<b>L7 的单一真值表</b>，plan §2.1「横切 roster」+ §5 P9 + §7.1 生物裁决）。
  * <p>
- * ═══ 三档（回归 02 册 §1.4 的原设计，不是新增设定）═══
- * <table border="1">
- * <tr>
- * <th>档</th>
- * <th>实体类</th>
- * <th>EnumCreatureType</th>
- * <th>渲染模型（D2 后：我方复刻件不再写"原版"）</th>
- * <th>皮肤画布</th>
- * <th>贴图（D1 起为<b>自有</b>皮肤，不再借原版；画法档案见 {@code tools/artgen/entity/}）</th>
- * <th>基权（Config）</th>
- * <th>满群</th>
- * </tr>
- * <tr>
- * <td>齿轮鸽</td>
- * <td>{@link EntityGearPigeon}</td>
- * <td>creature <b>（低频客串，见下方密度口径）</b></td>
- * <td>原版鸡（{@code ModelChicken}，实测零实体强转）</td>
- * <td>64×32</td>
- * <td>{@code gtsr:textures/entity/gear-pigeon.png}</td>
- * <td>12</td>
- * <td>4-8</td>
- * </tr>
- * <tr>
- * <td>汽雾萤</td>
- * <td>{@link EntitySteamFirefly}</td>
- * <td>ambient</td>
- * <td>{@code GTSRModelSteamFirefly}（原版 ModelBat 无条件转 EntityBat ⇒ 崩，故复刻）</td>
- * <td><b>64×64</b></td>
- * <td>{@code gtsr:textures/entity/steam-firefly.png}</td>
- * <td>8</td>
- * <td>6-12</td>
- * </tr>
- * <tr>
- * <td>渣脊猎手</td>
- * <td>{@link EntitySlagRidgeHunter}</td>
- * <td>monster</td>
- * <td>{@code GTSRModelSlagRidgeHunter}（原版 ModelSkeleton 无条件转 EntitySkeleton ⇒ 崩，故复刻；
- * 几何/UV/画布逐箱照抄，只丢恒 false 的 aimedBow）</td>
- * <td><b>64×32</b></td>
- * <td>{@code gtsr:textures/entity/slag-ridge-hunter.png}</td>
- * <td>6</td>
- * <td>2-4</td>
- * </tr>
- * </table>
+ * 历史退役三档生物已移除，当前 {@link Species} 为空表，保留类骨架以兼容代理与诊断入口。
  * 基权是 <b>02 册 §1.4 的 12/8</b> 与敌对档 6，落在 {@code Config} 三键（唯一声明处）；
  * 模型/纹理只在 {@code GTSRCreatureRenderers} 用一次（本表存<b>路径与模型类名字符串</b>供
  * "资源实际可解析 + 模型确为申报件"断言用，不引客户端类，避免 common 侧加载 {@code net.minecraft.client}）。
@@ -119,18 +75,7 @@ public final class GTSRCreatureRoster {
      * 否则表现为"注册了、表里也有、但永不落地"（无头冒烟测不出来，只能实机目检）。
      */
     public enum Species {
-
-        /** 齿轮鸽：02 册 §1.4 的维度特产被动生物，替换原版鸡的生态位。 */
-        GEAR_PIGEON("gear_pigeon", EntityGearPigeon.class, EnumCreatureType.creature, 4, 8,
-            "gtsr:textures/entity/gear-pigeon.png", "ModelChicken", 64, 32),
-
-        /** 汽雾萤：02 册 §1.4 的环境生物（蝙蝠档位），沼泽/森林夜间成群。 */
-        STEAM_FIREFLY("steam_firefly", EntitySteamFirefly.class, EnumCreatureType.ambient, 6, 12,
-            "gtsr:textures/entity/steam-firefly.png", "GTSRModelSteamFirefly", 64, 64),
-
-        /** 渣脊猎手：敌对档（plan §7.1 U-D 用户确认保留）。 */
-        SLAG_RIDGE_HUNTER("slag_ridge_hunter", EntitySlagRidgeHunter.class, EnumCreatureType.monster, 2, 4,
-            "gtsr:textures/entity/slag-ridge-hunter.png", "GTSRModelSlagRidgeHunter", 64, 32);
+        ;
 
         /**
          * FML {@code registerModEntity} 的<b>命名空间内</b>名——<b>不带</b> modid 前缀。
@@ -228,17 +173,7 @@ public final class GTSRCreatureRoster {
 
         /** 基权（{@code Config} 三键之一；唯一声明处，本表不复制数字）。 */
         public int baseWeight() {
-            switch (this) {
-                case GEAR_PIGEON: {
-                    return Config.prosperityCreatureGearPigeonWeight;
-                }
-                case STEAM_FIREFLY: {
-                    return Config.prosperityCreatureSteamFireflyWeight;
-                }
-                default: {
-                    return Config.prosperityCreatureSlagRidgeHunterWeight;
-                }
-            }
+            return 0;
         }
     }
 
@@ -251,32 +186,15 @@ public final class GTSRCreatureRoster {
     /** dim78 名册规模（带乘子表的列数）。 */
     private static final int PROSPERITY_ROSTER_SIZE = 4;
 
-    /**
-     * 带乘子矩阵：行 = {@link Species} 声明序，列 = {@link BiomeId#rosterIndex()}
-     * （0 锈蚀草原 / 1 齿轮林 / 2 黄铜荒地 / 3 喷气口沼泽）。
-     * <p>
-     * 语义（02 册 §1.4 的"鸽=草原与齿轮林的群栖、萤=沼泽夜间成群"，加上敌对档避开草原的取舍）：
-     *
-     * <pre>
-     *                 草原  齿轮林  荒地  沼泽
-     * 齿轮鸽             3      5    1     0
-     * 汽雾萤             1      2    0     5
-     * 渣脊猎手           2      1    3     2
-     * </pre>
-     */
-    private static final int[][] BAND_MULTIPLIERS = { { 3, 5, 1, 0 }, { 1, 2, 0, 5 }, { 2, 1, 3, 2 } };
+    private static final int[][] BAND_MULTIPLIERS = {};
 
-    /** 结构联动族（取 {@link PlacementGate} 的族常量本身，不抄字符串）。 */
-    private static final String[][] LINKED_FAMILIES = {
-        { PlacementGate.FAMILY_OUTPOST, PlacementGate.FAMILY_RUIN, PlacementGate.FAMILY_CITY },
-        { PlacementGate.FAMILY_RUIN, PlacementGate.FAMILY_OUTPOST },
-        { PlacementGate.FAMILY_MACHINE, PlacementGate.FAMILY_RUIN } };
+    private static final String[][] LINKED_FAMILIES = {};
 
     private GTSRCreatureRoster() {}
 
     /** 本档在该群系带的乘子（dim79 与越界下标一律 0 = 不出现）。 */
     public static int bandMultiplier(Species species, BiomeId biome) {
-        if (species == null || biome == null) {
+        if (species == null || biome == null || species.ordinal() >= BAND_MULTIPLIERS.length) {
             return 0;
         }
         if (!GTSRBiomeAuthority.DIM_KEY_PROSPERITY.equals(biome.dimKey())) {
@@ -344,6 +262,9 @@ public final class GTSRCreatureRoster {
 
     /** 该档是否与该结构族联动（数据结构申报；本片不接入放置链）。 */
     public static boolean linksStructure(Species species, String family) {
+        if (species == null || species.ordinal() >= LINKED_FAMILIES.length) {
+            return false;
+        }
         for (final String linked : LINKED_FAMILIES[species.ordinal()]) {
             if (linked.equals(family)) {
                 return true;
@@ -359,29 +280,23 @@ public final class GTSRCreatureRoster {
 
     /** 联动族清单（只读快照，断言与日志用）。 */
     public static List<String> linkedFamilies(Species species) {
+        if (species == null || species.ordinal() >= LINKED_FAMILIES.length) {
+            return Collections.emptyList();
+        }
         final List<String> out = new ArrayList<>();
         Collections.addAll(out, LINKED_FAMILIES[species.ordinal()]);
         return Collections.unmodifiableList(out);
     }
 
     /**
-     * 生物档诊断摘要（<b>P12 新增，plan §2.1 L8</b>）：总开关 + 三实体基权 + 该维四群系的
+     * 生物档诊断摘要（<b>P12 新增，plan §2.1 L8</b>）：总开关 + 该维四群系的
      * <b>在册声明表条目数</b>（dim79 恒 0/0/0/0，与 P9「dim79 恒零」同一口径）。
-     * <p>
-     * 条目数走 {@link #declaredEntries}（声明真值的纯派生复算，不读群系实例的运行时列表、
-     * 不触发 {@code GTSRBiomeBase} 的延迟填充），零行为介入；缺席群系（SHORT/EMPTY 未入账成员）
-     * 的权重被吞这件事由框架侧 {@code logCreatureWeightAbsorbedOnce} 锚点负责可见。
      */
     public static String diagSummary(String dimKey) {
         final StringBuilder sb = new StringBuilder();
         sb.append("enabled=")
             .append(Config.prosperityCreaturesEnabled)
-            .append(" weights=")
-            .append(Species.GEAR_PIGEON.baseWeight())
-            .append('/')
-            .append(Species.STEAM_FIREFLY.baseWeight())
-            .append('/')
-            .append(Species.SLAG_RIDGE_HUNTER.baseWeight());
+            .append(" weights=none");
         if (dimKey == null) {
             return sb.append(" tables=NA(no-dim-key)")
                 .toString();

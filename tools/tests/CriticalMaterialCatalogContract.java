@@ -38,11 +38,6 @@ public final class CriticalMaterialCatalogContract {
         CriticalMaterialDefinitions.Catalog catalog = CriticalMaterialDefinitions.fromJson(document);
         check(catalog.aliases().size() == 371, "371 legacy aliases");
         check(catalog.definitions().size() == 65, "65 registered identities");
-        JsonObject flat = catalog.legacyPalette();
-        CriticalMaterialDefinitions.Catalog historical = CriticalMaterialDefinitions.fromJson(flat);
-        check(historical.aliases().equals(catalog.aliases()), "flat schema aliases round-trip");
-        check(historical.legacyPalette().equals(flat), "flat schema full property shape round-trip");
-        check(CriticalMaterialDefinitions.expandLegacyPalette(flat) == flat, "flat compatibility view remains cached");
         try {
             catalog.aliases().put("mutation", "alloy_frame");
             throw new AssertionError("mutable alias map");
@@ -58,8 +53,6 @@ public final class CriticalMaterialCatalogContract {
         for (Map.Entry<String, String> alias : catalog.aliases().entrySet()) {
             CriticalMaterialDefinitions.Definition definition = catalog.definition(alias.getKey());
             check(definition == catalog.definition(alias.getValue()), "aliases share the immutable definition");
-            check(definition.properties().equals(flat.get(alias.getKey())), "legacy property shape is unchanged");
-            check(catalog.legacyProperties(alias.getKey()) == catalog.legacyProperties(alias.getKey()), "cached legacy properties");
             JsonObject detached = definition.properties();
             detached.addProperty("id", "mutated");
             check(definition.properties().get("id").getAsString().equals(alias.getValue()), "defensive definition JSON");
@@ -70,7 +63,8 @@ public final class CriticalMaterialCatalogContract {
         JsonObject shadow = new JsonParser().parse(document.toString()).getAsJsonObject();
         shadow.getAsJsonObject("aliases").addProperty("alloy_frame", "reinforced_panel");
         rejected(() -> CriticalMaterialDefinitions.fromJson(shadow), "reject identity shadow");
-        JsonObject conflict = new JsonParser().parse(flat.toString()).getAsJsonObject();
+        JsonObject conflict = new JsonObject();
+        conflict.add("alloy_frame", catalog.definition("alloy_frame").properties());
         JsonObject conflictingAlias = catalog.definition("alloy_frame").properties();
         conflictingAlias.addProperty("animated", true);
         conflict.add("conflicting_alias", conflictingAlias);

@@ -219,7 +219,6 @@ public final class SteamCoolingSupport {
      * @param aNBT   NBT 标签
      */
     public static void saveNBT(ICoolingHatchHolder holder, NBTTagCompound aNBT) {
-        // v1.10.61：int → long（setLong；getLong 兼容旧版 int 存档）
         aNBT.setLong("gtsr.accumulatedSteam", holder.gtsr$getAccumulatedSteam());
         aNBT.setLong("gtsr.pendingSuperheatedSteam", holder.gtsr$getPendingSuperheatedSteam());
     }
@@ -231,7 +230,6 @@ public final class SteamCoolingSupport {
      * @param aNBT   NBT 标签
      */
     public static void loadNBT(ICoolingHatchHolder holder, NBTTagCompound aNBT) {
-        // v1.10.61：int → long（getLong 兼容旧版 int 存档）
         holder.gtsr$setAccumulatedSteam(aNBT.getLong("gtsr.accumulatedSteam"));
         holder.gtsr$setPendingSuperheatedSteam(aNBT.getLong("gtsr.pendingSuperheatedSteam"));
     }

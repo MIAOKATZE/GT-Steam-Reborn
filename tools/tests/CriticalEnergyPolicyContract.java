@@ -842,7 +842,7 @@ class CriticalEnergyPolicyRuntime {
     }
     static void pureMath() {
         var cryo=CriticalSolarPolicy.COOLANTS.get(1); var he=CriticalSolarPolicy.EXCITERS.get(1);
-        BigInteger target=b(CriticalSolarPolicy.REFERENCE_WATER_HEAT_EUT).multiply(b(20));
+        BigInteger target=b(94500000000L).multiply(b(20));
         check(CriticalSolarPolicy.ratedWaterEUPerTick(.6D,cryo,he).equals(target), "private cryo/helium has94500000000 native heat EU/t");
         check(CriticalSolarPolicy.MAX_VOLTAGE==gregtech.api.enums.GTValues.V[14],"MAX voltage agrees with loaded authoritative GT205");
         var tachyon=CriticalSolarPolicy.COOLANTS.get(2); var spatial=CriticalSolarPolicy.EXCITERS.get(5);
@@ -864,10 +864,9 @@ class CriticalEnergyPolicyRuntime {
             &&CriticalSolarPolicy.COOLANTS.get(2).referenceEUPerTick==664894464000L,
             "each coolant uses its own exact best native MkVI LNR power reference");
         List<CriticalSolarPolicy.Entry> catalogue=new ArrayList<>(CriticalSolarPolicy.COOLANTS);catalogue.addAll(CriticalSolarPolicy.EXCITERS);
-        BigInteger referencePower=b(CriticalSolarPolicy.REFERENCE_WATER_HEAT_EUT).multiply(b(20));
+        BigInteger referencePower=b(94500000000L).multiply(b(20));
         BigInteger referenceEU=referencePower.multiply(b(400));
         long[] integerRates={40000,20000,200,30000,800,800,800,800,200};
-        check(CriticalSolarPolicy.REFERENCE_WATER_HEAT_EUT==94500000000L,"all medium fees share94500000000 native heat EU/t reference");
         int rateIndex=0;
         for(var entry:catalogue){
             BigInteger rate=b(integerRates[rateIndex++]);
@@ -898,83 +897,9 @@ class CriticalEnergyPolicyRuntime {
             &&CriticalSolarPolicy.EXCITERS.get(0).referenceEUPerTick==664894464000L
             &&he.referenceEUPerTick==166223616000L&&he.nativeLitresPerSecond==20D,
             "helium gas uses explicit air-maintenance proxy while plasma uses the atomic-excitation reference");
-        // Arbitrary dimensions must use the exact unrounded ceiling; quantise only the final actual heat.
-        for(double dimension:new double[]{0D,1e-12D,.123456789D,.6D,7D,8D,100D,1e100D,Double.MAX_VALUE}) {
-            BigInteger power=CriticalSolarPolicy.ratedWaterHeatEUPerTick(dimension,cryo,he);
-            BigInteger ceiling=CriticalSolarPolicy.rawWaterHalfHeat(CriticalSolarPolicy.batchBudgetEU(dimension,cryo,he,false));
-            check(ceiling.equals(power.multiply(b(800)))
-                &&CriticalSolarPolicy.waterHalfSaturationStock(ceiling).equals(power.multiply(b(5))),
-                "unrounded ceiling gives K=5P exactly for dimension"+dimension);
-            for(BigInteger stock:List.of(BigInteger.ZERO,BigInteger.ONE,b(94),b(100),b(1000000),power.multiply(b(5)),
-                power.multiply(b(45)),BigInteger.TEN.pow(1000))) {
-                BigInteger denominator=stock.add(power.multiply(b(5))).multiply(b(7500));
-                BigInteger expected=denominator.signum()==0?BigInteger.ZERO
-                    :power.multiply(b(400)).multiply(stock).divide(denominator).multiply(b(15000));
-                BigInteger actual=CriticalSolarPolicy.saturatedWaterHalfHeat(stock,ceiling);
-                check(actual.equals(expected),"actual half-EU equals public native-EU formula for dimension"+dimension+" stock"+stock);
-                for(int mode=0;mode<6;mode++) {
-                    BigInteger volume=CriticalSolarPolicy.steamLitres(actual,mode);
-                    check(volume.multiply(CriticalEnergyMath.steamHeatPerL(mode)).equals(expected)
-                        &&CriticalSolarPolicy.waterLitres(volume,mode).compareTo(stock)<=0,
-                        "arbitrary dimension formula preserves six-steam heat and physical water bounds:"+mode);
-                }
-            }
-        }
-        // Retain the public policy6 arithmetic API for callers holding legacy quotes.
-        for(double dimension:new double[]{.123456789D,.6D,1D,2D,7D,100D,1e100D,Double.MAX_VALUE}) {
-            BigInteger design=CriticalSolarPolicy.batchBudgetEU(dimension,tachyon,spatial,false);
-            BigInteger nativePower=CriticalSolarPolicy.ratedWaterHeatEUPerTick(dimension,tachyon,spatial);
-            BigInteger kStock=nativePower.multiply(b(5));
-            BigInteger saltMax=kStock.multiply(b(8)).divide(b(75));
-            check(CriticalSolarPolicy.saltLitres(design.multiply(b(2))).equals(saltMax),
-                "direct salt M=floor8K/75 equals native twofold salt budget:"+dimension);
-            for(BigInteger stock:List.of(BigInteger.ZERO,BigInteger.ONE,b(100),kStock,kStock.multiply(b(9)),
-                b(Long.MAX_VALUE).add(BigInteger.ONE),BigInteger.TEN.pow(1000))) {
-                BigInteger directDSC=kStock.multiply(stock).multiply(b(4)).divide(stock.add(kStock).multiply(b(375))).multiply(b(3));
-                BigInteger halfHeat=CriticalSolarPolicy.saturatedWaterHalfHeat(stock,CriticalSolarPolicy.rawWaterHalfHeat(design));
-                check(CriticalSolarPolicy.steamLitres(halfHeat,5).equals(directDSC)
-                    &&CriticalSolarPolicy.waterLitres(directDSC,5).equals(directDSC.multiply(b(25)).add(b(3)).divide(b(4)))
-                    &&halfHeat.equals(directDSC.multiply(b(5000))),
-                    "direct DSC production, ceil25V/4 water and2500V native EU match runtime math:"+dimension);
-                BigInteger directSalt=saltMax.multiply(stock).divide(stock.add(saltMax));
-                check(CriticalSolarPolicy.saturatedSaltLitres(stock,saltMax).equals(directSalt)
-                    &&CriticalSolarPolicy.costLitres(tachyon,directDSC.multiply(b(50000))).equals(expectedCost(tachyon,directDSC.multiply(b(50000))))
-                    &&CriticalSolarPolicy.costLitres(spatial,directSalt.multiply(b(30000))).equals(expectedCost(spatial,directSalt.multiply(b(30000)))),
-                    "uncapped stock and native water/salt heat keep exact existing medium fees:"+dimension);
-            }
-        }
-        BigInteger maxHalfHeat=budget.divide(b(10));
-        BigInteger k=CriticalSolarPolicy.waterHalfSaturationStock(maxHalfHeat);
-        check(k.equals(b(472500000000L)),"private cryo/helium common half-saturation inventory is472500000000L");
-        BigInteger common=CriticalSolarPolicy.saturatedWaterHalfHeat(k,maxHalfHeat);
-        check(common.equals(b(37800000000000L)),"half-saturation batch contains18900000000000 native EU");
-        check(CriticalSolarPolicy.costLitres(cryo,common.multiply(b(10))).equals(b(400000))
-            &&CriticalSolarPolicy.costLitres(he,common.multiply(b(10))).equals(b(16000)),
-            "half-saturation example prepays the same Cryo400000L and He16000L");
-        BigInteger previous=BigInteger.ZERO;
-        for(BigInteger stock:List.of(BigInteger.ZERO,BigInteger.ONE,b(93),b(94),b(95),b(100),b(1000000),k,k.multiply(b(9)),k.multiply(b(99)),BigInteger.TEN.pow(1000))) {
-            BigInteger heat=CriticalSolarPolicy.saturatedWaterHalfHeat(stock,maxHalfHeat);
-            check(heat.compareTo(previous)>=0&&heat.compareTo(maxHalfHeat)<0,"integer saturation is monotone and strictly bounded:"+stock);
-            for(int mode=0;mode<6;mode++) {
-                BigInteger volume=CriticalSolarPolicy.steamLitres(heat,mode);
-                BigInteger water=CriticalSolarPolicy.waterLitres(volume,mode);
-                check(volume.multiply(CriticalEnergyMath.steamHeatPerL(mode)).equals(heat)
-                    &&water.compareTo(stock)<=0,
-                    "all steam identities carry equal native heat without overdrawing inventory:"+mode);
-            }
-            previous=heat;
-        }
-        check(CriticalSolarPolicy.saturatedWaterHalfHeat(k.multiply(b(9)),maxHalfHeat).equals(maxHalfHeat.multiply(b(9)).divide(b(10)))
-            &&CriticalSolarPolicy.saturatedWaterHalfHeat(k.multiply(b(99)),maxHalfHeat).equals(maxHalfHeat.multiply(b(99)).divide(b(100))),
-            "nine and99 times half-saturation inventory give90 and99percent native heat");
-        BigInteger tinySteam=CriticalSolarPolicy.steamLitres(CriticalSolarPolicy.saturatedWaterHalfHeat(b(94),maxHalfHeat),0);
-        check(tinySteam.equals(b(15000))&&CriticalSolarPolicy.waterLitres(tinySteam,0).equals(b(94)),
-            "94L tiny batch pays ceil93.75L honestly; no hidden leave-one-litre rule");
+        BigInteger common=b(37800000000000L);
         BigInteger saltMaximum=CriticalSolarPolicy.saltLitres(budget.multiply(b(2)));
         check(saltMaximum.multiply(b(1500)).equals(budget.divide(b(10))),"salt native heat ceiling is twice water heat ceiling");
-        check(CriticalSolarPolicy.saturatedSaltLitres(saltMaximum,saltMaximum).equals(saltMaximum.divide(b(2)))
-            &&CriticalSolarPolicy.saturatedSaltLitres(BigInteger.TEN.pow(1000),saltMaximum).compareTo(saltMaximum)<0,
-            "salt rational saturation converts one-for-one and never reaches its finite ceiling");
         for(int mode=0;mode<6;mode++) {
             BigInteger volume=CriticalSolarPolicy.steamLitres(common,mode);
             BigInteger[] inputs=new BigInteger[]{BigInteger.ZERO,BigInteger.ZERO,BigInteger.ZERO,BigInteger.ZERO,BigInteger.ZERO,BigInteger.ZERO};
@@ -1038,32 +963,6 @@ class CriticalEnergyPolicyRuntime {
         check(gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(before)
             .equals(new BigInteger("12345678901234567890")) && !state.n.hasKey("turbinePolicy"),
             "legacy already funded batch settles original BigInteger EU without policy migration");
-        state.setRuntime(new NBTTagCompound());state.n.setInteger("turbinePolicy",3);
-        state.n.setInteger("turbineRunTicks",1800);state.n.setInteger("turbineTargetWarmupTicks",3600);
-        state.n.setInteger("efficiency",1050);state.n.setBoolean("funded",true);state.n.setInteger("progress",398);
-        state.n.setString("owner",owner.toString());state.n.setString("eu","9876543210123456789");
-        net.minecraft.nbt.NBTTagList oldInputs=new net.minecraft.nbt.NBTTagList();
-        NBTTagCompound oldReceipt=new NBTTagCompound();oldReceipt.setString("legacyReceipt","paid-at-v2.0.19");oldInputs.appendTag(oldReceipt);
-        state.n.setTag("inputs",oldInputs);
-        Method migrate=CriticalEnergyRuntime.class.getDeclaredMethod("migrateTurbineWarmth",CriticalMachineState.class,NBTTagCompound.class);
-        migrate.setAccessible(true);migrate.invoke(null,state,state.n);
-        check(state.n.getInteger("turbineRunTicks")==200&&state.n.getInteger("turbineTargetWarmupTicks")==400
-            &&state.n.getInteger("efficiency")==1050&&state.n.getInteger("turbinePolicy")==3,
-            "legacy half-warm1800/3600 migrates to200/400 at the same10.5x fraction without changing paid policy");
-        migrate.invoke(null,state,state.n);
-        check(state.n.getInteger("turbineRunTicks")==200&&state.n.getInteger("turbineWarmthScale")==4
-            &&state.n.getString("eu").equals("9876543210123456789")&&state.n.getTagList("inputs",10).equals(oldInputs),
-            "warmth scaling is idempotent and does not reprice old EU or debit receipts");
-        before=gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
-        for(int i=0;i<2;i++){((EnergyClock)state.worldObj).clock++;CriticalEnergyRuntime.tick(state,host);}
-        check(!state.n.getBoolean("funded")&&state.n.getInteger("turbineRunTicks")==202
-            &&gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(before).equals(new BigInteger("9876543210123456789")),
-            "old paid policy3 finishes exactly its frozen bill while progressing on the new400tick warmth scale");
-        int migratedEfficiency=CriticalEnergyMath.runningEfficiency(202);
-        fund.invoke(null,state,state.n,new ArrayList<>(),new ArrayList<>(),fullHeat,0);
-        check(state.n.getInteger("turbinePolicy")==5 && !state.n.hasKey("turbineRunTicks")
-            &&new BigInteger(state.n.getString("eu")).equals(fullHeat.multiply(b(migratedEfficiency)).divide(b(200))),
-            "first new payment preserves earned efficiency from a previous policy");
         state.setRuntime(new NBTTagCompound());state.n.setString("owner",owner.toString());
         state.n.setString("lastRawHeat","2000");state.n.setInteger("efficiency",150);
         check((boolean)fund.invoke(null,state,state.n,new ArrayList<>(),new ArrayList<>(),b(2400),0)

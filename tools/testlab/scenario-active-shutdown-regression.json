@@ -1,6 +1,6 @@
 [
   {
-    "command": "gtsrtest existing-layout siemens_martin_furnace",
+    "command": "gtsrtest run siemens_martin_furnace",
     "expect": "GTSR-TESTLAB.*task=siemens_martin_furnace phase=RUNNING",
     "timeout": 180
   },
@@ -10,7 +10,7 @@
     "timeout": 60
   },
   {
-    "command": "gtsrtest existing-layout siemens_martin_furnace",
+    "command": "gtsrtest run siemens_martin_furnace",
     "expect": "GTSR-TESTLAB.*task=siemens_martin_furnace phase=RUNNING",
     "timeout": 180
   },

@@ -695,7 +695,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
 
     @Override
     protected boolean useMui2() {
-        return com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.remoteWorkerNodes;
+        return true;
     }
 
     @Override

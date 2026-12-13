@@ -18,7 +18,7 @@ import com.miaokatze.gtsr.client.render.ClientMesh;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry.Voxel;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
-import com.miaokatze.gtsr.common.critical.CriticalMaterials;
+import com.miaokatze.gtsr.common.critical.CriticalMaterialDefinitions;
 
 /** Shared dynamic terrain-atlas VBOs; real static structure remains in native chunk rendering. */
 final class CriticalMeshCache {
@@ -80,19 +80,14 @@ final class CriticalMeshCache {
             if (!proxyVoxel(plugins ? voxel.model : slug, voxel)) continue;
             // Controller markers are real GT hosts. Hatch/bus materials are decorative MaterialBlocks;
             // their fixed interface group stays in chunk rendering, never in this moving mesh.
-            JsonObject material = CriticalMaterials.properties(voxel.material);
-            String mode = material.get("alphaMode")
-                .getAsString();
-            float emissionStrength = material.get("emissionStrength")
-                .getAsFloat();
+            CriticalMaterialDefinitions.Definition material = CriticalMaterialDefinitions.definition(voxel.material);
+            String mode = material.alphaMode;
+            float emissionStrength = (float) material.emissionStrength;
             for (int side = 0; side < 6; side++) {
                 int[] n = CriticalMaterialTextures.NORMALS[side];
                 Voxel neighbor = occupied.get(Voxel.positionKey(voxel.x + n[0], voxel.y + n[1], voxel.z + n[2]));
                 if (neighbor != null && neighbor.group.equals(voxel.group)
-                    && ("opaque".equals(
-                        CriticalMaterials.properties(neighbor.material)
-                            .get("alphaMode")
-                            .getAsString())
+                    && ("opaque".equals(CriticalMaterialDefinitions.definition(neighbor.material).alphaMode)
                         || canonical(neighbor.material).equals(canonical(voxel.material))))
                     continue;
                 int mask = mask(voxel, side, occupied, material);
@@ -115,9 +110,7 @@ final class CriticalMeshCache {
         List<Mesh> result = new ArrayList<>();
         for (List<Face> faces : groups.values()) {
             Face first = faces.get(0);
-            String mode = CriticalMaterials.properties(first.voxel.material)
-                .get("alphaMode")
-                .getAsString();
+            String mode = CriticalMaterialDefinitions.definition(first.voxel.material).alphaMode;
             result.add(
                 new Mesh(
                     faces,
@@ -180,12 +173,10 @@ final class CriticalMeshCache {
         });
     }
 
-    static int mask(Voxel voxel, int side, Map<Long, Voxel> occupied, JsonObject properties) {
-        if (!properties.has("ctm")) return 0;
-        JsonObject rule = properties.getAsJsonObject("ctm");
-        int allowed = rule.getAsJsonObject("faceAllowedMask")
-            .get(CriticalMaterialTextures.FACE_NAMES[side])
-            .getAsInt();
+    static int mask(Voxel voxel, int side, Map<Long, Voxel> occupied,
+        CriticalMaterialDefinitions.Definition properties) {
+        if (!properties.hasCtm()) return 0;
+        int allowed = properties.ctmAllowedMask(CriticalMaterialTextures.FACE_NAMES[side]);
         int[] u = CriticalMaterialTextures.U[side], v = CriticalMaterialTextures.V[side],
             n = CriticalMaterialTextures.NORMALS[side];
         int[][] directions = { { -v[0], -v[1], -v[2] }, u, v, { -u[0], -u[1], -u[2] } };
@@ -202,9 +193,7 @@ final class CriticalMeshCache {
     }
 
     private static String canonical(String material) {
-        return CriticalMaterials.properties(material)
-            .get("id")
-            .getAsString();
+        return CriticalMaterialDefinitions.canonicalId(material);
     }
 
     private static double[] center(List<Face> faces) {

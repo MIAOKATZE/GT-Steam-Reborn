@@ -3,10 +3,8 @@
 
 package com.miaokatze.gtsr.common.critical;
 
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -14,11 +12,8 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.client.critical.CriticalMaterialTextures;
 
-import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -29,7 +24,6 @@ public final class CriticalMaterials {
     public static int renderId;
 
     private static final Map<String, MaterialBlock> MATERIALS = new LinkedHashMap<>();
-    private static final Set<String> REMOVED_REGISTRATIONS = new HashSet<>();
 
     private CriticalMaterials() {}
 
@@ -42,38 +36,11 @@ public final class CriticalMaterials {
             MaterialBlock block = new MaterialBlock(definition);
             MATERIALS.put(id, block);
             GameRegistry.registerBlock(block, MaterialItemBlock.class, "critical_" + id);
-            REMOVED_REGISTRATIONS.add("gtsr:critical_proxy_" + id);
             if (CriticalMaterialCatalog.current()
                 .visibleInCreative(id))
                 com.miaokatze.gtsr.register.CreativeTabManager.addItemToTab(new net.minecraft.item.ItemStack(block));
         }
-        for (String slug : new String[] { "loom", "v2_loom", "v2_v25_loom", "v2_v27_loom", "v2_v30_loom",
-            "v2_legacy_loom" }) {
-            JsonObject geometry = CriticalGeometry.readJson("models/" + slug + ".geometry.json");
-            for (JsonElement element : geometry.getAsJsonArray("blocks")) {
-                com.google.gson.JsonArray row = element.getAsJsonArray();
-                String id = CriticalMaterialDefinitions.canonicalId(
-                    row.get(3)
-                        .getAsString());
-                boolean dynamic = geometry.getAsJsonObject("animationGroups")
-                    .has(
-                        row.get(4)
-                            .getAsString());
-                REMOVED_REGISTRATIONS.add("gtsr:critical_loom_" + (dynamic ? "proxy_" : "") + id);
-            }
-        }
         CriticalControllerTextures.register();
-    }
-
-    /** Intentional removal: old duplicate blocks/items are discarded, while unrelated missing IDs remain visible. */
-    public static void ignoreRemovedMappings(FMLMissingMappingsEvent event) {
-        for (FMLMissingMappingsEvent.MissingMapping mapping : event.get())
-            if (REMOVED_REGISTRATIONS.contains(mapping.name)) mapping.ignore();
-    }
-
-    public static JsonObject properties(String alias) {
-        return CriticalMaterialDefinitions.catalog()
-            .legacyProperties(alias);
     }
 
     /** Geometry roles belong to placed voxels; both construction paths resolve the same material. */

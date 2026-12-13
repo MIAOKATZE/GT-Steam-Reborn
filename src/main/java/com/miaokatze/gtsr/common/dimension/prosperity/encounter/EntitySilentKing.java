@@ -911,10 +911,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         attackSerial = Math.max(0, n.getInteger("attackSerial"));
         skill(n.getInteger("skillId"), n.getInteger("skillTicks"));
         nextSkill = n.getInteger("nextSkill");
-        int legacyPhase = getHealth() <= 800 ? 4 : getHealth() <= 1600 ? 3 : getHealth() <= 2400 ? 2 : 1;
-        dataWatcher.updateObject(
-            27,
-            n.hasKey("kingPhase") ? Math.max(1, Math.min(4, n.getInteger("kingPhase"))) : legacyPhase);
+        dataWatcher.updateObject(27, n.hasKey("kingPhase") ? Math.max(1, Math.min(4, n.getInteger("kingPhase"))) : 1);
         dataWatcher.updateObject(28, n.getBoolean("enraged") ? 1 : 0);
         lock(Math.max(0, n.getInteger("lockTicks")));
         absentTicks = Math.max(0, n.getInteger("absentTicks"));

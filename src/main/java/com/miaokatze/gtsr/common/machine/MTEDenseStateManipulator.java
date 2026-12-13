@@ -703,11 +703,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         mMode = aNBT.getInteger("mMode") == MODE_DECOMPRESS ? MODE_DECOMPRESS : MODE_COMPRESS;
-        // v1.10.59 旧档迁移：600s 单类型燃料 → 普通奇点模式（剩余 tick 直接继承）
-        if (aNBT.hasKey("mFuelTicks") && aNBT.getInteger("mFuelTicks") > 0) {
-            mSingularityMode = 1;
-            mSingularityModeTicks = aNBT.getInteger("mFuelTicks");
-        }
         mAccum = aNBT.getDouble("mAccum");
         mAccumGrade = aNBT.getInteger("mAccumGrade");
     }

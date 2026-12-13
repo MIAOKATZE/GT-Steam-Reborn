@@ -19,7 +19,6 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularContainer;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.items.HubTerminal;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
@@ -100,17 +99,7 @@ public final class MachineTerminalHistory {
     }
 
     static boolean enabled(Kind kind) {
-        if (kind == null) return false;
-        return switch (kind) {
-            case CRITICAL, ENTANGLEMENT -> true;
-            case STEAM_HUB, WATER_HUB -> Mui2TerminalRoutes.cacheHubTerminal;
-            case DRILLING_HUB -> Mui2TerminalRoutes.singularityHubTerminal;
-            case CACHE_NODE -> Mui2TerminalRoutes.cacheNodeEditor;
-            case CLUSTER -> false;
-            case TCDS -> Mui2TerminalRoutes.tcdsTerminal;
-            case AGGREGATOR -> Mui2TerminalRoutes.aggregatorConfig;
-            case WORKER -> Mui2TerminalRoutes.remoteWorkerNodes;
-        };
+        return kind != null && kind != Kind.CLUSTER;
     }
 
     /** Called only after an authoritative factory actually installed a new container. */

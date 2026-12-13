@@ -117,7 +117,13 @@ final class TestLabKineticArrayProbe {
         if (requested == 1)
             return result(true, "Ordinary bus actual four-parallel batch and native panel-one control passed");
         for (IGregTechTileEntity port : ports) {
-            if (port.getMetaTileEntity() instanceof MTEHatchOutputBus) TestLabExistingLayoutTask.emptyOutput(port);
+            if (port.getMetaTileEntity() instanceof MTEHatchOutputBus) {
+                IInventory inventory = (IInventory) port;
+                for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+                    ItemStack stack = inventory.getStackInSlot(slot);
+                    if (stack != null) inventory.decrStackSize(slot, stack.stackSize);
+                }
+            }
             if (port.getMetaTileEntity() instanceof MTEHatchInputBus) {
                 IInventory inventory = (IInventory) port;
                 int slot = 0;

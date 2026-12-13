@@ -458,58 +458,6 @@ public final class CriticalConstructionRecoveryContract {
                 f.state.getState() == 3 && !CriticalStellarRuntime.hasAssets(thermal) && host.getStoredEU() == 12345L,
                 "Common teardown gate reaches state three only after thermal assets are settled");
         });
-        scenario("legacy-overcap-cancel-retains-real-input-refund", () -> {
-            Fixture f = new Fixture();
-            ready(f);
-            set(f.state, "batchId", "legacy-overcap");
-            set(f.state, "batchEu", MTECriticalMachine.criticalEnergyTickCap() + 1);
-            set(f.state, "cycleTicks", 17);
-            set(f.state, "cycleDuration", 400);
-            set(f.state, "escrow", new net.minecraft.item.ItemStack[0]);
-            set(
-                f.state,
-                "fluidEscrow",
-                new net.minecraftforge.fluids.FluidStack[] {
-                    new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, 250) });
-            set(f.state, "pendingItems", new net.minecraft.item.ItemStack[0]);
-            set(
-                f.state,
-                "pendingFluids",
-                new net.minecraftforge.fluids.FluidStack[] {
-                    new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.LAVA, 999) });
-            check(
-                f.state.cancelLegacyStellarBatch(f.player),
-                "Owner deterministically cancels a never-delivered overcap batch");
-            check(
-                !f.state.cancelLegacyStellarBatch(f.player),
-                "Already-converted refund cannot be cancelled a second time");
-            check(f.state.startDismantle(f.player), "Cancelled old batch can reserve teardown without new ignition");
-            for (int tick = 0; tick < 2; tick++) {
-                f.state.updateEntity();
-                net.minecraftforge.fluids.FluidStack[] pending = (net.minecraftforge.fluids.FluidStack[]) field(
-                    f.state,
-                    "pendingFluids");
-                check(
-                    f.state.getState() == 2 && "legacy-overcap".equals(f.state.getBatchId())
-                        && pending.length == 1
-                        && pending[0].getFluid() == net.minecraftforge.fluids.FluidRegistry.WATER
-                        && pending[0].amount == 250,
-                    "Blocked real output retains original raw input exactly, never old products");
-                check(
-                    (Long) field(f.state, "batchEu") == 0 && (Long) field(f.state, "batchGenerated") == 0
-                        && !f.state.stellarRuntimeData()
-                            .getBoolean("hot"),
-                    "Refund retry neither repays consumed EU nor starts a new stellar session");
-            }
-            NBTTagCompound saved = new NBTTagCompound();
-            f.state.writeToNBT(saved);
-            check(
-                saved.getCompoundTag("criticalBatchRecipe")
-                    .getBoolean("cancelRefund")
-                    && saved.getString("batchId")
-                        .equals("legacy-overcap"),
-                "Raw-input refund identity survives world NBT");
-        });
         scenario("repair-replays-frozen-stages", () -> {
             repairCatalog();
             Fixture f = new Fixture(CriticalMachineKind.TURBINE);

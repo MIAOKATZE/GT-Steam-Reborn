@@ -164,7 +164,7 @@ final class CriticalBusinessSnapshot {
             new int[] { state.getKind()
                 .ordinal(), state.getParallelPlugins(), state.getSpeedPlugins(), state.getEfficiencyPlugins(),
                 state.getBatchProgress(), state.getBatchDuration(), state.getSteamMode(),
-                state.isLoomStructureValid() ? 1 : 0, state.canCancelLegacyStellarBatch() ? 1 : 0,
+                state.isLoomStructureValid() ? 1 : 0, 0,
                 // Keep the version-2 wire width; the former model-layout fields are reserved.
                 state.getGeometryVersion(), 0, 0 },
             materials,
@@ -430,10 +430,6 @@ final class CriticalBusinessSnapshot {
 
     boolean loomValid() {
         return configuration[7] != 0;
-    }
-
-    boolean canCancelLegacyStellarBatch() {
-        return configuration[8] != 0;
     }
 
     private static String[][] runtime(CriticalMachineState state) {

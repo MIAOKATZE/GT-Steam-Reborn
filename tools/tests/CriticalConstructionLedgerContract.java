@@ -96,30 +96,13 @@ public final class CriticalConstructionLedgerContract {
 
     private static void persistenceAndRecovery() {
         CriticalConstructionLedger ledger = new CriticalConstructionLedger();
-        ledger.recordLegacyItem(item(A, 27));
-        ledger.recordLegacyItem(item(B, 41));
-        ledger.recordLegacyItem(item(A, 13));
-        NBTTagCompound saved = save(ledger);
-        ledger = load(saved);
-        ItemStack[] recovery = ledger.recoveryItems(12345);
-        check(recovery.length == 3 && recovery[0].getItem() == A && recovery[0].stackSize == 2
-            && recovery[1].getItem() == B && recovery[1].stackSize == 5
-            && recovery[2].getItem() == A && recovery[2].stackSize == 1,
-            "Seeded legacy recovery retains entry order and all 81 random draws");
-        recovery[0].stackSize = 999;
-        check(ledger.recoveryItems(12345)[0].stackSize == 2 && save(ledger).equals(saved),
-            "Preparing recovery is deterministic, defensive and does not consume the journal");
-        ledger.clearSpentItems();
-        check(!ledger.hasSpentItems(), "Only the caller's explicit recovery checkpoint clears spent items");
-
-        ledger = new CriticalConstructionLedger();
         ledger.snapshotStage(new ItemStack[] { item(A, Integer.MAX_VALUE) },
             new FluidStack[] { new FluidStack(FLUID, Integer.MAX_VALUE) });
         ledger.recordRoundPayment(new ItemStack[] { item(A, Integer.MAX_VALUE) },
             new FluidStack[] { new FluidStack(FLUID, Integer.MAX_VALUE) });
         ledger.completeRound();
         ledger.recordRoundPayment(new ItemStack[] { item(A, 1) }, new FluidStack[] { new FluidStack(FLUID, 1) });
-        saved = save(load(save(ledger)));
+        NBTTagCompound saved = save(load(save(ledger)));
         NBTTagList spent = saved.getTagList("spent", 10), fluids = saved.getTagList("constructionPaidFluids", 10);
         check(spent.tagCount() == 2 && spent.getCompoundTagAt(0).getInteger("fullCount") == Integer.MAX_VALUE
             && spent.getCompoundTagAt(1).getInteger("fullCount") == 1,

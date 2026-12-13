@@ -746,10 +746,6 @@ public class MTESingularityDrillingNode extends MTERemoteWorkerNode {
         if (aNBT.hasKey("mDrillTier")) {
             mDrillTier = aNBT.getInteger("mDrillTier");
         }
-        // Legacy: migrate old mEnhanced boolean
-        if (aNBT.hasKey("mEnhanced") && aNBT.getBoolean("mEnhanced")) {
-            mDrillTier = Math.max(mDrillTier, 1);
-        }
         if (aNBT.hasKey("mLockedFluid")) {
             mLockedFluid = net.minecraftforge.fluids.FluidRegistry.getFluid(aNBT.getString("mLockedFluid"));
         }

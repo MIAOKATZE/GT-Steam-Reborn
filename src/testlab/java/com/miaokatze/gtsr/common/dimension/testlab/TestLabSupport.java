@@ -81,19 +81,6 @@ public final class TestLabSupport implements LabModule, LabLifecycle {
     public List<LabCase> cases() {
         List<LabCase> result = new ArrayList<>();
         for (TestLabTask task : TestLabCatalog.tasks()) result.add(TestLabMetadata.describe(task));
-        for (TestLabTask task : TestLabCatalog.tasks()) if (TestLabExistingLayoutTask.supports(task)) result.add(
-            new LabCase(
-                "existing-layout." + task.id(),
-                "Saved layout recovery: " + task.displayName(),
-                "server",
-                new java.util.LinkedHashSet<>(
-                    java.util.Arrays.asList(
-                        "group:existing-layout",
-                        "recovery",
-                        "world:isolated-persistent-lab",
-                        "mutation:fixture-resupply")),
-                false,
-                false));
         for (TestLabTask task : TestLabUiProbes.tasks()) result.add(TestLabMetadata.describe(task));
         result.add(TestLabMetadata.describe(new TestLabNativeTerminalOpen()));
         for (TestLabTask task : TestLabStructureContractTask.select("all")) result.add(TestLabMetadata.describe(task));
@@ -144,10 +131,6 @@ public final class TestLabSupport implements LabModule, LabLifecycle {
             throw new IllegalArgumentException("OP level 2 required");
         if (args.length == 2 && "run".equals(args[0])) {
             String id = args[1];
-            if (id.startsWith("existing-layout.")) {
-                TestLabRuntime.INSTANCE.runExisting(id.substring("existing-layout.".length()), sender);
-                return;
-            }
             if (id.startsWith("ui.")) {
                 TestLabRuntime.INSTANCE.runUi(id, sender);
                 return;

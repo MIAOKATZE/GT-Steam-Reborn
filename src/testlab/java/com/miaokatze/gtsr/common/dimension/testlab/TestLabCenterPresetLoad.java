@@ -327,8 +327,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             MTEHatchInput hatch = supplies[i];
             int missing = initialTanks[i] - volume(hatch);
             if (missing <= 0) continue;
-            Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER
-                : BoosterType.resolveBoosterFluid(BOOSTS[i]);
+            Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER : BoosterType.resolveBoosterFluid(BOOSTS[i]);
             require(
                 hatch.fill(ForgeDirection.UNKNOWN, new FluidStack(fluid, missing), true) == missing,
                 "Visual fixture reagent refill failed");
@@ -545,8 +544,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         for (int i = 0; i < supplies.length; i++) {
             MTEHatchInput hatch = supplies[i];
             hatch.setFillableStack(null);
-            Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER
-                : BoosterType.resolveBoosterFluid(BOOSTS[i]);
+            Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER : BoosterType.resolveBoosterFluid(BOOSTS[i]);
             require(fluid != null, "Missing registered additive");
             int amount = i == BOOSTS.length ? hatch.getCapacity() : 200_000;
             require(

@@ -248,12 +248,7 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        // 兼容旧键：无 mSingularityMode 键时读 mSingularityModeLevel（MSTA 旧档）
-        if (aNBT.hasKey("mSingularityMode")) {
-            mSingularityMode = aNBT.getInteger("mSingularityMode");
-        } else {
-            mSingularityMode = aNBT.getInteger("mSingularityModeLevel");
-        }
+        mSingularityMode = aNBT.getInteger("mSingularityMode");
         if (mSingularityMode < 0 || mSingularityMode > 2) mSingularityMode = 0;
         mSingularityModeTicks = mSingularityMode == 0 ? 0
             : Math.max(0, Math.min(getSingularityDurationTicks(), aNBT.getInteger("mSingularityModeTicks")));

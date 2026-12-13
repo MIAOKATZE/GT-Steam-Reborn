@@ -234,8 +234,7 @@ public final class HistoryEvents {
             for (com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite site : com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData
                 .get(world)
                 .inChunk(cx, cz))
-                com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterOriginalContract
-                    .observePlayer(player, site);
+                com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime.observePlayer(player, site);
             if (!valid(player, world)) continue;
             RuinsEncounterData data = RuinsEncounterData.get(world);
             for (RuinSite site : RuinsSitePlanner.near(world.getSeed(), cx, cz)) {

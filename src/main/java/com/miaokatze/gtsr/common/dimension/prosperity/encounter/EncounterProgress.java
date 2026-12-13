@@ -14,7 +14,6 @@ import net.minecraftforge.common.util.FakePlayer;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
-import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterOriginalContract;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.MegaTreeAnchors;
@@ -68,7 +67,7 @@ public final class EncounterProgress {
                     .inChunk(MathHelper.floor_double(p.posX) >> 4, MathHelper.floor_double(p.posZ) >> 4)) {
                     int kind = "subsided_factory".equals(site.prefab) ? 2
                         : "fallen_foundry".equals(site.prefab) ? 3 : 0;
-                    if (kind == 0 || !RemasterOriginalContract.withinGeneratedSite(p, site)) continue;
+                    if (kind == 0 || !RemasterRuntime.withinGeneratedSite(p, site)) continue;
                     RemasterRuntime.BossStatus boss = RemasterRuntime.bossStatus(p.worldObj, site.id());
                     if (boss == null) continue;
                     signal = new SceneBossSignal();

@@ -172,4 +172,55 @@ public final class HeavySteamTurbineCycle {
             return fullFlow;
         }
     }
+
+    /**
+     * Pure-Java transient reload guard for a warm heavy turbine whose required ports or fuel
+     * arrive asynchronously after a chunk reload. Preserves work switch and rotor heat until
+     * the first fueled tick, player disable, non-structural shutdown, or grace expiry.
+     */
+    public static final class ReloadGuard {
+
+        public static final int GRACE_TICKS = 200;
+
+        private int remaining;
+
+        public void onLoad(int savedEfficiency) {
+            remaining = savedEfficiency > 0 ? GRACE_TICKS : 0;
+        }
+
+        public boolean isGuarding() {
+            return remaining > 0;
+        }
+
+        public int remainingTicks() {
+            return remaining;
+        }
+
+        public void finish() {
+            remaining = 0;
+        }
+
+        public boolean shouldSuppressStructureStop(boolean structureIncomplete) {
+            return remaining > 0 && structureIncomplete;
+        }
+
+        public boolean shouldFreezeCounters(boolean workedThisTick) {
+            return remaining > 0 && !workedThisTick;
+        }
+
+        public boolean shouldRecheckStructure(boolean formed, boolean allowedToWork, long tick) {
+            return remaining > 0 && allowedToWork && !formed && tick > 1 && tick % TICKS_PER_SECOND == 0;
+        }
+
+        public void onTickEnd(boolean allowedToWork, boolean workedThisTick, boolean recoveringStructure) {
+            if (remaining <= 0) return;
+            if (!allowedToWork || workedThisTick) {
+                remaining = 0;
+                return;
+            }
+            if (!recoveringStructure) {
+                remaining--;
+            }
+        }
+    }
 }

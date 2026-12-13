@@ -142,18 +142,6 @@
   },
   {
     "op": "assert",
-    "name": "p6.route.story-default",
-    "actual": {
-      "target": {
-        "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-      },
-      "field": "storyScreens"
-    },
-    "expected": true,
-    "side": "server"
-  },
-  {
-    "op": "assert",
     "name": "p6-journal-starter-progress",
     "actual": {
       "target": {

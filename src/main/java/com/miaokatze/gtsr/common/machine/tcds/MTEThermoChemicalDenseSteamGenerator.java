@@ -56,8 +56,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.terminal.TerminalNet;
-import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -1067,14 +1065,10 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
      * 服务端选择一次开窗路由；MUI2 持续检查会话，旧屏沿用 TerminalNet 的主线程复验。
      */
     private void openTcdsTerminalGui(EntityPlayer player) {
-        if (!(player instanceof EntityPlayerMP playerMP) || player instanceof FakePlayer) return;
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
         IGregTechTileEntity base = getBaseMetaTileEntity();
         if (base == null) return;
-        if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.tcdsTerminal) {
-            com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalFactory.open(player, base);
-            return;
-        }
-        TerminalNet.sendOpen(TerminalUiType.TCDS, playerMP, base.getXCoord(), base.getYCoord(), base.getZCoord(), 0);
+        com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalFactory.open(player, base);
     }
 
     // ===== GUI / 对齐 / 杂项 =====

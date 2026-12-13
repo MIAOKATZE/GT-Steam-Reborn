@@ -230,8 +230,6 @@ public final class RemasterWorldgen {
 
     /** Record the real native tree owner after its original generator admitted this chunk. */
     public static void treeOverlay(World w, int ax, int az, int y0, int cx, int cz) {
-        String encounter = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure
-            .encounterId(w, ax, az);
         RemasterSite site = new RemasterSite(
             "forgotten_lake_court",
             0,
@@ -244,12 +242,6 @@ public final class RemasterWorldgen {
         RemasterData data = RemasterData.get(w);
         data.register(site);
         if (data.site(site.id()) == null) return; // Unreadable saved progress is frozen, never recreated as empty.
-        net.minecraft.nbt.NBTTagCompound state = data.state(site.id());
-        state.setInteger("legacyAnchorX", ax);
-        state.setInteger("legacyAnchorY", y0);
-        state.setInteger("legacyAnchorZ", az);
-        state.setString("legacyEncounter", encounter);
-        data.markDirty();
         if (site.intersects(cx, cz)) data.flag(site.id(), "geom:" + cx + ":" + cz, true);
     }
 }

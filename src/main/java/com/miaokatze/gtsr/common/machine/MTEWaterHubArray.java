@@ -56,7 +56,6 @@ import com.miaokatze.gtsr.common.machine.base.MTEWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubOutputHatch;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
@@ -775,15 +774,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
      */
     @Override
     public void openHubStatusGui(EntityPlayer player) {
-        if (!(player instanceof EntityPlayerMP playerMP) || player instanceof FakePlayer) return;
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
         IGregTechTileEntity base = this.getBaseMetaTileEntity();
         if (base == null) return;
-        if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheHubTerminal) {
-            com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory.open(TerminalUiType.WATER_HUB, player, base);
-            return;
-        }
-        TerminalNet
-            .sendOpen(TerminalUiType.WATER_HUB, playerMP, base.getXCoord(), base.getYCoord(), base.getZCoord(), 0);
+        com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory.open(TerminalUiType.WATER_HUB, player, base);
     }
 
     /**

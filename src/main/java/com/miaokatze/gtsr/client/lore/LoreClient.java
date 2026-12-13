@@ -12,7 +12,6 @@ import com.miaokatze.gtsr.client.gui.mui2.lore.ProsperityJournalScreen;
 import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreNetwork;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -51,20 +50,9 @@ public final class LoreClient {
                 if (snapshot.open) {
                     if (mc.thePlayer.getHeldItem() == null || mc.thePlayer.getHeldItem()
                         .getItem() != LoreRegistry.journal) return;
-                    if (Mui2TerminalRoutes.storyScreens) ProsperityJournalScreen.open(snapshot);
-                    else mc.displayGuiScreen(
-                        new GuiProsperityJournal(
-                            snapshot.kingUnlocked,
-                            snapshot.progress,
-                            snapshot.sceneEntries,
-                            snapshot.sceneBattles));
+                    ProsperityJournalScreen.open(snapshot);
                 } else if (ModularScreen.getCurrent() instanceof ProsperityJournalScreen journal) {
                     journal.receive(snapshot);
-                } else if (mc.currentScreen instanceof GuiProsperityJournal) {
-                    ((GuiProsperityJournal) mc.currentScreen).setKingUnlocked(snapshot.kingUnlocked);
-                    ((GuiProsperityJournal) mc.currentScreen).setProgress(snapshot.progress);
-                    ((GuiProsperityJournal) mc.currentScreen).setSceneEntries(snapshot.sceneEntries);
-                    ((GuiProsperityJournal) mc.currentScreen).setSceneBattles(snapshot.sceneBattles);
                 }
             }
         });

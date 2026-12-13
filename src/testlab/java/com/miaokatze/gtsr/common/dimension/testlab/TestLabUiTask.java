@@ -18,14 +18,11 @@ import com.cleanroommc.modularui.api.RecipeViewerSettings;
 import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
-import com.gtnewhorizons.modularui.api.screen.ModularWindow;
-import com.gtnewhorizons.modularui.api.screen.UIBuildContext;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.gui.MTECriticalMachineTerminalGui;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.CommonBaseMetaTileEntity;
 import gregtech.api.metatileentity.CommonMetaTileEntity;
 import gregtech.api.modularui2.GTGuis;
 
@@ -216,28 +213,12 @@ final class TestLabUiTask implements TestLabTask {
                 }
             }
         } else {
-            details.put("probePhase", "productionMui1Builder");
-            long builderTiming = TestLabPerformance.begin();
-            ModularWindow window;
-            try {
-                window = ((CommonBaseMetaTileEntity) tile).createWindow(new UIBuildContext(player));
-            } finally {
-                TestLabPerformance.end("ui.mui1ProductionBuilder", builderTiming);
-            }
-            if (window == null) {
-                details.put("framework", "NO_MODULAR_WINDOW");
-                result = new TestLabReport.Result(
-                    TestLabReport.Status.UNSUPPORTED,
-                    "Machine does not expose a modular GUI",
-                    details);
-                return;
-            }
-            long inspectTiming = TestLabPerformance.begin();
-            try {
-                TestLabUiSnapshot.inspectLegacy(window, details, failures);
-            } finally {
-                TestLabPerformance.end("ui.mui1TreeCallbacks", inspectTiming);
-            }
+            details.put("framework", "NO_MUI2_WINDOW");
+            result = new TestLabReport.Result(
+                TestLabReport.Status.UNSUPPORTED,
+                "Machine does not expose an MUI2 GUI",
+                details);
+            return;
         }
         details.put("probePhase", "complete");
         details.put("failures", failures);

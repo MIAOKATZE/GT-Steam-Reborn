@@ -8,7 +8,6 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -23,7 +22,7 @@ import com.miaokatze.gtsr.common.gui.mui2.inventory.UnsealedChestModularContaine
 public final class TileEntityUnsealedChest extends TileEntity implements IInventory {
 
     private ItemStack[] contents = new ItemStack[54];
-    private int viewers, legacyViewers, ticks;
+    private int viewers, ticks;
     private final Set<UnsealedChestModularContainer> modularViewers = Collections
         .newSetFromMap(new IdentityHashMap<>());
     private int rewardTier;
@@ -144,19 +143,9 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
         if (!worldObj.isRemote) worldObj.addBlockEvent(xCoord, yCoord, zCoord, getBlockType(), 1, viewers);
     }
 
-    public void openInventory() {
-        if (!worldObj.isRemote) {
-            legacyViewers++;
-            updateViewerCount();
-        }
-    }
+    public void openInventory() {}
 
-    public void closeInventory() {
-        if (!worldObj.isRemote) {
-            legacyViewers = Math.max(0, legacyViewers - 1);
-            updateViewerCount();
-        }
-    }
+    public void closeInventory() {}
 
     /** Main-thread identity tokens make repeated close hooks and 200t recount races harmless. */
     public void openModularInventory(UnsealedChestModularContainer container) {
@@ -169,7 +158,7 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
     }
 
     private boolean updateViewerCount() {
-        int count = legacyViewers + modularViewers.size();
+        int count = modularViewers.size();
         if (viewers != count) {
             viewers = count;
             syncViewers();
@@ -192,16 +181,13 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
 
     public void updateEntity() {
         if (!worldObj.isRemote && ++ticks % 200 == 0) {
-            legacyViewers = 0;
             modularViewers.clear();
             for (Object obj : worldObj.getEntitiesWithinAABB(
                 EntityPlayer.class,
                 AxisAlignedBB.getBoundingBox(xCoord - 8, yCoord - 8, zCoord - 8, xCoord + 9, yCoord + 9, zCoord + 9))) {
                 EntityPlayer player = (EntityPlayer) obj;
                 if (!player.isEntityAlive() || player.worldObj != worldObj || !isUseableByPlayer(player)) continue;
-                if (player.openContainer instanceof ContainerChest
-                    && ((ContainerChest) player.openContainer).getLowerChestInventory() == this) legacyViewers++;
-                else if (player.openContainer instanceof UnsealedChestModularContainer container
+                if (player.openContainer instanceof UnsealedChestModularContainer container
                     && container.isViewing(this)) modularViewers.add(container);
             }
             if (!updateViewerCount()) syncViewers();
@@ -224,8 +210,6 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
         contents = new ItemStack[54];
         rewardTier = tag.getInteger("rewardTier");
         rewardGenerated = tag.getBoolean("rewardGenerated");
-        // Legacy opened chests are already awarded, even when the player emptied all 27 slots.
-        if (!tag.hasKey("rewardGenerated")) rewardGenerated = true;
         storyOrigin = tag.getString("storyOrigin");
         storyEvent = tag.hasKey("storyEvent") ? tag.getInteger("storyEvent") : -1;
         NBTTagList list = tag.getTagList("Items", 10);

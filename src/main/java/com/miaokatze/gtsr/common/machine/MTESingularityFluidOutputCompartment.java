@@ -262,8 +262,6 @@ public class MTESingularityFluidOutputCompartment extends MTEWaterHubOutputHatch
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        // 旧版从近亲继承了纯蒸汽模式；只迁移该历史默认，保留显式流体锁。
-        if (mMode == 3) mMode = 0;
         loadCompartmentNBT(aNBT);
     }
 

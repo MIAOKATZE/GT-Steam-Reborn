@@ -323,13 +323,12 @@ public final class TestLabFollowupTask implements TestLabTask {
         check(wireless >= 0, "actual_tier_zero_gtnl_registry_entry");
         MetaTileEntityID[] ids = { MetaTileEntityID.GEAR_STEAM_COMPRESSOR, MetaTileEntityID.KINETIC_PROCESSING_ARRAY,
             MetaTileEntityID.SIEMENS_MARTIN_FURNACE, MetaTileEntityID.AMMONIA_PLANT,
-            MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR,
-            MetaTileEntityID.DENSE_STATE_MANIPULATOR, MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER,
-            MetaTileEntityID.SINGULARITY_CRUST_STEAM_BORER, MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY,
-            MetaTileEntityID.AIR_COMPRESSOR, MetaTileEntityID.ATMOSPHERIC_CENTRIFUGE,
-            MetaTileEntityID.LARGE_STEAM_FURNACE, MetaTileEntityID.VEIN_STEAM_PYROLYZER,
-            MetaTileEntityID.CRUST_STEAM_BORER, MetaTileEntityID.STEAM_FLUID_DRILL,
-            MetaTileEntityID.SINGULARITY_DRILLING_HUB };
+            MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR, MetaTileEntityID.DENSE_STATE_MANIPULATOR,
+            MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER, MetaTileEntityID.SINGULARITY_CRUST_STEAM_BORER,
+            MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, MetaTileEntityID.AIR_COMPRESSOR,
+            MetaTileEntityID.ATMOSPHERIC_CENTRIFUGE, MetaTileEntityID.LARGE_STEAM_FURNACE,
+            MetaTileEntityID.VEIN_STEAM_PYROLYZER, MetaTileEntityID.CRUST_STEAM_BORER,
+            MetaTileEntityID.STEAM_FLUID_DRILL, MetaTileEntityID.SINGULARITY_DRILLING_HUB };
         for (MetaTileEntityID id : ids) {
             IGregTechTileEntity tile = place(world, id.ID), source = place(world, wireless);
             Object machine = tile.getMetaTileEntity();

@@ -63,7 +63,6 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -1015,21 +1014,10 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
      * 与原服务端 open 守卫一致），实际打开由 TerminalClientPacketSink 双校验后承载。
      */
     public void openHubStatusGui(EntityPlayer player) {
-        if (!(player instanceof EntityPlayerMP playerMP) || player instanceof FakePlayer) return;
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
         IGregTechTileEntity base = this.getBaseMetaTileEntity();
         if (base == null) return;
-        if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.singularityHubTerminal) {
-            com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory
-                .open(TerminalUiType.SINGULARITY_HUB, player, base);
-            return;
-        }
-        TerminalNet.sendOpen(
-            TerminalUiType.SINGULARITY_HUB,
-            playerMP,
-            base.getXCoord(),
-            base.getYCoord(),
-            base.getZCoord(),
-            0);
+        com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory.open(TerminalUiType.SINGULARITY_HUB, player, base);
     }
 
     /**

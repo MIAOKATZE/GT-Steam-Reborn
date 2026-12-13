@@ -1111,11 +1111,6 @@ public final class CriticalConstructionEconomyContract {
             "Exact identities match every multi-voxel round after partial placement reload; no batch rounding or second main debit");
         check(count(ledger.recoveryItems(1), SHELL) == 50,
             "501 separately installed units recover exactly 50 across all tiny rounds");
-        CriticalConstructionLedger old = new CriticalConstructionLedger();
-        old.recordLegacyItem(item(SHELL, 27));
-        old = reload(old);
-        check(!old.isPhysicalJob() && count(old.recoveryItems(12345), SHELL) == 2,
-            "Old jobs remain old economy and retain seeded legacy recovery");
         NBTTagCompound unsupported = save(ledger);
         unsupported.setInteger("constructionEconomyVersion", 99);
         CriticalConstructionLedger isolated = new CriticalConstructionLedger(); isolated.read(unsupported);

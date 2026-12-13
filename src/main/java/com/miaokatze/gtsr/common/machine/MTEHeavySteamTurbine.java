@@ -90,6 +90,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     private final List<MTEHatchPressureSteamInput> pressureInputs = new ArrayList<>();
     private final SteamFuelAccount steamAccount = new SteamFuelAccount();
     private final MachineVisualState machineVisualState = new MachineVisualState();
+    private final HeavySteamTurbineCycle.ReloadGuard reloadGuard = new HeavySteamTurbineCycle.ReloadGuard();
     private int energyCredit, paidSteam, excessWater, pendingWater;
     private int pendingSteam, turbineEfficiency, workingTicks, idleTicks, fullFlowTicks;
     private int actualOutput, actualSteam, effectiveEfficiency;
@@ -894,11 +895,17 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         idleTicks = nbt.getInteger("idleTicks");
         fullFlowTicks = nbt.getInteger("fullFlowTicks");
         superheated = nbt.getBoolean("superheated");
+        reloadGuard.onLoad(turbineEfficiency);
     }
 
     @Override
     public void stopMachine(ShutDownReason reason) {
-        if (GtsrStructureRecovery.isRecovering(this) && reason == ShutDownReasonRegistry.STRUCTURE_INCOMPLETE) return;
+        boolean structureIncomplete = reason == ShutDownReasonRegistry.STRUCTURE_INCOMPLETE;
+        if (structureIncomplete
+            && (GtsrStructureRecovery.isRecovering(this) || reloadGuard.shouldSuppressStructureStop(true))) {
+            return;
+        }
+        reloadGuard.finish();
         super.stopMachine(reason);
     }
 
@@ -930,7 +937,14 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         actualOutput = 0;
         actualSteam = 0;
         effectiveEfficiency = 0;
+        if (tile.isServerSide() && reloadGuard.shouldRecheckStructure(mMachine, tile.isAllowedToWork(), tick)) {
+            checkStructure(true, tile);
+        }
         super.onPostTick(tile, tick);
+        boolean recoveringStructure = tile.isServerSide() && GtsrStructureRecovery.isRecovering(this);
+        if (tile.isServerSide() && !mMachine && reloadGuard.isGuarding()) {
+            tile.setActive(false);
+        }
         // GT has not run the loaded cycle while its existing startup structure check is pending.
         // Keep saved rotor heat and partial-second counters frozen through the check tick (zero).
         if (tile.isServerSide() && mStartUpCheck < 0) {
@@ -957,7 +971,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
                         fullFlowTicks = 0;
                     }
                 }
-            } else if (!GtsrStructureRecovery.isRecovering(this)) {
+            } else if (!recoveringStructure && !reloadGuard.shouldFreezeCounters(workedThisTick)) {
                 fullFlowTicks = 0;
                 if (turbineEfficiency > 0 && ++idleTicks == HeavySteamTurbineCycle.TICKS_PER_SECOND) {
                     turbineEfficiency = HeavySteamTurbineCycle.coolDown(turbineEfficiency);
@@ -970,6 +984,9 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
                 markDirty();
                 dirtyPending = false;
             }
+        }
+        if (tile.isServerSide()) {
+            reloadGuard.onTickEnd(tile.isAllowedToWork(), workedThisTick, recoveringStructure);
         }
         machineVisualState.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
     }

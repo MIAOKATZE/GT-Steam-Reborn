@@ -462,11 +462,11 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     // Compatibility decoration is free and never enters the frozen paid indices or recovery bill.
     private final BitSet supplyTerracePlaced = new BitSet();
     private int supplyTerraceCursor;
-    private final BitSet supplyHullPlaced = new BitSet(), supplyPaidRetired = new BitSet();
+    private final BitSet supplyHullPlaced = new BitSet();
     private boolean supplyHullComplete;
-    // The bounded sweep restarts after reload; only actual ownership/retirement is persisted.
+    // The bounded sweep restarts after reload; only actual ownership is persisted.
     private int supplyHullCursor, supplyHullBlocker, supplyHullBlockedIndex;
-    private boolean supplyHullSweepBlocked, supplyHullRetiredChanged;
+    private boolean supplyHullSweepBlocked;
     private ForgeDirection structureFacing = ForgeDirection.NORTH, boundStructureFacing = ForgeDirection.UNKNOWN;
     private boolean structureFacingLocked;
     private boolean loomController, loomJournalOwner, loomOwnedMain, initialClearanceAccepted;
@@ -517,10 +517,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             && owner.equals(journalOwner.owner);
     }
 
-    public boolean usesLegacyV2Geometry() {
-        return getGeometryVersion() == 2 && v2LayoutRevision <= 30 && !loomJournalOwner && !loomOwnedMain;
-    }
-
     /** A running journal keeps its exact voxel ordering across layout fixes. */
     public int getV2LayoutRevision() {
         return v2LayoutRevision;
@@ -553,7 +549,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             || n.getBoolean("repairFunded")
             || n.getByteArray("repairTargets").length != 0
             || n.getByteArray("supplyHullPlaced").length != 0
-            || n.getByteArray("supplyPaidRetired").length != 0
             || n.getTagList("spent", 10)
                 .tagCount() != 0
             || n.getTagList("escrow", 10)
@@ -727,7 +722,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         CriticalFoundationChunk journal = data().findFoundation(chunk.chunkXPos, chunk.chunkZPos);
         if (journal == null) {
             journal = data().foundation(chunk.chunkXPos, chunk.chunkZPos);
-            if (!foundationModern) journal.useLegacySchedule();
         }
         return journal;
     }
@@ -775,7 +769,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     public int getFoundationCellDurationTicks() {
         return getFoundationScheduleVersion() >= CriticalFoundationChunk.VERSION ? CriticalFoundationChunk.CELL_DURATION
-            : CriticalFoundationChunk.LEGACY_CELL_DURATION;
+            : 400;
     }
 
     public int getFoundationScheduleVersion() {
@@ -804,8 +798,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public int getFoundationCuringDurationTicks() {
-        return foundationModern ? CriticalFoundationChunk.CURING_DURATION
-            : CriticalFoundationChunk.LEGACY_CURING_DURATION;
+        return CriticalFoundationChunk.CURING_DURATION;
     }
 
     public int getFoundationHeatingRemainingTicks() {
@@ -1060,10 +1053,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (supplyHullBlocker == 0) return supplyHullPlaced.cardinality() + "/"
             + CriticalGeometry.supplyHull()
                 .size();
-        List<CriticalGeometry.Voxel> old = CriticalGeometry.legacySupplyFootprint();
-        CriticalGeometry.Voxel v = supplyHullBlockedIndex < old.size() ? old.get(supplyHullBlockedIndex)
-            : CriticalGeometry.supplyHull()
-                .get(supplyHullBlockedIndex - old.size());
+        CriticalGeometry.Voxel v = CriticalGeometry.supplyHull()
+            .get(supplyHullBlockedIndex);
         return wx(v) + ", " + wy(v) + ", " + wz(v);
     }
 
@@ -1483,7 +1474,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     public boolean isWorking() {
         if (worldObj != null && worldObj.isRemote)
             return clientWorking && (state == 1 || state == 4 || structureValid) && isEnabled();
-        if ((state == 1 || state == 4) && constructionTimeVersion > 0) return constructionAdvancing && isEnabled();
+        if (state == 1 || state == 4) return constructionAdvancing && isEnabled();
         if (config.kind == CriticalMachineKind.SUN && batchRecipe.getInteger("billingVersion") > 0)
             return state == 2 && structureValid
                 && isEnabled()
@@ -1822,7 +1813,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (!ownsTask()) return fail("施工区任务身份不一致，请用修复按钮重核账本");
         if (energyRuntime.getBoolean("uncertain")) return fail("批次提交结果不确定，请先核验当前批次");
         if (stellarRuntime.getBoolean("uncertain")) return fail("恒星支付结果不确定，请先核验");
-        if (canCancelLegacyStellarBatch()) cancelLegacyStellarBatch(p);
         if (hasActiveBatch() || pendingGenerated > 0) {
             if (!(state == 2 ? setProductionEnabled(p, true) : setEnabled(p, true))) return false;
             dismantleRequested = true;
@@ -1848,35 +1838,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                 changed();
                 return false;
             }
-        }
-        if (state == 1 && stageFunded || state == 4 && repairFunded) {
-            boolean repairing = state == 4;
-            int total = repairing ? 0 : getJobTotal();
-            if (repairing) {
-                List<CriticalGeometry.Voxel> voxels = allVoxels();
-                for (int index = repairTargets.nextSetBit(0); index >= 0
-                    && index < voxels.size(); index = repairTargets.nextSetBit(index + 1))
-                    if (voxels.get(index).stage == stage) total++;
-            }
-            List<ItemStack> unconsumed = new ArrayList<>();
-            if (repairing) Collections.addAll(unconsumed, escrow);
-            for (ItemStack stack : repairing ? repairEscrow : escrow) {
-                int consumed = total == 0 ? 0 : (int) (((long) stack.stackSize * cursor + total - 1) / total);
-                if (consumed > 0) {
-                    ItemStack used = stack.copy();
-                    used.stackSize = consumed;
-                    constructionLedger.recordLegacyItem(used);
-                }
-                if (consumed < stack.stackSize) {
-                    ItemStack left = stack.copy();
-                    left.stackSize -= consumed;
-                    unconsumed.add(left);
-                }
-            }
-            escrow = unconsumed.toArray(new ItemStack[0]);
-            stageFunded = false;
-            repairFunded = false;
-            repairEscrow = new ItemStack[0];
         }
         dismantleRequested = false;
         state = 3;
@@ -2037,7 +1998,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         int rewind = cursor;
         for (int index = 0; index < voxels.size(); index++) {
             CriticalGeometry.Voxel voxel = voxels.get(index);
-            if (isRetiredSupply(voxel) || isUserBuilt(voxel) || !placed.get(index)) continue;
+            if (isUserBuilt(voxel) || !placed.get(index)) continue;
             if (worldObj.isAirBlock(wx(voxel), wy(voxel), wz(voxel))) continue;
             if (!matches(voxel)) return fail("拆除账本重核发现外来方块，禁止恢复");
             rewind = Math.min(rewind, voxels.size() - 1 - index);
@@ -2228,7 +2189,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (!matchesMaterial(support)) return false;
         if (usesSupplyTerraceCompatibility()) return supplyTerracePlaced.get(terrace);
         Integer paid = protectionIndices.get(support.positionKey());
-        return paid != null && placed.get(paid) && !supplyPaidRetired.get(paid);
+        return paid != null && placed.get(paid);
     }
 
     private boolean ownsHullSupport(CriticalGeometry.Voxel port) {
@@ -2298,9 +2259,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             allVoxels();
             if (jobFingerprint != modelFingerprint || !ownsTask()) return null;
             Integer support = protectionIndices.get(CriticalGeometry.Voxel.positionKey(v.x, v.y - 1, v.z));
-            if (support == null || !placed.get(support)
-                || supplyPaidRetired.get(support)
-                || !matchesMaterial(allVoxels().get(support))) return null;
+            if (support == null || !placed.get(support) || !matchesMaterial(allVoxels().get(support))) return null;
         }
         TileEntity tile = worldObj.getTileEntity(wx(v), wy(v), wz(v));
         boolean supported = CriticalLoomStructure.isLoomVoxel(v) ? isLoomHatchHost(tile) : isStandardHatchHost(tile);
@@ -2374,9 +2333,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     boolean ownsRecordedPlacement(long position, Block removedBlock, int removedMetadata) {
         CriticalGeometry.Voxel voxel = recordedVoxel(position);
         boolean auxiliary = isAuxiliaryPlacement(position);
-        if (voxel == null || jobFingerprint != modelFingerprint
-            || isRetiredSupply(voxel) && !auxiliary
-            || isPlacementInvalidated(position)) return false;
+        if (voxel == null || jobFingerprint != modelFingerprint || isPlacementInvalidated(position)) return false;
         Integer index = protectionIndices.get(position);
         if (!auxiliary && (index == null || !placed.get(index))) return false;
         return CriticalStructures.isController(voxel) ? removedBlock == gregtech.api.GregTechAPI.sBlockMachines
@@ -2398,10 +2355,9 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     private void rememberInvalidatedPlacement(long position) {
         CriticalGeometry.Voxel voxel = recordedVoxel(position);
-        if (voxel != null && (!isRetiredSupply(voxel) || isAuxiliaryPlacement(position))) {
+        if (voxel != null) {
             Integer index = protectionIndices.get(position);
-            if (index != null && !isRetiredSupply(allVoxels().get(index)))
-                constructionLedger.markPhysicalDamaged(allVoxels().get(index));
+            if (index != null) constructionLedger.markPhysicalDamaged(allVoxels().get(index));
             rememberDamage(voxel, true);
         }
     }
@@ -2448,7 +2404,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         n.setByteArray("placed", placed.toByteArray());
         n.setByteArray("supplyTerracePlaced", supplyTerracePlaced.toByteArray());
         n.setByteArray("supplyHullPlaced", supplyHullPlaced.toByteArray());
-        n.setByteArray("supplyPaidRetired", supplyPaidRetired.toByteArray());
         NBTTagList invalidated = new NBTTagList();
         Set<Long> positions = worldObj != null && worldObj.isRemote ? clientInvalidatedPlacements
             : worldObj == null ? Collections.emptySet()
@@ -2470,8 +2425,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         supplyTerracePlaced.or(BitSet.valueOf(n.getByteArray("supplyTerracePlaced")));
         supplyHullPlaced.clear();
         supplyHullPlaced.or(BitSet.valueOf(n.getByteArray("supplyHullPlaced")));
-        supplyPaidRetired.clear();
-        supplyPaidRetired.or(BitSet.valueOf(n.getByteArray("supplyPaidRetired")));
         clientInvalidatedPlacements.clear();
         NBTTagList invalidated = n.getTagList("invalidatedPlacements", 10);
         for (int i = 0; i < invalidated.tagCount(); i++) clientInvalidatedPlacements.add(
@@ -2499,7 +2452,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         Integer index = protectionIndices
             .get(CriticalGeometry.Voxel.positionKey(localBlockX(x, z), y - getOriginY(), localBlockZ(x, z)));
         if (index == null || !placed.get(index)) return false;
-        if (isRetiredSupply(geometry.get(index))) return false;
         CriticalGeometry.Voxel voxel = geometry.get(index);
         if (state == 3 && index >= geometry.size() - cursor && !CriticalLayoutDefinition.isSupplySupport(voxel))
             return false;
@@ -2516,7 +2468,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private boolean matches(CriticalGeometry.Voxel v) {
-        if (isRetiredSupply(v)) return true;
         if (isStandardHatch(v)) return true;
         if (isPlacementInvalidated(v.positionKey())) return false;
         if (!isUserBuiltNonHatch(v) && (constructionLedger.economyVersion() >= 2 || !placed.isEmpty())) {
@@ -2527,7 +2478,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private boolean matchesNonUserBuilt(CriticalGeometry.Voxel v) {
-        if (isRetiredSupply(v)) return true;
         if (isPlacementInvalidated(v.positionKey())) return false;
         if (constructionLedger.economyVersion() >= 2 || !placed.isEmpty()) {
             Integer index = voxelIndices.get(v);
@@ -2708,29 +2658,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (batchRecipe.getBoolean("cancelRefund") && ownsTask() && !nativeFundingUncertain && areaLoaded()) runBatch();
     }
 
-    public boolean canCancelLegacyStellarBatch() {
-        return config.kind == CriticalMachineKind.SUN && !batchId.isEmpty()
-            && batchRecipe.getInteger("billingVersion") == 0
-            && !batchRecipe.getBoolean("cancelRefund")
-            && !nativeFundingUncertain
-            && !energyRuntime.getBoolean("uncertain")
-            && cycleTicks < cycleDuration
-            && batchEu > CriticalTier.T3.recipeVoltage() * 16L;
-    }
-
-    /** Only a provably unfinishable, never-delivered legacy batch can become a raw-input refund. */
-    public boolean cancelLegacyStellarBatch(EntityPlayer player) {
-        if (worldObj.isRemote || !canUse(player) || !ownsTask() || !canCancelLegacyStellarBatch()) return false;
-        pendingItems = copyItems(escrow);
-        pendingFluids = copyFluids(fluidEscrow);
-        batchGenerated = batchEu = 0;
-        cycleTicks = cycleDuration;
-        batchRecipe.setBoolean("cancelRefund", true);
-        status = "旧超限批次已取消，等待返还原料；已消耗电量不退";
-        changed();
-        return true;
-    }
-
     public void updateEntity() {
         if (resourceNbtQuarantine != null) {
             status = RESOURCE_NBT_ERROR;
@@ -2792,14 +2719,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             && !structureMonitor.hasKnownDamage()
             && com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery.isRecovering(gtMachine())))
             CriticalEnergyRuntime.idleTick(this);
-        // v2.0.5 could finish teardown with generated EU still in the legacy output journal.
-        // Moving already-generated EU into the real GT buffer is safe even with power disabled.
-        if (state == 0 && pendingGenerated > 0) {
-            if (settleDismantleEnergy()) {
-                status = "遗留发电交付完成";
-                changed();
-            }
-        }
         CriticalChunkTicketManager.releaseLegacyTickets(host);
         tickStructureMonitor();
         tickStellarSession();
@@ -2886,7 +2805,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         }
         if (state == 1 || state == 4) {
             int overclock = 1;
-            if (isLoomJournalOwner() && constructionTimeVersion > 0 && !debugIgnoreEnergy) {
+            if (isLoomJournalOwner() && !debugIgnoreEnergy) {
                 overclock = CriticalFoundationChunk.overclockWork(
                     gregtech.api.enums.GTValues.V[9],
                     gtMachine() == null ? gregtech.api.enums.GTValues.V[9] : gtMachine().criticalRecipeVoltage());
@@ -2911,10 +2830,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                 int oldStage = stage, oldCursor = cursor, oldRepairScan = repairScanCursor;
                 int oldBlockChanges = blocksChangedThisTick;
                 constructionLastAdvance = 0;
-                boolean legacyStep = constructionTimeVersion == 0;
                 if (state == 1) build();
                 else repair();
-                if (legacyStep) break;
                 anyAdvance |= constructionLastAdvance > 0 || blocksChangedThisTick > oldBlockChanges;
                 constructionTickBudget -= constructionLastAdvance;
                 // Scanning has its own per-tick budget; unused fabrication time cannot reopen it.
@@ -3058,7 +2975,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             return constructionLedger.physicalJob()
                 .fluidCosts(current, 0, current.size());
         }
-        if (constructionTimeVersion == 0 && (stageFunded || repairFunded)) return new FluidStack[0];
         if (state != 0 && state != 1 && state != 4) return new FluidStack[0];
         if (constructionLedger.hasStageSnapshot()) return constructionLedger.stageFluids();
         allVoxels();
@@ -3189,7 +3105,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             : constructionLedger.physicalNextItems(currentPaidStage());
         ItemStack[] costs = constructionLedger.hasStageSnapshot() ? constructionLedger.stageItems()
             : getConstructionCostsForGui();
-        return constructionTimeVersion > 0 ? constructionLedger.nextItems(costs) : costs;
+        return constructionLedger.nextItems(costs);
     }
 
     public FluidStack[] getConstructionNextFluidCostsForGui() {
@@ -3204,7 +3120,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                         gregtech.api.util.GTModHandler.getSuperHeatedSteam(foundationHeatingSteamDue()) }
                     : new FluidStack[0];
         if (constructionLedger.funded()) return new FluidStack[0];
-        if (constructionTimeVersion == 0 && (stageFunded || repairFunded)) return new FluidStack[0];
         if (constructionLedger.hasStageSnapshot()) return constructionLedger.nextStageFluids();
         if (constructionLedger.economyVersion() >= 6) {
             FluidStack[] fluids = getConstructionFluidCostsForGui();
@@ -3415,7 +3330,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         for (long position : data().snapshotPlacementInvalidations(structureId, jobFingerprint)) {
             if (!isAuxiliaryPlacement(position)) continue;
             Integer index = protectionIndices.get(position);
-            if (index != null && !isRetiredSupply(allVoxels().get(index))) continue;
+            if (index != null) continue;
             CriticalGeometry.Voxel voxel = recordedVoxel(position);
             if (voxel != null) auxiliary.add(voxel);
         }
@@ -3429,8 +3344,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             if (!isAuxiliaryPlacement(voxel.positionKey()) || !isPlacementInvalidated(voxel.positionKey())) continue;
             if (!worldObj.isAirBlock(wx(voxel), wy(voxel), wz(voxel))) return fail("修复冲突，位置被占据，请先清空对应占位，再由织机修复");
             Integer hull = CriticalGeometry.supplyHullIndex(voxel.positionKey());
-            int result = hull != null && supplyHullPlaced.get(hull) ? installHullVoxel(voxel, hull)
-                : retireSupplyVoxel(voxel);
+            int result = hull != null && supplyHullPlaced.get(hull) ? installHullVoxel(voxel, hull) : 0;
             if (result == 5) return false;
             if (result != 0) return fail(result == 2 ? "施工区块加载等待" : "外延供给舱修复受阻，请检查权限与占位");
             knownDamagedPositions.remove(voxel.positionKey());
@@ -3515,72 +3429,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             return;
         }
         List<CriticalGeometry.Voxel> current = repairStages.get(stage);
-        if (constructionTimeVersion == 0 && !repairFunded && cursor == 0) constructionTimeVersion = 1;
-        if (constructionTimeVersion > 0) {
-            advanceConstruction(current, true);
-            return;
-        }
-        if (current.isEmpty()) {
-            constructionTimeVersion = 1;
-            resetConstructionStage();
-            stage++;
-            cursor = 0;
-            changed();
-            return;
-        }
-        if (!repairFunded) {
-            ItemStack[] costs = CriticalConstructionCosts.forStage(
-                config,
-                stage,
-                (int) current.stream()
-                    .filter(v -> !isUserBuilt(v))
-                    .count());
-            if (!consumeItems(costs)) {
-                fail("修复阶段缺少材料");
-                return;
-            }
-            repairEscrow = copyItems(costs);
-            repairFunded = true;
-            changed();
-        }
-        long cost = config.tier.constructionVoltage();
-        if (getEnergy() < cost) {
-            fail("修复缺电");
-            return;
-        }
-        if (!consumeEnergy(cost)) return;
-        int loadedEnd = loadedWindowEnd(current, cursor, current.size());
-        if (loadedEnd < 0) {
-            fail("施工区块加载等待");
-            return;
-        }
-        for (int i = 0; i < 128 && cursor < loadedEnd; i++) {
-            CriticalGeometry.Voxel v = current.get(cursor);
-            if (!isUserBuilt(v) && !matches(v)) {
-                if (!worldObj.isAirBlock(wx(v), wy(v), wz(v))) {
-                    fail("修复冲突");
-                    return;
-                }
-                if (!hasBlockBudget(v)) return;
-                if (!placeOwnedBlock(v)) {
-                    fail("修复放置失败");
-                    return;
-                }
-            }
-            cursor++;
-        }
-        status = "修复阶段 " + stage + " " + cursor + "/" + current.size();
-        markDirty();
-        if (cursor == current.size()) {
-            for (ItemStack stack : repairEscrow) constructionLedger.recordLegacyItem(stack);
-            repairEscrow = new ItemStack[0];
-            repairFunded = false;
-            constructionTimeVersion = 1;
-            resetConstructionStage();
-            cursor = 0;
-            stage++;
-            changed();
-        }
+        advanceConstruction(current, true);
     }
 
     private void build() {
@@ -3608,64 +3457,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             changed();
             return;
         }
-        if (constructionTimeVersion == 0 && !stageFunded && cursor == 0) constructionTimeVersion = 1;
-        if (constructionTimeVersion > 0) {
-            advanceConstruction(current, false);
-            return;
-        }
-        if (!stageFunded) {
-            ItemStack[] costs = CriticalConstructionCosts.forStage(
-                config,
-                stage,
-                (int) current.stream()
-                    .filter(v -> !isUserBuilt(v))
-                    .count());
-            if (!consumeItems(costs)) {
-                fail("施工阶段 " + stage + " 缺少材料");
-                return;
-            }
-            escrow = copyItems(costs);
-            stageFunded = true;
-            changed();
-        }
-        long cost = config.tier.constructionVoltage();
-        if (getEnergy() < cost) {
-            fail("施工缺电");
-            return;
-        }
-        if (!consumeEnergy(cost)) return;
-        int loadedEnd = loadedWindowEnd(current, cursor, current.size());
-        if (loadedEnd < 0) {
-            fail("施工区块加载等待");
-            return;
-        }
-        for (int i = 0; i < 128 && cursor < loadedEnd; i++) {
-            CriticalGeometry.Voxel v = current.get(cursor);
-            if (!isUserBuilt(v) && !matches(v)) {
-                if (!worldObj.isAirBlock(wx(v), wy(v), wz(v))) {
-                    fail("施工冲突，禁止覆盖方块");
-                    return;
-                }
-                if (!hasBlockBudget(v)) return;
-                if (!placeOwnedBlock(v)) {
-                    fail("方块放置失败");
-                    return;
-                }
-            }
-            cursor++;
-        }
-        status = "施工阶段 " + stage + " " + cursor + "/" + current.size();
-        markDirty();
-        if (cursor == current.size()) {
-            for (ItemStack item : escrow) constructionLedger.recordLegacyItem(item);
-            escrow = new ItemStack[0];
-            stageFunded = false;
-            constructionTimeVersion = 1;
-            resetConstructionStage();
-            cursor = 0;
-            stage++;
-            changed();
-        }
+        advanceConstruction(current, false);
     }
 
     private boolean hasBlockBudget(CriticalGeometry.Voxel v) {
@@ -3709,21 +3501,18 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         return getGeometryVersion() == 2 && v2LayoutRevision <= 32 && config.kind.isReleased() && !loomOwnedMain;
     }
 
-    /** Change only the retired supply footprint; the paid model, indices and debit ledger remain frozen. */
+    /** Install free supply hull casings; the paid model, indices and debit ledger remain frozen. */
     private void supplementSupplyTerrace() {
         if (state != 2 || supplyHullComplete
             || !usesSupplyHullUpgrade()
             || jobFingerprint != modelFingerprint
             || !ownsTask()) return;
-        List<CriticalGeometry.Voxel> old = CriticalGeometry.legacySupplyFootprint(),
-            hull = CriticalGeometry.supplyHull();
+        List<CriticalGeometry.Voxel> hull = CriticalGeometry.supplyHull();
         if (supplyHullCursor == 0) {
             supplyHullSweepBlocked = false;
-            supplyHullRetiredChanged = false;
         }
-        for (int checked = 0; checked < 128 && supplyHullCursor < old.size() + hull.size(); checked++) {
-            int result = supplyHullCursor < old.size() ? retireSupplyVoxel(old.get(supplyHullCursor))
-                : installHullVoxel(hull.get(supplyHullCursor - old.size()), supplyHullCursor - old.size());
+        for (int checked = 0; checked < 128 && supplyHullCursor < hull.size(); checked++) {
+            int result = installHullVoxel(hull.get(supplyHullCursor), supplyHullCursor);
             if (result == 5) return; // Share the existing per-tick placement/light/time budget.
             if (result != 0) {
                 supplyHullSweepBlocked = true;
@@ -3732,52 +3521,12 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             }
             supplyHullCursor++;
         }
-        if (supplyHullCursor == old.size() + hull.size()) {
-            if (supplyHullRetiredChanged && structureMonitor.hasKnownDamage()) structureMonitor.reset();
+        if (supplyHullCursor == hull.size()) {
             supplyHullComplete = !supplyHullSweepBlocked && supplyHullPlaced.cardinality() == hull.size();
             if (supplyHullComplete) supplyHullBlocker = 0;
             supplyHullCursor = 0;
             markDirty();
         }
-    }
-
-    private int retireSupplyVoxel(CriticalGeometry.Voxel source) {
-        if (CriticalGeometry.supplyHullIndex(source.positionKey()) != null) return 0;
-        Integer paid = protectionIndices.get(source.positionKey()),
-            old = CriticalGeometry.supplyTerraceIndex(source.positionKey());
-        boolean paidPending = paid != null && !supplyPaidRetired.get(paid),
-            free = old != null && supplyTerracePlaced.get(old);
-        if (!paidPending && !free) return 0;
-        if (!worldObj.blockExists(wx(source), wy(source), wz(source))) return 2;
-        TileEntity tile = worldObj.getTileEntity(wx(source), wy(source), wz(source));
-        if (tile != null) return isStandardHatchHost(tile) ? 4 : 1;
-        if (worldObj.isAirBlock(wx(source), wy(source), wz(source))) {
-            retireSupplyOwnership(source.positionKey());
-            return 0;
-        }
-        if (isStandardHatchHost(worldObj.getTileEntity(wx(source), wy(source) + 1, wz(source)))) return 4;
-        CriticalGeometry.Voxel expected = paidPending ? allVoxels().get(paid)
-            : CriticalGeometry.supplyTerrace()
-                .get(old);
-        if (!(paidPending && placed.get(paid) || free) || !matchesMaterial(expected)) {
-            // The obsolete requirement may retire, but foreign property never becomes our removable casing.
-            if (paidPending) retirePaidPosition(paid);
-            return 1;
-        }
-        if (!canEditSupply(source)) return 3;
-        if (!hasBlockBudget(source)) return 5;
-        boolean light = source.block.getLightValue(worldObj, wx(source), wy(source), wz(source)) > 0;
-        if (blockBudgetStarted == 0) blockBudgetStarted = System.nanoTime();
-        CriticalBlockProtection.beginOwnedWrite(worldObj, wx(source), wy(source), wz(source));
-        try {
-            if (!worldObj.setBlockToAir(wx(source), wy(source), wz(source))) return 3;
-        } finally {
-            CriticalBlockProtection.endOwnedWrite(worldObj, wx(source), wy(source), wz(source));
-        }
-        blocksChangedThisTick++;
-        if (light) lightsChangedThisTick++;
-        retireSupplyOwnership(source.positionKey());
-        return 0;
     }
 
     private int installHullVoxel(CriticalGeometry.Voxel v, int index) {
@@ -3789,9 +3538,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         boolean air = worldObj.isAirBlock(wx(v), wy(v), wz(v));
         Integer paid = protectionIndices.get(v.positionKey()),
             old = CriticalGeometry.supplyTerraceIndex(v.positionKey());
-        boolean owned = paid != null && !supplyPaidRetired.get(paid)
-            && placed.get(paid)
-            && matchesMaterial(allVoxels().get(paid))
+        boolean owned = paid != null && placed.get(paid) && matchesMaterial(allVoxels().get(paid))
             || old != null && supplyTerracePlaced.get(old)
                 && matchesMaterial(
                     CriticalGeometry.supplyTerrace()
@@ -3816,7 +3563,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             if (v.block.getLightValue(worldObj, wx(v), wy(v), wz(v)) > 0) lightsChangedThisTick++;
         }
         supplyHullPlaced.set(index);
-        if (CriticalGeometry.isLegacySupplyPosition(v.positionKey())) retireSupplyOwnership(v.positionKey());
+        if (old != null) supplyTerracePlaced.clear(old);
+        knownDamagedPositions.remove(v.positionKey());
         supplyOwnershipChanged();
         return 0;
     }
@@ -3825,33 +3573,10 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         return constructionAccess.canEdit(worldObj, owner, wx(v), wy(v), wz(v));
     }
 
-    private void retirePaidPosition(int index) {
-        if (!supplyPaidRetired.get(index)) {
-            supplyPaidRetired.set(index);
-            supplyHullRetiredChanged = true;
-            supplyOwnershipChanged();
-        }
-    }
-
-    private void retireSupplyOwnership(long position) {
-        Integer paid = protectionIndices.get(position), old = CriticalGeometry.supplyTerraceIndex(position);
-        if (paid != null) retirePaidPosition(paid);
-        if (old != null) supplyTerracePlaced.clear(old);
-        knownDamagedPositions.remove(position);
-        supplyOwnershipChanged();
-    }
-
     private void supplyOwnershipChanged() {
         hatchPortsCache = null;
         markProtectionDirty();
         markDirty();
-    }
-
-    private boolean isRetiredSupply(CriticalGeometry.Voxel v) {
-        Integer index = protectionIndices.get(v.positionKey());
-        return usesSupplyHullUpgrade() && CriticalGeometry.isLegacySupplyPosition(v.positionKey())
-            && index != null
-            && supplyPaidRetired.get(index);
     }
 
     /** Free decoration has no drops or refund and is removed solely from its own placement journal. */
@@ -3871,11 +3596,9 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private boolean removePaidTerraceSupplies() {
-        List<CriticalGeometry.Voxel> candidates = new ArrayList<>(CriticalGeometry.legacySupplyFootprint());
-        candidates.addAll(CriticalGeometry.hullSupplies());
-        for (CriticalGeometry.Voxel source : candidates) {
+        for (CriticalGeometry.Voxel source : CriticalGeometry.hullSupplies()) {
             Integer index = protectionIndices.get(source.positionKey());
-            if (index == null || !placed.get(index) || isRetiredSupply(allVoxels().get(index))) continue;
+            if (index == null || !placed.get(index)) continue;
             CriticalGeometry.Voxel v = allVoxels().get(index);
             if (!CriticalLayoutDefinition.isSupplySupport(v) || isUserBuilt(v)) continue;
             if (!removeTerraceVoxel(v)) return false;
@@ -3980,8 +3703,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             int index = placed.nextSetBit(scanCursor);
             for (int checked = 0; checked < 128 && index >= 0 && index < voxels.size(); checked++) {
                 CriticalGeometry.Voxel v = voxels.get(index);
-                if (!isRetiredSupply(v) && !CriticalLayoutDefinition.isSupplySupport(v)
-                    && !isUserBuilt(v)
+                if (!CriticalLayoutDefinition.isSupplySupport(v) && !isUserBuilt(v)
                     && !worldObj.isAirBlock(wx(v), wy(v), wz(v))) {
                     fail("区域残留核验失败");
                     return;
@@ -4061,7 +3783,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         jobFingerprint = 0;
         supplyTerraceCursor = 0;
         supplyHullPlaced.clear();
-        supplyPaidRetired.clear();
         supplyHullComplete = false;
         supplyHullCursor = supplyHullBlocker = 0;
         if (getGeometryVersion() == 2) {
@@ -4076,9 +3797,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private int previousActivePaidIndex(int from) {
-        int index = placed.previousSetBit(from);
-        while (index >= 0 && isRetiredSupply(allVoxels().get(index))) index = placed.previousSetBit(index - 1);
-        return index;
+        return placed.previousSetBit(from);
     }
 
     private com.miaokatze.gtsr.common.machine.MTECriticalMachine gtMachine() {
@@ -4223,22 +3942,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                     fail("加工缺电，原料与已付进度保留；持续消耗独立结算");
                     return;
                 }
-            } else if (stellar && gtMachine() != null) {
-                long alreadyPaid = batchRecipe.getLong("legacyTickPaid");
-                CriticalEnergyDebit receipt = gtMachine().debitCriticalEnergy(Math.max(0, batchEu - alreadyPaid));
-                batchRecipe.setLong("legacyTickPaid", alreadyPaid + receipt.confirmed);
-                if (receipt.uncertain) {
-                    nativeFundingUncertain = true;
-                    fail("旧恒星批次扣电结果待核验");
-                    markDirty();
-                    return;
-                }
-                if (alreadyPaid + receipt.confirmed < batchEu) {
-                    fail("旧恒星批次缺电，已付电量保留");
-                    markDirty();
-                    return;
-                }
-                batchRecipe.setLong("legacyTickPaid", 0);
             } else if (getEnergy() < batchEu || !consumeEnergy(batchEu)) {
                 fail("批次缺电，输入已保留在本机escrow");
                 return;
@@ -4745,7 +4448,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         n.setByteArray("supplyTerracePlaced", supplyTerracePlaced.toByteArray());
         n.setInteger("supplyTerraceCursor", supplyTerraceCursor);
         n.setByteArray("supplyHullPlaced", supplyHullPlaced.toByteArray());
-        n.setByteArray("supplyPaidRetired", supplyPaidRetired.toByteArray());
         n.setBoolean("supplyHullComplete", supplyHullComplete);
         n.setBoolean("completionValidationPending", completionValidationPending);
         n.setBoolean("repairScanPending", repairScanPending);
@@ -4828,8 +4530,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         supplyTerraceCursor = n.getInteger("supplyTerraceCursor");
         supplyHullPlaced.clear();
         supplyHullPlaced.or(BitSet.valueOf(n.getByteArray("supplyHullPlaced")));
-        supplyPaidRetired.clear();
-        supplyPaidRetired.or(BitSet.valueOf(n.getByteArray("supplyPaidRetired")));
         supplyHullComplete = n.getBoolean("supplyHullComplete");
         supplyHullCursor = supplyHullBlocker = 0;
         repairTargets.clear();

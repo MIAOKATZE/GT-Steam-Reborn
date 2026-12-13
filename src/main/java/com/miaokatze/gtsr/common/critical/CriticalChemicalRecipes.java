@@ -28,13 +28,9 @@ public final class CriticalChemicalRecipes {
 
     private static Map<GTUtility.FluidId, BigInteger> cachedPrices = ImmutableMap.of();
     private static List<CompoundRecipe> cachedCatalog = ImmutableList.of();
-    private static List<CompoundRecipe> cachedLegacyV4Catalog = ImmutableList.of();
-    private static List<CompoundRecipe> cachedLegacyV3Catalog = ImmutableList.of();
-    private static List<CompoundRecipe> cachedLegacyV2Catalog = ImmutableList.of();
     private static List<GTUtility.FluidId> cachedIdentities = ImmutableList.of();
     private static Fluid cachedPromoter, cachedOzone;
     private static volatile Map<String, CompoundRecipe> displayCatalog = ImmutableMap.of();
-    private static volatile Map<String, CompoundRecipe> legacyDisplayCatalog = ImmutableMap.of();
 
     private CriticalChemicalRecipes() {}
 
@@ -65,101 +61,9 @@ public final class CriticalChemicalRecipes {
             ChemicalFuel fuel = prices.get(GTUtility.FluidId.create(identities[i]));
             if (fuel != null && fuel.euPerL.signum() > 0) selected[i] = fuel;
         }
-        List<CompoundRecipe> result = new ArrayList<>(512);
-        List<CompoundRecipe> legacy = new ArrayList<>(256);
-        for (int i = 0; i < 16; i++) for (int j = i + 1; j < 16; j++) {
-            int family = (i / 8 == j / 8 ? 0 : 12) + (j >= 12 ? 12 : 0);
-            addLegacy(
-                result,
-                legacy,
-                "pair." + i + "." + j,
-                tierPeak(2, i * 16 + j),
-                12 + family + (i % 4) * 3 + j % 4,
-                component(selected[i], 1 + i % 4),
-                component(selected[j], 1 + j % 3));
-        }
-        for (int liquid = 0; liquid < 8; liquid++)
-            for (int gas = 0; gas < 4; gas++) for (int rocket = 0; rocket < 4; rocket++) {
-                addLegacy(
-                    result,
-                    legacy,
-                    "blend." + liquid + "." + gas + "." + rocket,
-                    tierPeak(3, liquid * 16 + gas * 4 + rocket),
-                    48 + liquid * 3 + gas * 4 + rocket * 5,
-                    component(selected[liquid], 4 + liquid % 3),
-                    component(selected[8 + gas], 2 + gas),
-                    component(selected[12 + rocket], 1 + rocket));
-            }
         ChemicalFuel promoter = auxiliary("combustionpromotor", prices);
         ChemicalFuel ozone = auxiliary(fluid(Materials.Ozone), prices);
-        for (int rocket = 0; rocket < 4; rocket++) {
-            addLegacy(
-                result,
-                legacy,
-                "promoted." + rocket,
-                37 + rocket,
-                94 + rocket * 2,
-                component(selected[5], 8),
-                component(selected[12 + rocket], 2 + rocket),
-                component(promoter, 1));
-            addLegacy(
-                result,
-                legacy,
-                "ozonated." + rocket,
-                34 + rocket,
-                88 + rocket * 3,
-                component(selected[11], 6),
-                component(selected[12 + rocket], 2 + rocket),
-                component(ozone, 1));
-        }
-        for (int liquid = 0; liquid < 8; liquid++)
-            for (int gas = 0; gas < 4; gas++) for (int rocket = 0; rocket < 4; rocket++) {
-                int variant = gas * 4 + rocket;
-                if (rocket < 3) add(
-                    result,
-                    "quaternary." + liquid + "." + gas + "." + rocket,
-                    tierPeak(4, liquid * 12 + gas * 3 + rocket),
-                    component(selected[liquid], 4 + liquid % 3),
-                    component(selected[8 + gas], 2 + gas),
-                    component(selected[12 + rocket], 1 + rocket),
-                    component(promoter, 1));
-                if (variant >= 10) continue;
-                add(
-                    result,
-                    "quinary." + liquid + "." + gas + "." + rocket,
-                    tierPeak(5, liquid * 10 + variant),
-                    component(selected[liquid], 4 + liquid % 3),
-                    component(selected[8 + gas], 2 + gas),
-                    component(selected[12 + rocket], 1 + rocket),
-                    component(promoter, 1),
-                    component(ozone, 1));
-                // The cyclic neighbouring liquid gives eight distinct liquid pairs, never an alias.
-                int secondLiquid = (liquid + 1) % 8;
-                add(
-                    result,
-                    "senary." + liquid + "." + gas + "." + rocket,
-                    tierPeak(6, liquid * 10 + variant),
-                    component(selected[liquid], 4 + liquid % 3),
-                    component(selected[secondLiquid], 2 + secondLiquid % 3),
-                    component(selected[8 + gas], 2 + gas),
-                    component(selected[12 + rocket], 1 + rocket),
-                    component(promoter, 1),
-                    component(ozone, 1));
-            }
-        List<CompoundRecipe> legacyV3 = ImmutableList.copyOf(result);
-        List<CompoundRecipe> legacyV4 = ImmutableList.copyOf(buildLegacyV4Catalog(selected, promoter));
-        result = buildCircuitCatalog(selected, promoter, ozone);
-        List<CompoundRecipe> immutable = ImmutableList.copyOf(result);
-        cachedLegacyV2Catalog = ImmutableList.copyOf(legacy);
-        cachedLegacyV3Catalog = legacyV3;
-        cachedLegacyV4Catalog = legacyV4;
-        if (legacyV3.size() + legacyV4.size() >= legacyDisplayCatalog.size()) {
-            Map<String, CompoundRecipe> labels = new LinkedHashMap<>();
-            for (CompoundRecipe recipe : legacyV3) labels.put(recipe.id, recipe);
-            for (CompoundRecipe recipe : legacyV4) labels.put(recipe.id, recipe);
-            legacyDisplayCatalog = ImmutableMap.copyOf(labels);
-        }
-        // All four pricing catalogues belong to this exact signature, including empty outcomes.
+        List<CompoundRecipe> immutable = ImmutableList.copyOf(buildCircuitCatalog(selected, promoter, ozone));
         // Native identity/price registration changes invalidate an early empty registration result.
         cachedPrices = ImmutableMap.copyOf(signature);
         cachedCatalog = immutable;
@@ -174,21 +78,10 @@ public final class CriticalChemicalRecipes {
         return immutable;
     }
 
-    /** Frozen schema-3 complexity bands. */
-    private static int tierPeak(int components, int variant) {
-        return components == 2 ? 2 + variant % 19 : (components - 2) * 20 + 1 + variant % 20;
-    }
-
     /** Lookup for client labels; callers localize the component FluidStacks using the active language. */
     public static CompoundRecipe byId(String id) {
         if (displayCatalog.isEmpty()) catalog(CriticalGTRecipes.chemicalFuels());
-        CompoundRecipe current = displayCatalog.get(id);
-        return current != null ? current : legacyDisplayCatalog.get(id);
-    }
-
-    /** Compatibility bridge for schema-3 receipts; new captures must supply a circuit. */
-    public static Match best(List<ChemicalFuel> fuels, Map<GTUtility.FluidId, BigInteger> litres) {
-        return bestLegacyV3(fuels, litres);
+        return displayCatalog.get(id);
     }
 
     /** Fresh batches require exact component proportions. Exact ties keep catalogue order. */
@@ -202,38 +95,6 @@ public final class CriticalChemicalRecipes {
         String id) {
         if (circuit < 2 || circuit > 9 || id == null || id.isEmpty()) return null;
         return select(fuels, litres, catalog(fuels), circuit, id);
-    }
-
-    /** Frozen schema-4 identities, ratios, selectors and reward bands; never reinterpret an old ID. */
-    public static Match matchExactLegacyV4(List<ChemicalFuel> fuels, Map<GTUtility.FluidId, BigInteger> litres,
-        int circuit, String id) {
-        if (circuit < 2 || circuit > 9 || id == null || id.isEmpty()) return null;
-        return select(fuels, litres, catalogLegacyV4(fuels), circuit, id);
-    }
-
-    public static synchronized List<CompoundRecipe> catalogLegacyV4(List<ChemicalFuel> fuels) {
-        catalog(fuels);
-        return cachedLegacyV4Catalog;
-    }
-
-    /** Only for already-captured schema-2 payments; its prices never enter the current NEI catalogue. */
-    public static Match bestLegacyV2(List<ChemicalFuel> fuels, Map<GTUtility.FluidId, BigInteger> litres) {
-        return select(fuels, litres, catalogLegacyV2(fuels), 0, null);
-    }
-
-    /** Frozen 512-entry, two-to-six-fluid schema-3 catalogue and complexity rewards. */
-    public static Match bestLegacyV3(List<ChemicalFuel> fuels, Map<GTUtility.FluidId, BigInteger> litres) {
-        return select(fuels, litres, catalogLegacyV3(fuels), 0, null);
-    }
-
-    public static synchronized List<CompoundRecipe> catalogLegacyV2(List<ChemicalFuel> fuels) {
-        catalog(fuels);
-        return cachedLegacyV2Catalog;
-    }
-
-    public static synchronized List<CompoundRecipe> catalogLegacyV3(List<ChemicalFuel> fuels) {
-        catalog(fuels);
-        return cachedLegacyV3Catalog;
     }
 
     private static Match select(List<ChemicalFuel> fuels, Map<GTUtility.FluidId, BigInteger> litres,
@@ -279,33 +140,6 @@ public final class CriticalChemicalRecipes {
         for (int i = 1; i < amounts.length; i++) if (!amounts[i].multiply(BigInteger.valueOf(ratios[0]))
             .equals(amounts[0].multiply(BigInteger.valueOf(ratios[i])))) return false;
         return true;
-    }
-
-    private static List<CompoundRecipe> buildLegacyV4Catalog(ChemicalFuel[] selected, ChemicalFuel promoter) {
-        // Each reaction has just two ordinary feedstocks. Additional slots require more industrial products:
-        // regular gasoline -> premium gasoline -> RP-1 -> dense hydrazine -> CN3H7O3 -> H8N4C2O4 -> promoter.
-        // The four rocket blends require chemical-plant casing tiers 3 through 6; they are not each
-        // other's ingredients. The final promoter adds a separate MV synthesis branch, not a voltage tier.
-        ChemicalFuel[] base = { selected[0], selected[1], selected[2], selected[3], selected[6], selected[7],
-            selected[8], selected[9], selected[10], selected[16], selected[17], selected[18], selected[19],
-            selected[20], selected[21], selected[22], selected[23] };
-        ChemicalFuel[] chain = { selected[4], selected[5], selected[12], selected[13], selected[14], selected[15],
-            promoter };
-        List<CompoundRecipe> result = new ArrayList<>(1024);
-        for (int size = 2; size <= 9; size++) {
-            int variant = 0;
-            for (int first = 0; first < base.length; first++)
-                for (int second = first + 1; second < base.length; second++) {
-                    if (variant >= 128) continue;
-                    Component[] parts = new Component[size];
-                    parts[0] = component(base[first], 4 + first % 3);
-                    parts[1] = component(base[second], 2 + second % 3);
-                    for (int i = 2; i < size; i++) parts[i] = component(chain[i - 2], i < 5 ? 3 : 1);
-                    add(result, "compound." + size + "." + first + "." + second, circuitPeak(size, variant), parts);
-                    variant++;
-                }
-        }
-        return result;
     }
 
     /**
@@ -416,12 +250,6 @@ public final class CriticalChemicalRecipes {
 
     private static Component component(ChemicalFuel fuel, int ratio) {
         return fuel == null ? null : new Component(fuel, ratio);
-    }
-
-    private static void addLegacy(List<CompoundRecipe> target, List<CompoundRecipe> legacy, String id, int peak,
-        int legacyPeak, Component... components) {
-        add(target, id, peak, components);
-        add(legacy, id, legacyPeak, components);
     }
 
     private static void add(List<CompoundRecipe> target, String id, int peak, Component... components) {

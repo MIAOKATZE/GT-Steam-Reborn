@@ -34,7 +34,6 @@ import com.google.common.collect.ImmutableMap;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalFactory;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.entanglement.EntanglementTerminalFactory;
@@ -101,11 +100,6 @@ final class TestLabNativeTerminalOpen implements TestLabTask {
             server.isDedicatedServer() && world.provider instanceof TestLabWorldProvider
                 && server.getConfigurationManager().playerEntityList.isEmpty(),
             "Expected an empty dedicated Testlab server");
-        require(
-            Mui2TerminalRoutes.tcdsTerminal && Mui2TerminalRoutes.cacheHubTerminal
-                && Mui2TerminalRoutes.singularityHubTerminal
-                && Mui2TerminalRoutes.cacheNodeEditor,
-            "The test requires the enabled MUI2 routes for TCDS, hubs and cache nodes");
         actor = new EntityPlayerMP(
             server,
             world,

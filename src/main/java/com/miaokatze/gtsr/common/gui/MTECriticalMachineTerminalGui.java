@@ -610,18 +610,9 @@ public final class MTECriticalMachineTerminalGui {
                     openRecipeCatalogue();
                     return true;
                 })
-                .setEnabledIf(
-                    w -> !loomController.getValue() && !business.getValue()
-                        .canCancelLegacyStellarBatch())
+                .setEnabledIf(w -> !loomController.getValue())
                 .tooltipBuilder(this::operationTooltip)
                 .tooltipAutoUpdate(true));
-        bar.child(
-            action(manager, "ui.sun.cancel_legacy", player -> state.cancelLegacyStellarBatch(player)).pos(361, 2)
-                .size(98, 18)
-                .setEnabledIf(
-                    w -> !loomController.getValue() && business.getValue()
-                        .canCancelLegacyStellarBatch())
-                .tooltipBuilder(t -> t.add(tr("ui.sun.cancel_legacy_hint"))));
         bar.child(
             CriticalGuiStyle.label(this::actionFeedback, this::feedbackColor, Alignment.CenterLeft)
                 .name("critical_action_feedback")

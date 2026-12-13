@@ -17,23 +17,15 @@ public final class CriticalSolarPolicy {
     private static final BigInteger STOCK_HALF_SATURATION = BigInteger.valueOf(100_000_000_000L);
     private static final long BASE_DENSE_SUPERCRITICAL_LITRES = 24_000_000_000L;
     private static final long BASE_HOT_SALT_LITRES = 80_000_000_000L;
-    /** Legacy heat-budget API and dust-only basis; normal production uses the direct volume helpers. */
+    /** Dust-only irradiation basis; normal production uses the direct volume helpers. */
     public static final long BASE_WATER_HEAT_EUT = 70_000_000_000L;
-    /** Legacy policy5 API value; unused by policy6 production or inventory arithmetic. */
-    public static final long MAX_WATER_HEAT_EUT = 440_000_000_000L;
-    public static final long REFERENCE_WATER_HEAT_EUT = 94_500_000_000L;
     public static final int WATER_HEAT_QUANTUM_EU = 7500;
     private static final BigInteger HALF_HEAT_QUANTUM = BigInteger.valueOf(2L * WATER_HEAT_QUANTUM_EU);
-    // Legacy display/API constants; these do not limit policy6 native heat.
-    public static final int BASE_AMPS_MAX = 640;
-    public static final int MAX_WATER_AMPS_MAX = 4096;
-    public static final int MAX_SALT_AMPS_MAX = 8192;
     public static final long MAX_VOLTAGE = 2_147_483_640L;
     public static final double PRIVATE_DIMENSION_FACTOR = 0.6D;
     public static final int SALT_POWER_MULTIPLIER = 2;
     public static final int HOT_SALT_SUPERHEATED_LITRES = 1000;
     public static final int FULL_TURBINE_MULTIPLIER = 20;
-    public static final int REFERENCE_AMPS_MAX = 864;
     public static final List<Entry> COOLANTS = Collections.unmodifiableList(
         Arrays.asList(
             new Entry("supercoolant", "超级冷却液", 1D, 199_468_339_200L, 1000D, 40000D),
@@ -210,29 +202,6 @@ public final class CriticalSolarPolicy {
     public static BigInteger waterHalfHeat(BigInteger equivalentEU) {
         return rawWaterHalfHeat(equivalentEU).divide(HALF_HEAT_QUANTUM)
             .multiply(HALF_HEAT_QUANTUM);
-    }
-
-    /** One ordinary-water litre carries 160 half-EU; K = 5 times native heat EU/t for 400 ticks. */
-    public static BigInteger waterHalfSaturationStock(BigInteger maximumHalfHeat) {
-        return ceilDivide(maximumHalfHeat, BigInteger.valueOf(160));
-    }
-
-    /** Same inventory curve for every steam: E = 400 P S / (S + 5 P), rounded to 7500 native EU. */
-    public static BigInteger saturatedWaterHalfHeat(BigInteger stock, BigInteger maximumHalfHeat) {
-        if (stock.signum() <= 0 || maximumHalfHeat.signum() <= 0) return BigInteger.ZERO;
-        BigInteger halfSaturation = waterHalfSaturationStock(maximumHalfHeat);
-        return maximumHalfHeat.multiply(stock)
-            .divide(
-                stock.add(halfSaturation)
-                    .multiply(HALF_HEAT_QUANTUM))
-            .multiply(HALF_HEAT_QUANTUM);
-    }
-
-    /** Cold salt is converted one-for-one; its maximum batch volume is also its half-saturation stock. */
-    public static BigInteger saturatedSaltLitres(BigInteger stock, BigInteger maximumLitres) {
-        if (stock.signum() <= 0 || maximumLitres.signum() <= 0) return BigInteger.ZERO;
-        return maximumLitres.multiply(stock)
-            .divide(stock.add(maximumLitres));
     }
 
     private static BigInteger ceilDivide(BigInteger numerator, BigInteger denominator) {

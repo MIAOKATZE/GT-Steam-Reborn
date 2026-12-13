@@ -21,7 +21,6 @@ public final class CriticalLayoutDefinition {
 
     public enum Family {
         V1,
-        LEGACY_V2,
         V25,
         V27,
         V30,
@@ -42,7 +41,7 @@ public final class CriticalLayoutDefinition {
     public final CriticalTier tier;
     public final CriticalMachineKind kind;
     public final String loomSlug, baseSlug, machineSlug;
-    public final boolean v2, legacy, frozenPlugins, optionalWorkPorts;
+    public final boolean v2, frozenPlugins, optionalWorkPorts;
     public final int frameSize, frameHeight;
     private final boolean separatePaidPorts;
     private final String cacheKey;
@@ -53,10 +52,8 @@ public final class CriticalLayoutDefinition {
         this.kind = kind;
         this.family = family;
         v2 = family != Family.V1;
-        legacy = family == Family.LEGACY_V2;
         String prefix = switch (family) {
             case V1 -> "";
-            case LEGACY_V2 -> "v2_legacy_";
             case V25 -> "v2_v25_";
             case V27 -> "v2_v27_";
             case V30 -> "v2_v30_";
@@ -81,22 +78,21 @@ public final class CriticalLayoutDefinition {
     }
 
     public static CriticalLayoutDefinition forState(CriticalMachineState state) {
-        return select(
-            state.getGeometryVersion(),
-            state.getV2LayoutRevision(),
-            state.usesLegacyV2Geometry(),
-            state.getTier(),
-            state.getKind());
+        return select(state.getGeometryVersion(), state.getV2LayoutRevision(), state.getTier(), state.getKind());
     }
 
-    public static CriticalLayoutDefinition select(int geometryVersion, int revision, boolean legacy, CriticalTier tier,
+    public static CriticalLayoutDefinition select(int geometryVersion, int revision, boolean ignoredLegacy,
+        CriticalTier tier, CriticalMachineKind kind) {
+        return select(geometryVersion, revision, tier, kind);
+    }
+
+    public static CriticalLayoutDefinition select(int geometryVersion, int revision, CriticalTier tier,
         CriticalMachineKind kind) {
         Family family = geometryVersion != 2 ? Family.V1
-            : legacy ? Family.LEGACY_V2
-                : revision == 25 ? Family.V25
-                    : revision <= 27 ? Family.V27
-                        : revision <= 30 ? Family.V30
-                            : revision == 31 ? Family.V31 : revision == 32 ? Family.V32 : Family.CURRENT;
+            : revision == 25 ? Family.V25
+                : revision <= 27 ? Family.V27
+                    : revision <= 30 ? Family.V30
+                        : revision == 31 ? Family.V31 : revision == 32 ? Family.V32 : Family.CURRENT;
         boolean optionalPorts = geometryVersion == 2 && revision >= 30;
         if (tier != null && kind != null) {
             int idx = (((family.ordinal() * TIER_COUNT + tier.ordinal()) * KIND_COUNT + kind.ordinal()) << 1)
@@ -139,7 +135,7 @@ public final class CriticalLayoutDefinition {
 
     public static boolean isLoom(CriticalGeometry.Voxel voxel) {
         return switch (voxel.model) {
-            case "loom", "v2_loom", "v2_v25_loom", "v2_v27_loom", "v2_v30_loom", "v2_legacy_loom" -> true;
+            case "loom", "v2_loom", "v2_v25_loom", "v2_v27_loom", "v2_v30_loom" -> true;
             default -> false;
         };
     }
@@ -158,7 +154,7 @@ public final class CriticalLayoutDefinition {
             if (isTerraceSupply(voxel) || isSupplyHullSupply(voxel)) return false;
             if (isController(voxel) || voxel.model.startsWith("v2_plugin_") || voxel.model.startsWith("v2_v30_plugin_"))
                 return false;
-            if (isLoom(voxel) && !"v2_legacy_loom".equals(voxel.model)) return voxel.y == 4
+            if (isLoom(voxel)) return voxel.y == 4
                 && (voxel.z == 47 && (voxel.x == 50 || voxel.x == 53 || voxel.x == 59 || voxel.x == 62)
                     || "static".equals(voxel.group) && voxel.x >= 47
                         && voxel.x <= 65
@@ -168,10 +164,7 @@ public final class CriticalLayoutDefinition {
                         && "v2_reinforced_panel".equals(shell.materialId));
             return voxel.block instanceof CriticalMaterials.MaterialBlock block
                 && ("v2_alloy_frame".equals(block.materialId) || "v2_service_hatch".equals(block.materialId)
-                    || "v2_gt_hatch".equals(block.materialId))
-                || "v2_legacy_loom".equals(voxel.model) && voxel.y == 4
-                    && voxel.z == 36
-                    && (voxel.x == 50 || voxel.x == 53 || voxel.x == 59 || voxel.x == 62);
+                    || "v2_gt_hatch".equals(block.materialId));
         }
         return voxel.block instanceof CriticalMaterials.MaterialBlock material
             && "alloy_frame".equals(material.materialId);

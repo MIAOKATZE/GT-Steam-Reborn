@@ -109,4 +109,58 @@ class HeavySteamTurbineSettlementPropertyTest {
         assertTrue(usable <= voltage * amperes);
         assertTrue(usable <= Math.max(0L, capacity - stored));
     }
+
+    @Property(tries = 200)
+    void reloadGuardProtectsWarmReloadUntilWorkOrExpiry(@ForAll @IntRange(min = 0, max = 325) int savedEfficiency,
+        @ForAll @IntRange(min = 0, max = 180) int latePortTicks, @ForAll @IntRange(min = 0, max = 25) int fuelWaitTicks,
+        @ForAll boolean disableEarly) {
+        HeavySteamTurbineCycle.ReloadGuard guard = new HeavySteamTurbineCycle.ReloadGuard();
+        guard.onLoad(savedEfficiency);
+        if (savedEfficiency <= 0) {
+            assertFalse(guard.isGuarding());
+            assertFalse(guard.shouldSuppressStructureStop(true));
+            assertFalse(guard.shouldFreezeCounters(false));
+            assertFalse(guard.shouldRecheckStructure(false, true, 20));
+            return;
+        }
+        assertTrue(guard.isGuarding());
+        assertEquals(HeavySteamTurbineCycle.ReloadGuard.GRACE_TICKS, guard.remainingTicks());
+        assertFalse(guard.shouldSuppressStructureStop(false));
+
+        long tick = 1;
+        int unformedBudget = Math.min(latePortTicks, HeavySteamTurbineCycle.ReloadGuard.GRACE_TICKS - 1);
+        for (int i = 0; i < unformedBudget; i++, tick++) {
+            assertTrue(guard.shouldSuppressStructureStop(true));
+            assertTrue(guard.shouldFreezeCounters(false));
+            assertEquals(
+                tick > 1 && tick % HeavySteamTurbineCycle.TICKS_PER_SECOND == 0,
+                guard.shouldRecheckStructure(false, true, tick));
+            assertFalse(guard.shouldRecheckStructure(true, true, tick));
+            guard.onTickEnd(true, false, false);
+        }
+
+        if (disableEarly) {
+            guard.onTickEnd(false, false, false);
+            assertFalse(guard.isGuarding());
+            assertFalse(guard.shouldSuppressStructureStop(true));
+            assertFalse(guard.shouldFreezeCounters(false));
+            return;
+        }
+
+        int waitBudget = Math.min(fuelWaitTicks, guard.remainingTicks());
+        for (int i = 0; i < waitBudget; i++, tick++) {
+            assertTrue(guard.shouldFreezeCounters(false));
+            guard.onTickEnd(true, false, false);
+        }
+
+        if (guard.isGuarding()) {
+            // First fueled tick immediately ends reload protection so ordinary fuel starvation decays normally.
+            assertFalse(guard.shouldFreezeCounters(true));
+            guard.onTickEnd(true, true, false);
+        }
+        assertFalse(guard.isGuarding());
+        assertEquals(0, guard.remainingTicks());
+        assertFalse(guard.shouldSuppressStructureStop(true));
+        assertFalse(guard.shouldFreezeCounters(false));
+    }
 }

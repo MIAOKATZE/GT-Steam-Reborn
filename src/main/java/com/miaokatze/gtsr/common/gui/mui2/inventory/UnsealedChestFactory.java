@@ -18,7 +18,6 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnsealedChest;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -56,8 +55,7 @@ public final class UnsealedChestFactory implements UIFactory<PosGuiData> {
 
     @Override
     public boolean canInteractWith(EntityPlayer player, PosGuiData data) {
-        return (data.getWorld().isRemote || Mui2TerminalRoutes.unsealedChest) && player == data.getPlayer()
-            && player.isEntityAlive()
+        return player == data.getPlayer() && player.isEntityAlive()
             && !(player instanceof FakePlayer)
             && player.worldObj == data.getWorld()
             && data.getSquaredDistance(player) <= 64

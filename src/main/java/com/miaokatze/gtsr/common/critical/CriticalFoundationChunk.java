@@ -9,8 +9,9 @@ import net.minecraft.nbt.NBTTagCompound;
 public final class CriticalFoundationChunk {
 
     public static final int VERSION = 7;
-    public static final int CELLS = 16, CELL_DURATION = 40, LEGACY_CELL_DURATION = 400, CURING_DURATION = 86_400 * 20;
-    public static final int LEGACY_CURING_DURATION = 72_000 * 20, HEATING_DURATION = 1_800 * 20;
+    public static final int CELLS = 16, CELL_DURATION = 40, CURING_DURATION = 86_400 * 20;
+    public static final int HEATING_DURATION = 1_800 * 20;
+    private static final int V6_CHUNK_DURATION = 400;
     public static final int HEATING_STEAM_PER_TICK = 50_000;
     private int completedCells, cellProgress, curingRemaining = CURING_DURATION;
     private int heatingRemaining = HEATING_DURATION, heatingPaidWork;
@@ -19,7 +20,7 @@ public final class CriticalFoundationChunk {
     private long lastWorkedTick = Long.MIN_VALUE;
 
     public int completedCells() {
-        return scheduleVersion == 6 && !poured() ? cellProgress * CELLS / LEGACY_CELL_DURATION : completedCells;
+        return scheduleVersion == 6 && !poured() ? cellProgress * CELLS / V6_CHUNK_DURATION : completedCells;
     }
 
     public int scheduleVersion() {
@@ -32,7 +33,7 @@ public final class CriticalFoundationChunk {
 
     /** Already-paid whole chunks and historical cells retain their original work clock. */
     public int cellDuration() {
-        return scheduleVersion >= VERSION ? CELL_DURATION : LEGACY_CELL_DURATION;
+        return scheduleVersion >= VERSION ? CELL_DURATION : V6_CHUNK_DURATION;
     }
 
     public int curingRemaining() {
@@ -45,15 +46,6 @@ public final class CriticalFoundationChunk {
 
     public boolean modern() {
         return modern;
-    }
-
-    /** Only a newly created journal of an old job uses the historical price and clock. */
-    public void useLegacySchedule() {
-        if (completedCells != 0 || cellProgress != 0 || funded) return;
-        modern = false;
-        scheduleVersion = 0;
-        heatingRemaining = 0;
-        curingRemaining = LEGACY_CURING_DURATION;
     }
 
     public boolean heatingFunded() {
@@ -117,8 +109,8 @@ public final class CriticalFoundationChunk {
     public static int overclockWork(long baselineVoltage, long suppliedVoltage) {
         if (baselineVoltage <= 0 || suppliedVoltage < baselineVoltage) return 0;
         int work = 1;
-        for (long voltage = baselineVoltage; work < LEGACY_CELL_DURATION
-            && voltage <= suppliedVoltage / 4; voltage *= 4) work *= 4;
+        for (long voltage = baselineVoltage; work < V6_CHUNK_DURATION && voltage <= suppliedVoltage / 4; voltage *= 4)
+            work *= 4;
         return work;
     }
 

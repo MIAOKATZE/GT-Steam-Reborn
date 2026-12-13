@@ -5,7 +5,6 @@ package com.miaokatze.gtsr.common.machine.hatch.critical;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
@@ -95,36 +94,6 @@ public class MTEHatchCriticalOutputBusME extends MTEHatchOutputBusME {
         tag.setTag("itemStack", GTUtility.saveItem(identity));
         tag.setLong("size", stack.getStackSize());
         return tag;
-    }
-
-    @Override
-    public void loadNBTData(NBTTagCompound original) {
-        NBTTagCompound tag = (NBTTagCompound) original.copy();
-        NBTTagList cache = tag.getTagList("cache", 10);
-        NBTTagList legacy = tag.getTagList("cachedItems", 10);
-        for (int i = 0; i < legacy.tagCount(); i++) {
-            NBTTagCompound entry = legacy.getCompoundTagAt(i);
-            if (entry.hasKey("itemStack")) cache.appendTag(entry.copy());
-            else {
-                ItemStack item = GTUtility.loadItem(entry);
-                if (item != null) cache.appendTag(saveStackToNBT(AEItemStack.create(item)));
-            }
-        }
-        if (tag.hasKey("cachedStack", 10)) {
-            ItemStack item = GTUtility.loadItem(tag.getCompoundTag("cachedStack"));
-            if (item != null) cache.appendTag(saveStackToNBT(AEItemStack.create(item)));
-        }
-        tag.removeTag("cachedStack");
-        tag.removeTag("cachedItems");
-        tag.setTag("cache", cache);
-        super.loadNBTData(tag);
-    }
-
-    @Override
-    public void saveNBTData(NBTTagCompound tag) {
-        super.saveNBTData(tag);
-        tag.removeTag("cachedItems");
-        tag.removeTag("cachedStack");
     }
 
     public final class Batch implements IOutputBusTransaction {

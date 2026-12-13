@@ -190,56 +190,6 @@ final class TestLabMachineTask implements TestLabTask {
         }
     }
 
-    /** Bind existing blocks, snapshot stock, then apply explicitly traced functional-test fixtures. */
-    void resumeExisting(WorldServer world, IGregTechTileEntity existing, List<IGregTechTileEntity> existingTiles)
-        throws Exception {
-        if (existing.getMetaTileID() != machineId.ID || !(existing.getMetaTileEntity() instanceof MTEMultiBlockBase))
-            throw new IllegalStateException("Existing controller identity changed for " + id());
-        controller = existing;
-        multi = (MTEMultiBlockBase) existing.getMetaTileEntity();
-        formed = TestLabStructure.checkStructure(multi, controller);
-        if (!formed) throw new IllegalStateException("Existing native checkStructure rejected " + id());
-        prepareSolarEnvironment(world);
-        for (IGregTechTileEntity port : existingTiles)
-            if (port != controller && !(port.getMetaTileEntity() instanceof MTEMultiBlockBase)) ports.add(port);
-        captureBeforeThermalFixture();
-        prepare(world);
-        focusHatchRequests();
-        java.util.Set<IGregTechTileEntity> assigned = java.util.Collections
-            .newSetFromMap(new java.util.IdentityHashMap<IGregTechTileEntity, Boolean>());
-        for (PortRequest request : requests) {
-            if (request.fluid == null) continue;
-            IGregTechTileEntity found = null;
-            for (int pass = 0; pass < 2 && found == null; pass++) for (IGregTechTileEntity port : ports) {
-                if (assigned.contains(port)) continue;
-                try {
-                    MTEBasicTank tank = TestLabSupply.inputTank(world, port);
-                    FluidStack stored = tank.getFluid();
-                    if (pass == 0 && (stored == null || !stored.isFluidEqual(request.fluid))) continue;
-                    TestLabSupply.validateFluid(world, port, request.fluid);
-                    if (stored != null && stored.amount > 0 && !stored.isFluidEqual(request.fluid)) continue;
-                    found = port;
-                    break;
-                } catch (IllegalArgumentException ignored) {
-                    // Non-input and incompatible existing ports remain untouched.
-                }
-            }
-            if (found == null) throw new IllegalStateException("Existing input hatch missing: " + request.role);
-            assigned.add(found);
-            TestLabSupply.add(world, found, request.fluid);
-        }
-        for (IGregTechTileEntity port : ports) {
-            if (targetId != machineId && port.getMetaTileID() == targetId.ID) focusedPort = port;
-            TestLabExistingLayoutTask.emptyOutput(port);
-            port.enableWorking();
-        }
-        seedInputs();
-        preheatFixture();
-        inputItemCount = countInputItems();
-        setup += " existing_layout=true rebuild=false direct_thermal_writes=" + directThermalWrites + ";";
-        startProcessing(0);
-    }
-
     private void startProcessing(int tick) {
         startedProcessing = tick;
         // Take over the real steam hatch before GT can spend any unobserved ticks on the generic supply.

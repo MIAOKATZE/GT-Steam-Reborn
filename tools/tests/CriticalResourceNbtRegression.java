@@ -269,32 +269,15 @@ public final class CriticalResourceNbtRegression {
 
     private static void refunds() throws Exception {
         CriticalConstructionLedger ledger = new CriticalConstructionLedger();
-        for (int count : new int[] { 27, 41, 13 }) ledger.recordLegacyItem(new ItemStack(Items.iron_ingot, count));
-        ItemStack[] expected = ledger.recoveryItems(12345);
-        NBTTagCompound checkpoint = new NBTTagCompound();
-        ledger.write(checkpoint);
-        ledger.writeSpent(checkpoint);
-        CriticalMachineState state = new CriticalMachineState();
-        state.readFromNBT(checkpoint);
-        checkpoint = save(state);
-        CriticalConstructionLedger restored = new CriticalConstructionLedger();
-        restored.read(checkpoint);
-        restored.readSpent(checkpoint);
-        ItemStack[] actual = restored.recoveryItems(12345);
-        check(actual.length == expected.length, "legacy refund entry order survives controller reload");
-        for (int i = 0; i < expected.length; i++) check(ItemStack.areItemStacksEqual(expected[i], actual[i]), "legacy seeded refund conserves every entry");
-        restored.clearSpentItems();
-        check(restored.recoveryItems(12345).length == 0, "settled legacy refund cannot replay");
-        ledger = new CriticalConstructionLedger();
         ledger.recordRoundPayment(new ItemStack[] { new ItemStack(Items.iron_ingot, Integer.MAX_VALUE) },
             new FluidStack[] { new FluidStack(FluidRegistry.WATER, Integer.MAX_VALUE) });
         ledger.completeRound();
         ledger.recordRoundPayment(new ItemStack[] { new ItemStack(Items.iron_ingot, 1) },
             new FluidStack[] { new FluidStack(FluidRegistry.WATER, 1) });
-        checkpoint = new NBTTagCompound();
+        NBTTagCompound checkpoint = new NBTTagCompound();
         ledger.write(checkpoint);
         ledger.writeSpent(checkpoint);
-        state = new CriticalMachineState();
+        CriticalMachineState state = new CriticalMachineState();
         state.readFromNBT(checkpoint);
         checkpoint = save(state);
         long paidItems = 0, paidFluids = 0;

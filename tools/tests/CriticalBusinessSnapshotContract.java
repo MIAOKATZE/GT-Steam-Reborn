@@ -145,7 +145,7 @@ public final class CriticalBusinessSnapshotContract {
         CriticalBusinessSnapshot bootstrapDecoded = (CriticalBusinessSnapshot) read.invoke(null, bootstrapPacket);
         check(
             bootstrapPacket.readableBytes() == 0 && bootstrapDecoded.energy()
-                .equals("0") && !bootstrapDecoded.canCancelLegacyStellarBatch(),
+                .equals("0"),
             "bootstrap must use the normal bounded S2C codec");
         PacketBuffer packet = new PacketBuffer(Unpooled.buffer());
         write.invoke(sample, packet);
@@ -190,7 +190,6 @@ public final class CriticalBusinessSnapshotContract {
         check(
             decoded.configuration() == decoded.configuration(),
             "immutable display configuration is reused per sample");
-        check(decoded.canCancelLegacyStellarBatch(), "legacy recovery action must belong to the same sample");
         PacketBuffer versionFour = new PacketBuffer(Unpooled.buffer());
         write.invoke(sample, versionFour);
         check(versionFour.readVarIntFromBuffer() == 4, "new samples declare the repair presentation wire version");

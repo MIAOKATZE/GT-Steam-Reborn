@@ -19,7 +19,6 @@ STUBS = {
     }""",
     "CriticalMachineState": """final class CriticalMachineState {
         int getGeometryVersion() { return 2; } int getV2LayoutRevision() { return 31; }
-        boolean usesLegacyV2Geometry() { return false; }
         CriticalTier getTier() { return CriticalTier.T3; }
         CriticalMachineKind getKind() { return CriticalMachineKind.SUN; }
         CriticalConfiguration getConfiguration() { return new CriticalConfiguration(getTier(),getKind(),8,0,0); }
@@ -77,7 +76,6 @@ public final class CriticalLayoutCacheContract {
         require(layout(26,false).family==CriticalLayoutDefinition.Family.V27,"v27 boundary");
         require(layout(28,false).family==CriticalLayoutDefinition.Family.V30,"v30 boundary");
         require(!layout(29,false).optionalWorkPorts && layout(30,false).optionalWorkPorts,"optional port boundary");
-        require(layout(31,true).family==CriticalLayoutDefinition.Family.LEGACY_V2,"legacy override");
         require(layout(31,false).frameSize==112 && layout(31,false).frameHeight==180,"data frame");
         require(layout(31,false).controllerZ(true)==47 && layout(31,false).controllerZ(false)==35,"controllers");
         require(layout(31,false).family==CriticalLayoutDefinition.Family.V31,"released v31 boundary");

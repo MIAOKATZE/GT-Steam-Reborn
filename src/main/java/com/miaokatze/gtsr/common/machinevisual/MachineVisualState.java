@@ -81,10 +81,12 @@ public final class MachineVisualState {
             && tick - lastSentTick < 20) {
             return;
         }
+        net.minecraft.world.World world = tile.getWorld();
+        if (world == null || world.provider == null) return;
         sample(
             host,
             tick,
-            tile.getWorld().provider.dimensionId,
+            world.provider.dimensionId,
             tile.getXCoord(),
             tile.getYCoord(),
             tile.getZCoord(),

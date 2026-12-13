@@ -17,7 +17,6 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 
@@ -69,8 +68,7 @@ public final class AggregatorConfigFactory implements UIFactory<PosGuiData> {
         if (com.miaokatze.gtsr.common.terminal.MachineTerminalHistory.remote(data))
             return com.miaokatze.gtsr.common.terminal.MachineTerminalHistory.canUseRemote(player, data);
         if (!TerminalServerSessions.canInspectLocalPosition(player, data, 64)) return false;
-        return (data.getWorld().isRemote || Mui2TerminalRoutes.aggregatorConfig) && player == data.getPlayer()
-            && player.isEntityAlive()
+        return player == data.getPlayer() && player.isEntityAlive()
             && !(player instanceof FakePlayer)
             && player.worldObj == data.getWorld()
             && data.getSquaredDistance(player) <= 64

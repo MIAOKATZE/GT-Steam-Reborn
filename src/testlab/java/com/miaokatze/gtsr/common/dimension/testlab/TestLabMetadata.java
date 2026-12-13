@@ -74,11 +74,11 @@ final class TestLabMetadata {
                     : task instanceof TestLabFollowupTask ? "followup"
                         : task instanceof TestLabHubTask ? "hub-storage"
                             : task instanceof TestLabCriticalTask ? "critical-construction"
-                                    : task instanceof TestLabDrillingTask ? "mining"
-                                        : task.id()
-                                            .startsWith("ui.") ? "ui-model-sync"
-                                                : task.id()
-                                                    .startsWith("structure.") ? "structure" : "machine";
+                                : task instanceof TestLabDrillingTask ? "mining"
+                                    : task.id()
+                                        .startsWith("ui.") ? "ui-model-sync"
+                                            : task.id()
+                                                .startsWith("structure.") ? "structure" : "machine";
         tags.add("group:" + group);
         tags.add("world:isolated-persistent-lab");
         tags.add("mutation:owned-fixtures");

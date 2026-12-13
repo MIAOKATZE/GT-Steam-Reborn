@@ -262,15 +262,8 @@ public final class RemasterData extends WorldSavedData {
                     || !typedIfPresent(spawner, 4, "next", "unsealAt", "unlockAt", "pulseAt")) return false;
             } else if (flagKey(key) && !state.hasKey(key, 1)) return false;
         }
-        return typedIfPresent(
-            state,
-            3,
-            "legacyAnchorX",
-            "legacyAnchorY",
-            "legacyAnchorZ",
-            "industrialBossStage",
-            "industrialRevivalTicks") && typedIfPresent(state, 5, "industrialBossHealth")
-            && typedIfPresent(state, 8, "legacyEncounter");
+        return typedIfPresent(state, 3, "industrialBossStage", "industrialRevivalTicks")
+            && typedIfPresent(state, 5, "industrialBossHealth");
     }
 
     private static boolean typedIfPresent(NBTTagCompound tag, int type, String... keys) {

@@ -109,43 +109,6 @@ class CriticalChemicalRuntime {
         FluidStack fuel = new FluidStack(fluid, 1);
         fuel.tag = new NBTTagCompound();
         fuel.tag.setString("batch", "A");
-        NBTTagCompound ledger = new NBTTagCompound();
-        var credits = new net.minecraft.nbt.NBTTagList();
-        NBTTagCompound oldCredit = fuel.writeToNBT(new NBTTagCompound());
-        oldCredit.setInteger("spectrum", 0);
-        oldCredit.setInteger("ruleVersion", 1);
-        oldCredit.setString("euPerL", "480");
-        oldCredit.setString("paidLitres", "3");
-        oldCredit.setString("remainingHeat", "1440");
-        credits.appendTag(oldCredit);
-        ledger.setTag("chemicalCredits", credits);
-        check(CriticalEnergyRuntime.chemicalPaidHeat(ledger)[0].equals(b(1440)), "legacy paid base heat read exactly");
-        oldCredit.setString("remainingHeat", "439");
-        ledger = (NBTTagCompound) ledger.copy();
-        check(
-            CriticalEnergyRuntime.chemicalPaidHeat(ledger)[0].equals(b(439)),
-            "fractional litre legacy heat survives NBT");
-        NBTTagCompound repriced = fuel.writeToNBT(new NBTTagCompound());
-        repriced.setInteger("spectrum", 0);
-        repriced.setInteger("ruleVersion", 1);
-        repriced.setString("euPerL", "900");
-        repriced.setString("paidLitres", "1");
-        repriced.setString("remainingHeat", "900");
-        ledger.getTagList("chemicalCredits", 10)
-            .appendTag(repriced);
-        check(
-            CriticalEnergyRuntime.chemicalPaidHeat(ledger)[0].equals(b(1339)),
-            "fuel repricing does not revalue escrow");
-        check(
-            ledger.getTagList("chemicalCredits", 10)
-                .tagCount() == 2,
-            "different historical heat prices separated");
-        check(
-            FluidStack.loadFluidStackFromNBT(
-                ledger.getTagList("chemicalCredits", 10)
-                    .getCompoundTagAt(0)).tag.getString("batch")
-                        .equals("A"),
-            "escrow preserves fluid NBT");
 
         Constructor<CriticalEnergyPorts.Input> sourceConstructor = CriticalEnergyPorts.Input.class
             .getDeclaredConstructor(
@@ -272,40 +235,6 @@ class CriticalChemicalRuntime {
         state.n.setBoolean("uncertain", true);
         CriticalEnergyRuntime.tick(state, host);
         check(state.n.getInteger("progress") == 18, "uncertain legacy batch never auto-replayed");
-        UUID wirelessOwner = UUID.fromString("11111111-2222-3333-4444-555555555555");
-        gregtech.common.misc.GlobalEnergyWorldSavedData.INSTANCE = new gregtech.common.misc.GlobalEnergyWorldSavedData();
-        gregtech.common.misc.WirelessNetworkManager.strongCheckOrAddUser(wirelessOwner);
-        BigInteger before = gregtech.common.misc.WirelessNetworkManager.getUserEU(wirelessOwner);
-        state.setRuntime((NBTTagCompound) ledger.copy());
-        state.n.setInteger("chemicalSchema", 1);
-        state.n.setString("chemicalEscrowOwner", wirelessOwner.toString());
-        check(CriticalEnergyRuntime.settleChemicalEscrow(state, host), "dismantle residual heat closes successfully");
-        check(
-            gregtech.common.misc.WirelessNetworkManager.getUserEU(wirelessOwner)
-                .subtract(before)
-                .equals(b(1339)),
-            "residual paid heat gets exactly 1x in original real GT wireless account");
-        check(
-            CriticalEnergyRuntime.settleChemicalEscrow(state, host)
-                && gregtech.common.misc.WirelessNetworkManager.getUserEU(wirelessOwner)
-                    .subtract(before)
-                    .equals(b(1339)),
-            "completed chemical closeout does not replay");
-        state.setRuntime((NBTTagCompound) ledger.copy());
-        state.n.setInteger("chemicalSchema", 1);
-        state.n.setString("chemicalEscrowOwner", wirelessOwner.toString());
-        state.n.setBoolean("uncertain", true);
-        check(
-            !CriticalEnergyRuntime.settleChemicalEscrow(state, host)
-                && CriticalEnergyRuntime.hasChemicalEscrow(state.n),
-            "uncertain closeout retains escrow without replay");
-        state.n.setBoolean("uncertain", false);
-        state.n.getTagList("chemicalCredits", 10)
-            .getCompoundTagAt(0)
-            .setString("remainingHeat", "invalid");
-        check(
-            !CriticalEnergyRuntime.settleChemicalEscrow(state, host) && state.n.getBoolean("uncertain"),
-            "malformed closeout safely locks instead of throwing or discarding credits");
         System.out.println("PASS CriticalChemicalContract checks=" + checks);
     }
 

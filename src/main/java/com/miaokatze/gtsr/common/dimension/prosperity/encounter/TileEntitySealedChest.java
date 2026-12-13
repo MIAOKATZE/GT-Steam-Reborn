@@ -18,7 +18,6 @@ public class TileEntitySealedChest extends TileEntity {
     private int tier = 1, platform = -1, openingTicks = -1;
     private String encounter = "";
     private boolean clickUnlock;
-    private int lootContract;
     private int storyEvent = -1;
     private String storyRelic = "";
     private String remasterSite = "", remasterNode = "";
@@ -75,7 +74,6 @@ public class TileEntitySealedChest extends TileEntity {
         platform = p;
         tier = ChestTier.clamp(t);
         if (remasterSite.isEmpty()) tier = nativeTier(tier);
-        lootContract = 2;
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -101,19 +99,6 @@ public class TileEntitySealedChest extends TileEntity {
     private boolean nativeBossReward(String id, int p) {
         return altarInstance.isEmpty() && remasterSite
             .isEmpty() && !clickUnlock && !id.isEmpty() && !id.startsWith("cache:") && p < 0;
-    }
-
-    private void migrateLootContract() {
-        if (lootContract >= 2) return;
-        if (!remasterSite.isEmpty()) {
-            int resolved = com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime
-                .resolveChestTier(this);
-            if (resolved == 0) return;
-            tier = resolved;
-        } else tier = nativeTier(tier);
-        lootContract = 2;
-        markDirty();
-        worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
 
     private int nativeTier(int requested) {
@@ -170,7 +155,6 @@ public class TileEntitySealedChest extends TileEntity {
     }
 
     public void updateEntity() {
-        if (!worldObj.isRemote) migrateLootContract();
         if (!worldObj.isRemote && remasterSite.isEmpty() && remasterGeometryOrigin.hasKey("site"))
             com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime.initializeNatural(this);
         if (worldObj.isRemote) {
@@ -257,7 +241,6 @@ public class TileEntitySealedChest extends TileEntity {
     public void readFromNBT(NBTTagCompound n) {
         super.readFromNBT(n);
         tier = n.hasKey("tier") ? Math.max(1, Math.min(5, n.getInteger("tier"))) : 1;
-        lootContract = n.getInteger("lootContract");
         platform = n.hasKey("platform") ? n.getInteger("platform") : -1;
         encounter = n.getString("encounter");
         clickUnlock = n.getBoolean("clickUnlock");
@@ -273,7 +256,6 @@ public class TileEntitySealedChest extends TileEntity {
     public void writeToNBT(NBTTagCompound n) {
         super.writeToNBT(n);
         n.setInteger("tier", tier);
-        n.setInteger("lootContract", lootContract);
         n.setInteger("platform", platform);
         n.setString("encounter", encounter);
         n.setBoolean("clickUnlock", clickUnlock);

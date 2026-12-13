@@ -20,7 +20,6 @@ import javax.annotation.Nonnull;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagByte;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
@@ -1334,8 +1333,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         aNBT.setInteger("mMaterialTier", mMaterialTier);
         aNBT.setInteger("mTheoreticalEUt", mTheoreticalEUt);
         aNBT.setInteger("mSteamConsumption", mSteamConsumption);
-        // v1.10.86：持久化全精度基数——父类持久化 mEUt（钳制值），若 mFullBaseEUt 缺失，
-        // 重载后首个运行 tick 经 super 满额输出一次，随后 checkProcessing 从 0 平滑爬坡（大基数 ~46s 蒸汽照耗）
         aNBT.setLong("mFullBaseEUt", mFullBaseEUt);
         aNBT.setInteger("mEfficiency", mEfficiency);
         aNBT.setInteger("mPowerParameter", mPowerParameter);
@@ -1360,16 +1357,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         mFullBaseEUt = aNBT.getLong("mFullBaseEUt");
         mEfficiency = aNBT.getInteger("mEfficiency");
         mPowerParameter = aNBT.hasKey("mPowerParameter") ? aNBT.getInteger("mPowerParameter") : 10;
-        // 整数键 mSingularityMode（0/1/2）与旧整数键 mSingularityModeLevel（无 mSingularityMode 键时）
-        // 由父类 loadNBTData 兼容读取；此处仅迁移 v1.10.39 及以前的 boolean 键 mSingularityMode
-        // 存档（true=普通蒸汽纠缠奇点模式 → mode 1）。以键类型 NBTTagByte 区分新旧档，避免覆盖 int 档。
-        if (aNBT.getTag("mSingularityMode") instanceof NBTTagByte) {
-            mSingularityMode = aNBT.getBoolean("mSingularityMode") ? 1 : 0;
-        }
-        // v1.10.9：恢复蒸汽类型（旧档无键 → NONE，由 getMaxEfficiency 的 NONE 兜底处理）
-        mSteamType = aNBT.hasKey("mSteamType")
-            ? SteamType.values()[Math.max(0, Math.min(aNBT.getInteger("mSteamType"), SteamType.values().length - 1))]
-            : SteamType.NONE;
+        mSteamType = SteamType.values()[Math
+            .max(0, Math.min(aNBT.getInteger("mSteamType"), SteamType.values().length - 1))];
     }
 
     @Override
@@ -1510,13 +1499,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public int getMaxEfficiency(ItemStack aStack) {
-        // v1.10.8 修复：动态返回当前蒸汽类型的效率上限（原硬编码 30000 使父类
-        // MTEMultiBlockBase:782-787 的 Math.min 把任何 SteamType 的效率永久截断在 300%，
-        // 与 getMaxEfficiencyLimit（可 >30000，含奇点加成）双上限错位）。
-        // v1.10.9 修复：NONE 时返回不产生钳制的值（Integer.MAX_VALUE）——旧存档无 mSteamType
-        // 键加载后为 NONE，若返回 10000 会把存档的 >100% 效率在首个运行 tick 被父类钳制到 100%。
-        // 钳制表达式 min(mEfficiency+inc, getMaxEfficiency() - 0) 对 MAX_VALUE 安全（取左值）。
-        return mSteamType != SteamType.NONE ? getMaxEfficiencyLimit(mSteamType) : Integer.MAX_VALUE;
+        return getMaxEfficiencyLimit(mSteamType);
     }
 
     public int getTierRecipes() {

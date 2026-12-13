@@ -113,7 +113,7 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
         return best;
     }
 
-    /** Reconstruct absent legacy anchor slots from their saved layout, without loading chunks. */
+    /** Reconstruct absent guard anchor slots from their saved layout, without loading chunks. */
     public void ensureGuardAnchors(World w, String id) {
         if (!known(id)) return;
         String[] parts = id.split(":");
@@ -127,17 +127,11 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
                     int index = guardIndex(id, room, ordinal);
                     if (records.get(id)
                         .hasKey("guardAnchor:" + index) || guardDead(id, room, ordinal)) continue;
-                    int[] p;
-                    if (version == 3) p = ForgottenLakeEncounterStructure
-                        .guardPosition(ax, az, dimensions[0], dimensions[1], room, ordinal);
-                    else if (version == 2) p = ForgottenLakeEncounterStructure
-                        .guardPositionV2(ax, az, dimensions[0], dimensions[1], room, ordinal);
-                    else {
-                        p = ForgottenLakeEncounterStructure.legacyPlatform(ax, az, dimensions[0], dimensions[1], room);
-                        p[0] += -3 + ordinal * 3;
-                        p[1]++;
-                        p[2] += 3;
-                    }
+                    int[] p = version == 2
+                        ? ForgottenLakeEncounterStructure
+                            .guardPositionV2(ax, az, dimensions[0], dimensions[1], room, ordinal)
+                        : ForgottenLakeEncounterStructure
+                            .guardPosition(ax, az, dimensions[0], dimensions[1], room, ordinal);
                     registerGuardAnchor(id, index, p[0] + .5, p[1], p[2] + .5);
                 }
             }
@@ -171,18 +165,17 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
     }
 
     public void registerLayout(String id, int version) {
-        // Loading legacy records assigns V1 before any queries; registration never upgrades them.
         boolean fresh = !records.containsKey(id);
         NBTTagCompound n = record(id);
         if (fresh || !n.hasKey("layoutVersion")) {
-            n.setInteger("layoutVersion", Math.max(1, Math.min(3, version)));
+            n.setInteger("layoutVersion", Math.max(2, Math.min(3, version)));
             markDirty();
         }
     }
 
     public int layoutVersion(String id) {
         NBTTagCompound n = records.get(id);
-        return n == null ? 3 : Math.max(1, Math.min(3, n.getInteger("layoutVersion")));
+        return n == null ? 3 : Math.max(2, Math.min(3, n.getInteger("layoutVersion")));
     }
 
     public int guardCount(String id, int platform) {
@@ -257,7 +250,7 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
             NBTTagCompound saved = e.getCompoundTag("record");
             saved.setInteger(
                 "layoutVersion",
-                saved.hasKey("layoutVersion") ? Math.max(1, Math.min(3, saved.getInteger("layoutVersion"))) : 1);
+                saved.hasKey("layoutVersion") ? Math.max(2, Math.min(3, saved.getInteger("layoutVersion"))) : 3);
             records.put(e.getString("id"), saved);
         }
     }

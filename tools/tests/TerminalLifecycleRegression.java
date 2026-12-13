@@ -90,13 +90,10 @@ public final class TerminalLifecycleRegression {
         // Preserve the production request/action handler; replace only outbound transport.
         Class.forName(TerminalNet.class.getName());
         Field network=field(TerminalNet.class,"NETWORK"); u.putObject(u.staticFieldBase(network),u.staticFieldOffset(network),u.allocateInstance(RecordingNetwork.class));
-        for(boolean route:new boolean[]{true,false}) {
-            com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.clusterTerminal=route;
-            ((Map<?,?>)get(null,TerminalNet.class,"LAST_REQUEST_TICK")).clear();
-            invoke(null,TerminalNet.class,"handleRequest",new Class<?>[]{EntityPlayerMP.class,PacketTerminalRequest.class},player,new PacketTerminalRequest(TerminalUiType.CLUSTER_TERMINAL,0,1000000,64,1000000));
-            invoke(null,TerminalNet.class,"handleAction",new Class<?>[]{EntityPlayerMP.class,PacketTerminalAction.class},player,new PacketTerminalAction(TerminalUiType.CLUSTER_TERMINAL,0,1000000,64,1000000,0,new byte[0]));
-            check(world.tileReads==0&&world.providerReads==0,"out of range skips tile/provider with route="+route);
-        }
+        ((Map<?,?>)get(null,TerminalNet.class,"LAST_REQUEST_TICK")).clear();
+        invoke(null,TerminalNet.class,"handleRequest",new Class<?>[]{EntityPlayerMP.class,PacketTerminalRequest.class},player,new PacketTerminalRequest(TerminalUiType.CLUSTER_TERMINAL,0,1000000,64,1000000));
+        invoke(null,TerminalNet.class,"handleAction",new Class<?>[]{EntityPlayerMP.class,PacketTerminalAction.class},player,new PacketTerminalAction(TerminalUiType.CLUSTER_TERMINAL,0,1000000,64,1000000,0,new byte[0]));
+        check(world.tileReads==0&&world.providerReads==0,"out of range skips tile/provider");
         check(TerminalServerSessions.getAliveBaseTile(0,1,2,3)==null&&world.tileReads==0,"unloaded chunk skips tile query");
         world.loaded=true; TerminalServerSessions.getAliveBaseTile(0,1,2,3); check(world.tileReads==1,"loaded chunk queries tile");
         check(TerminalServerSessions.getAliveBaseTile(-7042010,1,2,3)==null,"unloaded dimension stays unavailable");

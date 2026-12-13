@@ -626,7 +626,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
                 base.setLightValue(light);
         }
         discoverHatches(false);
-        if (current != state || state.isLoomOwnedMain() || isKindSelector() && state.usesLegacyV2Geometry()) {
+        if (current != state || state.isLoomOwnedMain()) {
             refreshNativeStructure(current, tile);
             boolean desiredActive = current != state && current.isWorking();
             if (SteadyStateGates.shouldUpdateActive(tile.isActive(), desiredActive)) {
@@ -1490,16 +1490,14 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         cachedPartner = null;
         CriticalMachineState current = getCriticalState();
         if (presetKind == CriticalMachineKind.SOLAR) current.releaseSolarNightDemand();
-        if (!state.isLoomOwnedMain() && current == state && (!isKindSelector() || !state.usesLegacyV2Geometry()))
-            state.invalidate();
+        if (!state.isLoomOwnedMain() && current == state) state.invalidate();
         super.onRemoval();
     }
 
     @Override
     public void onUnload() {
         cachedPartner = null;
-        if (!state.isLoomOwnedMain() && getCriticalState() == state
-            && (!isKindSelector() || !state.usesLegacyV2Geometry())) state.onChunkUnload();
+        if (!state.isLoomOwnedMain() && getCriticalState() == state) state.onChunkUnload();
         super.onUnload();
     }
 

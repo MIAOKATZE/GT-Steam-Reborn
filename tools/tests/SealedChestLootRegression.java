@@ -6,7 +6,6 @@ import java.util.Random;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.WeightedRandomChestContent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SealedChestLoot;
@@ -46,9 +45,6 @@ public final class SealedChestLootRegression {
         occupied.setInventorySlotContents(2, a.copy());
         SealedChestLoot.fill(occupied, 5, new ItemStack(stackable));
         check(occupied.getStackInSlot(2).stackSize == 60, "player inventory returns before world RNG");
-        occupied.readFromNBT(new NBTTagCompound());
-        SealedChestLoot.fill(occupied, 5, null);
-        check(!occupied.canBeginReward(), "empty legacy NBT does not reroll");
         java.lang.reflect.Constructor<SealedChestLoot.Prepared> preparedConstructor = SealedChestLoot.Prepared.class
             .getDeclaredConstructor(int.class, ItemStack[].class);
         preparedConstructor.setAccessible(true);
@@ -65,13 +61,6 @@ public final class SealedChestLootRegression {
         NBTTagCompound saved = new NBTTagCompound(); chest.writeToNBT(saved);
         TileEntityUnsealedChest restored = new TileEntityUnsealedChest(); restored.readFromNBT(saved);
         check(restored.getStackInSlot(53).getItem() == single && !restored.beginReward(3), "54-slot persisted reward");
-        NBTTagCompound legacy = new NBTTagCompound();
-        NBTTagCompound slot = new NBTTagCompound(); slot.setByte("Slot", (byte) 26); a.writeToNBT(slot);
-        NBTTagList items = new NBTTagList(); items.appendTag(slot); legacy.setTag("Items", items);
-        restored.readFromNBT(legacy);
-        check(restored.getStackInSlot(26).stackSize == 60 && restored.getStackInSlot(53) == null && !restored.beginReward(1), "legacy 27-slot mapping and no refill");
-        restored.readFromNBT(new NBTTagCompound());
-        check(!restored.beginReward(1), "legacy emptied chest remains awarded");
         }
 
         Class<?> captureClass = Class.forName(SealedChestLoot.class.getName() + "$Capture");
@@ -83,6 +72,6 @@ public final class SealedChestLootRegression {
         java.lang.reflect.Field field = captureClass.getDeclaredField("stacks"); field.setAccessible(true);
         check(((List<ItemStack>) field.get(capture)).size() == 6, "native emission collector does not overwrite random slots");
         System.out.println(plannerOnly ? "PASS: quantity/NBT/maxStack/copy, native emissions, 54-slot inventory and reward idempotency"
-            : "PASS: quantity/NBT/maxStack, native emissions, 54-slot persistence, old 27-slot and emptied reward idempotency");
+            : "PASS: quantity/NBT/maxStack, native emissions, 54-slot persistence and reward idempotency");
     }
 }

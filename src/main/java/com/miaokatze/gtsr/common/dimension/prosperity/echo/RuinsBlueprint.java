@@ -70,7 +70,6 @@ public final class RuinsBlueprint {
 
     /** Coordinates shared by production geometry, interaction nodes and external previews. */
     public static List<Node> nodes(RuinSite s) {
-        if (s.layout < 2) return RuinsLegacyBlueprint.nodes(s);
         List<Node> out = new ArrayList<>();
         if (s.kind < 7) {
             int bx = s.width / 2, bz = s.kind < 2 ? 112 : 43;
@@ -146,10 +145,6 @@ public final class RuinsBlueprint {
     }
 
     public static void build(RuinSite s, BlockSink sink, int cx, int cz) {
-        if (s.layout < 2) {
-            RuinsLegacyBlueprint.build(s, sink, cx, cz);
-            return;
-        }
         Draw d = new Draw(s, sink, cx, cz);
         if (s.kind == 0) foundry(d);
         else if (s.kind == 1) factory(d);

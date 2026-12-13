@@ -78,8 +78,7 @@ public final class TcdsTerminalFactory implements UIFactory<PosGuiData> {
         if (!TerminalServerSessions.canInspectLocalPosition(player, data, 64 * 64)) return false;
         ItemStack held = player.getHeldItem();
         double range = TerminalServerSessions.MAX_INTERACTION_DISTANCE;
-        return (data.getWorld().isRemote || Mui2TerminalRoutes.tcdsTerminal) && player == data.getPlayer()
-            && !player.isDead
+        return player == data.getPlayer() && !player.isDead
             && !(player instanceof FakePlayer)
             && player.worldObj == data.getWorld()
             && data.getSquaredDistance(player) <= range * range

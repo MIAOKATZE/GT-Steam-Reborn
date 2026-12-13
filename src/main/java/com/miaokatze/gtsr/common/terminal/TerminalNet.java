@@ -278,39 +278,7 @@ public class TerminalNet {
      */
     private static void executeAction(TerminalUiType uiType, EntityPlayerMP player, IGregTechTileEntity base,
         int actionCode, byte[] payload) {
-        switch (uiType) {
-            case SINGULARITY_HUB:
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.singularityHubTerminal) break;
-                if (base.getMetaTileEntity() instanceof MTESingularityDrillingHub hub) {
-                    SingularityHubTerminalData.executeAction(hub, player, actionCode, payload);
-                }
-                break; // 机器类不符：静默拒绝
-            case STEAM_HUB:
-            case WATER_HUB:
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheHubTerminal) break;
-                CacheHubTerminalData.executeAction(uiType, base.getMetaTileEntity(), player, actionCode, payload);
-                break; // 两薄壳委托表（N31）
-            case AGGREGATOR:
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.aggregatorConfig) break;
-                if (base.getMetaTileEntity() instanceof MTECrustMatterAggregator aggregator) {
-                    AggregatorTerminalData.executeAction(aggregator, player, actionCode, payload);
-                }
-                break; // 机器类不符：静默拒绝
-            case CACHE_NODE:
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheNodeEditor) break;
-                CacheNodeTerminalData.executeAction(player, base, actionCode, payload);
-                break;
-            case TCDS:
-                // The MUI2 session owns writes while its route is enabled. The legacy wire remains
-                // available for the explicit local fallback, rather than bypassing its session checks.
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.tcdsTerminal) break;
-                if (base.getMetaTileEntity() instanceof MTEThermoChemicalDenseSteamGenerator generator) {
-                    TcdsTerminalData.executeAction(generator, actionCode, payload);
-                }
-                break; // 机器类不符：静默拒绝
-            default:
-                break;
-        }
+        // All terminal routes use MUI2 sessions, which own write authority.
     }
 
     // ==================== C2S handler（Netty 线程：只入队，零世界访问） ====================

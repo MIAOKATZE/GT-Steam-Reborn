@@ -52,9 +52,7 @@ public final class GuiSpacetimeAltarStory extends GuiScreen {
             if (!(actual instanceof TileSpacetimeAltarStory)
                 || !reading.instance.equals(((TileSpacetimeAltarStory) actual).instanceId())
                 || mc.thePlayer.getDistanceSq(reading.x + .5, reading.y + .5, reading.z + .5) > 64) return;
-            if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.storyScreens)
-                com.miaokatze.gtsr.client.gui.mui2.lore.SpacetimeAltarStoryScreen.open(reading, receivingWorld);
-            else mc.displayGuiScreen(new GuiSpacetimeAltarStory(reading, receivingWorld));
+            com.miaokatze.gtsr.client.gui.mui2.lore.SpacetimeAltarStoryScreen.open(reading, receivingWorld);
         });
     }
 

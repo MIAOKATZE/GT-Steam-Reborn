@@ -329,8 +329,7 @@ public final class RemasterRuntime {
                 chest.markDirty();
                 return true;
             }
-            return chest.isRemasterNode(site.id(), id)
-                && (matches(world, x, y, z, key) || legacyChestFacing(chest, site, node));
+            return chest.isRemasterNode(site.id(), id) && matches(world, x, y, z, key);
         }
         if (prior != null) return false;
         if (!world.setBlock(x, y, z, block, meta(key), 3) && !matches(world, x, y, z, key)) return false;
@@ -438,8 +437,12 @@ public final class RemasterRuntime {
                     .deposit(player, tile, record);
             if ("fiction_expansion_project".equals(owner.prefab) && "core-story-reading".equals(tile.nodeId))
                 player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("gtsr.fiction.starter"));
-            else player.addChatMessage(
-                new ChatComponentText(RemasterOriginalContract.narrative(owner, record, new JsonObject())));
+            else {
+                String story = string(record, "text", "");
+                if (!story.isEmpty()) player.addChatMessage(new ChatComponentText(story));
+                else player.addChatMessage(
+                    new net.minecraft.util.ChatComponentTranslation("lore.entry.structures." + owner.prefab + ".p0"));
+            }
             RemasterData.get(tile.getWorldObj())
                 .flag(tile.siteId, "story-read:" + tile.nodeId, true);
             HistoryProgress.sceneStage(player, owner.id(), owner.prefab, "read:" + tile.nodeId, false);
@@ -487,33 +490,7 @@ public final class RemasterRuntime {
         return w.getBlock(x, y, z) == resolve(key) && w.getBlockMetadata(x, y, z) == meta(key);
     }
 
-    /** Migrate only a ledger-owned legacy console at the immutable authored node coordinate. */
-    private static boolean migrateFictionConsole(TileRemasterNode tile) {
-        World world = tile.getWorldObj();
-        if (world == null || world.isRemote
-            || world.getBlock(tile.xCoord, tile.yCoord, tile.zCoord)
-                != RemasterBlocks.get("gtsr:draft_pressure_console"))
-            return false;
-        RemasterData data = RemasterData.get(world);
-        RemasterSite site = data.site(tile.siteId);
-        if (site == null || !"fiction_expansion_project".equals(site.prefab)
-            || !data.flag(site.id(), "node:" + tile.nodeId)) return false;
-        for (JsonObject n : nodes(site)) {
-            if (!tile.nodeId.equals(string(n, "id", "")) || !tile.role.equals(string(n, "role", ""))
-                || !atNode(tile, site, n)) continue;
-            String key = string(n, "block", "");
-            if (!key.startsWith("gtsr:fiction_")) return false;
-            if (!world.setBlock(tile.xCoord, tile.yCoord, tile.zCoord, resolve(key), meta(key), 3)) return false;
-            TileEntity replacement = world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord);
-            if (!(replacement instanceof TileRemasterNode)) return false;
-            ((TileRemasterNode) replacement).initialize(site.id(), tile.nodeId, tile.role);
-            return true;
-        }
-        return false;
-    }
-
     public static void initializeLoaded(TileRemasterNode tile) {
-        if (migrateFictionConsole(tile)) return;
         if (disabledRole(tile.role) || node(tile) == null) {
             invalidateDisplay(tile);
             return;
@@ -547,35 +524,8 @@ public final class RemasterRuntime {
         for (JsonObject n : nodes(site)) if ("chest".equals(string(n, "role", "")) && tile.getRemasterNode()
             .equals(string(n, "id", ""))
             && atNode(tile, site, n)
-            && (tile.getBlockMetadata() == meta(string(n, "block", "")) || legacyChestFacing(tile, site, n))) return n;
+            && tile.getBlockMetadata() == meta(string(n, "block", ""))) return n;
         return null;
-    }
-
-    /** Keep the old north-facing seal usable without rotating or replacing a player's saved block. */
-    private static boolean legacyChestFacing(TileEntitySealedChest tile, RemasterSite site, JsonObject node) {
-        World world = tile.getWorldObj();
-        String id = string(node, "id", "");
-        return world != null && !world.isRemote
-            && site != null
-            && atNode(tile, site, node)
-            && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile
-            && world.getBlock(tile.xCoord, tile.yCoord, tile.zCoord) == ForgottenLakeEncounterRegistry.sealedChest
-            && tile.getBlockMetadata() == 2
-            && tile.isRemasterNode(site.id(), id)
-            && RemasterData.get(world)
-                .flag(site.id(), "node:" + id)
-            && !RemasterData.get(world)
-                .flag(site.id(), "claimed:" + id);
-    }
-
-    /** Used only for one-time migration of unopened legacy seals; existing reward containers are never touched. */
-    public static int resolveChestTier(TileEntitySealedChest tile) {
-        JsonObject node = chestNode(tile);
-        if (node == null) return 0;
-        return ChestTier.resolveTier(
-            RemasterData.get(tile.getWorldObj())
-                .site(tile.getRemasterSite()),
-            node);
     }
 
     public static boolean chestReady(TileEntitySealedChest tile) {
@@ -682,16 +632,6 @@ public final class RemasterRuntime {
                     .getCompoundTag("spawner:" + id);
                 if (state.getInteger("deadCount") < state.getInteger("serial")) return false;
             }
-            if (s.prefab.equals("forgotten_lake_court")) {
-                String legacy = data.state(s.id())
-                    .getString("legacyEncounter");
-                com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData original = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData
-                    .get(w);
-                if (legacy.isEmpty() || !original.known(legacy)) return false;
-                int platform = integer(cluster, "platform", -1);
-                return platform >= 0 && platform < 8 ? original.platformCleared(legacy, platform)
-                    : original.allGuardsDead(legacy);
-            }
             for (JsonElement member : members) {
                 boolean admitted = false;
                 JsonArray spawns = array(s.plan().metadata, "spawns");
@@ -758,8 +698,8 @@ public final class RemasterRuntime {
                 || player.posZ < site.minZ()
                 || player.posZ >= site.maxZ() + 1) continue;
             if ("tree-overlay".equals(site.layout)) {
-                String encounter = data.state(site.id())
-                    .getString("legacyEncounter");
+                String encounter = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure
+                    .encounterId(world, site.x + 160, site.z + 152);
                 if (!com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData.get(world)
                     .contains(encounter, player.posX, player.posY, player.posZ)) continue;
             } else {
@@ -823,13 +763,14 @@ public final class RemasterRuntime {
     }
 
     private static String completeKingMission(World world, RemasterData data, RemasterSite site) {
-        NBTTagCompound state = data.state(site.id());
-        String id = state.getString("legacyEncounter");
+        int ax = site.x + 160, az = site.z + 152;
+        String id = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure
+            .encounterId(world, ax, az);
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData encounter = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData
             .get(world);
         if (!encounter.known(id)) return "王庭尚未登记首领遭遇，请先探索王座。";
         if (encounter.kingDead(id)) return "缄王已被击败；mission 不会复活首领。";
-        int cx = state.getInteger("legacyAnchorX") >> 4, cz = state.getInteger("legacyAnchorZ") >> 4;
+        int cx = ax >> 4, cz = az >> 4;
         if (!data.flag(site.id(), "geom:" + cx + ":" + cz)) return "王座所在区块尚未生成，请先探索王庭。";
         loadGeneratedBossChunks(world, data, site, cx, cz);
         for (Object raw : new ArrayList<>(world.loadedEntityList))
@@ -1025,6 +966,74 @@ public final class RemasterRuntime {
         return false;
     }
 
+    public static boolean withinGeneratedSite(EntityPlayer player, RemasterSite site) {
+        if (site == null || "tree-overlay".equals(site.layout)) return false;
+        int x = (int) Math.floor(player.posX), y = (int) Math.floor(player.posY), z = (int) Math.floor(player.posZ);
+        if (!player.worldObj.blockExists(x, y, z) || !RemasterData.get(player.worldObj)
+            .flag(site.id(), "geom:" + (x >> 4) + ":" + (z >> 4))) return false;
+        JsonObject descriptor = RemasterCatalog.descriptor(site.prefab, site.variant);
+        JsonArray min = descriptor.getAsJsonArray("min"), max = descriptor.getAsJsonArray("max");
+        return x >= site.x + min.get(0)
+            .getAsInt() && x <= site.x
+                + max.get(0)
+                    .getAsInt()
+            && z >= site.z + min.get(2)
+                .getAsInt()
+            && z <= site.z + max.get(2)
+                .getAsInt()
+            && y >= site.y + min.get(1)
+                .getAsInt()
+            && y <= site.y + max.get(1)
+                .getAsInt() + 2;
+    }
+
+    public static void observePlayer(EntityPlayer player, RemasterSite site) {
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer
+            || !player.isEntityAlive()
+            || player.worldObj.isRemote
+            || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)
+            || !RemasterRollout.allowsGeneration(site)
+            || !withinGeneratedSite(player, site)) return;
+        HistoryProgress.sceneEntered(player, site.id(), site.prefab);
+        if (RemasterData.get(player.worldObj)
+            .flag(site.id(), "boss-dead")) HistoryProgress.sceneStage(player, site.id(), site.prefab, "battle", false);
+        if ("compact-prefab".equals(site.layout) || "natural-prefab".equals(site.layout)) {
+            for (JsonObject node : nodes(site)) {
+                if ("combat".equals(string(node, "unlockMode", ""))
+                    && combatCleared(player.worldObj, site, string(node, "combatModule", "")))
+                    HistoryProgress.sceneStage(
+                        player,
+                        site.id(),
+                        site.prefab,
+                        "battle:" + string(node, "combatModule", ""),
+                        false);
+            }
+            for (int i = 0; i < com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES.length; i++) {
+                if (com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES[i].equals(site.prefab)) {
+                    HistoryProgress.visit(player, i);
+                    break;
+                }
+            }
+        }
+    }
+
+    private static boolean eligibleGuard(JsonObject spawn) {
+        String role = string(spawn, "role", ""), code = string(spawn, "code", "");
+        if (spawn.has("productionBattleGuard") && spawn.get("productionBattleGuard")
+            .getAsBoolean())
+            return (role.equals("guard") || role.equals("elite") || role.equals("mob")) && !code.equals("dc-10")
+                && EchoKind.byCode(code) != null
+                && (!spawn.has("spawn") || spawn.get("spawn")
+                    .getAsBoolean());
+        return (role.equals("guard") || role.equals("elite")) && !code.equals("dr-09")
+            && !code.equals("dc-10")
+            && EchoKind.byCode(code) != null
+            && !EchoKind.byCode(code)
+                .isRitual()
+            && (!spawn.has("spawn") || spawn.get("spawn")
+                .getAsBoolean());
+    }
+
     /** A non-empty authored module needs successful admission and accepted deaths for every real member. */
     public static boolean combatCleared(World world, RemasterSite site, String module) {
         if (world == null || world.isRemote || !RemasterRollout.allowsGeneration(site) || module.isEmpty())
@@ -1037,7 +1046,7 @@ public final class RemasterRuntime {
         for (int i = 0; i < spawns.size(); i++) {
             JsonObject spawn = spawns.get(i)
                 .getAsJsonObject();
-            boolean eligible = RemasterOriginalContract.eligibleGuard(spawn);
+            boolean eligible = eligibleGuard(spawn);
             if (module.equals("guards") ? !eligible : !module.equals(string(spawn, "module", ""))) continue;
             if (spawn.has("spawn") && !spawn.get("spawn")
                 .getAsBoolean()) continue;

@@ -30,9 +30,8 @@ public final class CriticalGeometry {
     private static final Map<String, List<Voxel>> STRUCTURES = new HashMap<>();
     private static List<Voxel> supplyTerrace;
     private static List<Voxel> terraceSupplies, terraceWorkPorts;
-    private static List<Voxel> supplyHull, hullSupplies, hullWorkPorts, legacySupplyFootprint;
+    private static List<Voxel> supplyHull, hullSupplies, hullWorkPorts;
     private static final Map<Long, Integer> SUPPLY_HULL_INDICES = new HashMap<>();
-    private static final Map<Long, Voxel> LEGACY_SUPPLY_CELLS = new HashMap<>();
     private static final Map<Long, Integer> SUPPLY_TERRACE_INDICES = new HashMap<>();
 
     private CriticalGeometry() {}
@@ -59,7 +58,7 @@ public final class CriticalGeometry {
             } else {
                 throw new IllegalStateException("Missing critical asset " + path);
             }
-            return "materials.json".equals(relative) ? CriticalMaterialDefinitions.expandLegacyPalette(parsed) : parsed;
+            return parsed;
         } catch (java.io.IOException ex) {
             throw new IllegalStateException("Cannot read critical asset " + path, ex);
         }
@@ -507,27 +506,6 @@ public final class CriticalGeometry {
             hullWorkPorts = Collections.unmodifiableList(rows);
         }
         return hullWorkPorts;
-    }
-
-    static synchronized List<Voxel> legacySupplyFootprint() {
-        if (legacySupplyFootprint == null) {
-            List<Voxel> rows = new ArrayList<>();
-            for (Voxel v : getModel("v2_v32_base_t3").voxels)
-                if ("supply_terrace".equals(v.group) || "machine_service_ports".equals(v.group)
-                    || "machine_service_support".equals(v.group)) rows.add(v);
-            rows.sort(
-                java.util.Comparator.comparingInt((Voxel v) -> v.y)
-                    .thenComparingInt(v -> v.x)
-                    .thenComparingInt(v -> v.z));
-            for (Voxel v : rows) LEGACY_SUPPLY_CELLS.put(v.positionKey(), v);
-            legacySupplyFootprint = Collections.unmodifiableList(rows);
-        }
-        return legacySupplyFootprint;
-    }
-
-    static boolean isLegacySupplyPosition(long position) {
-        legacySupplyFootprint();
-        return LEGACY_SUPPLY_CELLS.containsKey(position);
     }
 
     public static boolean isDynamic(String slug, String group) {

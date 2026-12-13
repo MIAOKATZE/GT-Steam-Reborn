@@ -37,7 +37,6 @@ import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.ProgressWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.layout.IExpander;
-import com.gtnewhorizons.modularui.api.screen.ModularWindow;
 
 import cpw.mods.fml.relauncher.Side;
 import gregtech.api.metatileentity.CommonMetaTileEntity;
@@ -544,43 +543,6 @@ final class TestLabUiSnapshot {
             "safeCallbackEvidence",
             ignoredRightClicks == 0 ? "NOT_RUN: no allowlisted callback"
                 : "Native InteractionSyncHandler decodes non-left MouseData; production early-return guards exercised on isolated controller");
-    }
-
-    static void inspectLegacy(ModularWindow window, Map<String, Object> details, List<String> failures) {
-        details.put("framework", "MUI1");
-        details.put("guiWidth", window.getSize().width);
-        details.put("guiHeight", window.getSize().height);
-        details.put("syncHandlerCount", window.syncedWidgets.size());
-        details.put("layoutEvidence", "DECLARED_BOUNDS_ONLY: legacy init/client layout NOT_RUN");
-        List<Map<String, Object>> rows = new ArrayList<>();
-        int index = 0;
-        for (com.gtnewhorizons.modularui.api.widget.Widget widget : window.getChildren())
-            legacy(widget, "0/" + index++, rows);
-        details.put("nodes", rows);
-        details.put("treeNodeCount", rows.size());
-        if (window.getSize().width <= 0 || window.getSize().height <= 0)
-            failures.add("Non-positive legacy window size");
-    }
-
-    private static void legacy(com.gtnewhorizons.modularui.api.widget.Widget widget, String path,
-        List<Map<String, Object>> rows) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("path", path);
-        row.put(
-            "type",
-            widget.getClass()
-                .getName());
-        row.put("x", widget.getPos().x);
-        row.put("y", widget.getPos().y);
-        row.put("width", widget.getSize().width);
-        row.put("height", widget.getSize().height);
-        row.put("boundsEvidence", "DECLARED_ONLY");
-        rows.add(row);
-        if (widget instanceof com.gtnewhorizons.modularui.api.widget.IWidgetParent) {
-            int i = 0;
-            for (com.gtnewhorizons.modularui.api.widget.Widget child : ((com.gtnewhorizons.modularui.api.widget.IWidgetParent) widget)
-                .getChildren()) legacy(child, path + "/" + i++, rows);
-        }
     }
 
     private static Field field(Class<?> type, String name) throws NoSuchFieldException {

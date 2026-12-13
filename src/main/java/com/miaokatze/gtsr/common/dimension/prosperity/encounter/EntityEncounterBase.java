@@ -149,18 +149,6 @@ public abstract class EntityEncounterBase extends EntityCreature
         rotationYaw = rotationYawHead = renderYawOffset = getHomeYaw();
     }
 
-    protected float legacyHomeYaw() {
-        if (getPlatformId() < 0) return 90F;
-        try {
-            String[] parts = getEncounterId().split(":");
-            double dx = Integer.parseInt(parts[1]) + .5 - anchorX;
-            double dz = Integer.parseInt(parts[2]) + .5 - anchorZ;
-            return (float) (Math.atan2(-dx, dz) * 180 / Math.PI);
-        } catch (RuntimeException ignored) {
-            return 90F;
-        }
-    }
-
     protected void state(int s) {
         dataWatcher.updateObject(20, s);
         dataWatcher.updateObject(22, 0);
@@ -208,7 +196,7 @@ public abstract class EntityEncounterBase extends EntityCreature
             n.getDouble("az"));
         state(n.getInteger("state"));
         phase(n.getInteger("phase"));
-        setHomeYaw(n.hasKey("homeYaw") ? n.getFloat("homeYaw") : legacyHomeYaw());
+        setHomeYaw(n.hasKey("homeYaw") ? n.getFloat("homeYaw") : 90F);
         deathTime = n.getInteger("corpseTicks");
         deathExperience = Math.max(0, Math.min(1000, n.getInteger("encounterDeathXP")));
         deathExperienceReleased = n.getBoolean("encounterDeathXPReleased");

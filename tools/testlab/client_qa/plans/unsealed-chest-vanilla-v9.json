@@ -75,17 +75,6 @@
     "side": "server"
   },
   {
-    "op": "evaluate",
-    "side": "server",
-    "value": {
-      "target": {
-        "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-      },
-      "field": "unsealedChest"
-    },
-    "save": "originalUnsealedChestRoute"
-  },
-  {
     "op": "invoke",
     "side": "server",
     "target": {
@@ -197,15 +186,6 @@
         "ref": "v9ChestPaper53"
       }
     ]
-  },
-  {
-    "op": "setField",
-    "side": "server",
-    "target": {
-      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-    },
-    "field": "unsealedChest",
-    "value": true
   },
   {
     "op": "invoke",
@@ -401,15 +381,6 @@
       "field": "currentScreen|field_71462_r"
     },
     "expected": null
-  },
-  {
-    "op": "setField",
-    "side": "server",
-    "target": {
-      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-    },
-    "field": "unsealedChest",
-    "value": false
   },
   {
     "op": "invoke",
@@ -680,15 +651,6 @@
     ]
   },
   {
-    "op": "setField",
-    "side": "server",
-    "target": {
-      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-    },
-    "field": "unsealedChest",
-    "value": true
-  },
-  {
     "op": "invoke",
     "side": "server",
     "target": {
@@ -762,15 +724,6 @@
       "field": "currentScreen|field_71462_r"
     },
     "expected": null
-  },
-  {
-    "op": "setField",
-    "side": "server",
-    "target": {
-      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-    },
-    "field": "unsealedChest",
-    "value": false
   },
   {
     "op": "invoke",
@@ -909,30 +862,5 @@
       69,
       16
     ]
-  },
-  {
-    "op": "setField",
-    "side": "server",
-    "target": {
-      "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-    },
-    "field": "unsealedChest",
-    "value": {
-      "ref": "originalUnsealedChestRoute"
-    }
-  },
-  {
-    "op": "assert",
-    "name": "unsealed.config-gate-restored",
-    "actual": {
-      "target": {
-        "ref": "@com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes"
-      },
-      "field": "unsealedChest"
-    },
-    "expected": {
-      "ref": "originalUnsealedChestRoute"
-    },
-    "side": "server"
   }
 ]

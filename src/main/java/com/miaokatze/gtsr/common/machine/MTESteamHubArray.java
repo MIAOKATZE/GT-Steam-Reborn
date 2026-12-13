@@ -57,7 +57,6 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.terminal.TerminalNet;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
@@ -759,15 +758,10 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
      */
     @Override
     public void openHubStatusGui(EntityPlayer player) {
-        if (!(player instanceof EntityPlayerMP playerMP) || player instanceof FakePlayer) return;
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
         IGregTechTileEntity base = this.getBaseMetaTileEntity();
         if (base == null) return;
-        if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheHubTerminal) {
-            com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory.open(TerminalUiType.STEAM_HUB, player, base);
-            return;
-        }
-        TerminalNet
-            .sendOpen(TerminalUiType.STEAM_HUB, playerMP, base.getXCoord(), base.getYCoord(), base.getZCoord(), 0);
+        com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory.open(TerminalUiType.STEAM_HUB, player, base);
     }
 
     /**

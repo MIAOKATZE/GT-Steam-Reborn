@@ -147,7 +147,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     // Heat is integrated in twentieths so only actually paid ticks contribute to preheating.
     private int mHeatRemainder;
     // Main recipe output/duration and the fixed-load thermal charge must use the same batch profile.
-    private long mBatchExtraSteamPerSec = -1L;
+    private long mBatchExtraSteamPerSec = 0L;
     private final AmmoniaThermalPayment thermalPayment = new AmmoniaThermalPayment();
     // Confirmed converted steam remains owned across unload and controller-item transfer.
     private long gtsr$pendingSuperheatedSteam = 0L;
@@ -519,10 +519,6 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
             return false;
         }
         if (mHeatLevel >= HEAT_MAX && mMaxProgresstime > 0) {
-            // Legacy active saves have no batch charge; derive it once from their restored catalyst configuration.
-            if (mBatchExtraSteamPerSec < 0) {
-                mBatchExtraSteamPerSec = (long) mParallelCount * EXTRA_STEAM_FORMULA_CONSTANT / mReactionTimeSec;
-            }
             long extraSteamPerSec = mBatchExtraSteamPerSec;
             if (ThermalBatchGate.isBatchTick(mProgresstime)) {
                 int steamPerBatch = (MAINTAIN_STEAM_PER_TICK + (int) (extraSteamPerSec / 20)) * THERMAL_BATCH_TICKS;
@@ -761,8 +757,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
         mHeatLevel = aNBT.getInteger("mHeatLevel");
         mCatalystType = aNBT.getInteger("mCatalystType");
         mHeatRemainder = Math.max(0, Math.min(19, aNBT.getInteger("gtsrHeatRemainder")));
-        mBatchExtraSteamPerSec = aNBT.hasKey("gtsrBatchExtraSteamPerSec") ? aNBT.getLong("gtsrBatchExtraSteamPerSec")
-            : -1L;
+        mBatchExtraSteamPerSec = Math.max(0L, aNBT.getLong("gtsrBatchExtraSteamPerSec"));
         thermalPayment.read(aNBT);
         gtsr$pendingSuperheatedSteam = Math.max(0L, aNBT.getLong("gtsrAmmoniaPendingSuperheatedSteam"));
         thermalOutputUncertain = aNBT.getBoolean("gtsrAmmoniaThermalOutputUncertain");

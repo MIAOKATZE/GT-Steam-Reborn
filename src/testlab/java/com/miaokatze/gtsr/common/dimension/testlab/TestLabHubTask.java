@@ -118,36 +118,6 @@ final class TestLabHubTask implements TestLabTask {
         builder = new TestLabStructure(world, machine, trigger);
     }
 
-    boolean supportsExisting() {
-        return !isNodeTarget();
-    }
-
-    void resumeExisting(WorldServer world, IGregTechTileEntity existing,
-        java.util.List<IGregTechTileEntity> existingTiles) {
-        tile = existing;
-        machine = (MTEHubArrayBase<?>) tile.getMetaTileEntity();
-        hub = (IHubController) machine;
-        if (!TestLabStructure.checkStructure(machine, tile))
-            throw new IllegalStateException("Existing hub native structure rejected");
-        int inputId = (water ? MetaTileEntityID.WATER_HUB_INPUT_HATCH : MetaTileEntityID.STEAM_HUB_INPUT_HATCH).ID;
-        int outputId = (water ? MetaTileEntityID.WATER_HUB_OUTPUT_HATCH : MetaTileEntityID.STEAM_HUB_OUTPUT_HATCH).ID;
-        for (IGregTechTileEntity candidate : existingTiles) {
-            if (candidate.getMetaTileID() == inputId) input = candidate;
-            if (candidate.getMetaTileID() == outputId) output = candidate;
-        }
-        if (input == null || output == null) throw new IllegalStateException("Existing hub ports missing");
-        FluidStack resource = water ? Materials.Water.getFluid(100000) : Materials.Steam.getGas(100000);
-        inserted = ((MTEBasicTank) input.getMetaTileEntity()).fill(resource, true);
-        FluidStack extracted = ((MTEBasicTank) output.getMetaTileEntity()).drain((int) inserted, true);
-        drained = extracted == null ? 0 : extracted.amount;
-        if (inserted != 100000 || drained != inserted || !resource.isFluidEqual(extracted))
-            throw new IllegalStateException(
-                "Existing hub storage/port roundtrip failed inserted=" + inserted + " drained=" + drained);
-        tile.enableWorking();
-        supplyPath = "existing_ports_only_no_rebuild";
-        phase = 4;
-    }
-
     @Override
     public TestLabReport.Result tick(WorldServer world, int elapsedTicks) throws Exception {
         if (phase == 0) {
@@ -315,14 +285,6 @@ final class TestLabHubTask implements TestLabTask {
     }
 
     private void verifyAnyFluidOutput(MTEHatchOutput hatch) {
-        NBTTagCompound legacy = new NBTTagCompound();
-        hatch.saveNBTData(legacy);
-        legacy.setByte("mMode", (byte) 3);
-        hatch.loadNBTData(legacy);
-        NBTTagCompound migrated = new NBTTagCompound();
-        hatch.saveNBTData(migrated);
-        if (migrated.getByte("mMode") != 0 || !hatch.isEmptyAndAcceptsAnyFluid())
-            throw new IllegalStateException("Legacy steam-only default did not migrate to any-fluid mode");
         FluidStack waterProbe = Materials.Water.getFluid(1);
         FluidStack lavaProbe = new FluidStack(net.minecraftforge.fluids.FluidRegistry.LAVA, 1);
         FluidStack steamProbe = Materials.Steam.getGas(1);
@@ -359,7 +321,7 @@ final class TestLabHubTask implements TestLabTask {
         }
         if (!hatch.setFilter(null) || !hatch.isEmptyAndAcceptsAnyFluid())
             throw new IllegalStateException("Native fluid unlock did not restore any-fluid mode");
-        fluidModeRegression = "PASS legacy_3_to_0; water_lava_steam_native_transactions; mixed_fluid_rejection;"
+        fluidModeRegression = "PASS water_lava_steam_native_transactions; mixed_fluid_rejection;"
             + " locked_8_9_NBT_and_matching_only; native_unlock";
     }
 

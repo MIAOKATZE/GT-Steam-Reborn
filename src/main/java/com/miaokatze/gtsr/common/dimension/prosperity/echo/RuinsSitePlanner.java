@@ -30,10 +30,6 @@ public final class RuinsSitePlanner {
 
     private RuinsSitePlanner() {}
 
-    public static List<RuinSite> legacyNear(long seed, int cx, int cz) {
-        return RuinsLegacySitePlanner.near(seed, cx, cz);
-    }
-
     public static synchronized List<RuinSite> near(long seed, int cx, int cz) {
         List<RuinSite> result = new ArrayList<>();
         for (int layer = 0; layer < 3; layer++) {

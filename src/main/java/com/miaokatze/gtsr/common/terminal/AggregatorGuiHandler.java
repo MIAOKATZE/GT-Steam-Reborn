@@ -4,21 +4,14 @@
 package com.miaokatze.gtsr.common.terminal;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.FakePlayer;
 
-import com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes;
-import com.miaokatze.gtsr.common.gui.terminal.ContainerAggregatorConfig;
-import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.main.ClientProxy;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.network.IGuiHandler;
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /**
  * 聚合器终端配置界面的 FML 原生 {@link IGuiHandler}（terminal-native-ui N35，PLAN §4.1 轨 B）。
@@ -80,20 +73,7 @@ public class AggregatorGuiHandler implements IGuiHandler {
      */
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
-        if (id != ID_AGGREGATOR || Mui2TerminalRoutes.aggregatorConfig) {
-            return null;
-        }
-        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) {
-            return null;
-        }
-        TileEntity te = world.getTileEntity(x, y, z);
-        if (!(te instanceof IGregTechTileEntity base)) {
-            return null;
-        }
-        if (!(base.getMetaTileEntity() instanceof MTECrustMatterAggregator aggregator)) {
-            return null;
-        }
-        return new ContainerAggregatorConfig(player, aggregator);
+        return null;
     }
 
     /**
