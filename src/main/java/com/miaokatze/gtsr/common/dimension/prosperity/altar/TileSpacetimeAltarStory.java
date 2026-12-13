@@ -14,6 +14,11 @@ public final class TileSpacetimeAltarStory extends TileEntity {
 
     private String instance = "";
 
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
     public String instanceId() {
         return instance;
     }

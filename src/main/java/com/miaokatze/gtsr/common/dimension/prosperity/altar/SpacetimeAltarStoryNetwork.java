@@ -184,6 +184,7 @@ public final class SpacetimeAltarStoryNetwork {
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             SpacetimeAltarStory.expireSessions();
+            if (PENDING.isEmpty()) return;
             for (Map.Entry<NetHandlerPlayServer, PendingActivation> row : PENDING.entrySet()) {
                 PendingActivation request = row.getValue();
                 if (PENDING.remove(row.getKey(), request)

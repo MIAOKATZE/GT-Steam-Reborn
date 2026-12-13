@@ -298,10 +298,13 @@ public final class WandNet {
         @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            SESSIONS.entrySet()
-                .removeIf(
-                    entry -> entry.getValue()
-                        .expiry() < System.currentTimeMillis());
+            if (!SESSIONS.isEmpty()) {
+                long now = System.currentTimeMillis();
+                SESSIONS.entrySet()
+                    .removeIf(
+                        entry -> entry.getValue()
+                            .expiry() < now);
+            }
             Pending task;
             for (int n = 0; n < BoundedRequestQueue.MAX_PER_TICK && (task = PENDING.poll()) != null; n++) {
                 EntityPlayerMP player = task.player();

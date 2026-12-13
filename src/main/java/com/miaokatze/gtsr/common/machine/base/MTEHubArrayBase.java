@@ -84,6 +84,33 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 绑定节点解析失败后的重试间隔（tick）：两侧原独立常量现值同为 20，统一单源。 */
     protected static final int BOUND_NODE_RETRY_INTERVAL = 20;
 
+    /** 已解析且存活的绑定节点重验间隔（tick）：稳态避免每 20t 重复跨维度 world/TE 查询。 */
+    protected static final int LIVE_NODE_REVALIDATE_INTERVAL = 100;
+
+    /**
+     * Pure-Java cache-hit and retry gate for bound node resolution (zero MC/GT {@code <clinit>} dependency).
+     */
+    public static final class HubNodeCacheGate {
+
+        public static final int MISS_RETRY_INTERVAL = BOUND_NODE_RETRY_INTERVAL;
+        public static final int LIVE_REVALIDATE_INTERVAL = LIVE_NODE_REVALIDATE_INTERVAL;
+
+        private HubNodeCacheGate() {}
+
+        public static boolean shouldReuseCachedLive(boolean hasCached, long lastLookupTick, long nextLookupTick,
+            long nowTick) {
+            return hasCached && (lastLookupTick == nowTick || nowTick < nextLookupTick);
+        }
+
+        public static boolean shouldSkipMissRetry(boolean loadChunk, long nextLookupTick, long nowTick) {
+            return !loadChunk && nowTick < nextLookupTick;
+        }
+
+        public static long nextLookupTick(long nowTick, boolean hit) {
+            return nowTick + (hit ? LIVE_REVALIDATE_INTERVAL : MISS_RETRY_INTERVAL);
+        }
+    }
+
     /** 非缓存节点（奇点仓等）的固定交互速率上限（L/tick）：两侧原独立常量现值同为 1,000,000，统一单源。 */
     protected static final int DEFAULT_NODE_TRANSFER_RATE = 1_000_000;
 
@@ -203,7 +230,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     // region 绑定缓存节点注册/注销/模式同步（IHubArray）
 
     protected BoundCacheNode findBoundNode(int x, int y, int z, int dim) {
-        for (BoundCacheNode node : mBoundNodes) {
+        for (int i = 0, n = mBoundNodes.size(); i < n; i++) {
+            BoundCacheNode node = mBoundNodes.get(i);
             if (node.x == x && node.y == y && node.z == z && node.dimensionId == dim) {
                 return node;
             }
@@ -264,7 +292,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         IGregTechTileEntity base = getBaseMetaTileEntity();
         World hubWorld = base == null ? null : base.getWorld();
         long now = hubWorld == null ? 0L : hubWorld.getTotalWorldTime();
-        if (bound.cachedTile != null && (bound.lastLookupTick == now || now < bound.nextLookupTick)) {
+        if (HubNodeCacheGate
+            .shouldReuseCachedLive(bound.cachedTile != null, bound.lastLookupTick, bound.nextLookupTick, now)) {
             if (isLiveCachedNode(bound)) {
                 IMetaTileEntity mte = bound.cachedTile.getMetaTileEntity();
                 if (mte instanceof IHubCacheNode node && isNodeBoundToThisHub(node)) return node;
@@ -272,26 +301,26 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             bound.cachedTile = null;
             bound.nextLookupTick = 0;
         }
-        if (!loadChunk && now < bound.nextLookupTick) return null;
+        if (HubNodeCacheGate.shouldSkipMissRetry(loadChunk, bound.nextLookupTick, now)) return null;
 
         bound.lastLookupTick = now;
         bound.lastLookupLoaded = false;
         World world = DimensionManager.getWorld(bound.dimensionId);
         if (world == null) {
             bound.cachedTile = null;
-            bound.nextLookupTick = now + BOUND_NODE_RETRY_INTERVAL;
+            bound.nextLookupTick = HubNodeCacheGate.nextLookupTick(now, false);
             return null;
         }
         if (!world.blockExists(bound.x, 0, bound.z)) {
             if (!loadChunk || !HubTeleportUtil.ensureAutomationChunkLoaded(world, bound.x, bound.z)) {
                 bound.cachedTile = null;
-                bound.nextLookupTick = now + BOUND_NODE_RETRY_INTERVAL;
+                bound.nextLookupTick = HubNodeCacheGate.nextLookupTick(now, false);
                 return null;
             }
         }
         if (!world.blockExists(bound.x, bound.y, bound.z)) {
             bound.cachedTile = null;
-            bound.nextLookupTick = now + BOUND_NODE_RETRY_INTERVAL;
+            bound.nextLookupTick = HubNodeCacheGate.nextLookupTick(now, false);
             return null;
         }
 
@@ -301,11 +330,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             && gte.getMetaTileEntity() instanceof IHubCacheNode node
             && isNodeBoundToThisHub(node)) {
             bound.cachedTile = gte;
-            bound.nextLookupTick = now + BOUND_NODE_RETRY_INTERVAL;
+            bound.nextLookupTick = HubNodeCacheGate.nextLookupTick(now, true);
             return node;
         }
         bound.cachedTile = null;
-        bound.nextLookupTick = now + BOUND_NODE_RETRY_INTERVAL;
+        bound.nextLookupTick = HubNodeCacheGate.nextLookupTick(now, false);
         return null;
     }
 
@@ -678,17 +707,21 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (!aBaseMetaTileEntity.isServerSide() || !mMachine) return;
 
-        long totalCapacity = getTotalCapacity();
-        if (getStoredFluidAmount() > totalCapacity) {
-            setStoredFluidAmount(totalCapacity);
+        long stored = getStoredFluidAmount();
+        if (stored > 0L) {
+            long totalCapacity = getTotalCapacity();
+            if (stored > totalCapacity) {
+                setStoredFluidAmount(totalCapacity);
+            }
+            autoOutputStored(totalCapacity);
+        } else {
+            mAutoOutputBackoff.onStorageEmpty();
         }
-
-        autoOutputStored(totalCapacity);
 
         // 窗流体记忆维护（服务端）：存储非空即刷新记忆名，覆盖枢纽灌入/近亲注入/读档恢复全路径，
         // 每 tick 收敛；抽干清空后窗保持记忆流体
         String current = storedFluidNameForSync();
-        if (!current.isEmpty()) mMemoryFluidName = current;
+        if (!current.isEmpty() && !current.equals(mMemoryFluidName)) mMemoryFluidName = current;
 
         // 存储流体名变化才发 description packet（首流锁定、抽干清空后保持记忆流体，量变化不发包，稳态零流量）
         String syncKey = current.isEmpty() ? mMemoryFluidName : current;
@@ -697,7 +730,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             aBaseMetaTileEntity.issueTileUpdate();
         }
 
-        onBoundTransferTick(aTick);
+        if (!mBoundNodes.isEmpty()) {
+            onBoundTransferTick(aTick);
+        }
     }
 
     /** 当前存储量（族字段 mSteamStored/mWaterStored 留子类；IHubController hatch 视角读数）。 */
@@ -737,7 +772,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         boolean chipInstalled = hasChipInstalled();
         ArrayList<BoundCacheNode> invalidNodes = null;
 
-        for (BoundCacheNode node : mBoundNodes) {
+        for (int i = 0, n = mBoundNodes.size(); i < n; i++) {
+            BoundCacheNode node = mBoundNodes.get(i);
             // 节点类型过滤对齐 resolveNodeType+acceptsNodeType，而非硬 instanceof
             IHubCacheNode cacheNode = resolveCacheNode(node, true);
             if (cacheNode == null) {
@@ -1124,7 +1160,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     protected final long getUnitCapacity(ToLongFunction<HubMaterial> perUnit) {
         long total = 0;
-        for (HubMaterial material : HubMaterial.channels()) {
+        List<HubMaterial> channels = HubMaterial.channels();
+        for (int i = 0, n = channels.size(); i < n; i++) {
+            HubMaterial material = channels.get(i);
             total += getUnitCount(material) * perUnit.applyAsLong(material);
         }
         return total;

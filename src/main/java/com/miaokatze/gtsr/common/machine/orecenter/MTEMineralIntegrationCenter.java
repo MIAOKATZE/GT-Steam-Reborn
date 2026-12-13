@@ -111,7 +111,35 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private static long workInTick;
     private static final long PLANNING_WORLD_NANOS = 650_000;
     private static final int PREPARATION_TICKS = 10;
+
+    /**
+     * Pure-Java steady-state gate helpers (zero MC/GT {@code <clinit>} dependency).
+     */
+    public static final class CenterSteadyStateGate {
+
+        private CenterSteadyStateGate() {}
+
+        public static boolean shouldUpdateActive(boolean currentActive, boolean desiredActive) {
+            return currentActive != desiredActive;
+        }
+
+        public static boolean shouldUpdateFirebox(boolean synced, boolean lastWorking, boolean currentWorking) {
+            return !synced || lastWorking != currentWorking;
+        }
+
+        public static boolean shouldSkipEmptyAdmission(boolean hasMeInputBus, boolean hasPhysicalItem) {
+            return !hasMeInputBus && !hasPhysicalItem;
+        }
+
+        public static boolean canUseFastSteamTank(boolean fluidMatches, boolean hasTag, int tankAmount, long needed) {
+            return fluidMatches && !hasTag && needed > 0L && needed <= Integer.MAX_VALUE && tankAmount >= needed;
+        }
+    }
+
     private long controllerDeadline;
+    private boolean lastTowerFireboxWorking;
+    private boolean towerFireboxSynced;
+    private int installedModuleCount;
     private final CenterStructure structure = new CenterStructure();
     private final MachineVisualState visual = new MachineVisualState();
     private final Vector3f structureCenter = new Vector3f();
@@ -444,6 +472,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public void checkMachine(IGregTechTileEntity te, ItemStack stack, List<StructureError> errors) {
+        towerFireboxSynced = false;
         structure.nativeStructureCheck(te);
         bindHatches(te);
         if (structure.sectorMask(te) == 0) {
@@ -731,6 +760,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             pendingItems.add(CenterModuleItems.stack(module, grades[slot]));
             mirrorBatchOutputs();
             grades[slot] = 0;
+            if (installedModuleCount > 0) installedModuleCount--;
             discardPlanning();
             routeCache.clear();
             te.markDirty();
@@ -758,6 +788,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
             modules[slot] = module.ordinal();
             grades[slot] = grade;
+            installedModuleCount++;
             discardPlanning();
             routeCache.clear();
             te.markDirty();
@@ -1044,7 +1075,19 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (mOutputItems == null && !pendingItems.isEmpty() || mOutputFluids == null && !pendingFluids.isEmpty())
                 mirrorBatchOutputs();
             visual.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
-            structure.updateTowerFireboxWork(te, mMachine && te.isActive());
+            boolean fireboxWorking = mMachine && te.isActive();
+            if (CenterSteadyStateGate
+                .shouldUpdateFirebox(towerFireboxSynced, lastTowerFireboxWorking, fireboxWorking)) {
+                lastTowerFireboxWorking = fireboxWorking;
+                towerFireboxSynced = true;
+                structure.updateTowerFireboxWork(te, fireboxWorking);
+            }
+        }
+    }
+
+    private static void setActiveIfChanged(IGregTechTileEntity te, boolean active) {
+        if (CenterSteadyStateGate.shouldUpdateActive(te.isActive(), active)) {
+            te.setActive(active);
         }
     }
 
@@ -1082,7 +1125,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private void tickBatch(IGregTechTileEntity te, long tick) {
         awaitingStructureReview = false;
         if (admissionFault != null) {
-            te.setActive(false);
+            setActiveIfChanged(te, false);
             return;
         }
         if (plannedBatchMode != isBatchModeEnabled()) {
@@ -1092,24 +1135,27 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             te.markDirty();
         }
         if (debugBuild != null) {
-            te.setActive(false);
+            setActiveIfChanged(te, false);
             runDebugBuild(te);
             return;
         }
         if ((tick % 20) == 0 && plannedMask != 0) drainCooling(te);
         if (!mMachine || !structure.isExecutionReady(te) || !hasRequiredPorts()) {
             discardPlanning();
-            te.setActive(false);
+            setActiveIfChanged(te, false);
             return;
         }
-        for (int i = 0; i < grades.length; i++) {
-            if (grades[i] == 0) continue;
-            CenterModule module = MODULES[modules[i]];
-            if (structure.moduleBroken(i, module, grades[i])) {
-                grades[i] = 0;
-                discardPlanning();
-                routeCache.clear();
-                te.markDirty();
+        if (installedModuleCount > 0) {
+            for (int i = 0; i < grades.length; i++) {
+                if (grades[i] == 0) continue;
+                CenterModule module = MODULES[modules[i]];
+                if (structure.moduleBroken(i, module, grades[i])) {
+                    grades[i] = 0;
+                    if (installedModuleCount > 0) installedModuleCount--;
+                    discardPlanning();
+                    routeCache.clear();
+                    te.markDirty();
+                }
             }
         }
         if (elapsed < totalTicks) {
@@ -1125,12 +1171,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         } else if (tick % 10 == 0) {
             drainOutput(te);
         }
-        te.setActive(false);
-        if (!pendingItems.isEmpty() || !pendingFluids.isEmpty()) return;
+        if (!pendingItems.isEmpty() || !pendingFluids.isEmpty()) {
+            setActiveIfChanged(te, false);
+            return;
+        }
         totalTicks = elapsed = 0;
         advancePlanning(te, tick, true);
-        if (isPreparing() && te.isAllowedToWork()) {
-            te.setActive(true);
+        boolean activePreparing = isPreparing() && te.isAllowedToWork();
+        setActiveIfChanged(te, activePreparing);
+        if (activePreparing) {
             visual.advanced(te.getTimer());
         }
     }
@@ -1174,6 +1223,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 planningRootLimit = maxPlanningRoots();
                 plannedTier = tier;
                 plannedMask = mask;
+                towerFireboxSynced = false;
                 checkStructure(true, te);
             } else if (mask != 0 && structure.hatchesNeedBinding(te)) {
                 bindHatches(te);
@@ -1294,8 +1344,52 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
+    /**
+     * Zero-allocation fast pre-check before opening an {@link Admission}: if no ME input bus is present
+     * and every physical input bus slot is empty, {@code admission.itemSnapshots} is guaranteed empty.
+     */
+    private boolean canSkipEmptyAdmission() {
+        boolean hasMeInputBus = false;
+        boolean hasPhysicalItem = false;
+        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
+            MTEHatchInputBus bus = mInputBusses.get(i);
+            if (bus == null || !bus.isValid()) continue;
+            if (bus instanceof MTEHatchInputBusME) {
+                hasMeInputBus = true;
+                break;
+            }
+            if (bus instanceof MTEHatchInputBusCompressed packed) {
+                var inv = packed.getAEInventory();
+                for (int s = 0, slots = inv.getSlots(); s < slots; s++) {
+                    var stock = inv.getAEStackInSlot(s);
+                    if (stock != null && stock.getStackSize() > 0) {
+                        hasPhysicalItem = true;
+                        break;
+                    }
+                }
+            } else {
+                IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
+                for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
+                    if (!bus.isValidSlot(s)) continue;
+                    ItemStack stack = tile.getStackInSlot(s);
+                    if (stack != null && stack.stackSize > 0) {
+                        hasPhysicalItem = true;
+                        break;
+                    }
+                }
+            }
+            if (hasPhysicalItem) break;
+        }
+        return CenterSteadyStateGate.shouldSkipEmptyAdmission(hasMeInputBus, hasPhysicalItem);
+    }
+
     private void openPlanningSession(IGregTechTileEntity te, long tick, int tier, int mask, long deadline) {
         if (admission == null) {
+            if (canSkipEmptyAdmission()) {
+                planningRootLimit = maxPlanningRoots();
+                nextProbe = tick + 20;
+                return;
+            }
             int[][] counts = new int[MODULES.length][3];
             int[] best = new int[MODULES.length];
             int logistics = 0;
@@ -1661,124 +1755,179 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             payAcceleratedTick(te);
             return;
         }
-        te.setActive(false);
-        int density = STEAMS[steamKind].getDivisor();
-        long units = tickCeiling(steamTotal, density);
-        long steamDebit = tickCharge(units, elapsed, totalTicks);
-        if (steamDebit > Integer.MAX_VALUE) return;
-        int steam = (int) steamDebit;
-        int unpaidSteam = (int) Math.max(0, steamDebit - workingSteamCredit);
-        long eu = tickCharge(energyTotal, elapsed, totalTicks);
-        Map<FluidSlot, Integer> money = null;
-        MTEHatch steamTank = null;
-        if (units > 0 && (unpaidSteam > 0 || steam == 0)) {
-            // Dense steam can round a tick's debit to zero. Still require a live supply to advance.
-            int required = Math.max(1, unpaidSteam);
-            Fluid fluid = STEAMS[steamKind].resolveFluid();
-            if (fluid == null) return;
-            for (MTEHatch hatch : steamHatches) {
-                FluidStack contents = FluidSlot.get(hatch);
-                if (contents == null || contents.getFluid() != fluid || contents.tag != null || contents.amount <= 0)
-                    continue;
-                if (contents.amount >= required) steamTank = hatch;
-                break;
+        boolean nextActive = false;
+        try {
+            int density = STEAMS[steamKind].getDivisor();
+            long units = tickCeiling(steamTotal, density);
+            long steamDebit = tickCharge(units, elapsed, totalTicks);
+            if (steamDebit > Integer.MAX_VALUE) return;
+            int steam = (int) steamDebit;
+            int unpaidSteam = (int) Math.max(0, steamDebit - workingSteamCredit);
+            long eu = tickCharge(energyTotal, elapsed, totalTicks);
+            Map<FluidSlot, Integer> money = null;
+            MTEHatch steamTank = null;
+            if (units > 0 && (unpaidSteam > 0 || steam == 0)) {
+                // Dense steam can round a tick's debit to zero. Still require a live supply to advance.
+                int required = Math.max(1, unpaidSteam);
+                Fluid fluid = STEAMS[steamKind].resolveFluid();
+                if (fluid == null) return;
+                for (int i = 0, n = steamHatches.size(); i < n; i++) {
+                    MTEHatch hatch = steamHatches.get(i);
+                    FluidStack contents = FluidSlot.get(hatch);
+                    if (contents == null || contents.getFluid() != fluid
+                        || contents.tag != null
+                        || contents.amount <= 0) continue;
+                    if (contents.amount >= required) steamTank = hatch;
+                    break;
+                }
+                if (steamTank == null) {
+                    List<FluidSlot> supply = steamSlots();
+                    supply.addAll(fluidSlots());
+                    money = new LinkedHashMap<>();
+                    if (!reserve(supply, new FluidStack(fluid, required), money)) return;
+                }
             }
-            if (steamTank == null) {
-                List<FluidSlot> supply = steamSlots();
-                supply.addAll(fluidSlots());
-                money = new LinkedHashMap<>();
-                if (!reserve(supply, new FluidStack(fluid, required), money)) return;
+            long stored = 0;
+            for (int i = 0, n = mEnergyHatches.size(); i < n && stored < eu; i++) {
+                MTEHatch hatch = mEnergyHatches.get(i);
+                if (hatch.isValid()) {
+                    stored += Math.min(
+                        eu - stored,
+                        hatch.getBaseMetaTileEntity()
+                            .getStoredEU());
+                }
             }
-        }
-        long stored = 0;
-        for (MTEHatch hatch : Iterables.concat(mEnergyHatches, mExoticEnergyHatches)) if (hatch.isValid()) {
-            stored += Math.min(
-                eu - stored,
-                hatch.getBaseMetaTileEntity()
-                    .getStoredEU());
-            if (stored >= eu) break;
-        }
-        if (stored < eu) return;
-        if (unpaidSteam > 0) {
-            // ME power can disappear between simulation and extraction. Keep actual payments for this work tick.
-            if (steamTank != null) workingSteamCredit += FluidSlot.take(steamTank, unpaidSteam);
-            else for (var debit : money.entrySet()) {
-                workingSteamCredit += debit.getKey()
-                    .take(debit.getValue());
+            for (int i = 0, n = mExoticEnergyHatches.size(); i < n && stored < eu; i++) {
+                MTEHatch hatch = mExoticEnergyHatches.get(i);
+                if (hatch.isValid()) {
+                    stored += Math.min(
+                        eu - stored,
+                        hatch.getBaseMetaTileEntity()
+                            .getStoredEU());
+                }
+            }
+            if (stored < eu) return;
+            if (unpaidSteam > 0) {
+                // ME power can disappear between simulation and extraction. Keep actual payments for this work tick.
+                if (steamTank != null) workingSteamCredit += FluidSlot.take(steamTank, unpaidSteam);
+                else for (var debit : money.entrySet()) {
+                    workingSteamCredit += debit.getKey()
+                        .take(debit.getValue());
+                    te.markDirty();
+                }
                 te.markDirty();
             }
+            if (workingSteamCredit < steamDebit || eu > 0 && !drainEnergyInput(eu)) return;
+            workingSteamCredit -= steamDebit;
+            if (!coolingHatches.isEmpty()) coolingSteam += (long) steam * density;
+            elapsed++;
+            visual.advanced(te.getTimer());
+            nextActive = elapsed < totalTicks;
             te.markDirty();
+        } finally {
+            setActiveIfChanged(te, nextActive);
         }
-        if (workingSteamCredit < steamDebit || eu > 0 && !drainEnergyInput(eu)) return;
-        workingSteamCredit -= steamDebit;
-        if (!coolingHatches.isEmpty()) coolingSteam += (long) steam * density;
-        elapsed++;
-        visual.advanced(te.getTimer());
-        te.setActive(elapsed < totalTicks);
-        te.markDirty();
     }
 
     private void payAcceleratedTick(IGregTechTileEntity te) {
-        te.setActive(false);
-        if (admissionFault != null) return;
-        SteamFuel fuel = SteamFuel.values()[steamKind];
-        int paymentTicks = fixedSteamSettlement ? totalTicks : baseWorkTicks;
-        int step = fixedSteamSettlement ? 1 : fuel.speed();
-        int offset = elapsed * step;
-        int work = Math.min(step, paymentTicks - offset);
-        if (work <= 0) return;
-        long steam = SteamWorkBudget.charge(steamTotal, paymentTicks, offset, work);
-        long eu = SteamWorkBudget.charge(energyTotal, paymentTicks, offset, work);
-        int divisor = steamDivisor(fuel, fixedSteamSettlement);
-        drainCooling(te);
-        if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, steam, divisor, coolingHatches)) return;
-        long unpaidEnergy = Math.max(0, eu - workingEnergyCredit);
-        var energy = Iterables.concat(mEnergyHatches, mExoticEnergyHatches);
-        if (!SteamWorkBudget.hasEnergy(unpaidEnergy, energy)) return;
-        long needed = steamAccount.required(fuel, steam, divisor);
-        if (needed > Integer.MAX_VALUE) return;
-        if (needed > 0) {
-            Fluid fluid = STEAMS[steamKind].resolveFluid();
-            if (fluid == null) return;
-            Map<FluidSlot, Integer> money = new LinkedHashMap<>();
-            List<FluidSlot> supply = steamSlots();
-            supply.addAll(fluidSlots());
-            if (!reserve(supply, new FluidStack(fluid, (int) needed), money)) return;
-            try {
-                for (var debit : money.entrySet()) {
-                    int paid = debit.getKey()
-                        .take(debit.getValue());
-                    if (steamAccount.credit(fuel, paid, divisor) && legacyCoolingFuel != null
-                        && legacyCoolingFuel != fuel) {
-                        coolingSteam = 0;
-                        legacyCoolingFuel = null;
+        boolean nextActive = false;
+        try {
+            if (admissionFault != null) return;
+            SteamFuel fuel = SteamFuel.values()[steamKind];
+            int paymentTicks = fixedSteamSettlement ? totalTicks : baseWorkTicks;
+            int step = fixedSteamSettlement ? 1 : fuel.speed();
+            int offset = elapsed * step;
+            int work = Math.min(step, paymentTicks - offset);
+            if (work <= 0) return;
+            long steam = SteamWorkBudget.charge(steamTotal, paymentTicks, offset, work);
+            long eu = SteamWorkBudget.charge(energyTotal, paymentTicks, offset, work);
+            int divisor = steamDivisor(fuel, fixedSteamSettlement);
+            drainCooling(te);
+            if (!SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, steam, divisor, coolingHatches)) return;
+            long unpaidEnergy = Math.max(0, eu - workingEnergyCredit);
+            var energy = Iterables.concat(mEnergyHatches, mExoticEnergyHatches);
+            if (!SteamWorkBudget.hasEnergy(unpaidEnergy, energy)) return;
+            long needed = steamAccount.required(fuel, steam, divisor);
+            if (needed > Integer.MAX_VALUE) return;
+            if (needed > 0) {
+                Fluid fluid = STEAMS[steamKind].resolveFluid();
+                if (fluid == null) return;
+                MTEHatch fastSteamTank = null;
+                for (int i = 0, n = steamHatches.size(); i < n; i++) {
+                    MTEHatch hatch = steamHatches.get(i);
+                    FluidStack contents = FluidSlot.get(hatch);
+                    if (contents == null || contents.getFluid() != fluid
+                        || contents.tag != null
+                        || contents.amount <= 0) continue;
+                    if (CenterSteadyStateGate.canUseFastSteamTank(true, false, contents.amount, needed)) {
+                        fastSteamTank = hatch;
                     }
-                    if (paid > 0) te.markDirty();
+                    break;
                 }
-            } catch (RuntimeException failure) {
-                admissionFault = new NBTTagCompound();
-                admissionFault.setString(
-                    "Reason",
-                    "working_steam:" + failure.getClass()
-                        .getName());
-                admissionFault.setLong("Sequence", sequence);
-                te.markDirty();
-                return;
+                if (fastSteamTank != null) {
+                    try {
+                        int paid = FluidSlot.take(fastSteamTank, (int) needed);
+                        if (steamAccount.credit(fuel, paid, divisor) && legacyCoolingFuel != null
+                            && legacyCoolingFuel != fuel) {
+                            coolingSteam = 0;
+                            legacyCoolingFuel = null;
+                        }
+                        if (paid > 0) te.markDirty();
+                    } catch (RuntimeException failure) {
+                        admissionFault = new NBTTagCompound();
+                        admissionFault.setString(
+                            "Reason",
+                            "working_steam:" + failure.getClass()
+                                .getName());
+                        admissionFault.setLong("Sequence", sequence);
+                        te.markDirty();
+                        return;
+                    }
+                } else {
+                    Map<FluidSlot, Integer> money = new LinkedHashMap<>();
+                    List<FluidSlot> supply = steamSlots();
+                    supply.addAll(fluidSlots());
+                    if (!reserve(supply, new FluidStack(fluid, (int) needed), money)) return;
+                    try {
+                        for (var debit : money.entrySet()) {
+                            int paid = debit.getKey()
+                                .take(debit.getValue());
+                            if (steamAccount.credit(fuel, paid, divisor) && legacyCoolingFuel != null
+                                && legacyCoolingFuel != fuel) {
+                                coolingSteam = 0;
+                                legacyCoolingFuel = null;
+                            }
+                            if (paid > 0) te.markDirty();
+                        }
+                    } catch (RuntimeException failure) {
+                        admissionFault = new NBTTagCompound();
+                        admissionFault.setString(
+                            "Reason",
+                            "working_steam:" + failure.getClass()
+                                .getName());
+                        admissionFault.setLong("Sequence", sequence);
+                        te.markDirty();
+                        return;
+                    }
+                }
+                if (steamAccount.required(fuel, steam, divisor) != 0) return;
             }
-            if (steamAccount.required(fuel, steam, divisor) != 0) return;
-        }
-        if (unpaidEnergy > 0) {
-            workingEnergyCredit += SteamWorkBudget.takeEnergy(unpaidEnergy, energy);
+            if (unpaidEnergy > 0) {
+                workingEnergyCredit += SteamWorkBudget.takeEnergy(unpaidEnergy, energy);
+                te.markDirty();
+            }
+            boolean collectCooling = !coolingHatches.isEmpty();
+            if (workingEnergyCredit < eu || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling))
+                return;
+            workingEnergyCredit -= eu;
+            if (collectCooling) drainCooling(te);
+            elapsed++;
+            visual.advanced(te.getTimer());
+            nextActive = elapsed < totalTicks;
             te.markDirty();
+        } finally {
+            setActiveIfChanged(te, nextActive);
         }
-        boolean collectCooling = !coolingHatches.isEmpty();
-        if (workingEnergyCredit < eu || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling)) return;
-        workingEnergyCredit -= eu;
-        if (collectCooling) drainCooling(te);
-        elapsed++;
-        visual.advanced(te.getTimer());
-        te.setActive(elapsed < totalTicks);
-        te.markDirty();
     }
 
     private void drainCooling(IGregTechTileEntity te) {
@@ -2642,10 +2791,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 .clone();
         java.util.Arrays.fill(modules, 0);
         java.util.Arrays.fill(grades, 0);
+        installedModuleCount = 0;
+        towerFireboxSynced = false;
         for (int i = 0; i < types.length && i < levels.length && i < grades.length; i++) {
             if (types[i] >= 0 && types[i] < MODULES.length && levels[i] > 0 && levels[i] <= 3) {
                 modules[i] = types[i];
                 grades[i] = levels[i];
+                installedModuleCount++;
             }
         }
         selectedSlot = Math.floorMod(tag.getInteger("CenterPad"), 36);

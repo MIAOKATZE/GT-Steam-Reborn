@@ -15,6 +15,11 @@ public final class TileRuinMechanism extends TileEntity {
     public String siteId = "", role = "";
     public int nodeIndex = -1, objectiveIndex = -1, zone = -1;
 
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
     public void initialize(String id, RuinsBlueprint.Node n) {
         siteId = id;
         role = n.role;

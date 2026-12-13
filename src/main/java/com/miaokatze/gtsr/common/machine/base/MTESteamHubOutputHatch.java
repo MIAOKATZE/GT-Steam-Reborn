@@ -61,6 +61,14 @@ public class MTESteamHubOutputHatch extends MTEHatchOutput {
     }
 
     @Override
+    public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        if (mController != null && mController.isFormed()) {
+            return;
+        }
+        super.onPostTick(aBaseMetaTileEntity, aTick);
+    }
+
+    @Override
     public FluidStack drain(int maxDrain, boolean doDrain) {
         if (mOverflowOutput && mController != null && mController.isFormed()) {
             long capacity = mController.getTotalCapacity();

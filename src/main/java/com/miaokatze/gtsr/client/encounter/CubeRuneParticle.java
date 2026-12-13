@@ -135,53 +135,56 @@ public final class CubeRuneParticle {
             owner = mc.theWorld;
         }
         if (owner == null || mc.thePlayer == null || mc.isGamePaused()) return;
-        Iterator<CubeRuneParticle> it = particles.iterator();
-        while (it.hasNext()) {
-            CubeRuneParticle c = it.next();
-            if (++c.age >= c.life) it.remove();
+        if (!particles.isEmpty()) {
+            Iterator<CubeRuneParticle> it = particles.iterator();
+            while (it.hasNext()) {
+                CubeRuneParticle c = it.next();
+                if (++c.age >= c.life) it.remove();
+            }
         }
-        Iterator<BodyRune> bodyIt = bodyRunes.iterator();
-        while (bodyIt.hasNext()) {
-            BodyRune rune = bodyIt.next();
-            Entity source = owner.getEntityByID(rune.entity);
-            if (++rune.age >= 24 || source == null
-                || !source.getUniqueID()
-                    .equals(rune.source)
-                || !bodyActive(source)) bodyIt.remove();
+        if (!bodyRunes.isEmpty()) {
+            Iterator<BodyRune> bodyIt = bodyRunes.iterator();
+            while (bodyIt.hasNext()) {
+                BodyRune rune = bodyIt.next();
+                Entity source = owner.getEntityByID(rune.entity);
+                if (++rune.age >= 24 || source == null
+                    || !source.getUniqueID()
+                        .equals(rune.source)
+                    || !bodyActive(source)) bodyIt.remove();
+            }
         }
+        long now = owner.getTotalWorldTime();
+        boolean trackLoaded = !deathSeen.isEmpty() || !spawnSeen.isEmpty();
+        java.util.Set<java.util.UUID> loaded = trackLoaded ? new java.util.HashSet<>() : null;
         int bodyBudget = 6;
         for (Object object : owner.loadedEntityList) {
             if (!(object instanceof Entity)) continue;
-            Entity source = (Entity) object;
-            if (!bodyActive(source) || mc.thePlayer.getDistanceSqToEntity(source) > 64 * 64
-                || source.ticksExisted % 4 != 0) continue;
-            boolean king = source instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-            int kind = king ? 0
-                : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source).getKind()
-                    == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC02 ? 1 : 2;
-            boolean awakening = king
-                ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source)
-                    .getEncounterState() == 1
-                : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source).getIndustrialBossStage()
-                    == 1;
-            int skill = king
-                ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source).getSkillId()
-                : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source).getSkillId();
-            int mask = BossSkillVisuals.recentMask(source) | (skill > 0 ? 1 << (skill - 1) : 0);
-            if (king
-                && ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source).getMeteorTicks()
-                    >= 0)
-                mask |= 4;
-            for (int i = 0; i < 2 && bodyBudget > 0 && bodyRunes.size() < 96; i++, bodyBudget--)
-                bodyRunes.add(new BodyRune(source, kind, mask, source.ticksExisted * 2 + i, awakening));
-            if (bodyBudget <= 0) break;
-        }
-        long now = owner.getTotalWorldTime();
-        java.util.Set<java.util.UUID> loaded = new java.util.HashSet<>();
-        for (Object object : owner.loadedEntityList) {
-            if (!(object instanceof Entity)) continue;
             Entity e = (Entity) object;
-            loaded.add(e.getUniqueID());
+            if (loaded != null) loaded.add(e.getUniqueID());
+            if (bodyBudget > 0 && bodyRunes.size() < 96
+                && bodyActive(e)
+                && mc.thePlayer.getDistanceSqToEntity(e) <= 64 * 64
+                && e.ticksExisted % 4 == 0) {
+                boolean king = e instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+                int kind = king ? 0
+                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getKind()
+                        == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC02 ? 1 : 2;
+                boolean awakening = king
+                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e)
+                        .getEncounterState() == 1
+                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getIndustrialBossStage()
+                        == 1;
+                int skill = king
+                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e).getSkillId()
+                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getSkillId();
+                int mask = BossSkillVisuals.recentMask(e) | (skill > 0 ? 1 << (skill - 1) : 0);
+                if (king
+                    && ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e).getMeteorTicks()
+                        >= 0)
+                    mask |= 4;
+                for (int i = 0; i < 2 && bodyBudget > 0 && bodyRunes.size() < 96; i++, bodyBudget--)
+                    bodyRunes.add(new BodyRune(e, kind, mask, e.ticksExisted * 2 + i, awakening));
+            }
             if (e instanceof ProsperityDeathVisual) {
                 ProsperityDeathVisual visual = (ProsperityDeathVisual) e;
                 if (visual.getDeathAnimationTicks() > 0 && !deathSeen.contains(e.getUniqueID())
@@ -189,6 +192,7 @@ public final class CubeRuneParticle {
                     && mc.thePlayer.getDistanceSqToEntity(e) < 64 * 64) {
                     deaths.put(e.getUniqueID(), new DeathBurst(e, visual, now));
                     deathSeen.add(e.getUniqueID());
+                    if (loaded != null) loaded.add(e.getUniqueID());
                 }
             }
             if (e instanceof EntityEncounterBase && !e.isDead
@@ -201,6 +205,7 @@ public final class CubeRuneParticle {
                 && mc.thePlayer.getDistanceSqToEntity(e) < 64 * 64) {
                 spawns.put(e.getUniqueID(), new SpawnRune(e, now));
                 spawnSeen.add(e.getUniqueID());
+                if (loaded != null) loaded.add(e.getUniqueID());
             }
             if (e instanceof com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile) {
                 com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile bolt = (com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile) e;
@@ -219,24 +224,30 @@ public final class CubeRuneParticle {
                     12);
             }
         }
-        Iterator<DeathBurst> dead = deaths.values()
-            .iterator();
-        while (dead.hasNext()) {
-            DeathBurst burst = dead.next();
-            if (now - burst.born >= BoundedDeathVisual.duration(burst.gold)) dead.remove();
+        if (!deaths.isEmpty()) {
+            Iterator<DeathBurst> dead = deaths.values()
+                .iterator();
+            while (dead.hasNext()) {
+                DeathBurst burst = dead.next();
+                if (now - burst.born >= BoundedDeathVisual.duration(burst.gold)) dead.remove();
+            }
         }
-        deathSeen.retainAll(loaded);
-        spawnSeen.retainAll(loaded);
-        Iterator<SpawnRune> births = spawns.values()
-            .iterator();
-        while (births.hasNext()) {
-            SpawnRune spawn = births.next();
-            Entity source = owner.getEntityByID(spawn.entity);
-            if (now - spawn.born >= 32 || source == null
-                || source.isDead
-                || !source.getUniqueID()
-                    .equals(spawn.source))
-                births.remove();
+        if (loaded != null) {
+            if (!deathSeen.isEmpty()) deathSeen.retainAll(loaded);
+            if (!spawnSeen.isEmpty()) spawnSeen.retainAll(loaded);
+        }
+        if (!spawns.isEmpty()) {
+            Iterator<SpawnRune> births = spawns.values()
+                .iterator();
+            while (births.hasNext()) {
+                SpawnRune spawn = births.next();
+                Entity source = owner.getEntityByID(spawn.entity);
+                if (now - spawn.born >= 32 || source == null
+                    || source.isDead
+                    || !source.getUniqueID()
+                        .equals(spawn.source))
+                    births.remove();
+            }
         }
     }
 

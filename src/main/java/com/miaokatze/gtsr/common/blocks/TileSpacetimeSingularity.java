@@ -18,9 +18,31 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
 
     private final SpacetimeAttraction attraction = new SpacetimeAttraction();
     private int ownerX, ownerY, ownerZ, ownerDimension, preheatTicks;
+    private int lastSyncedPreheat = Integer.MIN_VALUE;
     private ForgeDirection front = ForgeDirection.NORTH;
-    private boolean hasOwner, leased, active, visible;
+    private boolean hasOwner, leased, active, visible, orphanChecked;
     private long heartbeat, lastSync = Long.MIN_VALUE;
+    private Vec3 cachedCentre;
+    private int cachedCentreX = Integer.MIN_VALUE, cachedCentreY = Integer.MIN_VALUE, cachedCentreZ = Integer.MIN_VALUE;
+
+    /** Pure-Java zero-idle gating helpers (zero MC/GT {@code <clinit>} dependency). */
+    public static final class FastPath {
+
+        public static final long SYNC_INTERVAL_TICKS = 20L;
+        public static final long ORPHAN_CHECK_INTERVAL_TICKS = 20L;
+
+        private FastPath() {}
+
+        public static boolean shouldSyncCalibration(boolean stateChanged, int preheatTicks, int lastSyncedPreheat,
+            long heartbeat, long lastSync) {
+            if (stateChanged || lastSync == Long.MIN_VALUE) return true;
+            return preheatTicks != lastSyncedPreheat && heartbeat - lastSync >= SYNC_INTERVAL_TICKS;
+        }
+
+        public static boolean shouldCheckOrphanOwner(boolean hasOwner, boolean orphanChecked, long worldTime) {
+            return hasOwner && (!orphanChecked || (worldTime % ORPHAN_CHECK_INTERVAL_TICKS) == 0L);
+        }
+    }
 
     public TileSpacetimeSingularity() {
         setParams(32, 0, 0, -1, ATTRIBUTE_NULL_PLUS, "light_blue", 16);
@@ -45,6 +67,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
         ownerZ = owner.getZCoord();
         ownerDimension = owner.getWorld().provider.dimensionId;
         hasOwner = true;
+        orphanChecked = false;
         front = direction;
         preheatTicks = Math.max(0, Math.min(600, ticks));
         heartbeat = worldObj.getTotalWorldTime();
@@ -54,7 +77,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
         changed |= visible != nextVisible;
         visible = nextVisible;
         if (!active) attraction.releaseAll();
-        if (changed || heartbeat - lastSync >= 20 || lastSync == Long.MIN_VALUE) sync();
+        if (FastPath.shouldSyncCalibration(changed, preheatTicks, lastSyncedPreheat, heartbeat, lastSync)) sync();
     }
 
     public boolean ownedBy(IGregTechTileEntity owner) {
@@ -108,9 +131,12 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
             refreshClientFx();
             return;
         }
+        long now = worldObj.getTotalWorldTime();
         if (!leased) {
             // A persisted identity survives its lease. Retire orphan cores only after the owner chunk loads.
-            if (hasOwner && worldObj.blockExists(ownerX, ownerY, ownerZ)) {
+            if (FastPath.shouldCheckOrphanOwner(hasOwner, orphanChecked, now)
+                && worldObj.blockExists(ownerX, ownerY, ownerZ)) {
+                orphanChecked = true;
                 TileEntity tile = worldObj.getTileEntity(ownerX, ownerY, ownerZ);
                 boolean valid = tile instanceof IGregTechTileEntity && ownedBy((IGregTechTileEntity) tile)
                     && ((IGregTechTileEntity) tile).getMetaTileEntity() instanceof MTESpacetimeCalibration
@@ -122,7 +148,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
             }
             return;
         }
-        if (worldObj.getTotalWorldTime() - heartbeat > 40 || !worldObj.blockExists(ownerX, ownerY, ownerZ)) {
+        if (now - heartbeat > 40 || !worldObj.blockExists(ownerX, ownerY, ownerZ)) {
             shutdown();
             return;
         }
@@ -145,13 +171,23 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
             attraction.releaseAll();
             return;
         }
-        attraction.tick(machine, Vec3.createVectorHelper(xCoord + .5, yCoord + .5, zCoord + .5));
+        attraction.tick(machine, centreVec());
+    }
+
+    private Vec3 centreVec() {
+        if (cachedCentre == null || cachedCentreX != xCoord || cachedCentreY != yCoord || cachedCentreZ != zCoord) {
+            cachedCentreX = xCoord;
+            cachedCentreY = yCoord;
+            cachedCentreZ = zCoord;
+            cachedCentre = Vec3.createVectorHelper(xCoord + .5, yCoord + .5, zCoord + .5);
+        }
+        return cachedCentre;
     }
 
     public void shutdown() {
         boolean changed = leased || visible || active;
         attraction.releaseAll();
-        leased = active = visible = false;
+        leased = active = visible = orphanChecked = false;
         preheatTicks = 0;
         if (changed && worldObj != null && !worldObj.isRemote) sync();
     }
@@ -160,6 +196,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         lastSync = worldObj.getTotalWorldTime();
+        lastSyncedPreheat = preheatTicks;
     }
 
     @Override
@@ -218,5 +255,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
         visible = clientPacket && tag.getBoolean("calibrationVisible");
         // NBT restores visuals only. Server attraction requires a fresh machine heartbeat.
         leased = false;
+        orphanChecked = false;
+        lastSyncedPreheat = Integer.MIN_VALUE;
     }
 }

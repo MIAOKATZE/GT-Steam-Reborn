@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import java.util.WeakHashMap;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.MathHelper;
@@ -22,6 +24,17 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Server authority for progress and structure membership. */
 public final class EncounterProgress {
+
+    private final WeakHashMap<EntityPlayerMP, Boolean> activePlayers = new WeakHashMap<>();
+
+    public static final class FastPath {
+
+        private FastPath() {}
+
+        public static boolean shouldSendScenePacket(boolean activeNow, boolean wasActive) {
+            return activeNow || wasActive;
+        }
+    }
 
     public static String encounterAt(EntityPlayer player) {
         if (!(player.worldObj.provider instanceof WorldProviderProsperityRuins)) return null;
@@ -43,7 +56,7 @@ public final class EncounterProgress {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)
             || event.player.ticksExisted % 10 != 0) return;
         EntityPlayerMP p = (EntityPlayerMP) event.player;
-        SceneBossSignal signal = new SceneBossSignal();
+        SceneBossSignal signal = null;
         if (p.isEntityAlive() && !(p instanceof FakePlayer)
             && p.worldObj.provider instanceof WorldProviderProsperityRuins) {
             String id = encounterAt(p);
@@ -58,6 +71,7 @@ public final class EncounterProgress {
                     if (kind == 0 || !RemasterOriginalContract.withinGeneratedSite(p, site)) continue;
                     RemasterRuntime.BossStatus boss = RemasterRuntime.bossStatus(p.worldObj, site.id());
                     if (boss == null) continue;
+                    signal = new SceneBossSignal();
                     signal.kind = kind;
                     signal.site = site.id();
                     signal.code = boss.bossCode;
@@ -72,7 +86,12 @@ public final class EncounterProgress {
                 }
             }
         }
-        EncounterNetwork.scene(p, signal);
+        boolean activeNow = signal != null && signal.kind != 0;
+        boolean wasActive = activePlayers.containsKey(p);
+        if (!FastPath.shouldSendScenePacket(activeNow, wasActive)) return;
+        if (activeNow) activePlayers.put(p, Boolean.TRUE);
+        else activePlayers.remove(p);
+        EncounterNetwork.scene(p, signal != null ? signal : new SceneBossSignal());
     }
 
     /** Snapshot the native authority without changing its guard/proximity activation rules. */

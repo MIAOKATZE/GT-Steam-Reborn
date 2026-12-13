@@ -157,7 +157,7 @@ public final class CombatEffectsClient
             world = null;
             return;
         }
-        if (mc.isGamePaused()) return;
+        if (mc.isGamePaused() || active.isEmpty()) return;
         int budget = 48;
         Iterator<Visual> it = active.values()
             .iterator();

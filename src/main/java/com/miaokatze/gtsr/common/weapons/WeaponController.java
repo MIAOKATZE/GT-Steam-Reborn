@@ -214,6 +214,7 @@ public final class WeaponController {
             if (c.reload && !s.reloadDown) startReload(s);
             s.reloadDown = c.reload;
         }
+        if (sessions.isEmpty()) return;
         Iterator<Session> it = sessions.values()
             .iterator();
         while (it.hasNext()) {

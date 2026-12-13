@@ -36,6 +36,7 @@ public class MTEDistilledWaterHatch extends MTEHatchFluidGenerator {
     private static final int REFILL_INTERVAL_TICKS = 500;
 
     private static IIconContainer OVERLAY_DISTILLED_WATER;
+    private static Fluid sDistilledWaterFluid;
     private boolean mInitialFillDone = false;
 
     public MTEDistilledWaterHatch(int aID, String aName, String aNameRegional) {
@@ -61,10 +62,10 @@ public class MTEDistilledWaterHatch extends MTEHatchFluidGenerator {
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
-        // 放置（或重新加载）后的首个 tick 立即补满一次
+        // 放置（或重新加载）后的首个 tick 立即补满一次（已满则跳过 FluidStack 分配）
         if (!mInitialFillDone) {
             mInitialFillDone = true;
-            if (aBaseMetaTileEntity.isServerSide()) {
+            if (aBaseMetaTileEntity.isServerSide() && (mFluid == null || mFluid.amount < GENERATED_AMOUNT)) {
                 this.fill(new FluidStack(getFluidToGenerate(), GENERATED_AMOUNT), true);
             }
         }
@@ -77,8 +78,14 @@ public class MTEDistilledWaterHatch extends MTEHatchFluidGenerator {
 
     @Override
     public Fluid getFluidToGenerate() {
-        return GTModHandler.getDistilledWater(1)
-            .getFluid();
+        Fluid cached = sDistilledWaterFluid;
+        if (cached != null) return cached;
+        FluidStack stack = GTModHandler.getDistilledWater(1);
+        if (stack != null) {
+            cached = stack.getFluid();
+            sDistilledWaterFluid = cached;
+        }
+        return cached;
     }
 
     @Override

@@ -135,69 +135,77 @@ public final class AnchorIntent {
         @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            for (int drained = 0; drained < 128; drained++) {
-                Pending incoming;
-                synchronized (QUEUE) {
-                    incoming = QUEUE.poll();
-                    if (incoming == null) break;
+            boolean hasQueued = QUEUED.get() > 0;
+            if (!hasQueued && WAITING.isEmpty() && USES.isEmpty()) return;
+            if (hasQueued) {
+                for (int drained = 0; drained < 128; drained++) {
+                    Pending incoming;
+                    synchronized (QUEUE) {
+                        incoming = QUEUE.poll();
+                        if (incoming == null) break;
+                    }
+                    EntityPlayerMP p = incoming.player;
+                    if (p == null || incoming.handler.playerEntity != p
+                        || p.playerNetServerHandler != incoming.handler
+                        || !incoming.handler.netManager.isChannelOpen()
+                        || System.nanoTime() - incoming.receivedNanos > 500000000L) {
+                        QUEUED.decrementAndGet();
+                        continue;
+                    }
+                    UUID id = p.getUniqueID();
+                    incoming.firstTick = p.ticksExisted;
+                    if (WAITING.containsKey(id)) {
+                        QUEUED.decrementAndGet();
+                        continue;
+                    }
+                    WAITING.put(id, incoming);
                 }
-                EntityPlayerMP p = incoming.player;
-                if (p == null || incoming.handler.playerEntity != p
-                    || p.playerNetServerHandler != incoming.handler
-                    || !incoming.handler.netManager.isChannelOpen()
-                    || System.nanoTime() - incoming.receivedNanos > 500000000L) {
-                    QUEUED.decrementAndGet();
-                    continue;
-                }
-                UUID id = p.getUniqueID();
-                incoming.firstTick = p.ticksExisted;
-                if (WAITING.containsKey(id)) {
-                    QUEUED.decrementAndGet();
-                    continue;
-                }
-                WAITING.put(id, incoming);
             }
-            java.util.Iterator<Map.Entry<UUID, Pending>> it = WAITING.entrySet()
-                .iterator();
-            while (it.hasNext()) {
-                Map.Entry<UUID, Pending> entry = it.next();
-                Pending pending = entry.getValue();
-                EntityPlayerMP p = pending.player;
-                boolean connected = p != null && pending.handler.playerEntity == p
-                    && p.playerNetServerHandler == pending.handler
-                    && pending.handler.netManager.isChannelOpen();
-                Use use = USES.get(entry.getKey());
-                if (connected && use == null
-                    && p.ticksExisted - pending.firstTick < 5
-                    && System.nanoTime() - pending.receivedNanos <= 500000000L) continue;
-                it.remove();
-                QUEUED.decrementAndGet();
-                if (!connected) {
-                    if (use != null && use.player == p) USES.remove(entry.getKey());
+            if (!WAITING.isEmpty()) {
+                java.util.Iterator<Map.Entry<UUID, Pending>> it = WAITING.entrySet()
+                    .iterator();
+                while (it.hasNext()) {
+                    Map.Entry<UUID, Pending> entry = it.next();
+                    Pending pending = entry.getValue();
+                    EntityPlayerMP p = pending.player;
+                    boolean connected = p != null && pending.handler.playerEntity == p
+                        && p.playerNetServerHandler == pending.handler
+                        && pending.handler.netManager.isChannelOpen();
+                    Use use = USES.get(entry.getKey());
+                    if (connected && use == null
+                        && p.ticksExisted - pending.firstTick < 5
+                        && System.nanoTime() - pending.receivedNanos <= 500000000L) continue;
+                    it.remove();
+                    QUEUED.decrementAndGet();
+                    if (!connected) {
+                        if (use != null && use.player == p) USES.remove(entry.getKey());
+                        LastMark last = LAST.get(entry.getKey());
+                        if (last != null && last.player.get() == p) LAST.remove(entry.getKey());
+                        continue;
+                    }
+                    ItemStack held = p.getHeldItem();
+                    if (use == null || use.player != p
+                        || System.nanoTime() - pending.receivedNanos > 500000000L
+                        || p.ticksExisted - use.tick < 0
+                        || p.ticksExisted - use.tick > 5
+                        || held != use.stack
+                        || held == null
+                        || !(held.getItem() instanceof SpacetimeAnchorBeacon)
+                        || !SpacetimeTravel.eligible(p)) continue;
                     LastMark last = LAST.get(entry.getKey());
-                    if (last != null && last.player.get() == p) LAST.remove(entry.getKey());
-                    continue;
+                    if (last != null && last.player.get() == p && p.ticksExisted - last.tick < 5) continue;
+                    USES.remove(entry.getKey());
+                    LAST.put(entry.getKey(), new LastMark(p));
+                    p.stopUsingItem();
+                    SpacetimeTravel.mark(p, held);
                 }
-                ItemStack held = p.getHeldItem();
-                if (use == null || use.player != p
-                    || System.nanoTime() - pending.receivedNanos > 500000000L
-                    || p.ticksExisted - use.tick < 0
-                    || p.ticksExisted - use.tick > 5
-                    || held != use.stack
-                    || held == null
-                    || !(held.getItem() instanceof SpacetimeAnchorBeacon)
-                    || !SpacetimeTravel.eligible(p)) continue;
-                LastMark last = LAST.get(entry.getKey());
-                if (last != null && last.player.get() == p && p.ticksExisted - last.tick < 5) continue;
-                USES.remove(entry.getKey());
-                LAST.put(entry.getKey(), new LastMark(p));
-                p.stopUsingItem();
-                SpacetimeTravel.mark(p, held);
             }
-            USES.entrySet()
-                .removeIf(
-                    e -> e.getValue().tick + 10 < e.getValue().player.ticksExisted
-                        || !SpacetimeTravel.eligible(e.getValue().player));
+            if (!USES.isEmpty()) {
+                USES.entrySet()
+                    .removeIf(
+                        e -> e.getValue().tick + 10 < e.getValue().player.ticksExisted
+                            || !SpacetimeTravel.eligible(e.getValue().player));
+            }
             if (LAST.size() > 1024) LAST.clear();
         }
     }

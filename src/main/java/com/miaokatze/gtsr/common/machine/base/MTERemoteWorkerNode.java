@@ -116,6 +116,67 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     private int mWorkChunkRequestRetryTicks = 0;
     private int mHubChunkRefreshTicks = 0;
     private int mHubChunkRetryDelay = 0;
+    private int mRegistrationBackoffDelay = 0;
+    private final WorkerChunkCadence mChunkCadence = new WorkerChunkCadence();
+    private IGregTechTileEntity mCachedHubBase;
+    private IHubArray mCachedHub;
+
+    /**
+     * Pure-Java steady-state cadence and transition helper for {@link #updateChunkLoading}.
+     * Gates redundant per-tick ticket verification to a 20-tick cadence once self-chunk is active,
+     * while reacting immediately to binding, chunkloader-enable, or work-permission transitions.
+     */
+    public static final class WorkerChunkCadence {
+
+        public static final int SELF_VERIFY_INTERVAL = 20;
+
+        private boolean hasActiveTicket = false;
+        private int selfVerifyTicks = 0;
+
+        public boolean needsReleaseWhenInactive(boolean selfChunkRequested, boolean workChunksRequested) {
+            return hasActiveTicket || selfChunkRequested || workChunksRequested;
+        }
+
+        public void onReleasedAll() {
+            hasActiveTicket = false;
+            selfVerifyTicks = 0;
+        }
+
+        public void onTicketAcquired() {
+            hasActiveTicket = true;
+            selfVerifyTicks = SELF_VERIFY_INTERVAL - 1;
+        }
+
+        /**
+         * Returns true when {@code RemoteWorkerChunkTickets.hasSelf} should be queried this tick:
+         * immediately if {@code selfChunkRequested} is false, or once every {@value #SELF_VERIFY_INTERVAL} ticks
+         * while in steady state.
+         */
+        public boolean shouldVerifySelfTicket(boolean selfChunkRequested) {
+            if (!selfChunkRequested) {
+                selfVerifyTicks = 0;
+                return true;
+            }
+            if (selfVerifyTicks > 0) {
+                selfVerifyTicks--;
+                return false;
+            }
+            selfVerifyTicks = SELF_VERIFY_INTERVAL - 1;
+            return true;
+        }
+
+        public void onSelfVerified(boolean present) {
+            if (present) {
+                hasActiveTicket = true;
+            } else {
+                selfVerifyTicks = 0;
+            }
+        }
+
+        public boolean hasActiveTicket() {
+            return hasActiveTicket;
+        }
+    }
 
     public MTERemoteWorkerNode(int aID, String aName, String aNameRegional, int aInvSlotCount) {
         super(aID, aName, aNameRegional, aInvSlotCount);
@@ -195,6 +256,10 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         mPendingMiningPipe = ItemStack.loadItemStackFromNBT(aNBT.getCompoundTag("gtsr.pendingMiningPipe"));
         mHubChunkRefreshTicks = 0;
         mHubChunkRetryDelay = 0;
+        mRegistrationBackoffDelay = 0;
+        mCachedHubBase = null;
+        mCachedHub = null;
+        mChunkCadence.onReleasedAll();
         if (aNBT.hasKey("gtsr.hubPos")) {
             NBTTagCompound hubTag = aNBT.getCompoundTag("gtsr.hubPos");
             mHubX = hubTag.getInteger("x");
@@ -288,25 +353,35 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         if (!mRegistered && isBound() && aTick >= mNextRegistrationTick) {
             mRegistered = registerWithHub(aBaseMetaTileEntity);
             if (!mRegistered) {
-                mNextRegistrationTick = aTick + 20;
+                mRegistrationBackoffDelay = MTEFilteredCacheNode.RegistrationBackoff
+                    .nextFailureDelay(mRegistrationBackoffDelay);
+                mNextRegistrationTick = aTick + mRegistrationBackoffDelay;
+            } else {
+                mRegistrationBackoffDelay = 0;
             }
         }
 
         updateChunkLoading(aBaseMetaTileEntity);
 
-        aBaseMetaTileEntity.setActive(mIsWorking);
+        if (aBaseMetaTileEntity.isActive() != mIsWorking) {
+            aBaseMetaTileEntity.setActive(mIsWorking);
+        }
         mIsWorking = false;
     }
 
     @Override
     public void onRemoval() {
         // 节点被移除时释放全部区块加载 ticket，避免残留强制加载
+        mCachedHubBase = null;
+        mCachedHub = null;
         releaseAllChunks();
         super.onRemoval();
     }
 
     @Override
     public void onUnload() {
+        mCachedHubBase = null;
+        mCachedHub = null;
         releaseAllChunks();
         super.onUnload();
     }
@@ -319,7 +394,9 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
      */
     protected void updateChunkLoading(IGregTechTileEntity aBaseMetaTileEntity) {
         if (!GTValues.enableChunkloaders) {
-            releaseAllChunks();
+            if (mChunkCadence.needsReleaseWhenInactive(mSelfChunkRequested, mWorkChunksRequested)) {
+                releaseAllChunks();
+            }
             return;
         }
         if (mSelfChunkRequestRetryTicks > 0) {
@@ -331,11 +408,14 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
 
         if (isBound()) {
             // A hub drives the node. Keep both ends of the control chain alive, resolving only
-            mSelfChunkRequested = RemoteWorkerChunkTickets.hasSelf((TileEntity) aBaseMetaTileEntity);
+            // existing loaded worlds/chunks; verify self ticket on a 20-tick cadence once steady.
+            if (mChunkCadence.shouldVerifySelfTicket(mSelfChunkRequested)) {
+                mSelfChunkRequested = RemoteWorkerChunkTickets.hasSelf((TileEntity) aBaseMetaTileEntity);
+                mChunkCadence.onSelfVerified(mSelfChunkRequested);
+            }
             if (!mSelfChunkRequested && mSelfChunkRequestRetryTicks == 0) {
                 requestSelfChunk();
             }
-            // existing loaded worlds/chunks; the normal registration retry may reconnect later.
             if (mSelfChunkRequested && mHubChunkRefreshTicks-- <= 0) {
                 World hubWorld = DimensionManager.getWorld(mHubDim);
                 // Only normal node ticks may reopen the bound controller chunk in an existing
@@ -344,8 +424,14 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
                 TileEntity hub = hubWorld != null && hubWorld.blockExists(mHubX, mHubY, mHubZ)
                     ? hubWorld.getTileEntity(mHubX, mHubY, mHubZ)
                     : null;
-                if (!(hub instanceof IGregTechTileEntity gt) || !(gt.getMetaTileEntity() instanceof IHubArray))
+                if (!(hub instanceof IGregTechTileEntity gt) || !(gt.getMetaTileEntity() instanceof IHubArray)) {
                     hub = null;
+                    mCachedHubBase = null;
+                    mCachedHub = null;
+                } else {
+                    mCachedHubBase = gt;
+                    mCachedHub = (IHubArray) gt.getMetaTileEntity();
+                }
                 RemoteWorkerChunkTickets.bindHub((TileEntity) aBaseMetaTileEntity, hub);
                 if (hub != null) {
                     mHubChunkRetryDelay = 0;
@@ -365,8 +451,8 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
                 // 停止工作时仅释放工作范围区块，保留自身区块加载
                 releaseWorkChunks();
             }
-        } else {
-            // 完全解绑或移除时释放全部 ticket
+        } else if (mChunkCadence.needsReleaseWhenInactive(mSelfChunkRequested, mWorkChunksRequested)) {
+            // 完全解绑或移除时释放全部 ticket（仅在持有 ticket 时执行，稳态零开销）
             releaseAllChunks();
         }
     }
@@ -384,6 +470,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         if (RemoteWorkerChunkTickets.ensure((TileEntity) base, java.util.Collections.singletonList(selfChunk))) {
             mSelfChunkRequested = true;
             mSelfChunkRequestRetryTicks = 0;
+            mChunkCadence.onTicketAcquired();
         } else {
             mSelfChunkRequestRetryTicks = CHUNK_REQUEST_RETRY_DELAY;
         }
@@ -402,6 +489,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         if (allLoaded) {
             mWorkChunksRequested = true;
             mWorkChunkRequestRetryTicks = 0;
+            mChunkCadence.onTicketAcquired();
         } else {
             mWorkChunkRequestRetryTicks = CHUNK_REQUEST_RETRY_DELAY;
         }
@@ -466,6 +554,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         mWorkChunkRequestRetryTicks = 0;
         mHubChunkRefreshTicks = 0;
         mHubChunkRetryDelay = 0;
+        mChunkCadence.onReleasedAll();
     }
 
     /**
@@ -554,11 +643,30 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
             aBaseMetaTileEntity.getZCoord(),
             aBaseMetaTileEntity.getWorld().provider.dimensionId,
             mIsOutputMode);
+        mCachedHubBase = gte;
+        mCachedHub = hub;
         return true;
     }
 
     protected IHubArray getBoundHub() {
-        if (!isBound()) return null;
+        if (!isBound()) {
+            mCachedHubBase = null;
+            mCachedHub = null;
+            return null;
+        }
+        if (mCachedHub != null && mCachedHubBase != null
+            && !mCachedHubBase.isDead()
+            && mCachedHubBase.getMetaTileEntity() == mCachedHub
+            && mCachedHubBase.getXCoord() == mHubX
+            && mCachedHubBase.getYCoord() == mHubY
+            && mCachedHubBase.getZCoord() == mHubZ) {
+            World cachedWorld = mCachedHubBase.getWorld();
+            if (cachedWorld != null && cachedWorld.provider != null && cachedWorld.provider.dimensionId == mHubDim) {
+                return mCachedHub;
+            }
+        }
+        mCachedHubBase = null;
+        mCachedHub = null;
         World world = DimensionManager.getWorld(mHubDim);
         if (world == null || !world.blockExists(mHubX, mHubY, mHubZ)) return null;
 
@@ -566,6 +674,8 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
         if (!(te instanceof IGregTechTileEntity gte)) return null;
 
         if (gte.getMetaTileEntity() instanceof IHubArray hub) {
+            mCachedHubBase = gte;
+            mCachedHub = hub;
             return hub;
         }
         return null;

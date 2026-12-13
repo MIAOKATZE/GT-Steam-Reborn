@@ -71,6 +71,48 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
     private boolean isOn = false;
     private IMetaTileEntity controllerMeta;
     private long nextUpdateTick = 0;
+    private final RedstoneOutputState outputState = new RedstoneOutputState();
+
+    /**
+     * Pure-Java transition tracker for {@link #onPostTick}.
+     * Evaluates threshold/inversion state and emits 6-side redstone updates only on initial sync
+     * or actual ON/OFF transitions.
+     */
+    public static final class RedstoneOutputState {
+
+        private boolean isOn = false;
+        private boolean synced = false;
+
+        public static boolean evaluate(double value, double threshold, boolean inverted) {
+            return !Double.isNaN(value) && ((value > threshold) ^ inverted);
+        }
+
+        /**
+         * Updates state and returns true iff the 6-side redstone output must be written
+         * (first tick after load/placement, or ON/OFF transition).
+         */
+        public boolean update(double value, double threshold, boolean inverted) {
+            boolean nextOn = evaluate(value, threshold, inverted);
+            if (!synced || nextOn != isOn) {
+                isOn = nextOn;
+                synced = true;
+                return true;
+            }
+            return false;
+        }
+
+        public boolean isOn() {
+            return isOn;
+        }
+
+        public byte signalStrength() {
+            return (byte) (isOn ? 15 : 0);
+        }
+
+        public void invalidate() {
+            synced = false;
+        }
+    }
 
     public MTEGTSRRedstoneHatch(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional, 1, 0, "GTSR Redstone Hatch.");
@@ -129,6 +171,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
         threshold = aNBT.getDouble("mThreshold");
         inverted = aNBT.getBoolean("mInverted");
         updateInterval = aNBT.getInteger("mUpdateInterval");
+        outputState.invalidate();
         super.loadNBTData(aNBT);
     }
 
@@ -144,13 +187,16 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         if (aBaseMetaTileEntity.isServerSide() && aTick >= nextUpdateTick) {
-            // 按 updateInterval 周期重算 isOn 并输出（更新频率语义）
-            nextUpdateTick = aTick + updateInterval;
+            // 按 updateInterval 周期重算 isOn，仅在首次同步或 ON/OFF 状态跃迁时写六向强红石信号
+            nextUpdateTick = aTick + Math.max(1, updateInterval);
             validateController();
-            final double value = getCurrentValue();
-            isOn = !Double.isNaN(value) && (value > threshold) ^ inverted;
-            for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-                aBaseMetaTileEntity.setStrongOutputRedstoneSignal(side, (byte) (isOn ? 15 : 0));
+            final double value = controllerMeta == null ? Double.NaN : getCurrentValue();
+            if (outputState.update(value, threshold, inverted)) {
+                isOn = outputState.isOn();
+                final byte signal = outputState.signalStrength();
+                for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                    aBaseMetaTileEntity.setStrongOutputRedstoneSignal(side, signal);
+                }
             }
         }
         super.onPostTick(aBaseMetaTileEntity, aTick);

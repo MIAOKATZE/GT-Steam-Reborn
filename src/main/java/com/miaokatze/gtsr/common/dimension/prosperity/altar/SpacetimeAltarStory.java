@@ -38,6 +38,7 @@ public final class SpacetimeAltarStory {
 
     /** Retire idle reading leases as well as leases submitted for activation. Never load chunks here. */
     public static void expireSessions() {
+        if (SESSIONS.isEmpty()) return;
         SESSIONS.entrySet()
             .removeIf(entry -> {
                 EntityPlayerMP player = entry.getKey();

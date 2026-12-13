@@ -29,6 +29,67 @@ public class MTESteamOutputHatch extends MTEHatchOutput {
     private static final int OUTPUT_PER_TICK = 6_400;
     private static final int OUTPUT_PER_SECOND = 128_000;
     private static final int DEFAULT_TEXTURE_INDEX = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+    private final OutputPushGate mPushGate = new OutputPushGate();
+
+    /**
+     * Pure-Java short-circuit and adaptive idle-backoff gate for rate-limited fluid output hatches.
+     * Empty tanks short-circuit immediately (zero neighbor lookup) and reset backoff so new fluid
+     * pushes on the very first tick. Active flow pushes every tick (1t); missing/full neighbors back
+     * off 5 -> 10 -> 20t and wake immediately on any fluid-amount or facing transition.
+     */
+    public static final class OutputPushGate {
+
+        public static final int ACTIVE_INTERVAL = 1;
+        public static final int INITIAL_IDLE_INTERVAL = 5;
+        public static final int MAX_IDLE_INTERVAL = 20;
+
+        private int interval = ACTIVE_INTERVAL;
+        private int cooldown = 0;
+        private int lastAmount = 0;
+        private int lastFacingOrdinal = -1;
+
+        public boolean shouldAttempt(int fluidAmount, int facingOrdinal) {
+            if (fluidAmount <= 0) {
+                interval = ACTIVE_INTERVAL;
+                cooldown = 0;
+                lastAmount = 0;
+                lastFacingOrdinal = facingOrdinal;
+                return false;
+            }
+            if (fluidAmount != lastAmount || facingOrdinal != lastFacingOrdinal) {
+                interval = ACTIVE_INTERVAL;
+                cooldown = 0;
+                lastAmount = fluidAmount;
+                lastFacingOrdinal = facingOrdinal;
+                return true;
+            }
+            if (cooldown > 0) {
+                cooldown--;
+                return false;
+            }
+            return true;
+        }
+
+        public void recordFlow(int remainingAmount) {
+            interval = ACTIVE_INTERVAL;
+            cooldown = 0;
+            lastAmount = Math.max(0, remainingAmount);
+        }
+
+        public void recordIdle() {
+            interval = interval < INITIAL_IDLE_INTERVAL ? INITIAL_IDLE_INTERVAL
+                : Math.min(interval * 2, MAX_IDLE_INTERVAL);
+            cooldown = interval - 1;
+        }
+
+        public int currentInterval() {
+            return interval;
+        }
+
+        public int currentCooldown() {
+            return cooldown;
+        }
+    }
 
     public MTESteamOutputHatch(int aID, String aName, String aNameRegional) {
         this(aID, aName, aNameRegional, 1);
@@ -106,14 +167,27 @@ public class MTESteamOutputHatch extends MTEHatchOutput {
         if (!aBaseMetaTileEntity.isServerSide()) return;
         try {
             if (!aBaseMetaTileEntity.isAllowedToWork()) return;
+            int stored = mFluid == null ? 0 : mFluid.amount;
             ForgeDirection outputDirection = aBaseMetaTileEntity.getFrontFacing();
+            if (!mPushGate.shouldAttempt(stored, outputDirection.ordinal())) return;
             IFluidHandler tank = aBaseMetaTileEntity.getITankContainerAtSide(outputDirection);
-            if (tank == null) return;
+            if (tank == null) {
+                mPushGate.recordIdle();
+                return;
+            }
             FluidStack outgoing = drain(getOutputPerTick(), false);
-            if (outgoing == null || outgoing.amount <= 0) return;
+            if (outgoing == null || outgoing.amount <= 0) {
+                mPushGate.recordFlow(0);
+                return;
+            }
             int offered = outgoing.amount;
-            int accepted = tank.fill(outputDirection.getOpposite(), outgoing.copy(), true);
-            if (accepted > 0) drain(Math.min(offered, accepted), true);
+            int accepted = tank.fill(outputDirection.getOpposite(), outgoing, true);
+            if (accepted > 0) {
+                drain(Math.min(offered, accepted), true);
+                mPushGate.recordFlow(mFluid == null ? 0 : mFluid.amount);
+            } else {
+                mPushGate.recordIdle();
+            }
         } finally {
             detectInventoryChange();
         }

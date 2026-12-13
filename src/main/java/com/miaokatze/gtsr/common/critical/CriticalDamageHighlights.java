@@ -77,7 +77,7 @@ public final class CriticalDamageHighlights {
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase != TickEvent.Phase.END || SESSIONS.isEmpty()) return;
         Iterator<Map.Entry<EntityPlayerMP, Session>> entries = SESSIONS.entrySet()
             .iterator();
         while (entries.hasNext()) {

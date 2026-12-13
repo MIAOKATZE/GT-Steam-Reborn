@@ -199,16 +199,53 @@ public final class FictionCinematic {
             FictionNetwork.send((EntityPlayerMP) raw, phase, world.getTotalWorldTime());
     }
 
+    /** Pure-Java zero-idle gating helper (zero MC/GT {@code <clinit>} dependency). */
+    public static final class FastPath {
+
+        public static final long SYNC_INTERVAL_TICKS = 20L;
+
+        private FastPath() {}
+
+        public static boolean shouldRunFullTick(boolean sitesEmpty, boolean worldCompleted, boolean allSitesComplete,
+            long worldTime) {
+            if (sitesEmpty) return false;
+            if (!worldCompleted) return true;
+            return !allSitesComplete || (worldTime % SYNC_INTERVAL_TICKS) == 0L;
+        }
+
+        public static boolean shouldSyncPeriodic(boolean hasPlayers, long worldTime) {
+            return hasPlayers && (worldTime % SYNC_INTERVAL_TICKS) == 0L;
+        }
+    }
+
     @SubscribeEvent
     public void tick(TickEvent.WorldTickEvent event) {
         World world = event.world;
         if (event.phase != TickEvent.Phase.END || !server(world)) return;
         FictionTimeline timeline = FictionTimeline.get(world);
+        long now = world.getTotalWorldTime();
+        boolean hasPlayers = !world.playerEntities.isEmpty();
+        boolean sitesEmpty = timeline.sites.isEmpty();
+        if (sitesEmpty) {
+            if (FastPath.shouldSyncPeriodic(hasPlayers, now)) sync(world, timeline, timeline.blue() ? 4 : 0);
+            return;
+        }
+        boolean completed = timeline.worldCompleted();
+        boolean allComplete = true;
+        if (completed) {
+            for (NBTTagCompound record : timeline.sites.values()) {
+                if (!record.getBoolean("complete")) {
+                    allComplete = false;
+                    break;
+                }
+            }
+        }
+        if (!FastPath.shouldRunFullTick(false, completed, allComplete, now)) return;
         int phase = timeline.blue() ? 4 : 0;
         for (NBTTagCompound record : timeline.sites.values()) {
             String id = record.getString("id");
             // Old saves can contain a later pending site after a completed world; never revive that presentation.
-            if (timeline.worldCompleted()) {
+            if (completed) {
                 if (!record.getBoolean("complete")) {
                     record.setBoolean("complete", true);
                     record.setInteger("elapsed", 440);
@@ -218,7 +255,7 @@ public final class FictionCinematic {
                 if (remaining != null) remaining.setDead();
                 continue;
             }
-            int elapsed = FictionTimeline.elapsed(record, world.getTotalWorldTime(), System.currentTimeMillis());
+            int elapsed = FictionTimeline.elapsed(record, now, System.currentTimeMillis());
             record.setInteger("elapsed", elapsed);
             timeline.markDirty();
             EntityOldEcho echo = entity(world, id);
@@ -247,15 +284,17 @@ public final class FictionCinematic {
                 } else echo.restoreDemonstrationTimeline(elapsed);
             }
         }
-        if (world.getTotalWorldTime() % 20 == 0) sync(world, timeline, phase);
+        if (FastPath.shouldSyncPeriodic(hasPlayers, now)) sync(world, timeline, phase);
         // Recover the completion award after reconnect; it never supplies items or replays the entity.
-        for (NBTTagCompound record : timeline.sites.values()) if (record.getBoolean("complete"))
-            for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP) {
-                EntityPlayerMP player = (EntityPlayerMP) raw;
-                if (player.getUniqueID()
-                    .toString()
-                    .equals(record.getString("reader"))) HistoryProgress.fictionFinished(player);
-            }
+        if (hasPlayers) {
+            for (NBTTagCompound record : timeline.sites.values()) if (record.getBoolean("complete"))
+                for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP) {
+                    EntityPlayerMP player = (EntityPlayerMP) raw;
+                    if (player.getUniqueID()
+                        .toString()
+                        .equals(record.getString("reader"))) HistoryProgress.fictionFinished(player);
+                }
+        }
     }
 
     @SubscribeEvent

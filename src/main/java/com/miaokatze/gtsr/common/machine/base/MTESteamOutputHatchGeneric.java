@@ -24,6 +24,7 @@ public class MTESteamOutputHatchGeneric extends MTEHatchOutput {
     private static final int CAPACITY = 16_000;
     private static final int OUTPUT_PER_TICK = 800;
     private static final int OUTPUT_PER_SECOND = 16_000;
+    private final MTESteamOutputHatch.OutputPushGate mPushGate = new MTESteamOutputHatch.OutputPushGate();
 
     public MTESteamOutputHatchGeneric(int aID, String aName, String aNameRegional) {
         this(aID, aName, aNameRegional, 1);
@@ -77,14 +78,27 @@ public class MTESteamOutputHatchGeneric extends MTEHatchOutput {
         if (!aBaseMetaTileEntity.isServerSide()) return;
         try {
             if (!aBaseMetaTileEntity.isAllowedToWork()) return;
+            int stored = mFluid == null ? 0 : mFluid.amount;
             ForgeDirection outputDirection = aBaseMetaTileEntity.getFrontFacing();
+            if (!mPushGate.shouldAttempt(stored, outputDirection.ordinal())) return;
             IFluidHandler tank = aBaseMetaTileEntity.getITankContainerAtSide(outputDirection);
-            if (tank == null) return;
+            if (tank == null) {
+                mPushGate.recordIdle();
+                return;
+            }
             FluidStack outgoing = drain(getOutputPerTick(), false);
-            if (outgoing == null || outgoing.amount <= 0) return;
+            if (outgoing == null || outgoing.amount <= 0) {
+                mPushGate.recordFlow(0);
+                return;
+            }
             int offered = outgoing.amount;
-            int accepted = tank.fill(outputDirection.getOpposite(), outgoing.copy(), true);
-            if (accepted > 0) drain(Math.min(offered, accepted), true);
+            int accepted = tank.fill(outputDirection.getOpposite(), outgoing, true);
+            if (accepted > 0) {
+                drain(Math.min(offered, accepted), true);
+                mPushGate.recordFlow(mFluid == null ? 0 : mFluid.amount);
+            } else {
+                mPushGate.recordIdle();
+            }
         } finally {
             detectInventoryChange();
         }

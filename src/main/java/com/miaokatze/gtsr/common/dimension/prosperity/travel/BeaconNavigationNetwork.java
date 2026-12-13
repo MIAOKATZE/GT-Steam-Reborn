@@ -73,78 +73,82 @@ public final class BeaconNavigationNetwork {
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         SpacetimeAltarNavigationSearch.beginTick();
-        for (int i = 0; i < 32; i++) {
-            Pending pending;
-            synchronized (QUEUE) {
-                pending = QUEUE.poll();
-                if (pending == null) break;
-                QUEUED.decrementAndGet();
-            }
-            EntityPlayerMP player = pending.player;
-            if (ServerPacketAuthority.isCurrentPlayer(player, pending.connection) && player.isEntityAlive()
-                && pending.hello.dimension == player.dimension) {
-                Session session = SESSIONS.get(player);
-                if (session == null || session.player.get() != player
-                    || session.world.get() != player.worldObj
-                    || session.connection.get() != player.playerNetServerHandler
-                    || session.nonce != pending.hello.nonce) {
-                    session = new Session(player, pending.hello.nonce);
-                    // Vanilla respawn can reuse Entity.equals IDs; replace the weak key as well.
-                    SESSIONS.remove(player);
-                    SESSIONS.put(player, session);
+        if (QUEUED.get() > 0) {
+            for (int i = 0; i < 32; i++) {
+                Pending pending;
+                synchronized (QUEUE) {
+                    pending = QUEUE.poll();
+                    if (pending == null) break;
+                    QUEUED.decrementAndGet();
                 }
-                // Ack even without a beacon. Repeated hello packets do not reset targets or cause index queries.
-                if (session.lastHelloTick == Long.MIN_VALUE || player.ticksExisted - session.lastHelloTick >= 80) {
-                    Target acknowledgement = new Target(session.nonce, player.dimension, null);
-                    acknowledgement.acknowledgement = true;
-                    NETWORK.sendTo(acknowledgement, player);
-                    session.lastHelloTick = player.ticksExisted;
+                EntityPlayerMP player = pending.player;
+                if (ServerPacketAuthority.isCurrentPlayer(player, pending.connection) && player.isEntityAlive()
+                    && pending.hello.dimension == player.dimension) {
+                    Session session = SESSIONS.get(player);
+                    if (session == null || session.player.get() != player
+                        || session.world.get() != player.worldObj
+                        || session.connection.get() != player.playerNetServerHandler
+                        || session.nonce != pending.hello.nonce) {
+                        session = new Session(player, pending.hello.nonce);
+                        // Vanilla respawn can reuse Entity.equals IDs; replace the weak key as well.
+                        SESSIONS.remove(player);
+                        SESSIONS.put(player, session);
+                    }
+                    // Ack even without a beacon. Repeated hello packets do not reset targets or cause index queries.
+                    if (session.lastHelloTick == Long.MIN_VALUE || player.ticksExisted - session.lastHelloTick >= 80) {
+                        Target acknowledgement = new Target(session.nonce, player.dimension, null);
+                        acknowledgement.acknowledgement = true;
+                        NETWORK.sendTo(acknowledgement, player);
+                        session.lastHelloTick = player.ticksExisted;
+                    }
                 }
             }
         }
-        java.util.Iterator<Map.Entry<EntityPlayerMP, Session>> iterator = SESSIONS.entrySet()
-            .iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<EntityPlayerMP, Session> entry = iterator.next();
-            EntityPlayerMP player = entry.getKey();
-            Session session = entry.getValue();
-            if (session.player.get() != player
-                || !ServerPacketAuthority.isCurrentPlayer(player, session.connection.get())
-                || !player.isEntityAlive()
-                || player.worldObj != session.world.get()) {
-                iterator.remove();
-                continue;
-            }
-            if (!carries(player)) continue;
-            if (player.dimension == 0)
-                SpacetimeAltarNavigationSearch.keepAlive(player.worldObj, player.posX, player.posZ);
-            if (player.ticksExisted % 40 != 0) continue;
-            int[] nearest;
-            if (player.dimension == 0) {
-                nearest = session.target.update(new BeaconTargetLock.Lookup() {
+        if (!SESSIONS.isEmpty()) {
+            java.util.Iterator<Map.Entry<EntityPlayerMP, Session>> iterator = SESSIONS.entrySet()
+                .iterator();
+            while (iterator.hasNext()) {
+                Map.Entry<EntityPlayerMP, Session> entry = iterator.next();
+                EntityPlayerMP player = entry.getKey();
+                Session session = entry.getValue();
+                if (session.player.get() != player
+                    || !ServerPacketAuthority.isCurrentPlayer(player, session.connection.get())
+                    || !player.isEntityAlive()
+                    || player.worldObj != session.world.get()) {
+                    iterator.remove();
+                    continue;
+                }
+                if (!carries(player)) continue;
+                if (player.dimension == 0)
+                    SpacetimeAltarNavigationSearch.keepAlive(player.worldObj, player.posX, player.posZ);
+                if (player.ticksExisted % 40 != 0) continue;
+                int[] nearest;
+                if (player.dimension == 0) {
+                    nearest = session.target.update(new BeaconTargetLock.Lookup() {
 
-                    @Override
-                    public int[] nearest() {
-                        return BeaconNavigationNetwork.nearest(player);
-                    }
+                        @Override
+                        public int[] nearest() {
+                            return BeaconNavigationNetwork.nearest(player);
+                        }
 
-                    @Override
-                    public int status(int x, int z) {
-                        return SpacetimeAltarNavigationSearch.targetStatus(player.worldObj, x, z);
-                    }
-                });
-            } else nearest = nearest(player);
-            Target packet = new Target(session.nonce, player.dimension, nearest);
-            if (player.dimension == 0 && session.target.unavailable()) packet.reason = Reason.UNAVAILABLE;
-            if (session.changed(nearest, packet.reason)) {
-                com.miaokatze.gtsr.main.GTSteamReborn.LOG.debug(
-                    "[GTSR] Beacon navigation player={} dimension={} reason={} target={}",
-                    player.getCommandSenderName(),
-                    player.dimension,
-                    packet.reason,
-                    nearest == null ? "searching" : nearest[0] + "," + nearest[1]);
+                        @Override
+                        public int status(int x, int z) {
+                            return SpacetimeAltarNavigationSearch.targetStatus(player.worldObj, x, z);
+                        }
+                    });
+                } else nearest = nearest(player);
+                Target packet = new Target(session.nonce, player.dimension, nearest);
+                if (player.dimension == 0 && session.target.unavailable()) packet.reason = Reason.UNAVAILABLE;
+                if (session.changed(nearest, packet.reason)) {
+                    com.miaokatze.gtsr.main.GTSteamReborn.LOG.debug(
+                        "[GTSR] Beacon navigation player={} dimension={} reason={} target={}",
+                        player.getCommandSenderName(),
+                        player.dimension,
+                        packet.reason,
+                        nearest == null ? "searching" : nearest[0] + "," + nearest[1]);
+                }
+                NETWORK.sendTo(packet, player);
             }
-            NETWORK.sendTo(packet, player);
         }
         SpacetimeAltarNavigationSearch.tick();
     }

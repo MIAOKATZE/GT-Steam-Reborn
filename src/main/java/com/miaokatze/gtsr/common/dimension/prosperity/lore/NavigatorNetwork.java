@@ -130,23 +130,28 @@ public final class NavigatorNetwork {
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         // Dropped items belong to the world, not this transient inventory witness cache.
-        PENDING_GIFTS.values()
-            .removeIf(reference -> {
-                EntityItem item = reference.get();
-                return item == null || item.isDead;
-            });
-        // Netty only enqueues; admission and all world access belong to this thread.
-        for (int count = 0; count < 4; count++) {
-            Pending pending;
-            synchronized (QUEUE) {
-                pending = QUEUE.poll();
-                if (pending == null) break;
-                QUEUED.decrementAndGet();
-            }
-            if (System.nanoTime() - pending.created <= SESSION_TTL_NS
-                && ServerPacketAuthority.isCurrentPlayer(pending.player, pending.connection))
-                execute(pending.player, pending.query);
+        if (!PENDING_GIFTS.isEmpty()) {
+            PENDING_GIFTS.values()
+                .removeIf(reference -> {
+                    EntityItem item = reference.get();
+                    return item == null || item.isDead;
+                });
         }
+        // Netty only enqueues; admission and all world access belong to this thread.
+        if (QUEUED.get() > 0) {
+            for (int count = 0; count < 4; count++) {
+                Pending pending;
+                synchronized (QUEUE) {
+                    pending = QUEUE.poll();
+                    if (pending == null) break;
+                    QUEUED.decrementAndGet();
+                }
+                if (System.nanoTime() - pending.created <= SESSION_TTL_NS
+                    && ServerPacketAuthority.isCurrentPlayer(pending.player, pending.connection))
+                    execute(pending.player, pending.query);
+            }
+        }
+        if (ACTIVE.isEmpty()) return;
         long deadline = System.nanoTime() + TICK_BUDGET_NS;
         for (int steps = 0; steps < 1024 && !ACTIVE.isEmpty() && System.nanoTime() < deadline; steps++) {
             LocateJob job = ACTIVE.removeFirst();

@@ -34,6 +34,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -116,6 +117,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     public static final class CostCache {
 
         public static final int REFRESH_INTERVAL_TICKS = 20;
+        public static final int LIVE_WORKER_REVALIDATE_INTERVAL = 100;
+        public static final int MISS_WORKER_RETRY_INTERVAL = 20;
         public static final int BASE_STEAM_PER_SECOND = 8_000;
         private static final int[] DRILL_NODE_STEAM_COST = { 2_000, 6_000, 12_000, 20_000 };
         private static final int[] MINER_NODE_STEAM_COST = { 5_000, 10_000, 20_000, 80_000, 240_000 };
@@ -123,6 +126,19 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         private boolean dirty = true;
         private int cachedSteamCost = BASE_STEAM_PER_SECOND;
         private boolean cachedSuperheated = false;
+
+        public static boolean shouldSyncFirebox(boolean synced, boolean lastWorking, boolean currentWorking) {
+            return !synced || lastWorking != currentWorking;
+        }
+
+        public static boolean shouldReuseCachedWorker(boolean hasCached, long lastLookupTick, long nextLookupTick,
+            long nowTick) {
+            return hasCached && (lastLookupTick == nowTick || nowTick < nextLookupTick);
+        }
+
+        public static long nextWorkerLookupTick(long nowTick, boolean hit) {
+            return nowTick + (hit ? LIVE_WORKER_REVALIDATE_INTERVAL : MISS_WORKER_RETRY_INTERVAL);
+        }
 
         public static int nodeSteamCost(boolean isMiner, int tier) {
             int clampedTier = Math.max(0, tier);
@@ -243,6 +259,14 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     private ArrayList<ItemStack> gtsr$pendingItemOutputs = null;
     // v1.10.61：F 修复——蒸汽不足标记（depleteInput 失败时置位，仅修正显示状态，不停机）
     private boolean mSteamInsufficient = false;
+    private static Fluid sSuperheatedSteamFluid;
+
+    private static FluidStack createSuperheatedSteamStack(int amount) {
+        if (sSuperheatedSteamFluid == null) {
+            sSuperheatedSteamFluid = FluidRegistry.getFluid("ic2superheatedsteam");
+        }
+        return sSuperheatedSteamFluid == null ? null : new FluidStack(sSuperheatedSteamFluid, amount);
+    }
 
     private static IIconContainer OVERLAY_OFF;
     private static IIconContainer OVERLAY_ON;
@@ -457,6 +481,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         mMechanicalCasingCount = 0;
         mCasingCount = 0;
         mCostCache.markDirty();
+        mFireboxWorkingSynced = false;
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
@@ -526,7 +551,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         if (!aBaseMetaTileEntity.isServerSide() || !mMachine) {
             super.onPostTick(aBaseMetaTileEntity, aTick);
             if (aBaseMetaTileEntity.isServerSide()
-                && (!mFireboxWorkingSynced || mLastFireboxWorking || aTick % 20 == 0)) {
+                && CostCache.shouldSyncFirebox(mFireboxWorkingSynced, mLastFireboxWorking, false)) {
                 mLastFireboxWorking = false;
                 mFireboxWorkingSynced = true;
                 FireboxEffects.setWorking(aBaseMetaTileEntity, false);
@@ -537,7 +562,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         mBoundNodeCount = mBoundNodes.size();
         if (mCostCache.shouldRefresh(aTick)) {
             int computedCost = CostCache.BASE_STEAM_PER_SECOND;
-            for (BoundDrillNode node : mBoundNodes) {
+            for (int i = 0, n = mBoundNodes.size(); i < n; i++) {
+                BoundDrillNode node = mBoundNodes.get(i);
                 if (!node.isActive) continue;
                 MTERemoteWorkerNode worker = resolveWorkerNode(node, false);
                 if (worker == null) continue;
@@ -556,7 +582,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
         // Consume steam directly in onPostTick, independent of the recipe system.
         if (shouldBeActive && aTick % 20 == 0) {
-            FluidStack steamStack = FluidRegistry.getFluidStack("ic2superheatedsteam", totalCost);
+            FluidStack steamStack = createSuperheatedSteamStack(totalCost);
             if (steamStack != null && depleteInput(steamStack)) {
                 // v1.9.40 修复：onRunningTick 覆写不调 super，mixin 的冷却注入不触发，
                 // 此处手动推送冷却产物（过热蒸汽 → 压力冷却仓转为普通蒸汽 1:1）。
@@ -573,7 +599,9 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
 
         // 每 tick 尝试清空本枢纽托管的物品保护余量，成功推入才移除。
-        gtsr$drainPendingOutputs();
+        if (gtsr$pendingItemOutputs != null) {
+            gtsr$drainPendingOutputs();
+        }
 
         super.onPostTick(aBaseMetaTileEntity, aTick);
 
@@ -585,13 +613,13 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
         mIsActivelyRunning = active;
         boolean fireboxWorking = mMachine && mIsActivelyRunning;
-        if (!mFireboxWorkingSynced || fireboxWorking != mLastFireboxWorking || aTick % 20 == 0) {
+        if (CostCache.shouldSyncFirebox(mFireboxWorkingSynced, mLastFireboxWorking, fireboxWorking)) {
             mLastFireboxWorking = fireboxWorking;
             mFireboxWorkingSynced = true;
             FireboxEffects.setWorking(aBaseMetaTileEntity, fireboxWorking);
         }
 
-        if (aTick % 20 == 0) {
+        if (aTick % 20 == 0 && !mBoundNodes.isEmpty()) {
             transferWithBoundNodes();
         }
     }
@@ -599,7 +627,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     private void transferWithBoundNodes() {
         ArrayList<BoundDrillNode> invalidNodes = null;
 
-        for (BoundDrillNode node : mBoundNodes) {
+        for (int i = 0, n = mBoundNodes.size(); i < n; i++) {
+            BoundDrillNode node = mBoundNodes.get(i);
             MTERemoteWorkerNode worker = resolveWorkerNode(node, true);
             if (worker == null && node.lastLookupLoaded) {
                 if (invalidNodes == null) {
@@ -795,7 +824,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     }
 
     private BoundDrillNode findBoundNode(int x, int y, int z, int dim) {
-        for (BoundDrillNode node : mBoundNodes) {
+        for (int i = 0, n = mBoundNodes.size(); i < n; i++) {
+            BoundDrillNode node = mBoundNodes.get(i);
             if (node.x == x && node.y == y && node.z == z && node.dimensionId == dim) {
                 return node;
             }
@@ -922,13 +952,16 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
     /** RC2 native simulation and insertion share the bus capacity and filter contract. */
     private void gtsr$storeItemIntoBusses(ItemStack stack, boolean simulate) {
-        for (MTEHatchOutputBus bus : GTUtility.validMTEList(mSteamOutputs)) {
+        for (int i = 0, n = mSteamOutputs.size(); i < n; i++) {
             if (stack.stackSize <= 0) break;
+            MTEHatchOutputBus bus = mSteamOutputs.get(i);
+            if (bus == null || !bus.isValid()) continue;
             GTSROutputBusCompat.storePartial(bus, stack, simulate);
         }
-        for (MTEHatchOutputBus bus : GTUtility.validMTEList(mOutputBusses)) {
+        for (int i = 0, n = mOutputBusses.size(); i < n; i++) {
             if (stack.stackSize <= 0) break;
-            if (bus instanceof MTEHatchSteamBusOutput) continue;
+            MTEHatchOutputBus bus = mOutputBusses.get(i);
+            if (bus == null || !bus.isValid() || bus instanceof MTEHatchSteamBusOutput) continue;
             GTSROutputBusCompat.storePartial(bus, stack, simulate);
         }
     }
@@ -969,6 +1002,9 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                 } else {
                     pending.stackSize = left;
                 }
+            }
+            if (gtsr$pendingItemOutputs.isEmpty()) {
+                gtsr$pendingItemOutputs = null;
             }
         }
     }
@@ -1017,7 +1053,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         IGregTechTileEntity base = getBaseMetaTileEntity();
         World hubWorld = base == null ? null : base.getWorld();
         long now = hubWorld == null ? 0L : hubWorld.getTotalWorldTime();
-        if (bound.cachedWorker != null && (bound.lastLookupTick == now || now < bound.nextLookupTick)) {
+        if (CostCache
+            .shouldReuseCachedWorker(bound.cachedWorker != null, bound.lastLookupTick, bound.nextLookupTick, now)) {
             if (isLiveCachedWorker(bound) && isWorkerBoundToThisHub(bound.cachedWorker)) return bound.cachedWorker;
             bound.cachedWorker = null;
             bound.nextLookupTick = 0;
@@ -1029,19 +1066,19 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         World world = DimensionManager.getWorld(bound.dimensionId);
         if (world == null) {
             bound.cachedWorker = null;
-            bound.nextLookupTick = now + 20;
+            bound.nextLookupTick = CostCache.nextWorkerLookupTick(now, false);
             return null;
         }
         if (!world.blockExists(bound.x, 0, bound.z)) {
             if (!loadChunk || !HubTeleportUtil.ensureAutomationChunkLoaded(world, bound.x, bound.z)) {
                 bound.cachedWorker = null;
-                bound.nextLookupTick = now + 20;
+                bound.nextLookupTick = CostCache.nextWorkerLookupTick(now, false);
                 return null;
             }
         }
         if (!world.blockExists(bound.x, bound.y, bound.z)) {
             bound.cachedWorker = null;
-            bound.nextLookupTick = now + 20;
+            bound.nextLookupTick = CostCache.nextWorkerLookupTick(now, false);
             return null;
         }
 
@@ -1051,11 +1088,11 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             && gte.getMetaTileEntity() instanceof MTERemoteWorkerNode node
             && isWorkerBoundToThisHub(node)) {
             bound.cachedWorker = node;
-            bound.nextLookupTick = now + 20;
+            bound.nextLookupTick = CostCache.nextWorkerLookupTick(now, true);
             return node;
         }
         bound.cachedWorker = null;
-        bound.nextLookupTick = now + 20;
+        bound.nextLookupTick = CostCache.nextWorkerLookupTick(now, false);
         return null;
     }
 
@@ -1285,8 +1322,10 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     /** v1.10.61：全 hub 共用的流体试放 helper：逐输出仓 fill 实放，返回未放入余量（fluid.amount 同步缩减） */
     private int gtsr$fillOutputHatches(FluidStack fluid) {
         if (fluid == null || fluid.amount <= 0) return 0;
-        for (MTEHatch hatch : mOutputHatches) {
+        for (int i = 0, n = mOutputHatches.size(); i < n; i++) {
             if (fluid.amount <= 0) break;
+            MTEHatch hatch = mOutputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
             int offered = fluid.amount;
             int accepted = hatch.fill(fluid.copy(), true);
             fluid.amount -= Math.max(0, Math.min(offered, accepted));
@@ -1483,6 +1522,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             }
         }
         mCostCache.markDirty();
+        mFireboxWorkingSynced = false;
     }
 
     private boolean hasSuperheatedSteamInHatch() {

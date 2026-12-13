@@ -66,8 +66,43 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
     private static final int[] SINGULARITY_COST = { 0, 16, 32, 64, 256 };
     private static final int[] MINER_NODE_STEAM_COST = { 5_000, 10_000, 20_000, 80_000, 240_000 };
     private static final int EMPTY_SCAN_RETRY_TICKS = 100;
+    private static final int RETRACT_BLOCKED_RETRY_TICKS = 20;
     private static final String MINED_BLOCKS_NBT = "gtsr.minedBlocksThisRun";
     private static final long UNKNOWN_MINED_BLOCKS = -1L;
+
+    /**
+     * Pure-Java O(1) FIFO ore-queue cursor (zero MC/GT {@code <clinit>} dependency).
+     * Eliminates O(N) {@link ArrayList#remove(int)} / {@link ArrayList#add(int, Object)} shifts
+     * when draining or retrying ore positions across large mining radii.
+     */
+    public static final class MinerQueueCursor {
+
+        private int cursor;
+
+        public void reset() {
+            cursor = 0;
+        }
+
+        public boolean hasNext(int listSize) {
+            return cursor < listSize;
+        }
+
+        public int nextIndex() {
+            return cursor++;
+        }
+
+        public void rewindOne() {
+            if (cursor > 0) cursor--;
+        }
+
+        public boolean isExhausted(int listSize) {
+            return cursor >= listSize;
+        }
+
+        public int position() {
+            return cursor;
+        }
+    }
 
     private static final int STATUS_OK = 0;
     private static final int STATUS_NO_PIPE = 1;
@@ -100,6 +135,9 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
     // 下个工作周期先推 pending；持久化防止节点卸载时掉落物丢失）
     private final ArrayList<ItemStack> mPendingItems = new ArrayList<>();
     private final ArrayList<ChunkCoordinates> mOrePositions = new ArrayList<>();
+    private final MinerQueueCursor mOreCursor = new MinerQueueCursor();
+    private int mRetractRetryTicks = 0;
+    private static ItemStack sMiningPipeTemplate;
     private FakePlayer mFakePlayer;
 
     public MTESingularityMinerNode(int aID, String aName, String aNameRegional) {
@@ -389,6 +427,15 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         }
     }
 
+    private void clearOreQueue() {
+        mOrePositions.clear();
+        mOreCursor.reset();
+    }
+
+    private boolean hasQueuedOres() {
+        return mOreCursor.hasNext(mOrePositions.size());
+    }
+
     @Override
     public void doWork(IGregTechTileEntity aBaseMetaTileEntity) {
         if (mDisabled) {
@@ -436,17 +483,17 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             mNeedsDescend = false;
             fillOreList(aBaseMetaTileEntity);
 
-            if (mOrePositions.isEmpty()) {
+            if (!hasQueuedOres()) {
                 mNeedsDescend = true;
                 deferEmptyScan();
                 return;
             }
         }
 
-        if (mOrePositions.isEmpty()) {
+        if (!hasQueuedOres()) {
             fillOreList(aBaseMetaTileEntity);
 
-            if (mOrePositions.isEmpty()) {
+            if (!hasQueuedOres()) {
                 mNeedsDescend = true;
                 deferEmptyScan();
                 return;
@@ -456,7 +503,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         int x = aBaseMetaTileEntity.getXCoord();
         int y = aBaseMetaTileEntity.getYCoord();
         int z = aBaseMetaTileEntity.getZCoord();
-        ChunkCoordinates orePos = mOrePositions.remove(0);
+        ChunkCoordinates orePos = mOrePositions.get(mOreCursor.nextIndex());
         int oreX = x + orePos.posX;
         int oreY = y + orePos.posY;
         int oreZ = z + orePos.posZ;
@@ -465,6 +512,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         if (block == null || block == Blocks.air
             || block == Blocks.bedrock
             || GTUtility.getBlockHardnessAt(world, oreX, oreY, oreZ) < 0) {
+            if (mOreCursor.isExhausted(mOrePositions.size())) clearOreQueue();
             return;
         }
 
@@ -494,13 +542,13 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         }
 
         // v1.10.73：探测先行——输出空间不足则不挖（矿石保留在世界中），明确显示输出阻塞；
-        // 每周期重试同一位置（mOrePositions 放回队首），输出清空后自动恢复
+        // 每周期重试同一位置（cursor 回退一位），输出清空后自动恢复
         if (drops != null && !drops.isEmpty() && hub.protectsExcessItem()) {
             for (ItemStack drop : drops) {
                 if (drop == null) continue;
                 int capacity = hub.probeNodeItemOutputCapacity(drop);
                 if (capacity < drop.stackSize) {
-                    mOrePositions.add(0, orePos);
+                    mOreCursor.rewindOne();
                     setStatus(STATUS_OUTPUT_BLOCKED);
                     return;
                 }
@@ -508,6 +556,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         }
 
         if (!world.setBlockToAir(oreX, oreY, oreZ)) return;
+        if (mOreCursor.isExhausted(mOrePositions.size())) clearOreQueue();
         if (mMinedBlocksThisRun >= 0 && mMinedBlocksThisRun < Long.MAX_VALUE) {
             mMinedBlocksThisRun++;
             // The ore may have been in a different chunk than the node.
@@ -546,7 +595,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
     }
 
     private void fillOreList(IGregTechTileEntity aBaseMetaTileEntity) {
-        mOrePositions.clear();
+        clearOreQueue();
 
         int x = aBaseMetaTileEntity.getXCoord();
         int y = aBaseMetaTileEntity.getYCoord();
@@ -824,7 +873,8 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             mRetractDone = false;
             mForcedRetract = false;
             mNeedsDescend = true;
-            mOrePositions.clear();
+            mRetractRetryTicks = 0;
+            clearOreQueue();
             // v1.10.73：打开时保留 pending 不丢矿，但显示诚实——pending 非空即输出阻塞
             setStatus(mPendingItems.isEmpty() ? STATUS_OK : STATUS_OUTPUT_BLOCKED);
             mCycleTimer = 0;
@@ -834,12 +884,17 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             mHasStarted = false;
             mForcedRetract = true;
             mRetractDone = false;
+            mRetractRetryTicks = 0;
             setStatus(STATUS_SOFT_DISABLED);
         }
         mLastAllowedToWork = currentlyAllowed;
 
         if (mDisabled && !mRetractDone) {
-            retractOnePipe(aBaseMetaTileEntity);
+            if (mRetractRetryTicks > 0) {
+                mRetractRetryTicks--;
+            } else {
+                retractOnePipe(aBaseMetaTileEntity);
+            }
         } else if (!mDisabled) {
             mCycleTimer++;
             mWorkProgress = mCycleTimer;
@@ -851,7 +906,9 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         }
 
         boolean shouldBeActive = mStatus == STATUS_OK && mHasStarted;
-        aBaseMetaTileEntity.setActive(shouldBeActive);
+        if (aBaseMetaTileEntity.isActive() != shouldBeActive) {
+            aBaseMetaTileEntity.setActive(shouldBeActive);
+        }
     }
 
     private void retractOnePipe(IGregTechTileEntity aBaseMetaTileEntity) {
@@ -884,6 +941,7 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
             }
         }
         if (!canRecover) {
+            mRetractRetryTicks = RETRACT_BLOCKED_RETRY_TICKS;
             return;
         }
 
@@ -893,9 +951,11 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
 
         world.setBlockToAir(x, actualY, z);
 
-        ItemStack recoveredPipe = GTModHandler.getIC2Item("miningPipe", 0);
-        if (recoveredPipe != null) {
-            ItemStack pipe = recoveredPipe.copy();
+        if (sMiningPipeTemplate == null) {
+            sMiningPipeTemplate = GTModHandler.getIC2Item("miningPipe", 0);
+        }
+        if (sMiningPipeTemplate != null) {
+            ItemStack pipe = sMiningPipeTemplate.copy();
             pipe.stackSize = 1;
             for (int i = 0; i < inputCount; i++) {
                 if (mInventory[i] == null) {
@@ -1034,6 +1094,8 @@ public class MTESingularityMinerNode extends MTERemoteWorkerNode {
         mNeedsDescend = aNBT.getBoolean("mNeedsDescend");
         mSoftDisabled = aNBT.getBoolean("mSoftDisabled");
         mLastAllowedToWork = !mSoftDisabled;
+        mRetractRetryTicks = 0;
+        clearOreQueue();
         if (aNBT.hasKey("mForcedRetract")) {
             mForcedRetract = aNBT.getBoolean("mForcedRetract");
         }

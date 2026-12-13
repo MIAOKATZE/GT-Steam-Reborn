@@ -4,10 +4,13 @@
 package com.miaokatze.gtsr.common.terminal.entanglement;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -29,8 +32,48 @@ public final class EntanglementInputs {
         "cryotheum", "ic2uumatter" };
     private static final String[] DENSE = { "densesteam", "densesuperheatedsteam", "densesupercriticalsteam",
         "pyrotheum", "cryotheum", "ic2uumatter" };
+    private static final Pattern LIMIT_KEY_PATTERN = Pattern.compile("-?\\d{1,10},-?\\d{1,10},-?\\d{1,10},[0-5]");
+    private static final Comparator<Input> INPUT_ORDER = Comparator.comparingInt((Input input) -> input.x)
+        .thenComparingInt(input -> input.y)
+        .thenComparingInt(input -> input.z)
+        .thenComparingInt(input -> input.kind);
+    private static final FluidStack[] NORMAL_PROBES = new FluidStack[KINDS];
+    private static final FluidStack[] DENSE_PROBES = new FluidStack[KINDS];
+
     private final Map<String, Long> limits = new LinkedHashMap<>();
+    private final long[] kindAmountsScratch = new long[KINDS];
+    private final FluidStack[] activeProbesScratch = new FluidStack[KINDS];
     private int revision;
+
+    /**
+     * Pure-Java accumulation and limit-resolution helper for {@link #collect}.
+     * Zero MC/GT dependencies so property tests can verify exact equivalence against legacy scans.
+     */
+    public static final class HatchFluidAccumulator {
+
+        public static long saturatingAdd(long first, long second) {
+            return second > Long.MAX_VALUE - first ? Long.MAX_VALUE : first + second;
+        }
+
+        public static long accumulate(long current, long present, boolean meHatch) {
+            if (present <= 0L) return current;
+            return meHatch ? Math.max(current, present) : saturatingAdd(current, present);
+        }
+
+        public static String key(int x, int y, int z, int kind) {
+            return x + "," + y + "," + z + "," + kind;
+        }
+
+        public static long resolveLimit(Map<String, Long> limits, int x, int y, int z, int kind) {
+            if (limits == null || limits.isEmpty()) return -1L;
+            return limits.getOrDefault(key(x, y, z, kind), -1L);
+        }
+
+        public static long requestedAmount(long stored, long limit) {
+            long clamped = Math.max(0L, stored);
+            return limit < 0L ? clamped : Math.min(clamped, limit);
+        }
+    }
 
     public static final class Input {
 
@@ -53,6 +96,18 @@ public final class EntanglementInputs {
             key = key(x, y, z, kind);
         }
 
+        Input(MTEHatch hatch, int x, int y, int z, int kind, FluidStack probe, long stored, long limit, String key) {
+            this.hatch = hatch;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.kind = kind;
+            this.probe = probe;
+            this.stored = Math.max(0, stored);
+            this.limit = limit;
+            this.key = key;
+        }
+
         public long requested() {
             return limit < 0 ? stored : Math.min(stored, limit);
         }
@@ -62,44 +117,90 @@ public final class EntanglementInputs {
         return x + "," + y + "," + z + "," + kind;
     }
 
-    public static FluidStack fluid(boolean critical, int kind) {
+    private static FluidStack cachedProbe(boolean critical, int kind) {
         if (kind < 0 || kind >= (critical ? KINDS : KINDS - 1)) return null;
-        FluidStack fluid = FluidRegistry.getFluidStack((critical ? DENSE : NORMAL)[kind], 1);
-        if (kind == 5 && fluid == null) fluid = FluidRegistry.getFluidStack("uumatter", 1);
-        return fluid;
+        FluidStack[] cache = critical ? DENSE_PROBES : NORMAL_PROBES;
+        FluidStack probe = cache[kind];
+        if (probe != null) return probe;
+        FluidStack resolved = FluidRegistry.getFluidStack((critical ? DENSE : NORMAL)[kind], 1);
+        if (kind == 5 && resolved == null) resolved = FluidRegistry.getFluidStack("uumatter", 1);
+        if (resolved != null) cache[kind] = resolved;
+        return resolved;
+    }
+
+    public static FluidStack fluid(boolean critical, int kind) {
+        FluidStack probe = cachedProbe(critical, kind);
+        return probe == null ? null : probe.copy();
     }
 
     public static long stored(MTEHatch hatch, FluidStack probe) {
         if (probe == null) return 0;
         FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
-        if (tanks == null) return 0;
+        if (tanks == null || tanks.length == 0) return 0;
+        boolean isMeHatch = hatch instanceof MTEHatchInputME;
         long amount = 0;
         for (FluidTankInfo tank : tanks) {
-            if (tank == null || tank.fluid == null || !tank.fluid.isFluidEqual(probe)) continue;
-            long present = Math.max(0, tank.fluid.amount);
+            if (tank == null || tank.fluid == null || tank.fluid.amount <= 0 || !tank.fluid.isFluidEqual(probe)) {
+                continue;
+            }
             // Stocking ME slots can report the same network inventory more than once.
-            amount = hatch instanceof MTEHatchInputME ? Math.max(amount, present) : add(amount, present);
+            amount = HatchFluidAccumulator.accumulate(amount, tank.fluid.amount, isMeHatch);
         }
         return amount;
     }
 
     public List<Input> collect(List<MTEHatch> hatches, boolean critical) {
-        List<Input> inputs = new ArrayList<>();
+        if (hatches == null || hatches.isEmpty()) return Collections.emptyList();
+        int kindCount = critical ? KINDS : KINDS - 1;
+        boolean anyProbe = false;
+        for (int kind = 0; kind < kindCount; kind++) {
+            FluidStack probe = cachedProbe(critical, kind);
+            activeProbesScratch[kind] = probe;
+            if (probe != null) anyProbe = true;
+        }
+        if (!anyProbe) return Collections.emptyList();
+
+        List<Input> inputs = null;
+        boolean hasLimits = !limits.isEmpty();
         for (MTEHatch hatch : hatches) {
-            if (hatch == null || hatch.getBaseMetaTileEntity() == null) continue;
-            for (int kind = 0; kind < (critical ? KINDS : KINDS - 1); kind++) {
-                FluidStack probe = fluid(critical, kind);
-                IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
-                long limit = limits.getOrDefault(key(base.getXCoord(), base.getYCoord(), base.getZCoord(), kind), -1L);
-                Input input = new Input(hatch, kind, probe, stored(hatch, probe), limit);
-                if (input.stored > 0) inputs.add(input);
+            if (hatch == null) continue;
+            IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
+            if (base == null) continue;
+            FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+            if (tanks == null || tanks.length == 0) continue;
+
+            Arrays.fill(kindAmountsScratch, 0, kindCount, 0L);
+            boolean isMeHatch = hatch instanceof MTEHatchInputME;
+            boolean anyFound = false;
+            for (FluidTankInfo tank : tanks) {
+                if (tank == null || tank.fluid == null || tank.fluid.amount <= 0) continue;
+                long present = tank.fluid.amount;
+                for (int kind = 0; kind < kindCount; kind++) {
+                    FluidStack probe = activeProbesScratch[kind];
+                    if (probe != null && tank.fluid.isFluidEqual(probe)) {
+                        kindAmountsScratch[kind] = HatchFluidAccumulator
+                            .accumulate(kindAmountsScratch[kind], present, isMeHatch);
+                        anyFound = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyFound) continue;
+
+            int x = base.getXCoord();
+            int y = base.getYCoord();
+            int z = base.getZCoord();
+            for (int kind = 0; kind < kindCount; kind++) {
+                long amount = kindAmountsScratch[kind];
+                if (amount <= 0L) continue;
+                String key = key(x, y, z, kind);
+                long limit = hasLimits ? limits.getOrDefault(key, -1L) : -1L;
+                if (inputs == null) inputs = new ArrayList<>();
+                inputs.add(new Input(hatch, x, y, z, kind, activeProbesScratch[kind], amount, limit, key));
             }
         }
-        inputs.sort(
-            Comparator.comparingInt((Input input) -> input.x)
-                .thenComparingInt(input -> input.y)
-                .thenComparingInt(input -> input.z)
-                .thenComparingInt(input -> input.kind));
+        if (inputs == null) return Collections.emptyList();
+        if (inputs.size() > 1) inputs.sort(INPUT_ORDER);
         return inputs;
     }
 
@@ -108,6 +209,7 @@ public final class EntanglementInputs {
     }
 
     public long drain(List<Input> inputs, int kind) {
+        if (inputs == null || inputs.isEmpty()) return 0L;
         long total = 0;
         for (Input input : inputs) {
             if (input.kind != kind || input.probe == null) continue;
@@ -177,8 +279,11 @@ public final class EntanglementInputs {
         for (int i = 0; i < Math.min(MAX_LIMITS, list.tagCount()); i++) {
             NBTTagCompound item = list.getCompoundTagAt(i);
             String key = item.getString("input");
-            if (key.matches("-?\\d{1,10},-?\\d{1,10},-?\\d{1,10},[0-5]") && item.hasKey("limit", 4)
-                && item.getLong("limit") >= 0) limits.put(key, item.getLong("limit"));
+            if (LIMIT_KEY_PATTERN.matcher(key)
+                .matches() && item.hasKey("limit", 4)
+                && item.getLong("limit") >= 0) {
+                limits.put(key, item.getLong("limit"));
+            }
         }
     }
 }
