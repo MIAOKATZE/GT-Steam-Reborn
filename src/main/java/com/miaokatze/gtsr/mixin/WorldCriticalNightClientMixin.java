@@ -23,12 +23,13 @@ public abstract class WorldCriticalNightClientMixin {
     private void gtsr$noSun(float partialTicks, CallbackInfoReturnable<Float> cir) {
         World world = (World) (Object) this;
         if (CriticalNightClient.isSamplingMidnight(world)) cir.setReturnValue(world.getSunBrightnessBody(partialTicks));
-        else if (CriticalNightClock.isNight(world)) cir.setReturnValue(0F);
+        else if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(world)) cir.setReturnValue(0F);
     }
 
     @Inject(method = "getMoonPhase", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$newMoon(CallbackInfoReturnable<Integer> cir) {
-        if (CriticalNightClock.isNight((World) (Object) this)) cir.setReturnValue(4);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight((World) (Object) this))
+            cir.setReturnValue(4);
     }
 
     @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true, require = 1)

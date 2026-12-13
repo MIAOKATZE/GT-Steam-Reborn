@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.compat.gtnl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraftforge.fluids.FluidStack;
@@ -16,6 +17,9 @@ import gregtech.api.metatileentity.implementations.MTEHatch;
 
 /** Accesses only the paid local tank; network refilling remains the hatch's responsibility. */
 public final class PipelessSteamSupport {
+
+    private static volatile boolean hatchClassResolved;
+    private static Class<? extends IMetaTileEntity> cachedHatchClass;
 
     private PipelessSteamSupport() {}
 
@@ -39,11 +43,17 @@ public final class PipelessSteamSupport {
 
     @SuppressWarnings("unchecked")
     public static Class<? extends IMetaTileEntity> hatchClass() {
+        if (hatchClassResolved) {
+            return cachedHatchClass;
+        }
         try {
-            return (Class<? extends IMetaTileEntity>) Class.forName(
+            Class<? extends IMetaTileEntity> resolved = (Class<? extends IMetaTileEntity>) Class.forName(
                 "com.science.gtnl.common.machine.hatch.WirelessSteamEnergyHatch",
                 false,
                 PipelessSteamSupport.class.getClassLoader());
+            cachedHatchClass = resolved;
+            hatchClassResolved = true;
+            return resolved;
         } catch (ClassNotFoundException missing) {
             throw new IllegalStateException("GTNL pipeless compatibility loaded without its hatch", missing);
         }
@@ -69,11 +79,14 @@ public final class PipelessSteamSupport {
     }
 
     public static boolean matches(IMetaTileEntity tile, List<? extends Class<? extends IMetaTileEntity>> classes) {
-        if (!GTNLMixinSelection.pipelessEnabled()) return classes.stream()
-            .anyMatch(type -> type.isInstance(tile));
-        if (hatchClass().isInstance(tile) && !supportedTier((MTEHatch) tile)) return false;
-        return classes.stream()
-            .anyMatch(type -> type.isInstance(tile));
+        if (GTNLMixinSelection.pipelessEnabled() && hatchClass().isInstance(tile) && !supportedTier((MTEHatch) tile)) {
+            return false;
+        }
+        for (int i = 0, size = classes.size(); i < size; i++) {
+            if (classes.get(i)
+                .isInstance(tile)) return true;
+        }
+        return false;
     }
 
     public static int count(Object controller) {
@@ -83,14 +96,16 @@ public final class PipelessSteamSupport {
     }
 
     public static List<FluidStack> getStored(Object controller) {
-        if (!GTNLMixinSelection.pipelessEnabled()) return java.util.Collections.emptyList();
-        List<FluidStack> result = new ArrayList<>();
-        if (controller instanceof IAdditionalSteamSourceHolder holder) {
-            for (MTEHatch hatch : holder.gtsr$getAdditionalSteamSources()) {
-                if (!hatch.isValid()) continue;
-                FluidStack stack = hatch.drain(Integer.MAX_VALUE, false);
-                if (stack != null && stack.amount > 0) result.add(stack.copy());
-            }
+        if (!GTNLMixinSelection.pipelessEnabled()) return Collections.emptyList();
+        if (!(controller instanceof IAdditionalSteamSourceHolder holder)) return Collections.emptyList();
+        List<MTEHatch> sources = holder.gtsr$getAdditionalSteamSources();
+        if (sources.isEmpty()) return Collections.emptyList();
+        List<FluidStack> result = new ArrayList<>(sources.size());
+        for (int i = 0, size = sources.size(); i < size; i++) {
+            MTEHatch hatch = sources.get(i);
+            if (!hatch.isValid()) continue;
+            FluidStack stack = hatch.drain(Integer.MAX_VALUE, false);
+            if (stack != null && stack.amount > 0) result.add(stack.copy());
         }
         return result;
     }

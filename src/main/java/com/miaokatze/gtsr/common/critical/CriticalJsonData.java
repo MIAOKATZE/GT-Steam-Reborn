@@ -37,6 +37,30 @@ public final class CriticalJsonData {
 
     private CriticalJsonData() {}
 
+    /** Streaming visitor for direct binary decoding without intermediate JSON string expansion. */
+    public interface Visitor {
+
+        void visitNull() throws IOException;
+
+        void visitBoolean(boolean value) throws IOException;
+
+        void visitInt(int value) throws IOException;
+
+        void visitNumber(String lexeme) throws IOException;
+
+        void visitString(String unescaped) throws IOException;
+
+        void beginArray(int count) throws IOException;
+
+        void endArray() throws IOException;
+
+        void beginObject(int count) throws IOException;
+
+        void visitKey(String unescaped) throws IOException;
+
+        void endObject() throws IOException;
+    }
+
     public static byte[] compile(InputStream input) throws IOException {
         byte[] original = bounded(input, MAX_BYTES);
         Parser parser = new Parser(utf8(original));
@@ -81,6 +105,41 @@ public final class CriticalJsonData {
     }
 
     public static String read(InputStream input) throws IOException {
+        CompiledPayload p = readHeaderAndDict(input);
+        Decoder decoder = new Decoder(p.data, p.dict, p.dictUtf8Lengths, p.expanded, p.payloadLength);
+        decoder.value(0, false);
+        if (p.data.read() != -1) throw bad("Trailing token data");
+        if (decoder.utf8Bytes != p.expanded) throw bad("Decoded length mismatch");
+        return decoder.out.toString();
+    }
+
+    /** Decodes compiled binary JSON directly to a streaming visitor without expanding a full JSON string. */
+    public static void decode(InputStream input, Visitor visitor) throws IOException {
+        CompiledPayload p = readHeaderAndDict(input);
+        VisitorDecoder decoder = new VisitorDecoder(p.data, p.dict, p.dictUtf8Lengths, p.expanded, visitor);
+        decoder.value(0, false);
+        if (p.data.read() != -1) throw bad("Trailing token data");
+        if (decoder.utf8Bytes != p.expanded) throw bad("Decoded length mismatch");
+    }
+
+    private static final class CompiledPayload {
+
+        final DataInputStream data;
+        final String[] dict;
+        final int[] dictUtf8Lengths;
+        final int expanded;
+        final int payloadLength;
+
+        CompiledPayload(DataInputStream data, String[] dict, int[] dictUtf8Lengths, int expanded, int payloadLength) {
+            this.data = data;
+            this.dict = dict;
+            this.dictUtf8Lengths = dictUtf8Lengths;
+            this.expanded = expanded;
+            this.payloadLength = payloadLength;
+        }
+    }
+
+    private static CompiledPayload readHeaderAndDict(InputStream input) throws IOException {
         DataInputStream in = new DataInputStream(input);
         if (in.readInt() != MAGIC || in.readUnsignedByte() != VERSION) throw bad("Unsupported critical JSON format");
         int length = in.readInt(), expanded = in.readInt(), checksum = in.readInt();
@@ -98,25 +157,163 @@ public final class CriticalJsonData {
         int size = varint(data);
         if (size > MAX_DICT || size > length) throw bad("Dictionary limit");
         String[] dict = new String[size];
+        int[] dictUtf8Lengths = new int[size];
         for (int i = 0; i < size; i++) {
             int bytes = varint(data);
             if (bytes < 1 || bytes > data.available()) throw bad("Dictionary token length");
             byte[] raw = new byte[bytes];
             data.readFully(raw);
             String token = utf8(raw);
-            Parser parser = new Parser(token);
-            Node n = parser.value(0);
-            parser.ws();
-            if (parser.at != token.length() || n.children != null || (n.kind != STRING_REF && n.kind != NUMBER_REF))
-                throw bad("Invalid dictionary token");
+            if (!isValidDictionaryToken(token)) throw bad("Invalid dictionary token");
             dict[i] = token;
+            dictUtf8Lengths[i] = bytes;
         }
-        Decoder decoder = new Decoder(data, dict, expanded);
-        decoder.value(0, false);
-        if (data.read() != -1) throw bad("Trailing token data");
-        String result = decoder.out.toString();
-        if (result.getBytes(StandardCharsets.UTF_8).length != expanded) throw bad("Decoded length mismatch");
-        return result;
+        return new CompiledPayload(data, dict, dictUtf8Lengths, expanded, length);
+    }
+
+    private static boolean isValidDictionaryToken(String token) {
+        if (token.isEmpty()) return false;
+        return token.charAt(0) == '"' ? isValidStringToken(token) : isValidNumber(token);
+    }
+
+    private static boolean isValidStringToken(String s) {
+        int len = s.length();
+        if (len < 2 || s.charAt(0) != '"') return false;
+        int i = 1;
+        while (i < len) {
+            char ch = s.charAt(i++);
+            if (ch == '"') return i == len;
+            if (ch < 32) return false;
+            if (ch == '\\') {
+                if (i >= len) return false;
+                char escape = s.charAt(i++);
+                if (escape == 'u') {
+                    if (i + 4 > len) return false;
+                    for (int j = 0; j < 4; j++) if (!isAsciiHex(s.charAt(i++))) return false;
+                } else if (escape != '"' && escape != '\\'
+                    && escape != '/'
+                    && escape != 'b'
+                    && escape != 'f'
+                    && escape != 'n'
+                    && escape != 'r'
+                    && escape != 't') {
+                        return false;
+                    }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isValidNumber(String s) {
+        int len = s.length(), i = 0;
+        if (i >= len) return false;
+        if (s.charAt(i) == '-') {
+            i++;
+            if (i >= len) return false;
+        }
+        char c = s.charAt(i);
+        if (c == '0') {
+            i++;
+        } else if (c >= '1' && c <= '9') {
+            i++;
+            while (i < len && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        } else {
+            return false;
+        }
+        if (i < len && s.charAt(i) == '.') {
+            i++;
+            int digits = 0;
+            while (i < len && s.charAt(i) >= '0' && s.charAt(i) <= '9') {
+                i++;
+                digits++;
+            }
+            if (digits == 0) return false;
+        }
+        if (i < len && (s.charAt(i) == 'e' || s.charAt(i) == 'E')) {
+            i++;
+            if (i < len && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+            int digits = 0;
+            while (i < len && s.charAt(i) >= '0' && s.charAt(i) <= '9') {
+                i++;
+                digits++;
+            }
+            if (digits == 0) return false;
+        }
+        return i == len;
+    }
+
+    private static boolean isAsciiHex(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+    private static int hexValue(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return c - 'A' + 10;
+    }
+
+    private static String unescapeString(String token) throws IOException {
+        int len = token.length();
+        if (token.indexOf('\\') < 0) return token.substring(1, len - 1);
+        StringBuilder sb = new StringBuilder(len - 2);
+        for (int i = 1; i < len - 1; i++) {
+            char ch = token.charAt(i);
+            if (ch != '\\') {
+                sb.append(ch);
+                continue;
+            }
+            char esc = token.charAt(++i);
+            switch (esc) {
+                case '"':
+                    sb.append('"');
+                    break;
+                case '\\':
+                    sb.append('\\');
+                    break;
+                case '/':
+                    sb.append('/');
+                    break;
+                case 'b':
+                    sb.append('\b');
+                    break;
+                case 'f':
+                    sb.append('\f');
+                    break;
+                case 'n':
+                    sb.append('\n');
+                    break;
+                case 'r':
+                    sb.append('\r');
+                    break;
+                case 't':
+                    sb.append('\t');
+                    break;
+                case 'u':
+                    int code = (hexValue(token.charAt(i + 1)) << 12) | (hexValue(token.charAt(i + 2)) << 8)
+                        | (hexValue(token.charAt(i + 3)) << 4)
+                        | hexValue(token.charAt(i + 4));
+                    sb.append((char) code);
+                    i += 4;
+                    break;
+                default:
+                    throw bad("Unknown escape");
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int asciiIntLength(int v) {
+        int len = 1;
+        long abs = v;
+        if (abs < 0) {
+            len++;
+            abs = -abs;
+        }
+        while (abs >= 10) {
+            abs /= 10;
+            len++;
+        }
+        return len;
     }
 
     private static IOException bad(String message) {
@@ -362,37 +559,62 @@ public final class CriticalJsonData {
 
         final DataInputStream in;
         final String[] dict;
+        final int[] dictUtf8Lengths;
         final int limit;
-        final StringBuilder out = new StringBuilder();
+        final StringBuilder out;
         int nodes;
+        int utf8Bytes;
 
-        Decoder(DataInputStream in, String[] dict, int limit) {
+        Decoder(DataInputStream in, String[] dict, int[] dictUtf8Lengths, int limit, int payloadLength) {
             this.in = in;
             this.dict = dict;
+            this.dictUtf8Lengths = dictUtf8Lengths;
             this.limit = limit;
+            int initialCap = Math.min(limit, Math.max(256, Math.min(payloadLength, MAX_BYTES / 4) * 4));
+            this.out = new StringBuilder(initialCap);
         }
 
-        void append(String s) throws IOException {
-            if ((long) out.length() + s.length() > limit) throw bad("Expanded size limit");
+        void addBytes(int bytes) throws IOException {
+            if ((long) utf8Bytes + bytes > limit) throw bad("Expanded size limit");
+            utf8Bytes += bytes;
+        }
+
+        void appendAscii(String s) throws IOException {
+            addBytes(s.length());
             out.append(s);
+        }
+
+        void appendChar(char c) throws IOException {
+            addBytes(1);
+            out.append(c);
+        }
+
+        void appendInt(int v) throws IOException {
+            addBytes(asciiIntLength(v));
+            out.append(v);
+        }
+
+        void appendDict(int ref) throws IOException {
+            addBytes(dictUtf8Lengths[ref]);
+            out.append(dict[ref]);
         }
 
         void value(int depth, boolean key) throws IOException {
             if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw bad("Decoded structure limit");
             int kind = in.readUnsignedByte();
             if (key && kind != STRING_REF) throw bad("Nonstring object key");
-            if (kind == NIL) append("null");
-            else if (kind == FALSE) append("false");
-            else if (kind == TRUE) append("true");
+            if (kind == NIL) appendAscii("null");
+            else if (kind == FALSE) appendAscii("false");
+            else if (kind == TRUE) appendAscii("true");
             else if (kind == INTEGER) {
                 int n = varint(in);
-                append(Integer.toString((n >>> 1) ^ -(n & 1)));
+                appendInt((n >>> 1) ^ -(n & 1));
             } else if (kind == NUMBER_REF || kind == STRING_REF) {
                 int ref = varint(in);
                 if (ref >= dict.length) throw bad("Dictionary reference limit");
                 String s = dict[ref];
                 if ((s.charAt(0) == '"') != (kind == STRING_REF)) throw bad("Dictionary token type");
-                append(s);
+                appendDict(ref);
             } else if (kind == ROWS) {
                 int rows = varint(in), columns = varint(in);
                 if (depth + 2 > MAX_DEPTH || rows < 16
@@ -425,33 +647,181 @@ public final class CriticalJsonData {
                         }
                     }
                 }
-                append("[");
+                appendChar('[');
                 for (int row = 0; row < rows; row++) {
-                    if (row > 0) append(",");
-                    append("[");
+                    if (row > 0) appendChar(',');
+                    appendChar('[');
                     for (int column = 0; column < columns; column++) {
-                        if (column > 0) append(",");
+                        if (column > 0) appendChar(',');
                         int columnKind = kinds[column];
-                        if (columnKind == INTEGER) append(Integer.toString(cells[column][row]));
-                        else if (columnKind == STRING_REF || columnKind == NUMBER_REF) append(dict[cells[column][row]]);
-                        else append(columnKind == NIL ? "null" : columnKind == FALSE ? "false" : "true");
+                        if (columnKind == INTEGER) appendInt(cells[column][row]);
+                        else if (columnKind == STRING_REF || columnKind == NUMBER_REF) appendDict(cells[column][row]);
+                        else appendAscii(columnKind == NIL ? "null" : columnKind == FALSE ? "false" : "true");
                     }
-                    append("]");
+                    appendChar(']');
                 }
-                append("]");
+                appendChar(']');
             } else if (kind == ARRAY || kind == OBJECT) {
                 int count = varint(in);
                 if (count > MAX_NODES - nodes || count > in.available()) throw bad("Container count limit");
-                append(kind == ARRAY ? "[" : "{");
+                appendChar(kind == ARRAY ? '[' : '{');
                 for (int i = 0; i < count; i++) {
-                    if (i > 0) append(",");
+                    if (i > 0) appendChar(',');
                     value(depth + 1, kind == OBJECT);
                     if (kind == OBJECT) {
-                        append(":");
+                        appendChar(':');
                         value(depth + 1, false);
                     }
                 }
-                append(kind == ARRAY ? "]" : "}");
+                appendChar(kind == ARRAY ? ']' : '}');
+            } else throw bad("Unknown token tag");
+        }
+    }
+
+    private static final class VisitorDecoder {
+
+        final DataInputStream in;
+        final String[] dict;
+        final int[] dictUtf8Lengths;
+        final String[] unescapedDict;
+        final int limit;
+        final Visitor visitor;
+        int nodes;
+        int utf8Bytes;
+
+        VisitorDecoder(DataInputStream in, String[] dict, int[] dictUtf8Lengths, int limit, Visitor visitor) {
+            this.in = in;
+            this.dict = dict;
+            this.dictUtf8Lengths = dictUtf8Lengths;
+            this.unescapedDict = new String[dict.length];
+            this.limit = limit;
+            this.visitor = visitor;
+        }
+
+        void addBytes(int bytes) throws IOException {
+            if ((long) utf8Bytes + bytes > limit) throw bad("Expanded size limit");
+            utf8Bytes += bytes;
+        }
+
+        String unescaped(int ref) throws IOException {
+            String cached = unescapedDict[ref];
+            if (cached == null) {
+                cached = unescapeString(dict[ref]);
+                unescapedDict[ref] = cached;
+            }
+            return cached;
+        }
+
+        void value(int depth, boolean key) throws IOException {
+            if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw bad("Decoded structure limit");
+            int kind = in.readUnsignedByte();
+            if (key && kind != STRING_REF) throw bad("Nonstring object key");
+            if (kind == NIL) {
+                addBytes(4);
+                visitor.visitNull();
+            } else if (kind == FALSE) {
+                addBytes(5);
+                visitor.visitBoolean(false);
+            } else if (kind == TRUE) {
+                addBytes(4);
+                visitor.visitBoolean(true);
+            } else if (kind == INTEGER) {
+                int n = varint(in);
+                int v = (n >>> 1) ^ -(n & 1);
+                addBytes(asciiIntLength(v));
+                visitor.visitInt(v);
+            } else if (kind == NUMBER_REF || kind == STRING_REF) {
+                int ref = varint(in);
+                if (ref >= dict.length) throw bad("Dictionary reference limit");
+                String s = dict[ref];
+                if ((s.charAt(0) == '"') != (kind == STRING_REF)) throw bad("Dictionary token type");
+                addBytes(dictUtf8Lengths[ref]);
+                if (key) visitor.visitKey(unescaped(ref));
+                else if (kind == STRING_REF) visitor.visitString(unescaped(ref));
+                else visitor.visitNumber(s);
+            } else if (kind == ROWS) {
+                int rows = varint(in), columns = varint(in);
+                if (depth + 2 > MAX_DEPTH || rows < 16
+                    || columns < 1
+                    || columns > 32
+                    || (long) rows * (columns + 1) > MAX_NODES - nodes
+                    || (long) rows * columns > limit) throw bad("Row table limit");
+                nodes += rows * (columns + 1);
+                int[][] cells = new int[columns][];
+                int[] kinds = new int[columns];
+                for (int column = 0; column < columns; column++) {
+                    int columnKind = in.readUnsignedByte(), previous = 0;
+                    if (columnKind > STRING_REF) throw bad("Invalid row column type");
+                    kinds[column] = columnKind;
+                    if (columnKind >= INTEGER) cells[column] = new int[rows];
+                    for (int row = 0; row < rows; row++) {
+                        if (columnKind == INTEGER) {
+                            int n = varint(in), delta = (n >>> 1) ^ -(n & 1);
+                            long current = (long) previous + delta;
+                            if (current < -1073741824L || current > 1073741823L) throw bad("Row integer overflow");
+                            previous = (int) current;
+                            cells[column][row] = previous;
+                        } else if (columnKind == STRING_REF || columnKind == NUMBER_REF) {
+                            int ref = varint(in);
+                            if (ref >= dict.length) throw bad("Row dictionary reference");
+                            String token = dict[ref];
+                            if ((token.charAt(0) == '"') != (columnKind == STRING_REF))
+                                throw bad("Row dictionary token type");
+                            cells[column][row] = ref;
+                        }
+                    }
+                }
+                addBytes(2 + (rows - 1));
+                visitor.beginArray(rows);
+                int rowOverhead = 2 + (columns - 1);
+                for (int row = 0; row < rows; row++) {
+                    addBytes(rowOverhead);
+                    visitor.beginArray(columns);
+                    for (int column = 0; column < columns; column++) {
+                        int columnKind = kinds[column];
+                        if (columnKind == INTEGER) {
+                            int v = cells[column][row];
+                            addBytes(asciiIntLength(v));
+                            visitor.visitInt(v);
+                        } else if (columnKind == STRING_REF) {
+                            int ref = cells[column][row];
+                            addBytes(dictUtf8Lengths[ref]);
+                            visitor.visitString(unescaped(ref));
+                        } else if (columnKind == NUMBER_REF) {
+                            int ref = cells[column][row];
+                            addBytes(dictUtf8Lengths[ref]);
+                            visitor.visitNumber(dict[ref]);
+                        } else if (columnKind == NIL) {
+                            addBytes(4);
+                            visitor.visitNull();
+                        } else if (columnKind == FALSE) {
+                            addBytes(5);
+                            visitor.visitBoolean(false);
+                        } else {
+                            addBytes(4);
+                            visitor.visitBoolean(true);
+                        }
+                    }
+                    visitor.endArray();
+                }
+                visitor.endArray();
+            } else if (kind == ARRAY || kind == OBJECT) {
+                int count = varint(in);
+                if (count > MAX_NODES - nodes || count > in.available()) throw bad("Container count limit");
+                addBytes(1);
+                if (kind == ARRAY) visitor.beginArray(count);
+                else visitor.beginObject(count);
+                for (int i = 0; i < count; i++) {
+                    if (i > 0) addBytes(1);
+                    value(depth + 1, kind == OBJECT);
+                    if (kind == OBJECT) {
+                        addBytes(1);
+                        value(depth + 1, false);
+                    }
+                }
+                addBytes(1);
+                if (kind == ARRAY) visitor.endArray();
+                else visitor.endObject();
             } else throw bad("Unknown token tag");
         }
     }

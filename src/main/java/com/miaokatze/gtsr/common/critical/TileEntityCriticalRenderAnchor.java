@@ -17,6 +17,9 @@ public final class TileEntityCriticalRenderAnchor extends TileEntity {
     private NBTTagCompound descriptor = new NBTTagCompound();
     private int ownerX, ownerY, ownerZ;
     private long lastSync = Long.MIN_VALUE;
+    private int lastSyncedVisualRev = Integer.MIN_VALUE;
+    private int lastSyncedProtectionRev = Integer.MIN_VALUE;
+    private boolean lastLoomVisible;
 
     @Override
     public boolean canUpdate() {
@@ -36,12 +39,28 @@ public final class TileEntityCriticalRenderAnchor extends TileEntity {
     }
 
     public void syncFrom(CriticalMachineState state, boolean loomVisible) {
+        boolean sameOwner = ownedBy(state);
+        int visualRev = state.getVisualRevision();
+        int protectionRev = state.getProtectionRevision();
+        if (CriticalMachineState.SteadyStateTracker.shouldSkipRenderAnchorSync(
+            sameOwner,
+            lastSyncedVisualRev,
+            visualRev,
+            lastSyncedProtectionRev,
+            protectionRev,
+            lastLoomVisible,
+            loomVisible)) return;
         NBTTagCompound next = state.getVisualData();
         next.setString("visualHostId", state.getVisualHostId());
         next.setBoolean("loomVisible", loomVisible);
-        if (ownedBy(state) && descriptor.equals(next)) return;
+        if (sameOwner && descriptor.equals(next)) {
+            lastSyncedVisualRev = visualRev;
+            lastSyncedProtectionRev = protectionRev;
+            lastLoomVisible = loomVisible;
+            return;
+        }
         long now = worldObj.getTotalWorldTime();
-        if (ownedBy(state) && sameStatus(descriptor, next)
+        if (sameOwner && sameStatus(descriptor, next)
             && lastSync != Long.MIN_VALUE
             && now >= lastSync
             && now - lastSync < 20) return;
@@ -50,6 +69,9 @@ public final class TileEntityCriticalRenderAnchor extends TileEntity {
         ownerZ = state.zCoord;
         descriptor = (NBTTagCompound) next.copy();
         lastSync = now;
+        lastSyncedVisualRev = visualRev;
+        lastSyncedProtectionRev = protectionRev;
+        lastLoomVisible = loomVisible;
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -100,6 +122,8 @@ public final class TileEntityCriticalRenderAnchor extends TileEntity {
         ownerZ = n.getInteger("ownerZ");
         descriptor = (NBTTagCompound) n.getCompoundTag("visual")
             .copy();
+        lastSyncedVisualRev = Integer.MIN_VALUE;
+        lastSyncedProtectionRev = Integer.MIN_VALUE;
         // Disk snapshots are visual history, never evidence that a reloaded server structure is intact.
         if (worldObj == null || !worldObj.isRemote) {
             descriptor.setBoolean("valid", false);

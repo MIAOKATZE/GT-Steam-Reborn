@@ -188,8 +188,8 @@ public final class CriticalEnergyRuntime {
                 data.setInteger("turbineRunTicks", ticks);
                 data.setInteger("efficiency", CriticalEnergyMath.runningEfficiency(ticks));
             }
-            state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "工作 " + progress + "/" + CYCLE_TICKS);
-            state.markDirty();
+            boolean periodicDirty = progress == 1 || progress == CYCLE_TICKS || progress % 20 == 0;
+            state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "工作 " + progress + "/" + CYCLE_TICKS, periodicDirty);
             if (progress < CYCLE_TICKS) return;
         }
         List<FluidAmount> fluids = readFluids(data.getTagList("outputs", 10));

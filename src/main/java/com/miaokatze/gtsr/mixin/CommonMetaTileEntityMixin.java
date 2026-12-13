@@ -26,15 +26,9 @@ public abstract class CommonMetaTileEntityMixin {
 
     @Inject(method = "onPostTick", at = @At("TAIL"), remap = false)
     private void gtsr$onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick, CallbackInfo ci) {
-        if (!aBaseMetaTileEntity.isServerSide()) return;
-
-        CommonMetaTileEntity self = (CommonMetaTileEntity) (Object) this;
-
-        if (self instanceof IAutoInputHatch) {
-            IAutoInputHatch hatch = (IAutoInputHatch) self;
-            if (hatch.gtsr$isAutoInput()) {
-                hatch.gtsr$doAutoInput(aBaseMetaTileEntity, aTick);
-            }
+        if (aTick % 100 != 0 || !aBaseMetaTileEntity.isServerSide()) return;
+        if (this instanceof IAutoInputHatch hatch && hatch.gtsr$isAutoInput()) {
+            hatch.gtsr$doAutoInput(aBaseMetaTileEntity, aTick);
         }
     }
 

@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
@@ -25,23 +26,51 @@ import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Frame;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Shape;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 /** Legacy-only generated-voxel migration and chunk-indexed real-structure notifications. */
 public final class CenterClaims extends WorldSavedData {
 
     private static final String KEY = "gtsrOreCenterClaims";
     private static final Map<World, CenterClaims> WORLDS = new WeakHashMap<>();
     private final Map<Owner, Claim> owners = new HashMap<>();
-    private final Map<Long, List<Claim>> chunks = new HashMap<>();
+    private final Long2ObjectOpenHashMap<List<Claim>> chunks = new Long2ObjectOpenHashMap<>();
     private final Map<Owner, WeakReference<CenterStructure>> centers = new HashMap<>();
     private final Map<Owner, WeakReference<CriticalMachineState>> criticals = new HashMap<>();
     private final Map<Owner, Object> criticalLayouts = new HashMap<>();
-    private final Map<Long, List<Owner>> centerChunks = new HashMap<>();
+    private final Long2ObjectOpenHashMap<Owner[]> centerChunks = new Long2ObjectOpenHashMap<>();
     private final Map<Owner, long[]> centerFootprints = new HashMap<>();
     private final Map<String, List<Claim>> legacyControllers = new HashMap<>();
     private final java.util.LinkedHashMap<WeakReference<CenterStructure>, Long> waitingScans = new java.util.LinkedHashMap<>();
     private long scanTick = Long.MIN_VALUE, scanNanos;
     private int internalWrites;
     private final ArrayDeque<int[]> writePositions = new ArrayDeque<>();
+
+    /** Pure-Java fast-path helpers testable without loading MC/GT static initializers. */
+    public static final class FastPath {
+
+        private FastPath() {}
+
+        public static long chunkKey(int chunkX, int chunkZ) {
+            return ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
+        }
+
+        public static int unpackChunkX(long key) {
+            return (int) (key >> 32);
+        }
+
+        public static int unpackChunkZ(long key) {
+            return (int) key;
+        }
+
+        public static boolean shouldSkipChanged(boolean chunksEmpty, boolean centerChunksEmpty) {
+            return chunksEmpty && centerChunksEmpty;
+        }
+
+        public static boolean shouldSkipTileChanged(boolean centerChunksEmpty) {
+            return centerChunksEmpty;
+        }
+    }
 
     public CenterClaims(String name) {
         super(name);
@@ -155,7 +184,39 @@ public final class CenterClaims extends WorldSavedData {
     }
 
     private static long chunk(int x, int z) {
-        return ((long) x << 32) | (z & 0xFFFFFFFFL);
+        return FastPath.chunkKey(x, z);
+    }
+
+    private void addCenterChunk(long key, Owner owner) {
+        Owner[] existing = centerChunks.get(key);
+        if (existing == null) {
+            centerChunks.put(key, new Owner[] { owner });
+            return;
+        }
+        Owner[] copy = Arrays.copyOf(existing, existing.length + 1);
+        copy[existing.length] = owner;
+        centerChunks.put(key, copy);
+    }
+
+    private void removeCenterChunk(long key, Owner owner) {
+        Owner[] existing = centerChunks.get(key);
+        if (existing == null) return;
+        int idx = -1;
+        for (int i = 0; i < existing.length; i++) {
+            if (existing[i].equals(owner)) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) return;
+        if (existing.length == 1) {
+            centerChunks.remove(key);
+            return;
+        }
+        Owner[] copy = new Owner[existing.length - 1];
+        if (idx > 0) System.arraycopy(existing, 0, copy, 0, idx);
+        if (idx < existing.length - 1) System.arraycopy(existing, idx + 1, copy, idx, existing.length - idx - 1);
+        centerChunks.put(key, copy);
     }
 
     private static Owner owner(Frame frame, int slot) {
@@ -206,8 +267,7 @@ public final class CenterClaims extends WorldSavedData {
         centers.put(owner, new WeakReference<>(structure));
         long[] touched = structure.realStructureChunks(frame);
         centerFootprints.put(owner, touched);
-        for (long key : touched) centerChunks.computeIfAbsent(key, k -> new ArrayList<>())
-            .add(owner);
+        for (long key : touched) addCenterChunk(key, owner);
     }
 
     /** Share the existing chunk candidate index; layouts and listeners remain runtime-only. */
@@ -227,8 +287,7 @@ public final class CenterClaims extends WorldSavedData {
             .mapToLong(c -> chunk(c.chunkXPos, c.chunkZPos))
             .toArray();
         data.centerFootprints.put(owner, touched);
-        for (long key : touched) data.centerChunks.computeIfAbsent(key, k -> new ArrayList<>())
-            .add(owner);
+        for (long key : touched) data.addCenterChunk(key, owner);
     }
 
     public static void detachCritical(CriticalMachineState state) {
@@ -246,32 +305,34 @@ public final class CenterClaims extends WorldSavedData {
         criticalLayouts.remove(owner);
         long[] footprint = centerFootprints.remove(owner);
         if (footprint == null) return;
-        for (long key : footprint) {
-            List<Owner> entries = centerChunks.get(key);
-            if (entries == null) continue;
-            entries.remove(owner);
-            if (entries.isEmpty()) centerChunks.remove(key);
-        }
+        for (long key : footprint) removeCenterChunk(key, owner);
     }
 
     public static void changed(World world, int x, int y, int z) {
         if (world == null || world.isRemote) return;
         CenterClaims data = WORLDS.get(world);
-        if (data == null || data.isInternalWrite(x, y, z)) return;
-        List<Claim> claims = data.chunks.get(chunk(x >> 4, z >> 4));
-        if (claims != null) for (Claim claim : claims) {
-            int index = claim.index(x, y, z);
-            if (index < 0 || claim.removed.get(index) || claim.cleaned.get(index)) continue;
-            if (claim.shape.block(index) == world.getBlock(x, y, z)
-                && claim.shape.metadata(index) == world.getBlockMetadata(x, y, z)) continue;
-            claim.removed.set(index);
-            CenterStructure source = claim.source == null ? null : claim.source.get();
-            if (source != null) source.invalidateModule(claim.owner.slot);
-            data.markDirty();
+        if (data == null || FastPath.shouldSkipChanged(data.chunks.isEmpty(), data.centerChunks.isEmpty())
+            || data.isInternalWrite(x, y, z)) return;
+        long chunkKey = chunk(x >> 4, z >> 4);
+        if (!data.chunks.isEmpty()) {
+            List<Claim> claims = data.chunks.get(chunkKey);
+            if (claims != null) for (int i = 0, size = claims.size(); i < size; i++) {
+                Claim claim = claims.get(i);
+                int index = claim.index(x, y, z);
+                if (index < 0 || claim.removed.get(index) || claim.cleaned.get(index)) continue;
+                if (claim.shape.block(index) == world.getBlock(x, y, z)
+                    && claim.shape.metadata(index) == world.getBlockMetadata(x, y, z)) continue;
+                claim.removed.set(index);
+                CenterStructure source = claim.source == null ? null : claim.source.get();
+                if (source != null) source.invalidateModule(claim.owner.slot);
+                data.markDirty();
+            }
         }
-        List<Owner> candidates = data.centerChunks.get(chunk(x >> 4, z >> 4));
+        if (data.centerChunks.isEmpty()) return;
+        Owner[] candidates = data.centerChunks.get(chunkKey);
         if (candidates == null) return;
-        for (Owner at : new ArrayList<>(candidates)) {
+        for (int i = 0; i < candidates.length; i++) {
+            Owner at = candidates[i];
             if (at.slot == -2) {
                 WeakReference<CriticalMachineState> reference = data.criticals.get(at);
                 CriticalMachineState critical = reference == null ? null : reference.get();
@@ -307,10 +368,11 @@ public final class CenterClaims extends WorldSavedData {
     public static void tileChanged(World world, int x, int y, int z) {
         if (world == null || world.isRemote) return;
         CenterClaims data = WORLDS.get(world);
-        if (data == null) return;
-        List<Owner> candidates = data.centerChunks.get(chunk(x >> 4, z >> 4));
+        if (data == null || FastPath.shouldSkipTileChanged(data.centerChunks.isEmpty())) return;
+        Owner[] candidates = data.centerChunks.get(chunk(x >> 4, z >> 4));
         if (candidates == null) return;
-        for (Owner at : new ArrayList<>(candidates)) {
+        for (int i = 0; i < candidates.length; i++) {
+            Owner at = candidates[i];
             if (at.slot == -2) {
                 WeakReference<CriticalMachineState> reference = data.criticals.get(at);
                 CriticalMachineState state = reference == null ? null : reference.get();
@@ -335,10 +397,11 @@ public final class CenterClaims extends WorldSavedData {
     public static void chunkChanged(World world, int x, int z) {
         if (world == null || world.isRemote) return;
         CenterClaims data = WORLDS.get(world);
-        if (data == null) return;
-        List<Owner> candidates = data.centerChunks.get(chunk(x, z));
+        if (data == null || data.centerChunks.isEmpty()) return;
+        Owner[] candidates = data.centerChunks.get(chunk(x, z));
         if (candidates == null) return;
-        for (Owner at : new ArrayList<>(candidates)) {
+        for (int i = 0; i < candidates.length; i++) {
+            Owner at = candidates[i];
             if (at.slot == -2) {
                 WeakReference<CriticalMachineState> reference = data.criticals.get(at);
                 CriticalMachineState state = reference == null ? null : reference.get();
@@ -356,8 +419,14 @@ public final class CenterClaims extends WorldSavedData {
         legacyControllers
             .computeIfAbsent(controllerKey(claim.owner.x, claim.owner.y, claim.owner.z), k -> new ArrayList<>())
             .add(claim);
-        for (long key : claim.chunks) chunks.computeIfAbsent(key, k -> new ArrayList<>())
-            .add(claim);
+        for (long key : claim.chunks) {
+            List<Claim> rows = chunks.get(key);
+            if (rows == null) {
+                rows = new ArrayList<>();
+                chunks.put(key, rows);
+            }
+            rows.add(claim);
+        }
     }
 
     private boolean drop(Owner owner) {

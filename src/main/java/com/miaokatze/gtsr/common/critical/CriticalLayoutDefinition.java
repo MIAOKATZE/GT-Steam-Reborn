@@ -30,6 +30,12 @@ public final class CriticalLayoutDefinition {
         CURRENT
     }
 
+    private static final int TIER_COUNT = CriticalTier.values().length;
+    private static final int KIND_COUNT = CriticalMachineKind.values().length;
+    private static final CriticalLayoutDefinition[] FAST_CACHE = new CriticalLayoutDefinition[Family.values().length
+        * TIER_COUNT
+        * KIND_COUNT
+        * 2];
     private static final Map<String, CriticalLayoutDefinition> DEFINITIONS = new ConcurrentHashMap<>();
 
     public final Family family;
@@ -92,6 +98,15 @@ public final class CriticalLayoutDefinition {
                         : revision <= 30 ? Family.V30
                             : revision == 31 ? Family.V31 : revision == 32 ? Family.V32 : Family.CURRENT;
         boolean optionalPorts = geometryVersion == 2 && revision >= 30;
+        if (tier != null && kind != null) {
+            int idx = (((family.ordinal() * TIER_COUNT + tier.ordinal()) * KIND_COUNT + kind.ordinal()) << 1)
+                | (optionalPorts ? 1 : 0);
+            CriticalLayoutDefinition cached = FAST_CACHE[idx];
+            if (cached != null) return cached;
+            CriticalLayoutDefinition created = new CriticalLayoutDefinition(family, optionalPorts, tier, kind);
+            FAST_CACHE[idx] = created;
+            return created;
+        }
         String key = family + ":" + tier + ":" + kind + ":" + optionalPorts;
         return DEFINITIONS
             .computeIfAbsent(key, ignored -> new CriticalLayoutDefinition(family, optionalPorts, tier, kind));

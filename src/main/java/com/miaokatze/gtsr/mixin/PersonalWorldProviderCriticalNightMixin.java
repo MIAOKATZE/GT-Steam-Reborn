@@ -20,7 +20,8 @@ public abstract class PersonalWorldProviderCriticalNightMixin {
 
     @Inject(method = "isDaytime", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$night(CallbackInfoReturnable<Boolean> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(false);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(false);
     }
 
     @Inject(
@@ -29,11 +30,13 @@ public abstract class PersonalWorldProviderCriticalNightMixin {
         cancellable = true,
         require = 2)
     private void gtsr$noSun(float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(0F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(0F);
     }
 
     @Inject(method = { "calculateCelestialAngle", "func_76563_a" }, at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$midnight(long time, float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(.5F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(.5F);
     }
 }

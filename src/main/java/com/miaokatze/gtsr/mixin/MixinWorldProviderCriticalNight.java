@@ -18,27 +18,32 @@ public abstract class MixinWorldProviderCriticalNight {
 
     @Inject(method = "isDaytime", at = @At("HEAD"), cancellable = true, require = 1, remap = false)
     private void gtsr$night(CallbackInfoReturnable<Boolean> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(false);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(false);
     }
 
     @Inject(method = "getSunBrightnessFactor", at = @At("HEAD"), cancellable = true, require = 1, remap = false)
     private void gtsr$noSun(float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(0F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(0F);
     }
 
     @Inject(method = "calculateCelestialAngle", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$midnight(long time, float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(.5F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(.5F);
     }
 
     @Inject(method = "getCurrentMoonPhaseFactor", at = @At("HEAD"), cancellable = true, require = 1, remap = false)
     private void gtsr$moonlight(CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(0F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(0F);
     }
 
     @Inject(method = "getMoonPhase", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$newMoon(long time, CallbackInfoReturnable<Integer> cir) {
-        if (CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj)) cir.setReturnValue(4);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight(((WorldProvider) (Object) this).worldObj))
+            cir.setReturnValue(4);
     }
 
     @Inject(method = "getWorldTime", at = @At("HEAD"), cancellable = true, require = 1, remap = false)
@@ -49,7 +54,8 @@ public abstract class MixinWorldProviderCriticalNight {
             cir.setReturnValue(com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world));
             return;
         }
-        Long time = CriticalNightClock.time(((WorldProvider) (Object) this).worldObj);
-        if (time != null) cir.setReturnValue(time);
+        if (!CriticalNightClock.isAnyActive()) return;
+        long time = CriticalNightClock.timeOrAbsent(world);
+        if (time != CriticalNightClock.TIME_ABSENT) cir.setReturnValue(time);
     }
 }

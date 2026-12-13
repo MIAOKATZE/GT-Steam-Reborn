@@ -66,6 +66,7 @@ public final class CriticalRuntime {
         @cpw.mods.fml.common.eventhandler.SubscribeEvent
         public void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
             com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.unload(event.world);
+            CriticalBlockProtection.unloadServerWorld(event.world);
             CriticalBlockProtection.unloadClientWorld(event.world);
         }
 
@@ -175,13 +176,9 @@ public final class CriticalRuntime {
 
         @cpw.mods.fml.common.eventhandler.SubscribeEvent
         public void onChange(net.minecraftforge.event.world.BlockEvent event) {
-            if (!event.world.isRemote) {
-                if (event instanceof net.minecraftforge.event.world.BlockEvent.BreakEvent
-                    || event instanceof net.minecraftforge.event.world.BlockEvent.PlaceEvent)
-                    com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
-                        .changed(event.world, event.x, event.y, event.z);
+            if (!event.world.isRemote && !CLEARANCE.isEmpty()) {
+                // Chunk mutation hooks (ChunkStructureDependenciesMixin) already notify CenterClaims on actual writes.
                 changedDuringClearance(event.world, event.x, event.y, event.z);
-                // Chunk mutation hooks invalidate exact dependencies after successful writes.
             }
         }
     }

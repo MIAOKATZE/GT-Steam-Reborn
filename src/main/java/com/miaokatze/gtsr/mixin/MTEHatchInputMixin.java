@@ -100,9 +100,8 @@ public abstract class MTEHatchInputMixin extends MTEHatch implements IAutoInputH
 
     @Override
     public void gtsr$doAutoInput(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
-        if (!aBaseMetaTileEntity.isAllowedToWork()) return;
         // 修复Bug1：加入tick节流，5秒一次（与物品总线节奏一致）
-        if (aTick % 100 != 0) return;
+        if (aTick % 100 != 0 || !aBaseMetaTileEntity.isAllowedToWork()) return;
 
         MTEHatchInput self = (MTEHatchInput) (Object) this;
 

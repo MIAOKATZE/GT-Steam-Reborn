@@ -10,8 +10,10 @@ import static com.miaokatze.gtsr.common.critical.CriticalResourceNbt.writeItems;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -35,6 +37,8 @@ final class CriticalConstructionLedger {
     private ItemStack[] physicalNext = new ItemStack[0];
     private List<CriticalGeometry.Voxel> previewStage;
     private ItemStack[] previewStageCosts;
+    private FluidStack[] previewStageFluids;
+    private StageIndex stageIndex;
     private boolean integrityError;
     private NBTTagCompound unreadableEconomy;
 
@@ -106,6 +110,7 @@ final class CriticalConstructionLedger {
         if (!snapshot && previewStage != current) {
             previewStage = current;
             previewStageCosts = physicalJob.costs(current, 0, current.size());
+            previewStageFluids = physicalJob.fluidCosts(current, 0, current.size());
         }
         if (physicalJob.version() >= 6) return exactNextItems(current);
         int rounds = roundCount(snapshot ? stageItems : previewStageCosts);
@@ -163,18 +168,26 @@ final class CriticalConstructionLedger {
 
     private ItemStack[] exactNextItems(List<CriticalGeometry.Voxel> current) {
         ItemStack[] totals = snapshot ? stageItems : previewStageCosts;
-        FluidStack[] fluids = snapshot ? stageFluids : physicalJob.fluidCosts(current, 0, current.size());
+        FluidStack[] fluids = snapshot ? stageFluids
+            : previewStageFluids != null ? previewStageFluids : physicalJob.fluidCosts(current, 0, current.size());
         int steps = stageRoundCount(totals, fluids, current.isEmpty() ? 9 : physicalJob.stage(current.get(0)));
-        List<ItemStack> installed = new ArrayList<>();
-        for (CriticalGeometry.Voxel voxel : current) if (installedPositions.contains(voxel.positionKey()))
-            for (ItemStack item : physicalJob.bill(voxel)) CriticalConstructionEconomy.merge(installed, item);
+        StageIndex idx = stageIndex(current);
+        long[] totalCounts = new long[totals.length];
+        long[] escrowCounts = new long[totals.length];
+        long[] installedCounts = new long[totals.length];
+        for (int i = 0; i < totals.length; i++) {
+            ItemStack item = totals[i];
+            totalCounts[i] = item.stackSize;
+            escrowCounts[i] = findAccount(item).escrow;
+            int pIdx = idx.indexOf(item);
+            installedCounts[i] = pIdx >= 0 ? idx.installedCounts[pIdx] : 0L;
+        }
+        long[] missing = computeExactNextMissing(totalCounts, steps, round, escrowCounts, installedCounts);
         List<ItemStack> debit = new ArrayList<>();
-        for (ItemStack item : totals) {
-            long missing = (long) item.stackSize / steps * (round + 1) - findAccount(item).escrow;
-            for (ItemStack placed : installed) if (same(item, placed)) missing -= placed.stackSize;
-            if (missing > 0) {
-                ItemStack wanted = item.copy();
-                wanted.stackSize = Math.toIntExact(missing);
+        for (int i = 0; i < totals.length; i++) {
+            if (missing[i] > 0) {
+                ItemStack wanted = totals[i].copy();
+                wanted.stackSize = Math.toIntExact(missing[i]);
                 debit.add(wanted);
             }
         }
@@ -184,29 +197,207 @@ final class CriticalConstructionLedger {
 
     /** A fixed repeated debit can precede its physical installation; escrow must cover each placed identity. */
     private int affordableVoxelEnd(List<CriticalGeometry.Voxel> current, ItemStack[] debit) {
-        List<ItemStack> budget = new ArrayList<>();
+        StageIndex idx = stageIndex(current);
+        long[] budget = new long[idx.palette.size()];
         for (Account account : accounts) if (account.escrow > 0) {
-            ItemStack item = account.item.copy();
-            item.stackSize = Math.toIntExact(account.escrow);
-            CriticalConstructionEconomy.merge(budget, item);
+            int pIdx = idx.indexOf(account.item);
+            if (pIdx >= 0) budget[pIdx] += account.escrow;
         }
-        for (ItemStack item : debit) CriticalConstructionEconomy.merge(budget, item);
-        int end = 0;
-        for (CriticalGeometry.Voxel voxel : current) {
-            if (!installedPositions.contains(voxel.positionKey())) {
-                ItemStack[] bill = physicalJob.bill(voxel);
-                for (ItemStack wanted : bill) {
-                    boolean covered = false;
-                    for (ItemStack available : budget)
-                        if (same(wanted, available) && available.stackSize >= wanted.stackSize) covered = true;
-                    if (!covered) return end;
+        for (ItemStack item : debit) {
+            int pIdx = idx.indexOf(item);
+            if (pIdx >= 0) budget[pIdx] += item.stackSize;
+        }
+        return computeAffordableVoxelEnd(
+            idx.size,
+            idx.installedPrefix,
+            idx.posKeys,
+            installedPositions,
+            idx.billStart,
+            idx.billItemIdx,
+            idx.billCount,
+            budget);
+    }
+
+    private StageIndex stageIndex(List<CriticalGeometry.Voxel> current) {
+        if (stageIndex != null && stageIndex.stage == current
+            && stageIndex.job == physicalJob
+            && stageIndex.size == current.size()) {
+            return stageIndex;
+        }
+        stageIndex = StageIndex.build(physicalJob, current, installedPositions);
+        return stageIndex;
+    }
+
+    static int advanceInstalledPrefix(int prefix, int voxelCount, long[] posKeys, Set<Long> installedPositions) {
+        while (prefix < voxelCount && installedPositions.contains(posKeys[prefix])) prefix++;
+        return prefix;
+    }
+
+    static long[] computeExactNextMissing(long[] totalCounts, int steps, int round, long[] escrowCounts,
+        long[] installedCounts) {
+        long[] missing = new long[totalCounts.length];
+        for (int i = 0; i < totalCounts.length; i++) {
+            long need = totalCounts[i] / steps * (round + 1) - escrowCounts[i] - installedCounts[i];
+            missing[i] = Math.max(0L, need);
+        }
+        return missing;
+    }
+
+    static int computeAffordableVoxelEnd(int voxelCount, int installedPrefix, long[] posKeys,
+        Set<Long> installedPositions, int[] billStart, int[] billItemIdx, int[] billCount, long[] budget) {
+        for (int end = installedPrefix; end < voxelCount; end++) {
+            if (!installedPositions.contains(posKeys[end])) {
+                int from = billStart[end], to = billStart[end + 1];
+                for (int e = from; e < to; e++) {
+                    if (budget[billItemIdx[e]] < billCount[e]) return end;
                 }
-                for (ItemStack wanted : bill) for (ItemStack available : budget)
-                    if (same(wanted, available)) available.stackSize -= wanted.stackSize;
+                for (int e = from; e < to; e++) {
+                    budget[billItemIdx[e]] -= billCount[e];
+                }
             }
-            end++;
         }
-        return end;
+        return voxelCount;
+    }
+
+    private static final class StageIndex {
+
+        final CriticalConstructionEconomy job;
+        final List<CriticalGeometry.Voxel> stage;
+        final int size;
+        final List<ItemStack> palette;
+        final long[] posKeys;
+        final int[] billStart;
+        final int[] billItemIdx;
+        final int[] billCount;
+        final Map<Long, Integer> posToIdx;
+        final boolean hasDuplicatePositions;
+        final long[] installedCounts;
+        int installedPrefix;
+
+        private StageIndex(CriticalConstructionEconomy job, List<CriticalGeometry.Voxel> stage, int size,
+            List<ItemStack> palette, long[] posKeys, int[] billStart, int[] billItemIdx, int[] billCount,
+            Map<Long, Integer> posToIdx, boolean hasDuplicatePositions, long[] installedCounts, int installedPrefix) {
+            this.job = job;
+            this.stage = stage;
+            this.size = size;
+            this.palette = palette;
+            this.posKeys = posKeys;
+            this.billStart = billStart;
+            this.billItemIdx = billItemIdx;
+            this.billCount = billCount;
+            this.posToIdx = posToIdx;
+            this.hasDuplicatePositions = hasDuplicatePositions;
+            this.installedCounts = installedCounts;
+            this.installedPrefix = installedPrefix;
+        }
+
+        static StageIndex build(CriticalConstructionEconomy job, List<CriticalGeometry.Voxel> stage,
+            Set<Long> installedPositions) {
+            int n = stage.size();
+            List<ItemStack> palette = new ArrayList<>();
+            long[] posKeys = new long[n];
+            int[] billStart = new int[n + 1];
+            int[] billItemIdx = new int[Math.max(16, n)];
+            int[] billCount = new int[Math.max(16, n)];
+            int edgeCount = 0;
+            Map<Long, Integer> posToIdx = new HashMap<>(Math.max(16, n * 4 / 3 + 1));
+            boolean duplicatePos = false;
+            for (int i = 0; i < n; i++) {
+                CriticalGeometry.Voxel v = stage.get(i);
+                long key = v.positionKey();
+                posKeys[i] = key;
+                if (posToIdx.putIfAbsent(key, i) != null) duplicatePos = true;
+                billStart[i] = edgeCount;
+                ItemStack[] bill = job.bill(v);
+                for (ItemStack item : bill) {
+                    int pIdx = findOrAdd(palette, item);
+                    if (edgeCount == billItemIdx.length) {
+                        int nextCap = billItemIdx.length * 2;
+                        billItemIdx = Arrays.copyOf(billItemIdx, nextCap);
+                        billCount = Arrays.copyOf(billCount, nextCap);
+                    }
+                    billItemIdx[edgeCount] = pIdx;
+                    billCount[edgeCount] = item.stackSize;
+                    edgeCount++;
+                }
+            }
+            billStart[n] = edgeCount;
+            long[] installedCounts = new long[palette.size()];
+            for (int i = 0; i < n; i++) {
+                if (installedPositions.contains(posKeys[i])) {
+                    for (int e = billStart[i], to = billStart[i + 1]; e < to; e++) {
+                        installedCounts[billItemIdx[e]] += billCount[e];
+                    }
+                }
+            }
+            int prefix = advanceInstalledPrefix(0, n, posKeys, installedPositions);
+            return new StageIndex(
+                job,
+                stage,
+                n,
+                palette,
+                posKeys,
+                billStart,
+                Arrays.copyOf(billItemIdx, edgeCount),
+                Arrays.copyOf(billCount, edgeCount),
+                posToIdx,
+                duplicatePos,
+                installedCounts,
+                prefix);
+        }
+
+        private static int findOrAdd(List<ItemStack> palette, ItemStack item) {
+            for (int i = 0, n = palette.size(); i < n; i++) if (same(palette.get(i), item)) return i;
+            ItemStack copy = item.copy();
+            copy.stackSize = 1;
+            palette.add(copy);
+            return palette.size() - 1;
+        }
+
+        int indexOf(ItemStack item) {
+            for (int i = 0, n = palette.size(); i < n; i++) if (same(palette.get(i), item)) return i;
+            return -1;
+        }
+
+        void onInstalled(long posKey, Set<Long> installedPositions) {
+            if (hasDuplicatePositions) {
+                rebuildInstalledState(installedPositions);
+                return;
+            }
+            Integer idx = posToIdx.get(posKey);
+            if (idx == null) return;
+            for (int e = billStart[idx], to = billStart[idx + 1]; e < to; e++) {
+                installedCounts[billItemIdx[e]] += billCount[e];
+            }
+            if (idx == installedPrefix) {
+                installedPrefix = advanceInstalledPrefix(installedPrefix, size, posKeys, installedPositions);
+            }
+        }
+
+        void onDamaged(long posKey, Set<Long> installedPositions) {
+            if (hasDuplicatePositions) {
+                rebuildInstalledState(installedPositions);
+                return;
+            }
+            Integer idx = posToIdx.get(posKey);
+            if (idx == null) return;
+            for (int e = billStart[idx], to = billStart[idx + 1]; e < to; e++) {
+                installedCounts[billItemIdx[e]] -= billCount[e];
+            }
+            if (idx < installedPrefix) installedPrefix = idx;
+        }
+
+        private void rebuildInstalledState(Set<Long> installedPositions) {
+            Arrays.fill(installedCounts, 0L);
+            for (int i = 0; i < size; i++) {
+                if (installedPositions.contains(posKeys[i])) {
+                    for (int e = billStart[i], to = billStart[i + 1]; e < to; e++) {
+                        installedCounts[billItemIdx[e]] += billCount[e];
+                    }
+                }
+            }
+            installedPrefix = advanceInstalledPrefix(0, size, posKeys, installedPositions);
+        }
     }
 
     private Account account(ItemStack item) {
@@ -223,7 +414,8 @@ final class CriticalConstructionLedger {
 
     /** Called only after a genuinely new placement. Existing player repairs leave their paid allocation in escrow. */
     void markPhysicalInstalled(CriticalGeometry.Voxel voxel) {
-        if (physicalJob == null || installedPositions.contains(voxel.positionKey())) return;
+        long posKey = voxel.positionKey();
+        if (physicalJob == null || installedPositions.contains(posKey)) return;
         ItemStack[] bill = physicalJob.bill(voxel);
         // Creative/debug placements never manufacture a salvage entitlement.
         for (ItemStack item : bill) if (account(item).escrow < item.stackSize) return;
@@ -232,18 +424,21 @@ final class CriticalConstructionLedger {
             account.escrow -= item.stackSize;
             account.installed += item.stackSize;
         }
-        installedPositions.add(voxel.positionKey());
+        installedPositions.add(posKey);
+        if (stageIndex != null) stageIndex.onInstalled(posKey, installedPositions);
     }
 
     /** Called once when the repair scan confirms a missing economic carrier; adjacent panels cost only themselves. */
     void markPhysicalDamaged(CriticalGeometry.Voxel voxel) {
-        if (physicalJob == null || !installedPositions.remove(voxel.positionKey())) return;
+        long posKey = voxel.positionKey();
+        if (physicalJob == null || !installedPositions.remove(posKey)) return;
         for (ItemStack item : physicalJob.bill(voxel)) {
             Account account = account(item);
             long count = Math.min(account.installed, item.stackSize);
             account.installed -= count;
             account.destroyed += count;
         }
+        if (stageIndex != null) stageIndex.onDamaged(posKey, installedPositions);
     }
 
     /** Server-owned exact balances; visible ME stock is deliberately absent. */
@@ -360,6 +555,8 @@ final class CriticalConstructionLedger {
         physicalNext = new ItemStack[0];
         previewStage = null;
         previewStageCosts = null;
+        previewStageFluids = null;
+        stageIndex = null;
     }
 
     void snapshotStage(ItemStack[] items, FluidStack[] fluids) {
@@ -530,6 +727,7 @@ final class CriticalConstructionLedger {
             account.escrow = account.installed = 0;
         }
         installedPositions.clear();
+        stageIndex = null;
     }
 
     void clearPaidFluids() {
@@ -608,6 +806,8 @@ final class CriticalConstructionLedger {
         installedPositions.clear();
         previewStage = null;
         previewStageCosts = null;
+        previewStageFluids = null;
+        stageIndex = null;
         physicalNext = new ItemStack[0];
         try {
             physicalJob = CriticalConstructionEconomy.supportsVersion(version) && n.hasKey("constructionPhysicalJob")

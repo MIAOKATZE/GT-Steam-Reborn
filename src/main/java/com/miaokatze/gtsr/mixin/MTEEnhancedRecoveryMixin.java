@@ -70,10 +70,17 @@ public abstract class MTEEnhancedRecoveryMixin {
             return;
         }
         GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(machine);
+        boolean delegateToStructureChecker = walker instanceof GtsrStructureRecovery.StructureCheckerAccess access
+            && access.gtsr$getInstance() == machine;
         IStructureWalker safeWalker = new IStructureWalker() {
 
             @Override
             public boolean visit(IStructureElement element, World world, int x, int y, int z, int a, int b, int c) {
+                if (delegateToStructureChecker) {
+                    // StructureCheckerMixin.gtsr$onVisit performs blockExists, sBlockMachines,
+                    // getTileEntity, and IGridProxyable checks in a single pass.
+                    return walker.visit(element, world, x, y, z, a, b, c);
+                }
                 if (!world.blockExists(x, y, z)) return blockNotLoaded(element, world, x, y, z, a, b, c);
                 if (recovery != null && (recovery.active || recovery.phase == GtsrStructureRecovery.State.VERIFIED)
                     && world.getBlock(x, y, z) == GregTechAPI.sBlockMachines) {

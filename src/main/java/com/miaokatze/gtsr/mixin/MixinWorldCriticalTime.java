@@ -23,8 +23,9 @@ public abstract class MixinWorldCriticalTime {
             cir.setReturnValue(com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world));
             return;
         }
-        Long time = CriticalNightClock.time(world);
-        if (time != null) cir.setReturnValue(time);
+        if (!CriticalNightClock.isAnyActive()) return;
+        long time = CriticalNightClock.timeOrAbsent(world);
+        if (time != CriticalNightClock.TIME_ABSENT) cir.setReturnValue(time);
     }
 
     @Inject(method = "getCelestialAngle", at = @At("HEAD"), cancellable = true, require = 1)
@@ -38,28 +39,33 @@ public abstract class MixinWorldCriticalTime {
                         partialTicks));
             return;
         }
-        Long time = CriticalNightClock.time(world);
-        if (time != null) cir.setReturnValue(
+        if (!CriticalNightClock.isAnyActive()) return;
+        long time = CriticalNightClock.timeOrAbsent(world);
+        if (time != CriticalNightClock.TIME_ABSENT) cir.setReturnValue(
             CriticalNightClock.isNight(world) ? .5F : world.provider.calculateCelestialAngle(time, partialTicks));
     }
 
     @Inject(method = "isDaytime", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$night(CallbackInfoReturnable<Boolean> cir) {
-        if (CriticalNightClock.isNight((World) (Object) this)) cir.setReturnValue(false);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight((World) (Object) this))
+            cir.setReturnValue(false);
     }
 
     @Inject(method = "calculateSkylightSubtracted", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$darkSky(float partialTicks, CallbackInfoReturnable<Integer> cir) {
-        if (CriticalNightClock.isNight((World) (Object) this)) cir.setReturnValue(12);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight((World) (Object) this))
+            cir.setReturnValue(12);
     }
 
     @Inject(method = "getSunBrightnessFactor", at = @At("HEAD"), cancellable = true, require = 1, remap = false)
     private void gtsr$noSun(float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight((World) (Object) this)) cir.setReturnValue(0F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight((World) (Object) this))
+            cir.setReturnValue(0F);
     }
 
     @Inject(method = "getCurrentMoonPhaseFactor", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$moonlight(CallbackInfoReturnable<Float> cir) {
-        if (CriticalNightClock.isNight((World) (Object) this)) cir.setReturnValue(0F);
+        if (CriticalNightClock.isAnyActive() && CriticalNightClock.isNight((World) (Object) this))
+            cir.setReturnValue(0F);
     }
 }

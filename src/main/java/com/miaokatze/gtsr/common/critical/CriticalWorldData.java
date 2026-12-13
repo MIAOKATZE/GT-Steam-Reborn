@@ -64,6 +64,10 @@ public final class CriticalWorldData extends WorldSavedData {
     private boolean localClock;
     private long localTime;
 
+    public boolean hasRegions() {
+        return !regions.isEmpty();
+    }
+
     public boolean hasLocalClock() {
         return localClock;
     }
@@ -81,6 +85,7 @@ public final class CriticalWorldData extends WorldSavedData {
     }
 
     public void setLocalTime(long time) {
+        if (localTime == time) return;
         localTime = time;
         markDirty();
     }
@@ -126,6 +131,7 @@ public final class CriticalWorldData extends WorldSavedData {
             data = new CriticalWorldData();
             world.perWorldStorage.setData(KEY, data);
         }
+        CriticalBlockProtection.registerWorldData(world, data);
         return data;
     }
 
@@ -146,6 +152,7 @@ public final class CriticalWorldData extends WorldSavedData {
         region.cy = cy;
         region.cz = cz;
         regions.put(id, region);
+        CriticalBlockProtection.onRegionAcquired();
         markDirty();
         return true;
     }
@@ -170,8 +177,9 @@ public final class CriticalWorldData extends WorldSavedData {
     }
 
     public void release(String id) {
-        regions.remove(id);
+        Region removed = regions.remove(id);
         if (nightOwner.equals(id)) nightOwner = "";
+        if (removed != null) CriticalBlockProtection.onRegionReleased();
         markDirty();
     }
 
@@ -357,6 +365,7 @@ public final class CriticalWorldData extends WorldSavedData {
                 regions.put(id, region);
             } catch (IllegalArgumentException ignored) {}
         }
+        if (!regions.isEmpty()) CriticalBlockProtection.onRegionAcquired();
     }
 
     @Override

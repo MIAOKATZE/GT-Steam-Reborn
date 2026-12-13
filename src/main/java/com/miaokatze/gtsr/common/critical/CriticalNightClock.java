@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtsr.common.critical;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -25,17 +23,116 @@ import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 /** Dimension-local time: never writes DerivedWorldInfo or the primary world's shared clock. */
 public final class CriticalNightClock {
 
-    private static final Map<Integer, State> SERVER = new ConcurrentHashMap<>();
-    private static final Map<Integer, State> CLIENT = new ConcurrentHashMap<>();
+    public static final long TIME_ABSENT = FastPath.TIME_ABSENT;
+    private static final Object STATE_LOCK = new Object();
+    private static volatile Int2ObjectOpenHashMap<State> serverStates = new Int2ObjectOpenHashMap<>();
+    private static volatile Int2ObjectOpenHashMap<State> clientStates = new Int2ObjectOpenHashMap<>();
+    private static volatile boolean anyActive;
     private static final ConcurrentLinkedQueue<TimeMessage> INCOMING = new ConcurrentLinkedQueue<>();
     private static final SimpleNetworkWrapper NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel("gtsr_criticaltime");
     private static boolean registered;
 
     private CriticalNightClock() {}
+
+    /** Pure-Java fast-path helpers testable without loading MC/Forge static initializers. */
+    public static final class FastPath {
+
+        public static final long TIME_ABSENT = Long.MIN_VALUE;
+        public static final long VALIDATE_INTERVAL_TICKS = 20L;
+
+        private FastPath() {}
+
+        public static long resolveTimeOrAbsent(boolean anyActive, boolean stateActive, long stateTime,
+            boolean remoteAdvancing, long totalWorldTime, long anchor) {
+            if (!anyActive || !stateActive) return TIME_ABSENT;
+            long elapsed = remoteAdvancing ? Math.max(0L, totalWorldTime - anchor) : 0L;
+            return stateTime + elapsed;
+        }
+
+        public static boolean shouldValidateNightOwner(boolean hasOwner, boolean reconciled, boolean currentNight,
+            long worldTick) {
+            if (!hasOwner) return false;
+            return !reconciled || !currentNight || (worldTick % VALIDATE_INTERVAL_TICKS) == 0L;
+        }
+
+        public static long computeNextLocalTime(long currentLocalTime, boolean night, boolean advancing) {
+            if (night) return Math.floorDiv(currentLocalTime, 24000L) * 24000L + 18000L;
+            if (advancing) return currentLocalTime + 1L;
+            return currentLocalTime;
+        }
+
+        public static boolean shouldMarkLocalTimeDirty(long currentLocalTime, long nextLocalTime) {
+            return currentLocalTime != nextLocalTime;
+        }
+    }
+
+    public static boolean isAnyActive() {
+        return anyActive;
+    }
+
+    private static void recomputeAnyActiveLocked() {
+        boolean active = false;
+        for (State s : serverStates.values()) {
+            if (s.active) {
+                active = true;
+                break;
+            }
+        }
+        if (!active) {
+            for (State s : clientStates.values()) {
+                if (s.active) {
+                    active = true;
+                    break;
+                }
+            }
+        }
+        anyActive = active;
+    }
+
+    private static void putServerState(int dimensionId, State state) {
+        synchronized (STATE_LOCK) {
+            Int2ObjectOpenHashMap<State> next = serverStates.clone();
+            next.put(dimensionId, state);
+            serverStates = next;
+            recomputeAnyActiveLocked();
+        }
+    }
+
+    private static void removeServerState(int dimensionId, World world) {
+        synchronized (STATE_LOCK) {
+            State existing = serverStates.get(dimensionId);
+            if (existing == null || existing.world != world) return;
+            Int2ObjectOpenHashMap<State> next = serverStates.clone();
+            next.remove(dimensionId);
+            serverStates = next;
+            recomputeAnyActiveLocked();
+        }
+    }
+
+    private static void putClientState(int dimensionId, State state) {
+        synchronized (STATE_LOCK) {
+            Int2ObjectOpenHashMap<State> next = clientStates.clone();
+            next.put(dimensionId, state);
+            clientStates = next;
+            recomputeAnyActiveLocked();
+        }
+    }
+
+    private static void removeClientState(int dimensionId, World world) {
+        synchronized (STATE_LOCK) {
+            State existing = clientStates.get(dimensionId);
+            if (existing == null || existing.world != world) return;
+            Int2ObjectOpenHashMap<State> next = clientStates.clone();
+            next.remove(dimensionId);
+            clientStates = next;
+            recomputeAnyActiveLocked();
+        }
+    }
 
     public static void register() {
         if (registered) return;
@@ -49,34 +146,52 @@ public final class CriticalNightClock {
     }
 
     private static State state(World world) {
-        if (world == null || world.provider == null) return null;
+        if (!anyActive || world == null || world.provider == null) return null;
         if (world.isRemote && com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world)) return null;
-        State state = (world.isRemote ? CLIENT : SERVER).get(world.provider.dimensionId);
+        State state = (world.isRemote ? clientStates : serverStates).get(world.provider.dimensionId);
         return state != null && state.world == world ? state : null;
     }
 
     private static State serverState(World world) {
-        State state = SERVER.get(world.provider.dimensionId);
+        int dim = world.provider.dimensionId;
+        State state = serverStates.get(dim);
         if (state == null || state.world != world) {
             state = new State(world, CriticalWorldData.get(world));
-            SERVER.put(world.provider.dimensionId, state);
+            putServerState(dim, state);
         }
         return state;
     }
 
     public static void clearClient() {
-        CLIENT.clear();
+        synchronized (STATE_LOCK) {
+            if (!clientStates.isEmpty()) {
+                clientStates = new Int2ObjectOpenHashMap<>();
+                recomputeAnyActiveLocked();
+            }
+        }
         INCOMING.clear();
     }
 
-    public static Long time(World world) {
+    public static long timeOrAbsent(World world) {
+        if (!anyActive) return TIME_ABSENT;
         State state = state(world);
-        if (state == null || !state.active) return null;
-        long elapsed = world.isRemote && state.advancing ? Math.max(0L, world.getTotalWorldTime() - state.anchor) : 0L;
-        return state.time + elapsed;
+        if (state == null || !state.active) return TIME_ABSENT;
+        return FastPath.resolveTimeOrAbsent(
+            true,
+            true,
+            state.time,
+            world.isRemote && state.advancing,
+            world.isRemote && state.advancing ? world.getTotalWorldTime() : 0L,
+            state.anchor);
+    }
+
+    public static Long time(World world) {
+        long value = timeOrAbsent(world);
+        return value == TIME_ABSENT ? null : value;
     }
 
     public static boolean isNight(World world) {
+        if (!anyActive) return false;
         State state = state(world);
         return state != null && state.active && state.night;
     }
@@ -90,19 +205,22 @@ public final class CriticalNightClock {
 
     public static void anchor(World world, CriticalWorldData data) {
         if (world.isRemote) return;
-        State state = SERVER.computeIfAbsent(world.provider.dimensionId, ignored -> new State(world, data));
-        if (state.world != world) {
+        int dim = world.provider.dimensionId;
+        State state = serverStates.get(dim);
+        if (state == null || state.world != world) {
             state = new State(world, data);
-            SERVER.put(world.provider.dimensionId, state);
+            putServerState(dim, state);
         }
         data.initializeLocalClock(world.getWorldTime());
         long midnight = Math.floorDiv(data.getLocalTime(), 24000L) * 24000L + 18000L;
         boolean changed = !state.active || !state.night;
-        if (data.getLocalTime() != midnight) data.setLocalTime(midnight);
+        if (FastPath.shouldMarkLocalTimeDirty(data.getLocalTime(), midnight)) data.setLocalTime(midnight);
         state.active = true;
         state.night = true;
         state.advancing = false;
         state.time = midnight;
+        state.reconciled = true;
+        anyActive = true;
         world.skylightSubtracted = world.calculateSkylightSubtracted(1.0F);
         if (changed) broadcast(state);
     }
@@ -126,15 +244,16 @@ public final class CriticalNightClock {
         state.advancing = message.advancing;
         state.time = message.time;
         state.anchor = world.getTotalWorldTime();
-        CLIENT.put(message.dimension, state);
+        putClientState(message.dimension, state);
     }
 
     private static final class State {
 
         final World world;
         final CriticalWorldData data;
-        boolean active, night, advancing;
-        long time, anchor;
+        volatile boolean active, night, advancing;
+        volatile long time, anchor;
+        boolean reconciled;
 
         State(World world, CriticalWorldData data) {
             this.world = world;
@@ -151,20 +270,19 @@ public final class CriticalNightClock {
 
         @SubscribeEvent
         public void load(WorldEvent.Load event) {
-            if (!event.world.isRemote) SERVER
-                .put(event.world.provider.dimensionId, new State(event.world, CriticalWorldData.get(event.world)));
+            if (!event.world.isRemote) putServerState(
+                event.world.provider.dimensionId,
+                new State(event.world, CriticalWorldData.get(event.world)));
         }
 
         @SubscribeEvent
         public void unload(WorldEvent.Unload event) {
             if (event.world.isRemote) {
                 com.miaokatze.gtsr.client.critical.CriticalNightClient.clear(event.world);
-                State state = CLIENT.get(event.world.provider.dimensionId);
-                if (state != null && state.world == event.world) CLIENT.remove(event.world.provider.dimensionId);
+                removeClientState(event.world.provider.dimensionId, event.world);
                 INCOMING.removeIf(message -> message.dimension == event.world.provider.dimensionId);
             } else {
-                State state = SERVER.get(event.world.provider.dimensionId);
-                if (state != null && state.world == event.world) SERVER.remove(event.world.provider.dimensionId);
+                removeServerState(event.world.provider.dimensionId, event.world);
             }
         }
 
@@ -174,18 +292,35 @@ public final class CriticalNightClock {
             State state = serverState(event.world);
             if (!state.data.hasLocalClock()) return;
             boolean previousNight = state.night;
-            state.night = state.data.validateNightOwner(event.world);
+            boolean previousActive = state.active;
+            boolean hasOwner = state.data.hasNightOwner();
+            long worldTick = event.world.getTotalWorldTime();
+            if (!hasOwner) {
+                state.night = false;
+                state.reconciled = true;
+            } else if (FastPath.shouldValidateNightOwner(true, state.reconciled, state.night, worldTick)) {
+                state.night = state.data.validateNightOwner(event.world);
+                state.reconciled = true;
+            }
             // The underlying world's natural clock kept advancing throughout the override.
             // Releasing ownership removes our override instead of leaving a permanent local clock.
             state.active = state.night;
-            event.world.skylightSubtracted = event.world.calculateSkylightSubtracted(1.0F);
+            if (state.active != previousActive) {
+                synchronized (STATE_LOCK) {
+                    recomputeAnyActiveLocked();
+                }
+            }
+            if (state.active || previousActive) {
+                event.world.skylightSubtracted = event.world.calculateSkylightSubtracted(1.0F);
+            }
             state.advancing = false;
-            long next = state.data.getLocalTime();
-            if (state.night) next = Math.floorDiv(next, 24000L) * 24000L + 18000L;
-            else if (state.advancing) next++;
-            state.data.setLocalTime(next);
+            long currentLocal = state.data.getLocalTime();
+            long next = FastPath.computeNextLocalTime(currentLocal, state.night, state.advancing);
+            if (FastPath.shouldMarkLocalTimeDirty(currentLocal, next)) {
+                state.data.setLocalTime(next);
+            }
             state.time = next;
-            if (previousNight != state.night || event.world.getTotalWorldTime() % 20 == 0) broadcast(state);
+            if (previousNight != state.night || (worldTick % FastPath.VALIDATE_INTERVAL_TICKS) == 0L) broadcast(state);
         }
 
         @SubscribeEvent

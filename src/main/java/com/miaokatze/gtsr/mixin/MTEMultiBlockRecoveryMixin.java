@@ -36,6 +36,20 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
     @Unique
     private final GtsrStructureRecovery.State gtsr$recovery = new GtsrStructureRecovery.State();
 
+    /** 0 = unset, 1 = false, 2 = true */
+    @Unique
+    private byte gtsr$appliesCache;
+
+    @Unique
+    private boolean gtsr$applies() {
+        byte cached = gtsr$appliesCache;
+        if (cached == 0) {
+            cached = GtsrStructureRecovery.applies(this) ? (byte) 2 : (byte) 1;
+            gtsr$appliesCache = cached;
+        }
+        return cached == 2;
+    }
+
     @Override
     public GtsrStructureRecovery.State gtsr$getStructureRecovery() {
         return gtsr$recovery;
@@ -43,19 +57,20 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
 
     @Inject(method = "loadNBTData", at = @At("RETURN"))
     private void gtsr$loadRecovery(NBTTagCompound nbt, CallbackInfo ci) {
-        MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (GtsrStructureRecovery.applies(self)) gtsr$recovery.load(self, nbt);
+        if (gtsr$applies()) gtsr$recovery.load((MTEMultiBlockBase) (Object) this, nbt);
     }
 
     @Inject(method = "saveNBTData", at = @At("RETURN"))
     private void gtsr$saveRecovery(NBTTagCompound nbt, CallbackInfo ci) {
-        MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (GtsrStructureRecovery.applies(self)) gtsr$recovery.save(self, nbt);
+        if (gtsr$applies()) gtsr$recovery.save((MTEMultiBlockBase) (Object) this, nbt);
     }
 
     @WrapMethod(method = "checkStructure")
     private boolean gtsr$observeFireboxStructure(boolean force, IGregTechTileEntity tile, Operation<Boolean> original) {
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
+        if (!(self instanceof FireboxEffects.Host) || !tile.isServerSide() || (!force && !self.mStructureChanged)) {
+            return original.call(force, tile);
+        }
         return FireboxEffects.check(self, tile, force, () -> original.call(force, tile));
     }
 
@@ -67,8 +82,8 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
 
     @Inject(method = "checkStructure", at = @At("HEAD"))
     private void gtsr$beginCheck(boolean force, IGregTechTileEntity tile, CallbackInfoReturnable<Boolean> cir) {
+        if (!gtsr$applies()) return;
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (!GtsrStructureRecovery.applies(self)) return;
         if (force || self.mStructureChanged) {
             gtsr$recovery.beginCheck();
         }
@@ -81,25 +96,31 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
             target = "Lgregtech/api/metatileentity/implementations/MTEMultiBlockBase;checkMachine(Lgregtech/api/interfaces/tileentity/IGregTechTileEntity;Lnet/minecraft/item/ItemStack;Ljava/util/List;)V"))
     private void gtsr$unknownIsNotFormed(MTEMultiBlockBase machine, IGregTechTileEntity tile, ItemStack stack,
         List<StructureError> errors, Operation<Void> original) {
-        if (GtsrStructureRecovery.applies(machine)) gtsr$recovery.checkErrors = errors;
+        boolean applies = machine == (Object) this ? gtsr$applies() : GtsrStructureRecovery.applies(machine);
+        if (applies) gtsr$recovery.checkErrors = errors;
         try {
             original.call(machine, tile, stack, errors);
         } finally {
             gtsr$recovery.checkErrors = null;
         }
-        if (GtsrStructureRecovery.applies(machine) && gtsr$recovery.unknown
-            && errors.stream()
-                .anyMatch(error -> error instanceof PositionedStructureError))
-            GtsrStructureRecovery.confirmedDamage(machine);
-        if (GtsrStructureRecovery.applies(machine) && gtsr$recovery.unknown
-            && !errors.contains(StructureErrorRegistry.BLOCK_NOT_LOADED))
-            errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
+        if (applies && gtsr$recovery.unknown) {
+            boolean hasPositioned = false;
+            for (int i = 0, size = errors.size(); i < size; i++) {
+                if (errors.get(i) instanceof PositionedStructureError) {
+                    hasPositioned = true;
+                    break;
+                }
+            }
+            if (hasPositioned) GtsrStructureRecovery.confirmedDamage(machine);
+            if (!errors.contains(StructureErrorRegistry.BLOCK_NOT_LOADED))
+                errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
+        }
     }
 
     @Inject(method = "checkStructure", at = @At("RETURN"), cancellable = true)
     private void gtsr$endCheck(boolean force, IGregTechTileEntity tile, CallbackInfoReturnable<Boolean> cir) {
+        if (!gtsr$applies() || !gtsr$recovery.checking) return;
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (!GtsrStructureRecovery.applies(self) || !gtsr$recovery.checking) return;
         gtsr$recovery.checking = false;
         if (gtsr$recovery.unknown) {
             self.mMachine = false;
@@ -115,11 +136,12 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
 
     @Inject(method = "stopMachine(Lgregtech/api/util/shutdown/ShutDownReason;)V", at = @At("HEAD"), cancellable = true)
     private void gtsr$pauseUnknownStructure(ShutDownReason reason, CallbackInfo ci) {
+        if (reason != ShutDownReasonRegistry.STRUCTURE_INCOMPLETE || !gtsr$applies()) return;
+        GtsrStructureRecovery.State recovery = gtsr$recovery;
+        if (!recovery.unknown || recovery.phase == GtsrStructureRecovery.State.DAMAGED) return;
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (reason != ShutDownReasonRegistry.STRUCTURE_INCOMPLETE
-            || !GtsrStructureRecovery.isUnknownStructurePause(self)) return;
         // Only paid work is retained after expiry; native efficiency loses its reload protection.
-        if (!GtsrStructureRecovery.isRecovering(self)) self.mEfficiency = 0;
+        if (!(recovery.active && self.mStartUpCheck >= 0)) self.mEfficiency = 0;
         IGregTechTileEntity tile = self.getBaseMetaTileEntity();
         if (tile != null) tile.setActive(false);
         ci.cancel();
@@ -127,13 +149,16 @@ public abstract class MTEMultiBlockRecoveryMixin implements IGtsrStructureRecove
 
     @Inject(method = "onPostTick", at = @At("RETURN"))
     private void gtsr$finishTick(IGregTechTileEntity tile, long tick, CallbackInfo ci) {
+        if (!gtsr$applies() || !tile.isServerSide()) return;
         MTEMultiBlockBase self = (MTEMultiBlockBase) (Object) this;
-        if (!GtsrStructureRecovery.applies(self) || !tile.isServerSide()) return;
-        if (self.mStartUpCheck < 0 && gtsr$recovery.active) {
-            gtsr$recovery.active = false;
-            gtsr$recovery.phase = GtsrStructureRecovery.State.EXPIRED;
+        GtsrStructureRecovery.State recovery = gtsr$recovery;
+        if (self.mStartUpCheck < 0 && recovery.active) {
+            recovery.active = false;
+            recovery.phase = GtsrStructureRecovery.State.EXPIRED;
         }
-        if (GtsrStructureRecovery.isRecovering(self) || GtsrStructureRecovery.isUnknownStructurePause(self))
+        if ((recovery.active && self.mStartUpCheck >= 0)
+            || (recovery.unknown && recovery.phase != GtsrStructureRecovery.State.DAMAGED)) {
             tile.setActive(false);
+        }
     }
 }

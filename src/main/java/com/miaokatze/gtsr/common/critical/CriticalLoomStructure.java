@@ -136,7 +136,7 @@ public final class CriticalLoomStructure {
     public static synchronized IStructureDefinition<MTECriticalMachine> definition(MTECriticalMachine host) {
         CriticalMachineState state = host.getCriticalState();
         return CriticalGeometry.isV2(state) ? v2Definitions.computeIfAbsent(
-            CriticalGeometry.visualLoomSlug(state) + ':' + host.isKindSelector() + ':' + state.getKind(),
+            CriticalGeometry.visualLoomSlug(state) + ':' + host.isKindSelector(),
             ignored -> CriticalStructures.createV2(state, true, host.isKindSelector())) : definition();
     }
 
@@ -149,23 +149,49 @@ public final class CriticalLoomStructure {
         IGregTechTileEntity tile = host.getBaseMetaTileEntity();
         if (tile == null) return false;
         World world = tile.getWorld();
+        if (world == null) return false;
         CriticalMachineState local = host.getCriticalState();
-        if (CriticalGeometry.isV2(local) && tile.getFrontFacing() != local.getControllerFacing(host.isKindSelector()))
+        boolean v2 = CriticalGeometry.isV2(local);
+        boolean selector = host.isKindSelector();
+        if (v2 && tile.getFrontFacing() != local.getControllerFacing(selector)) return false;
+        CriticalLayoutDefinition layout = CriticalLayoutDefinition.forState(local);
+        List<CriticalGeometry.Voxel> loomVoxels = CriticalCompiledLayout.forState(local)
+            .loomVoxels();
+        net.minecraftforge.common.util.ForgeDirection facing = CriticalStructureAlignment.horizontal(
+            host.getLocalCriticalState()
+                .getStructureFacing());
+        int ctrlX = layout.controllerX();
+        int ctrlY = local.getControllerY();
+        int ctrlZ = layout.controllerZ(selector);
+        int baseX = tile.getXCoord(), baseY = tile.getYCoord(), baseZ = tile.getZCoord();
+        CriticalStructures.PaidHatchElement hatchValidator = null;
+        for (int i = 0, n = loomVoxels.size(); i < n; i++) {
+            CriticalGeometry.Voxel v = loomVoxels.get(i);
+            if (v.x == ctrlX && v.y == ctrlY && v.z == ctrlZ) continue;
+            int dx = v.x - ctrlX, dz = v.z - ctrlZ;
+            int wx = baseX + CriticalStructureAlignment.rotateX(dx, dz, facing);
+            int wy = baseY + (v.y - ctrlY);
+            int wz = baseZ + CriticalStructureAlignment.rotateZ(dx, dz, facing);
+            if (!world.blockExists(wx, wy, wz)) return false;
+            if (v2 && CriticalStructures.isController(v)) {
+                if (!CriticalStructures.ControllerElement
+                    .checkAt(host, world, wx, wy, wz, v.z == 47, local.getKind(), facing)) return false;
+                continue;
+            }
+            if (v2 && CriticalStructures.isOptionalWorkPort(v)) {
+                if (!world.isAirBlock(wx, wy, wz)
+                    && !CriticalMachineState.isStandardHatchHost(world.getTileEntity(wx, wy, wz))) return false;
+                continue;
+            }
+            if (world.getBlock(wx, wy, wz) == v.block && world.getBlockMetadata(wx, wy, wz) == 0) continue;
+            boolean hatch = v2 ? layout.isHatch(v) : CriticalStructures.isHatchPosition(v);
+            if (hatch) {
+                if (hatchValidator == null) hatchValidator = CriticalStructures.loomHatchValidator(v2);
+                if (hatchValidator.check(host, world, wx, wy, wz)) continue;
+            }
             return false;
-        // The native definition validates these same materials/controllers and registers hatches in one walk.
-        Vec3Impl offset = controllerOffset(local, host.isKindSelector());
-        return definition(host).check(
-            host,
-            PIECE,
-            world,
-            host.getExtendedFacing(),
-            tile.getXCoord(),
-            tile.getYCoord(),
-            tile.getZCoord(),
-            offset.get0(),
-            offset.get1(),
-            offset.get2(),
-            false);
+        }
+        return true;
     }
 
     public static boolean validateInterfaces(MTECriticalMachine host) {

@@ -25,8 +25,8 @@ public final class CriticalCompiledLayout {
 
     // Layouts contain large bodies. Retain recent configurations without retaining every historical combination.
     private static final Role[] ROLE_VALUES = Role.values();
-    private static final int CACHE_LIMIT = 8;
-    private static final Map<String, CriticalCompiledLayout> CACHE = new LinkedHashMap<>(16, .75f, true);
+    private static final int CACHE_LIMIT = 32;
+    private static final Map<String, CriticalCompiledLayout> CACHE = new LinkedHashMap<>(64, .75f, true);
     private static final List<Set<Role>> ROLE_SETS = roleSets();
     private final List<CriticalGeometry.Voxel> voxels, loom, plugins, optionalPorts, hatchPorts;
     private final Map<Role, List<CriticalGeometry.Voxel>> roleVoxels;

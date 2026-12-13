@@ -176,17 +176,30 @@ public final class CriticalStructures {
 
         @Override
         public boolean check(MTECriticalMachine machine, World world, int x, int y, int z) {
+            return checkAt(machine, world, x, y, z, selector, kind, frame);
+        }
+
+        static boolean checkAt(MTECriticalMachine machine, World world, int x, int y, int z, boolean selector,
+            CriticalMachineKind kind, net.minecraftforge.common.util.ForgeDirection frame) {
+            net.minecraftforge.common.util.ForgeDirection direction = machine == null ? frame
+                : machine.getCriticalState()
+                    .getStructureFacing();
+            net.minecraftforge.common.util.ForgeDirection expectedFacing = selector ? direction
+                : direction.getOpposite();
+            CriticalMachineKind expectedKind = machine == null ? kind
+                : machine.getCriticalState()
+                    .getKind();
             return world.getTileEntity(x, y, z) instanceof IGregTechTileEntity gt
                 && gt.getMetaTileEntity() instanceof MTECriticalMachine other
                 && other.isKindSelector() == selector
-                && (selector || other.getPresetKind() == kind)
+                && (selector || other.getPresetKind() == expectedKind)
                 && (selector || machine == null
                     || isPreviewWorld(world)
                     || !machine.getCriticalState()
                         .isLoomJournalOwner()
                     || other.getLocalCriticalState()
                         .isLoomOwnedMainOf(machine.getCriticalState()))
-                && gt.getFrontFacing() == facing(machine);
+                && gt.getFrontFacing() == expectedFacing;
         }
 
         private ItemStack stack() {
@@ -495,6 +508,20 @@ public final class CriticalStructures {
             ItemStack trigger, AutoPlaceEnvironment env) {
             return check(machine, world, x, y, z) ? PlaceResult.SKIP : PlaceResult.REJECT;
         }
+    }
+
+    private static volatile PaidHatchElement loomHatchValidatorV1;
+    private static volatile PaidHatchElement loomHatchValidatorV2;
+
+    static PaidHatchElement loomHatchValidator(boolean v2) {
+        if (v2) {
+            PaidHatchElement el = loomHatchValidatorV2;
+            if (el == null) loomHatchValidatorV2 = el = new PaidHatchElement(true, true);
+            return el;
+        }
+        PaidHatchElement el = loomHatchValidatorV1;
+        if (el == null) loomHatchValidatorV1 = el = new PaidHatchElement(true, false);
+        return el;
     }
 
     static IStructureElement<MTECriticalMachine> loomHatchElement(Block shell) {

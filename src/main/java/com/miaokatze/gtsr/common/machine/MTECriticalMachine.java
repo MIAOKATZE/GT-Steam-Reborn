@@ -57,7 +57,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
      */
     public static final class SteadyStateGates {
 
-        public static final int HATCH_DISCOVERY_INTERVAL_TICKS = 20;
+        public static final int HATCH_DISCOVERY_INTERVAL_TICKS = 100;
         public static final int RESULT_NONE = 0;
         public static final int RESULT_INSUFFICIENT_POWER = 1;
         public static final int RESULT_SUCCESSFUL = 2;
@@ -93,6 +93,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     private long hatchDiscoveryRevision = Long.MIN_VALUE;
     private List<CriticalGeometry.Voxel> cachedResourcePorts;
     private boolean hatchesDirty = true;
+    private boolean hasLegacyResources = true;
+    private java.lang.ref.WeakReference<MTECriticalMachine> cachedPartner;
     private int lastDisplayResultKind = Integer.MIN_VALUE;
     private long lastDisplayResultEu = Long.MIN_VALUE;
     private ItemStack[] meItemsSnapshot = new ItemStack[0];
@@ -319,29 +321,60 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
 
     public CriticalMachineState getCriticalState() {
         getLocalCriticalState();
+        if (isKindSelector() && state.isLoomJournalOwner()) return state;
         if (state.getGeometryVersion() == 2 && getBaseMetaTileEntity() != null) {
             IGregTechTileEntity tile = getBaseMetaTileEntity();
-            int partnerX = state.blockWorldX(56, isKindSelector() ? 35 : 47);
-            int partnerZ = state.blockWorldZ(56, isKindSelector() ? 35 : 47);
-            if (tile.getFrontFacing() == state.getControllerFacing(isKindSelector()) && tile.getWorld()
-                .getChunkProvider()
-                .chunkExists(partnerX >> 4, partnerZ >> 4)
-                && tile.getWorld()
-                    .getTileEntity(partnerX, tile.getYCoord(), partnerZ) instanceof IGregTechTileEntity gt
-                && gt.getFrontFacing() == state.getControllerFacing(!isKindSelector())
-                && gt.getMetaTileEntity() instanceof MTECriticalMachine partner
-                && partner.isKindSelector() != isKindSelector()
-                && partner.getLocalCriticalState()
-                    .getGeometryVersion() == 2) {
-                CriticalMachineState other = partner.getLocalCriticalState();
-                if (isKindSelector() && !state.isLoomJournalOwner()
-                    && CriticalMachineState.supportsV2Kind(partner.getPresetKind())) return other;
-                if (!isKindSelector() && other.isLoomJournalOwner()
-                    && other.getKind() == presetKind
-                    && state.isLoomOwnedMainOf(other)) return other;
+            if (tile.getFrontFacing() == state.getControllerFacing(isKindSelector())) {
+                int partnerX = state.blockWorldX(56, isKindSelector() ? 35 : 47);
+                int partnerZ = state.blockWorldZ(56, isKindSelector() ? 35 : 47);
+                ForgeDirection expectedPartnerFacing = state.getControllerFacing(!isKindSelector());
+                MTECriticalMachine cached = cachedPartner == null ? null : cachedPartner.get();
+                if (cached != null) {
+                    IGregTechTileEntity cachedTile = cached.getBaseMetaTileEntity();
+                    if (cachedTile != null && !cachedTile.isDead()
+                        && !(cachedTile instanceof TileEntity te && te.isInvalid())
+                        && cachedTile.getWorld() == tile.getWorld()
+                        && cachedTile.getXCoord() == partnerX
+                        && cachedTile.getYCoord() == tile.getYCoord()
+                        && cachedTile.getZCoord() == partnerZ
+                        && cachedTile.getFrontFacing() == expectedPartnerFacing
+                        && cached.isKindSelector() != isKindSelector()
+                        && cached.getLocalCriticalState()
+                            .getGeometryVersion() == 2) {
+                        CriticalMachineState other = resolvePartnerState(cached);
+                        if (other != null) return other;
+                    }
+                    cachedPartner = null;
+                }
+                if (tile.getWorld()
+                    .getChunkProvider()
+                    .chunkExists(partnerX >> 4, partnerZ >> 4)
+                    && tile.getWorld()
+                        .getTileEntity(partnerX, tile.getYCoord(), partnerZ) instanceof IGregTechTileEntity gt
+                    && gt.getFrontFacing() == expectedPartnerFacing
+                    && gt.getMetaTileEntity() instanceof MTECriticalMachine partner
+                    && partner.isKindSelector() != isKindSelector()
+                    && partner.getLocalCriticalState()
+                        .getGeometryVersion() == 2) {
+                    CriticalMachineState other = resolvePartnerState(partner);
+                    if (other != null) {
+                        cachedPartner = new java.lang.ref.WeakReference<>(partner);
+                        return other;
+                    }
+                }
             }
         }
         return state;
+    }
+
+    private CriticalMachineState resolvePartnerState(MTECriticalMachine partner) {
+        CriticalMachineState other = partner.getLocalCriticalState();
+        if (isKindSelector() && !state.isLoomJournalOwner()
+            && CriticalMachineState.supportsV2Kind(partner.getPresetKind())) return other;
+        if (!isKindSelector() && other.isLoomJournalOwner()
+            && other.getKind() == presetKind
+            && state.isLoomOwnedMainOf(other)) return other;
+        return null;
     }
 
     /** Local state owns persistence only on a journal host; linked main controllers are passive proxies. */
@@ -430,7 +463,14 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     }
 
     @Override
+    public void onFirstTick(IGregTechTileEntity tile) {
+        super.onFirstTick(tile);
+        hatchesDirty = true;
+    }
+
+    @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
+        hatchesDirty = true;
         CriticalMachineState current = getCriticalState();
         boolean loomLoaded = current.areLoomChunksLoaded();
         // Keep explicit/native GT checks authoritative, including their hatch registration transaction.
@@ -556,8 +596,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (!dynamoPacketsSpent.isEmpty()) dynamoPacketsSpent.clear();
         current.updateEntity();
         chargeBattery();
-        if (tick % 20 == 0)
-            com.miaokatze.gtsr.common.critical.CriticalRenderAnchors.ensure(current, isLoomGeometryValid());
         refreshNativeStructure(current, tile);
         exportHatchResources();
         syncNativeMachineDisplay(current);
@@ -711,6 +749,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         loomStructureValid = loomGeometryValid
             && com.miaokatze.gtsr.common.critical.CriticalLoomStructure.validateInterfaces(this);
         discoverHatches(true);
+        if (tile.isServerSide() && getCriticalState() == state)
+            com.miaokatze.gtsr.common.critical.CriticalRenderAnchors.ensure(state, loomGeometryValid);
         return loomStructureValid;
     }
 
@@ -858,17 +898,68 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
 
             @Override
             public boolean burnHelium3(long requested, java.util.function.LongConsumer confirmed) {
-                java.util.List<com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.Input> inputs = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
-                    .snapshot(MTECriticalMachine.this);
+                if (requested <= 0L) return true;
                 FluidStack helium = gregtech.api.enums.Materials.Helium3.getGas(1);
-                java.math.BigInteger amount = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
-                    .total(inputs, helium)
-                    .min(java.math.BigInteger.valueOf(requested));
-                com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.DebitResult receipt = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
-                    .debitConfirmed(
-                        com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.take(inputs, helium, amount),
-                        (source, actual) -> confirmed.accept(actual));
-                return !receipt.uncertain;
+                if (helium == null) return true;
+                long remaining = requested;
+                java.util.Set<gregtech.api.metatileentity.implementations.MTEHatchInput> seen = null;
+                for (int i = 0, n = mInputHatches.size(); i < n && remaining > 0L; i++) {
+                    gregtech.api.metatileentity.implementations.MTEHatchInput hatch = mInputHatches.get(i);
+                    if (hatch == null || !hatch.isValid()) continue;
+                    if (n > 1) {
+                        if (seen == null) seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                        if (!seen.add(hatch)) continue;
+                    }
+                    if (hatch instanceof com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME critical) {
+                        for (int slot = 0; slot < gregtech.common.tileentities.machines.MTEHatchInputME.SLOT_COUNT
+                            && remaining > 0L; slot++) {
+                            com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.LongFluidSource source = critical
+                                .getLongInputSource(slot);
+                            if (source == null) continue;
+                            FluidStack proto = source.prototype();
+                            if (proto == null || !proto.isFluidEqual(helium)) continue;
+                            long avail = source.available();
+                            if (avail <= 0L) continue;
+                            long take = Math.min(remaining, avail);
+                            long actual = source.extract(take, true);
+                            if (actual < 0L || actual > take) return false;
+                            if (actual > 0L) {
+                                confirmed.accept(actual);
+                                remaining -= actual;
+                            }
+                        }
+                    } else if (hatch instanceof gregtech.common.tileentities.machines.MTEHatchInputME me) {
+                        if (!me.isAllowedToWork()) continue;
+                        int want = (int) Math.min(remaining, Integer.MAX_VALUE);
+                        FluidStack drained = me.drain(ForgeDirection.UNKNOWN, new FluidStack(helium, want), true);
+                        if (drained != null && drained.amount > 0) {
+                            if (!drained.isFluidEqual(helium) || drained.amount > want) return false;
+                            confirmed.accept(drained.amount);
+                            remaining -= drained.amount;
+                        }
+                    } else if (!(hatch instanceof gregtech.common.tileentities.machines.IRecipeProcessingAwareHatch)) {
+                        int want = (int) Math.min(remaining, Integer.MAX_VALUE);
+                        FluidStack drained = hatch.drain(ForgeDirection.UNKNOWN, new FluidStack(helium, want), true);
+                        if (drained != null && drained.amount > 0) {
+                            if (!drained.isFluidEqual(helium) || drained.amount > want) return false;
+                            confirmed.accept(drained.amount);
+                            remaining -= drained.amount;
+                        }
+                    }
+                }
+                if (remaining > 0L && !mDualInputHatches.isEmpty()) {
+                    java.util.List<com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.Input> inputs = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
+                        .snapshot(MTECriticalMachine.this);
+                    java.math.BigInteger amount = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
+                        .total(inputs, helium)
+                        .min(java.math.BigInteger.valueOf(remaining));
+                    com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.DebitResult receipt = com.miaokatze.gtsr.common.critical.CriticalEnergyPorts
+                        .debitConfirmed(
+                            com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.take(inputs, helium, amount),
+                            (source, actual) -> confirmed.accept(actual));
+                    return !receipt.uncertain;
+                }
+                return true;
             }
 
             @Override
@@ -1221,9 +1312,14 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     }
 
     private void exportHatchResources() {
+        if (!hasLegacyResources && !state.hasLegacyOutputResources()) return;
+        boolean anyRemaining = false;
         for (int slot = CriticalMachineState.INPUT_SLOTS; slot < state.getSizeInventory(); slot++) {
             ItemStack stack = state.getStackInSlot(slot);
-            if (stack != null && addOutputAtomic(stack.copy())) state.setInventorySlotContents(slot, null);
+            if (stack != null) {
+                if (addOutputAtomic(stack.copy())) state.setInventorySlotContents(slot, null);
+                else anyRemaining = true;
+            }
         }
         net.minecraftforge.fluids.FluidTankInfo[] tanks = state.getTankInfo(ForgeDirection.UNKNOWN);
         for (int slot = 8; slot < tanks.length; slot++) {
@@ -1237,7 +1333,12 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
                     transfer.amount = delivered;
                     state.drain(ForgeDirection.UNKNOWN, transfer, true);
                 }
+                if (remainder.amount > 0) anyRemaining = true;
             }
+        }
+        if (!anyRemaining) {
+            hasLegacyResources = false;
+            state.clearLegacyOutputResources();
         }
     }
 
@@ -1290,12 +1391,16 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         loomValidationTick = Long.MIN_VALUE;
         loomValidationPending = true;
         loomStructureValid = loomGeometryValid = false;
+        hatchesDirty = true;
+        hasLegacyResources = true;
+        cachedPartner = null;
         if (n.hasKey("criticalState", 10)) state.readFromNBT(n.getCompoundTag("criticalState"));
         else state.presetKind(presetKind);
     }
 
     @Override
     public void onRemoval() {
+        cachedPartner = null;
         CriticalMachineState current = getCriticalState();
         if (presetKind == CriticalMachineKind.SOLAR) current.releaseSolarNightDemand();
         if (!state.isLoomOwnedMain() && current == state && (!isKindSelector() || !state.usesLegacyV2Geometry()))
@@ -1305,6 +1410,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
 
     @Override
     public void onUnload() {
+        cachedPartner = null;
         if (!state.isLoomOwnedMain() && getCriticalState() == state
             && (!isKindSelector() || !state.usesLegacyV2Geometry())) state.onChunkUnload();
         super.onUnload();

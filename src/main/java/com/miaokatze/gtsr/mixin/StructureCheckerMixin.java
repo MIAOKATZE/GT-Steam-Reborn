@@ -50,11 +50,16 @@ import gregtech.api.util.GTUtility;
  * （visit 返回 false 同时终止遍历，结构不成立），并向结构错误列表写入超限位置与提示文案。
  */
 @Mixin(value = gregtech.api.structure.StructureChecker.class, remap = false)
-public abstract class StructureCheckerMixin {
+public abstract class StructureCheckerMixin implements GtsrStructureRecovery.StructureCheckerAccess {
 
     /** 控制器元实体（StructureChecker<T>.instance，泛型擦除后为 Object，实际为 IMetaTileEntity） */
     @Shadow
     public Object instance;
+
+    @Override
+    public Object gtsr$getInstance() {
+        return instance;
+    }
 
     /** 结构错误列表（StructureChecker.errors，final；无 GUI 通道时为 null，只校验不提示） */
     @Shadow
@@ -76,61 +81,59 @@ public abstract class StructureCheckerMixin {
     @Inject(method = "visit", at = @At("HEAD"), cancellable = true)
     private void gtsr$onVisit(IStructureElement element, World world, int x, int y, int z, int a, int b, int c,
         CallbackInfoReturnable<Boolean> cir) {
-        if (instance instanceof MTEMultiBlockBase machine && GtsrStructureRecovery.applies(machine)
-            && !world.blockExists(x, y, z)) {
-            // GT's forced blockNotLoaded delegates to visit. Never let our redstone lookup load that chunk.
-            // Other mods retain the existing redstone lookup and their native forced-check behavior unchanged.
-            gtsr$unknownStructurePosition(cir);
-            return;
+        MTEMultiBlockBase gtsrMachine = instance instanceof MTEMultiBlockBase machine
+            && GtsrStructureRecovery.applies(machine) ? machine : null;
+        if (gtsrMachine != null) {
+            if (!world.blockExists(x, y, z)) {
+                // GT's forced blockNotLoaded delegates to visit. Never let our redstone lookup load that chunk.
+                // Other mods retain the existing redstone lookup and their native forced-check behavior unchanged.
+                gtsr$unknownStructurePosition(cir);
+                return;
+            }
+            if (world.getBlock(x, y, z) != GregTechAPI.sBlockMachines) return;
         }
         TileEntity te = world.getTileEntity(x, y, z);
-        if (instance instanceof MTEMultiBlockBase machine && GtsrStructureRecovery.applies(machine)) {
-            GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(machine);
-            if (recovery != null && (recovery.active || recovery.phase == GtsrStructureRecovery.State.VERIFIED)
-                && world.getBlock(x, y, z) == GregTechAPI.sBlockMachines) {
-                Object meta = te instanceof IGregTechTileEntity ? ((IGregTechTileEntity) te).getMetaTileEntity() : null;
-                if (meta == null || meta instanceof IGridProxyable
-                    && (((IGridProxyable) meta).getProxy() == null || !((IGridProxyable) meta).getProxy()
+        IMetaTileEntity mte = te instanceof IGregTechTileEntity ? ((IGregTechTileEntity) te).getMetaTileEntity() : null;
+        if (gtsrMachine != null) {
+            GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(gtsrMachine);
+            if (recovery != null && (recovery.active || recovery.phase == GtsrStructureRecovery.State.VERIFIED)) {
+                if (mte == null || mte instanceof IGridProxyable
+                    && (((IGridProxyable) mte).getProxy() == null || !((IGridProxyable) mte).getProxy()
                         .isReady())) {
                     gtsr$unknownStructurePosition(cir);
                     return;
                 }
             }
         }
-        if (te instanceof IGregTechTileEntity) {
-            IMetaTileEntity mte = ((IGregTechTileEntity) te).getMetaTileEntity();
-            if (mte instanceof MTEGTSRRedstoneHatch) {
-                if (instance instanceof MTEEnhancedMultiBlockBase<?>controller
-                    && GtsrStructureRecovery.applies(controller)
-                    && ControllerRevision.isNew(controller.mName)
-                    && controller.getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-                    && !reviewed.isPort(element)) return;
-                MTEGTSRRedstoneHatch hatch = (MTEGTSRRedstoneHatch) mte;
-                GTSRRedstoneHatchCheck check = instance instanceof IGTSRRedstoneHatchCheck
-                    ? ((IGTSRRedstoneHatchCheck) instance).getGTSRRedstoneHatchCheck()
-                    : null;
-                boolean transactional = check != null && check.isChecking();
-                int count = transactional ? check.visit(hatch) : ++gtsr$redstoneHatchCount;
-                if (count > GTSRRedstoneHatchCheck.LIMIT) {
-                    // 超出上限：本位置校验失败。原方法体被跳过，需手动置失败标志，
-                    // 并补写结构错误（超限位置 + 世界高亮、超限文案）供控制器 GUI 呈现。
-                    this.success = false;
-                    gtsr$invalidateBoundHatches();
-                    if (errors != null) {
-                        errors.add(new PositionedStructureError(x, y, z));
-                        errors.add(new GTSRRedstoneHatchLimitError(count));
-                    }
-                    cir.setReturnValue(false);
-                    return;
+        if (mte instanceof MTEGTSRRedstoneHatch hatch) {
+            if (gtsrMachine instanceof MTEEnhancedMultiBlockBase<?>controller
+                && ControllerRevision.isNew(controller.mName)
+                && controller.getStructureDefinition() instanceof ReviewedStructure<?>reviewed
+                && !reviewed.isPort(element)) return;
+            GTSRRedstoneHatchCheck check = instance instanceof IGTSRRedstoneHatchCheck
+                ? ((IGTSRRedstoneHatchCheck) instance).getGTSRRedstoneHatchCheck()
+                : null;
+            boolean transactional = check != null && check.isChecking();
+            int count = transactional ? check.visit(hatch) : ++gtsr$redstoneHatchCount;
+            if (count > GTSRRedstoneHatchCheck.LIMIT) {
+                // 超出上限：本位置校验失败。原方法体被跳过，需手动置失败标志，
+                // 并补写结构错误（超限位置 + 世界高亮、超限文案）供控制器 GUI 呈现。
+                this.success = false;
+                gtsr$invalidateBoundHatches();
+                if (errors != null) {
+                    errors.add(new PositionedStructureError(x, y, z));
+                    errors.add(new GTSRRedstoneHatchLimitError(count));
                 }
-                if (!transactional) {
-                    hatch.setController((IMetaTileEntity) instance);
-                    gtsr$boundRedstoneHatches.add(hatch);
-                }
-                // 底材贴图解析失败不影响红石仓通过结构校验。
-                applyStructureTexture(element, world, x, y, z, hatch);
-                cir.setReturnValue(true);
+                cir.setReturnValue(false);
+                return;
             }
+            if (!transactional) {
+                hatch.setController((IMetaTileEntity) instance);
+                gtsr$boundRedstoneHatches.add(hatch);
+            }
+            // 底材贴图解析失败不影响红石仓通过结构校验。
+            applyStructureTexture(element, world, x, y, z, hatch);
+            cir.setReturnValue(true);
         }
     }
 

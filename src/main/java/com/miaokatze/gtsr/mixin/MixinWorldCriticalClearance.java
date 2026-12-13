@@ -28,11 +28,15 @@ public abstract class MixinWorldCriticalClearance {
         require = 1)
     private boolean gtsr$criticalMetadataRemoval(Chunk chunk, int x, int y, int z, int metadata,
         Operation<Boolean> original) {
+        World world = (World) (Object) this;
+        if (!CriticalBlockProtection.hasAnyRegions(world)) {
+            return original.call(chunk, x, y, z, metadata);
+        }
         Block previous = chunk.getBlock(x, y, z);
         int previousMetadata = chunk.getBlockMetadata(x, y, z);
         boolean changed = original.call(chunk, x, y, z, metadata);
         if (changed) CriticalBlockProtection.recordRemoval(
-            (World) (Object) this,
+            world,
             (chunk.xPosition << 4) + x,
             y,
             (chunk.zPosition << 4) + z,

@@ -16,14 +16,35 @@ import gregtech.api.structure.error.StructureError;
 public final class GtsrStructureRecovery {
 
     private static final String KEY = "GtsrStructureRecovery";
+    private static final String MACHINE_PACKAGE_PREFIX = "com.miaokatze.gtsr.common.machine.";
+    private static final ClassValue<Boolean> APPLIES_CACHE = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return appliesUncached(type);
+        }
+    };
 
     private GtsrStructureRecovery() {}
 
+    /** Duck interface implemented by {@code StructureCheckerMixin} to expose {@code StructureChecker.instance}. */
+    public interface StructureCheckerAccess {
+
+        Object gtsr$getInstance();
+    }
+
     public static boolean applies(Object machine) {
-        if (machine == null) return false;
-        for (Class<?> type = machine.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName()
-                .startsWith("com.miaokatze.gtsr.common.machine.")) return true;
+        return machine != null && APPLIES_CACHE.get(machine.getClass());
+    }
+
+    public static boolean appliesClass(Class<?> type) {
+        return type != null && APPLIES_CACHE.get(type);
+    }
+
+    public static boolean appliesUncached(Class<?> type) {
+        for (Class<?> cursor = type; cursor != null; cursor = cursor.getSuperclass()) {
+            if (cursor.getName()
+                .startsWith(MACHINE_PACKAGE_PREFIX)) return true;
         }
         return false;
     }

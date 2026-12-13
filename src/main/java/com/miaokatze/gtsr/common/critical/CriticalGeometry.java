@@ -17,8 +17,11 @@ import net.minecraft.block.Block;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.internal.LazilyParsedNumber;
 
 /** Immutable canonical voxel data; no Minecraft client or GL dependency. */
 public final class CriticalGeometry {
@@ -34,6 +37,12 @@ public final class CriticalGeometry {
 
     private CriticalGeometry() {}
 
+    public static JsonElement decodeJsonElement(InputStream binary) throws java.io.IOException {
+        GsonVisitor visitor = new GsonVisitor();
+        CriticalJsonData.decode(binary, visitor);
+        return visitor.root;
+    }
+
     public static JsonObject readJson(String relative) {
         String path = "/assets/gtsr/critical/" + relative;
         try (InputStream stream = CriticalGeometry.class.getResourceAsStream(path)) {
@@ -45,8 +54,7 @@ public final class CriticalGeometry {
                 String compiled = path.substring(0, path.length() - ".json".length()) + ".gcjb";
                 try (InputStream binary = CriticalGeometry.class.getResourceAsStream(compiled)) {
                     if (binary == null) throw new IllegalStateException("Missing critical asset " + path);
-                    parsed = new JsonParser().parse(CriticalJsonData.read(binary))
-                        .getAsJsonObject();
+                    parsed = decodeJsonElement(binary).getAsJsonObject();
                 }
             } else {
                 throw new IllegalStateException("Missing critical asset " + path);
@@ -60,10 +68,41 @@ public final class CriticalGeometry {
     public static synchronized Model getModel(String slug) {
         Model cached = MODELS.get(slug);
         if (cached != null) return cached;
-        JsonObject json = readJson("models/" + slug + ".geometry.json");
+        String jsonPath = "/assets/gtsr/critical/models/" + slug + ".geometry.json";
+        Model model;
+        try (InputStream jsonStream = CriticalGeometry.class.getResourceAsStream(jsonPath)) {
+            if (jsonStream != null) {
+                JsonObject json = new JsonParser().parse(new InputStreamReader(jsonStream, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+                model = buildModelFromJson(slug, json);
+            } else {
+                String compiled = "/assets/gtsr/critical/models/" + slug + ".geometry.gcjb";
+                try (InputStream binary = CriticalGeometry.class.getResourceAsStream(compiled)) {
+                    if (binary == null) throw new IllegalStateException("Missing critical asset " + jsonPath);
+                    ModelVisitor visitor = new ModelVisitor();
+                    CriticalJsonData.decode(binary, visitor);
+                    model = visitor.build(slug);
+                }
+            }
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException("Cannot read critical asset " + jsonPath, ex);
+        }
+        MODELS.put(slug, model);
+        return model;
+    }
+
+    private static int voxelStage(String slug, int y) {
+        if (!slug.startsWith("v2_"))
+            return slug.equals("loom") ? 0 : slug.startsWith("base_") ? Math.min(3, y / 12 + 1) : 4;
+        return slug.endsWith("loom") ? 0
+            : slug.contains("base_") ? Math.min(3, y / 16 + 1) : slug.startsWith("v2_plugin_") ? 3 : 4;
+    }
+
+    private static Model buildModelFromJson(String slug, JsonObject json) {
         JsonObject animations = json.getAsJsonObject("animationGroups");
-        List<Voxel> voxels = new ArrayList<>();
-        for (JsonElement element : json.getAsJsonArray("blocks")) {
+        JsonArray blocks = json.getAsJsonArray("blocks");
+        List<Voxel> voxels = new ArrayList<>(blocks.size());
+        for (JsonElement element : blocks) {
             JsonArray row = element.getAsJsonArray();
             int x = row.get(0)
                 .getAsInt(),
@@ -76,15 +115,294 @@ public final class CriticalGeometry {
                 group = row.get(4)
                     .getAsString();
             boolean dynamic = animations.has(group);
-            int stage = slug.endsWith("loom") ? 0
-                : slug.contains("base_") ? Math.min(3, y / 16 + 1) : slug.startsWith("v2_plugin_") ? 3 : 4;
-            if (!slug.startsWith("v2_"))
-                stage = slug.equals("loom") ? 0 : slug.startsWith("base_") ? Math.min(3, y / 12 + 1) : 4;
-            voxels.add(new Voxel(x, y, z, CriticalMaterials.block(material, dynamic), stage, material, group, slug));
+            voxels.add(
+                new Voxel(
+                    x,
+                    y,
+                    z,
+                    CriticalMaterials.block(material, dynamic),
+                    voxelStage(slug, y),
+                    material,
+                    group,
+                    slug));
         }
-        Model model = new Model(Collections.unmodifiableList(voxels), animations, json.getAsJsonObject("meta"));
-        MODELS.put(slug, model);
-        return model;
+        return new Model(Collections.unmodifiableList(voxels), animations, json.getAsJsonObject("meta"));
+    }
+
+    public static final class GsonVisitor implements CriticalJsonData.Visitor {
+
+        private final Object[] containers = new Object[CriticalJsonData.MAX_DEPTH + 4];
+        private final String[] keys = new String[CriticalJsonData.MAX_DEPTH + 4];
+        private int depth;
+        public JsonElement root;
+
+        public GsonVisitor() {}
+
+        private void emit(JsonElement element) {
+            if (depth == 0) {
+                root = element;
+                return;
+            }
+            Object parent = containers[depth - 1];
+            if (parent instanceof JsonArray) ((JsonArray) parent).add(element);
+            else((JsonObject) parent).add(keys[depth - 1], element);
+        }
+
+        @Override
+        public void visitNull() {
+            emit(JsonNull.INSTANCE);
+        }
+
+        @Override
+        public void visitBoolean(boolean value) {
+            emit(new JsonPrimitive(value));
+        }
+
+        @Override
+        public void visitInt(int value) {
+            emit(new JsonPrimitive(value));
+        }
+
+        @Override
+        public void visitNumber(String lexeme) {
+            emit(new JsonPrimitive(new LazilyParsedNumber(lexeme)));
+        }
+
+        @Override
+        public void visitString(String unescaped) {
+            emit(new JsonPrimitive(unescaped));
+        }
+
+        @Override
+        public void beginArray(int count) {
+            JsonArray arr = new JsonArray();
+            emit(arr);
+            containers[depth++] = arr;
+        }
+
+        @Override
+        public void endArray() {
+            containers[--depth] = null;
+        }
+
+        @Override
+        public void beginObject(int count) {
+            JsonObject obj = new JsonObject();
+            emit(obj);
+            containers[depth++] = obj;
+        }
+
+        @Override
+        public void visitKey(String unescaped) {
+            keys[depth - 1] = unescaped;
+        }
+
+        @Override
+        public void endObject() {
+            keys[depth - 1] = null;
+            containers[--depth] = null;
+        }
+    }
+
+    public static final class ModelVisitor implements CriticalJsonData.Visitor {
+
+        private static final int MODE_ROOT = 0, MODE_BLOCKS = 1, MODE_ANIMATIONS = 2, MODE_META = 3, MODE_SKIP = 4;
+        private int mode = MODE_ROOT;
+        private int rootDepth;
+        private int subDepth;
+        private GsonVisitor sub;
+        private JsonObject animations, meta;
+        private int blocksDepth, rowIdx, colIdx;
+        private int[] xs, ys, zs;
+        private String[] materials, groups;
+
+        public ModelVisitor() {}
+
+        public Model build(String slug) {
+            int count = xs == null ? 0 : rowIdx;
+            List<Voxel> voxels = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                String material = materials[i], group = groups[i];
+                boolean dynamic = animations.has(group);
+                voxels.add(
+                    new Voxel(
+                        xs[i],
+                        ys[i],
+                        zs[i],
+                        CriticalMaterials.block(material, dynamic),
+                        voxelStage(slug, ys[i]),
+                        material,
+                        group,
+                        slug));
+            }
+            return new Model(Collections.unmodifiableList(voxels), animations, meta);
+        }
+
+        private void finishSubIfDone() {
+            if (subDepth == 0) {
+                if (mode == MODE_ANIMATIONS) animations = sub.root.getAsJsonObject();
+                else if (mode == MODE_META) meta = sub.root.getAsJsonObject();
+                sub = null;
+                mode = MODE_ROOT;
+            }
+        }
+
+        @Override
+        public void visitNull() throws java.io.IOException {
+            if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitNull();
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected null in model");
+        }
+
+        @Override
+        public void visitBoolean(boolean value) throws java.io.IOException {
+            if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitBoolean(value);
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected boolean in model");
+        }
+
+        @Override
+        public void visitInt(int value) throws java.io.IOException {
+            if (mode == MODE_BLOCKS && blocksDepth == 2) {
+                if (colIdx == 0) xs[rowIdx] = value;
+                else if (colIdx == 1) ys[rowIdx] = value;
+                else if (colIdx == 2) zs[rowIdx] = value;
+                else throw new java.io.IOException("Unexpected integer column in block row");
+                colIdx++;
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitInt(value);
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected int in model");
+        }
+
+        @Override
+        public void visitNumber(String lexeme) throws java.io.IOException {
+            if (mode == MODE_BLOCKS && blocksDepth == 2 && colIdx < 3) {
+                visitInt(Integer.parseInt(lexeme));
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitNumber(lexeme);
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected number in model");
+        }
+
+        @Override
+        public void visitString(String unescaped) throws java.io.IOException {
+            if (mode == MODE_BLOCKS && blocksDepth == 2) {
+                if (colIdx == 3) materials[rowIdx] = unescaped;
+                else if (colIdx == 4) groups[rowIdx] = unescaped;
+                else throw new java.io.IOException("Unexpected string column in block row");
+                colIdx++;
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitString(unescaped);
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected string in model");
+        }
+
+        @Override
+        public void beginArray(int count) throws java.io.IOException {
+            if (mode == MODE_BLOCKS) {
+                if (blocksDepth == 0) {
+                    xs = new int[count];
+                    ys = new int[count];
+                    zs = new int[count];
+                    materials = new String[count];
+                    groups = new String[count];
+                    rowIdx = 0;
+                    blocksDepth = 1;
+                } else if (blocksDepth == 1) {
+                    if (count != 5) throw new java.io.IOException("Unexpected block row width: " + count);
+                    colIdx = 0;
+                    blocksDepth = 2;
+                } else throw new java.io.IOException("Unexpected nested array in blocks");
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                subDepth++;
+                sub.beginArray(count);
+            } else if (mode == MODE_SKIP) {
+                subDepth++;
+            } else throw new java.io.IOException("Unexpected array in model");
+        }
+
+        @Override
+        public void endArray() throws java.io.IOException {
+            if (mode == MODE_BLOCKS) {
+                if (blocksDepth == 2) {
+                    if (colIdx != 5) throw new java.io.IOException("Incomplete block row");
+                    rowIdx++;
+                    blocksDepth = 1;
+                } else if (blocksDepth == 1) {
+                    blocksDepth = 0;
+                    mode = MODE_ROOT;
+                } else throw new java.io.IOException("Unbalanced array in blocks");
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.endArray();
+                subDepth--;
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (--subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected endArray in model");
+        }
+
+        @Override
+        public void beginObject(int count) throws java.io.IOException {
+            if (mode == MODE_ROOT && rootDepth == 0) {
+                rootDepth = 1;
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                subDepth++;
+                sub.beginObject(count);
+            } else if (mode == MODE_SKIP) {
+                subDepth++;
+            } else throw new java.io.IOException("Unexpected object in model");
+        }
+
+        @Override
+        public void visitKey(String unescaped) throws java.io.IOException {
+            if (mode == MODE_ROOT && rootDepth == 1) {
+                if ("blocks".equals(unescaped)) {
+                    mode = MODE_BLOCKS;
+                    blocksDepth = 0;
+                } else if ("animationGroups".equals(unescaped)) {
+                    mode = MODE_ANIMATIONS;
+                    sub = new GsonVisitor();
+                    subDepth = 0;
+                } else if ("meta".equals(unescaped)) {
+                    mode = MODE_META;
+                    sub = new GsonVisitor();
+                    subDepth = 0;
+                } else {
+                    mode = MODE_SKIP;
+                    subDepth = 0;
+                }
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.visitKey(unescaped);
+            } else if (mode == MODE_SKIP) {
+                // Skip keys inside ignored subtrees.
+            } else throw new java.io.IOException("Unexpected key in model");
+        }
+
+        @Override
+        public void endObject() throws java.io.IOException {
+            if (mode == MODE_ROOT && rootDepth == 1) {
+                rootDepth = 0;
+            } else if (mode == MODE_ANIMATIONS || mode == MODE_META) {
+                sub.endObject();
+                subDepth--;
+                finishSubIfDone();
+            } else if (mode == MODE_SKIP) {
+                if (--subDepth == 0) mode = MODE_ROOT;
+            } else throw new java.io.IOException("Unexpected endObject in model");
+        }
     }
 
     public static List<Voxel> getLoom() {

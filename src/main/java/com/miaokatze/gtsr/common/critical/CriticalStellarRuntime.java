@@ -87,12 +87,11 @@ public final class CriticalStellarRuntime {
             }
             n.setLong("sustainPaid", 0);
             n.setLong("sustainHelium3Paid", 0);
-            n.setInteger(
-                "sustainProgress",
-                (n.getInteger("sustainProgress") + 1) % CriticalStellarPolicy.DURATION_TICKS);
+            int nextSustain = (n.getInteger("sustainProgress") + 1) % CriticalStellarPolicy.DURATION_TICKS;
+            n.setInteger("sustainProgress", nextSustain);
             n.setBoolean("sustainPaidThisTick", true);
             n.setBoolean("tickAuthorized", true);
-            port.changed();
+            if (nextSustain % 20 == 0) port.changed();
             return;
         }
         if (!enabled) {
@@ -134,7 +133,7 @@ public final class CriticalStellarRuntime {
             || n.getLong("ignitionHelium3Paid") < heliumTarget && !burn(n, port, "ignitionHelium3Paid", heliumTarget))
             return;
         n.setInteger("ignitionProgress", progress + 1);
-        port.changed();
+        if ((progress + 1) % 20 == 0) port.changed();
         if (progress + 1 < CriticalStellarPolicy.DURATION_TICKS) return;
         n.setLong("ignitionPaid", 0);
         n.setLong("ignitionHelium3Paid", 0);
@@ -264,7 +263,6 @@ public final class CriticalStellarRuntime {
                     .toString());
             n.setString("debitPurpose", key);
             n.setLong("debitRequested", requested);
-            port.changed();
             try {
                 CriticalEnergyDebit receipt = port.debit(requested);
                 n.setLong(key, paid + receipt.confirmed);
@@ -273,7 +271,7 @@ public final class CriticalStellarRuntime {
             } catch (RuntimeException failure) {
                 n.setBoolean("uncertain", true);
             }
-            port.changed();
+            if (n.getBoolean("uncertain")) port.changed();
         }
         return !n.getBoolean("uncertain") && n.getLong(key) == target;
     }
@@ -291,7 +289,6 @@ public final class CriticalStellarRuntime {
             n.setBoolean("uncertain", true);
             n.setString("debitPurpose", key);
             n.setLong("debitRequested", requested);
-            port.changed();
             try {
                 boolean certain = port.burnHelium3(requested, actual -> {
                     long previous = n.getLong(key);
@@ -309,13 +306,12 @@ public final class CriticalStellarRuntime {
                     long half = actual + n.getInteger("plasmaHalfRemainder");
                     n.setLong("pendingPlasmaL", Math.addExact(n.getLong("pendingPlasmaL"), half / 2));
                     n.setInteger("plasmaHalfRemainder", (int) (half % 2));
-                    port.changed();
                 });
                 n.setBoolean("uncertain", !certain);
             } catch (RuntimeException failure) {
                 n.setBoolean("uncertain", true);
             }
-            port.changed();
+            if (n.getBoolean("uncertain")) port.changed();
         }
         return !n.getBoolean("uncertain") && n.getLong(key) == target;
     }
@@ -335,7 +331,7 @@ public final class CriticalStellarRuntime {
         if (!credit(n, port, "processingPaid", runEuPerTick)) return false;
         n.setLong("processingPaid", 0);
         n.setLong("processedTick", n.getLong("lastTick"));
-        port.changed();
+        if (n.getLong("lastTick") % 20 == 0) port.changed();
         return true;
     }
 
@@ -391,7 +387,6 @@ public final class CriticalStellarRuntime {
         if (plasma > 0) {
             n.setBoolean("uncertain", true);
             n.setString("debitPurpose", "helium_plasma_output");
-            port.changed();
             try {
                 long accepted = port.emitHeliumPlasma(plasma);
                 if (accepted < 0 || accepted > plasma) return;
@@ -400,7 +395,7 @@ public final class CriticalStellarRuntime {
             } catch (RuntimeException failure) {
                 n.setBoolean("uncertain", true);
             }
-            port.changed();
+            if (n.getBoolean("uncertain") || n.getLong("lastTick") % 20 == 0) port.changed();
             if (n.getBoolean("uncertain")) return;
         }
         long remaining = n.getLong("refund");

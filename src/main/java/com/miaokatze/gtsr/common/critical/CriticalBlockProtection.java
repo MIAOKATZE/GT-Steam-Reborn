@@ -19,19 +19,78 @@ import net.minecraftforge.event.world.ExplosionEvent;
 public final class CriticalBlockProtection {
 
     private static final Map<CriticalMachineState, ClientClaim> CLIENT = new WeakHashMap<>();
-    private static final ThreadLocal<ArrayDeque<OwnedWrite>> OWNED_WRITES = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final Map<World, CriticalWorldData> SERVER_DATA = new WeakHashMap<>();
+    private static volatile boolean anyServerRegions;
+    private static final ThreadLocal<ArrayDeque<OwnedWrite>> OWNED_WRITES = new ThreadLocal<>();
 
     private CriticalBlockProtection() {}
 
+    static void registerWorldData(World world, CriticalWorldData data) {
+        if (world == null || world.isRemote || data == null) return;
+        synchronized (SERVER_DATA) {
+            SERVER_DATA.put(world, data);
+            if (data.hasRegions()) anyServerRegions = true;
+        }
+    }
+
+    static void onRegionAcquired() {
+        anyServerRegions = true;
+    }
+
+    static void onRegionReleased() {
+        synchronized (SERVER_DATA) {
+            boolean any = false;
+            for (CriticalWorldData data : SERVER_DATA.values()) {
+                if (data != null && data.hasRegions()) {
+                    any = true;
+                    break;
+                }
+            }
+            anyServerRegions = any;
+        }
+    }
+
+    public static void unloadServerWorld(World world) {
+        if (world == null || world.isRemote) return;
+        synchronized (SERVER_DATA) {
+            SERVER_DATA.remove(world);
+            boolean any = false;
+            for (CriticalWorldData data : SERVER_DATA.values()) {
+                if (data != null && data.hasRegions()) {
+                    any = true;
+                    break;
+                }
+            }
+            anyServerRegions = any;
+        }
+    }
+
+    public static boolean hasAnyRegions(World world) {
+        if (world == null || world.isRemote || !anyServerRegions) return false;
+        CriticalWorldData data;
+        synchronized (SERVER_DATA) {
+            data = SERVER_DATA.get(world);
+        }
+        if (data == null) {
+            data = CriticalWorldData.get(world);
+        }
+        return data.hasRegions();
+    }
+
     /** Notifications may change other coordinates; exempt only the actual owned write, including nested calls. */
     public static void beginOwnedWrite(World world, int x, int y, int z) {
-        OWNED_WRITES.get()
-            .addLast(new OwnedWrite(world, x, y, z));
+        ArrayDeque<OwnedWrite> writes = OWNED_WRITES.get();
+        if (writes == null) {
+            writes = new ArrayDeque<>();
+            OWNED_WRITES.set(writes);
+        }
+        writes.addLast(new OwnedWrite(world, x, y, z));
     }
 
     public static void endOwnedWrite(World world, int x, int y, int z) {
         ArrayDeque<OwnedWrite> writes = OWNED_WRITES.get();
-        writes.removeLast();
+        if (writes == null) return;
+        if (!writes.isEmpty()) writes.removeLast();
         if (writes.isEmpty()) OWNED_WRITES.remove();
     }
 
@@ -39,8 +98,11 @@ public final class CriticalBlockProtection {
     public static void recordRemoval(World world, int x, int y, int z, Block removed, int metadata) {
         if (world.isRemote || !(removed instanceof CriticalMaterials.MaterialBlock)
             && removed != gregtech.api.GregTechAPI.sBlockMachines) return;
-        for (OwnedWrite write : OWNED_WRITES.get())
-            if (write.world == world && write.x == x && write.y == y && write.z == z) return;
+        ArrayDeque<OwnedWrite> writes = OWNED_WRITES.get();
+        if (writes != null && !writes.isEmpty()) {
+            for (OwnedWrite write : writes)
+                if (write.world == world && write.x == x && write.y == y && write.z == z) return;
+        }
         CriticalWorldData.get(world)
             .recordRemovedPlacement(world, x, y, z, removed, metadata);
     }
