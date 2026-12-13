@@ -64,6 +64,77 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             _make_repo(Path(td), api_import="import net.minecraft.client.Minecraft;")
             self.assertIn("api.client_import", {f.rule for f in vgb.verify_gtsr_repo(Path(td))})
 
+    def test_client_references_outside_imports(self) -> None:
+        for source in (
+            "interface Api { net.minecraft.client.Minecraft client(); }",
+            "class Api { int type = org.lwjgl.opengl.GL11.GL_TEXTURE_2D; }",
+            "class Api { Class<?> cls = net /* prose */ . minecraft .client.gui.Gui.class; }",
+            "import static org.lwjgl.opengl.GL11.*;",
+            'class Api { String url = "https://test"; org.lwjgl.input.Mouse mouse; }',
+        ):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as td:
+                _make_repo(Path(td), api_import=source)
+                self.assertIn("api.client_import", {f.rule for f in vgb.verify_gtsr_repo(Path(td))})
+
+    def test_api_comments_literals_and_similar_packages_are_not_references(self) -> None:
+        source = r'''
+            // org.lwjgl.opengl.GL11
+            /*
+            import net.minecraft.client.Minecraft;
+            */
+            class Api {
+                String example = "quote: \" org.lwjgl.input.Mouse //";
+                char quote = '"';
+                String block = """
+                    import static org.lwjgl.opengl.GL11.*;
+                    net.minecraft.client.Minecraft
+                    """;
+                net.minecraft.clientish.Widget other;
+                vendor.org.lwjgl.Widget shaded;
+            }
+        '''
+        with tempfile.TemporaryDirectory() as td:
+            _make_repo(Path(td), api_import=source)
+            self.assertEqual(vgb.verify_gtsr_repo(Path(td)), [])
+
+    def test_optional_dependency_gradle_notations(self) -> None:
+        for notation in (
+            'api "com.github.GTNewHorizons:Botania:${version}:dev"',
+            "implementation 'thaumcraft:Thaumcraft:1.7.10:dev'",
+            'dependencies { runtimeOnly( /* wrapped */ rfg.deobf("com.github.GTNewHorizons:Angelica:1")) }',
+            'dependencies.add("compileOnlyApi", "com.github.GTNewHorizons:waila:1")',
+            "compile group: 'com.github.GTNewHorizons', name: 'BetterQuesting', version: '1'",
+            "implementation(\n name: 'Postea', version: ver, group: 'com.github.GTNewHorizons'\n)",
+            'shadowImplementation("com.github.GTNewHorizons:Botania")',
+            'runtimeOnly("other:library:1", "com.github.GTNewHorizons:Angelica:1")',
+            'def visible = configurations.implementation\nimplementation("com.github.GTNewHorizons:Botania:1")',
+            'api("other:library:1", rfg.deobf("com.github.GTNewHorizons:Angelica:1"))',
+            "api(group: 'com.github.GTNewHorizons', version: libs.version.get(), name: 'waila')",
+        ):
+            with self.subTest(notation=notation), tempfile.TemporaryDirectory() as td:
+                _make_repo(Path(td), extra_dep=notation)
+                self.assertIn("deps.optional_pom_leak", {f.rule for f in vgb.verify_gtsr_repo(Path(td))})
+
+    def test_optional_dependency_non_publishing_examples(self) -> None:
+        deps = """
+            // runtimeOnly 'com.github.GTNewHorizons:Angelica:1'
+            /*
+            api("thaumcraft:Thaumcraft:1")
+            */
+            def example = 'api "com.github.GTNewHorizons:Botania:1"'
+            def message = /api("com.github.GTNewHorizons:Botania:1")/
+            def multiline = $/runtimeOnly "thaumcraft:Thaumcraft:1"/$
+            def visible = configurations.implementation
+            compileOnly("com.github.GTNewHorizons:Botania:1")
+            testCompileOnly 'com.github.GTNewHorizons:waila:1'
+            testImplementation("com.github.GTNewHorizons:BetterQuesting:1")
+            api("com.github.GTNewHorizons:BotaniaAddon:1")
+            implementation(group: 'other', name: 'Postea', version: '1')
+        """
+        with tempfile.TemporaryDirectory() as td:
+            _make_repo(Path(td), extra_dep=deps)
+            self.assertEqual(vgb.verify_gtsr_repo(Path(td)), [])
+
     def test_missing_core_default_in_dependencies_detected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

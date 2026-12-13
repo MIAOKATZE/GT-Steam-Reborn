@@ -23,12 +23,49 @@ REQUIRED_LEGAL_FILES = (
     "src/main/resources/assets/gtsr/sounds/CREDITS.txt",
 )
 
-CLIENT_IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?(net\.minecraft\.client\.|org\.lwjgl\.)", re.MULTILINE)
 README_CORE_VER_RE = re.compile(r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*\|\s*|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)")
-FORBIDDEN_OPTIONAL_POM_RE = re.compile(
-    r'^\s*(?:api|implementation|compileOnlyApi|runtimeOnly|compile)\s*\(\s*["\'](?:thaumcraft:Thaumcraft|com\.github\.GTNewHorizons:(?:Botania|Angelica|waila|BetterQuesting|Postea)):',
-    re.MULTILINE,
+
+# Java and Gradle both use C-style comments, quoted strings and triple-quoted blocks.
+NON_CODE_RE = re.compile(
+    r"""//[^\r\n]*|/\*.*?\*/|(?P<quote>"{3}|'{3}|["'])(?P<value>(?:\\.|(?!(?P=quote))[^\\])*)(?P=quote)""",
+    re.DOTALL,
 )
+CLIENT_REFERENCE_RE = re.compile(r"(?<![\w$.])((?:net\.minecraft\.client|org\.lwjgl)\.)")
+OPTIONAL_MODULE_RE = re.compile(
+    r"thaumcraft:Thaumcraft|com\.github\.GTNewHorizons:(?:Botania|Angelica|waila|BetterQuesting|Postea)"
+)
+PUBLISHED_CONFIG = r"(?:api|implementation|compileOnlyApi|runtimeOnly|compile|runtime|shadowImplementation)"
+GRADLE_TOKEN_RE = re.compile(
+    NON_CODE_RE.pattern + r"|\$/.*?/\$|(?<=[=(:,\[~])\s*/(?![/*])(?:\\.|[^/\\])*/", re.DOTALL
+)
+GRADLE_ARG = r'(?:\w+\s*:\s*)?(?:"[^"]*"|[\w.]+(?:\s*\([^()]*\))?)'
+# Inspect the arguments without consuming a subsequent configuration name.
+PUBLISHED_CALL_RE = re.compile(
+    rf'\b(?:{PUBLISHED_CONFIG}\b(?:\s*\(\s*|[ \t]+)|add\s*\(?\s*"{PUBLISHED_CONFIG}"\s*,\s*)'
+    rf'(?=(?:\[\s*)?(?P<args>{GRADLE_ARG}(?:\s*,\s*{GRADLE_ARG})*))'
+)
+
+
+def _gradle_token(match: re.Match[str]) -> str:
+    """Keep literal group and module names, never treat the contents of a string as Gradle code."""
+    value = match["value"]
+    if value is None:
+        return " "
+    module = re.fullmatch(r"([\w.-]+(?::[\w.-]+)?)(?::.*)?", value)
+    return f'"{module[1]}"' if module else '""'
+
+
+def _optional_pom_leak(source: str) -> str | None:
+    for call in PUBLISHED_CALL_RE.finditer(GRADLE_TOKEN_RE.sub(_gradle_token, source)):
+        args = call["args"]
+        fields = dict(re.findall(r'(\w+)\s*:\s*"([^"]*)"', args))
+        if fields:
+            modules = [f"{fields.get('group', '')}:{fields.get('name', '')}"]
+        else:
+            modules = re.findall(r'"([^"]+)"', args)
+        if any(OPTIONAL_MODULE_RE.fullmatch(module) for module in modules):
+            return (call[0] + args).strip()
+    return None
 
 
 @dataclass(frozen=True)
@@ -63,9 +100,9 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
             findings.append(GtsrFinding("deps.missing_core_default", "dependencies.gradle", "miaokatzeCoreVersion default missing"))
         else:
             core_ver = m_core.group(1)
-        m_bad = FORBIDDEN_OPTIONAL_POM_RE.search(deps)
+        m_bad = _optional_pom_leak(deps)
         if m_bad:
-            findings.append(GtsrFinding("deps.optional_pom_leak", "dependencies.gradle", f"Optional mod must stay compileOnly: {m_bad.group(0).strip()}"))
+            findings.append(GtsrFinding("deps.optional_pom_leak", "dependencies.gradle", f"Optional mod must stay compileOnly: {m_bad}"))
 
     mod_java_rel = "src/main/java/com/miaokatze/gtsr/main/GTSteamReborn.java"
     mod_java = repo / mod_java_rel
@@ -111,9 +148,10 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
     if api_dir.is_dir():
         for fp in sorted(api_dir.rglob("*.java")):
             src = fp.read_text(encoding="utf-8", errors="replace")
-            m_cli = CLIENT_IMPORT_RE.search(src)
+            code = re.sub(r"\s*\.\s*", ".", NON_CODE_RE.sub(" ", src))
+            m_cli = CLIENT_REFERENCE_RE.search(code)
             if m_cli:
-                findings.append(GtsrFinding("api.client_import", fp.relative_to(repo).as_posix(), f"Public api class imports client/GL: {m_cli.group(1)}"))
+                findings.append(GtsrFinding("api.client_import", fp.relative_to(repo).as_posix(), f"Public api class references client/GL: {m_cli.group(1)}"))
 
     return findings
 
