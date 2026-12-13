@@ -184,16 +184,18 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_MV_Electrolyzer, 1),
             ore(circuit, MV, 4),
             ore(plate, Steel, 8),
-            singularity(4));
+            singularity(64));
         module(
             CenterModule.ELECTROLYZER,
             2,
             480,
             1400,
             item(ItemList.Machine_HV_Electrolyzer, 4),
-            item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
-            singularity(6));
+            singularity(64),
+            singularity(64),
+            singularity(32),
+            criticalSingularity(4));
 
         module(
             CenterModule.DRYER,
@@ -205,17 +207,18 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_Coil_Nichrome, 2),
             ore(plate, TungstenSteel, 8),
             ore(circuit, EV, 4),
-            singularity(6));
+            singularity(64));
         module(
             CenterModule.DRYER,
             2,
             7680,
             3000,
             item(GregtechItemList.GT_Dehydrator_IV, 4),
-            item(ItemList.Electric_Pump_IV, 8),
-            ore(rotor, TungstenSteel, 8),
             ore(circuit, IV, 8),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(32),
+            criticalSingularity(4));
 
         module(
             CenterModule.FURNACE,
@@ -225,17 +228,19 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_Multi_BlastFurnace, 1),
             ore(plate, Titanium, 8),
             item(ItemList.Casing_Coil_Nichrome, 2),
-            singularity(6));
+            item(ItemList.Electric_Piston_EV, 2),
+            singularity(64));
         module(
             CenterModule.FURNACE,
             2,
             1920,
             2300,
             item(ItemList.Machine_Multi_BlastFurnace, 4),
-            item(ItemList.Casing_Coil_Nichrome, 8),
-            item(ItemList.Electric_Piston_EV, 8),
             ore(circuit, EV, 8),
-            singularity(8));
+            singularity(64),
+            singularity(64),
+            singularity(32),
+            criticalSingularity(4));
 
         module(
             CenterModule.REACTOR,
@@ -245,17 +250,18 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_Multi_LargeChemicalReactor, 1),
             ore(pipeLarge, Polytetrafluoroethylene, 4),
             item(ItemList.Electric_Pump_EV, 2),
-            singularity(6));
+            singularity(64));
         module(
             CenterModule.REACTOR,
             2,
             1920,
             2300,
             item(ItemList.Machine_EV_ChemicalReactor, 4),
-            ore(pipeLarge, Polytetrafluoroethylene, 8),
-            item(ItemList.Electric_Pump_EV, 8),
             ore(circuit, EV, 8),
-            singularity(8));
+            singularity(64),
+            singularity(64),
+            singularity(32),
+            criticalSingularity(4));
 
         module(
             CenterModule.SEPARATOR,
@@ -265,7 +271,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_MV_ElectromagneticSeparator, 1),
             ore(stick, SteelMagnetic, 8),
             ore(circuit, MV, 4),
-            singularity(4));
+            singularity(32));
         module(
             CenterModule.SEPARATOR,
             2,
@@ -275,28 +281,27 @@ public final class OreIntegrationCenterRecipes {
             ore(stick, SteelMagnetic, 16),
             item(ItemList.Sensor_HV, 8),
             ore(circuit, HV, 8),
-            singularity(6));
+            singularity(64),
+            singularity(32));
 
         module(
             CenterModule.EXTRACTOR,
             1,
             30,
             540,
-            item(ItemList.Machine_LV_Extractor, 1),
-            item(ItemList.Machine_LV_FluidExtractor, 1),
+            item(ItemList.Machine_LV_FluidExtractor, 2),
             item(ItemList.Electric_Pump_LV, 2),
-            singularity(3));
+            singularity(32));
         module(
             CenterModule.EXTRACTOR,
             2,
             480,
             1300,
-            item(ItemList.Machine_HV_Extractor, 4),
-            item(ItemList.Machine_HV_FluidExtractor, 4),
+            item(ItemList.Machine_HV_FluidExtractor, 8),
             item(ItemList.Electric_Pump_HV, 8),
             ore(circuit, HV, 8),
-            singularity(6));
-        // KPA accepts both extractor basic machines. An extruder would purchase an unrelated function.
+            singularity(64),
+            singularity(32));
 
         module(
             CenterModule.THERMAL_CENTRIFUGE,
@@ -306,7 +311,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_MV_ThermalCentrifuge, 1),
             item(ItemList.Casing_Coil_Cupronickel, 2),
             item(ItemList.Casing_HeatProof, 4),
-            singularity(4));
+            singularity(32));
         module(
             CenterModule.THERMAL_CENTRIFUGE,
             2,
@@ -316,7 +321,8 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_Coil_Nichrome, 4),
             item(ItemList.Electric_Motor_HV, 8),
             ore(circuit, HV, 8),
-            singularity(6));
+            singularity(64),
+            singularity(32));
 
         module(
             CenterModule.SMELTING,
@@ -478,7 +484,11 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_Electrolyzer, 32),
             item(ItemList.Electric_Pump_IV, 16),
             ore(circuit, IV, 16),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(16));
 
         researchModule(
             CenterModule.DRYER,
@@ -489,7 +499,11 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Electric_Pump_LuV, 16),
             item(ItemList.Casing_Coil_Nichrome, 16),
             ore(circuit, LuV, 16),
-            singularity(16));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(16));
 
         researchModule(
             CenterModule.FURNACE,
@@ -500,7 +514,11 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_Coil_Nichrome, 16),
             item(ItemList.Electric_Piston_IV, 16),
             ore(circuit, IV, 16),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(16));
 
         researchModule(
             CenterModule.REACTOR,
@@ -511,7 +529,11 @@ public final class OreIntegrationCenterRecipes {
             ore(pipeLarge, Polytetrafluoroethylene, 16),
             item(ItemList.Electric_Pump_IV, 16),
             ore(circuit, IV, 16),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(16));
 
         researchModule(
             CenterModule.SEPARATOR,
@@ -522,19 +544,24 @@ public final class OreIntegrationCenterRecipes {
             ore(stick, NeodymiumMagnetic, 16),
             item(ItemList.Sensor_IV, 16),
             ore(circuit, IV, 16),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(4));
 
         researchModule(
             CenterModule.EXTRACTOR,
             7680,
             1800,
             item(GTSRItemList.KineticProcessingArray, 2),
-            item(ItemList.Machine_IV_Extractor, 8),
             item(ItemList.Machine_IV_FluidExtractor, 8),
             item(ItemList.Casing_RobustTungstenSteel, 32),
             item(ItemList.Electric_Pump_IV, 16),
             ore(circuit, IV, 16),
-            singularity(10));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(4));
 
         researchModule(
             CenterModule.THERMAL_CENTRIFUGE,
@@ -545,7 +572,10 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_Coil_Nichrome, 16),
             item(ItemList.Electric_Motor_IV, 16),
             ore(circuit, IV, 16),
-            singularity(12));
+            singularity(64),
+            singularity(64),
+            singularity(64),
+            criticalSingularity(4));
 
         researchModule(
             CenterModule.SMELTING,
@@ -669,6 +699,10 @@ public final class OreIntegrationCenterRecipes {
 
     private static ItemStack singularity(int amount) {
         return item(GTSRItemList.SteamEntangledSingularity, amount);
+    }
+
+    private static ItemStack criticalSingularity(int amount) {
+        return item(GTSRItemList.CriticalSteamEntangledSingularity, amount);
     }
 
     private static void module(CenterModule module, int level, int eut, int duration, ItemStack... components) {

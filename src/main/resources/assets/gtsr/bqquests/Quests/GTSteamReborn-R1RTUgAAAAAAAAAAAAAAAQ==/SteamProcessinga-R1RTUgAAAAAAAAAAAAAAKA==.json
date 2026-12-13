@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With steady steam and singularities flowing, pick the expansion branch that fixes your biggest choke point:\n§6§l1. Ore & processing§r: Build a §3Crust Matter Aggregator§r if short on ore, or the §3Mineral Processing Integration Center§r when ore piles up.\n§6§l2. Speed & power§r: Use a §3Kinetic Processing Array§r for §2parallel single-block recipes§r, and feed extra steam to bronze or mega turbines.\n\n§oAmmonia production and the path toward Prosperity also branch out from here.§r",
+      "desc:8": "With steady steam and singularities flowing, pick the expansion branch that fixes your biggest choke point:\n§6§l1. Ore & processing§r: Build a §3Crust Matter Aggregator§r if short on ore, or the §3Mineral & Line-Link Integration Center§r when ore piles up.\n§6§l2. Speed & power§r: Use a §3Kinetic Processing Array§r for §2parallel single-block recipes§r, and feed extra steam to bronze or mega turbines.\n\n§oAmmonia production and the path toward Prosperity also branch out from here.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

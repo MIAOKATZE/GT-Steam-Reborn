@@ -146,7 +146,7 @@ final class TestLabCenterSaturation implements TestLabTask {
         footprint = CenterFixtureGeometry.fullPreset(MODULES);
         var preset = CenterPresets.all()
             .get(0);
-        require(preset.id.equals("regular-MPMC") && preset.nodeCount() == 26, "First preset changed");
+        require(preset.id.equals("ore-mpmc") && preset.nodeCount() == 5, "First preset changed");
         graph = preset.graph(preset.name);
         if (!prepareOnly) preparation = TestLabCenterSaturationPreparation.read(world, graph);
         timing = new TestLabCenterTickSamples(world, observed);
@@ -752,7 +752,7 @@ final class TestLabCenterSaturation implements TestLabTask {
             "Ledger lost a mixed input identity or quantity: " + debits.size());
         require(delivered.equals(output), "Ledger delivery differs from physical stock");
         Map<String, Object> details = new LinkedHashMap<>();
-        details.put("preset", "regular-MPMC");
+        details.put("preset", "ore-mpmc");
         details.put("presetName", graph.name);
         details.put("presetNodes", graph.nodes.size());
         details.put("gtVersion", TestLabCenterSaturationPreparation.gtVersion());

@@ -92,7 +92,8 @@ public final class CenterParallelBalanceContracts {
                 .isEmpty(),
             "native recipe registration: " + process);
         check(
-            CenterPlanner.findRecipe(process.recipes(), items(stack(input, 1)), fluids, 8192, 4500) != null,
+            CenterPlanner.findRecipe(process.recipes(), items(stack(input, 1)), fluids, Math.max(8192, eut), 4500)
+                != null,
             "native recipe lookup: " + process);
     }
 
@@ -200,10 +201,15 @@ public final class CenterParallelBalanceContracts {
             check(
                 single.parallel == parallel[tier] && single.ticks == ticks[tier],
                 "host tier " + tier + " uses the declared parallel and speed");
-            CenterPlanner.Batch sectors = require(
-                session(graph, items(stack(raw, 1)), modules(graph, 1), tier, 3, 1, false, Long.MAX_VALUE).batch(),
-                "three-sector batch");
-            check(sectors.parallel == 3 * parallel[tier], "sectors multiply the host base parallel");
+            for (int sectorCount = 1; sectorCount <= 6; sectorCount++) {
+                CenterPlanner.Batch sectors = require(
+                    session(graph, items(stack(raw, 1)), modules(graph, 1), tier, sectorCount, 1, false, Long.MAX_VALUE)
+                        .batch(),
+                    sectorCount + "-sector batch");
+                check(
+                    sectors.parallel == sectorCount * parallel[tier],
+                    "sectors linearly multiply the host base parallel: " + sectorCount);
+            }
         }
         for (int grade = 1; grade <= 3; grade++) {
             CenterPlanner.Batch upgraded = batch(graph, items(stack(raw, 1)), grade, 3);
@@ -227,7 +233,7 @@ public final class CenterParallelBalanceContracts {
         // Independent balance table: do not derive expected values from CenterModule's new accessors.
         CenterProcess[] processes = { CenterProcess.CRUSHER, CenterProcess.WASHER, CenterProcess.SIFTER,
             CenterProcess.CENTRIFUGE, CenterProcess.SMELTING, CenterProcess.THERMAL_CENTRIFUGE, CenterProcess.SEPARATOR,
-            CenterProcess.ELECTROLYZER, CenterProcess.EXTRACTOR, CenterProcess.REACTOR, CenterProcess.FURNACE,
+            CenterProcess.ELECTROLYZER, CenterProcess.FLUID_EXTRACTOR, CenterProcess.REACTOR, CenterProcess.FURNACE,
             CenterProcess.DRYER };
         int[] timePercent = { 10, 10, 10, 50, 50, 50, 50, 50, 50, 75, 75, 50 };
         int[] energyPercent = { 50, 50, 50, 10, 10, 10, 10, 10, 10, 75, 75, 10 };
@@ -237,8 +243,15 @@ public final class CenterParallelBalanceContracts {
         check(
             Arrays.stream(CenterModule.values())
                 .filter(m -> m.kind == 1)
-                .count() == processes.length,
-            "peak comparison covers every processing package");
+                .count() == 12 && processes.length == 12,
+            "peak comparison covers all 12 processing modules");
+        for (CenterModule module : CenterModule.values()) {
+            if (module.kind != 1) continue;
+            long bound = Arrays.stream(CenterProcess.values())
+                .filter(proc -> proc.module == module)
+                .count();
+            check(bound >= 1 && bound <= 2, "each processing module binds 1-2 processes: " + module + "=" + bound);
+        }
         for (int p = 0; p < processes.length; p++) {
             CenterProcess process = processes[p];
             Item raw = item("package_" + process, true), output = item("package_product_" + process, false);
@@ -268,7 +281,9 @@ public final class CenterParallelBalanceContracts {
                     "independent time, grade speed and fixed-target peak: " + process + " grade " + grade);
                 long nativeSteam = (long) duration * expectedCapacity * steamRate[p] * energyPercent[p];
                 long expectedSteam = (nativeSteam + 100 * 20 * 136 - 1) / (100 * 20 * 136);
-                long expectedEnergy = p >= 5 ? (long) duration * eut * expectedCapacity * energyPercent[p] / 100 : 0;
+                long expectedEnergy = (p >= 5 || !process.isLvEnergyExempt())
+                    ? (long) duration * eut * expectedCapacity * energyPercent[p] / 100
+                    : 0;
                 check(
                     result.processingSteam == expectedSteam && result.processingEnergy == expectedEnergy,
                     "native bills use the category coefficient once, independently of grade: " + process
@@ -288,10 +303,10 @@ public final class CenterParallelBalanceContracts {
     }
 
     private static void processAliases() throws Exception {
-        CenterProcess[] aliases = { CenterProcess.HAMMER, CenterProcess.SIMPLE_WASHER, CenterProcess.CHEMICAL_BATH,
-            CenterProcess.SEPARATION, CenterProcess.FLUID_EXTRACTOR };
-        int[] expectedTime = { 11, 11, 11, 55, 55 }, energyPercent = { 50, 50, 50, 10, 10 };
-        int[] steamRate = { 2000, 500, 500, 3000, 600 };
+        CenterProcess[] aliases = { CenterProcess.HAMMER, CenterProcess.SIMPLE_WASHER, CenterProcess.SEPARATION,
+            CenterProcess.CHEMICAL_BATH };
+        int[] expectedTime = { 11, 11, 55, 55 }, energyPercent = { 50, 50, 10, 10 };
+        int[] steamRate = { 2000, 500, 3000, 600 };
         for (int p = 0; p < aliases.length; p++) {
             CenterProcess process = aliases[p];
             Item raw = item("alias_" + process, true), output = item("alias_product_" + process, false);
@@ -308,21 +323,21 @@ public final class CenterParallelBalanceContracts {
             long nativeSteam = 1200L * 10 * steamRate[p] * energyPercent[p];
             check(
                 result.ticks == expectedTime[p] && result.processingSteam == (nativeSteam + 272000 - 1) / 272000
-                    && result.processingEnergy == (process == CenterProcess.FLUID_EXTRACTOR ? 9600 : 0),
+                    && result.processingEnergy == (!process.isLvEnergyExempt() ? 9600 : 0),
                 "process alias retains its package time and energy class: " + process);
         }
-        check(CenterProcess.RECYCLER.module == CenterModule.FURNACE, "recycler keeps the furnace package class");
+        check(CenterProcess.RECYCLER.module == CenterModule.SMELTING, "recycler uses the smelting package class");
     }
 
     private static void mixedCategoryBills() throws Exception {
         Item raw = item("category_mix", true), crushed = item("category_mix_crushed", false);
         Item extracted = item("category_mix_extracted", false), output = item("category_mix_product", false);
         recipe(CenterProcess.CRUSHER, raw, 400, 2, stack(crushed, 2));
-        recipe(CenterProcess.EXTRACTOR, crushed, 600, 8, stack(extracted, 1));
+        recipe(CenterProcess.FLUID_EXTRACTOR, crushed, 600, 8, stack(extracted, 1));
         recipe(CenterProcess.REACTOR, extracted, 800, 16, stack(output, 1));
         CenterGraph graph = graph(
             node(CenterProcess.CRUSHER, 1),
-            node(CenterProcess.EXTRACTOR, 2),
+            node(CenterProcess.FLUID_EXTRACTOR, 2),
             node(CenterProcess.REACTOR, CenterGraph.BUS));
         for (int grade = 1; grade <= 3; grade++) {
             CenterPlanner.Batch result = batch(graph, items(stack(raw, 10)), grade, 3);
@@ -362,11 +377,11 @@ public final class CenterParallelBalanceContracts {
         Item output = item("weighted_product", false);
         recipe(CenterProcess.THERMAL_CENTRIFUGE, longOre, 4000, 8, stack(longMiddle, 1));
         recipe(CenterProcess.THERMAL_CENTRIFUGE, shortOre, 400, 8, stack(shortMiddle, 1));
-        recipe(CenterProcess.EXTRACTOR, longMiddle, 1000, 4, stack(output, 1));
-        recipe(CenterProcess.EXTRACTOR, shortMiddle, 100, 4, stack(output, 1));
+        recipe(CenterProcess.FLUID_EXTRACTOR, longMiddle, 1000, 4, stack(output, 1));
+        recipe(CenterProcess.FLUID_EXTRACTOR, shortMiddle, 100, 4, stack(output, 1));
         CenterGraph graph = graph(
             node(CenterProcess.THERMAL_CENTRIFUGE, 1),
-            node(CenterProcess.EXTRACTOR, CenterGraph.BUS));
+            node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch mixed = batch(graph, items(stack(longOre, 90), stack(shortOre, 10)), 1, 1);
         check(mixed.ticks == 910, "90/10 origins weight their longest chain by actual raw input count");
         check(mixed.processingEnergy == 327600, "native electric cost sums actual recipe executions at ten percent");
@@ -399,7 +414,7 @@ public final class CenterParallelBalanceContracts {
         Item excessiveVoltage = item("fair_excessive_voltage", true), output = item("fair_product", false);
         recipe(CenterProcess.CRUSHER, a, 400, 2, stack(output, 1));
         recipe(CenterProcess.CRUSHER, b, 800, 2, stack(output, 1));
-        recipe(CenterProcess.CRUSHER, excessiveVoltage, 4000, 1920, stack(output, 1));
+        recipe(CenterProcess.CRUSHER, excessiveVoltage, 4000, 30720, stack(output, 1));
         CenterGraph graph = graph(node(CenterProcess.CRUSHER, CenterGraph.BUS));
         for (ItemStack[] inputs : new ItemStack[][] { { stack(a, 100000), stack(b, 100000) },
             { stack(b, 100000), stack(a, 100000) } }) {
@@ -451,10 +466,10 @@ public final class CenterParallelBalanceContracts {
         Item common = item("merged_middle", false), output = item("merged_product", false);
         recipe(CenterProcess.THERMAL_CENTRIFUGE, longOre, 4000, 8, stack(common, 1));
         recipe(CenterProcess.THERMAL_CENTRIFUGE, shortOre, 400, 8, stack(common, 1));
-        recipe(CenterProcess.EXTRACTOR, common, 1000, 4, stack(output, 1));
+        recipe(CenterProcess.FLUID_EXTRACTOR, common, 1000, 4, stack(output, 1));
         CenterGraph graph = graph(
             node(CenterProcess.THERMAL_CENTRIFUGE, 1),
-            node(CenterProcess.EXTRACTOR, CenterGraph.BUS));
+            node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch mixed = batch(graph, items(stack(longOre, 90), stack(shortOre, 10)), 1, 1);
         check(mixed.ticks == 928, "merging identical intermediate items preserves each origin's accumulated path");
         check(mixed.processingEnergy == 331200, "merged intermediates charge their actual common second recipe");
@@ -463,22 +478,44 @@ public final class CenterParallelBalanceContracts {
     private static void multipliedAndBranchedOutputs() throws Exception {
         Item ore = item("branch", true), doubled = item("branch_double", false), side = item("branch_side", false);
         Item output = item("branch_product", false);
+        net.minecraftforge.oredict.OreDictionary.registerOre("branchDouble", stack(doubled, 1));
+        net.minecraftforge.oredict.OreDictionary.registerOre("branchSide", stack(side, 1));
         recipe(CenterProcess.CRUSHER, ore, 400, 2, stack(doubled, 2), stack(side, 3));
         recipe(CenterProcess.HAMMER, doubled, 1000, 2, stack(output, 1));
         recipe(CenterProcess.SIFTER, side, 2000, 2, stack(output, 1));
-        CenterGraph graph = graph(
-            node(CenterProcess.CRUSHER, 1, 2),
-            node(CenterProcess.HAMMER, CenterGraph.BUS),
-            node(CenterProcess.SIFTER, CenterGraph.BUS));
-        CenterPlanner.Batch result = batch(graph, items(stack(ore, 10)), 1, 0);
+        List<CenterGraph> graphs = Arrays.asList(
+            new CenterGraph(
+                1L,
+                "branch-root",
+                10,
+                true,
+                Collections.emptyList(),
+                Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.HANDOFF))),
+            new CenterGraph(
+                2L,
+                "branch-double",
+                5,
+                true,
+                Collections.singletonList("branchDouble"),
+                Collections.singletonList(node(CenterProcess.HAMMER, CenterGraph.BUS))),
+            new CenterGraph(
+                3L,
+                "branch-side",
+                4,
+                true,
+                Collections.singletonList("branchSide"),
+                Collections.singletonList(node(CenterProcess.SIFTER, CenterGraph.BUS))));
+        CenterPlanner.Batch result = require(
+            session(graphs, items(stack(ore, 10)), modules(graphs, 1), 0, 1, 1, false, Long.MAX_VALUE).batch(),
+            "multi-chain handoff fixture produces a batch");
         check(
             result.roots == 10 && result.ticks == 240,
-            "product multiplication and parallel branches retain original root weight and longest path");
+            "product multiplication and parallel handoff branches retain original root weight and longest path");
         check(
             result.outputs.stream()
                 .mapToInt(s -> s.stackSize)
                 .sum() == 50,
-            "both multiplied output branches still execute all native recipe inputs");
+            "both multiplied handoff branches still execute all native recipe inputs");
         check(
             result.processingSteam == 112500,
             "steam bill counts all crusher, hammer and sifter executions at fifty-percent native energy");
@@ -813,8 +850,8 @@ public final class CenterParallelBalanceContracts {
 
     private static void numericBoundaries() throws Exception {
         Item ore = item("tiny", true), output = item("tiny_product", false);
-        recipe(CenterProcess.EXTRACTOR, ore, 1, 1, stack(output, 1));
-        CenterGraph graph = graph(node(CenterProcess.EXTRACTOR, CenterGraph.BUS));
+        recipe(CenterProcess.FLUID_EXTRACTOR, ore, 1, 1, stack(output, 1));
+        CenterGraph graph = graph(node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch tiny = batch(graph, items(stack(ore, 1)), 1, 1);
         check(
             tiny.ticks == 10 && tiny.processingEnergy == 1 && tiny.processingSteam == 1,

@@ -58,7 +58,8 @@ public final class CenterGraphTcpFixture {
     static final String CASE_ID = "ore_integration_center.graph_tcp";
     static final String PREFIX = "gtsr.graphTcp.";
     static final String ORE_RULE = "^(?:rawOre|ore)(?!Tin$)(?:Copper|Iron)$";
-    static final String FILTER_RULE = "^crushed(?:Copper|Iron)$";
+    static final String ITEM_AUX_RULE = "minecraft:iron_ingot@0";
+    static final String FLUID_AUX_RULE = "water";
     static final long FIRST = 101L, SECOND = 102L;
     static final int X = 4, Y = 100, Z = 5;
 
@@ -163,33 +164,27 @@ public final class CenterGraphTcpFixture {
             require(graphs.size() == 2, "Expected two live graphs");
             CenterGraph edited = graphs.get(0).id == FIRST ? graphs.get(0) : graphs.get(1);
             require(edited.id == FIRST, "Edited graph lost its identity");
-            List<CenterGraph.OutletFilter> filters = edited.nodes.get(0)
-                .filters();
+            require(!edited.nodes.isEmpty(), "Edited graph lost its linear steps");
+            CenterGraph.Node firstStep = edited.nodes.get(0);
             Map<String, Object> change = new LinkedHashMap<>();
             change.put("revision", revision);
             change.put("first", graphs.get(0).id);
             change.put("enabled", edited.enabled);
             change.put("rules", edited.rules());
-            change.put(
-                "filters",
-                filters.stream()
-                    .map(filter -> filter.rules())
-                    .collect(java.util.stream.Collectors.toList()));
+            change.put("itemAux", firstStep.itemAuxWhitelist());
+            change.put("fluidAux", firstStep.fluidAuxWhitelist());
             changes.add(change);
             write(receiptDir, "server-progress.json", change);
             if (!edited.enabled) disabled = true;
             if (!disabled || !edited.enabled
                 || graphs.get(0).id != SECOND
                 || !edited.rules()
-                    .equals(Collections.singletonList(ORE_RULE)))
+                    .equals(Collections.singletonList(ORE_RULE))
+                || !firstStep.itemAuxWhitelist()
+                    .equals(Collections.singletonList(ITEM_AUX_RULE))
+                || !firstStep.fluidAuxWhitelist()
+                    .equals(Collections.singletonList(FLUID_AUX_RULE)))
                 return;
-            require(
-                filters.size() == 1 && filters.get(0).slot == 0
-                    && filters.get(0).allow
-                    && filters.get(0)
-                        .rules()
-                        .equals(Collections.singletonList(FILTER_RULE)),
-                "Saved outlet filter differs");
             NBTTagCompound checkpoint = new NBTTagCompound();
             center.saveNBTData(checkpoint);
             NBTTagList saved = checkpoint.getTagList("CenterGraphs", 10);
@@ -292,12 +287,11 @@ public final class CenterGraphTcpFixture {
         actor.inventory.setInventorySlotContents(9, GTOreDictUnificator.get(OrePrefixes.rawOre, Materials.Copper, 24));
         actor.playerNetServerHandler.setPlayerLocation(X + .5, Y, Z - 2.5, 0, 0);
         List<CenterGraph.Node> nodes = Arrays.asList(
-            new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { 1, -1, -1 }).withPosition(174, 91),
-            new CenterGraph.Node(CenterProcess.WASHER, new int[] { 2, -1, -1 }).withPosition(282, 91),
-            new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { 3, -1, -1 }).withPosition(106, 192),
-            new CenterGraph.Node(CenterProcess.CENTRIFUGE, new int[] { 4, 5 }).withPosition(214, 192),
-            new CenterGraph.Node(CenterProcess.SMELTING, new int[] { -1 }).withPosition(322, 192),
-            new CenterGraph.Node(CenterProcess.SMELTING, new int[] { -1 }).withPosition(214, 278));
+            new CenterGraph.Node(CenterProcess.CRUSHER, 1).withPosition(174, 91),
+            new CenterGraph.Node(CenterProcess.WASHER, 2).withPosition(282, 91),
+            new CenterGraph.Node(CenterProcess.CRUSHER, 3).withPosition(106, 192),
+            new CenterGraph.Node(CenterProcess.CENTRIFUGE, 4).withPosition(214, 192),
+            new CenterGraph.Node(CenterProcess.SMELTING, CenterGraph.BUS).withPosition(322, 192));
         require(
             center.setGraphs(
                 Arrays.asList(
@@ -308,8 +302,7 @@ public final class CenterGraphTcpFixture {
                         4,
                         true,
                         Collections.singletonList("rawOreCopper"),
-                        Collections
-                            .singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { -1, -1, -1 }))))),
+                        Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS))))),
             "Unable to seed graphs");
         revision = center.graphRevision();
         world.markBlockForUpdate(X, Y, Z);

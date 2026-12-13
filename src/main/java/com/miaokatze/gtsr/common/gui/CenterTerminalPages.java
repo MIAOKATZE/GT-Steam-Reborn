@@ -52,7 +52,7 @@ final class CenterTerminalPages {
     private final List<List<CenterGraph>> moduleReferences = new ArrayList<>(MODULES.length);
     private CenterModule selected = CenterModule.SPEED;
     private boolean showDirectory = true, showDetails = true, focused;
-    private int statsColumn = -1, formula, route, outlet;
+    private int statsColumn = -1, formula, route;
     private boolean resetArmed, trialRequested;
     private CenterPlanner.Session trialJob;
     private CenterPlanner.Batch trialBatch;
@@ -300,8 +300,8 @@ final class CenterTerminalPages {
             .width(180)
             .setEnabledIf(w -> showDetails);
         detail.child(
-            label(() -> tr("assembly.pad")).pos(4, 3)
-                .size(96, 13));
+            label(() -> tr("assembly.pad")).pos(4, 2)
+                .size(96, 11));
         detail.child(
             CriticalGuiStyle
                 .label(
@@ -309,80 +309,79 @@ final class CenterTerminalPages {
                     () -> 0xFFE3B87B,
                     Alignment.CenterRight)
                 .right(4)
-                .top(3)
-                .size(71, 13));
+                .top(2)
+                .size(71, 11));
         ParentWidget<?> selection = card("center_assembly_selection").left(4)
             .right(4)
-            .top(19)
-            .height(29);
+            .top(14)
+            .height(24);
         selection.child(
-            new SelectedPack().pos(4, 4)
-                .size(22, 22));
+            new SelectedPack().pos(3, 3)
+                .size(18, 18));
         selection.child(
-            label(() -> pack(selected, grade).getDisplayName()).left(28)
+            label(() -> pack(selected, grade).getDisplayName()).left(24)
                 .right(3)
-                .top(2)
-                .height(13));
+                .top(1)
+                .height(11));
         selection.child(
             label(
                 () -> installedGrade() != 0 ? tr("terminal.installed_grade", GRADES[installedGrade() - 1])
-                    : tr((mask() & 1 << (slot / 6)) == 0 ? "assembly.planned" : "assembly.vacant")).left(28)
+                    : tr((mask() & 1 << (slot / 6)) == 0 ? "assembly.planned" : "assembly.vacant")).left(24)
                         .right(3)
-                        .top(15)
-                        .height(12));
+                        .top(12)
+                        .height(11));
         detail.child(selection);
         detail.child(
-            label(() -> tr("assembly.pack")).pos(4, 50)
-                .size(95, 12));
+            label(() -> tr("assembly.pack")).pos(4, 40)
+                .size(95, 11));
         for (int g = 1; g <= 3; g++) {
             int level = g;
             detail.child(
                 button("pack_grade_" + g, () -> tr("terminal.pack_grade", GRADES[level - 1]), () -> grade = level)
                     .right(4 + (3 - g) * 24)
-                    .top(50)
-                    .size(22, 12)
+                    .top(40)
+                    .size(22, 11)
                     .background(
                         new com.cleanroommc.modularui.drawable.DynamicDrawable(
                             () -> grade == level ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.CHIP_NORMAL)));
         }
         detail.child(
-            new PackPicker().pos(4, 65)
-                .size(171, 75));
+            new PackPicker().pos(4, 53)
+                .size(171, 66));
         detail.child(
-            label(() -> tr("assembly.bus_count", count(selected, grade))).pos(4, 142)
-                .size(170, 13));
+            label(() -> tr("assembly.bus_count", count(selected, grade))).pos(4, 121)
+                .size(88, 12));
         detail.child(
             button(
                 "apply_module",
                 () -> tr(
                     (mask() & 1 << (slot / 6)) == 0 ? "terminal.wait_sector"
                         : removing() ? "assembly.remove" : "assembly.install"),
-                this::apply).left(4)
-                    .right(4)
-                    .top(157)
-                    .height(14));
+                this::apply).right(4)
+                    .top(120)
+                    .size(78, 13));
         detail.child(
-            label(() -> installedGrade() == 0 ? "" : roleText(MODULES[value("Modules", slot)])).pos(4, 174)
-                .size(170, 12)
+            label(() -> installedGrade() == 0 ? "" : roleText(MODULES[value("Modules", slot)])).pos(4, 135)
+                .size(170, 10)
                 .tooltipBuilder(t -> { if (installedGrade() != 0) padTooltip(t, slot); }));
         detail.child(
-            label(() -> installedGrade() == 0 ? "" : usageText(MODULES[value("Modules", slot)])).pos(4, 187)
-                .size(170, 12));
+            label(() -> installedGrade() == 0 ? "" : usageText(MODULES[value("Modules", slot)])).pos(4, 146)
+                .size(170, 10));
         detail.child(
-            label(() -> tr("assembly.bus")).pos(4, 203)
-                .size(103, 14));
+            label(() -> tr("assembly.bus")).pos(4, 158)
+                .size(108, 12));
         detail.child(
             button(
                 "stock_all",
                 () -> tr(allPacks ? "terminal.compatible_packs" : "terminal.all_packs"),
                 () -> allPacks = !allPacks).right(4)
-                    .top(203)
-                    .size(53, 14));
+                    .top(157)
+                    .size(53, 13));
         detail.child(
             new PackStock().left(4)
                 .right(4)
-                .top(219)
-                .bottom(4));
+                .top(171)
+                .bottom(3));
         return page.child(detail);
     }
 
@@ -526,7 +525,6 @@ final class CenterTerminalPages {
                 sync.snapshot()
                     .graphs()
                     .size());
-            outlet = 0;
             resetTrial();
         }).pos(50, 4)
             .size(83, 14));
@@ -624,15 +622,7 @@ final class CenterTerminalPages {
 
     private List<CenterGraph.Node> path() {
         CenterGraph graph = calculationGraph();
-        if (graph == null || graph.nodes.isEmpty()) return Collections.emptyList();
-        List<CenterGraph.Node> path = new ArrayList<>();
-        int i = 0;
-        while (i >= 0) {
-            CenterGraph.Node node = graph.nodes.get(i);
-            path.add(node);
-            i = node.target(Math.min(outlet, CenterGraphSync.outlets(node) - 1));
-        }
-        return path;
+        return graph == null ? Collections.emptyList() : graph.nodes;
     }
 
     private CenterGraph calculationGraph() {
@@ -748,8 +738,9 @@ final class CenterTerminalPages {
                     if (scope == -1 || scope == 0 && grade > 0 || scope == 1 && grade == 0) items.add(i);
                 }
             }
-            int visible = getArea().height / 13;
+            int visible = Math.max(1, getArea().height / 13);
             first = Math.min(first, Math.max(0, items.size() - visible));
+            int contentW = items.size() > visible ? getArea().width - 5 : getArea().width;
             for (int i = first; i < Math.min(items.size(), first + visible); i++) {
                 int pad = items.get(i), y = (i - first) * 13;
                 if (pad < 0) {
@@ -757,33 +748,34 @@ final class CenterTerminalPages {
                     for (int place = sector * 6; place < (sector + 1) * 6; place++)
                         if (value("Grades", place) != 0) levels++;
                     (sector == slot / 6 ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.CHIP_NORMAL)
-                        .draw(context, 0, y, getArea().width, 12, theme.getTheme());
-                    text(context, tr("terminal.sector") + " 0" + (sector + 1), 1, y, 69, 12, sector == slot / 6);
+                        .draw(context, 0, y, contentW, 12, theme.getTheme());
+                    text(context, tr("terminal.sector") + " 0" + (sector + 1), 1, y, 64, 12, sector == slot / 6);
                     text(
                         context,
                         (mask() & 1 << sector) == 0 ? tr("assembly.planned") : levels + " / 6",
-                        getArea().width - 27,
+                        contentW - 27,
                         y,
                         25,
                         12,
                         false);
                 } else {
                     int level = value("Grades", pad);
-                    if (pad == slot)
-                        TerminalUiStyle.CHIP_ACTIVE.draw(context, 0, y, getArea().width, 12, theme.getTheme());
+                    if (pad == slot) TerminalUiStyle.CHIP_ACTIVE.draw(context, 0, y, contentW, 12, theme.getTheme());
                     text(context, SLOT_CODES[pad % 6], 3, y, 23, 12, pad == slot);
                     String name = level == 0 ? tr("assembly.vacant")
                         : tr("assembly.short." + MODULES[value("Modules", pad)].key);
-                    text(context, name, 24, y, getArea().width - 40, 12, pad == slot);
-                    text(context, level == 0 ? "–" : GRADES[level - 1], getArea().width - 17, y, 17, 12, false);
+                    text(context, name, 24, y, contentW - 40, 12, pad == slot);
+                    text(context, level == 0 ? "–" : GRADES[level - 1], contentW - 17, y, 17, 12, false);
                 }
             }
+            CenterTerminalLayout.drawScrollbar(getArea().width - 4, 0, getArea().height, first, visible, items.size());
         }
 
         @Override
         public Result onMousePressed(int button) {
-            int row = first + getContext().getMouseY() / 13;
-            if (button != 0 || row < 0 || row >= items.size()) return Result.IGNORE;
+            int localY = CenterTerminalLayout.localMouseY(getContext(), getArea());
+            int row = CenterTerminalLayout.hitRow(localY, 0, 13, first, items.size(), getArea().height);
+            if (button != 0 || row < 0) return Result.IGNORE;
             int entry = items.get(row);
             select(entry < 0 ? (-entry - 1) * 6 + slot % 6 : entry);
             return Result.SUCCESS;
@@ -800,8 +792,8 @@ final class CenterTerminalPages {
 
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            TerminalUiStyle.SLOT_FRAME.draw(context, 0, 0, 22, 22, theme.getTheme());
-            item(context, pack(selected, grade), 2, 2, 18);
+            TerminalUiStyle.SLOT_FRAME.draw(context, 0, 0, 18, 18, theme.getTheme());
+            item(context, pack(selected, grade), 2, 2, 14);
         }
     }
 
@@ -818,7 +810,9 @@ final class CenterTerminalPages {
                 pz[pad] = z;
             });
             tooltipBuilder(t -> {
-                int pad = padAt(getContext().getMouseX(), getContext().getMouseY());
+                int lx = CenterTerminalLayout.localMouseX(getContext(), getArea());
+                int ly = CenterTerminalLayout.localMouseY(getContext(), getArea());
+                int pad = lx >= 0 && ly >= 0 ? padAt(lx, ly) : -1;
                 if (pad >= 0) padTooltip(t, pad);
                 else t.add(tr("terminal.scene_controls"));
             });
@@ -992,7 +986,9 @@ final class CenterTerminalPages {
 
         @Override
         public Result onMousePressed(int button) {
-            int pad = padAt(getContext().getMouseX(), getContext().getMouseY());
+            int lx = CenterTerminalLayout.localMouseX(getContext(), getArea());
+            int ly = CenterTerminalLayout.localMouseY(getContext(), getArea());
+            int pad = lx >= 0 && ly >= 0 ? padAt(lx, ly) : -1;
             if (button != 0 || pad < 0) return Result.IGNORE;
             select(pad);
             return Result.SUCCESS;
@@ -1001,9 +997,13 @@ final class CenterTerminalPages {
 
     private final class PackPicker extends Surface<PackPicker> {
 
+        private static final int CELL_W = 34, CELL_H = 22;
+
         PackPicker() {
             tooltipBuilder(t -> {
-                CenterModule module = at(getContext().getMouseX(), getContext().getMouseY());
+                int lx = CenterTerminalLayout.localMouseX(getContext(), getArea());
+                int ly = CenterTerminalLayout.localMouseY(getContext(), getArea());
+                CenterModule module = at(lx, ly);
                 if (module != null) {
                     ItemStack stack = pack(module, grade);
                     for (String line : stack.getTooltip(CenterTerminalClient.player(), false)) t.add(line);
@@ -1012,8 +1012,10 @@ final class CenterTerminalPages {
         }
 
         private CenterModule at(int x, int y) {
-            if (x < 0 || y < 0 || x >= 170 || y >= 75) return null;
-            int index = x / 34 + y / 25 * 5;
+            int total = 0;
+            for (CenterModule module : MODULES) if (module.kind == kind()) total++;
+            int index = CenterTerminalLayout.hitGrid(x, y, 0, 0, CELL_W, CELL_H, 5, 3, 0, total);
+            if (index < 0) return null;
             for (CenterModule module : MODULES) if (module.kind == kind() && index-- == 0) return module;
             return null;
         }
@@ -1023,19 +1025,21 @@ final class CenterTerminalPages {
             int index = 0;
             for (CenterModule module : MODULES) {
                 if (module.kind != kind()) continue;
-                int x = (index % 5) * 34, y = (index++ / 5) * 25;
+                int x = (index % 5) * CELL_W, y = (index++ / 5) * CELL_H;
                 (module == selected ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.SLOT_FRAME)
-                    .draw(context, x + 1, y + 1, 32, 23, theme.getTheme());
-                item(context, pack(module, grade), x + 9, y + 2, 14);
-                text(context, Integer.toString(count(module, grade)), x + 23, y + 1, 10, 11, false);
-                text(context, tr("assembly.short." + module.key), x + 1, y + 16, 32, 8, module == selected);
+                    .draw(context, x + 1, y + 1, CELL_W - 2, CELL_H - 2, theme.getTheme());
+                item(context, pack(module, grade), x + 9, y + 1, 13);
+                text(context, Integer.toString(count(module, grade)), x + 23, y + 1, 10, 10, false);
+                text(context, tr("assembly.short." + module.key), x + 1, y + 14, CELL_W - 2, 7, module == selected);
             }
             markTooltipDirty();
         }
 
         @Override
         public Result onMousePressed(int button) {
-            CenterModule module = at(getContext().getMouseX(), getContext().getMouseY());
+            int lx = CenterTerminalLayout.localMouseX(getContext(), getArea());
+            int ly = CenterTerminalLayout.localMouseY(getContext(), getArea());
+            CenterModule module = at(lx, ly);
             if (button != 0 || module == null) return Result.IGNORE;
             selected = module;
             return Result.SUCCESS;
@@ -1048,30 +1052,37 @@ final class CenterTerminalPages {
 
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            int w = getArea().width;
-            TerminalUiStyle.CHIP_NORMAL.draw(context, 0, 0, w, 12, theme.getTheme());
-            text(context, tr("terminal.stock_module"), 1, 0, w - 65, 12, false);
-            text(context, tr("terminal.stock_input"), w - 63, 0, 31, 12, false);
-            text(context, tr("terminal.stock_return"), w - 32, 0, 31, 12, false);
+            int w = getArea().width, h = getArea().height;
+            if (h < 13) return;
+            int total = 0;
+            for (CenterModule module : MODULES) if (allPacks || module.kind == kind()) total++;
+            int visible = Math.max(0, (h - 13) / 13);
+            first = Math.min(first, Math.max(0, total - visible));
+            int contentW = total > visible ? w - 5 : w;
+            TerminalUiStyle.CHIP_NORMAL.draw(context, 0, 0, contentW, 12, theme.getTheme());
+            text(context, tr("terminal.stock_module"), 1, 0, contentW - 65, 12, false);
+            text(context, tr("terminal.stock_input"), contentW - 63, 0, 31, 12, false);
+            text(context, tr("terminal.stock_return"), contentW - 32, 0, 31, 12, false);
             int row = 0, index = 0;
             for (CenterModule module : MODULES) {
                 if (!allPacks && module.kind != kind()) continue;
-                if (index++ < first || 13 + (row + 1) * 13 > getArea().height) continue;
+                if (index++ < first || 13 + (row + 1) * 13 > h) continue;
                 int y = 13 + row++ * 13;
-                if ((row & 1) == 0) GuiDraw.drawRect(0, y, w, 12, 0xFF30363D);
-                GuiDraw.drawRect(0, y + 12, w, 1, 0xFF484E54);
-                text(context, tr("assembly.short." + module.key), 1, y, w - 68, 12, module == selected);
-                text(context, Integer.toString(count(module, grade)), w - 59, y, 25, 12, false);
+                if ((row & 1) == 0) GuiDraw.drawRect(0, y, contentW, 12, 0xFF30363D);
+                GuiDraw.drawRect(0, y + 12, contentW, 1, 0xFF484E54);
+                text(context, tr("assembly.short." + module.key), 1, y, contentW - 68, 12, module == selected);
+                text(context, Integer.toString(count(module, grade)), contentW - 59, y, 25, 12, false);
                 int returned = value("Returns", module.ordinal() * 3 + grade - 1);
-                text(context, Integer.toString(returned), w - 28, y, 27, 12, false);
+                text(context, Integer.toString(returned), contentW - 28, y, 27, 12, false);
             }
+            CenterTerminalLayout.drawScrollbar(w - 4, 13, h - 13, first, visible, total);
         }
 
         @Override
         public boolean onMouseScroll(UpOrDown direction, int amount) {
             int count = 0;
             for (CenterModule module : MODULES) if (allPacks || module.kind == kind()) count++;
-            int max = Math.max(0, count - (getArea().height - 13) / 13);
+            int max = Math.max(0, count - Math.max(1, (getArea().height - 13) / 13));
             first = Math.max(0, Math.min(max, first + (direction == UpOrDown.UP ? -1 : 1)));
             return true;
         }
@@ -1147,6 +1158,7 @@ final class CenterTerminalPages {
                     filtered == j);
             }
             if (rows.isEmpty()) text(context, tr("stats.empty"), 6, 20, width - 12, 20, false);
+            CenterTerminalLayout.drawScrollbar(width - 4, 18, getArea().height - 18, first, visible, rows.size());
         }
 
         @Override
@@ -1158,39 +1170,59 @@ final class CenterTerminalPages {
 
     private final class PathTable extends Surface<PathTable> {
 
+        private int first;
+
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            int width = getArea().width;
-            TerminalUiStyle.CARD.draw(context, 0, 0, width, getArea().height, theme.getTheme());
+            int width = getArea().width, height = getArea().height;
+            TerminalUiStyle.CARD.draw(context, 0, 0, width, height, theme.getTheme());
             TerminalUiStyle.CHIP_NORMAL.draw(context, 1, 1, width - 2, 15, theme.getTheme());
             text(context, tr("calc.path"), 3, 1, width - 7, 15, true);
             GuiDraw.drawRect(2, 16, width - 4, 13, 0xFF30363D);
-            text(context, tr("terminal.processes"), 3, 16, width / 3, 13, false);
-            text(context, tr("terminal.path_outlet"), width / 3, 16, width * 2 / 3 - 6, 13, false);
+            text(context, tr("terminal.processes"), 3, 16, width / 2 - 4, 13, false);
+            text(context, tr("terminal.path_outlet"), width / 2, 16, width / 2 - 6, 13, false);
             List<CenterGraph.Node> path = path();
-            for (int i = 0; i < Math.min(path.size(), (getArea().height - 30) / 21); i++) {
+            int visible = Math.max(1, (height - 30) / 21);
+            first = Math.min(first, Math.max(0, path.size() - visible));
+            int contentW = path.size() > visible ? width - 8 : width - 4;
+            for (int i = first; i < Math.min(path.size(), first + visible); i++) {
                 CenterGraph.Node node = path.get(i);
-                int port = Math.min(outlet, CenterGraphSync.outlets(node) - 1), y = 29 + i * 21;
-                if ((i & 1) != 0) GuiDraw.drawRect(2, y, width - 4, 21, 0xFF2F343B);
-                text(context, (i + 1) + "  " + CenterGraphGui.processName(node.process), 3, y, width / 3, 20, false);
+                int y = 29 + (i - first) * 21;
+                if ((i & 1) != 0) GuiDraw.drawRect(2, y, contentW, 21, 0xFF2F343B);
                 text(
                     context,
-                    tr("calc.outlet", port + 1) + " → "
-                        + (node.target(port) < 0 ? tr(node.target(port) == CenterGraph.BUS ? "output" : "unconnected")
-                            : CenterGraphGui.processName(calculationGraph().nodes.get(node.target(port)).process)),
-                    width / 3,
+                    "#" + (i + 1) + " " + CenterGraphGui.processName(node.process),
+                    3,
                     y,
-                    width * 2 / 3 - 7,
+                    contentW / 2 - 3,
                     20,
-                    true);
+                    false);
+                text(context, stepDestination(node), contentW / 2 + 1, y, contentW / 2 - 4, 20, true);
             }
+            CenterTerminalLayout.drawScrollbar(width - 5, 29, height - 30, first, visible, path.size());
+        }
+
+        private String stepDestination(CenterGraph.Node node) {
+            if (node.next >= 0 && node.next < path().size()) {
+                return "→ #" + (node.next + 1) + " " + CenterGraphGui.processName(path().get(node.next).process);
+            }
+            if (node.next == CenterGraph.HANDOFF) {
+                if (node.handoffGraphId <= 0) return "→ Handoff (Auto)";
+                for (CenterGraph g : sync.snapshot()
+                    .graphs()) {
+                    if (g.id == node.handoffGraphId) {
+                        return "→ Handoff: " + (g.name.isEmpty() ? "#" + g.id : g.name);
+                    }
+                }
+                return "→ Handoff #" + node.handoffGraphId;
+            }
+            return "→ " + tr(node.next == CenterGraph.BUS ? "output" : "unconnected");
         }
 
         @Override
-        public Result onMousePressed(int button) {
-            if (button != 0 || getContext().getMouseY() < 29) return Result.IGNORE;
-            outlet = (outlet + 1) % 6;
-            return Result.SUCCESS;
+        public boolean onMouseScroll(UpOrDown direction, int amount) {
+            first = Math.max(0, first + (direction == UpOrDown.UP ? -1 : 1));
+            return true;
         }
     }
 
@@ -1257,6 +1289,7 @@ final class CenterTerminalPages {
                     row == CALC_ROWS);
             }
             int detail = getArea().height - 44;
+            CenterTerminalLayout.drawScrollbar(w - 6, 16, Math.max(0, detail - 17), first, visible, total);
             GuiDraw.drawRect(2, detail, w - 4, 1, 0xFF434B53);
             text(context, tr("calc.row." + formula) + " · " + tr("calc.detail"), 3, detail + 3, w - 6, 14, true);
             text(context, tr("calc.formula." + formula), 3, detail + 18, w - 7, 20, false);
@@ -1265,10 +1298,9 @@ final class CenterTerminalPages {
         @Override
         public Result onMousePressed(int button) {
             if (button != 0) return Result.IGNORE;
-            int y = getContext().getMouseY();
-            if (y < 16 || y >= getArea().height - 47) return Result.IGNORE;
-            int row = first + (y - 16) / 15;
-            if (row >= CALC_ROWS) return Result.IGNORE;
+            int localY = CenterTerminalLayout.localMouseY(getContext(), getArea());
+            int row = CenterTerminalLayout.hitRow(localY, 16, 15, first, CALC_ROWS, getArea().height - 47);
+            if (row < 0) return Result.IGNORE;
             formula = row;
             return Result.SUCCESS;
         }

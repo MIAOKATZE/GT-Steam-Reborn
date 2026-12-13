@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.gui;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
@@ -28,7 +27,6 @@ import com.cleanroommc.modularui.value.sync.SyncHandler;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
-import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.OutletFilter;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
@@ -38,10 +36,13 @@ import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
+/** Streamlined linear-chain sync handler with Kahn DAG cycle rejection and preset bundle import. */
 final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
 
     private static final int HEADER = 0, GRAPH = 1, RESULT = 2, EDIT = 3, TERMINAL = 4, TERMINAL_RESULT = 5;
     private static final int MAX_GRAPH_BYTES = 65536, MAX_TEXT = 8192, MAX_HISTORY = 24;
+    private static final int RES_OK = 0, RES_STALE = 1, RES_INVALID = 2, RES_READ_ONLY = 3, RES_CYCLE = 4,
+        RES_CAPACITY = 5;
     private static final CenterProcess[] PROCESSES = CenterProcess.values();
 
     enum Action {
@@ -51,24 +52,19 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         RENAME,
         PRIORITY,
         RULES,
+        ENTRY_RULES,
         REORDER,
-        FILTER,
-        TARGET,
-        APPEND_NODE,
-        REMOVE_NODE,
-        ASSEMBLY,
-        RESET_LEDGER,
-        MOVE,
+        PRESET_BUNDLE,
+        STEP_ADD,
+        STEP_MOVE,
+        STEP_REMOVE,
+        HANDOFF,
         CIRCUIT,
-        FREE_NODE,
-        DUPLICATE,
-        OUTLET_ALL,
         AUXILIARY,
-        PRESET,
-        ARRANGE,
         UNDO,
         REDO,
-        MOVE_BUS,
+        ASSEMBLY,
+        RESET_LEDGER,
         QUEUE
     }
 
@@ -127,6 +123,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
 
     private volatile Snapshot snapshot = Snapshot.EMPTY;
     private volatile String status = "status.loading";
+    private volatile String cycleError = "";
     private volatile boolean waiting;
     private volatile long importedGraph = -1;
     private long sentRevision = -1, incomingRevision;
@@ -140,6 +137,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private volatile long previewRevision;
     private volatile NBTTagList ledger = new NBTTagList();
     private int nextStatePoll;
+    private String lastCycleError = "";
 
     CenterGraphSync(MTEMineralIntegrationCenter machine, PanelSyncManager manager, EntityPlayer player) {
         this.machine = machine;
@@ -159,6 +157,14 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
 
     String status() {
         return status;
+    }
+
+    String cycleError() {
+        return cycleError;
+    }
+
+    void clearCycleError() {
+        cycleError = "";
     }
 
     NBTTagCompound terminal() {
@@ -189,13 +195,15 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             setStatus("status.read_only");
             return;
         }
-        boolean adding = action == Action.ADD || action == Action.PRESET;
-        if (text.length() > MAX_TEXT || adding && base.graphs()
+        String safeText = text == null ? "" : text;
+        boolean adding = action == Action.ADD || action == Action.PRESET_BUNDLE;
+        if (safeText.length() > MAX_TEXT || adding && base.graphs()
             .size() >= base.capacity()) {
             setStatus(adding ? "status.capacity" : "status.invalid");
             return;
         }
         waiting = true;
+        cycleError = "";
         setStatus("status.saving");
         sync(EDIT, buffer -> {
             buffer.writeByte(action.ordinal());
@@ -203,7 +211,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             buffer.writeLong(graph);
             buffer.writeInt(a);
             buffer.writeInt(b);
-            buffer.writeStringToBuffer(text);
+            buffer.writeStringToBuffer(safeText);
         });
     }
 
@@ -296,11 +304,18 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         }
         if (id == RESULT) {
             int result = buffer.readUnsignedByte();
-            if (result == 0 && buffer.readableBytes() == Long.BYTES) importedGraph = buffer.readLong();
+            if (result == RES_OK) {
+                cycleError = "";
+                if (buffer.readableBytes() == Long.BYTES) importedGraph = buffer.readLong();
+            } else if (result == RES_CYCLE && buffer.isReadable()) {
+                cycleError = buffer.readStringFromBuffer(256);
+            }
             setStatus(switch (result) {
-                case 0 -> "status.saved";
-                case 1 -> "status.stale";
-                case 2 -> "status.invalid";
+                case RES_OK -> "status.saved";
+                case RES_STALE -> "status.stale";
+                case RES_CYCLE -> "status.invalid";
+                case RES_CAPACITY -> "status.capacity";
+                case RES_INVALID -> "status.invalid";
                 default -> "status.read_only";
             });
             waiting = false;
@@ -374,13 +389,18 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(receipt));
                     return;
                 }
+                lastCycleError = "";
                 int result = apply(action, revision, graph, a, b, text);
-                if (result == 0 || result == 1) detectAndSendChanges(false);
-                long imported = result == 0 && (action == Action.PRESET || action == Action.ADD) ? machine.lastGraphId()
+                if (result == RES_OK || result == RES_STALE) detectAndSendChanges(false);
+                long imported = result == RES_OK && (action == Action.PRESET_BUNDLE || action == Action.ADD)
+                    ? machine.lastGraphId()
                     : -1;
+                String cycleMsg = result == RES_CYCLE ? lastCycleError : "";
                 syncToClient(RESULT, outgoing -> {
                     outgoing.writeByte(result);
-                    if (imported > 0) outgoing.writeLong(imported);
+                    if (result == RES_OK && imported > 0) outgoing.writeLong(imported);
+                    else if (result == RES_CYCLE && !cycleMsg.isEmpty())
+                        outgoing.writeStringToBuffer(cycleMsg.length() > 256 ? cycleMsg.substring(0, 256) : cycleMsg);
                 });
             } finally {
                 queued.set(false);
@@ -389,18 +409,33 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private int apply(Action action, long revision, long id, int a, int b, String text) {
-        if (!machine.canEditGraphs(player)) return 3;
-        if (machine.graphRevision() != revision) return 1;
+        if (!machine.canEditGraphs(player)) return RES_READ_ONLY;
+        if (machine.graphRevision() != revision) return RES_STALE;
         List<CenterGraph> graphs = new ArrayList<>(machine.graphSnapshot());
         try {
-            if (action == Action.PRESET) {
-                if (graphs.size() >= machine.graphCapacity()) return 2;
+            if (action == Action.PRESET_BUNDLE) {
                 var preset = CenterPresets.get(text);
-                String name = preset.name;
-                for (int suffix = 2; nameTaken(graphs, name); suffix++) name = preset.name + " " + suffix;
-                graphs.add(preset.graph(name));
+                if (graphs.size() + preset.chainCount() > machine.graphCapacity()) return RES_CAPACITY;
+                long baseId = 1L;
+                for (CenterGraph existing : graphs) if (existing.id >= baseId) baseId = existing.id + 1L;
+                List<CenterGraph> bundle = preset.buildBundle(baseId);
+                for (CenterGraph item : bundle) {
+                    String uniqueName = item.name;
+                    for (int suffix = 2; nameTaken(graphs, uniqueName); suffix++) {
+                        uniqueName = trimName(item.name, " " + suffix);
+                    }
+                    graphs.add(
+                        uniqueName.equals(item.name) ? item
+                            : item.reconfigure(
+                                uniqueName,
+                                item.priority,
+                                item.enabled,
+                                item.rules(),
+                                item.nodes,
+                                item.entryRoutes()));
+                }
             } else if (action == Action.ADD) {
-                if (graphs.size() >= machine.graphCapacity()) return 2;
+                if (graphs.size() >= machine.graphCapacity()) return RES_CAPACITY;
                 boolean hasFallback = graphs.stream()
                     .anyMatch(g -> g.enabled && g.fallback());
                 graphs.add(new CenterGraph(0, "", 0, !hasFallback, Collections.emptyList(), Collections.emptyList()));
@@ -412,12 +447,12 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                         break;
                     }
                 }
-                if (index < 0) return 2;
+                if (index < 0) return RES_INVALID;
                 CenterGraph graph = graphs.get(index);
                 switch (action) {
                     case DELETE -> graphs.remove(index);
                     case REORDER -> {
-                        if (a < 0 || a >= graphs.size()) return 2;
+                        if (a < 0 || a >= graphs.size()) return RES_INVALID;
                         graphs.add(a, graphs.remove(index));
                     }
                     case UNDO, REDO -> {
@@ -426,19 +461,28 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     default -> {
                         CenterGraph updated = replace(graph, action, a, b, text);
                         graphs.set(index, updated);
-                        if (!machine.applyGraphEdit(player, revision, graphs)) return 2;
-                        if (!graph.save()
-                            .equals(updated.save())) {
+                        CenterGraph.DagValidationResult dag = CenterGraph.validateAcyclic(graphs);
+                        if (!dag.valid) {
+                            lastCycleError = dag.errorMessage;
+                            return RES_CYCLE;
+                        }
+                        if (!machine.applyGraphEdit(player, revision, graphs)) return RES_INVALID;
+                        if (!graph.equals(updated)) {
                             remember(undo, new Change(graph, updated));
                             redo.removeIf(change -> change.before.id == id);
                         }
-                        return 0;
+                        return RES_OK;
                     }
                 }
             }
-            return machine.applyGraphEdit(player, revision, graphs) ? 0 : 2;
+            CenterGraph.DagValidationResult dag = CenterGraph.validateAcyclic(graphs);
+            if (!dag.valid) {
+                lastCycleError = dag.errorMessage;
+                return RES_CYCLE;
+            }
+            return machine.applyGraphEdit(player, revision, graphs) ? RES_OK : RES_INVALID;
         } catch (IllegalArgumentException | IndexOutOfBoundsException invalid) {
-            return 2;
+            return RES_INVALID;
         }
     }
 
@@ -449,19 +493,23 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             Change change = changes.next();
             if (change.before.id != graph.id) continue;
             CenterGraph current = reverting ? change.after : change.before;
-            if (!current.save()
-                .equals(graph.save())) {
+            if (!current.equals(graph)) {
                 undo.removeIf(entry -> entry.before.id == graph.id);
                 redo.removeIf(entry -> entry.before.id == graph.id);
-                return 1;
+                return RES_STALE;
             }
             graphs.set(index, reverting ? change.before : change.after);
-            if (!machine.applyGraphEdit(player, revision, graphs)) return 2;
+            CenterGraph.DagValidationResult dag = CenterGraph.validateAcyclic(graphs);
+            if (!dag.valid) {
+                lastCycleError = dag.errorMessage;
+                return RES_CYCLE;
+            }
+            if (!machine.applyGraphEdit(player, revision, graphs)) return RES_INVALID;
             changes.remove();
             remember(reverting ? redo : undo, change);
-            return 0;
+            return RES_OK;
         }
-        return 2;
+        return RES_INVALID;
     }
 
     private static void remember(Deque<Change> history, Change change) {
@@ -474,193 +522,156 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         return false;
     }
 
-    private static CenterGraph replace(CenterGraph graph, Action action, int a, int b, String text) {
-        if (action == Action.MOVE_BUS) {
-            var position = new CenterGraph.BusPosition(a, b);
-            return switch (text) {
-                case "input" -> graph.withBusPositions(position, graph.outputPosition);
-                case "output" -> graph.withBusPositions(graph.inputPosition, position);
-                default -> throw new IllegalArgumentException("Unknown graph bus");
-            };
-        }
+    private static String trimName(String base, String suffix) {
+        int maxBase = Math.max(1, 32 - suffix.length());
+        return (base.length() > maxBase ? base.substring(0, maxBase) : base) + suffix;
+    }
+
+    static CenterGraph replace(CenterGraph graph, Action action, int a, int b, String text) {
         String name = graph.name;
         int priority = graph.priority;
         boolean enabled = graph.enabled;
         List<String> rules = graph.rules();
-        List<Node> nodes = graph.nodes;
-        List<CenterGraph.EntryRoute> entries = graph.entryRoutes();
+        List<Node> nodes = new ArrayList<>(graph.nodes);
+        List<CenterGraph.EntryRoute> entries = new ArrayList<>(graph.entryRoutes());
         switch (action) {
             case TOGGLE -> enabled = !enabled;
             case RENAME -> name = text.trim();
             case PRIORITY -> priority = a;
-            case RULES -> rules = parseRules(text);
-            case FILTER, TARGET, APPEND_NODE, REMOVE_NODE, MOVE, CIRCUIT, FREE_NODE, DUPLICATE, OUTLET_ALL, AUXILIARY, ARRANGE -> {
-                nodes = editNodes(nodes, action, a, b, text);
-                if (action == Action.REMOVE_NODE && !entries.isEmpty()) {
-                    List<Integer> removed = nodeSelection(text, a, graph.nodes.size());
-                    List<CenterGraph.EntryRoute> remapped = new ArrayList<>();
-                    for (var entry : entries) {
-                        if (removed.contains(entry.node)) continue;
-                        int destination = entry.node;
-                        for (int old : removed) if (old < entry.node) destination--;
-                        if (destination > 0) remapped.add(new CenterGraph.EntryRoute(destination, entry.rule));
-                    }
-                    entries = remapped;
+            case RULES -> rules = parseList(text, CenterGraph.MAX_RULES);
+            case ENTRY_RULES -> {
+                if (a < 0 || a >= nodes.size()) throw new IllegalArgumentException("Invalid entry step: " + a);
+                entries.removeIf(route -> route.node == a);
+                for (String rule : parseList(text, CenterGraph.MAX_RULES)) {
+                    entries.add(new CenterGraph.EntryRoute(a, rule));
                 }
             }
-            default -> throw new IllegalArgumentException();
-        }
-        CenterGraph updated = graph.reconfigure(name, priority, enabled, rules, nodes, entries);
-        return action == Action.ARRANGE ? updated.withBusPositions(null, null) : updated;
-    }
-
-    private static List<Node> editNodes(List<Node> existing, Action action, int index, int selected, String text) {
-        if (selected < 0) throw new IllegalArgumentException();
-        List<Node> nodes = new ArrayList<>(existing);
-        if (action == Action.FREE_NODE) {
-            if (nodes.size() >= CenterGraph.MAX_NODES) throw new IllegalArgumentException();
-            CenterProcess process = PROCESSES[selected];
-            int[] ports = new int[outlets(process)];
-            Arrays.fill(ports, direct(process) ? CenterGraph.BUS : CenterGraph.UNCONNECTED);
-            nodes.add(new Node(process, ports).withEmptyAuxiliary());
-            return nodes;
-        }
-        if (action == Action.DUPLICATE) {
-            for (int source : nodeSelection(text, index, existing.size())) {
-                if (nodes.size() >= CenterGraph.MAX_NODES) throw new IllegalArgumentException();
-                Node node = existing.get(source);
-                int[] ports = new int[outlets(node.process)];
-                Arrays.fill(ports, direct(node.process) ? CenterGraph.BUS : CenterGraph.UNCONNECTED);
-                Node copy = node.withConfiguration(ports, node.circuit, node.filters());
-                if (node.x != CenterGraph.AUTO_POSITION) copy = copy.withPosition(node.x + 24, node.y + 24);
-                nodes.add(copy);
-            }
-            return nodes;
-        }
-        if (action == Action.REMOVE_NODE) {
-            List<Integer> removed = nodeSelection(text, index, existing.size());
-            nodes.clear();
-            int[] remap = new int[existing.size()];
-            int next = 0;
-            for (int i = 0; i < existing.size(); i++) remap[i] = removed.contains(i) ? CenterGraph.BUS : next++;
-            for (int i = 0; i < existing.size(); i++) {
-                if (remap[i] == CenterGraph.BUS) continue;
-                Node current = existing.get(i);
-                int[] targets = current.targets();
-                for (int slot = 0; slot < targets.length; slot++)
-                    if (targets[slot] >= 0) targets[slot] = remap[targets[slot]];
-                nodes.add(current.withConfiguration(targets, current.circuit, current.filters()));
-            }
-            return nodes;
-        }
-        if (action == Action.ARRANGE) {
-            nodes.replaceAll(Node::withoutPosition);
-            return nodes;
-        }
-        if (action == Action.OUTLET_ALL) {
-            for (int i = 0; i < nodes.size(); i++) {
-                Node node = nodes.get(i);
-                int[] targets = node.targets();
-                for (int p = 0; p < targets.length; p++)
-                    if (targets[p] == CenterGraph.UNCONNECTED) targets[p] = CenterGraph.BUS;
-                nodes.set(i, node.withConfiguration(targets, node.circuit, node.filters()));
-            }
-            return nodes;
-        }
-        Node node = nodes.get(index);
-        switch (action) {
-            case FILTER -> {
-                int slot = selected / 3, mode = selected % 3;
-                checkPort(node, slot);
-                List<OutletFilter> filters = new ArrayList<>(node.filters());
-                filters.removeIf(item -> item.slot == slot);
-                if (mode != 0) filters.add(new OutletFilter(slot, mode == 1, parseRules(text)));
-                nodes.set(index, node.withConfiguration(node.targets(), node.circuit, filters));
-            }
-            case TARGET -> {
-                int slot = selected / 65, target = selected % 65 - 1;
-                checkPort(node, slot);
-                nodes.set(index, target(node, slot, target));
-            }
-            case APPEND_NODE -> {
-                int slot = selected / PROCESSES.length;
-                checkPort(node, slot);
-                if (node.target(slot) >= 0 || nodes.size() == CenterGraph.MAX_NODES) {
-                    throw new IllegalArgumentException();
+            case STEP_ADD -> {
+                if (nodes.size() >= CenterGraph.MAX_NODES || b < 0 || b >= PROCESSES.length) {
+                    throw new IllegalArgumentException("Invalid step add");
                 }
-                nodes.set(index, target(node, slot, nodes.size()));
-                nodes.add(new Node(PROCESSES[selected % PROCESSES.length], new int[0]).withEmptyAuxiliary());
+                int insertAt = a < 0 || a > nodes.size() ? nodes.size() : a;
+                int tailNext = nodes.isEmpty() ? CenterGraph.BUS : nodes.get(nodes.size() - 1).next;
+                int tailHandoff = nodes.isEmpty() ? 0 : nodes.get(nodes.size() - 1).handoffGraphId;
+                nodes.add(insertAt, new Node(PROCESSES[b], CenterGraph.BUS));
+                normalizeLinearLinks(
+                    nodes,
+                    tailNext == CenterGraph.HANDOFF ? CenterGraph.HANDOFF : CenterGraph.BUS,
+                    tailHandoff);
+                entries = remapEntriesOnInsert(entries, insertAt);
             }
-            case MOVE -> {
-                String[] rows = text.split(";");
-                if (rows.length > CenterGraph.MAX_NODES) throw new IllegalArgumentException();
-                for (String row : rows) {
-                    String[] coordinates = row.split(",");
-                    if (coordinates.length != 3) throw new IllegalArgumentException();
-                    int i = Integer.parseInt(coordinates[0]);
-                    nodes.set(
-                        i,
-                        nodes.get(i)
-                            .withPosition(Integer.parseInt(coordinates[1]), Integer.parseInt(coordinates[2])));
+            case STEP_MOVE -> {
+                if (a < 0 || a >= nodes.size() || b < 0 || b >= nodes.size() || a == b) {
+                    throw new IllegalArgumentException("Invalid step move");
                 }
+                Node tailBefore = nodes.get(nodes.size() - 1);
+                int tailNext = tailBefore.next == CenterGraph.HANDOFF ? CenterGraph.HANDOFF : CenterGraph.BUS;
+                int tailHandoff = tailBefore.handoffGraphId;
+                Node moved = nodes.remove(a);
+                nodes.add(b, moved);
+                normalizeLinearLinks(nodes, tailNext, tailHandoff);
+                entries = remapEntriesOnMove(entries, a, b);
             }
-            case CIRCUIT -> nodes.set(index, node.withConfiguration(node.targets(), selected, node.filters()));
-            case AUXILIARY -> nodes.set(index, node.withAuxiliary(selected, text));
-            default -> throw new IllegalArgumentException();
+            case STEP_REMOVE -> {
+                if (a < 0 || a >= nodes.size()) throw new IllegalArgumentException("Invalid step remove");
+                Node tailBefore = nodes.get(nodes.size() - 1);
+                int tailNext = tailBefore.next == CenterGraph.HANDOFF ? CenterGraph.HANDOFF : CenterGraph.BUS;
+                int tailHandoff = tailBefore.handoffGraphId;
+                nodes.remove(a);
+                normalizeLinearLinks(nodes, tailNext, tailHandoff);
+                entries = remapEntriesOnRemove(entries, a);
+            }
+            case HANDOFF -> {
+                if (nodes.isEmpty()) throw new IllegalArgumentException("Empty chain cannot configure handoff");
+                int targetStep = a < 0 ? nodes.size() - 1 : a;
+                if (targetStep != nodes.size() - 1) {
+                    throw new IllegalArgumentException("Only the tail step can set output/handoff target");
+                }
+                Node tail = nodes.get(targetStep);
+                if (b < 0) nodes.set(targetStep, tail.withNext(CenterGraph.BUS, 0));
+                else nodes.set(targetStep, tail.withNext(CenterGraph.HANDOFF, b));
+            }
+            case CIRCUIT -> {
+                if (a < 0 || a >= nodes.size() || b < 0 || b > CenterGraph.MAX_CIRCUIT) {
+                    throw new IllegalArgumentException("Invalid circuit edit");
+                }
+                nodes.set(
+                    a,
+                    nodes.get(a)
+                        .withCircuit(b));
+            }
+            case AUXILIARY -> {
+                if (a < 0 || a >= nodes.size() || (b != 0 && b != 1)) {
+                    throw new IllegalArgumentException("Invalid auxiliary edit");
+                }
+                Node current = nodes.get(a);
+                List<String> parsed = parseList(text, CenterGraph.MAX_AUXILIARY);
+                nodes.set(
+                    a,
+                    b == 0 ? current.withAuxWhitelists(parsed, current.fluidAuxWhitelist())
+                        : current.withAuxWhitelists(current.itemAuxWhitelist(), parsed));
+            }
+            default -> throw new IllegalArgumentException("Unsupported action: " + action);
         }
-        return nodes;
+        return graph.reconfigure(name, priority, enabled, rules, nodes, entries);
     }
 
-    private static List<Integer> nodeSelection(String text, int fallback, int count) {
-        if (text.isEmpty()) {
-            if (fallback < 0 || fallback >= count) throw new IllegalArgumentException();
-            return Collections.singletonList(fallback);
+    private static void normalizeLinearLinks(List<Node> nodes, int tailNext, int tailHandoff) {
+        int n = nodes.size();
+        for (int i = 0; i < n; i++) {
+            Node current = nodes.get(i);
+            if (i < n - 1) {
+                nodes.set(i, current.withNext(i + 1, 0));
+            } else {
+                nodes.set(i, current.withNext(tailNext, tailNext == CenterGraph.HANDOFF ? tailHandoff : 0));
+            }
         }
-        List<Integer> result = new ArrayList<>();
-        for (String number : text.split(",")) {
-            int i = Integer.parseInt(number);
-            if (i < 0 || i >= count || result.contains(i)) throw new IllegalArgumentException();
-            result.add(i);
-        }
-        return result;
     }
 
-    private static List<String> parseRules(String text) {
-        if (text.trim()
+    private static List<CenterGraph.EntryRoute> remapEntriesOnInsert(List<CenterGraph.EntryRoute> entries,
+        int insertAt) {
+        if (entries.isEmpty()) return entries;
+        List<CenterGraph.EntryRoute> out = new ArrayList<>(entries.size());
+        for (CenterGraph.EntryRoute route : entries) {
+            out.add(new CenterGraph.EntryRoute(route.node >= insertAt ? route.node + 1 : route.node, route.rule));
+        }
+        return out;
+    }
+
+    private static List<CenterGraph.EntryRoute> remapEntriesOnMove(List<CenterGraph.EntryRoute> entries, int from,
+        int to) {
+        if (entries.isEmpty()) return entries;
+        List<CenterGraph.EntryRoute> out = new ArrayList<>(entries.size());
+        for (CenterGraph.EntryRoute route : entries) {
+            int idx = route.node;
+            if (idx == from) idx = to;
+            else if (from < to && idx > from && idx <= to) idx--;
+            else if (to < from && idx >= to && idx < from) idx++;
+            out.add(new CenterGraph.EntryRoute(idx, route.rule));
+        }
+        return out;
+    }
+
+    private static List<CenterGraph.EntryRoute> remapEntriesOnRemove(List<CenterGraph.EntryRoute> entries,
+        int removed) {
+        if (entries.isEmpty()) return entries;
+        List<CenterGraph.EntryRoute> out = new ArrayList<>(entries.size());
+        for (CenterGraph.EntryRoute route : entries) {
+            if (route.node == removed) continue;
+            out.add(new CenterGraph.EntryRoute(route.node > removed ? route.node - 1 : route.node, route.rule));
+        }
+        return out;
+    }
+
+    private static List<String> parseList(String text, int maxEntries) {
+        if (text == null || text.trim()
             .isEmpty()) return Collections.emptyList();
         List<String> result = new ArrayList<>();
         for (String line : text.split("[;\\r\\n]")) {
-            String rule = line.trim();
-            if (!rule.isEmpty() && !result.contains(rule)) result.add(rule);
-            if (result.size() > CenterGraph.MAX_RULES) throw new IllegalArgumentException();
+            String item = line.trim();
+            if (!item.isEmpty() && !result.contains(item)) result.add(item);
+            if (result.size() > maxEntries) throw new IllegalArgumentException("List exceeds budget: " + maxEntries);
         }
         return result;
-    }
-
-    private static void checkPort(Node node, int slot) {
-        if (direct(node.process) || slot >= outlets(node)) throw new IllegalArgumentException();
-    }
-
-    private static Node target(Node node, int slot, int next) {
-        int[] previous = node.targets();
-        int[] targets = Arrays.copyOf(previous, Math.max(slot + 1, previous.length));
-        Arrays.fill(targets, previous.length, targets.length, CenterGraph.BUS);
-        targets[slot] = next;
-        return node.withConfiguration(targets, node.circuit, node.filters());
-    }
-
-    static boolean direct(CenterProcess process) {
-        return switch (process) {
-            case SEPARATION, SMELTING, ELECTROLYZER, FLUID_EXTRACTOR, REACTOR, FURNACE, RECYCLER -> true;
-            default -> false;
-        };
-    }
-
-    static int outlets(CenterProcess process) {
-        return process.outletCount();
-    }
-
-    static int outlets(Node node) {
-        return Math.max(node.process.outletCount(), node.targetCount());
     }
 }

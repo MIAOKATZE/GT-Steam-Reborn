@@ -153,7 +153,7 @@ public final class CenterQueueMigrationContracts {
             0,
             true,
             Collections.emptyList(),
-            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { CenterGraph.BUS })));
+            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS)));
         int[][] modules = new int[CenterModule.values().length][3];
         modules[CenterModule.CRUSHER.ordinal()][0] = 1;
         modules[CenterModule.PARALLEL.ordinal()][0] = parallelModules;

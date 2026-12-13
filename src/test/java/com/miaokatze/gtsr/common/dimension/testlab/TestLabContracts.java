@@ -56,46 +56,49 @@ public final class TestLabContracts {
 
     private static void centerPresets() throws IOException {
         var groups = CenterPresets.all();
-        require(groups.size() == 18, "original generator group count changed");
+        require(groups.size() == 8, "code-defined preset bundle count changed: " + groups.size());
         int ready = 0;
         for (var group : groups) if (group.importable()) {
-            var graph = group.graph(group.name);
-            require(graph.runnable(), group.id + " is not runnable after import");
-            require(graph.nodes.size() == group.nodeCount(), group.id + " lost processing stages");
-            NBTTagCompound tag = graph.save();
-            require(
-                CenterGraph.load(tag)
-                    .save()
-                    .equals(tag),
-                group.id + " did not round trip");
-            require(
-                net.minecraft.nbt.CompressedStreamTools.compress(tag).length <= 65536,
-                group.id + " does not fit the native graph packet");
-            if (group.id.startsWith("regular-")) {
+            var bundle = group.buildBundle(1L);
+            require(bundle.size() == group.chainCount(), group.id + " chain count mismatch");
+            int totalNodes = bundle.stream()
+                .mapToInt(g -> g.nodes.size())
+                .sum();
+            require(totalNodes == group.nodeCount(), group.id + " lost processing stages");
+            require(CenterGraph.validateAcyclic(bundle).valid, group.id + " handoff bundle contains a cycle");
+            for (var graph : bundle) {
+                require(graph.runnable(), group.id + " chain " + graph.name + " is not runnable after import");
+                NBTTagCompound tag = graph.save();
                 require(
-                    graph.entryRoutes()
-                        .size() == 2,
-                    group.id + " lost the extra entry points");
+                    CenterGraph.load(tag)
+                        .save()
+                        .equals(tag),
+                    group.id + " did not round trip");
                 require(
-                    graph.nodes.stream()
-                        .anyMatch(node -> node.targetCount() > node.process.outletCount()),
-                    group.id + " lost the multiway output routes");
+                    net.minecraft.nbt.CompressedStreamTools.compress(tag).length <= 65536,
+                    group.id + " does not fit the native graph packet");
+            }
+            if (group.id.equals("ore-mpmc")) {
+                var main = bundle.get(0);
+                require(
+                    main.entryRoutes()
+                        .size() == 5,
+                    "ore-mpmc lost stage-aware entry routes");
+                var tail = main.nodes.get(main.nodes.size() - 1);
+                require(
+                    tail.next == CenterGraph.HANDOFF && tail.handoffGraphId == bundle.get(1).id,
+                    "ore-mpmc lost cross-chain handoff");
             }
             ready++;
         }
-        require(ready == 14, "whole generator graphs");
+        require(ready == 8, "all 8 preset bundles must be importable");
     }
 
     private static void centerBusPositions() throws ReflectiveOperationException {
-        var group = CenterPresets.all()
-            .stream()
-            .filter(candidate -> candidate.id.equals("regular-MPMC"))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("missing copper preset fixture"));
+        var group = CenterPresets.get("ore-mpmc");
         var base = CenterGraph.load(
             group.graph(group.name)
                 .save());
-        require(base.inputPosition == null && base.outputPosition == null, "legacy bus defaults");
 
         Class<?> sync = Class.forName("com.miaokatze.gtsr.common.gui.CenterGraphSync");
         Class<?> action = Class.forName(sync.getName() + "$Action");
@@ -107,36 +110,34 @@ public final class TestLabContracts {
                     .equals(name))
             .findFirst()
             .orElseThrow(() -> new AssertionError("missing graph command " + name));
-        Object move = command.apply("MOVE_BUS");
-        var inputMoved = (CenterGraph) replace.invoke(null, base, move, -40, 70, "input");
-        require(inputMoved.outputPosition == null, "moving input assigned the output position");
-        var moved = (CenterGraph) replace.invoke(null, inputMoved, move, 900, -20, "output");
-        var saved = CenterGraph.load(moved.save());
+        var renamed = (CenterGraph) replace.invoke(null, base, command.apply("RENAME"), 0, 0, "review");
+        require("review".equals(renamed.name), "rename edit did not apply");
+        var added = (CenterGraph) replace.invoke(null, renamed, command.apply("STEP_ADD"), 1, 0, "");
+        require(added.nodes.size() == renamed.nodes.size() + 1, "step add did not insert step");
+        var moved = (CenterGraph) replace.invoke(null, added, command.apply("STEP_MOVE"), 1, 2, "");
+        require(moved.nodes.size() == added.nodes.size(), "step move changed step count");
+        var circuit = (CenterGraph) replace.invoke(null, moved, command.apply("CIRCUIT"), 0, 12, "");
+        require(circuit.nodes.get(0).circuit == 12, "circuit edit did not apply");
+        var handoff = (CenterGraph) replace
+            .invoke(null, circuit, command.apply("HANDOFF"), circuit.nodes.size() - 1, 42, "");
+        var tail = handoff.nodes.get(handoff.nodes.size() - 1);
+        require(tail.next == CenterGraph.HANDOFF && tail.handoffGraphId == 42, "handoff edit did not apply");
+        var saved = CenterGraph.load(handoff.save());
         require(
-            saved.inputPosition.x == -40 && saved.inputPosition.y == 70
-                && saved.outputPosition.x == 900
-                && saved.outputPosition.y == -20,
-            "independent bus positions saved and restored");
-        require(
-            saved.withBusPositions(null, null)
-                .save()
-                .equals(base.save()),
-            "moving buses changed processing");
-        var renamed = (CenterGraph) replace.invoke(null, saved, command.apply("RENAME"), 0, 0, "review");
-        require(
-            renamed.inputPosition == saved.inputPosition && renamed.outputPosition == saved.outputPosition,
-            "editing a graph lost bus positions");
-        var arranged = (CenterGraph) replace.invoke(null, renamed, command.apply("ARRANGE"), 0, 0, "");
-        require(
-            arranged.inputPosition == null && arranged.outputPosition == null
-                && arranged.nodes.stream()
-                    .allMatch(node -> node.x == CenterGraph.AUTO_POSITION),
-            "reset layout");
+            saved.save()
+                .equals(handoff.save()),
+            "linear edits did not round-trip");
         try {
-            replace.invoke(null, saved, move, -8193, 0, "input");
-            throw new AssertionError("out-of-bounds bus accepted");
+            replace.invoke(null, saved, command.apply("CIRCUIT"), 0, 99, "");
+            throw new AssertionError("out-of-bounds circuit accepted");
         } catch (InvocationTargetException expected) {
-            require(expected.getCause() instanceof IllegalArgumentException, "invalid bus edit error");
+            require(expected.getCause() instanceof IllegalArgumentException, "invalid circuit edit error");
+        }
+        try {
+            replace.invoke(null, saved, command.apply("HANDOFF"), 0, 42, "");
+            throw new AssertionError("non-tail handoff accepted");
+        } catch (InvocationTargetException expected) {
+            require(expected.getCause() instanceof IllegalArgumentException, "invalid non-tail handoff error");
         }
     }
 

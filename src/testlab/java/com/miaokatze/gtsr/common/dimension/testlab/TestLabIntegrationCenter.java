@@ -164,7 +164,7 @@ final class TestLabIntegrationCenter implements TestLabTask {
         List<CenterGraph.Node> dry = Arrays.asList(
             node(CenterProcess.CRUSHER, 1),
             node(CenterProcess.CRUSHER, 2),
-            new CenterGraph.Node(CenterProcess.CENTRIFUGE, new int[] { -1, -1 }));
+            new CenterGraph.Node(CenterProcess.CENTRIFUGE, CenterGraph.BUS));
         CenterGraph early = graph(0, true, "rawOreCopper", crush);
         CenterGraph later = graph(0, true, "^rawOreCopper$", dry);
         ItemStack[] items = { copper };
@@ -373,23 +373,9 @@ final class TestLabIntegrationCenter implements TestLabTask {
     private void verifyGraphFilters(CenterGraph early, List<CenterGraph.Node> dry, GTRecipe crushing,
         GTRecipe separating, int[] bronze) {
         String entry = "^(?!(?:ore|variantOre|rawOre)(?:CopperSulphate|Tin)$)(?:ore|rawOre|variantOre)(?:Any)?Copper.*$";
-        List<String> filter = Arrays.asList("^(?=crushed[A-Z])crushed(?:Any)?(?:Copper|Iron)$");
-        List<CenterGraph.Node> nodes = new ArrayList<>(dry);
-        nodes.set(
-            0,
-            new CenterGraph.Node(
-                CenterProcess.CRUSHER,
-                new int[] { 1 },
-                0,
-                Arrays.asList(new CenterGraph.OutletFilter(0, true, filter))));
-        CenterGraph graph = new CenterGraph(10, "Copper refinement", 0, true, Arrays.asList(entry), nodes);
+        CenterGraph graph = new CenterGraph(10, "Copper refinement", 0, true, Arrays.asList(entry), dry);
         CenterGraph saved = CenterGraph.load(graph.save());
-        require(
-            saved.id == 10 && saved.name.equals(graph.name)
-                && saved.nodes.get(0)
-                    .filters()
-                    .size() == 1,
-            "Graph identity or output filter not persisted");
+        require(saved.id == 10 && saved.name.equals(graph.name), "Graph identity not persisted");
         ItemStack tin = GTOreDictUnificator.get(OrePrefixes.rawOre, Materials.Tin, 4);
         require(tin != null, "Missing native tin sample");
         ItemStack[] sample = { copper, tin };
@@ -400,19 +386,6 @@ final class TestLabIntegrationCenter implements TestLabTask {
             quantity(first.outputs, crushing.mOutputs[0]) == 128
                 && quantity(afterDrag.outputs, separating.mOutputs[0]) == 128,
             "Same priority must follow persisted tab order");
-        nodes.set(
-            0,
-            new CenterGraph.Node(
-                CenterProcess.CRUSHER,
-                new int[] { 1 },
-                0,
-                Arrays.asList(new CenterGraph.OutletFilter(0, false, filter))));
-        CenterGraph denied = new CenterGraph(10, graph.name, 0, true, Arrays.asList(entry), nodes);
-        CenterPlanner.Batch divert = plan(Arrays.asList(denied, early), sample, NO_FLUIDS, bronze, 0, 1, 0, 0, SEED);
-        require(
-            quantity(divert.outputs, crushing.mOutputs[0]) == 128
-                && quantity(divert.outputs, separating.mOutputs[0]) == 0,
-            "Denied outlet must fall through to the shared output bus");
         try {
             new CenterGraph(9, "", 0, true, Arrays.asList("^(a+)+$"), dry);
             throw new AssertionError("Nested unbounded repetition was accepted");
@@ -715,7 +688,7 @@ final class TestLabIntegrationCenter implements TestLabTask {
     }
 
     private static CenterGraph.Node node(CenterProcess process, int mainTarget) {
-        return new CenterGraph.Node(process, new int[] { mainTarget, -1, -1 });
+        return new CenterGraph.Node(process, mainTarget);
     }
 
     private static CenterGraph graph(int priority, boolean enabled, String rule, List<CenterGraph.Node> nodes) {

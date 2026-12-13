@@ -254,10 +254,9 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                         7,
                         true,
                         Arrays.asList("rawOreCopper"),
-                        Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { -1, -1, -1 })))
-                            .withBusPositions(
-                                new CenterGraph.BusPosition(-30, 64),
-                                new CenterGraph.BusPosition(390, 86));
+                        Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS))).withBusPositions(
+                            new CenterGraph.BusPosition(-30, 64),
+                            new CenterGraph.BusPosition(390, 86));
                     require(center.setGraphs(Arrays.asList(graph)), "Controller rejected valid copper graph");
                     supply();
                     var preview = new CenterGraphPreview(graph, ore, center.terminalState());
@@ -509,7 +508,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             // Advance the actual OreDictionary search under its normal per-call budget.
         }
         require(samples.size() == 2, "Purified copper and lead rule did not resolve two raw minerals");
-        CenterGraph preset = CenterPresets.get("regular-MPMC")
+        CenterGraph preset = CenterPresets.get("ore-mpmc")
             .graph("Preview fixture");
         for (ItemStack raw : samples) {
             require(
@@ -519,10 +518,9 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             CenterGraphPreview trace = new CenterGraphPreview(preset, raw, new NBTTagCompound());
             for (int step = 0; step < 32; step++) trace.advance();
             require(
-                trace.entryNode() == 0 && trace.products(0)
-                    .stream()
-                    .anyMatch(product -> product.port == 3),
-                "Preset coarse ore did not reach the wash branch of the first crusher");
+                trace.entryNode() == 0 && !trace.products(0)
+                    .isEmpty(),
+                "Preset coarse ore did not produce crushed output at the first crusher");
             require(
                 trace.conditionalRecipe(1) && !trace.products(1)
                     .isEmpty()
@@ -530,7 +528,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                         .isEmpty()
                     && !trace.products(3)
                         .isEmpty(),
-                "Preset trace stopped before washing, second grinding, and centrifuging");
+                "Preset trace stopped before washing, thermal centrifuging, and second grinding");
         }
     }
 

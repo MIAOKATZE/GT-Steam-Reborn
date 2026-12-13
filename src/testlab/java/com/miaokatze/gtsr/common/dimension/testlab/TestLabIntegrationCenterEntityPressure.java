@@ -140,7 +140,7 @@ final class TestLabIntegrationCenterEntityPressure implements TestLabTask {
                             7,
                             true,
                             Arrays.asList("rawOreCopper"),
-                            Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { -1, -1, -1 }))))),
+                            Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS))))),
                 "Controller rejected valid copper graph");
             observed[activeCount] = pending.controller;
             pending.feed();

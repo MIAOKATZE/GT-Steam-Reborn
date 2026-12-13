@@ -5,13 +5,11 @@ import static com.miaokatze.gtsr.ContractSupport.checks;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.bootstrapGt;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.enterNativeBootstrap;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.fixtureItemFactory;
-import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.get;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.registerFluid;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -37,7 +35,7 @@ public final class CenterGraphCacheContracts {
         bootstrapGt();
         fixtureItem = fixtureItemFactory();
         fallbackExclusions();
-        outletInvalidation();
+        entryTagInvalidation();
         previewEnvironment();
         conditionalPreview();
         System.out.println("PASS center graph/cache contracts: " + checks() + " checks; game_started=false");
@@ -63,7 +61,7 @@ public final class CenterGraphCacheContracts {
             0,
             true,
             Collections.<String>emptyList(),
-            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { CenterGraph.BUS })),
+            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS)),
             Collections.<CenterGraph.EntryRoute>emptyList(),
             Collections.singletonList("rawOreGraphCacheExcluded"));
         graph = CenterGraph.load(graph.save());
@@ -90,25 +88,18 @@ public final class CenterGraphCacheContracts {
         check(excluded.stackSize == 12 && accepted.stackSize == 12, "read-only plan leaves actual stacks untouched");
     }
 
-    private static void outletInvalidation() throws Exception {
+    private static void entryTagInvalidation() throws Exception {
         ItemStack stack = item("changing_tags", 1);
-        CenterGraph.OutletFilter filter = new CenterGraph.OutletFilter(
+        CenterGraph graph = new CenterGraph(
+            1,
+            "late-tag",
             0,
             true,
-            Collections.singletonList("rawOreGraphCacheLate"));
-        check(!filter.accepts(stack), "unregistered ore tag rejected on cold lookup");
-        check(!filter.accepts(stack), "negative outlet result reused");
+            Collections.singletonList("rawOreGraphCacheLate"),
+            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS)));
+        check(!graph.matches(stack, CenterGraph.tags(stack)), "unregistered ore tag rejected on cold lookup");
         OreDictionary.registerOre("rawOreGraphCacheLate", stack);
-        check(filter.accepts(stack), "late ore registration invalidates negative outlet decision");
-        stack.setTagCompound(new NBTTagCompound());
-        for (int n = 0; n < 600; n++) {
-            stack.getTagCompound()
-                .setInteger("Variant", n);
-            check(filter.accepts(stack), "tag-aware cache preserves acceptance " + n);
-        }
-        check(
-            ((Map<?, ?>) get(filter, "decisions")).size() <= 512,
-            "outlet cache remains bounded with mutable source NBT");
+        check(graph.matches(stack, CenterGraph.tags(stack)), "late ore registration invalidates negative tag lookup");
     }
 
     private static void previewEnvironment() {
@@ -152,7 +143,7 @@ public final class CenterGraphCacheContracts {
             0,
             true,
             Collections.<String>emptyList(),
-            Collections.singletonList(new CenterGraph.Node(CenterProcess.WASHER, new int[] { CenterGraph.BUS })));
+            Collections.singletonList(new CenterGraph.Node(CenterProcess.WASHER, CenterGraph.BUS)));
         NBTTagCompound state = new NBTTagCompound();
         state.setInteger("Tier", 0);
         state.setLong("Voltage", 32);

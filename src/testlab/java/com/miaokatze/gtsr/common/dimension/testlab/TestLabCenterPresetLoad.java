@@ -166,7 +166,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
     private void initialize(WorldServer world) {
         var preset = CenterPresets.all()
             .get(0);
-        require(preset.id.equals("regular-MPMC") && preset.nodeCount() == 26, "First preset changed");
+        require(preset.id.equals("ore-mpmc") && preset.nodeCount() == 5, "First preset changed");
         graph = preset.graph(preset.name);
         timings = new TestLabCenterTickSamples(world, observed);
         timings.start();
@@ -225,7 +225,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                     finishWorkload();
                     if (++workload == 2) {
                         Map<String, Object> detail = new LinkedHashMap<>();
-                        detail.put("preset", "regular-MPMC");
+                        detail.put("preset", "ore-mpmc");
                         detail.put("nodes", graph.nodes.size());
                         detail.put("cases", results);
                         if (formationRecoveredIn >= 0) {

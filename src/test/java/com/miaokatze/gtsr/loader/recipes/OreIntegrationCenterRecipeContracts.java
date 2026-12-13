@@ -170,6 +170,33 @@ public final class OreIntegrationCenterRecipeContracts {
             : module == CenterModule.FURNACE || module == CenterModule.REACTOR ? 1920
                 : module == CenterModule.EXTRACTOR ? 30 : 120;
         if (grade == 1) check(recipe.mEUt >= minimum, "existing electric, blast, chemical and dryer gates remain");
+        verifySingularityPricing(module, grade, recipe.mInputs);
+    }
+
+    private static void verifySingularityPricing(CenterModule module, int grade, ItemStack[] inputs) {
+        for (ItemStack input : inputs) {
+            check(input.stackSize <= 64, "singularity and component stacks never exceed maxStackSize 64");
+        }
+        int ses = amount(inputs, GTSRItemList.SteamEntangledSingularity.get(1));
+        int cses = amount(inputs, GTSRItemList.CriticalSteamEntangledSingularity.get(1));
+        int expectedSes;
+        int expectedCses = 0;
+        switch (module) {
+            case THERMAL_CENTRIFUGE, EXTRACTOR, SEPARATOR -> {
+                expectedSes = grade == 1 ? 32 : grade == 2 ? 96 : 192;
+                expectedCses = grade == 3 ? 4 : 0;
+            }
+            case ELECTROLYZER, REACTOR, FURNACE, DRYER -> {
+                expectedSes = grade == 1 ? 64 : grade == 2 ? 160 : 256;
+                expectedCses = grade == 2 ? 4 : grade == 3 ? 16 : 0;
+            }
+            case YIELD, SECONDARY -> expectedSes = grade == 1 ? 5 : grade == 2 ? 8 : 16;
+            case CRUSHER, WASHER, CENTRIFUGE, SPEED, PARALLEL -> expectedSes = grade == 1 ? 3 : grade == 2 ? 4 : 8;
+            case SIFTER, SMELTING, LOGISTICS -> expectedSes = grade == 1 ? 2 : grade == 2 ? 4 : 8;
+            default -> throw new AssertionError("Unexpected module: " + module);
+        }
+        check(ses == expectedSes, "exact SES singularity pricing for " + module + " grade " + grade);
+        check(cses == expectedCses, "exact CSES singularity pricing for " + module + " grade " + grade);
     }
 
     private static void line(CenterModule module, GTRecipe.RecipeAssemblyLine recipe) {
@@ -196,6 +223,7 @@ public final class OreIntegrationCenterRecipeContracts {
         check(recipe.mResearchVoltage == (dryer ? 30720 : 7680), "native scanner voltage is explicit");
         check(recipe.mResearchTime >= (dryer ? 3600 : 2400), "research duration is enforced");
         for (ItemStack input : recipe.mInputs) check(input.stackSize > 0, "all physical line ingredients are consumed");
+        verifySingularityPricing(module, 3, recipe.mInputs);
         int scanRoutes = 0;
         for (GTRecipe scan : RecipeMaps.scannerFakeRecipes.getAllRecipes()) {
             if (same(scan.mOutputs[0], recipe.mOutput)) {
@@ -230,11 +258,10 @@ public final class OreIntegrationCenterRecipeContracts {
             ItemList.Electric_Pump_HV, ItemList.Electric_Pump_IV, ItemList.Electric_Pump_LuV, ItemList.Electric_Pump_LV,
             ItemList.Machine_Bronze_Furnace, ItemList.Machine_Bronze_Macerator, ItemList.Machine_EV_ChemicalReactor,
             ItemList.Machine_HV_Centrifuge, ItemList.Machine_HV_E_Furnace, ItemList.Machine_HV_Electrolyzer,
-            ItemList.Machine_HV_ElectromagneticSeparator, ItemList.Machine_HV_Extractor,
-            ItemList.Machine_HV_FluidExtractor, ItemList.Machine_HV_Macerator, ItemList.Machine_HV_OreWasher,
-            ItemList.Machine_HV_Sifter, ItemList.Machine_HV_ThermalCentrifuge, ItemList.Machine_IV_Extractor,
-            ItemList.Machine_IV_FluidExtractor, ItemList.Machine_LV_Extractor, ItemList.Machine_LV_FluidExtractor,
-            ItemList.Machine_Multi_BlastFurnace, ItemList.Machine_Multi_Furnace,
+            ItemList.Machine_HV_ElectromagneticSeparator, ItemList.Machine_HV_FluidExtractor,
+            ItemList.Machine_HV_Macerator, ItemList.Machine_HV_OreWasher, ItemList.Machine_HV_Sifter,
+            ItemList.Machine_HV_ThermalCentrifuge, ItemList.Machine_IV_FluidExtractor,
+            ItemList.Machine_LV_FluidExtractor, ItemList.Machine_Multi_BlastFurnace, ItemList.Machine_Multi_Furnace,
             ItemList.Machine_Multi_IndustrialElectromagneticSeparator, ItemList.Machine_Multi_LargeChemicalReactor,
             ItemList.Machine_MV_Electrolyzer, ItemList.Machine_MV_ElectromagneticSeparator,
             ItemList.Machine_MV_ThermalCentrifuge, ItemList.Robot_Arm_HV, ItemList.Robot_Arm_IV, ItemList.Sensor_HV,
@@ -257,6 +284,7 @@ public final class OreIntegrationCenterRecipeContracts {
         ItemList.Circuit_Integrated.set((Item) fixture.invoke(null, "gtsr_ore_recipe_contract:selector"));
         for (GTSRItemList entry : Arrays.asList(
             GTSRItemList.SteamEntangledSingularity,
+            GTSRItemList.CriticalSteamEntangledSingularity,
             GTSRItemList.OreIntegrationCenter,
             GTSRItemList.KineticProcessingArray)) {
             entry.set(new ItemStack(components, 1, metadata++));

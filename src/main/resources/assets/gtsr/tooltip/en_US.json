@@ -581,11 +581,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen chains§r"
           },
           {
             "type": "line",
-            "text": "Graphs route ores into shared batches."
+            "text": "Linear multi-chains with cross-chain handoff for ore, general & fluid recipes."
           },
           {
             "type": "line",
@@ -604,11 +604,11 @@
         "common": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen chains§r"
           },
           {
             "type": "line",
-            "text": "Graphs route ores into shared batches."
+            "text": "Linear multi-chains with cross-chain handoff for ore, general & fluid recipes."
           },
           {
             "type": "table",
@@ -663,11 +663,11 @@
           },
           {
             "type": "line",
-            "text": "§bRouting§f Graphs with ore rules match first.§r"
+            "text": "§bChains§f Priority linear chains with handoff & Programmable Hatches.§r"
           },
           {
             "type": "line",
-            "text": "§aQueue mode§f Starts when the parallel slots fill.§r"
+            "text": "§aQueue mode§f Starts when parallel fills; LV steam exempt, higher tiers need matching energy hatch.§r"
           },
           {
             "type": "divider"
@@ -689,11 +689,11 @@
         "detail": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen graph§r"
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] §bOpen chains§r"
           },
           {
             "type": "line",
-            "text": "Graphs route ores into shared batches."
+            "text": "Linear multi-chains with cross-chain handoff for ore, general & fluid recipes."
           },
           {
             "type": "table",
@@ -799,15 +799,15 @@
           },
           {
             "type": "line",
-            "text": "§bRouting§f Graphs with ore rules match first.§r"
+            "text": "§bChains§f Linear multi-chains route items & fluids with cross-chain handoff.§r"
           },
           {
             "type": "line",
-            "text": "§7Higher priority first. Ties follow tab order.§r"
+            "text": "§7Supports general non-ore & fluid recipes, plus native Programmable Hatches.§r"
           },
           {
             "type": "line",
-            "text": "§7Blank rules take leftovers. Rejects go to bus.§r"
+            "text": "§7Blank rules take leftovers. Cycles are blocked; exports go to shared buses.§r"
           },
           {
             "type": "line",
@@ -815,11 +815,11 @@
           },
           {
             "type": "line",
-            "text": "§7Sectors, logistics and boosts set parallel.§r"
+            "text": "§7Sectors scale base parallel linearly; logistics and boosts add on top.§r"
           },
           {
             "type": "line",
-            "text": "§7One route runs full time. Mixes weight by count.§r"
+            "text": "§7LV pure-steam steps run power-free; electric steps require matching hatch tier.§r"
           },
           {
             "type": "line",

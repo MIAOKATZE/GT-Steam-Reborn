@@ -319,11 +319,8 @@ public final class CenterGraphPreview {
                 ItemStack stack = recipe.mOutputs[slot];
                 int chance = recipe.getOutputChance(slot);
                 if (stack == null || stack.stackSize <= 0 || chance == 0) continue;
-                int outlet = node.routedOutlet(slot, stack);
-                int port = node.process.direct ? 0
-                    : Math.min(Math.max(node.process.outletCount(), node.targetCount()) - 1, outlet);
-                output.add(new Product(stack.copy(), null, port, chance));
-                int target = node.targetAtOutlet(outlet, stack);
+                output.add(new Product(stack.copy(), null, 0, chance));
+                int target = node.next;
                 if (target >= 0 && queue.size() < MAX_VISITS) queue.add(new Visit(target, stack, false));
             }
             for (int slot = 0; slot < recipe.mFluidOutputs.length; slot++) {

@@ -284,8 +284,10 @@ final class CenterLongQuantityContracts {
     private static void longIntermediatePaths() throws Exception {
         Item raw = item(true), middle = item(false), next = item(false), product = item(false);
         recipe(CenterProcess.CRUSHER, raw, 1, 1, new ItemStack[] { stack(middle, Integer.MAX_VALUE) });
-        recipe(CenterProcess.EXTRACTOR, middle, 3, 1, new ItemStack[] { stack(next, 3) });
-        CenterGraph oneLong = graph(node(CenterProcess.CRUSHER, 1), node(CenterProcess.EXTRACTOR, CenterGraph.BUS));
+        recipe(CenterProcess.FLUID_EXTRACTOR, middle, 3, 1, new ItemStack[] { stack(next, 3) });
+        CenterGraph oneLong = graph(
+            node(CenterProcess.CRUSHER, 1),
+            node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS));
         CenterPlanner.Batch one = batch(oneLong, new ItemStack[] { stack(raw, 2) }, 200);
         check(
             one.roots == 2 && items(one.outputs, stack(next, 1)) == MAX * 2 - 2
@@ -294,7 +296,7 @@ final class CenterLongQuantityContracts {
         recipe(CenterProcess.THERMAL_CENTRIFUGE, next, 7, 1, new ItemStack[] { stack(product, 1) });
         CenterGraph twoLong = graph(
             node(CenterProcess.CRUSHER, 1),
-            node(CenterProcess.EXTRACTOR, 2),
+            node(CenterProcess.FLUID_EXTRACTOR, 2),
             node(CenterProcess.THERMAL_CENTRIFUGE, CenterGraph.BUS));
         CenterPlanner.Batch two = batch(twoLong, new ItemStack[] { stack(raw, 2) }, 200);
         long middleTotal = MAX * 2, nextTotal = middleTotal / 3 * 3;
@@ -321,7 +323,7 @@ final class CenterLongQuantityContracts {
             1,
             1,
             new ItemStack[] { stack(expensiveMiddle, Integer.MAX_VALUE) });
-        recipe(CenterProcess.EXTRACTOR, expensiveMiddle, 1, 1, new ItemStack[] { stack(expensiveProduct, 1) });
+        recipe(CenterProcess.FLUID_EXTRACTOR, expensiveMiddle, 1, 1, new ItemStack[] { stack(expensiveProduct, 1) });
         CenterPlanner.Session expensive = session(oneLong, new ItemStack[] { stack(expensiveRaw, 2) }, 200, false);
         check(
             complete(expensive, 64) == null && expensive.smallerRootLimit() > 0,

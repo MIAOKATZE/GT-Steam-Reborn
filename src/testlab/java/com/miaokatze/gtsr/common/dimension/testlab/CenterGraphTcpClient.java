@@ -71,7 +71,7 @@ public final class CenterGraphTcpClient {
     private boolean verifiedEmptyBoard, verifiedGraphHistory;
     private boolean screenshot, done;
     private int projectedHints, previewStep;
-    private boolean controllerOverlay, reopenedRoutes, openedRules, verifiedCopper;
+    private boolean controllerOverlay, reopenedRoutes, reopenedSelected, openedRules, verifiedCopper;
     private int trialStep, trialTicks;
     private int terminalSlot = -1;
     private int verifiedAssemblyMask;
@@ -157,7 +157,7 @@ public final class CenterGraphTcpClient {
                 if (!fullCenter || Files.isRegularFile(receipts.resolve("server-full-ready.json"))) verifyGtWindow();
                 return;
             }
-            if (phase == 1 || phase == 7) {
+            if (phase == 1 || phase == 8) {
                 if (screen == null) {
                     trace("waiting for graph panel, screen=" + currentScreen());
                     open();
@@ -208,45 +208,56 @@ public final class CenterGraphTcpClient {
                             .getOpenPanel("gtsr_center_presets");
                         if (presetPanel == null) return;
                         CenterGraphTcpFixture.require(
-                            find(presetPanel, CONTROL + "preset_regular-MPMC") != null
-                                && find(presetPanel, CONTROL + "preset_special-dehydrator") != null,
-                            "Generator lost its regular or expression-only presets");
+                            find(presetPanel, CONTROL + "preset_ore-mpmc") != null
+                                && find(presetPanel, CONTROL + "preset_petrochem-crack-distill") != null,
+                            "Generator lost its ore or petrochem presets");
                         capturePage = "presets";
                     } else screen.getPanelManager()
                         .closeTopPanel();
                     previewStep++;
                     return;
                 }
-                if (phase == 7 && !reopenedRoutes) {
+                if (phase == 8 && !reopenedRoutes) {
                     click(screen, "page_routes");
                     reopenedRoutes = true;
                     return;
                 }
                 long revision = displayedRevision(screen);
                 if (revision < expectedRevision) return;
-                if (phase == 7 && layoutStep > 0) {
+                if (phase == 8 && layoutStep > 0) {
                     if (capturePage == null) verifyGraphLayout(screen);
                     return;
                 }
-                CenterGraphTcpFixture.require(
-                    "rawOreCopper".equals(field(screen, "rules").getText()),
-                    "The graph snapshot arrived but the selected copper route was not displayed: " + lastTrace);
                 if (phase == 1) {
+                    CenterGraphTcpFixture.require(
+                        "rawOreCopper".equals(field(screen, "rules").getText()),
+                        "The graph snapshot arrived but the selected copper route was not displayed: " + lastTrace);
                     if (!openedRules) {
                         click(screen, "rules_toggle");
                         openedRules = true;
                         return;
                     }
                     if (!field(screen, "rules").areAncestorsEnabled()) return;
-                    replace(screen, "rules", CenterGraphTcpFixture.ORE_RULE);
-                    click(screen, "save_rules");
+                    replaceAndCommit(screen, "rules", CenterGraphTcpFixture.ORE_RULE);
                     expectedRevision = revision + 1;
                 } else {
-                    tab(screen, 1, 1);
-                    CenterGraphTcpFixture.require(
-                        CenterGraphTcpFixture.ORE_RULE.equals(field(screen, "rules").getText())
-                            && CenterGraphTcpFixture.FILTER_RULE.equals(field(screen, "filter").getText()),
-                        "Server's reopened graph did not display both persisted expressions");
+                    if (!reopenedSelected) {
+                        CenterGraphTcpFixture.require(
+                            "rawOreCopper".equals(field(screen, "rules").getText()),
+                            "The reopened graph snapshot did not display the reordered fallback route: " + lastTrace);
+                        tab(screen, 1, 1);
+                        reopenedSelected = true;
+                        return;
+                    }
+                    Object editor = readField(control(screen, "tabs"), "editor");
+                    if (!verifyStepList(screen, editor, 5)) return;
+                    CenterGraphTcpFixture
+                        .require(
+                            CenterGraphTcpFixture.ORE_RULE.equals(field(screen, "rules").getText())
+                                && CenterGraphTcpFixture.ITEM_AUX_RULE.equals(field(screen, "item_aux_input").getText())
+                                && CenterGraphTcpFixture.FLUID_AUX_RULE
+                                    .equals(field(screen, "fluid_aux_input").getText()),
+                            "Server's reopened graph did not display all persisted rules and aux whitelists");
                     if (fullCenter) {
                         click(screen, "add");
                         layoutStep = 1;
@@ -257,24 +268,30 @@ public final class CenterGraphTcpClient {
                 advance();
                 return;
             }
-            if (phase == 8) return;
+            if (phase == 9) return;
             CenterGraphTcpFixture.require(screen != null, "Production graph screen closed at phase " + phase);
             long revision = displayedRevision(screen);
             if (revision < expectedRevision) return;
             switch (phase) {
                 case 2:
-                    click(screen, "filter_mode");
-                    replace(screen, "filter", CenterGraphTcpFixture.FILTER_RULE);
-                    click(screen, "save_filter");
+                    if (!field(screen, "item_aux_input").areAncestorsEnabled()) {
+                        click(screen, "rules_toggle");
+                        return;
+                    }
+                    replaceAndCommit(screen, "item_aux_input", CenterGraphTcpFixture.ITEM_AUX_RULE);
                     break;
                 case 3:
+                    if (!field(screen, "fluid_aux_input").areAncestorsEnabled()) return;
+                    replaceAndCommit(screen, "fluid_aux_input", CenterGraphTcpFixture.FLUID_AUX_RULE);
+                    break;
                 case 4:
+                case 5:
                     click(screen, "enabled");
                     break;
-                case 5:
+                case 6:
                     tab(screen, 1, 0);
                     break;
-                case 6:
+                case 7:
                     if (!Files.isRegularFile(receipts.resolve("server-checks.json"))) return;
                     mc.thePlayer.closeScreen();
                     advance();
@@ -474,21 +491,40 @@ public final class CenterGraphTcpClient {
         return result;
     }
 
+    private boolean verifyStepList(ModularScreen screen, Object editor, int expectedSteps)
+        throws ReflectiveOperationException {
+        IWidget stepList = find(screen.getMainPanel(), "center_chain_steps");
+        CenterGraphTcpFixture.require(stepList != null && stepList.isValid(), "Missing live center_chain_steps widget");
+        if (!stepList.areAncestorsEnabled()) return false;
+        Area listArea = stepList.getArea();
+        if (listArea.width <= 0 || listArea.height <= 0) return false;
+        Object graph = readField(editor, "graph");
+        Object rendered = readField(editor, "renderedStepsGraph");
+        if (graph == null || rendered != graph) return false;
+        List<IWidget> rows = stepList.getChildren();
+        CenterGraphTcpFixture.require(
+            rows.size() == expectedSteps,
+            "center_chain_steps row count mismatch: expected=" + expectedSteps + " actual=" + rows.size());
+        for (int i = 0; i < expectedSteps; i++) {
+            IWidget row = find(stepList, "center_step_row_" + i);
+            CenterGraphTcpFixture.require(row != null && row.isValid(), "Missing step row center_step_row_" + i);
+            Area rowArea = row.getArea();
+            if (rowArea.width <= 0 || rowArea.height <= 0) return false;
+        }
+        return true;
+    }
+
     private boolean previewCopper(ModularScreen screen, Object editor) throws ReflectiveOperationException {
-        IWidget canvas = control(screen, "canvas");
-        if (!canvas.areAncestorsEnabled() || readField(canvas, "laidOut") == null) return false;
-        if (readField(canvas, "sample") == null) {
+        if (!verifyStepList(screen, editor, 5)) return false;
+        if (readField(editor, "selectedSample") == null) {
             IWidget results = control(screen, "matching");
             if (!results.areAncestorsEnabled()) {
-                int x = canvasNumber(canvas, "ruleX", 0) + 10;
-                int y = canvasNumber(canvas, "ruleY", 0) + 7;
-                clickBoard(screen, canvas, x, y);
-            } else if (!((List<?>) readField(results, "matches")).isEmpty()) clickBoardAtPixel(screen, results, 8, 7);
+                click(screen, "rules_toggle");
+            } else if (!((List<?>) readField(results, "itemMatches")).isEmpty()) {
+                clickBoardAtPixel(screen, results, 8, 7);
+            }
             return false;
         }
-        var trace = (com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview) readField(canvas, "trace");
-        if (trace == null || trace.products(2)
-            .isEmpty()) return false;
         if (!verifiedCopper) {
             verifiedCopper = true;
             click(screen, "source");
@@ -498,29 +534,20 @@ public final class CenterGraphTcpClient {
     }
 
     private void verifyGraphLayout(ModularScreen screen) throws ReflectiveOperationException {
-        IWidget canvas = control(screen, "canvas");
-        var graph = (com.miaokatze.gtsr.common.machine.orecenter.CenterGraph) readField(canvas, "laidOut");
-        if (graph == null || graph != readField(readField(canvas, "editor"), "graph")) return;
+        Object editor = readField(control(screen, "tabs"), "editor");
+        var graph = (com.miaokatze.gtsr.common.machine.orecenter.CenterGraph) readField(editor, "graph");
+        if (graph == null || readField(editor, "renderedStepsGraph") != graph) return;
+        IWidget stepList = find(screen.getMainPanel(), "center_chain_steps");
+        CenterGraphTcpFixture.require(stepList != null && stepList.isValid(), "Missing live center_chain_steps widget");
         switch (layoutStep) {
             case 1 -> {
                 if (graph.id <= 102 || !graph.nodes.isEmpty()) return;
-                verifyEmptyAnchors(canvas);
+                Area area = stepList.getArea();
+                CenterGraphTcpFixture
+                    .require(area.width > 0 && area.height > 0, "Empty center_chain_steps has non-positive bounds");
                 capturePage = "graph-empty";
             }
             case 2 -> {
-                int x = (int) readField(canvas, "offX"), y = (int) readField(canvas, "offY");
-                double zoom = (double) readField(canvas, "zoom");
-                Area area = canvas.getArea();
-                mouse(screen, canvas, 12, area.height - 38, true);
-                aim(screen, canvas, 39, area.height - 17);
-                screen.onMouseDrag(0, 20);
-                mouse(screen, canvas, 39, area.height - 17, false);
-                click(screen, "zoom_in");
-                CenterGraphTcpFixture.require(
-                    (int) readField(canvas, "offX") != x && (int) readField(canvas, "offY") != y
-                        && (double) readField(canvas, "zoom") > zoom,
-                    "Native canvas did not pan and zoom");
-                verifyEmptyAnchors(canvas);
                 verifiedEmptyBoard = true;
                 click(screen, "enabled");
             }
@@ -546,33 +573,25 @@ public final class CenterGraphTcpClient {
                 var modal = screen.getPanelManager()
                     .getOpenPanel("gtsr_center_presets");
                 if (modal == null) return;
-                IWidget preset = find(modal, CONTROL + "preset_regular-MPMC");
+                IWidget preset = find(modal, CONTROL + "preset_ore-mpmc");
                 IWidget apply = find(modal, CONTROL + "preset_apply");
                 if (preset == null || apply == null) return;
                 clickBoardAtPixel(screen, preset, preset.getArea().width / 2, 7);
                 clickBoardAtPixel(screen, apply, apply.getArea().width / 2, 7);
             }
             case 8 -> {
-                if (graph.id <= 102 || graph.nodes.size() < 10) return;
-                int[][] nodes = (int[][]) readField(canvas, "nodes");
-                var height = canvas.getClass()
-                    .getDeclaredMethod(
-                        "cardHeight",
-                        graph.nodes.get(0)
-                            .getClass());
-                height.setAccessible(true);
-                for (int i = 0; i < nodes.length; i++) {
-                    int[] a = nodes[i];
-                    int h = (int) height.invoke(null, graph.nodes.get(i));
-                    for (int j = i + 1; j < nodes.length; j++) {
-                        int[] b = nodes[j];
-                        int otherHeight = (int) height.invoke(null, graph.nodes.get(j));
-                        CenterGraphTcpFixture.require(
-                            Math.abs(a[0] - b[0]) >= 92 || a[1] + h <= b[1] || b[1] + otherHeight <= a[1],
-                            "Preset cards overlap: " + i + " and " + j);
-                    }
+                if (graph.id <= 102 || graph.nodes.isEmpty()) return;
+                if (!verifyStepList(screen, editor, graph.nodes.size())) return;
+                List<IWidget> rows = stepList.getChildren();
+                int prevBottom = Integer.MIN_VALUE;
+                for (int i = 0; i < rows.size(); i++) {
+                    Area a = rows.get(i)
+                        .getArea();
+                    CenterGraphTcpFixture
+                        .require(a.y >= prevBottom, "Preset step rows overlap vertically at index " + i);
+                    prevBottom = a.y + a.height;
                 }
-                presetNodes = nodes.length;
+                presetNodes = rows.size();
                 capturePage = "graph-preset";
             }
             case 9 -> {
@@ -583,34 +602,6 @@ public final class CenterGraphTcpClient {
             default -> throw new IllegalStateException("Unexpected layout step " + layoutStep);
         }
         layoutStep++;
-    }
-
-    private static void verifyEmptyAnchors(IWidget canvas) throws ReflectiveOperationException {
-        int x = (int) readField(canvas, "offX"), y = (int) readField(canvas, "offY");
-        int ruleX = canvasNumber(canvas, "ruleX", 0), ruleY = canvasNumber(canvas, "ruleY", 0);
-        int output = (int) readField(canvas, "outputX");
-        var hit = canvas.getClass()
-            .getDeclaredMethod("hit", int.class, int.class);
-        hit.setAccessible(true);
-        CenterGraphTcpFixture.require(
-            ruleY == y + 48 && (int) hit.invoke(canvas, ruleX + 8, ruleY + 8) == -5
-                && (int) hit.invoke(canvas, x + 8, ruleY + 8) == -3
-                && (int) hit.invoke(canvas, x + 130, ruleY + 8) == -4
-                && (int) hit.invoke(canvas, x + output + 8, ruleY + 8) == -2,
-            "The empty board lost one or more aligned canvas anchors");
-    }
-
-    private static int canvasNumber(IWidget canvas, String name, int index) throws ReflectiveOperationException {
-        var method = canvas.getClass()
-            .getDeclaredMethod(name, int.class);
-        method.setAccessible(true);
-        return (int) method.invoke(canvas, index);
-    }
-
-    private static void clickBoard(ModularScreen screen, IWidget widget, int x, int y)
-        throws ReflectiveOperationException {
-        double zoom = (double) readField(widget, "zoom");
-        clickBoardAtPixel(screen, widget, (int) Math.round(x * zoom), (int) Math.round(y * zoom));
     }
 
     private static void clickBoardAtPixel(ModularScreen screen, IWidget widget, int x, int y)
@@ -789,8 +780,10 @@ public final class CenterGraphTcpClient {
                 + readField(sync, "status")
                 + ", rules="
                 + field(screen, "rules").getText()
-                + ", outlet="
-                + field(screen, "filter").getText());
+                + ", itemAux="
+                + field(screen, "item_aux_input").getText()
+                + ", fluidAux="
+                + field(screen, "fluid_aux_input").getText());
         return waiting ? -1 : revision;
     }
 
@@ -842,6 +835,14 @@ public final class CenterGraphTcpClient {
         boolean handled = screen.onMouseInputPre(0, pressed)
             || (pressed ? screen.onMousePressed(0) : screen.onMouseRelease(0));
         if (pressed) CenterGraphTcpFixture.require(handled, "MUI2 rejected mouse press on " + widget.getName());
+    }
+
+    private static void replaceAndCommit(ModularScreen screen, String name, String value)
+        throws ReflectiveOperationException {
+        replace(screen, name, value);
+        screen.onKeyPressed('\r', Keyboard.KEY_RETURN);
+        CenterGraphTcpFixture
+            .require(!field(screen, name).isFocused(), "AutoCommitField did not commit and unfocus on Enter: " + name);
     }
 
     private static void replace(ModularScreen screen, String name, String value) throws ReflectiveOperationException {

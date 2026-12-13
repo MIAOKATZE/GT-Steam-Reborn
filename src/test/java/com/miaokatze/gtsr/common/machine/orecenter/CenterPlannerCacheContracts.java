@@ -349,9 +349,9 @@ final class CenterPlannerCacheContracts {
             0,
             false);
         CenterGraph.Node open = node(CenterProcess.REACTOR, -1);
-        CenterGraph.Node filtered = open.withEmptyAuxiliary()
-            .withAuxiliary(0, GameRegistry.findUniqueIdentifierFor(auxiliary) + "@0")
-            .withAuxiliary(3, fluid.getName());
+        CenterGraph.Node filtered = open.withAuxWhitelists(
+            Collections.singletonList(GameRegistry.findUniqueIdentifierFor(auxiliary) + "@0"),
+            Collections.singletonList(fluid.getName()));
         ItemStack[] stock = items(stack(first, 1), stack(second, 1), stack(auxiliary, 1), stack(unrelated, 50));
         FluidStack[] supply = fluids(new FluidStack(fluid, 1), new FluidStack(otherFluid, 50));
         CenterPlanner.Batch legacy = plan(Collections.singletonList(graph(30, open)), stock, supply, 3, null, 0);

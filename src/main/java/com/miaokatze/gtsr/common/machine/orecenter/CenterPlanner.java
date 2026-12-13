@@ -65,6 +65,7 @@ public final class CenterPlanner {
         final int usedModules;
         final int distinctOutputs;
         final long requiredItemSlots;
+        public final long maxRequiredEut;
         public final long steam, energy, processingSteam, maintenanceSteam, processingEnergy, maintenanceEnergy;
 
         private Batch(Session plan, int ticks, long processingSteam, long maintenanceSteam, long processingEnergy,
@@ -74,6 +75,7 @@ public final class CenterPlanner {
             this.bonuses = new ArrayList<>(plan.bonuses.size());
             this.distinctOutputs = plan.outputs.size();
             this.requiredItemSlots = plan.requiredItemSlots;
+            this.maxRequiredEut = plan.maxRequiredEut;
             this.boostFluids = new int[BOOSTS.length];
             this.chargedRounds = plan.chargedRounds();
             if (!plan.ignoreFluids) for (int i = 0; i < boostFluids.length; i++)
@@ -132,6 +134,11 @@ public final class CenterPlanner {
             this.graphId = graphId;
             this.name = sample.getDisplayName();
         }
+
+        Origin(long graphId, FluidStack sample) {
+            this.graphId = graphId;
+            this.name = sample.getLocalizedName();
+        }
     }
 
     private static final class LotKey {
@@ -178,15 +185,66 @@ public final class CenterPlanner {
         }
     }
 
+    private static final class FluidLot {
+
+        final FluidStack stack;
+        final boolean incoming;
+        final Origin origin;
+        long quantity;
+        double path;
+
+        FluidLot(FluidStack stack, long quantity, boolean incoming, Origin origin, double path) {
+            this.stack = stack;
+            this.quantity = quantity;
+            this.incoming = incoming;
+            this.origin = origin;
+            this.path = path;
+        }
+    }
+
+    private static final class FluidLotQueue {
+
+        final List<FluidLot> lots = new ArrayList<>();
+        int cursor;
+
+        void add(FluidStack fluid, long quantity, boolean incoming, Origin origin, double path) {
+            if (fluid == null || quantity <= 0) return;
+            for (int i = cursor; i < lots.size(); i++) {
+                FluidLot prior = lots.get(i);
+                if (prior.incoming == incoming && prior.origin == origin && prior.stack.isFluidEqual(fluid)) {
+                    prior.quantity = Math.addExact(prior.quantity, quantity);
+                    prior.path = Math.max(prior.path, path);
+                    return;
+                }
+            }
+            FluidStack copy = fluid.copy();
+            copy.amount = 1;
+            lots.add(new FluidLot(copy, quantity, incoming, origin, path));
+        }
+
+        FluidLot next() {
+            return lots.get(cursor++);
+        }
+
+        void repeat() {
+            cursor--;
+        }
+    }
+
     private static final class WorkGraph {
 
         final CenterGraph graph;
         final List<LotQueue> input;
+        final List<FluidLotQueue> fluidInput;
 
         WorkGraph(CenterGraph graph) {
             this.graph = graph;
-            input = new ArrayList<>();
-            for (int i = 0; i < graph.nodes.size(); i++) input.add(new LotQueue());
+            input = new ArrayList<>(graph.nodes.size());
+            fluidInput = new ArrayList<>(graph.nodes.size());
+            for (int i = 0; i < graph.nodes.size(); i++) {
+                input.add(new LotQueue());
+                fluidInput.add(new FluidLotQueue());
+            }
         }
     }
 
@@ -399,10 +457,8 @@ public final class CenterPlanner {
         boolean ready;
 
         NodeStocks(CenterGraph.Node node, Map<ItemId, ItemStack> auxiliary) {
-            this.auxiliary = node.process.auxiliarySlots() > 0 ? auxiliary.values()
-                .iterator()
-                : Collections.<ItemStack>emptyList()
-                    .iterator();
+            this.auxiliary = auxiliary.values()
+                .iterator();
             circuit = node.circuit == 0 ? null : ItemList.Circuit_Integrated.getWithDamage(0, node.circuit);
         }
 
@@ -459,7 +515,7 @@ public final class CenterPlanner {
         if (water == null || water.getFluid() == null) {
             throw new IllegalStateException("Center warm-up requires registered water");
         }
-        CenterGraph graph = CenterPresets.get("regular-MPMC")
+        CenterGraph graph = CenterPresets.get("ore-mpmc")
             .graph("Startup warm-up");
         int[][] counts = new int[MODULES.length][3];
         for (CenterModule module : MODULES)
@@ -585,10 +641,12 @@ public final class CenterPlanner {
         private final FluidStack[] fluidSnapshot;
         private final long routingRevision;
         private final Map<ItemId, Origin> origins = new LinkedHashMap<>();
+        private final Map<FluidId, Origin> fluidOrigins = new LinkedHashMap<>();
         private final List<FluidStack> available = new ArrayList<>();
         private final List<ItemStack> inputs = new ArrayList<>();
         private final List<ItemStack> deferredInputs = new ArrayList<>();
         private final int[][] counts;
+        private final int[][] acceptedCounts = new int[MODULES.length][CenterModule.GRADES];
         private final int[] best = new int[MODULES.length];
         private final double[] weight = new double[MODULES.length], gain = new double[4];
         private final int[] boostPrice = new int[4];
@@ -596,13 +654,21 @@ public final class CenterPlanner {
         private final long voltage, maxEUt;
         private final boolean ignoreFluids, ignoreEnergy;
         private final Random random;
+        private CenterGraph.CompiledGraphSet compiledSet;
+        private List<CenterGraph> orderedConfigured;
         private int graphIndex, nodeIndex, inputIndex, deferredIndex, workLimit, admissionLimit, parallel;
         private int capacity, capacityRetry;
         private boolean batched;
         private boolean queueMode;
-        private int executions, rootPaid, proposedRoots;
+        private int executions, rootPaid, proposedRoots, proposedFluidRoots;
+        private boolean fluidInputsRouted;
         private int outputItemChunks, outputFluidChunks, bonusChunks;
         private long requiredItemSlots;
+        private long maxRequiredEut;
+        private boolean blockedByEnergyHatchTier, blockedByEnergy, blockedByMissingModule, blockedByChainTarget,
+            blockedByMissingFluid, noMatchingGraph, queueWaiting;
+        private long requiredEnergyTierEut;
+        private String missingModuleName = "";
         private int routeChecks, stockViewEntries;
         private double weightedTicks, workSteam, recipeEU, steamMultiplier = 1, euMultiplier = 1;
         private boolean finished, failed, workLimitReached, boostConfigured;
@@ -671,6 +737,30 @@ public final class CenterPlanner {
         Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
             int sectors, long voltage, long maxEUt, int heat, long seed, boolean ignoreFluids, boolean ignoreEnergy,
             int rootLimit, int batchRounds, RouteCache cache, long routingRevision) {
+            this(
+                configured,
+                items,
+                fluids,
+                counts,
+                tier,
+                sectors,
+                voltage,
+                maxEUt,
+                heat,
+                seed,
+                ignoreFluids,
+                ignoreEnergy,
+                rootLimit,
+                batchRounds,
+                cache,
+                routingRevision,
+                null);
+        }
+
+        Session(List<CenterGraph> configured, ItemStack[] items, FluidStack[] fluids, int[][] counts, int tier,
+            int sectors, long voltage, long maxEUt, int heat, long seed, boolean ignoreFluids, boolean ignoreEnergy,
+            int rootLimit, int batchRounds, RouteCache cache, long routingRevision,
+            CenterGraph.CompiledGraphSet precompiled) {
             if (tier < 0 || tier >= BASE_PARALLEL.length
                 || sectors < 1
                 || sectors > 6
@@ -691,6 +781,7 @@ public final class CenterPlanner {
             for (int i = 0; i < counts.length; i++) this.counts[i] = counts[i].clone();
             this.configured = new ArrayList<>(configured);
             this.routingRevision = routingRevision;
+            this.compiledSet = precompiled;
             routeCache = cache;
             // Capture independent inventory values now; expensive derived preparation is sliced below.
             fluidSnapshot = new FluidStack[fluids.length];
@@ -698,12 +789,17 @@ public final class CenterPlanner {
             for (ItemStack stack : items) if (stack != null && stack.stackSize > 0) inputs.add(stack.copy());
         }
 
-        /** One existing module, fluid or graph per work unit, in the original preparation order. */
+        /** One existing module, fluid or graph per work unit, in topological execution order. */
         private void prepareSessionUnit() {
             if (preparePhase == 0) {
                 CenterModule module = MODULES[prepareCursor];
                 int id = module.ordinal();
-                for (int g = 0; g < 3; g++) if (counts[id][g] > 0 && module.acceptsGrade(g + 1, tier)) best[id] = g + 1;
+                for (int g = 0; g < CenterModule.GRADES; g++) {
+                    if (counts[id][g] > 0 && module.acceptsGrade(g + 1, tier)) {
+                        best[id] = g + 1;
+                        acceptedCounts[id][g] = counts[id][g];
+                    }
+                }
                 if (best[id] > 0) weight[id] = .10;
                 if (++prepareCursor == MODULES.length) {
                     prepareCursor = 0;
@@ -717,19 +813,40 @@ public final class CenterPlanner {
                     if (fluid != null && fluid.amount > 0) mergeFluid(available, fluid, fluid.amount);
                     return;
                 }
-                configured.sort(
-                    Comparator.comparingInt((CenterGraph g) -> g.priority)
-                        .reversed());
+                // Reuse precompiled CompiledGraphSet if it matches; otherwise compile once for this session.
+                if (compiledSet == null || !compiledSet.matchesInputs(configured, acceptedCounts)) {
+                    CenterGraph.DagValidationResult dag = CenterGraph.validateAcyclic(configured);
+                    if (dag.valid) {
+                        compiledSet = CenterGraph.compileSet(configured, acceptedCounts);
+                    } else {
+                        List<CenterGraph> fallbackOrder = new ArrayList<>(configured);
+                        fallbackOrder.sort(
+                            Comparator.comparingInt((CenterGraph g) -> g.priority)
+                                .reversed());
+                        orderedConfigured = fallbackOrder;
+                        compiledSet = CenterGraph.compileSet(Collections.emptyList(), acceptedCounts);
+                    }
+                }
+                if (orderedConfigured == null) {
+                    orderedConfigured = new ArrayList<>(compiledSet.topoCount());
+                    for (int i = 0; i < compiledSet.topoCount(); i++) {
+                        orderedConfigured.add(compiledSet.topoGraphAt(i));
+                    }
+                }
                 prepareCursor = 0;
                 preparePhase++;
                 return;
             }
-            if (prepareCursor < configured.size()) {
-                CenterGraph graph = configured.get(prepareCursor++);
-                if (!graph.enabled || !graph.runnable()
-                    || graph.nodes.stream()
-                        .anyMatch(n -> !n.process.installed(best)))
-                    return;
+            if (prepareCursor < orderedConfigured.size()) {
+                CenterGraph graph = orderedConfigured.get(prepareCursor++);
+                if (!graph.enabled || !graph.runnable()) return;
+                for (CenterGraph.Node node : graph.nodes) {
+                    if (!node.process.installed(acceptedCounts)) {
+                        blockedByMissingModule = true;
+                        if (missingModuleName.isEmpty()) missingModuleName = node.process.module.key;
+                        return;
+                    }
+                }
                 WorkGraph work = new WorkGraph(graph);
                 graphs.add(work);
                 for (CenterGraph.Node node : graph.nodes) weight[node.process.module.ordinal()] = .20;
@@ -815,11 +932,6 @@ public final class CenterPlanner {
             WorkGraph graph = decision.entry < 0 ? null : routeGraphs.get(decision.graphId);
             // Duplicate-ID legacy sessions still use their own selected graph, never the cross-batch cache.
             if (routeCache == null && pendingRoute != null && decision.entry >= 0) graph = pendingRoute.selected;
-            if (graph != null && decision.raw) {
-                RecipeMap<?> map = graph.graph.nodes.get(decision.entry).process.recipes();
-                // Recheck the native index even on a cross-batch hit: recipes can be added after a prior rejection.
-                if (map == null || !map.containsInput(stack)) graph = null;
-            }
             feedRoutes.put(
                 item,
                 new FeedRoute(
@@ -829,19 +941,42 @@ public final class CenterPlanner {
                     graph == null ? 0 : graph.graph.id));
         }
 
-        private boolean prepareStocks(CenterGraph.Node node) {
+        /** Routes fluid-only 0-item entry chains from available fluid stocks. */
+        private void prepareFluidRoutes() {
+            if (fluidInputsRouted) return;
+            fluidInputsRouted = true;
+            if (available.isEmpty() || graphs.isEmpty()) return;
+            for (int f = 0; f < available.size(); f++) {
+                FluidStack fluid = available.get(f);
+                if (fluid == null || fluid.amount <= 0) continue;
+                for (int g = 0; g < graphs.size(); g++) {
+                    WorkGraph work = graphs.get(g);
+                    if (!work.graph.acceptsFluidOnly() || !work.graph.matchesFluid(fluid)) continue;
+                    int entry = work.graph.entryForFluid(fluid);
+                    if (entry < 0 || entry >= work.fluidInput.size()) continue;
+                    FluidId fid = FluidId.createNoCopy(fluid.getFluid(), null, fluid.tag);
+                    Origin origin = fluidOrigins.computeIfAbsent(fid, k -> new Origin(work.graph.id, fluid));
+                    work.fluidInput.get(entry)
+                        .add(fluid, fluid.amount, true, origin, 0);
+                    proposedFluidRoots++;
+                    break;
+                }
+            }
+        }
+
+        private boolean prepareStocks(WorkGraph work, int stepIndex, CenterGraph.Node node) {
             NodeStocks stocks = nodeStocks.computeIfAbsent(node, key -> new NodeStocks(key, auxiliary));
             if (stocks.ready) return true;
             if (stocks.auxiliary.hasNext()) {
                 stockViewEntries++;
                 ItemStack stack = stocks.auxiliary.next();
-                if (node.acceptsAuxiliary(stack)) stocks.items.add(stack);
+                if (work.graph.acceptsAuxiliary(stepIndex, stack)) stocks.items.add(stack);
                 return false;
             }
             if (stocks.fluidCursor < available.size()) {
                 stockViewEntries++;
                 FluidStack fluid = available.get(stocks.fluidCursor++);
-                if (node.acceptsAuxiliary(fluid)) stocks.fluids.add(fluid);
+                if (work.graph.acceptsAuxiliary(stepIndex, fluid)) stocks.fluids.add(fluid);
                 return false;
             }
             stocks.ready = true;
@@ -932,6 +1067,46 @@ public final class CenterPlanner {
             return stockViewEntries;
         }
 
+        boolean blockedByEnergyHatchTier() {
+            return blockedByEnergyHatchTier;
+        }
+
+        long requiredEnergyTierEut() {
+            return requiredEnergyTierEut;
+        }
+
+        long availableEnergyTierEut() {
+            return Math.max(0L, voltage);
+        }
+
+        boolean blockedByEnergy() {
+            return blockedByEnergy;
+        }
+
+        boolean blockedByMissingModule() {
+            return blockedByMissingModule;
+        }
+
+        String missingModuleName() {
+            return missingModuleName;
+        }
+
+        boolean blockedByChainTarget() {
+            return blockedByChainTarget;
+        }
+
+        boolean blockedByMissingFluid() {
+            return blockedByMissingFluid;
+        }
+
+        boolean noMatchingGraph() {
+            return noMatchingGraph;
+        }
+
+        boolean queueWaiting() {
+            return queueWaiting;
+        }
+
         public boolean advance(int queryBudget, long timeBudgetNanos) {
             long start = System.nanoTime();
             long duration = Math.max(0, timeBudgetNanos);
@@ -985,7 +1160,16 @@ public final class CenterPlanner {
                 }
                 used++;
             }
-            if (proposedRoots == 0 || queueMode && proposedRoots < parallelLimit()) {
+            if (!failed && !fluidInputsRouted) {
+                prepareFluidRoutes();
+            }
+            if (proposedRoots == 0 && proposedFluidRoots == 0) {
+                if (!inputs.isEmpty() || !available.isEmpty()) noMatchingGraph = true;
+                finished = true;
+                return true;
+            }
+            if (queueMode && proposedFluidRoots == 0 && proposedRoots < parallelLimit()) {
+                queueWaiting = true;
                 finished = true;
                 return true;
             }
@@ -998,22 +1182,38 @@ public final class CenterPlanner {
                     continue;
                 }
                 LotQueue lots = work.input.get(nodeIndex);
-                if (lots.cursor == lots.lots.size()) {
+                FluidLotQueue fluidLots = work.fluidInput.get(nodeIndex);
+                boolean hasItemLot = lots.cursor < lots.lots.size();
+                boolean hasFluidLot = fluidLots.cursor < fluidLots.lots.size();
+                if (!hasItemLot && !hasFluidLot) {
                     nodeIndex++;
                     continue;
                 }
-                if (!prepareStocks(work.graph.nodes.get(nodeIndex))) {
+                CenterGraph.Node currentNode = work.graph.nodes.get(nodeIndex);
+                if (!prepareStocks(work, nodeIndex, currentNode)) {
                     used++;
                     continue;
                 }
-                Lot lot = lots.next();
-                if (lot.quantity > 0) {
-                    try {
-                        process(work, work.graph.nodes.get(nodeIndex), lot);
-                    } catch (ArithmeticException overflow) {
-                        failed = workLimitReached = true;
+                if (hasItemLot) {
+                    Lot lot = lots.next();
+                    if (lot.quantity > 0) {
+                        try {
+                            process(work, currentNode, lot);
+                        } catch (ArithmeticException overflow) {
+                            failed = workLimitReached = true;
+                        }
+                        used++;
                     }
-                    used++;
+                } else {
+                    FluidLot fluidLot = fluidLots.next();
+                    if (fluidLot.quantity > 0) {
+                        try {
+                            processFluid(work, currentNode, fluidLot);
+                        } catch (ArithmeticException overflow) {
+                            failed = workLimitReached = true;
+                        }
+                        used++;
+                    }
                 }
             }
             if (!failed && proposedRoots < admissionLimit && deferredIndex < deferredInputs.size()) {
@@ -1023,7 +1223,10 @@ public final class CenterPlanner {
                 lastYield = CenterTickTiming.Yield.DEFERRED;
                 return false;
             }
-            if (failed || rootPaid < (queueMode ? parallelLimit() : 1)) {
+            if (failed || rootPaid < (queueMode && proposedFluidRoots == 0 ? parallelLimit() : 1)) {
+                if (queueMode && proposedFluidRoots == 0 && rootPaid < parallelLimit() && proposedRoots > 0) {
+                    queueWaiting = true;
+                }
                 finished = true;
                 return true;
             }
@@ -1054,8 +1257,10 @@ public final class CenterPlanner {
                 }
                 finishItems = consumed.values()
                     .iterator();
-                finishOrigins = origins.values()
-                    .iterator();
+                List<Origin> allOrigins = new ArrayList<>(origins.size() + fluidOrigins.size());
+                allOrigins.addAll(origins.values());
+                allOrigins.addAll(fluidOrigins.values());
+                finishOrigins = allOrigins.iterator();
             }
             if (finishPhase < 4) {
                 long start = timed ? System.nanoTime() : 0;
@@ -1152,8 +1357,8 @@ public final class CenterPlanner {
             int nativeQuantity = (int) Math.min(Integer.MAX_VALUE, lot.quantity);
             nativeLot.stackSize = nativeQuantity;
             candidates.add(nativeLot);
-            if (node.process.auxiliarySlots() > 0) {
-                for (ItemStack stack : stocks.items) if (stack.stackSize > 0) {
+            for (ItemStack stack : stocks.items) {
+                if (stack.stackSize > 0) {
                     candidates.add(stack.copy());
                     matchedAuxiliary.add(stack);
                 }
@@ -1164,9 +1369,32 @@ public final class CenterPlanner {
             GTRecipe recipe = lot.recipe == null ? recipeMemo.find(map, itemStocks, fluidStocks, recipeVoltage, heat)
                 : lot.recipe;
             if (recipe != null && !usableRecipe(recipe, heat)) recipe = null;
+            if (recipe != null && !ignoreEnergy
+                && !CenterPhase2Logic.isRecipePermittedByEnergyTier(node.process, recipe.mEUt, voltage)) {
+                blockedByEnergyHatchTier = true;
+                requiredEnergyTierEut = Math.max(requiredEnergyTierEut, Math.abs((long) recipe.mEUt));
+                recipe = null;
+            }
+            if (recipe == null && !ignoreEnergy && map != null) {
+                GTRecipe higherTier = recipeMemo.find(map, itemStocks, fluidStocks, Integer.MAX_VALUE, heat);
+                if (higherTier != null && usableRecipe(higherTier, heat)
+                    && !CenterPhase2Logic.isRecipePermittedByEnergyTier(node.process, higherTier.mEUt, voltage)) {
+                    blockedByEnergyHatchTier = true;
+                    requiredEnergyTierEut = Math.max(requiredEnergyTierEut, Math.abs((long) higherTier.mEUt));
+                } else if (higherTier == null && !ignoreFluids) {
+                    GTRecipe fluidMissing = findWithoutFluidStock(
+                        map,
+                        work.graph,
+                        nodeIndex,
+                        itemStocks,
+                        recipeVoltage,
+                        heat);
+                    if (fluidMissing != null) blockedByMissingFluid = true;
+                }
+            }
             if (stocks.reuseFluidInputs && recipeMemo.requiresDetachedInputs()) stocks.detachFluidInputs();
             if (ignoreFluids && recipe == null)
-                recipe = findWithoutFluidStock(map, node, itemStocks, recipeVoltage, heat);
+                recipe = findWithoutFluidStock(map, work.graph, nodeIndex, itemStocks, recipeVoltage, heat);
             int times = 0;
             if (recipe != null) {
                 int remainingWork = workLimit - executions;
@@ -1217,6 +1445,7 @@ public final class CenterPlanner {
             } else if (itemStocks[0].stackSize > 0) send(itemStocks[0], false);
             for (int i = 0; i < matchedAuxiliary.size(); i++) {
                 ItemStack original = matchedAuxiliary.get(i);
+                if (CenterGraph.Node.isCatalystInput(original)) continue;
                 int spent = original.stackSize - itemStocks[i + 1].stackSize;
                 if (spent > 0) {
                     merge(consumed, original, spent);
@@ -1231,17 +1460,134 @@ public final class CenterPlanner {
                     original.amount -= spent;
                 }
             }
+            recordStepExecution(work, node, recipe, times, lot.primary, lot.origin, lot.path);
+        }
+
+        private void processFluid(WorkGraph work, CenterGraph.Node node, FluidLot lot) {
+            long recipeVoltage = ignoreEnergy ? Integer.MAX_VALUE : recipeVoltage(node.process, tier, voltage);
+            RecipeMap<?> map = node.process.recipes();
+            NodeStocks stocks = nodeStocks.get(node);
+            var candidates = new ArrayList<ItemStack>();
+            var matchedAuxiliary = new ArrayList<ItemStack>();
+            for (ItemStack stack : stocks.items) {
+                if (stack.stackSize > 0) {
+                    candidates.add(stack.copy());
+                    matchedAuxiliary.add(stack);
+                }
+            }
+            if (stocks.circuit != null) candidates.add(stocks.circuit.copy());
+            ItemStack[] itemStocks = candidates.toArray(new ItemStack[0]);
+
+            int nativeFluidQty = (int) Math.min(Integer.MAX_VALUE, lot.quantity);
+            FluidStack primaryFluid = lot.stack.copy();
+            primaryFluid.amount = nativeFluidQty;
+            FluidStack[] auxFluids = stocks.fluidInputs(false);
+            var fluidList = new ArrayList<FluidStack>(1 + auxFluids.length);
+            var matchedAuxFluids = new ArrayList<FluidStack>(auxFluids.length);
+            fluidList.add(primaryFluid);
+            for (int i = 0; i < auxFluids.length; i++) {
+                FluidStack aux = stocks.matchedFluids.get(i);
+                if (aux.amount > 0 && !aux.isFluidEqual(primaryFluid)) {
+                    fluidList.add(auxFluids[i]);
+                    matchedAuxFluids.add(aux);
+                }
+            }
+            FluidStack[] fluidStocks = fluidList.toArray(new FluidStack[0]);
+            GTRecipe recipe = recipeMemo.find(map, itemStocks, fluidStocks, recipeVoltage, heat);
+            if (recipe != null && !usableRecipe(recipe, heat)) recipe = null;
+            if (recipe != null && !ignoreEnergy
+                && !CenterPhase2Logic.isRecipePermittedByEnergyTier(node.process, recipe.mEUt, voltage)) {
+                blockedByEnergyHatchTier = true;
+                requiredEnergyTierEut = Math.max(requiredEnergyTierEut, Math.abs((long) recipe.mEUt));
+                recipe = null;
+            }
+            if (recipe == null && !ignoreEnergy && map != null) {
+                GTRecipe higherTier = recipeMemo.find(map, itemStocks, fluidStocks, Integer.MAX_VALUE, heat);
+                if (higherTier != null && usableRecipe(higherTier, heat)
+                    && !CenterPhase2Logic.isRecipePermittedByEnergyTier(node.process, higherTier.mEUt, voltage)) {
+                    blockedByEnergyHatchTier = true;
+                    requiredEnergyTierEut = Math.max(requiredEnergyTierEut, Math.abs((long) higherTier.mEUt));
+                }
+            }
+            int times = 0;
+            if (recipe != null) {
+                int remainingWork = workLimit - executions;
+                int maxRuns = Math.min(admissionLimit, remainingWork + 1);
+                int lo = 0;
+                int hi = Math.max(1, maxRuns);
+                while (lo < hi) {
+                    int mid = (lo + hi + 1) >>> 1;
+                    if (recipe.isRecipeInputEqual(false, false, mid, fluidStocks, itemStocks)) lo = mid;
+                    else hi = mid - 1;
+                }
+                if (lo > remainingWork) {
+                    failed = workLimitReached = true;
+                    return;
+                }
+                if (lo > 0 && recipe.isRecipeInputEqual(true, false, lo, fluidStocks, itemStocks)
+                    && fluidStocks[0].amount < nativeFluidQty) times = lo;
+            }
+            if (times == 0) {
+                if (!lot.incoming) addOutputFluid(lot.stack, lot.quantity);
+                else lot.origin.rejected = true;
+                return;
+            }
+            int paidFluid = nativeFluidQty - fluidStocks[0].amount;
+            if (lot.incoming) {
+                if (!ignoreFluids) {
+                    if (useFluid(available, lot.stack, paidFluid)) {
+                        mergeFluid(consumedFluids, lot.stack, paidFluid);
+                    }
+                }
+                payRoots(lot.origin, times);
+            } else if (lot.quantity > nativeFluidQty) {
+                lot.quantity -= paidFluid;
+                work.fluidInput.get(nodeIndex)
+                    .repeat();
+            } else if (fluidStocks[0].amount > 0) {
+                addOutputFluid(lot.stack, fluidStocks[0].amount);
+            }
+            for (int i = 0; i < matchedAuxiliary.size(); i++) {
+                ItemStack original = matchedAuxiliary.get(i);
+                if (CenterGraph.Node.isCatalystInput(original)) continue;
+                int spent = original.stackSize - itemStocks[i].stackSize;
+                if (spent > 0) {
+                    merge(consumed, original, spent);
+                    original.stackSize -= spent;
+                }
+            }
+            if (!ignoreFluids) {
+                for (int i = 0; i < matchedAuxFluids.size(); i++) {
+                    FluidStack original = matchedAuxFluids.get(i);
+                    int spent = original.amount - fluidStocks[i + 1].amount;
+                    if (spent > 0) {
+                        mergeFluid(consumedFluids, original, spent);
+                        original.amount -= spent;
+                    }
+                }
+            }
+            recordStepExecution(work, node, recipe, times, false, lot.origin, lot.path);
+        }
+
+        private void recordStepExecution(WorkGraph work, CenterGraph.Node node, GTRecipe recipe, int times,
+            boolean lotPrimary, Origin origin, double lotPath) {
+            int index = node.process.module.ordinal();
             executions += times;
             weight[index] = 1;
-            int grade = best[index] - 1;
             CenterModule module = node.process.module;
-            double processingTicks = recipe.mDuration * module.timeMultiplier(grade + 1);
+            double effMultiplier = compiledSet != null ? compiledSet.effectiveTimeMultiplier(module)
+                : module.effectiveTimeMultiplier(acceptedCounts[index]);
+            double processingTicks = recipe.mDuration * effMultiplier;
             workSteam += (double) recipe.mDuration * times * module.steamRate * module.energyMultiplier();
-            double path = lot.path + processingTicks;
-            recordPath(lot.origin, path);
-            if (node.process.module.standbyEU > 0) recipeEU += (double) times * recipe.mDuration
-                * Math.abs((long) recipe.mEUt)
-                * module.energyMultiplier();
+            double path = lotPath + processingTicks;
+            recordPath(origin, path);
+            maxRequiredEut = Math
+                .max(maxRequiredEut, CenterPhase2Logic.requiredEnergyHatchTierEut(node.process, recipe.mEUt));
+            if (node.process.module.standbyEU > 0 || !node.process.isLvEnergyExempt()) {
+                recipeEU += (double) times * recipe.mDuration
+                    * Math.abs((long) recipe.mEUt)
+                    * module.energyMultiplier();
+            }
             for (int slot = 0; slot < recipe.mOutputs.length; slot++) {
                 ItemStack original = recipe.mOutputs[slot];
                 if (original == null || original.stackSize <= 0) continue;
@@ -1251,15 +1597,14 @@ public final class CenterPlanner {
                 if (slot > 0 && node.process.mineralYield && chance > 0 && chance < 1) {
                     extra = sample(times - ordinary, Math.min(1 - chance, chance * gain[3] / 100) / (1 - chance));
                 }
-                int target = node.target(slot, original);
-                boolean primary = slot == 0 && lot.primary && node.process.mineralYield;
-                produce(work, target, original, (long) ordinary * original.stackSize, primary, lot.origin, path);
+                boolean primary = slot == 0 && lotPrimary && node.process.mineralYield;
+                produce(work, node, original, (long) ordinary * original.stackSize, primary, origin, path);
                 if (failed) return;
                 if (extra > 0) {
                     long added = (long) extra * original.stackSize;
                     addBonus(original, added);
                     if (failed) return;
-                    produce(work, target, original, added, false, lot.origin, path);
+                    produce(work, node, original, added, false, origin, path);
                     if (failed) return;
                 }
             }
@@ -1267,21 +1612,100 @@ public final class CenterPlanner {
                 FluidStack f = recipe.mFluidOutputs[i];
                 if (f != null && f.amount > 0) {
                     long amount = (long) f.amount * sample(times, recipe.getFluidOutputChance(i) / 10000.0);
-                    if (amount > 0) addOutputFluid(f, amount);
+                    if (amount > 0) produceFluid(work, node, f, amount, origin, path);
                     if (failed) return;
                 }
             }
         }
 
-        private void produce(WorkGraph graph, int target, ItemStack stack, long quantity, boolean primary,
+        private void produce(WorkGraph graph, CenterGraph.Node node, ItemStack stack, long quantity, boolean primary,
             Origin origin, double path) {
             if (quantity <= 0) return;
+            if (node.isHandoff()) {
+                handoffItem(node, stack, quantity, primary, origin, path);
+                return;
+            }
+            int target = node.next;
             if (target < 0) send(stack, quantity, primary);
             else {
                 LotQueue queue = graph.input.get(target);
                 queue.add(stack.copy(), quantity, false, primary, false, origin, path);
                 if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
             }
+        }
+
+        private void produceFluid(WorkGraph graph, CenterGraph.Node node, FluidStack fluid, long quantity,
+            Origin origin, double path) {
+            if (quantity <= 0) return;
+            if (node.isHandoff()) {
+                handoffFluid(node, fluid, quantity, origin, path);
+                return;
+            }
+            int target = node.next;
+            if (target < 0) addOutputFluid(fluid, quantity);
+            else {
+                FluidLotQueue queue = graph.fluidInput.get(target);
+                queue.add(fluid, quantity, false, origin, path);
+                if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
+            }
+        }
+
+        private void handoffItem(CenterGraph.Node node, ItemStack stack, long quantity, boolean primary, Origin origin,
+            double path) {
+            String[] tags = CenterGraph.tags(stack);
+            if (node.isExplicitHandoff()) {
+                for (int downstream = graphIndex + 1; downstream < graphs.size(); downstream++) {
+                    WorkGraph target = graphs.get(downstream);
+                    if (target.graph.id != node.handoffGraphId) continue;
+                    int entry = target.graph.entry(stack, tags);
+                    LotQueue queue = target.input.get(entry);
+                    queue.add(stack.copy(), quantity, false, primary, false, origin, path);
+                    if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
+                    return;
+                }
+                blockedByChainTarget = true;
+                send(stack, quantity, primary);
+                return;
+            }
+            for (int downstream = graphIndex + 1; downstream < graphs.size(); downstream++) {
+                WorkGraph target = graphs.get(downstream);
+                if (!target.graph.fallback() && target.graph.matches(stack, tags)) {
+                    int entry = target.graph.entry(stack, tags);
+                    LotQueue queue = target.input.get(entry);
+                    queue.add(stack.copy(), quantity, false, primary, false, origin, path);
+                    if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
+                    return;
+                }
+            }
+            send(stack, quantity, primary);
+        }
+
+        private void handoffFluid(CenterGraph.Node node, FluidStack fluid, long quantity, Origin origin, double path) {
+            if (node.isExplicitHandoff()) {
+                for (int downstream = graphIndex + 1; downstream < graphs.size(); downstream++) {
+                    WorkGraph target = graphs.get(downstream);
+                    if (target.graph.id != node.handoffGraphId) continue;
+                    int entry = target.graph.entryForFluid(fluid);
+                    FluidLotQueue queue = target.fluidInput.get(entry);
+                    queue.add(fluid, quantity, false, origin, path);
+                    if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
+                    return;
+                }
+                blockedByChainTarget = true;
+                addOutputFluid(fluid, quantity);
+                return;
+            }
+            for (int downstream = graphIndex + 1; downstream < graphs.size(); downstream++) {
+                WorkGraph target = graphs.get(downstream);
+                if (target.graph.acceptsFluidOnly() && target.graph.matchesFluid(fluid)) {
+                    int entry = target.graph.entryForFluid(fluid);
+                    FluidLotQueue queue = target.fluidInput.get(entry);
+                    queue.add(fluid, quantity, false, origin, path);
+                    if (queue.lots.size() > MAX_LOTS) failed = workLimitReached = true;
+                    return;
+                }
+            }
+            addOutputFluid(fluid, quantity);
         }
 
         private void send(ItemStack stack, boolean eligible) {
@@ -1440,17 +1864,24 @@ public final class CenterPlanner {
             double idleEU = 0, hold = 0;
             for (CenterModule module : MODULES) {
                 int i = module.ordinal();
-                for (int g = 0; g < best[i]; g++) {
-                    hold += weight[i] * module.steamRate * GRADE_STEAM[g] * counts[i][g] * .20;
-                    idleEU += weight[i] * module.standbyEU * counts[i][g];
-                }
+                int bayCount = compiledSet != null ? compiledSet.bayCount(module) : module.bayCount(acceptedCounts[i]);
+                if (bayCount <= 0) continue;
+                long steamHold = compiledSet != null ? compiledSet.baySteamHoldSum(module)
+                    : module.baySteamHoldSum(acceptedCounts[i]);
+                long standbyEu = compiledSet != null ? compiledSet.bayStandbyEuSum(module)
+                    : module.bayStandbyEuSum(acceptedCounts[i]);
+                hold += weight[i] * steamHold * .20;
+                idleEU += weight[i] * standbyEu;
             }
             if (idleEU > 0) idleEU += CONTROL_EU[tier];
             long processingEnergy = ignoreEnergy ? 0 : bill(recipeEU);
             long maintenanceEnergy = ignoreEnergy ? 0 : bill(idleEU * ticks * scale * euMultiplier);
             long energy = Math.addExact(processingEnergy, maintenanceEnergy);
             // Do not stretch a recipe's fixed time to hide insufficient supply.
-            if (!ignoreEnergy && (maxEUt < energy / ticks + (energy % ticks == 0 ? 0 : 1))) return null;
+            if (!ignoreEnergy && (maxEUt < energy / ticks + (energy % ticks == 0 ? 0 : 1))) {
+                blockedByEnergy = true;
+                return null;
+            }
             if (!settleBoosts()) {
                 workLimitReached = true;
                 return null;
@@ -1518,15 +1949,15 @@ public final class CenterPlanner {
             && ordinaryInputs(recipe);
     }
 
-    private static GTRecipe findWithoutFluidStock(RecipeMap<?> map, CenterGraph.Node node, ItemStack[] items,
+    private static GTRecipe findWithoutFluidStock(RecipeMap<?> map, CenterGraph graph, int stepIndex, ItemStack[] items,
         long voltage, int heat) {
-        if (map == null || !map.containsInput(items[0])) return null;
+        if (map == null || items.length == 0 || !map.containsInput(items[0])) return null;
         for (GTRecipe recipe : map.getAllRecipes()) {
             if (recipe.mFluidInputs.length == 0 || recipe.mEUt > voltage * map.getAmperage()
                 || !usableRecipe(recipe, heat)) continue;
             boolean accepted = true;
             for (FluidStack fluid : recipe.mFluidInputs) {
-                if (fluid != null && !node.acceptsAuxiliary(fluid)) {
+                if (fluid != null && !graph.acceptsAuxiliary(stepIndex, fluid)) {
                     accepted = false;
                     break;
                 }
@@ -1553,7 +1984,7 @@ public final class CenterPlanner {
     }
 
     static long recipeVoltage(CenterProcess process, int tier, long suppliedVoltage) {
-        return process.module.standbyEU == 0 ? VOLTAGE[tier] : suppliedVoltage;
+        return CenterPhase2Logic.effectiveRecipeVoltage(process, suppliedVoltage);
     }
 
     private static boolean ordinaryInputs(GTRecipe recipe) {

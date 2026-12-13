@@ -142,7 +142,7 @@ final class CenterContractHelpers {
     }
 
     static CenterGraph.Node node(CenterProcess process, int... targets) {
-        return new CenterGraph.Node(process, targets);
+        return new CenterGraph.Node(process, targets.length > 0 ? targets[0] : CenterGraph.BUS);
     }
 
     static int[][] modules(CenterGraph graph, int grade) {

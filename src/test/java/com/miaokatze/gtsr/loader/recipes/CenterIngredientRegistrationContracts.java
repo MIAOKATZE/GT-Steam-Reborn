@@ -108,7 +108,7 @@ public final class CenterIngredientRegistrationContracts {
                     .getAsString());
             report.addProperty("gtJar", snapshot.jar.toString());
             report.addProperty("gtJarSha256", snapshot.jarHash);
-            report.addProperty("directEnums", 76);
+            report.addProperty("directEnums", 74);
             report.addProperty("supportEnums", 3);
             report.addProperty("orePairs", 29);
             report.addProperty("fluidInputs", 2);
@@ -431,8 +431,8 @@ public final class CenterIngredientRegistrationContracts {
             check(("direct".equals(role) ? expected : support).add(enumKey(entry)), "unique reviewed enum dependency");
         }
         check(
-            expected.size() == 76 && support.equals(SUPPORT),
-            "reviewed scope is 76 direct and three support entries");
+            expected.size() == 74 && support.equals(SUPPORT),
+            "reviewed scope is 74 direct and three support entries");
         for (JsonElement value : manifest.getAsJsonArray("ores")) {
             JsonObject entry = value.getAsJsonObject();
             check(ores.add(text(entry, "prefix") + "/" + text(entry, "material")), "unique reviewed ore pair");

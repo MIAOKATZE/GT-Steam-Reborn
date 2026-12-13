@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,10 +14,12 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.StatCollector;
@@ -61,6 +64,7 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
@@ -73,6 +77,7 @@ import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBusCompressed;
+import gregtech.api.metatileentity.implementations.MTEHatchMultiInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBusCompressed;
@@ -90,10 +95,15 @@ import gregtech.api.util.VoidProtectionHelper;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.client.GTSoundLoop;
+import gregtech.common.tileentities.machines.IDualInputHatch;
+import gregtech.common.tileentities.machines.IDualInputInventory;
+import gregtech.common.tileentities.machines.IRecipeProcessingAwareHatch;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 import io.netty.buffer.ByteBuf;
+import mcp.mobius.waila.api.IWailaConfigHandler;
+import mcp.mobius.waila.api.IWailaDataAccessor;
 import tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti;
 
 /**
@@ -175,8 +185,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private final int[] modules = new int[36], grades = new int[36];
+    private final int[][] bayGradeCounts = new int[CenterModule.MODULE_COUNT][CenterModule.GRADES];
     private final List<CenterGraph> graphs = new ArrayList<>();
+    private CenterGraph.CompiledGraphSet compiledGraphs;
     private long graphRevision, nextGraphId = 1;
+    private IdleReason lastIdleReason = IdleReason.INCOMPLETE_STRUCTURE;
+    private long lastIdleRequiredEut;
+    private long lastIdleAvailableEut;
+    private String lastIdleDetail = "";
+    private boolean lastBlockedByEnergyTier, lastBlockedByEnergy, lastBlockedBySteam, lastBlockedByMissingModule,
+        lastBlockedByChainTarget, lastBlockedByMissingFluid, lastNoMatchingGraph, lastQueueWaiting, lastOutputBlocked,
+        lastHadAnyInput;
     private int defaultRouteKey = -1;
     private List<CenterGraph> defaultRoute;
     private boolean configuredGraphs;
@@ -485,9 +504,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             structure.appendStructureErrors(errors);
             return;
         }
-        checkHasInputBus(errors);
+        if (!hasValidDualPort(mDualInputHatches)) checkHasInputBus(errors);
         checkHasOutputBus(errors);
-        checkHasInputHatch(errors);
+        if (!hasValidDualFluidPort(mDualInputHatches)) checkHasInputHatch(errors);
         checkHasOutputHatch(errors);
         checkPortLimit(errors);
         if (!structure.isExecutionReady(te)) GtsrStructureRecovery.markUnknown(this);
@@ -538,35 +557,35 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         steamHatches.clear();
         coolingHatches.clear();
         structure.collectHatches(te, (hatch, casingTexture) -> {
-            MTEHatch port = (MTEHatch) hatch.getMetaTileEntity();
-            Class<?> type = port.getClass();
-            if (isCoolingPort(port)) coolingHatches.add((MTESteamCoolingHatch) port);
-            else if (isSteamPort(port)) steamHatches.add(port);
-            else if (type == MTEHatchEnergyMulti.class) {
-                addMultiAmpEnergyInputToMachineList(hatch, casingTexture);
-                return;
-            } else {
-                addToMachineList(hatch, casingTexture);
-                return;
+            IMetaTileEntity meta = hatch.getMetaTileEntity();
+            if (meta instanceof MTEHatch port) {
+                if (isCoolingPort(port)) {
+                    coolingHatches.add((MTESteamCoolingHatch) port);
+                    port.updateTexture(casingTexture);
+                    return;
+                }
+                if (isSteamPort(port)) {
+                    steamHatches.add(port);
+                    port.updateTexture(casingTexture);
+                    return;
+                }
+                if (port instanceof MTEHatchEnergyMulti) {
+                    addMultiAmpEnergyInputToMachineList(hatch, casingTexture);
+                    return;
+                }
             }
-            port.updateTexture(casingTexture);
+            addToMachineList(hatch, casingTexture);
         });
     }
 
     static boolean acceptsPort(IMetaTileEntity meta) {
+        if (meta instanceof IDualInputHatch) return true;
         if (!(meta instanceof MTEHatch hatch)) return false;
-        Class<?> type = meta.getClass();
-        return type == MTEHatchInput.class || type == MTEHatchInputBus.class
-            || type == MTEHatchInputBusME.class
-            || meta instanceof MTEHatchInput input && CenterMeInputs.supportsFluid(input)
-            || type == MTEHatchOutputBusME.class
-            || type == MTEHatchOutputME.class
-            || type == MTEHatchInputBusCompressed.class
-            || type == MTEHatchOutput.class
-            || type == MTEHatchOutputBus.class
-            || type == MTEHatchOutputBusCompressed.class
-            || type == MTEHatchEnergy.class
-            || type == MTEHatchEnergyMulti.class
+        return hatch instanceof MTEHatchInput || hatch instanceof MTEHatchInputBus
+            || hatch instanceof MTEHatchOutput
+            || hatch instanceof MTEHatchOutputBus
+            || hatch instanceof MTEHatchEnergy
+            || hatch instanceof MTEHatchEnergyMulti
             || isCoolingPort(hatch)
             || isSteamPort(hatch);
     }
@@ -596,14 +615,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private boolean hasRequiredPorts() {
-        return portCount() <= MAX_PORTS && hasValidPort(mInputBusses)
-            && hasValidPort(mOutputBusses)
-            && hasValidPort(mInputHatches)
-            && hasValidPort(mOutputHatches);
+        return CenterPhase2Logic.hasRequiredPorts(
+            portCount(),
+            MAX_PORTS,
+            hasValidPort(mInputBusses),
+            hasValidPort(mOutputBusses),
+            hasValidPort(mInputHatches),
+            hasValidPort(mOutputHatches),
+            hasValidDualPort(mDualInputHatches),
+            hasValidDualFluidPort(mDualInputHatches));
     }
 
     private int portCount() {
-        return mInputBusses.size() + mOutputBusses.size()
+        return mInputBusses.size() + mDualInputHatches.size()
+            + mOutputBusses.size()
             + mInputHatches.size()
             + mOutputHatches.size()
             + mEnergyHatches.size()
@@ -613,8 +638,172 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private static boolean hasValidPort(List<? extends MTEHatch> ports) {
-        for (MTEHatch port : ports) if (port.isValid()) return true;
+        for (MTEHatch port : ports) if (port != null && port.isValid()) return true;
         return false;
+    }
+
+    private static boolean isValidDualHatch(IDualInputHatch dual) {
+        if (dual == null) return false;
+        if (dual instanceof MTEHatch hatch) return hatch.isValid();
+        IGregTechTileEntity base = dual.getBaseMetaTileEntity();
+        return base != null && !base.isDead();
+    }
+
+    private static boolean hasValidDualPort(List<? extends IDualInputHatch> duals) {
+        if (duals == null) return false;
+        for (int i = 0, n = duals.size(); i < n; i++) {
+            if (isValidDualHatch(duals.get(i))) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasValidDualFluidPort(List<? extends IDualInputHatch> duals) {
+        if (duals == null) return false;
+        for (int i = 0, n = duals.size(); i < n; i++) {
+            IDualInputHatch dual = duals.get(i);
+            if (isValidDualHatch(dual) && dual.supportsFluids()) return true;
+        }
+        return false;
+    }
+
+    /** Computes max(h.maxEUInput()) across all valid standard and exotic/multi-amp energy hatches. */
+    public long maxEnergyHatchEuPerTick() {
+        long max = 0L;
+        for (int i = 0, n = mEnergyHatches.size(); i < n; i++) {
+            MTEHatchEnergy hatch = mEnergyHatches.get(i);
+            if (hatch != null && hatch.isValid()) {
+                long v = hatch.maxEUInput();
+                if (v > max) max = v;
+            }
+        }
+        for (int i = 0, n = mExoticEnergyHatches.size(); i < n; i++) {
+            MTEHatch hatch = mExoticEnergyHatches.get(i);
+            if (hatch != null && hatch.isValid()) {
+                long v = hatch.maxEUInput();
+                if (v > max) max = v;
+            }
+        }
+        return max;
+    }
+
+    /** Transition-only rebuild of cached CompiledGraphSet and bayGradeCounts (never called on steady-state ticks). */
+    private void rebuildCompiledGraphs() {
+        for (int m = 0; m < bayGradeCounts.length; m++) {
+            java.util.Arrays.fill(bayGradeCounts[m], 0);
+        }
+        IGregTechTileEntity te = getBaseMetaTileEntity();
+        int mask = te != null ? structure.sectorMask(te) : 0x3F;
+        int tier = te != null ? structure.tier(te) : -1;
+        for (int i = 0; i < grades.length; i++) {
+            int grade = grades[i];
+            if (grade < 1 || grade > CenterModule.GRADES) continue;
+            if (te != null && (mask & (1 << (i / 6))) == 0) continue;
+            CenterModule module = MODULES[modules[i]];
+            if (tier >= 0 && !module.acceptsGrade(grade, tier)) continue;
+            bayGradeCounts[module.ordinal()][grade - 1]++;
+        }
+        CenterGraph.DagValidationResult dag = CenterGraph.validateAcyclic(graphs);
+        if (dag.valid) {
+            compiledGraphs = CenterGraph.rebuildIfChanged(compiledGraphs, graphs, bayGradeCounts);
+        }
+    }
+
+    public CenterGraph.CompiledGraphSet compiledGraphSet() {
+        if (compiledGraphs == null) rebuildCompiledGraphs();
+        return compiledGraphs;
+    }
+
+    public IdleReason idleReason() {
+        return resolveCurrentIdleReason();
+    }
+
+    public long idleRequiredEut() {
+        return lastIdleRequiredEut;
+    }
+
+    public long idleAvailableEut() {
+        return lastIdleAvailableEut;
+    }
+
+    public String idleDetail() {
+        return lastIdleDetail;
+    }
+
+    private void clearPlannerBlockers() {
+        lastBlockedByEnergyTier = false;
+        lastBlockedByEnergy = false;
+        lastBlockedBySteam = false;
+        lastBlockedByMissingModule = false;
+        lastBlockedByChainTarget = false;
+        lastBlockedByMissingFluid = false;
+        lastNoMatchingGraph = false;
+        lastQueueWaiting = false;
+        lastOutputBlocked = false;
+        lastIdleRequiredEut = 0L;
+        lastIdleAvailableEut = maxEnergyHatchEuPerTick();
+        lastIdleDetail = "";
+    }
+
+    private void recordPlannerDiagnostics(CenterPlanner.Session session) {
+        if (session == null) return;
+        lastBlockedByEnergyTier = session.blockedByEnergyHatchTier();
+        lastBlockedByEnergy = session.blockedByEnergy();
+        lastBlockedByMissingModule = session.blockedByMissingModule();
+        lastBlockedByChainTarget = session.blockedByChainTarget();
+        lastBlockedByMissingFluid = session.blockedByMissingFluid();
+        lastNoMatchingGraph = session.noMatchingGraph();
+        lastQueueWaiting = session.queueWaiting();
+        if (lastBlockedByEnergyTier) {
+            lastIdleRequiredEut = session.requiredEnergyTierEut();
+            lastIdleAvailableEut = session.availableEnergyTierEut();
+            lastIdleDetail = lastIdleRequiredEut + " EU/t > " + lastIdleAvailableEut + " EU/t";
+        } else if (lastBlockedByMissingModule && !session.missingModuleName()
+            .isEmpty()) {
+                lastIdleDetail = session.missingModuleName();
+            }
+    }
+
+    private IdleReason resolveCurrentIdleReason() {
+        IGregTechTileEntity te = getBaseMetaTileEntity();
+        boolean running = elapsed < totalTicks || isPreparing();
+        boolean allowed = te != null && te.isAllowedToWork();
+        boolean formed = mMachine && te != null && structure.isExecutionReady(te);
+        boolean maintenance = admissionFault != null || isModuleMigrationPending();
+        boolean ports = hasRequiredPorts();
+        int sectors = te != null ? structure.sectorMask(te) : 0;
+        int activeModules = 0;
+        for (int i = 0; i < grades.length; i++) {
+            if (grades[i] > 0 && (sectors & (1 << (i / 6))) != 0) activeModules++;
+        }
+        int totalGraphs = configuredGraphs ? graphs.size() : (activeModules > 0 ? 1 : 0);
+        int enabledGraphs = 0;
+        if (configuredGraphs) {
+            for (int i = 0; i < graphs.size(); i++) if (graphs.get(i).enabled) enabledGraphs++;
+        } else if (activeModules > 0) {
+            enabledGraphs = 1;
+        }
+        boolean outputFull = !pendingItems.isEmpty() || !pendingFluids.isEmpty() || lastOutputBlocked;
+        lastIdleReason = IdleReason.resolve(
+            new IdleReason.Snapshot(
+                running,
+                allowed,
+                formed,
+                maintenance,
+                ports,
+                activeModules > 0,
+                totalGraphs,
+                enabledGraphs,
+                outputFull,
+                lastHadAnyInput,
+                lastQueueWaiting,
+                lastBlockedByEnergyTier,
+                lastBlockedByEnergy,
+                lastBlockedBySteam,
+                lastBlockedByMissingModule,
+                lastBlockedByChainTarget,
+                lastBlockedByMissingFluid,
+                lastNoMatchingGraph));
+        return lastIdleReason;
     }
 
     @Override
@@ -766,6 +955,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             mirrorBatchOutputs();
             grades[slot] = 0;
             if (installedModuleCount > 0) installedModuleCount--;
+            rebuildCompiledGraphs();
             discardPlanning();
             routeCache.clear();
             te.markDirty();
@@ -794,6 +984,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             modules[slot] = module.ordinal();
             grades[slot] = grade;
             installedModuleCount++;
+            rebuildCompiledGraphs();
             discardPlanning();
             routeCache.clear();
             te.markDirty();
@@ -884,6 +1075,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (steamFluid != null) tag.setString("SteamFluid", steamFluid.getName());
         tag.setLong("Power", getMaxInputEu());
         tag.setLong("Voltage", getMaxInputVoltage());
+        tag.setLong("MaxEnergyHatchEuPerTick", maxEnergyHatchEuPerTick());
+        IdleReason reason = resolveCurrentIdleReason();
+        tag.setString("IdleReason", reason.name());
+        tag.setString("IdleReasonKey", reason.translationKey);
+        tag.setLong("IdleRequiredEut", lastIdleRequiredEut);
+        tag.setLong("IdleAvailableEut", lastIdleAvailableEut);
+        tag.setString("IdleDetail", lastIdleDetail);
         NBTTagList boosts = new NBTTagList();
         for (int i = 0; i < boostFluids.length; i++) {
             NBTTagCompound row = new NBTTagCompound();
@@ -982,11 +1180,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (graph.id == 0) graph = graph.withId(sequence++);
             next.add(graph);
         }
+        if (!CenterGraph.validateAcyclic(next).valid) return false;
         graphs.clear();
         graphs.addAll(next);
         configuredGraphs = true;
         nextGraphId = sequence;
         graphRevision++;
+        rebuildCompiledGraphs();
         discardPlanning();
         routeCache.clear();
         planningRootLimit = maxPlanningRoots();
@@ -1157,6 +1357,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 if (structure.moduleBroken(i, module, grades[i])) {
                     grades[i] = 0;
                     if (installedModuleCount > 0) installedModuleCount--;
+                    rebuildCompiledGraphs();
                     discardPlanning();
                     routeCache.clear();
                     te.markDirty();
@@ -1228,6 +1429,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 planningRootLimit = maxPlanningRoots();
                 plannedTier = tier;
                 plannedMask = mask;
+                rebuildCompiledGraphs();
                 towerFireboxSynced = false;
                 checkStructure(true, te);
             } else if (mask != 0 && structure.hatchesNeedBinding(te)) {
@@ -1333,13 +1535,19 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             return;
         }
         if (queueMode && batch == null) planningRootLimit = maxPlanningRoots();
-        if (batch == null) admission = null;
+        if (batch == null) {
+            recordPlannerDiagnostics(completedPlan);
+            admission = null;
+        }
         nextProbe = tick + 20;
         if (batch != null) {
             long measured = CenterTickTiming.begin();
             try {
-                if (commit(te, batch, tier)) nextProbe = tick + 1;
-                else if (admission != null && admission.outputBlocked) {
+                if (commit(te, batch, tier)) {
+                    clearPlannerBlockers();
+                    nextProbe = tick + 1;
+                } else if (admission != null && admission.outputBlocked) {
+                    lastOutputBlocked = true;
                     // Retain the unpaid plan while waiting for output space, never the native output transaction.
                     planning = completedPlan;
                 } else admission = null;
@@ -1350,17 +1558,31 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     /**
-     * Zero-allocation fast pre-check before opening an {@link Admission}: if no ME input bus is present
-     * and every physical input bus slot is empty, {@code admission.itemSnapshots} is guaranteed empty.
+     * Zero-allocation fast pre-check before opening an {@link Admission}: respects ME input buses,
+     * {@link IDualInputHatch} / {@link IRecipeProcessingAwareHatch} hatches, physical item buses,
+     * and fluid-only graphs when fluid hatches hold stock.
      */
     private boolean canSkipEmptyAdmission() {
         boolean hasMeInputBus = false;
+        boolean hasDualOrAwareHatch = false;
         boolean hasPhysicalItem = false;
-        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
+        if (!mDualInputHatches.isEmpty()) {
+            for (int i = 0, n = mDualInputHatches.size(); i < n; i++) {
+                if (isValidDualHatch(mDualInputHatches.get(i))) {
+                    hasDualOrAwareHatch = true;
+                    break;
+                }
+            }
+        }
+        for (int i = 0, n = mInputBusses.size(); i < n && !hasDualOrAwareHatch; i++) {
             MTEHatchInputBus bus = mInputBusses.get(i);
             if (bus == null || !bus.isValid()) continue;
-            if (bus instanceof MTEHatchInputBusME) {
+            if (bus.getClass() == MTEHatchInputBusME.class) {
                 hasMeInputBus = true;
+                break;
+            }
+            if (bus instanceof IRecipeProcessingAwareHatch) {
+                hasDualOrAwareHatch = true;
                 break;
             }
             if (bus instanceof MTEHatchInputBusCompressed packed) {
@@ -1377,7 +1599,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
                     if (!bus.isValidSlot(s)) continue;
                     ItemStack stack = tile.getStackInSlot(s);
-                    if (stack != null && stack.stackSize > 0) {
+                    if (stack != null && stack.stackSize > 0 && !isVirtualCircuitStack(stack)) {
                         hasPhysicalItem = true;
                         break;
                     }
@@ -1385,12 +1607,61 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
             if (hasPhysicalItem) break;
         }
-        return CenterSteadyStateGate.shouldSkipEmptyAdmission(hasMeInputBus, hasPhysicalItem);
+        boolean hasFluidOnlyGraph = false;
+        if (!hasMeInputBus && !hasDualOrAwareHatch && !hasPhysicalItem) {
+            for (int i = 0, n = graphs.size(); i < n; i++) {
+                CenterGraph g = graphs.get(i);
+                if (g.enabled && g.acceptsFluidOnly()) {
+                    hasFluidOnlyGraph = true;
+                    break;
+                }
+            }
+        }
+        boolean hasInputFluid = false;
+        if (hasFluidOnlyGraph) {
+            for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+                MTEHatchInput hatch = mInputHatches.get(i);
+                if (hatch == null || !hatch.isValid()) continue;
+                if (CenterMeInputs.supportsFluid(hatch) || hatch instanceof IRecipeProcessingAwareHatch) {
+                    hasInputFluid = true;
+                    break;
+                }
+                if (hatch instanceof MTEHatchMultiInput multi) {
+                    for (FluidStack f : multi.getStoredFluid()) {
+                        if (f != null && f.amount > 0) {
+                            hasInputFluid = true;
+                            break;
+                        }
+                    }
+                } else {
+                    FluidStack f = hatch.getFluid();
+                    if (f != null && f.amount > 0) hasInputFluid = true;
+                }
+                if (hasInputFluid) break;
+            }
+        }
+        return CenterPhase2Logic.shouldSkipEmptyAdmission(
+            hasMeInputBus,
+            hasDualOrAwareHatch,
+            hasPhysicalItem,
+            hasFluidOnlyGraph,
+            hasInputFluid);
+    }
+
+    private static boolean hasFluidOnlyGraph(List<CenterGraph> sourceGraphs) {
+        if (sourceGraphs == null) return false;
+        for (int i = 0, n = sourceGraphs.size(); i < n; i++) {
+            CenterGraph g = sourceGraphs.get(i);
+            if (g.enabled && g.acceptsFluidOnly()) return true;
+        }
+        return false;
     }
 
     private void openPlanningSession(IGregTechTileEntity te, long tick, int tier, int mask, long deadline) {
         if (admission == null) {
             if (canSkipEmptyAdmission()) {
+                lastHadAnyInput = false;
+                clearPlannerBlockers();
                 planningRootLimit = maxPlanningRoots();
                 nextProbe = tick + 20;
                 return;
@@ -1435,12 +1706,16 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
             if (admission.phase < 2) return;
         }
-        if (admission.itemSnapshots.isEmpty()) {
+        boolean allowFluidOnly = hasFluidOnlyGraph(admission.sourceGraphs) && !admission.fluidSnapshots.isEmpty();
+        if (admission.itemSnapshots.isEmpty() && !allowFluidOnly) {
+            lastHadAnyInput = false;
+            clearPlannerBlockers();
             admission = null;
             planningRootLimit = maxPlanningRoots();
             nextProbe = tick + 20;
             return;
         }
+        lastHadAnyInput = true;
         if (System.nanoTime() >= deadline) return;
         long fragments = CenterTickTiming.begin();
         boolean fluidsReady;
@@ -1455,6 +1730,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         if (!fluidsReady || System.nanoTime() >= deadline) return;
         long setup = CenterTickTiming.begin();
+        CenterGraph.CompiledGraphSet precompiled = compiledGraphs;
         planning = new CenterPlanner.Session(
             admission.sourceGraphs,
             admission.itemSnapshots.toArray(new ItemStack[0]),
@@ -1462,7 +1738,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             admission.moduleCounts,
             tier,
             Integer.bitCount(mask),
-            getMaxInputVoltage(),
+            maxEnergyHatchEuPerTick(),
             getMaxInputEu(),
             CenterPlanner.HEAT[tier],
             getBaseMetaTileEntity().getWorld()
@@ -1472,7 +1748,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             planningRootLimit,
             plannedBatchMode ? getMaxBatchSize() : 1,
             routeCache,
-            graphRevision);
+            graphRevision,
+            precompiled);
         planning.queueMode(queueMode);
         advancePreparation(tick);
         CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SESSION, setup);
@@ -1495,11 +1772,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int key = (wash ? 1 : 0) | (spin ? 2 : 0);
         if (defaultRouteKey == key) return defaultRoute;
         List<CenterGraph.Node> nodes = new ArrayList<>();
-        nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { wash || spin ? 1 : -1 }));
-        if (wash) nodes.add(new CenterGraph.Node(CenterProcess.WASHER, new int[] { spin ? 2 : -1 }));
+        nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, wash || spin ? 1 : CenterGraph.BUS));
+        if (wash) nodes.add(new CenterGraph.Node(CenterProcess.WASHER, spin ? 2 : CenterGraph.BUS));
         if (spin) {
-            nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, new int[] { nodes.size() + 1 }));
-            nodes.add(new CenterGraph.Node(CenterProcess.CENTRIFUGE, new int[0]));
+            nodes.add(new CenterGraph.Node(CenterProcess.CRUSHER, nodes.size() + 1));
+            nodes.add(new CenterGraph.Node(CenterProcess.CENTRIFUGE, CenterGraph.BUS));
         }
         defaultRoute = Collections.singletonList(new CenterGraph(0, true, Collections.emptyList(), nodes));
         defaultRouteKey = key;
@@ -1518,10 +1795,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private boolean commit(IGregTechTileEntity te, CenterPlanner.Batch batch, int tier) {
         long validationTime = CenterTickTiming.begin();
         if (admission != null) admission.outputBlocked = false;
-        if (!structure.isNewBatchReady(te) || batch.consumed.isEmpty()) return false;
+        if (!structure.isNewBatchReady(te) || (batch.consumed.isEmpty() && batch.consumedFluids.isEmpty()))
+            return false;
+        // Re-verify Energy Hatch Voltage-Tier Gate at commit time so hatch swaps mid-planning can never bypass it.
+        long liveMaxHatchEu = maxEnergyHatchEuPerTick();
+        if (!debugIgnoreEnergy && batch.maxRequiredEut > liveMaxHatchEu) {
+            lastBlockedByEnergyTier = true;
+            lastIdleRequiredEut = batch.maxRequiredEut;
+            lastIdleAvailableEut = liveMaxHatchEu;
+            lastIdleDetail = batch.maxRequiredEut + " EU/t > " + liveMaxHatchEu + " EU/t";
+            return false;
+        }
         boolean meOutput = hasMeOutput();
         double capacity = outputCapacityRatio(batch, meOutput);
         if (capacity < 1) {
+            lastOutputBlocked = true;
             if (admission != null && meOutput) admission.outputBlocked = true;
             if (batch.roots > 1 && !meOutput) planningRootLimit = Math.max(1, (int) (batch.roots * capacity));
             return false;
@@ -1530,6 +1818,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (payment == null || payment.batch != batch || !payment.ready() || !payment.validate()) return false;
         // Total tank capacity only bounds the batch size. Native staging also checks fluid identity and locks.
         if (!meOutput && !batch.outputFluids.isEmpty() && stageFluidOutputs(batch.outputFluids) == null) {
+            lastOutputBlocked = true;
             payment.outputBlocked = true;
             return false;
         }
@@ -1546,61 +1835,81 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             supply.addAll(payment.tanks);
             accepted = chooseSteam(batch, tier, dedicated, ingredients, nextSteamAccount);
             if (accepted < 0) accepted = chooseSteam(batch, tier, supply, ingredients, nextSteamAccount);
-            if (accepted < 0) return false;
+            if (accepted < 0) {
+                lastBlockedBySteam = true;
+                return false;
+            }
         }
         SteamFuel fuel = SteamFuel.values()[accepted];
         int duration = steamDuration(batch.ticks, fuel);
-        if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) return false;
+        if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) {
+            lastBlockedByEnergy = true;
+            return false;
+        }
         CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_VALIDATION, validationTime);
         long debitTime = CenterTickTiming.begin();
         // AE inventory hooks publish each quantity change. Persist each touched bus once per paid batch.
         Set<MTEHatchInputBusCompressed> compressed = null;
-        int appliedItems = 0, appliedFluids = 0;
-        String paying = "item";
+        List<IRecipeProcessingAwareHatch> awareWindow = startAwareHatchWindow();
+        List<CenterPhase2Logic.DebitOperation> operations = new ArrayList<>(debits.size() + ingredients.size());
+        final int itemCount = debits.size();
+        for (var debit : debits.entrySet()) {
+            Slot slot = debit.getKey();
+            ItemStack expected = payment.itemIdentity.get(slot);
+            if (slot instanceof CompressedSlot cSlot) {
+                if (compressed == null) compressed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+                compressed.add(cSlot.bus);
+            }
+            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
+
+                @Override
+                public long take(long amount) {
+                    int qty = (int) amount;
+                    return slot instanceof CompressedSlot cSlot ? cSlot.extract(qty) : slot.take(qty);
+                }
+
+                @Override
+                public boolean restore(long amount) {
+                    return slot.restore(expected, (int) amount);
+                }
+            }, debit.getValue()));
+        }
+        for (var debit : ingredients.entrySet()) {
+            FluidSlot slot = debit.getKey();
+            FluidStack expected = payment.fluidIdentity.get(slot);
+            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
+
+                @Override
+                public long take(long amount) {
+                    return slot.takeLong(amount);
+                }
+
+                @Override
+                public boolean restore(long amount) {
+                    return slot.restore(expected, amount);
+                }
+            }, debit.getValue()));
+        }
+        CenterPhase2Logic.AtomicDebitOutcome outcome;
+        boolean awareWindowFailed = false;
         try {
-            for (var debit : debits.entrySet()) {
-                int taken;
-                if (debit.getKey() instanceof CompressedSlot slot) {
-                    if (compressed == null) compressed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-                    compressed.add(slot.bus);
-                    taken = slot.extract(debit.getValue());
-                } else taken = debit.getKey()
-                    .take(debit.getValue());
-                if (taken != debit.getValue()) {
-                    paymentFault(
-                        te,
-                        payment,
-                        appliedItems,
-                        appliedFluids,
-                        taken,
-                        taken < 0 ? "item:native_window" : "item");
-                    return false;
-                }
-                appliedItems++;
-            }
-            paying = "fluid";
-            for (var debit : ingredients.entrySet()) {
-                long taken = debit.getKey()
-                    .takeLong(debit.getValue());
-                if (taken != debit.getValue()) {
-                    paymentFault(te, payment, appliedItems, appliedFluids, taken, "fluid");
-                    return false;
-                }
-                appliedFluids++;
-            }
-        } catch (RuntimeException failure) {
-            paymentFault(
-                te,
-                payment,
-                appliedItems,
-                appliedFluids,
-                -1,
-                paying + ":"
-                    + failure.getClass()
-                        .getName());
-            return false;
+            outcome = CenterPhase2Logic.executeAtomicDebits(operations);
         } finally {
+            if (!endAwareHatchWindow(awareWindow)) awareWindowFailed = true;
             if (compressed != null) compressed.forEach(MTEHatchInputBusCompressed::markDirty);
+        }
+        if (!outcome.committed) {
+            if (!outcome.rolledBackCleanly) {
+                boolean itemFailure = outcome.failedIndex < itemCount;
+                int appliedItems = itemFailure ? outcome.failedIndex : itemCount;
+                int appliedFluids = itemFailure ? 0 : outcome.failedIndex - itemCount;
+                String reason = itemFailure ? (outcome.actualAtFailure < 0 ? "item:native_window" : "item") : "fluid";
+                paymentFault(te, payment, appliedItems, appliedFluids, outcome.actualAtFailure, reason);
+            }
+            return false;
+        }
+        if (awareWindowFailed) {
+            return false;
         }
         CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_DEBIT, debitTime);
         long publicationTime = CenterTickTiming.begin();
@@ -2093,7 +2402,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     if (cursor < slots.size()) {
                         Slot slot = slots.get(cursor++);
                         ItemStack item = slot.get();
-                        if (item != null && item.stackSize > 0) {
+                        if (item != null && item.stackSize > 0 && !isVirtualCircuitStack(item)) {
                             ItemStack snapshot = item.copy();
                             itemSnapshots.add(snapshot);
                             ItemId key = CenterPlanner.itemKey(snapshot);
@@ -2222,9 +2531,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 index < items ? debit.getValue() : index == items && actual >= 0 && "item".equals(reason) ? actual : 0);
             row.setBoolean("Uncertain", index == items && actual < 0 && reason.startsWith("item:"));
             row.setInteger("Slot", debit.getKey().index);
-            row.setInteger("X", debit.getKey().te.getXCoord());
-            row.setInteger("Y", debit.getKey().te.getYCoord());
-            row.setInteger("Z", debit.getKey().te.getZCoord());
+            if (debit.getKey().te != null) {
+                row.setInteger("X", debit.getKey().te.getXCoord());
+                row.setInteger("Y", debit.getKey().te.getYCoord());
+                row.setInteger("Z", debit.getKey().te.getZCoord());
+            }
             receipts.appendTag(row);
             index++;
         }
@@ -2240,10 +2551,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 index < fluids ? debit.getValue()
                     : index == fluids && actual >= 0 && "fluid".equals(reason) ? actual : 0);
             row.setBoolean("Uncertain", index == fluids && actual < 0 && reason.startsWith("fluid:"));
-            var tile = debit.getKey().tank.getBaseMetaTileEntity();
-            row.setInteger("X", tile.getXCoord());
-            row.setInteger("Y", tile.getYCoord());
-            row.setInteger("Z", tile.getZCoord());
+            var tile = debit.getKey().tank != null ? debit.getKey().tank.getBaseMetaTileEntity() : null;
+            if (tile != null) {
+                row.setInteger("X", tile.getXCoord());
+                row.setInteger("Y", tile.getYCoord());
+                row.setInteger("Z", tile.getZCoord());
+            }
             receipts.appendTag(row);
             index++;
         }
@@ -2254,6 +2567,59 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         te.markDirty();
     }
 
+    private static boolean isVirtualCircuitStack(ItemStack stack) {
+        if (stack == null) return false;
+        boolean isCircuit = ItemList.Circuit_Integrated.hasBeenSet()
+            && stack.getItem() == ItemList.Circuit_Integrated.getItem();
+        return CenterPhase2Logic.isVirtualCircuitOrCatalyst(isCircuit, false, stack.stackSize);
+    }
+
+    private List<IRecipeProcessingAwareHatch> startAwareHatchWindow() {
+        List<IRecipeProcessingAwareHatch> active = new ArrayList<>();
+        Set<IRecipeProcessingAwareHatch> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
+            MTEHatchInputBus bus = mInputBusses.get(i);
+            if (bus == null || !bus.isValid()) continue;
+            if (CenterPhase2Logic.usesDirectMePath(bus.getClass() == MTEHatchInputBusME.class)) continue;
+            if (bus instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
+                aware.startRecipeProcessing();
+                active.add(aware);
+            }
+        }
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatchInput hatch = mInputHatches.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            if (CenterPhase2Logic.usesDirectMePath(CenterMeInputs.supportsFluid(hatch))) continue;
+            if (hatch instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
+                aware.startRecipeProcessing();
+                active.add(aware);
+            }
+        }
+        for (int i = 0, n = mDualInputHatches.size(); i < n; i++) {
+            IDualInputHatch dual = mDualInputHatches.get(i);
+            if (dual == null || (dual instanceof MTEHatch h && !h.isValid())) continue;
+            if (dual instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
+                aware.startRecipeProcessing();
+                active.add(aware);
+            }
+        }
+        return active;
+    }
+
+    private boolean endAwareHatchWindow(List<IRecipeProcessingAwareHatch> active) {
+        boolean ok = true;
+        for (int i = active.size() - 1; i >= 0; i--) {
+            IRecipeProcessingAwareHatch aware = active.get(i);
+            try {
+                CheckRecipeResult result = aware.endRecipeProcessing(this);
+                if (result != null && !result.wasSuccessful()) ok = false;
+            } catch (RuntimeException failure) {
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
     private static class Slot {
 
         final IGregTechTileEntity te;
@@ -2262,16 +2628,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
         Slot(IGregTechTileEntity te, int index) {
             this.te = te;
-            this.owner = te.getMetaTileEntity();
+            this.owner = te == null ? null : te.getMetaTileEntity();
             this.index = index;
         }
 
         ItemStack get() {
-            return te.getStackInSlot(index);
+            return te == null ? null : te.getStackInSlot(index);
         }
 
         boolean has(ItemStack expected, int quantity) {
-            if (te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid()) return false;
+            if (te == null || te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid())
+                return false;
             ItemStack live = get();
             return live != null && live.stackSize >= quantity
                 && live.isItemEqual(expected)
@@ -2291,6 +2658,27 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int take(int count) {
             ItemStack taken = te.decrStackSize(index, count);
             return taken == null ? 0 : taken.stackSize;
+        }
+
+        boolean restore(ItemStack expected, int count) {
+            if (expected == null || count <= 0) return true;
+            if (te == null || te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid())
+                return false;
+            ItemStack live = get();
+            if (live == null) {
+                ItemStack restored = expected.copy();
+                restored.stackSize = count;
+                te.setInventorySlotContents(index, restored);
+                te.markDirty();
+                return true;
+            }
+            if (live.isItemEqual(expected) && ItemStack.areItemStackTagsEqual(live, expected)) {
+                live.stackSize += count;
+                te.setInventorySlotContents(index, live);
+                te.markDirty();
+                return true;
+            }
+            return false;
         }
     }
 
@@ -2336,6 +2724,32 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 .extractAEItem(index, count, false, true);
             return taken == null ? 0 : (int) taken.getStackSize();
         }
+
+        @Override
+        boolean restore(ItemStack expected, int count) {
+            if (expected == null || count <= 0) return true;
+            if (!bus.isValid()) return false;
+            var inventory = bus.getAEInventory();
+            var current = inventory.getAEStackInSlot(index);
+            if (current == null) {
+                var restored = appeng.util.item.AEItemStack.create(expected.copy());
+                if (restored == null) return false;
+                restored.setStackSize(count);
+                inventory.setStackInSlot(index, restored);
+                bus.markDirty();
+                return true;
+            }
+            ItemStack currentStack = current.getItemStack();
+            if (currentStack != null && currentStack.isItemEqual(expected)
+                && ItemStack.areItemStackTagsEqual(currentStack, expected)) {
+                var updated = current.copy();
+                updated.setStackSize(current.getStackSize() + count);
+                inventory.setStackInSlot(index, updated);
+                bus.markDirty();
+                return true;
+            }
+            return false;
+        }
     }
 
     private static final class MeSlot extends Slot {
@@ -2373,6 +2787,78 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         @Override
         int take(int count) {
             return source.take(count, host);
+        }
+
+        @Override
+        boolean restore(ItemStack expected, int count) {
+            return count <= 0;
+        }
+    }
+
+    private static final class DualItemSlot extends Slot {
+
+        private final ItemStack[] array;
+
+        DualItemSlot(IDualInputHatch hatch, ItemStack[] array, int arrayIndex) {
+            super(hatch != null ? hatch.getBaseMetaTileEntity() : null, arrayIndex);
+            this.array = array;
+        }
+
+        @Override
+        ItemStack get() {
+            if (array == null || index < 0 || index >= array.length) return null;
+            return array[index];
+        }
+
+        @Override
+        boolean has(ItemStack expected, int quantity) {
+            if (owner instanceof MTEHatch hatch && !hatch.isValid()) return false;
+            ItemStack live = get();
+            return live != null && live.stackSize >= quantity
+                && live.isItemEqual(expected)
+                && ItemStack.areItemStackTagsEqual(live, expected);
+        }
+
+        @Override
+        boolean takePackage(ItemStack expected) {
+            ItemStack live = get();
+            if (live == null || live.stackSize < 1 || !ItemStack.areItemStacksEqual(live, expected)) return false;
+            live.stackSize--;
+            if (live.stackSize <= 0) array[index] = null;
+            if (te != null) te.markDirty();
+            return true;
+        }
+
+        @Override
+        int take(int count) {
+            ItemStack live = get();
+            if (live == null || count <= 0) return 0;
+            int taken = Math.min(count, live.stackSize);
+            live.stackSize -= taken;
+            if (live.stackSize <= 0) array[index] = null;
+            if (te != null) te.markDirty();
+            return taken;
+        }
+
+        @Override
+        boolean restore(ItemStack expected, int count) {
+            if (expected == null || count <= 0) return true;
+            if (array == null || index < 0 || index >= array.length) return false;
+            if (owner instanceof MTEHatch hatch && !hatch.isValid()) return false;
+            ItemStack live = array[index];
+            if (live == null) {
+                ItemStack restored = expected.copy();
+                restored.stackSize = count;
+                array[index] = restored;
+                if (te != null) te.markDirty();
+                return true;
+            }
+            if (live.isItemEqual(expected) && ItemStack.areItemStackTagsEqual(live, expected)) {
+                live.stackSize += count;
+                if (te != null) te.markDirty();
+                return true;
+            }
+            return false;
         }
     }
 
@@ -2417,6 +2903,14 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         static int take(MTEHatch tank, int count) {
             FluidStack taken = tank.drain(count, true);
             return taken == null ? 0 : taken.amount;
+        }
+
+        boolean restore(FluidStack expected, long count) {
+            if (expected == null || count <= 0) return true;
+            if (tank == null || !tank.isValid() || count > Integer.MAX_VALUE) return false;
+            FluidStack copy = expected.copy();
+            copy.amount = (int) count;
+            return tank.fill(copy, true) == (int) count;
         }
     }
 
@@ -2463,6 +2957,107 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         long takeLong(long count) {
             return source.take(count);
         }
+
+        @Override
+        boolean restore(FluidStack expected, long count) {
+            return count <= 0;
+        }
+    }
+
+    private static final class MultiFluidSlot extends FluidSlot {
+
+        private final MTEHatchMultiInput multi;
+        private final int tankIndex;
+
+        MultiFluidSlot(MTEHatchMultiInput multi, int tankIndex) {
+            super(multi);
+            this.multi = multi;
+            this.tankIndex = tankIndex;
+        }
+
+        @Override
+        FluidStack get() {
+            if (!multi.isValid()) return null;
+            FluidStack[] stored = multi.getStoredFluid();
+            if (stored == null || tankIndex < 0 || tankIndex >= stored.length) return null;
+            FluidStack contents = stored[tankIndex];
+            if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
+                && PipelessSteamSupport.isSupplyHatch(multi)) return null;
+            return contents;
+        }
+
+        @Override
+        int take(int count) {
+            FluidStack live = get();
+            if (live == null || count <= 0) return 0;
+            FluidStack request = live.copy();
+            request.amount = Math.min(count, live.amount);
+            FluidStack drained = multi.drain(ForgeDirection.UNKNOWN, request, true);
+            return drained == null ? 0 : drained.amount;
+        }
+
+        @Override
+        boolean restore(FluidStack expected, long count) {
+            if (expected == null || count <= 0) return true;
+            if (!multi.isValid() || count > Integer.MAX_VALUE) return false;
+            FluidStack copy = expected.copy();
+            copy.amount = (int) count;
+            return multi.fill(ForgeDirection.UNKNOWN, copy, true) == (int) count;
+        }
+    }
+
+    private static final class DualFluidSlot extends FluidSlot {
+
+        private final IGregTechTileEntity te;
+        private final FluidStack[] array;
+        private final int arrayIndex;
+
+        DualFluidSlot(IDualInputHatch hatch, FluidStack[] array, int arrayIndex) {
+            super(hatch instanceof MTEHatch h ? h : null);
+            this.te = hatch != null ? hatch.getBaseMetaTileEntity() : null;
+            this.array = array;
+            this.arrayIndex = arrayIndex;
+        }
+
+        @Override
+        FluidStack get() {
+            if (tank != null && !tank.isValid()) return null;
+            if (array == null || arrayIndex < 0 || arrayIndex >= array.length) return null;
+            return array[arrayIndex];
+        }
+
+        @Override
+        int take(int count) {
+            FluidStack live = get();
+            if (live == null || count <= 0) return 0;
+            int taken = Math.min(count, live.amount);
+            live.amount -= taken;
+            if (live.amount <= 0) array[arrayIndex] = null;
+            if (te != null) te.markDirty();
+            return taken;
+        }
+
+        @Override
+        boolean restore(FluidStack expected, long count) {
+            if (expected == null || count <= 0) return true;
+            if (count > Integer.MAX_VALUE) return false;
+            if (tank != null && !tank.isValid()) return false;
+            if (array == null || arrayIndex < 0 || arrayIndex >= array.length) return false;
+            FluidStack live = array[arrayIndex];
+            if (live == null) {
+                FluidStack copy = expected.copy();
+                copy.amount = (int) count;
+                array[arrayIndex] = copy;
+                if (te != null) te.markDirty();
+                return true;
+            }
+            if (live.isFluidEqual(expected)) {
+                live.amount += (int) count;
+                if (te != null) te.markDirty();
+                return true;
+            }
+            return false;
+        }
     }
 
     private List<Slot> itemSlots() {
@@ -2476,7 +3071,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
         private final List<Slot> slots;
         private final CenterMeInputs.ItemSources me = new CenterMeInputs.ItemSources();
-        private int physical, index, network;
+        private int physical, index, network, dual;
         private int size = -1;
 
         ItemInputs(List<Slot> slots) {
@@ -2490,7 +3085,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     nextPhysical();
                     return true;
                 }
-                if (bus.getClass() == MTEHatchInputBusME.class) {
+                if (CenterPhase2Logic.usesDirectMePath(bus.getClass() == MTEHatchInputBusME.class)) {
                     MTEHatchInputBusME input = (MTEHatchInputBusME) bus;
                     slots.add(new Slot(input.getBaseMetaTileEntity(), input.getManualSlot()));
                     slots.add(new Slot(input.getBaseMetaTileEntity(), input.getCircuitSlot()));
@@ -2512,11 +3107,29 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 if (index >= size) nextPhysical();
                 return true;
             }
-            if (network >= mInputBusses.size()) return false;
-            int before = me.result.size();
-            me.add(mInputBusses.get(network++));
-            for (int i = before; i < me.result.size(); i++)
-                slots.add(new MeSlot(MTEMineralIntegrationCenter.this, me.result.get(i)));
+            if (network < mInputBusses.size()) {
+                int before = me.result.size();
+                me.add(mInputBusses.get(network++));
+                for (int i = before; i < me.result.size(); i++)
+                    slots.add(new MeSlot(MTEMineralIntegrationCenter.this, me.result.get(i)));
+                return true;
+            }
+            if (dual >= mDualInputHatches.size()) return false;
+            IDualInputHatch hatch = mDualInputHatches.get(dual++);
+            if (hatch != null && (!(hatch instanceof MTEHatch h) || h.isValid())) {
+                Iterator<? extends IDualInputInventory> it = hatch.inventories();
+                while (it != null && it.hasNext()) {
+                    IDualInputInventory inv = it.next();
+                    if (inv == null) continue;
+                    ItemStack[] items = inv.getItemInputs();
+                    if (items == null) continue;
+                    for (int i = 0; i < items.length; i++) {
+                        if (items[i] != null && items[i].stackSize > 0 && !isVirtualCircuitStack(items[i])) {
+                            slots.add(new DualItemSlot(hatch, items, i));
+                        }
+                    }
+                }
+            }
             return true;
         }
 
@@ -2528,17 +3141,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private List<FluidSlot> fluidSlots() {
-        boolean me = false;
-        for (MTEHatchInput hatch : mInputHatches) if (CenterMeInputs.supportsFluid(hatch)) {
-            me = true;
-            break;
+        boolean dynamic = !mDualInputHatches.isEmpty();
+        if (!dynamic) {
+            for (MTEHatchInput hatch : mInputHatches) {
+                if (CenterMeInputs.supportsFluid(hatch) || hatch instanceof MTEHatchMultiInput) {
+                    dynamic = true;
+                    break;
+                }
+            }
         }
-        if (!me && inputFluidSlots != null && inputFluidSlotCount == mInputHatches.size()) return inputFluidSlots;
+        if (!dynamic && inputFluidSlots != null && inputFluidSlotCount == mInputHatches.size()) return inputFluidSlots;
         List<FluidSlot> slots = new ArrayList<>();
         FluidInputs inputs = new FluidInputs(slots);
         while (inputs.step()) {}
         inputFluidSlotCount = mInputHatches.size();
-        inputFluidSlots = me ? null : slots;
+        inputFluidSlots = dynamic ? null : slots;
         return slots;
     }
 
@@ -2546,7 +3163,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
         private final List<FluidSlot> slots;
         private final CenterMeInputs.FluidSources me = new CenterMeInputs.FluidSources();
-        private int physical, network;
+        private int physical, network, dual;
 
         FluidInputs(List<FluidSlot> slots) {
             this.slots = slots;
@@ -2555,13 +3172,44 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean step() {
             if (physical < mInputHatches.size()) {
                 MTEHatchInput hatch = mInputHatches.get(physical++);
-                if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) slots.add(new FluidSlot(hatch));
+                if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) {
+                    if (hatch instanceof MTEHatchMultiInput multi) {
+                        FluidStack[] stored = multi.getStoredFluid();
+                        if (stored != null) {
+                            for (int i = 0; i < stored.length; i++) {
+                                if (stored[i] != null && stored[i].amount > 0) {
+                                    slots.add(new MultiFluidSlot(multi, i));
+                                }
+                            }
+                        }
+                    } else {
+                        slots.add(new FluidSlot(hatch));
+                    }
+                }
                 return true;
             }
-            if (network >= mInputHatches.size()) return false;
-            int before = me.result.size();
-            me.add(mInputHatches.get(network++));
-            for (int i = before; i < me.result.size(); i++) slots.add(new MeFluidSlot(me.result.get(i)));
+            if (network < mInputHatches.size()) {
+                int before = me.result.size();
+                me.add(mInputHatches.get(network++));
+                for (int i = before; i < me.result.size(); i++) slots.add(new MeFluidSlot(me.result.get(i)));
+                return true;
+            }
+            if (dual >= mDualInputHatches.size()) return false;
+            IDualInputHatch hatch = mDualInputHatches.get(dual++);
+            if (hatch != null && hatch.supportsFluids() && (!(hatch instanceof MTEHatch h) || h.isValid())) {
+                Iterator<? extends IDualInputInventory> it = hatch.inventories();
+                while (it != null && it.hasNext()) {
+                    IDualInputInventory inv = it.next();
+                    if (inv == null) continue;
+                    FluidStack[] fluidArr = inv.getFluidInputs();
+                    if (fluidArr == null) continue;
+                    for (int i = 0; i < fluidArr.length; i++) {
+                        if (fluidArr[i] != null && fluidArr[i].amount > 0) {
+                            slots.add(new DualFluidSlot(hatch, fluidArr, i));
+                        }
+                    }
+                }
+            }
             return true;
         }
     }
@@ -2662,9 +3310,54 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public String[] getInfoData() {
-        return new String[] { "Mineral Processing Integration Center", "Pad " + (selectedSlot + 1) + "/36",
+        IdleReason status = idleReason();
+        String statusLine = StatCollector.canTranslate(status.translationKey)
+            ? StatCollector.translateToLocal(status.translationKey)
+            : status.name();
+        if (lastIdleDetail != null && !lastIdleDetail.isEmpty() && status != IdleReason.RUNNING) {
+            statusLine = statusLine + " (" + lastIdleDetail + ")";
+        }
+        return new String[] { "Mineral Processing Integration Center", "Status: " + statusLine,
+            "Max Energy Hatch: " + maxEnergyHatchEuPerTick() + " EU/t", "Pad " + (selectedSlot + 1) + "/36",
             "Batch " + sequence + " · " + elapsed + "/" + totalTicks + " t",
             "Buffered outputs " + pendingItems.size() + "/" + pendingFluids.size() };
+    }
+
+    @Override
+    public void getWailaNBTData(EntityPlayerMP player, TileEntity tile, NBTTagCompound tag, World world, int x, int y,
+        int z) {
+        super.getWailaNBTData(player, tile, tag, world, x, y, z);
+        IdleReason status = idleReason();
+        tag.setString("gtsrIdleReason", status.name());
+        tag.setString("gtsrIdleReasonKey", status.translationKey);
+        tag.setLong("gtsrMaxEnergyHatchEut", maxEnergyHatchEuPerTick());
+        tag.setLong("gtsrIdleRequiredEut", lastIdleRequiredEut);
+        tag.setLong("gtsrIdleAvailableEut", lastIdleAvailableEut);
+        if (lastIdleDetail != null && !lastIdleDetail.isEmpty()) {
+            tag.setString("gtsrIdleDetail", lastIdleDetail);
+        }
+    }
+
+    @Override
+    public void getWailaBody(ItemStack stack, List<String> tip, IWailaDataAccessor accessor,
+        IWailaConfigHandler config) {
+        super.getWailaBody(stack, tip, accessor, config);
+        NBTTagCompound tag = accessor.getNBTData();
+        if (tag == null || !tag.hasKey("gtsrIdleReason")) return;
+        IdleReason status = IdleReason.fromName(tag.getString("gtsrIdleReason"));
+        String key = tag.getString("gtsrIdleReasonKey");
+        String label = (key != null && !key.isEmpty() && StatCollector.canTranslate(key))
+            ? StatCollector.translateToLocal(key)
+            : status.name();
+        String detail = tag.getString("gtsrIdleDetail");
+        if (detail != null && !detail.isEmpty() && status != IdleReason.RUNNING) {
+            tip.add("Status: " + label + " (" + detail + ")");
+        } else {
+            tip.add("Status: " + label);
+        }
+        if (tag.hasKey("gtsrMaxEnergyHatchEut")) {
+            tip.add("Energy Hatch Tier: " + tag.getLong("gtsrMaxEnergyHatchEut") + " EU/t");
+        }
     }
 
     public boolean isModuleMigrationPending() {
@@ -2737,8 +3430,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setBoolean("CenterGraphConfigured", configuredGraphs);
         tag.setBoolean("CenterQueueMode", queueMode);
         tag.setTag("CenterLedger", ledger.save());
-        NBTTagList configs = new NBTTagList(), items = new NBTTagList(), fluids = new NBTTagList();
-        for (CenterGraph graph : graphs) configs.appendTag(graph.save());
+        NBTTagList configs = CenterGraphSchema.saveGraphs(graphs);
+        NBTTagList items = new NBTTagList(), fluids = new NBTTagList();
         for (ItemStack item : pendingItems) {
             NBTTagCompound saved = item.writeToNBT(new NBTTagCompound());
             saved.setInteger("CenterQuantity", item.stackSize);
@@ -2853,21 +3546,19 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         configuredGraphs = tag.getBoolean("CenterGraphConfigured") || configs.tagCount() > 0;
         ledger.load(tag.getTagList("CenterLedger", 10));
         Set<Long> ids = new HashSet<>();
-        for (int i = 0; i < configs.tagCount() && i < CenterGraph.MAX_GRAPHS; i++) {
-            try {
-                CenterGraph graph = CenterGraph.load(configs.getCompoundTagAt(i));
-                if (graph.id >= Long.MAX_VALUE - CenterGraph.MAX_GRAPHS) continue;
-                if (graph.id != 0 && !ids.add(graph.id)) continue;
-                nextGraphId = Math.max(nextGraphId, graph.id + 1);
-                graphs.add(graph);
-            } catch (IllegalArgumentException ignored) {
-                // A malformed graph is not executable.
-            }
+        List<CenterGraph> loadedGraphs = CenterGraphSchema.loadGraphs(configs);
+        for (int i = 0; i < loadedGraphs.size() && graphs.size() < CenterGraph.MAX_GRAPHS; i++) {
+            CenterGraph graph = loadedGraphs.get(i);
+            if (graph == null || graph.id >= Long.MAX_VALUE - CenterGraph.MAX_GRAPHS) continue;
+            if (graph.id != 0 && !ids.add(graph.id)) continue;
+            nextGraphId = Math.max(nextGraphId, graph.id + 1);
+            graphs.add(graph);
         }
         for (int i = 0; i < graphs.size(); i++) if (graphs.get(i).id == 0) graphs.set(
             i,
             graphs.get(i)
                 .withId(nextGraphId++));
+        rebuildCompiledGraphs();
         for (int i = 0; i < items.tagCount() && i < CenterPlanner.MAX_OUTPUTS; i++) {
             NBTTagCompound saved = items.getCompoundTagAt(i);
             ItemStack item = ItemStack.loadItemStackFromNBT(saved);

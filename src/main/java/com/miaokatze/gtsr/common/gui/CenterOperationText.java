@@ -3,20 +3,162 @@
 
 package com.miaokatze.gtsr.common.gui;
 
+import java.util.Locale;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidRegistry;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+import com.miaokatze.gtsr.common.machine.orecenter.IdleReason;
 
-/** Common labels for the synchronized server totals shown by both center interfaces. */
+/** Common labels and header status pill formatting for the synchronized server totals shown by center interfaces. */
 final class CenterOperationText {
 
     static final int ROWS = 14;
     private static final String[] BOOSTS = { "speed", "parallel", "yield", "secondary" };
 
+    /** Color-coded header status pill describing operational state / IdleReason. */
+    static final class StatusPill {
+
+        static final int GREEN_BG = 0xFF1F4732, GREEN_BORDER = 0xFF55B87B, GREEN_TEXT = 0xFFD5F5E1;
+        static final int AMBER_BG = 0xFF4F3B1B, AMBER_BORDER = 0xFFE0A94B, AMBER_TEXT = 0xFFFFE7BA;
+        static final int RED_BG = 0xFF5A2226, RED_BORDER = 0xFFD95B5B, RED_TEXT = 0xFFFFD4D4;
+
+        final String label;
+        final String tooltip;
+        final int bgColor;
+        final int borderColor;
+        final int textColor;
+
+        StatusPill(String label, String tooltip, int bgColor, int borderColor, int textColor) {
+            this.label = label;
+            this.tooltip = tooltip;
+            this.bgColor = bgColor;
+            this.borderColor = borderColor;
+            this.textColor = textColor;
+        }
+    }
+
     private CenterOperationText() {}
+
+    static StatusPill statusPill(NBTTagCompound state) {
+        if (state == null || state.hasNoTags()) {
+            return new StatusPill(
+                "Loading",
+                "Synchronizing machine state...",
+                StatusPill.AMBER_BG,
+                StatusPill.AMBER_BORDER,
+                StatusPill.AMBER_TEXT);
+        }
+        int sectors = Integer.bitCount(state.getInteger("Sectors"));
+        if (state.getInteger("PortLimit") > 0 && state.getInteger("Ports") > state.getInteger("PortLimit")) {
+            String msg = local("native.port_limit", state.getInteger("Ports"), state.getInteger("PortLimit"));
+            return new StatusPill("Port Limit", msg, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT);
+        }
+        if (state.getBoolean("CheckingFormation")) {
+            return new StatusPill(
+                "Checking",
+                local("native.rechecking"),
+                StatusPill.AMBER_BG,
+                StatusPill.AMBER_BORDER,
+                StatusPill.AMBER_TEXT);
+        }
+        if (!state.getBoolean("Formed")) {
+            String msg = local(sectors == 0 ? "native.unformed" : "native.ports");
+            return new StatusPill("Unformed", msg, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT);
+        }
+        if (state.getBoolean("PaymentFault")) {
+            return new StatusPill(
+                "Power Fault",
+                "Insufficient steam or EU to sustain active batch.",
+                StatusPill.RED_BG,
+                StatusPill.RED_BORDER,
+                StatusPill.RED_TEXT);
+        }
+        String idleReason = state.hasKey("IdleReason") ? state.getString("IdleReason") : "";
+        String idleReasonKey = state.hasKey("IdleReasonKey") ? state.getString("IdleReasonKey") : "";
+        String idleDetail = state.hasKey("IdleDetail") ? state.getString("IdleDetail") : "";
+        long idleRequiredEut = state.hasKey("IdleRequiredEut") ? state.getLong("IdleRequiredEut") : 0L;
+        long idleAvailableEut = state.hasKey("IdleAvailableEut") ? state.getLong("IdleAvailableEut") : 0L;
+        if (!idleReason.isEmpty() && !"NONE".equalsIgnoreCase(idleReason) && !"RUNNING".equalsIgnoreCase(idleReason)) {
+            return pillForIdleReason(idleReason, idleReasonKey, idleDetail, idleRequiredEut, idleAvailableEut);
+        }
+        String stage = state.hasKey("WorkStage") ? state.getString("WorkStage") : "idle";
+        if (state.getBoolean("Active") || state.getBoolean("Preprocessing") || !"idle".equals(stage)) {
+            String stageLabel = !"idle".equals(stage) ? local("stage." + stage) : "Running";
+            String detail = state.getInteger("Duration") > 0
+                ? stageLabel + " (" + state.getInteger("Elapsed") + "/" + state.getInteger("Duration") + " t)"
+                : stageLabel;
+            return new StatusPill(
+                stageLabel,
+                detail,
+                StatusPill.GREEN_BG,
+                StatusPill.GREEN_BORDER,
+                StatusPill.GREEN_TEXT);
+        }
+        if (state.getInteger("Installed") <= 0) {
+            return new StatusPill(
+                "No Modules",
+                "Install processing modules on the Assembly page.",
+                StatusPill.AMBER_BG,
+                StatusPill.AMBER_BORDER,
+                StatusPill.AMBER_TEXT);
+        }
+        if (state.getInteger("Graphs") <= 0) {
+            return new StatusPill(
+                "No Chains",
+                "Add or import a processing chain on the Routes page.",
+                StatusPill.AMBER_BG,
+                StatusPill.AMBER_BORDER,
+                StatusPill.AMBER_TEXT);
+        }
+        return new StatusPill(
+            "Idle",
+            "Formed and waiting for matching inputs.",
+            StatusPill.AMBER_BG,
+            StatusPill.AMBER_BORDER,
+            StatusPill.AMBER_TEXT);
+    }
+
+    private static StatusPill pillForIdleReason(String rawReason, String reasonKey, String detail, long requiredEut,
+        long availableEut) {
+        IdleReason parsed = IdleReason.fromName(rawReason);
+        String resolvedKey = !reasonKey.isEmpty() ? reasonKey : parsed.translationKey;
+        String translated = StatCollector.canTranslate(resolvedKey) ? StatCollector.translateToLocal(resolvedKey)
+            : tryLocal(
+                "idle_reason." + rawReason.trim()
+                    .toLowerCase(Locale.ROOT));
+        String label = translated != null ? translated : humanizeIdleReason(rawReason);
+        String tip = !detail.isEmpty() ? label + " (" + detail + ")" : label;
+        if (requiredEut > 0L && detail.isEmpty()) {
+            tip = label + " (" + format(requiredEut) + " EU/t > " + format(availableEut) + " EU/t)";
+        }
+        return parsed.isError()
+            ? new StatusPill(label, tip, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT)
+            : new StatusPill(label, tip, StatusPill.AMBER_BG, StatusPill.AMBER_BORDER, StatusPill.AMBER_TEXT);
+    }
+
+    private static String humanizeIdleReason(String raw) {
+        String[] parts = raw.replace('-', '_')
+            .split("_");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (part.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) sb.append(
+                part.substring(1)
+                    .toLowerCase(Locale.ROOT));
+        }
+        return sb.length() == 0 ? "Idle" : sb.toString();
+    }
+
+    private static String tryLocal(String suffix) {
+        String full = "gtsr.ore_center.status." + suffix;
+        return StatCollector.canTranslate(full) ? StatCollector.translateToLocal(full) : null;
+    }
 
     static String line(NBTTagCompound state, int index) {
         return line(state, index, false);
@@ -67,7 +209,7 @@ final class CenterOperationText {
                 format(state.getInteger("IdleParallel")));
             case 9 -> yellow + local(
                 "weighted",
-                white + String.format(java.util.Locale.ROOT, "%.6f", state.getDouble("WeightedTicks")),
+                white + String.format(Locale.ROOT, "%.6f", state.getDouble("WeightedTicks")),
                 format(state.getInteger("BatchModifier")));
             case 10 -> !state.getBoolean("BillBreakdownKnown") ? local("legacy_bill")
                 : yellow + local(

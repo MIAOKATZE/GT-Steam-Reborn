@@ -442,8 +442,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
             true,
             Arrays.asList(coilRule, gemRule),
             Arrays.asList(
-                new CenterGraph.Node(CenterProcess.CRUSHER, new int[0]),
-                new CenterGraph.Node(CenterProcess.FLUID_EXTRACTOR, new int[0])),
+                new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS),
+                new CenterGraph.Node(CenterProcess.FLUID_EXTRACTOR, CenterGraph.BUS)),
             Arrays.asList(new CenterGraph.EntryRoute(0, coilRule), new CenterGraph.EntryRoute(1, gemRule)),
             Collections.emptyList());
     }
