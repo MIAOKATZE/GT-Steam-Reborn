@@ -17,16 +17,12 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalFactory;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalPanel;
-import com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterSessionSyncHandler;
-import com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterTerminalFactory;
-import com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigPanel;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigSession;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 
@@ -127,39 +123,6 @@ final class TestLabUiTerminalCatalog {
                         details.put(
                             "terminalDynamicStateEvidence",
                             "NOT_RUN: real player session, ore list source transitions and complete client display");
-                    }
-                }));
-        tasks.add(
-            new TestLabUiTask(
-                new Entry(
-                    "cluster",
-                    MetaTileEntityID.CLUSTER_CONTROLLER,
-                    ClusterTerminalFactory.FACTORY_NAME,
-                    ClusterTerminalFactory.PANEL_NAME) {
-
-                    @Override
-                    ModularPanel build(PosGuiData data, CommonMetaTileEntity machine, TestLabUiSnapshot.Manager manager,
-                        UISettings settings) {
-                        return ClusterTerminalPanel.build(
-                            new ClusterTerminalFactory.ClusterGuiData(
-                                data.getPlayer(),
-                                data.getX(),
-                                data.getY(),
-                                data.getZ(),
-                                0,
-                                1L),
-                            (MTESteamMineralLogisticsCluster) machine,
-                            manager);
-                    }
-
-                    @Override
-                    void inspect(ModularPanel panel, TestLabUiSnapshot.Manager manager, CommonMetaTileEntity machine,
-                        Map<String, Object> details, List<String> failures) throws Exception {
-                        if (!(manager.handlers
-                            .get(ClusterSessionSyncHandler.SYNC_KEY + ":0") instanceof ClusterSessionSyncHandler))
-                            failures.add("Missing production cluster_session:0 handler");
-                        TestLabUiClusterProbe
-                            .inspect(panel, manager, (MTESteamMineralLogisticsCluster) machine, details, failures);
                     }
                 }));
         hub(

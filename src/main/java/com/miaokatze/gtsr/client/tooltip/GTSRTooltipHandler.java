@@ -14,8 +14,6 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
-import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips.Conversion;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -101,8 +99,6 @@ public final class GTSRTooltipHandler {
             .getMetaTileID();
         ControllerRevision revision = ControllerRevision.byMeta(id);
         if (revision != null && id == revision.oldId()) return Conversion.CONTROLLER;
-        if (meta instanceof MTESteamMineralLogisticsCluster) return Conversion.CLUSTER;
-        if (meta instanceof MTEClusterUnitBase<?>) return Conversion.MODULE;
         return null;
     }
 

@@ -12,7 +12,6 @@ import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.tileentity.TileEntity;
 
 import com.miaokatze.gtsr.client.gui.terminal.GuiAggregatorConfigScreen;
-import com.miaokatze.gtsr.client.gui.terminal.GuiClusterTerminalScreen;
 import com.miaokatze.gtsr.client.gui.terminal.GuiSingularityHubStatusScreen;
 import com.miaokatze.gtsr.client.gui.terminal.GuiSteamHubStatusScreen;
 import com.miaokatze.gtsr.client.gui.terminal.GuiTcdsTerminalScreen;
@@ -21,7 +20,6 @@ import com.miaokatze.gtsr.client.gui.terminal.GuiWaterHubStatusScreen;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.common.terminal.PacketOpenTerminalUi;
 import com.miaokatze.gtsr.common.terminal.PacketTerminalData;
@@ -75,7 +73,6 @@ public final class TerminalClientPacketSink {
                     if (epoch != CONNECTION_EPOCH.get()) return;
                     HubTerminalClientCache.clear();
                     AggregatorClientCache.clear();
-                    ClusterTerminalClientCache.clear();
                     GuiTcdsTerminalScreen.clearCache();
                 }
             });
@@ -183,17 +180,6 @@ public final class TerminalClientPacketSink {
                 Minecraft.getMinecraft()
                     .displayGuiScreen(new GuiWaterHubStatusScreen(msg.getX(), msg.getY(), msg.getZ(), msg.getDim()));
                 return;
-            case CLUSTER_TERMINAL:
-                // S5b：initialPage 随 open 包传输（1=链路页，物流模块兼容入口；M6）
-                Minecraft.getMinecraft()
-                    .displayGuiScreen(
-                        new GuiClusterTerminalScreen(
-                            msg.getX(),
-                            msg.getY(),
-                            msg.getZ(),
-                            msg.getDim(),
-                            msg.getInitialPage()));
-                return;
             case TCDS:
                 // TCDS 流量终端（轨 A，尾部追加）：双校验通过后本地打开
                 Minecraft.getMinecraft()
@@ -230,16 +216,6 @@ public final class TerminalClientPacketSink {
                     return;
                 }
                 HubTerminalClientCache.accept(msg); // 整体替换写缓存（内部单调门控 + 防撕裂）
-                return;
-            case CLUSTER_TERMINAL:
-                // S5b：写 ClusterTerminalClientCache（29 通道增量命中键分型存取，仅覆盖命中键）
-                if (!msg.isValid()) {
-                    // 服务端复核失败（TE 失活/超 64 格/机器类不符）：清缓存 + 锚点自关（等价 canInteractWith）
-                    ClusterTerminalClientCache.invalidate(msg);
-                    closeIfAnchored(msg);
-                    return;
-                }
-                ClusterTerminalClientCache.accept(msg);
                 return;
             case AGGREGATOR:
                 // S4：写 AggregatorClientCache（8 标量 + oreList；AGGREGATOR 不在 open 分派——
@@ -302,8 +278,6 @@ public final class TerminalClientPacketSink {
                 return MTESteamHubArray.class;
             case WATER_HUB:
                 return MTEWaterHubArray.class;
-            case CLUSTER_TERMINAL:
-                return MTESteamMineralLogisticsCluster.class;
             case TCDS:
                 return MTEThermoChemicalDenseSteamGenerator.class;
             default:

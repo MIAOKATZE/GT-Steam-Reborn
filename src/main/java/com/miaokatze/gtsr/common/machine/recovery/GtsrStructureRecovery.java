@@ -59,8 +59,7 @@ public final class GtsrStructureRecovery {
                 || name.equals("MTESteamSingularityEntangler")
                 || name.equals("MTECriticalSingularityCompressor")
                 || name.equals("MTEThermoChemicalDenseSteamGenerator")
-                || name.equals("MTESingularityDrillingHub")
-                || name.equals("MTESteamMineralLogisticsCluster")) result = 600;
+                || name.equals("MTESingularityDrillingHub")) result = 600;
         }
         return result;
     }

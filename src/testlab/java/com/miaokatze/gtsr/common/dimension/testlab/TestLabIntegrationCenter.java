@@ -29,8 +29,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.base.BoosterType;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPlanner;
@@ -319,7 +318,7 @@ final class TestLabIntegrationCenter implements TestLabTask {
         require(output >= 0, "Expected a probabilistic byproduct from the native raw copper recipe");
         ItemStack product = recipe.mOutputs[output];
         int inputSize = recipe.mInputs[0].stackSize;
-        Fluid reagent = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.SECONDARY_OUTPUT);
+        Fluid reagent = BoosterType.resolveBoosterFluid(BoosterType.SECONDARY_OUTPUT);
         require(reagent != null, "Secondary booster reagent is not registered");
         FluidStack supply = new FluidStack(reagent, 3);
         int[] boosted = modules.clone();

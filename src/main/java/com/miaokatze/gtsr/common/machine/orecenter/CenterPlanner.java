@@ -19,8 +19,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.base.BoosterType;
 
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
@@ -566,7 +565,7 @@ public final class CenterPlanner {
             20) };
 
     static Fluid boostFluid(int index) {
-        return MTEBasicAmplifierUnit.resolveBoosterFluid(BOOSTS[index].type);
+        return BoosterType.resolveBoosterFluid(BOOSTS[index].type);
     }
 
     public static final class Session {

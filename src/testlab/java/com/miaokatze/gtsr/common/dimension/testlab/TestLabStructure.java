@@ -24,9 +24,6 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureDef;
-import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -82,18 +79,6 @@ final class TestLabStructure {
                 v2 ? top - critical.getCriticalState()
                     .getControllerY() : 35,
                 v2 ? CriticalStructureAlignment.controllerC(critical.isKindSelector()) : 1);
-        } else if (controller instanceof MTESteamMineralLogisticsCluster) {
-            piece(
-                ClusterStructureDef.PIECE_MAIN,
-                ClusterStructureDef.mainOffsetA(),
-                ClusterStructureDef.mainOffsetB(),
-                ClusterStructureDef.mainOffsetC());
-        } else if (controller instanceof MTEClusterUnitBase) {
-            piece(
-                "main",
-                invokeInt(controller, "getStructureOffsetA"),
-                invokeInt(controller, "getStructureOffsetB"),
-                invokeInt(controller, "getStructureOffsetC"));
         } else if (controller instanceof MTEMegaSteamTurbineArray) {
             piece(
                 MegaSteamTurbineStructureDef.piece(MegaSteamTurbineStructureDef.constructExtraStacks(trigger)),

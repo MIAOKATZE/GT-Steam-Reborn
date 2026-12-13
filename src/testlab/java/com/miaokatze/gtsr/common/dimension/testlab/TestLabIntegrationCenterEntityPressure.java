@@ -21,7 +21,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
+import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;

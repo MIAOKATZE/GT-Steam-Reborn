@@ -176,7 +176,7 @@ public final class NEIGroupingContracts {
             AmmoniaCatalystFeCo,
             AmmoniaCatalystRuthenium,
             AmmoniaCatalystQuantum);
-        entries(Group.MACHINES, machines, LargeCokeOven, ClusterUnitCrusher, SteamSingularityEntangler);
+        entries(Group.MACHINES, machines, LargeCokeOven, LargeSteamFurnace, SteamSingularityEntangler);
         entries(
             Group.CRITICAL_MACHINES,
             machines,

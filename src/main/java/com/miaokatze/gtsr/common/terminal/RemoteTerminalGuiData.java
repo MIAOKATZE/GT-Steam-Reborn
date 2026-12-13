@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.terminal;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -12,10 +14,13 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 /** Remote coordinates are presentation data. Only a non-serialized server grant authorizes model access. */
 public class RemoteTerminalGuiData extends PosGuiData {
 
+    private static final AtomicLong EPOCH = new AtomicLong();
+
     public final boolean remote;
     public final int targetDimension;
     public final MachineTerminalHistory.Kind terminalKind;
     public final boolean loomController;
+    public final long epoch;
     private final MachineTerminalHistory.Grant grant;
 
     public RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z) {
@@ -24,21 +29,28 @@ public class RemoteTerminalGuiData extends PosGuiData {
         targetDimension = player.dimension;
         terminalKind = null;
         loomController = false;
+        epoch = EPOCH.incrementAndGet();
         grant = null;
     }
 
     RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z, int dimension, MachineTerminalHistory.Kind kind,
         MachineTerminalHistory.Grant grant) {
-        this(player, x, y, z, dimension, kind, grant, false);
+        this(player, x, y, z, dimension, kind, grant, false, EPOCH.incrementAndGet());
     }
 
     RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z, int dimension, MachineTerminalHistory.Kind kind,
         MachineTerminalHistory.Grant grant, boolean loomController) {
+        this(player, x, y, z, dimension, kind, grant, loomController, EPOCH.incrementAndGet());
+    }
+
+    RemoteTerminalGuiData(EntityPlayer player, int x, int y, int z, int dimension, MachineTerminalHistory.Kind kind,
+        MachineTerminalHistory.Grant grant, boolean loomController, long epoch) {
         super(player, x, y, z);
         remote = true;
         targetDimension = dimension;
         terminalKind = kind;
         this.loomController = loomController;
+        this.epoch = epoch;
         this.grant = grant;
     }
 
@@ -48,6 +60,7 @@ public class RemoteTerminalGuiData extends PosGuiData {
         targetDimension = source.targetDimension;
         terminalKind = source.terminalKind;
         loomController = source.loomController;
+        epoch = source.epoch;
         grant = source.grant;
     }
 

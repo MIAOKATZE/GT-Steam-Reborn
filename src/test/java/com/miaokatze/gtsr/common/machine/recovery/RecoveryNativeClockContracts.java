@@ -13,7 +13,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCrusher;
+import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
 
 /** Persistence and owner-scope contract; native transformed tick behavior is covered by the runtime fixtures. */
 public final class RecoveryNativeClockContracts {
@@ -122,7 +122,7 @@ public final class RecoveryNativeClockContracts {
         System.out.println("PASS native recovery persistence checks=" + checks());
     }
 
-    public static final class Machine extends MTEUnitCrusher implements IGtsrStructureRecovery {
+    public static final class Machine extends MTELargeCokeOven implements IGtsrStructureRecovery {
 
         private final GtsrStructureRecovery.State recovery = new GtsrStructureRecovery.State();
 

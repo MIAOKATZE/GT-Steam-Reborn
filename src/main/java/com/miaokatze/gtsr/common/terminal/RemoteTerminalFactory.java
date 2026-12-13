@@ -16,8 +16,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.gui.MTECriticalMachineTerminalGui;
 import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalPanel;
-import com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterTerminalFactory.ClusterGuiData;
-import com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.entanglement.EntanglementTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalPanel;
@@ -27,7 +25,6 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 
 import cpw.mods.fml.relauncher.Side;
@@ -36,7 +33,7 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** A server-issued route to the same dedicated panels and real authoritative inventories/actions. */
-public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
+public final class RemoteTerminalFactory implements UIFactory<RemoteTerminalGuiData> {
 
     private static final RemoteTerminalFactory INSTANCE = new RemoteTerminalFactory();
     private static boolean registered;
@@ -54,8 +51,15 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
         IGregTechTileEntity base = MachineTerminalHistory.resolve(entry);
         MachineTerminalHistory.Grant grant = new MachineTerminalHistory.Grant(player, entry, base);
         boolean loom = base.getMetaTileEntity() instanceof MTECriticalMachine machine && machine.isKindSelector();
-        ClusterGuiData data = new ClusterGuiData(
-            new RemoteTerminalGuiData(player, entry.x, entry.y, entry.z, entry.dimension, entry.kind, grant, loom));
+        RemoteTerminalGuiData data = new RemoteTerminalGuiData(
+            player,
+            entry.x,
+            entry.y,
+            entry.z,
+            entry.dimension,
+            entry.kind,
+            grant,
+            loom);
         if (!data.canUseRemote(player)) return false;
         Object previous = player.openContainer;
         GuiManager.open(INSTANCE, data, player);
@@ -69,12 +73,12 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
     }
 
     @Override
-    public boolean canInteractWith(EntityPlayer player, ClusterGuiData data) {
+    public boolean canInteractWith(EntityPlayer player, RemoteTerminalGuiData data) {
         return data.canUseRemote(player);
     }
 
     @Override
-    public ModularPanel createPanel(ClusterGuiData data, PanelSyncManager manager, UISettings settings) {
+    public ModularPanel createPanel(RemoteTerminalGuiData data, PanelSyncManager manager, UISettings settings) {
         if (!canInteractWith(data.getPlayer(), data)) {
             settings.canInteractWith(player -> false);
             return ModularPanel.defaultPanel("remote_terminal_denied");
@@ -87,7 +91,7 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
             case CRITICAL -> new MTECriticalMachineTerminalGui((MTECriticalMachine) machine)
                 .build(data, manager, settings);
             case TCDS -> TcdsTerminalPanel.build(data, (MTEThermoChemicalDenseSteamGenerator) machine, manager);
-            case CLUSTER -> ClusterTerminalPanel.build(data, (MTESteamMineralLogisticsCluster) machine, manager);
+            case CLUSTER -> ModularPanel.defaultPanel("remote_terminal_denied");
             case AGGREGATOR -> AggregatorConfigPanel.build(data, (MTECrustMatterAggregator) machine, manager, settings);
             case ENTANGLEMENT -> EntanglementTerminalPanel.build(data, (MTESingularityMachineBase) machine, manager);
             case WORKER -> RemoteWorkerNodePanel.build((MTERemoteWorkerNode) machine, data, manager, settings);
@@ -108,10 +112,11 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
 
     @SideOnly(Side.CLIENT)
     @Override
-    public ModularScreen createScreen(ClusterGuiData data, ModularPanel panel) {
+    public ModularScreen createScreen(RemoteTerminalGuiData data, ModularPanel panel) {
         return switch (data.terminalKind) {
             case CRITICAL, AGGREGATOR -> new ModularScreen("gtsr", panel);
-            case CLUSTER, ENTANGLEMENT -> new BoundedTerminalScreen("gtsr", panel, 620, 340);
+            case ENTANGLEMENT -> new BoundedTerminalScreen("gtsr", panel, 620, 340);
+            case CLUSTER -> new ModularScreen("gtsr", panel);
             case WORKER -> new ModularScreen("gtsr", panel);
             case CACHE_NODE -> new BoundedTerminalScreen("gtsr", panel, 436, 218, 9);
             case TCDS -> new BoundedTerminalScreen("gtsr", panel, 556, 282);
@@ -120,7 +125,7 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
     }
 
     @Override
-    public void writeGuiData(ClusterGuiData data, PacketBuffer buffer) {
+    public void writeGuiData(RemoteTerminalGuiData data, PacketBuffer buffer) {
         buffer.writeInt(data.getX());
         buffer.writeInt(data.getY());
         buffer.writeInt(data.getZ());
@@ -131,7 +136,7 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
     }
 
     @Override
-    public ClusterGuiData readGuiData(EntityPlayer player, PacketBuffer buffer) {
+    public RemoteTerminalGuiData readGuiData(EntityPlayer player, PacketBuffer buffer) {
         int x = buffer.readInt(), y = buffer.readInt(), z = buffer.readInt(), dimension = buffer.readInt();
         int kind = buffer.readUnsignedByte();
         long epoch = buffer.readLong();
@@ -141,6 +146,6 @@ public final class RemoteTerminalFactory implements UIFactory<ClusterGuiData> {
         boolean loom = terminal == MachineTerminalHistory.Kind.CRITICAL && buffer.isReadable() && buffer.readBoolean();
         if (buffer.isReadable()) throw new IllegalArgumentException("Trailing remote terminal descriptor");
         // A C2S UIFactory open packet receives no grant and cannot bind server slots/actions.
-        return new ClusterGuiData(new RemoteTerminalGuiData(player, x, y, z, dimension, terminal, null, loom), epoch);
+        return new RemoteTerminalGuiData(player, x, y, z, dimension, terminal, null, loom, epoch);
     }
 }

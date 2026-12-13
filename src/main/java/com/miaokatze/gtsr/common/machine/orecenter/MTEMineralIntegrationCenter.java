@@ -46,8 +46,8 @@ import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamInputHatchGeneric;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureError;
+import com.miaokatze.gtsr.common.machine.base.GtsrTranslatableStructureError;
+import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
@@ -584,7 +584,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     void checkPortLimit(List<StructureError> errors) {
         int ports = portCount();
         if (ports > MAX_PORTS) errors.add(
-            new ClusterStructureError(
+            new GtsrTranslatableStructureError(
                 TranslatableText.lang(
                     "gtsr.ore_center.status.native.port_limit",
                     TranslatableText.literal(ports),

@@ -25,7 +25,6 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterStructureDef;
 
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -36,7 +35,7 @@ import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 @SuppressWarnings({ "rawtypes", "unchecked" })
 final class TestLabStructureFailureTask implements TestLabTask {
 
-    private final boolean cluster, validPort;
+    private final boolean validPort;
     private final int redstoneCount;
     private final String hub;
     private final List<Cell> base = new ArrayList<>(), extra = new ArrayList<>(), owned = new ArrayList<>();
@@ -51,12 +50,11 @@ final class TestLabStructureFailureTask implements TestLabTask {
     private int phase, cursor, preload, station = 24576;
     private boolean blocked, cleaned, cleanupFailed;
 
-    private TestLabStructureFailureTask(boolean cluster, boolean validPort) {
-        this(cluster, validPort, 0);
+    private TestLabStructureFailureTask(boolean validPort) {
+        this(validPort, 0);
     }
 
-    private TestLabStructureFailureTask(boolean cluster, boolean validPort, int redstoneCount) {
-        this.cluster = cluster;
+    private TestLabStructureFailureTask(boolean validPort, int redstoneCount) {
         this.validPort = validPort;
         this.redstoneCount = redstoneCount;
         this.hub = null;
@@ -67,7 +65,6 @@ final class TestLabStructureFailureTask implements TestLabTask {
     }
 
     private TestLabStructureFailureTask(String hub, boolean validPort, int redstoneCount) {
-        this.cluster = false;
         this.validPort = validPort;
         this.redstoneCount = redstoneCount;
         this.hub = hub;
@@ -75,8 +72,8 @@ final class TestLabStructureFailureTask implements TestLabTask {
 
     static List<TestLabTask> select(String requested) {
         List<TestLabTask> selected = new ArrayList<>();
-        for (boolean cluster : new boolean[] { true, false }) for (boolean valid : new boolean[] { false, true }) {
-            TestLabTask task = new TestLabStructureFailureTask(cluster, valid);
+        for (boolean valid : new boolean[] { false, true }) {
+            TestLabTask task = new TestLabStructureFailureTask(valid);
             if ("all".equals(requested) || "negative".equals(requested)
                 || task.id()
                     .equals(requested)
@@ -85,7 +82,7 @@ final class TestLabStructureFailureTask implements TestLabTask {
                 selected.add(task);
         }
         for (int count : new int[] { 4, 5 }) {
-            TestLabTask task = new TestLabStructureFailureTask(false, true, count);
+            TestLabTask task = new TestLabStructureFailureTask(true, count);
             if ("all".equals(requested) || "negative".equals(requested)
                 || task.id()
                     .equals(requested)
@@ -122,8 +119,7 @@ final class TestLabStructureFailureTask implements TestLabTask {
             + redstoneCount;
         if (hub != null)
             return "structure.negative." + hub + "_hub_storage" + (validPort ? ".accepted_state" : ".ghost_only");
-        return "structure.negative." + (cluster ? "cluster_input" : "turbine_dynamo")
-            + (validPort ? ".accepted_state" : ".ghost_only");
+        return "structure.negative.turbine_dynamo" + (validPort ? ".accepted_state" : ".ghost_only");
     }
 
     @Override
@@ -166,8 +162,7 @@ final class TestLabStructureFailureTask implements TestLabTask {
                     24576,
                     (hub != null
                         ? ("steam".equals(hub) ? MetaTileEntityID.STEAM_HUB_ARRAY : MetaTileEntityID.WATER_HUB_ARRAY)
-                        : cluster ? MetaTileEntityID.CLUSTER_CONTROLLER
-                            : MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY).ID);
+                        : MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY).ID);
                 machine = (MTEMultiBlockBase) tile.getMetaTileEntity();
                 owned.add(new Cell(null, station, 120, 24576, 0, 0, 0));
                 for (String channel : new String[] { "casing", "pipe", "gear", "height", "tier" })
@@ -181,21 +176,6 @@ final class TestLabStructureFailureTask implements TestLabTask {
                     piece(world, base, "base", a, b, c);
                     piece(world, base, "stack", a, 1, c);
                     if (redstoneCount == 0) piece(world, extra, "stack", a, 2, c);
-                } else if (cluster) {
-                    piece(
-                        world,
-                        base,
-                        "main",
-                        ClusterStructureDef.mainOffsetA(),
-                        ClusterStructureDef.mainOffsetB(),
-                        ClusterStructureDef.mainOffsetC());
-                    piece(
-                        world,
-                        extra,
-                        "ext",
-                        ClusterStructureDef.mainOffsetA(),
-                        ClusterStructureDef.mainOffsetB(),
-                        ClusterStructureDef.extOffsetC(0));
                 } else {
                     piece(world, base, "base", 6, 5, 0);
                     piece(world, base, "cap", 6, redstoneCount > 0 ? 11 : 7, 0);
@@ -236,12 +216,6 @@ final class TestLabStructureFailureTask implements TestLabTask {
                     ((net.minecraft.inventory.IInventory) tile).setInventorySlotContents(
                         1,
                         com.miaokatze.gtsr.common.api.enums.GTSRItemList.HubSingularityChip.get(1));
-                } else if (cluster) {
-                    if (validPort) need(
-                        model.install(
-                            ItemList.Hatch_Input_LV.get(1)
-                                .getItemDamage()),
-                        "accepted input");
                 } else {
                     need(
                         model.install(
@@ -275,19 +249,18 @@ final class TestLabStructureFailureTask implements TestLabTask {
             if (phase == 2) {
                 for (int n = 0; n < 128 && cursor < extra.size(); n++, cursor++) {
                     Cell c = extra.get(cursor);
-                    if (hub == null && !cluster && c.a >= 4) continue;
+                    if (hub == null && c.a >= 4) continue;
                     place(world, c);
                 }
                 if (cursor < extra.size()) return null;
-                Cell port = hub != null ? at(extra, 2, 0, 2)
-                    : at(extra, cluster ? 1 : 4, cluster ? 2 : 0, cluster ? 1 : 0);
+                Cell port = hub != null ? at(extra, 2, 0, 2) : at(extra, 4, 0, 0);
                 ghost = TestLabFixtures.machine(
                     world,
                     port.x,
                     port.y,
                     port.z,
                     hub != null ? MetaTileEntityID.HUB_STORAGE_UNIT.ID
-                        : (cluster ? ItemList.Hatch_Input_LV : ItemList.Hatch_Dynamo_LV).get(1)
+                        : ItemList.Hatch_Dynamo_LV.get(1)
                             .getItemDamage());
                 List<IGregTechTileEntity> ghostHubPorts = new ArrayList<>();
                 // Steam STACK has storage slots, while its ordinary ports belong to BASE.
@@ -304,7 +277,7 @@ final class TestLabStructureFailureTask implements TestLabTask {
                                 : MetaTileEntityID.WATER_HUB_OUTPUT_HATCH).ID));
                 }
                 Cell hole = hub != null ? ("steam".equals(hub) ? at(extra, 5, 0, 7) : at(extra, 3, 0, 6))
-                    : cluster ? at(extra, 27, 14, 7) : at(extra, 5, 0, 0);
+                    : at(extra, 5, 0, 0);
                 world.setBlock(hole.x, hole.y, hole.z, Blocks.air, 0, 2);
                 boolean formed = TestLabStructure.checkStructure(machine, tile);
                 Map<String, Object> after = snapshot();
@@ -318,7 +291,7 @@ final class TestLabStructureFailureTask implements TestLabTask {
                         .equals(after),
                     "failed optional piece changed accepted counts/lists/tiers");
                 if (hub == null) {
-                    Collection<?> ports = (Collection<?>) field(machine, cluster ? "mInputHatches" : "mDynamoHatches");
+                    Collection<?> ports = (Collection<?>) field(machine, "mDynamoHatches");
                     require(!ports.contains(ghost.getMetaTileEntity()), "rejected piece hatch remains registered");
                 } else for (IGregTechTileEntity hatch : ghostHubPorts) {
                     Object controller = field(hatch.getMetaTileEntity(), "mController");

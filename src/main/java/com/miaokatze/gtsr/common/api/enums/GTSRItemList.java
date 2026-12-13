@@ -120,22 +120,8 @@ public enum GTSRItemList implements IItemContainer {
     CriticalOutputBusME,
     HubTerminal,
 
-    // 集群段（蒸汽动力矿物处理物流工程集群：总控/工作/增幅/物流）
+    // 矿物加工集成中心
     OreIntegrationCenter,
-    ClusterController,
-    ClusterUnitCrusher,
-    ClusterUnitOreWasher,
-    ClusterUnitCentrifuge,
-    ClusterUnitThermalCentrifuge,
-    ClusterUnitSifter,
-    ClusterUnitMagneticSeparator,
-    ClusterUnitFurnace,
-    ClusterBoosterParallel,
-    ClusterBoosterSpeed,
-    ClusterBoosterPrimary,
-    ClusterBoosterSecondary,
-    ClusterBoosterSteamSaver,
-    ClusterUnitLogistics,
 
     // 热化学致密蒸汽发生系统（TCDS）：控制器 + 致密蒸汽芯片
     TcdsController,

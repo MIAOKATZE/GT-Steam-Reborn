@@ -42,7 +42,7 @@ import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Sample;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Status;
-import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
+import com.miaokatze.gtsr.common.machine.base.TieredCasingSupport;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
@@ -620,7 +620,7 @@ public final class CenterStructure {
         return switch (tier) {
             case 4 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 1);
             case 5 -> GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings4, 1);
-            default -> MTEClusterUnitBase.tierCasingTextureId(tier);
+            default -> TieredCasingSupport.tierCasingTextureId(tier);
         };
     }
 

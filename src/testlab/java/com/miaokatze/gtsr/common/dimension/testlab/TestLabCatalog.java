@@ -32,11 +32,6 @@ public final class TestLabCatalog {
                             .toLowerCase(java.util.Locale.ROOT)));
                 continue;
             }
-            if (id.name()
-                .startsWith("CLUSTER_")) {
-                tasks.add(new TestLabClusterTask(id));
-                continue;
-            }
             if (TestLabHubTask.handles(id)) {
                 tasks.add(new TestLabHubTask(id));
                 continue;
@@ -73,9 +68,6 @@ public final class TestLabCatalog {
                     break;
             }
         }
-        for (String variant : new String[] { "water_bulk", "residual_distilled_bulk", "distilled_bulk" })
-            tasks.add(new TestLabClusterTask(MetaTileEntityID.CLUSTER_UNIT_ORE_WASHER, variant));
-        tasks.add(new TestLabClusterTask(MetaTileEntityID.CLUSTER_UNIT_FURNACE, "output_split"));
         tasks.add(new TestLabFollowupTask("critical_recovery"));
         tasks.add(new TestLabFollowupTask("ammonia_payment"));
         tasks.add(new TestLabFollowupTask("pressure_hatches"));

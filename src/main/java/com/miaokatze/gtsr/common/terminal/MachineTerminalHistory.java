@@ -29,7 +29,6 @@ import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
@@ -93,7 +92,6 @@ public final class MachineTerminalHistory {
         if (machine instanceof MTESingularityDrillingHub) return Kind.DRILLING_HUB;
         if (machine instanceof IHubCacheNode) return Kind.CACHE_NODE;
         if (machine instanceof MTERemoteWorkerNode) return Kind.WORKER;
-        if (machine instanceof MTESteamMineralLogisticsCluster) return Kind.CLUSTER;
         if (machine instanceof MTEThermoChemicalDenseSteamGenerator) return Kind.TCDS;
         if (machine instanceof MTECrustMatterAggregator) return Kind.AGGREGATOR;
         if (machine instanceof MTESingularityMachineBase singularity && singularity.hasEntanglementTerminal())
@@ -108,7 +106,7 @@ public final class MachineTerminalHistory {
             case STEAM_HUB, WATER_HUB -> Mui2TerminalRoutes.cacheHubTerminal;
             case DRILLING_HUB -> Mui2TerminalRoutes.singularityHubTerminal;
             case CACHE_NODE -> Mui2TerminalRoutes.cacheNodeEditor;
-            case CLUSTER -> Mui2TerminalRoutes.clusterTerminal;
+            case CLUSTER -> false;
             case TCDS -> Mui2TerminalRoutes.tcdsTerminal;
             case AGGREGATOR -> Mui2TerminalRoutes.aggregatorConfig;
             case WORKER -> Mui2TerminalRoutes.remoteWorkerNodes;

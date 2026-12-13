@@ -25,9 +25,8 @@ import net.minecraftforge.fluids.FluidStack;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.base.BoosterType;
+import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry.SaturationLoad;
@@ -230,8 +229,8 @@ final class TestLabCenterSaturation implements TestLabTask {
                 ores.size() == VARIETIES && preparation.getInteger("OfferedPerOre") == OFFER_PER_ORE,
                 "Preparation must offer exactly 256 distinct ores and 100M roots");
             steamType = SteamGrade.DENSE_SUPERCRITICAL_STEAM.resolveFluid();
-            speedType = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.SPEED);
-            parallelType = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.PARALLEL);
+            speedType = BoosterType.resolveBoosterFluid(BoosterType.SPEED);
+            parallelType = BoosterType.resolveBoosterFluid(BoosterType.PARALLEL);
             expectedParallelLimit = CenterFixtureGeometry
                 .saturationParallel(MODULES, center.getMaxInputVoltage(), center.getMaxInputEu());
             expandPorts(world);

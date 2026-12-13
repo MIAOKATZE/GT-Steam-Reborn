@@ -8,7 +8,6 @@ import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.log;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialRecipes;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.loader.recipes.AbyssalObsessionRecipes;
-import com.miaokatze.gtsr.loader.recipes.ClusterRecipes;
 import com.miaokatze.gtsr.loader.recipes.ControllerConversionRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMEHatchRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMachineRecipes;
@@ -96,7 +95,6 @@ public class GTSRRecipeLoader implements Runnable {
         registerGroup("DenseStateManipulatorDisplay", DisplayRecipes::registerDenseStateManipulatorDisplayRecipes);
         registerGroup("ReinforcedBrickBlastFurnace", MiscRecipes::registerReinforcedBrickBlastFurnaceRecipe);
         registerGroup("ControllerConversions", ControllerConversionRecipes::register);
-        registerGroup("Cluster", ClusterRecipes::addRecipes); // One-way legacy machine migration.
         registerGroup("ProsperityIndustrial", ProsperityIndustrialRecipes::registerAll);
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             registerGroup("OreIntegrationCenter", OreIntegrationCenterRecipes::register);

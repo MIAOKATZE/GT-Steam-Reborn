@@ -238,7 +238,7 @@ public class CommonProxy {
             ItemStack indicator = new ItemStack(GregTechAPI.sBlockCasings2, 1, tier + 1);
             if (indicator.getItem() != null) StructureLibAPI.registerChannelItem("gear", "gtsr", tier, indicator);
         }
-        java.util.List<org.apache.commons.lang3.tuple.Pair<net.minecraft.block.Block, Integer>> family = com.miaokatze.gtsr.common.machine.cluster.ClusterStructureDef
+        java.util.List<org.apache.commons.lang3.tuple.Pair<net.minecraft.block.Block, Integer>> family = com.miaokatze.gtsr.common.machine.base.TieredCasingSupport
             .casingFamily();
         for (int tier = 1; tier <= 4; tier++) {
             org.apache.commons.lang3.tuple.Pair<net.minecraft.block.Block, Integer> casing = family.get(tier - 1);
@@ -291,7 +291,6 @@ public class CommonProxy {
         com.miaokatze.gtsr.common.gui.mui2.hub.CacheNodeEditorFactory.register();
         com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory.register();
         com.miaokatze.gtsr.common.gui.mui2.inventory.UnsealedChestFactory.register();
-        com.miaokatze.gtsr.common.gui.mui2.cluster.ClusterTerminalFactory.register();
         com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreNetwork.register();
         // Each entry chooses its local MUI2 route; legacy terminal/FML registrations remain for fallback.
 

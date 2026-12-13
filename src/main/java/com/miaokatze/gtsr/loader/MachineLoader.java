@@ -67,20 +67,6 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamOutputHatchGeneric;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubOutputHatch;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicLogisticsUnit;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCentrifuge;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCrusher;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitFurnace;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitMagneticSeparator;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitOreWasher;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitParallelBooster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitPrimaryBooster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitSecondaryBooster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitSifter;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitSpeedBooster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitSteamSaverBooster;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitThermalCentrifuge;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputBusME;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalOutputBusME;
@@ -507,78 +493,6 @@ public class MachineLoader {
                 "gtsr.critical.me.output_bus",
                 "Critical Output Bus (ME)"));
 
-        // 蒸汽动力矿物处理物流工程集群（新 ID 段）
-        GTSRItemList.ClusterController.set(
-            new MTESteamMineralLogisticsCluster(
-                MetaTileEntityID.CLUSTER_CONTROLLER.ID,
-                "gtsr.cluster.controller",
-                "[OLD] Steam Mineral Logistics Cluster"));
-        GTSRItemList.ClusterUnitCrusher.set(
-            new MTEUnitCrusher(
-                MetaTileEntityID.CLUSTER_UNIT_CRUSHER.ID,
-                "gtsr.cluster.unit.crusher",
-                "[OLD] Cluster Crushing Unit"));
-        GTSRItemList.ClusterUnitOreWasher.set(
-            new MTEUnitOreWasher(
-                MetaTileEntityID.CLUSTER_UNIT_ORE_WASHER.ID,
-                "gtsr.cluster.unit.ore_washer",
-                "[OLD] Cluster Ore Washing Unit"));
-        GTSRItemList.ClusterUnitCentrifuge.set(
-            new MTEUnitCentrifuge(
-                MetaTileEntityID.CLUSTER_UNIT_CENTRIFUGE.ID,
-                "gtsr.cluster.unit.centrifuge",
-                "[OLD] Cluster Centrifuge Unit"));
-        GTSRItemList.ClusterUnitThermalCentrifuge.set(
-            new MTEUnitThermalCentrifuge(
-                MetaTileEntityID.CLUSTER_UNIT_THERMOCENTRIFUGE.ID,
-                "gtsr.cluster.unit.thermal_centrifuge",
-                "[OLD] Cluster Thermal Centrifuge Unit"));
-        GTSRItemList.ClusterUnitSifter.set(
-            new MTEUnitSifter(
-                MetaTileEntityID.CLUSTER_UNIT_SIFTER.ID,
-                "gtsr.cluster.unit.sifter",
-                "[OLD] Cluster Sifting Unit"));
-        GTSRItemList.ClusterUnitMagneticSeparator.set(
-            new MTEUnitMagneticSeparator(
-                MetaTileEntityID.CLUSTER_UNIT_MAGNETIC_SEPARATOR.ID,
-                "gtsr.cluster.unit.magnetic_separator",
-                "[OLD] Cluster Magnetic Separation Unit"));
-        GTSRItemList.ClusterUnitFurnace.set(
-            new MTEUnitFurnace(
-                MetaTileEntityID.CLUSTER_UNIT_FURNACE.ID,
-                "gtsr.cluster.unit.furnace",
-                "[OLD] Cluster Furnace Unit"));
-        GTSRItemList.ClusterBoosterParallel.set(
-            new MTEUnitParallelBooster(
-                MetaTileEntityID.CLUSTER_BOOSTER_PARALLEL.ID,
-                "gtsr.cluster.booster.parallel",
-                "[OLD] Cluster Parallel Amplifier"));
-        GTSRItemList.ClusterBoosterSpeed.set(
-            new MTEUnitSpeedBooster(
-                MetaTileEntityID.CLUSTER_BOOSTER_SPEED.ID,
-                "gtsr.cluster.booster.speed",
-                "[OLD] Cluster Speed Amplifier"));
-        GTSRItemList.ClusterBoosterPrimary.set(
-            new MTEUnitPrimaryBooster(
-                MetaTileEntityID.CLUSTER_BOOSTER_PRIMARY.ID,
-                "gtsr.cluster.booster.primary",
-                "[OLD] Cluster Primary Output Amplifier"));
-        GTSRItemList.ClusterBoosterSecondary.set(
-            new MTEUnitSecondaryBooster(
-                MetaTileEntityID.CLUSTER_BOOSTER_SECONDARY.ID,
-                "gtsr.cluster.booster.secondary",
-                "[OLD] Cluster Secondary Output Amplifier"));
-        GTSRItemList.ClusterBoosterSteamSaver.set(
-            new MTEUnitSteamSaverBooster(
-                MetaTileEntityID.CLUSTER_BOOSTER_STEAM_SAVER.ID,
-                "gtsr.cluster.booster.steam_saver",
-                "[OLD] Cluster Steam Saver Amplifier"));
-        GTSRItemList.ClusterUnitLogistics.set(
-            new MTEBasicLogisticsUnit(
-                MetaTileEntityID.CLUSTER_UNIT_LOGISTICS.ID,
-                "gtsr.cluster.unit.logistics",
-                "[OLD] Cluster Logistics Unit"));
-
         // --- 多方块机器: 热化学致密蒸汽发生系统（全新 ID 109，无旧存档机器）---
         registerController(
             ControllerRevision.TCDS_CONTROLLER,
@@ -704,24 +618,9 @@ public class MachineLoader {
 
         CreativeTabManager.addItemToTab(GTSRItemList.SpacetimeCalibration.get(1));
         CreativeTabManager.addItemToTab(GTSRItemList.DenseStateManipulator.get(1));
-        // --- 集群家族：总控、七工作单元、五增幅器与物流单元（顺序与注册一致） ---
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterController.get(1));
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             CreativeTabManager.addItemToTab(GTSRItemList.OreIntegrationCenter.get(1));
         }
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitCrusher.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitOreWasher.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitCentrifuge.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitThermalCentrifuge.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitSifter.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitMagneticSeparator.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitFurnace.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterBoosterParallel.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterBoosterSpeed.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterBoosterPrimary.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterBoosterSecondary.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterBoosterSteamSaver.get(1));
-        CreativeTabManager.addItemToTab(GTSRItemList.ClusterUnitLogistics.get(1));
         // --- 热化学致密蒸汽发生系统（TCDS）控制器（109） ---
         CreativeTabManager.addItemToTab(GTSRItemList.TcdsController.get(1));
     }

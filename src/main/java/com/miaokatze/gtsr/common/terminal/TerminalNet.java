@@ -13,7 +13,6 @@ import net.minecraft.network.NetHandlerPlayServer;
 import com.miaokatze.gtsr.client.terminal.TerminalClientPacketSink;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
 import com.miaokatze.gtsr.common.network.BoundedRequestQueue;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
@@ -251,14 +250,6 @@ public class TerminalNet {
             case STEAM_HUB:
             case WATER_HUB:
                 return CacheHubTerminalData.assembleSnapshot(uiType, base.getMetaTileEntity());
-            case CLUSTER_TERMINAL:
-                // Cluster sampling consumes the player's delta cursor. The active MUI2 session
-                // must be its only sampler, including when a client fabricates a legacy request.
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.clusterTerminal) return null;
-                if (base.getMetaTileEntity() instanceof MTESteamMineralLogisticsCluster cluster) {
-                    return ClusterTerminalData.assembleSnapshot(cluster, player.getUniqueID());
-                }
-                return null; // 机器类不符（锚点被换机器）：valid=false
             case AGGREGATOR:
                 if (base.getMetaTileEntity() instanceof MTECrustMatterAggregator aggregator) {
                     return AggregatorTerminalData.assembleSnapshot(aggregator);
@@ -299,12 +290,6 @@ public class TerminalNet {
                 if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.cacheHubTerminal) break;
                 CacheHubTerminalData.executeAction(uiType, base.getMetaTileEntity(), player, actionCode, payload);
                 break; // 两薄壳委托表（N31）
-            case CLUSTER_TERMINAL:
-                if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.clusterTerminal) break;
-                if (base.getMetaTileEntity() instanceof MTESteamMineralLogisticsCluster cluster) {
-                    ClusterTerminalData.executeAction(cluster, actionCode, payload);
-                }
-                break; // 机器类不符：静默拒绝
             case AGGREGATOR:
                 if (com.miaokatze.gtsr.common.gui.mui2.Mui2TerminalRoutes.aggregatorConfig) break;
                 if (base.getMetaTileEntity() instanceof MTECrustMatterAggregator aggregator) {

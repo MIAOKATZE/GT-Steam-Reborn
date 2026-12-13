@@ -19,7 +19,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCrusher;
+import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -34,7 +34,7 @@ public final class RecoveryMixinRuntimeFixture {
             .getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
         setup.invoke(null);
-        MTEUnitCrusher machine = new MTEUnitCrusher("transformed_recovery_contract");
+        MTELargeCokeOven machine = new MTELargeCokeOven("transformed_recovery_contract");
         if (!(machine instanceof IGtsrStructureRecovery)) throw new AssertionError("Actual GT mixin bridge absent");
         boolean[] flags = { true, true };
         IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(
@@ -163,8 +163,8 @@ public final class RecoveryMixinRuntimeFixture {
             "Auxiliary piece polluted formal recovery or matched missing chunks");
         state.beginCheck();
         state.checkErrors = formal;
-        var block = com.gtnewhorizon.structurelib.structure.StructureUtility.<MTEUnitCrusher>ofBlock(Blocks.stone, 0);
-        var checker = new gregtech.api.structure.StructureChecker<MTEUnitCrusher>(machine, true, formal);
+        var block = com.gtnewhorizon.structurelib.structure.StructureUtility.<MTELargeCokeOven>ofBlock(Blocks.stone, 0);
+        var checker = new gregtech.api.structure.StructureChecker<MTELargeCokeOven>(machine, true, formal);
         require(
             !checker.blockNotLoaded(block, world, 0, 10, 0, 0, 0, 0) && !checker.success,
             "Forced checker accepted an unavailable GTSR position");
@@ -180,7 +180,7 @@ public final class RecoveryMixinRuntimeFixture {
         state.beginCheck();
         formal.clear();
         state.checkErrors = formal;
-        var loaded = new gregtech.api.structure.StructureChecker<MTEUnitCrusher>(machine, true, formal);
+        var loaded = new gregtech.api.structure.StructureChecker<MTELargeCokeOven>(machine, true, formal);
         require(
             !loaded.visit(block, world, 0, 10, 0, 0, 0, 0) && !loaded.success,
             "Loaded mismatch bypassed native validation");
@@ -210,10 +210,10 @@ public final class RecoveryMixinRuntimeFixture {
     }
 
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    public static final class PieceMachine extends MTEUnitCrusher {
+    public static final class PieceMachine extends MTELargeCokeOven {
 
-        private final com.gtnewhorizon.structurelib.structure.IStructureDefinition<MTEUnitCrusher> definition = com.gtnewhorizon.structurelib.structure.StructureDefinition
-            .<MTEUnitCrusher>builder()
+        private final com.gtnewhorizon.structurelib.structure.IStructureDefinition<MTELargeCokeOven> definition = com.gtnewhorizon.structurelib.structure.StructureDefinition
+            .<MTELargeCokeOven>builder()
             .addShape("fixture", new String[][] { { "A" } })
             .addElement('A', com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.stone, 0))
             .build();

@@ -301,7 +301,7 @@ public final class TestLabContracts {
                 - pressureHatchCases
                 - supercriticalFixtures.size()
                 - newSteamComponents.size()
-                - nativeResearchCases == (centerEnabled ? 115 : 109),
+                - nativeResearchCases == (centerEnabled ? 97 : 91),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {
@@ -373,8 +373,8 @@ public final class TestLabContracts {
                 require(!TestLabMetadata.defaultIncluded(task), "natural followup selected implicitly");
             }
         }
-        require(defaults == 95 + newSteamComponents.size(), "default machine suite changed: " + defaults);
-        require(representatives == 6, "explicit performance representatives changed: " + representatives);
+        require(defaults == 81 + newSteamComponents.size(), "default machine suite changed: " + defaults);
+        require(representatives == 5, "explicit performance representatives changed: " + representatives);
         Set<String> uiIds = TestLabUiProbes.tasks()
             .stream()
             .map(TestLabTask::id)
@@ -389,7 +389,7 @@ public final class TestLabContracts {
         }
         require(
             reviewedControls == 24
-                && uiIds.size() == (centerEnabled ? 120 : 119) + newSteamComponents.size() + reviewedControls,
+                && uiIds.size() == (centerEnabled ? 105 : 104) + newSteamComponents.size() + reviewedControls,
             "UI catalog lost or duplicated cases: " + uiIds.size());
         require(
             TestLabUiProbes.tasks()
@@ -413,7 +413,7 @@ public final class TestLabContracts {
             "Ore-center graph TCP must follow the registration switch and require two instances");
         List<TestLabTask> performance = TestLabPerformanceTasks.select("all", null);
         require(
-            performance.size() == (centerEnabled ? 140 : 139) + newSteamComponents.size() + reviewedControls,
+            performance.size() == (centerEnabled ? 122 : 121) + newSteamComponents.size() + reviewedControls,
             "performance plan changed: " + performance.size());
         for (TestLabTask task : performance) require(
             !task.id()

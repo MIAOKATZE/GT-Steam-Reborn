@@ -53,10 +53,6 @@ import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicLogisticsUnit;
-import com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitSelfPoweredProcessingUnit;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
@@ -181,7 +177,6 @@ final class TestLabStructureContractTask implements TestLabTask {
                 .equalsIgnoreCase(requested))
             result.add(task);
         result.addAll(TestLabStructureFailureTask.select(requested));
-        result.addAll(TestLabStructurePolicyTask.select(requested));
         if (result.isEmpty()) throw new IllegalArgumentException("Unknown structure contract: " + requested);
         return result;
     }
@@ -860,44 +855,6 @@ final class TestLabStructureContractTask implements TestLabTask {
             ((IInventory) tile).setInventorySlotContents(
                 1,
                 (casing == 6 ? GTSRItemList.ReinforcedHubSingularityChip : GTSRItemList.HubSingularityChip).get(1));
-            return;
-        }
-        if (machineId.name()
-            .startsWith("CLUSTER_")) {
-            if (machineId == MetaTileEntityID.CLUSTER_CONTROLLER) model.install(
-                (int) ItemList.Hatch_Input_LV.get(1)
-                    .getItemDamage());
-            if (machine instanceof MTEBasicLogisticsUnit) {
-                model.install(
-                    ItemList.Hatch_Input_Bus_LV.get(1)
-                        .getItemDamage());
-                model.install(
-                    ItemList.Hatch_Output_Bus_LV.get(1)
-                        .getItemDamage());
-                model.install(
-                    ItemList.Hatch_Input_LV.get(1)
-                        .getItemDamage());
-                model.install(
-                    ItemList.Hatch_Output_LV.get(1)
-                        .getItemDamage());
-            } else if (machine instanceof MTEBasicAmplifierUnit) {
-                model.install(
-                    ItemList.Hatch_Input_LV.get(1)
-                        .getItemDamage());
-            } else if (machine instanceof MTEUnitSelfPoweredProcessingUnit) {
-                boolean hasEnergy = false;
-                for (Cell cell : cells) {
-                    TileEntity existing = world.getTileEntity(cell.x, cell.y, cell.z);
-                    if (existing instanceof IGregTechTileEntity && ((IGregTechTileEntity) existing)
-                        .getMetaTileEntity() instanceof gregtech.api.metatileentity.implementations.MTEHatchEnergy)
-                        hasEnergy = true;
-                }
-                if (!hasEnergy) TestLabClusterLayout.energyPort(
-                    world,
-                    (MTEClusterUnitBase) machine,
-                    ItemList.Hatch_Energy_IV.get(1)
-                        .getItemDamage());
-            }
             return;
         }
         // Reuse existing catalog's port requests, not its build/start/tick/thermal-fixture paths.

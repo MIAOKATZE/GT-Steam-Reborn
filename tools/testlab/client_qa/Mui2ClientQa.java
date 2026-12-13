@@ -117,11 +117,7 @@ public final class Mui2ClientQa {
         if(!gate||lifecycleSeeded)return;lifecycleSeeded=true;
         try {
             call(type("com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions"),"enqueue",new Runnable(){public void run(){stopRunnableExecutions++;}});
-            UUID id=UUID.fromString("00000000-0000-0000-0000-000000012138");
-            Constructor<?> ctor=type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData$ClusterSession").getDeclaredConstructor(int.class,int.class,int.class,int.class);ctor.setAccessible(true);
-            ((Map)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSIONS")).put(id,ctor.newInstance(1048577,-4096,70,-4096));
-            ((Map)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSION_OWNERS")).put(id,new Object());
-            JsonObject seed=new JsonObject();seed.addProperty("queue",((Queue<?>)field(type("com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions"),"PENDING")).size());seed.addProperty("sessions",((Map<?,?>)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSIONS")).size());seed.addProperty("owners",((Map<?,?>)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSION_OWNERS")).size());receipt.add("lastTickLifecycleSeed",seed);
+            JsonObject seed=new JsonObject();seed.addProperty("queue",((Queue<?>)field(type("com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions"),"PENDING")).size());receipt.add("lastTickLifecycleSeed",seed);
         }catch(Throwable t){receipt.addProperty("lifecycleSeedFailure",t.toString());}
     }
     @Mod.EventHandler public void stopped(FMLServerStoppedEvent event) {
@@ -130,9 +126,9 @@ public final class Mui2ClientQa {
         if(ticketRestart!=null){ticketRestart.stopped();return;}
         if(!gate||!lifecycleSeeded)return;
         try {
-            int queue=((Queue<?>)field(type("com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions"),"PENDING")).size(),sessions=((Map<?,?>)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSIONS")).size(),owners=((Map<?,?>)field(type("com.miaokatze.gtsr.common.terminal.ClusterTerminalData"),"SESSION_OWNERS")).size();
-            JsonObject after=new JsonObject();after.addProperty("queue",queue);after.addProperty("sessions",sessions);after.addProperty("owners",owners);after.addProperty("dummyRunnableExecutions",stopRunnableExecutions);receipt.add("afterServerStoppedLifecycle",after);
-            check("lifecycle.final-stop-clears-owned-static-holders",receipt.has("lastTickLifecycleSeed")&&queue==0&&sessions==0&&owners==0&&stopRunnableExecutions==0,"required-after:gtsr FMLServerStoppedEvent actual in-process map/queue dump; dummy Runnable has no world effects");
+            int queue=((Queue<?>)field(type("com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions"),"PENDING")).size();
+            JsonObject after=new JsonObject();after.addProperty("queue",queue);after.addProperty("dummyRunnableExecutions",stopRunnableExecutions);receipt.add("afterServerStoppedLifecycle",after);
+            check("lifecycle.final-stop-clears-owned-static-holders",receipt.has("lastTickLifecycleSeed")&&queue==0&&stopRunnableExecutions==0,"required-after:gtsr FMLServerStoppedEvent actual in-process queue dump; dummy Runnable has no world effects");
         }catch(Throwable t){receipt.addProperty("status","FAIL");receipt.addProperty("lifecycleFailure",t.toString());}
         try{Files.write(Paths.get(System.getProperty("gtsr.uiqa.receipt")),new GsonBuilder().setPrettyPrinting().create().toJson(receipt).getBytes(StandardCharsets.UTF_8));}catch(Exception e){e.printStackTrace();}
     }

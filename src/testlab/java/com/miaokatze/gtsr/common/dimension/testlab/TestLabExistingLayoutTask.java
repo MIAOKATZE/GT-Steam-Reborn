@@ -32,7 +32,6 @@ import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.machine.base.IHubController;
 import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -68,7 +67,6 @@ final class TestLabExistingLayoutTask implements TestLabTask {
     }
 
     static boolean supports(TestLabTask task) {
-        if (task instanceof TestLabClusterTask) return true;
         if (task instanceof TestLabDrillingTask) return "singularity_drilling_node".equals(task.id());
         if (task instanceof TestLabHubTask) return ((TestLabHubTask) task).supportsExisting();
         if (!(task instanceof TestLabMachineTask)) return false;
@@ -166,10 +164,7 @@ final class TestLabExistingLayoutTask implements TestLabTask {
             if (delegate instanceof TestLabMachineTask)
                 ((TestLabMachineTask) delegate).resumeExisting(world, host, tiles);
             else if (delegate instanceof TestLabHubTask) ((TestLabHubTask) delegate).resumeExisting(world, host, tiles);
-            else if (delegate instanceof TestLabClusterTask) {
-                for (IGregTechTileEntity tile : tiles) emptyOutput(tile);
-                ((TestLabClusterTask) delegate).resumeExisting(world, host, tiles);
-            } else if (delegate instanceof TestLabDrillingTask) {
+            else if (delegate instanceof TestLabDrillingTask) {
                 ((TestLabDrillingTask) delegate).resumeExisting(world, host, tiles);
             } else throw new IllegalStateException("No existing-layout resume implementation: " + id());
             resumed = true;
@@ -195,8 +190,6 @@ final class TestLabExistingLayoutTask implements TestLabTask {
 
     private IGregTechTileEntity mainController() {
         for (IGregTechTileEntity tile : controllers) {
-            if (delegate instanceof TestLabClusterTask
-                && tile.getMetaTileEntity() instanceof MTESteamMineralLogisticsCluster) return tile;
             if (delegate instanceof TestLabHubTask && tile.getMetaTileEntity() instanceof MTEHubArrayBase) return tile;
         }
         if (controllers.size() == 1) return controllers.get(0);
@@ -205,10 +198,7 @@ final class TestLabExistingLayoutTask implements TestLabTask {
 
     private List<Map<String, Object>> canonicalChecks() {
         List<Map<String, Object>> checks = new ArrayList<>();
-        // Saved cluster units must scan their ports before the controller scans/binds the real topology.
-        for (int pass = 0; pass < 2; pass++) for (IGregTechTileEntity tile : controllers) {
-            boolean cluster = tile.getMetaTileEntity() instanceof MTESteamMineralLogisticsCluster;
-            if (cluster != (pass == 1)) continue;
+        for (IGregTechTileEntity tile : controllers) {
             MTEMultiBlockBase machine = (MTEMultiBlockBase) tile.getMetaTileEntity();
             Map<String, Object> check = new LinkedHashMap<>();
             check.put("position", position(tile));
@@ -320,8 +310,7 @@ final class TestLabExistingLayoutTask implements TestLabTask {
     private void recordThermalFixtureEvidence() {
         Map<String, Object> thermal = delegate instanceof TestLabMachineTask
             ? ((TestLabMachineTask) delegate).thermalFixtureEvidence()
-            : delegate instanceof TestLabClusterTask ? ((TestLabClusterTask) delegate).thermalFixtureEvidence()
-                : java.util.Collections.emptyMap();
+            : java.util.Collections.emptyMap();
         evidence.put("thermalFixture", thermal);
         evidence.put("thermalFixtureApplied", thermal.getOrDefault("thermalFixtureApplied", false));
         evidence.put("thermalNbtFixture", thermal.getOrDefault("thermalNbtFixture", false));

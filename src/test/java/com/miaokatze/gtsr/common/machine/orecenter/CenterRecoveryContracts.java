@@ -45,7 +45,7 @@ import com.google.common.collect.HashBiMap;
 import com.google.gson.GsonBuilder;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.MTEUnitCrusher;
+import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Frame;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Shape;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
@@ -219,7 +219,7 @@ public final class CenterRecoveryContracts {
         }
     }
 
-    public static final class RecoveryMachine extends MTEUnitCrusher implements IGtsrStructureRecovery {
+    public static final class RecoveryMachine extends MTELargeCokeOven implements IGtsrStructureRecovery {
 
         private final GtsrStructureRecovery.State recovery = new GtsrStructureRecovery.State();
 

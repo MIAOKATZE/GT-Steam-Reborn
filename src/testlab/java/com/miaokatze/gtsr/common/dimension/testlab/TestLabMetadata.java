@@ -25,11 +25,7 @@ final class TestLabMetadata {
                 TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
                 TestLabMachineTask.DENSE_SUPERCRITICAL_AIR_COMPRESSOR,
                 "heavy_steam_turbine_reload",
-                "mega_steam_turbine_array_reload",
-                "cluster_unit_furnace_output_split",
-                "cluster_unit_ore_washer_water_bulk",
-                "cluster_unit_ore_washer_residual_distilled_bulk",
-                "cluster_unit_ore_washer_distilled_bulk")));
+                "mega_steam_turbine_array_reload")));
     private static final Set<String> PERFORMANCE = Collections.unmodifiableSet(
         new LinkedHashSet<>(
             Arrays.asList(
@@ -37,7 +33,6 @@ final class TestLabMetadata {
                 "air_compressor",
                 "steam_cache_node",
                 "critical_loom",
-                "cluster_controller",
                 "singularity_drilling_hub")));
 
     private TestLabMetadata() {}
@@ -78,8 +73,7 @@ final class TestLabMetadata {
                 : task instanceof TestLabAmmoniaNaturalTask ? "ammonia-natural"
                     : task instanceof TestLabFollowupTask ? "followup"
                         : task instanceof TestLabHubTask ? "hub-storage"
-                            : task instanceof TestLabClusterTask ? "cluster"
-                                : task instanceof TestLabCriticalTask ? "critical-construction"
+                            : task instanceof TestLabCriticalTask ? "critical-construction"
                                     : task instanceof TestLabDrillingTask ? "mining"
                                         : task.id()
                                             .startsWith("ui.") ? "ui-model-sync"

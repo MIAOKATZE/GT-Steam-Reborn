@@ -25,9 +25,8 @@ import net.minecraftforge.fluids.FluidStack;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.base.BoosterType;
+import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -157,8 +156,8 @@ final class TestLabCenterLongOutput implements TestLabTask {
                     .stream()
                     .anyMatch(amount -> amount > Integer.MAX_VALUE),
             "The real recipes no longer exercise both long output boundaries");
-        speed = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.SPEED);
-        parallel = MTEBasicAmplifierUnit.resolveBoosterFluid(BoosterType.PARALLEL);
+        speed = BoosterType.resolveBoosterFluid(BoosterType.SPEED);
+        parallel = BoosterType.resolveBoosterFluid(BoosterType.PARALLEL);
         steamType = SteamGrade.DENSE_SUPERCRITICAL_STEAM.resolveFluid();
     }
 

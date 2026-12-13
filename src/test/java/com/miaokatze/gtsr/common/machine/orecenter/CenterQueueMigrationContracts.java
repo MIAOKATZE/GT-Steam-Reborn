@@ -7,20 +7,12 @@ import static com.miaokatze.gtsr.ContractSupport.check;
 import static com.miaokatze.gtsr.ContractSupport.checks;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
-import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.CraftingManager;
-import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
@@ -28,10 +20,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
 
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
-import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.loader.recipes.ClusterRecipes;
 import com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts;
 
 import gregtech.api.enums.GTValues;
@@ -64,10 +53,15 @@ public final class CenterQueueMigrationContracts {
             Arrays.stream(MetaTileEntityID.values())
                 .noneMatch(entry -> entry.ID == 14972),
             "former center slot is no longer registered by GTSR");
+        check(
+            Arrays.stream(MetaTileEntityID.values())
+                .noneMatch(
+                    entry -> entry.ID >= MetaTileEntityID.RETIRED_CLUSTER_MIN_DEFAULT_ID
+                        && entry.ID <= MetaTileEntityID.RETIRED_CLUSTER_MAX_DEFAULT_ID),
+            "tombstoned processing cluster IDs 15051..15064 (relative 351..364) are never reused");
         queueAdmission();
         queuePersistence();
-        migrationRecipes();
-        System.out.println("PASS center queue and legacy migration: " + checks() + " checks; game_started=false");
+        System.out.println("PASS center queue and tombstone IDs: " + checks() + " checks; game_started=false");
     }
 
     private static Item item(String key) throws Exception {
@@ -184,58 +178,6 @@ public final class CenterQueueMigrationContracts {
             if (++slices > 100) throw new AssertionError("Queue planning did not finish");
         }
         return session;
-    }
-
-    private static void migrationRecipes() throws Exception {
-        GTSRItemList[] legacy = { GTSRItemList.ClusterController, GTSRItemList.ClusterUnitCrusher,
-            GTSRItemList.ClusterUnitOreWasher, GTSRItemList.ClusterUnitCentrifuge,
-            GTSRItemList.ClusterUnitThermalCentrifuge, GTSRItemList.ClusterUnitSifter,
-            GTSRItemList.ClusterUnitMagneticSeparator, GTSRItemList.ClusterUnitFurnace,
-            GTSRItemList.ClusterBoosterParallel, GTSRItemList.ClusterBoosterSpeed, GTSRItemList.ClusterBoosterPrimary,
-            GTSRItemList.ClusterBoosterSecondary, GTSRItemList.ClusterBoosterSteamSaver,
-            GTSRItemList.ClusterUnitLogistics };
-        CenterModule[] targets = { null, CenterModule.CRUSHER, CenterModule.WASHER, CenterModule.CENTRIFUGE,
-            CenterModule.THERMAL_CENTRIFUGE, CenterModule.SIFTER, CenterModule.SEPARATOR, CenterModule.SMELTING,
-            CenterModule.PARALLEL, CenterModule.SPEED, CenterModule.YIELD, CenterModule.SECONDARY, CenterModule.SPEED,
-            CenterModule.LOGISTICS };
-        for (GTSRItemList machine : legacy) machine.set(ore(item(machine.name()), 1));
-        GTSRItemList.OreIntegrationCenter.set(ore(item("new_controller"), 1));
-        Constructor<CenterModuleItems> constructor = CenterModuleItems.class.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        Field instance = com.miaokatze.gtsr.ContractSupport.field(CenterModuleItems.class, "instance");
-        instance.set(null, constructor.newInstance());
-        List<IRecipe> recipes = CraftingManager.getInstance()
-            .getRecipeList();
-        int start = recipes.size();
-        int assemblers = RecipeMaps.assemblerRecipes.getAllRecipes()
-            .size();
-        ClusterRecipes.addRecipes();
-        List<IRecipe> migrations = new ArrayList<>(recipes.subList(start, recipes.size()));
-        check(migrations.size() == 14, "exactly one migration for each retained legacy machine");
-        check(
-            RecipeMaps.assemblerRecipes.getAllRecipes()
-                .size() == assemblers,
-            "legacy registration adds no manufacturing recipes");
-        for (int i = 0; i < legacy.length; i++) {
-            IRecipe recipe = migrations.get(i);
-            ItemStack expected = i == 0 ? GTSRItemList.OreIntegrationCenter.get(1)
-                : CenterModuleItems.stack(targets[i], 1);
-            check(ItemStack.areItemStacksEqual(recipe.getRecipeOutput(), expected), "migration output " + legacy[i]);
-            for (int slot : new int[] { 0, 4, 8 }) {
-                InventoryCrafting inventory = new InventoryCrafting(new Container() {
-
-                    @Override
-                    public boolean canInteractWith(EntityPlayer player) {
-                        return true;
-                    }
-                }, 3, 3);
-                inventory.setInventorySlotContents(slot, legacy[i].get(1));
-                check(recipe.matches(inventory, null), "shapeless migration " + legacy[i] + " at " + slot);
-                check(
-                    ItemStack.areItemStacksEqual(recipe.getCraftingResult(inventory), expected),
-                    "one legacy machine returns one new item " + legacy[i]);
-            }
-        }
     }
 
     private static void queuePersistence() throws Exception {

@@ -15,7 +15,6 @@ public final class Mui2TerminalRoutes {
     public static boolean remoteWorkerNodes = true;
     public static boolean aggregatorConfig = true;
     public static boolean unsealedChest = true;
-    public static boolean clusterTerminal = true;
     public static boolean toolMenus = true;
     public static boolean storyScreens = true;
 
@@ -33,7 +32,6 @@ public final class Mui2TerminalRoutes {
         remoteWorkerNodes = route(config, "remoteWorkerNodes", "remote miner and drilling worker nodes");
         aggregatorConfig = route(config, "aggregatorConfig", "crust matter aggregator configuration");
         unsealedChest = route(config, "unsealedChest", "unsealed chest inventory");
-        clusterTerminal = route(config, "clusterTerminal", "steam mineral logistics cluster terminal");
         toolMenus = route(config, "toolMenus", "tuning wand and machine debug menus");
         storyScreens = route(config, "storyScreens", "journal, navigator and altar story screens");
     }

@@ -127,22 +127,8 @@ public enum MetaTileEntityID {
     TITANIUM_HUB_STORAGE_UNIT(276),
     HIGH_PRESSURE_STEAM_HATCH(277),
 
-    // --- 集群段 (相对 351-364；蒸汽动力矿物处理物流工程集群：总控1+工作7+增幅5+物流1) ---
-    // 全新 ID 段，无旧存档机器。
-    CLUSTER_CONTROLLER(351),
-    CLUSTER_UNIT_CRUSHER(352),
-    CLUSTER_UNIT_ORE_WASHER(353),
-    CLUSTER_UNIT_CENTRIFUGE(354),
-    CLUSTER_UNIT_THERMOCENTRIFUGE(355),
-    CLUSTER_UNIT_SIFTER(356),
-    CLUSTER_UNIT_MAGNETIC_SEPARATOR(357),
-    CLUSTER_UNIT_FURNACE(358),
-    CLUSTER_BOOSTER_PARALLEL(359),
-    CLUSTER_BOOSTER_SPEED(360),
-    CLUSTER_BOOSTER_PRIMARY(361),
-    CLUSTER_BOOSTER_SECONDARY(362),
-    CLUSTER_BOOSTER_STEAM_SAVER(363),
-    CLUSTER_UNIT_LOGISTICS(364),
+    // --- Retired Processing Cluster tombstone range (relative 351-364, absolute 15051-15064) ---
+    // Permanently reserved and guarded below so these 14 IDs are never reused or shifted.
 
     ;
 
@@ -150,15 +136,23 @@ public enum MetaTileEntityID {
     final int defaultId;
 
     private static final int BASE = 14700;
+    public static final int RETIRED_CLUSTER_MIN_RELATIVE = 351;
+    public static final int RETIRED_CLUSTER_MAX_RELATIVE = 364;
+    public static final int RETIRED_CLUSTER_MIN_DEFAULT_ID = BASE + RETIRED_CLUSTER_MIN_RELATIVE;
+    public static final int RETIRED_CLUSTER_MAX_DEFAULT_ID = BASE + RETIRED_CLUSTER_MAX_RELATIVE;
 
     /**
      * 新段位规则（BASE = 14700）：
      * 单方块 0-49 / 枢纽 50-99 / 蒸汽基类 100-119（TCDS 控制器 = 109，绝对 14809）/ 工作机器 150-199 / 临界 200-249 / 仓室 250-350。
-     * 集群段 351-364：蒸汽动力矿物处理物流工程集群（总控 1 + 工作 7 + 增幅 5 + 物流 1）。
+     * 墓碑保留段 351-364（绝对 15051-15064）：已退役处理集群，永久保留禁止复用或平移。
      * 硬边界：相对 365+ = 绝对 15065+ 属 GT5U（.133 起 EV*AWirelessEnergyHatch 连续占用区 15065-15082+，随版本增长），本 mod 禁用。
      * 教训：v1.20.2 曾将 TCDS 控制器置于相对 366，落入上述 GT5U 占用区引发注册冲突，v1.20.3 迁至蒸汽基类段 109。
      */
     MetaTileEntityID(int relative) {
+        if (relative >= RETIRED_CLUSTER_MIN_RELATIVE && relative <= RETIRED_CLUSTER_MAX_RELATIVE) {
+            throw new IllegalArgumentException(
+                "MetaTileEntityID relative " + relative + " is tombstoned (retired Processing Cluster 351-364)");
+        }
         this.defaultId = BASE + relative;
         this.ID = defaultId + Config.metaIdOffset;
     }

@@ -18,7 +18,6 @@ import com.miaokatze.gtsr.common.machine.MTEAmmoniaPlant;
 import com.miaokatze.gtsr.common.machine.MTEGearSteamCompressor;
 import com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray;
 import com.miaokatze.gtsr.common.machine.MTESiemensMartinFurnace;
-import com.miaokatze.gtsr.common.machine.cluster.MTESteamMineralLogisticsCluster;
 
 import appeng.me.GridAccessException;
 import gregtech.api.metatileentity.implementations.MTEHatch;
@@ -34,8 +33,7 @@ public final class IndependentSteamSupport {
     public static boolean accepts(Object machine) {
         return machine instanceof MTEGearSteamCompressor || machine instanceof MTEKineticProcessingArray
             || machine instanceof MTESiemensMartinFurnace
-            || machine instanceof MTEAmmoniaPlant
-            || machine instanceof MTESteamMineralLogisticsCluster;
+            || machine instanceof MTEAmmoniaPlant;
     }
 
     public static List<MTEHatch> withAdditional(Object machine, List<? extends MTEHatch> ordinary) {

@@ -36,9 +36,8 @@ import com.google.gson.JsonParser;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.BoosterType;
-import com.miaokatze.gtsr.common.machine.cluster.ClusterParams.SteamGrade;
-import com.miaokatze.gtsr.common.machine.cluster.MTEBasicAmplifierUnit;
+import com.miaokatze.gtsr.common.machine.base.BoosterType;
+import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
@@ -329,7 +328,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             int missing = initialTanks[i] - volume(hatch);
             if (missing <= 0) continue;
             Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER
-                : MTEBasicAmplifierUnit.resolveBoosterFluid(BOOSTS[i]);
+                : BoosterType.resolveBoosterFluid(BOOSTS[i]);
             require(
                 hatch.fill(ForgeDirection.UNKNOWN, new FluidStack(fluid, missing), true) == missing,
                 "Visual fixture reagent refill failed");
@@ -547,7 +546,7 @@ final class TestLabCenterPresetLoad implements TestLabTask {
             MTEHatchInput hatch = supplies[i];
             hatch.setFillableStack(null);
             Fluid fluid = i == BOOSTS.length ? FluidRegistry.WATER
-                : MTEBasicAmplifierUnit.resolveBoosterFluid(BOOSTS[i]);
+                : BoosterType.resolveBoosterFluid(BOOSTS[i]);
             require(fluid != null, "Missing registered additive");
             int amount = i == BOOSTS.length ? hatch.getCapacity() : 200_000;
             require(

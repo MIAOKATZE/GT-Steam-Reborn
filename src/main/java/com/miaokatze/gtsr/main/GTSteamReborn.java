@@ -107,7 +107,6 @@ public class GTSteamReborn {
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions.clear();
-        com.miaokatze.gtsr.common.terminal.ClusterTerminalData.clearSessions();
         com.miaokatze.gtsr.common.terminal.TerminalNet.clearServerState();
         com.miaokatze.gtsr.common.network.WandNet.clearServerState();
         com.miaokatze.gtsr.common.network.GTSRFXNet.clearServerState();
