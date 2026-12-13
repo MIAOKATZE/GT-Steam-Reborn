@@ -7,6 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
@@ -48,6 +49,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -267,6 +269,11 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTELargeSteamFurnace>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -295,33 +302,41 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTELargeSteamFurnace::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTELargeSteamFurnace::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
-                                    (MTELargeSteamFurnace t, Integer tier) -> t.mSetTier = tier,
-                                    (MTELargeSteamFurnace t) -> t.mSetTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTELargeSteamFurnace::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
+                                        (MTELargeSteamFurnace t, Integer tier) -> t.mSetTier = tier,
+                                        (MTELargeSteamFurnace t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTELargeSteamFurnace::onCasingAdded,
                         FireboxEffects.element(
-                            ofBlocksTiered(
-                                MTELargeSteamFurnace::getFireboxTier,
-                                OrdinarySteamMaterials.fireboxChoices(),
-                                -1,
-                                (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                                (MTELargeSteamFurnace t) -> t.mSetTier))))
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTELargeSteamFurnace::getFireboxTier,
+                                    OrdinarySteamMaterials.fireboxChoices(),
+                                    -1,
+                                    (MTELargeSteamFurnace t, Integer tier) -> {
+                                        if (tier > t.mSetTier) t.mSetTier = tier;
+                                    },
+                                    (MTELargeSteamFurnace t) -> t.mSetTier)))))
                 .addElement(
                     'D',
                     onElementPass(
                         MTELargeSteamFurnace::onCasingAdded,
-                        ofBlocksTiered(
-                            MTELargeSteamFurnace::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTELargeSteamFurnace t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTELargeSteamFurnace::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTELargeSteamFurnace t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTELargeSteamFurnace t) -> t.mSetTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -528,6 +543,7 @@ public class MTELargeSteamFurnace extends MTESteamMultiBlockBase<MTELargeSteamFu
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 41, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 27, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 20, false)
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.steam_furnace.optional_cooling")
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance");
         }

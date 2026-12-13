@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
@@ -55,6 +56,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -236,6 +238,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTEAirCompressor>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -268,42 +275,50 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTEAirCompressor::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTEAirCompressor::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
-                                    (MTEAirCompressor t, Integer tier) -> t.mSetTier = tier,
-                                    (MTEAirCompressor t) -> t.mSetTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTEAirCompressor::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
+                                        (MTEAirCompressor t, Integer tier) -> t.mSetTier = tier,
+                                        (MTEAirCompressor t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTEAirCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEAirCompressor::getPipeTier,
-                            OrdinarySteamMaterials.pipeChoices(),
-                            -1,
-                            (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEAirCompressor t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEAirCompressor::getPipeTier,
+                                OrdinarySteamMaterials.pipeChoices(),
+                                -1,
+                                (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTEAirCompressor t) -> t.mSetTier))))
                 .addElement(
                     'D',
                     onElementPass(
                         MTEAirCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEAirCompressor::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEAirCompressor t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEAirCompressor::getGearTier,
+                                OrdinarySteamMaterials.gearChoices(),
+                                -1,
+                                (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTEAirCompressor t) -> t.mSetTier))))
                 .addElement(
                     'E',
                     onElementPass(
                         MTEAirCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEAirCompressor::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEAirCompressor t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEAirCompressor::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTEAirCompressor t) -> t.mSetTier))))
                 .addElement(
                     'G',
                     ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
@@ -621,6 +636,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                     visualDefinition().countToken('G'),
                     false)
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.legacy_structure"))
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureInfo(
                     EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
                         + ": "

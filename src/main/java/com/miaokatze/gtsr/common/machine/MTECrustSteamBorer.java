@@ -7,6 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
@@ -48,6 +49,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -281,6 +283,11 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTECrustSteamBorer>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -327,53 +334,65 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTECrustSteamBorer::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTECrustSteamBorer::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
-                                    (MTECrustSteamBorer t, Integer tier) -> t.mSetTier = tier,
-                                    (MTECrustSteamBorer t) -> t.mSetTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTECrustSteamBorer::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
+                                        (MTECrustSteamBorer t, Integer tier) -> t.mSetTier = tier,
+                                        (MTECrustSteamBorer t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTECrustSteamBorer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTECrustSteamBorer::getPipeTier,
-                            OrdinarySteamMaterials.pipeChoices(),
-                            -1,
-                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTECrustSteamBorer t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTECrustSteamBorer::getPipeTier,
+                                OrdinarySteamMaterials.pipeChoices(),
+                                -1,
+                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTECrustSteamBorer t) -> t.mSetTier))))
                 .addElement(
                     'D',
                     onElementPass(
                         MTECrustSteamBorer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTECrustSteamBorer::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTECrustSteamBorer t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTECrustSteamBorer::getGearTier,
+                                OrdinarySteamMaterials.gearChoices(),
+                                -1,
+                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTECrustSteamBorer t) -> t.mSetTier))))
                 .addElement(
                     'E',
                     onElementPass(
                         MTECrustSteamBorer::onCasingAdded,
                         FireboxEffects.element(
-                            ofBlocksTiered(
-                                MTECrustSteamBorer::getFireboxTier,
-                                OrdinarySteamMaterials.fireboxChoices(),
-                                -1,
-                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                                (MTECrustSteamBorer t) -> t.mSetTier))))
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTECrustSteamBorer::getFireboxTier,
+                                    OrdinarySteamMaterials.fireboxChoices(),
+                                    -1,
+                                    (MTECrustSteamBorer t, Integer tier) -> {
+                                        if (tier > t.mSetTier) t.mSetTier = tier;
+                                    },
+                                    (MTECrustSteamBorer t) -> t.mSetTier)))))
                 .addElement(
                     'F',
                     onElementPass(
                         MTECrustSteamBorer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTECrustSteamBorer::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTECrustSteamBorer t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTECrustSteamBorer::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTECrustSteamBorer t) -> t.mSetTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -637,6 +656,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         + ": "
                         + EnumChatFormatting.GOLD
                         + "1")
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance")
                 .addStructureHint("gtsr.tooltip.shared.optional_cooling");
         }

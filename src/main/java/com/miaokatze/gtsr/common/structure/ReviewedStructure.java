@@ -73,6 +73,8 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
     @Desugar
     public record Detection(int length, boolean unloaded) {}
 
+    private static final Map<String, List<IChannelDefinition>> EXPLICIT_CHANNELS_BY_DESIGN = new ConcurrentHashMap<>();
+
     private final ReviewedGeometry geometry;
     private final List<IChannelDefinition> channels;
     private final List<IChannelDefinition> explicitChannels;
@@ -112,8 +114,9 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
     private ReviewedStructure(ReviewedGeometry geometry, StructureDefinition<T> original,
         Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass) {
         this.geometry = geometry;
-        channels = channelDefinitions(original.getChannelDefinitions());
-        explicitChannels = channelDefinitions(original.getExplicitChannelDefinitions());
+        channels = channelDefinitions(geometry, original.getChannelDefinitions());
+        explicitChannels = channelDefinitions(geometry, original.getExplicitChannelDefinitions());
+        EXPLICIT_CHANNELS_BY_DESIGN.put(geometry.id, explicitChannels);
         Map<Character, IStructureElement<T>> nativeElements = original.getElements();
         for (Rule rule : geometry.rules) {
             IStructureElement<T> bound = bind(rule, nativeElements, overrides, observedGrade, onGlassPass);
@@ -122,15 +125,61 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
         }
     }
 
-    private List<IChannelDefinition> channelDefinitions(Collection<IChannelDefinition> original) {
+    public static Collection<IChannelDefinition> explicitChannels(String design) {
+        List<IChannelDefinition> cached = EXPLICIT_CHANNELS_BY_DESIGN.get(design);
+        if (cached != null) return cached;
+        return channelDefinitions(ReviewedGeometry.forDesign(design), Collections.emptyList());
+    }
+
+    static String normalizeChannel(String channel) {
+        if (channel == null || channel.isEmpty()) return "";
+        if ("master".equals(channel)) return GTSRStructureChannels.CASING.get();
+        if ("lenght".equals(channel)) return GTSRStructureChannels.LENGTH.get();
+        return channel;
+    }
+
+    static int resolveChannelValue(Integer namedValue, Integer legacyAliasValue, int stackSize, int maxTier) {
+        if (maxTier <= 1) return 1;
+        int raw = namedValue != null ? namedValue : legacyAliasValue != null ? legacyAliasValue : stackSize;
+        return Math.max(1, Math.min(maxTier, raw));
+    }
+
+    private static List<IChannelDefinition> channelDefinitions(ReviewedGeometry geometry,
+        Collection<IChannelDefinition> original) {
         Map<String, IChannelDefinition> definitions = new LinkedHashMap<>();
-        for (IChannelDefinition channel : original) definitions.put(channel.getChannel(), channel);
+        for (IChannelDefinition channel : original) {
+            String normalized = normalizeChannel(channel.getChannel());
+            if (normalized.isEmpty()) continue;
+            IChannelDefinition def = normalized.equals(channel.getChannel()) ? channel
+                : channel.getMaximumValue() == Integer.MAX_VALUE ? IChannelDefinition.unbounded(normalized)
+                    : IChannelDefinition.bounded(normalized, channel.getMinimumValue(), channel.getMaximumValue());
+            definitions.put(normalized, def);
+        }
         if (!geometry.dynamicChannel.isEmpty()) {
-            definitions.put(
-                geometry.dynamicChannel,
-                IChannelDefinition.bounded(geometry.dynamicChannel, geometry.minLength, geometry.maxLength));
+            String dynamic = normalizeChannel(geometry.dynamicChannel);
+            definitions.put(dynamic, IChannelDefinition.bounded(dynamic, geometry.minLength, geometry.maxLength));
+        }
+        if (geometry.glass != null && geometry.glass.grades.length > 1) {
+            registerChannel(definitions, geometry.glass.channel, geometry.glass.grades.length);
+        }
+        for (Rule rule : geometry.rules) {
+            if (rule.selection != null && rule.selection.choices.length > 1) {
+                registerChannel(definitions, rule.selection.channel, rule.selection.choices.length);
+            }
         }
         return Collections.unmodifiableList(new ArrayList<>(definitions.values()));
+    }
+
+    private static void registerChannel(Map<String, IChannelDefinition> definitions, String rawChannel, int count) {
+        if (count <= 1) return;
+        String channel = normalizeChannel(rawChannel);
+        if (channel.isEmpty()) return;
+        IChannelDefinition existing = definitions.get(channel);
+        if (existing == null || existing.getMaximumValue() == Integer.MAX_VALUE) {
+            definitions.put(channel, IChannelDefinition.bounded(channel, 1, count));
+        } else if (existing.getMaximumValue() < count) {
+            definitions.put(channel, IChannelDefinition.bounded(channel, existing.getMinimumValue(), count));
+        }
     }
 
     private IStructureElement<T> bind(Rule rule, Map<Character, IStructureElement<T>> nativeElements,
@@ -441,11 +490,17 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
         }
     }
 
-    private static int triggerGrade(ItemStack trigger, String channel, int grades) {
-        if (grades == 1 || trigger == null) return 1;
-        int selection = "master".equals(channel) ? trigger.stackSize
-            : ChannelDataAccessor.getChannelData(trigger, channel);
-        return Math.max(1, Math.min(grades, selection));
+    static int triggerGrade(ItemStack trigger, String channel, int grades) {
+        if (grades <= 1 || trigger == null) return 1;
+        String effective = normalizeChannel(channel);
+        Integer named = !effective.isEmpty() && ChannelDataAccessor.hasSubChannel(trigger, effective)
+            ? ChannelDataAccessor.getChannelData(trigger, effective)
+            : null;
+        Integer legacyAlias = named == null && GTSRStructureChannels.LENGTH.get()
+            .equals(effective) && ChannelDataAccessor.hasSubChannel(trigger, "lenght")
+                ? ChannelDataAccessor.getChannelData(trigger, "lenght")
+                : null;
+        return resolveChannelValue(named, legacyAlias, trigger.stackSize, grades);
     }
 
     private static final class ReviewGlass<T> implements IStructureElement<T> {

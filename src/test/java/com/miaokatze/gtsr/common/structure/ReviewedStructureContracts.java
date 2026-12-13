@@ -25,7 +25,9 @@ import org.apache.commons.lang3.tuple.Pair;
 
 import com.gtnewhorizon.structurelib.CommonProxy;
 import com.gtnewhorizon.structurelib.StructureLib;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
+import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
@@ -120,6 +122,7 @@ public final class ReviewedStructureContracts {
         }
         ReviewedStructure<Machine> structure = ReviewedStructure
             .create(data.id, builder.build(), Collections.emptyMap(), machine -> machine.grade);
+        verifyChannelContract(structure, data);
         int walked = 0;
         for (int size = data.minLength; size <= data.maxLength; size++) {
             Piece piece = data.piece(structure.piece(size));
@@ -254,6 +257,133 @@ public final class ReviewedStructureContracts {
             built.hints.containsAll(expected.cells.keySet())
                 && built.hints.size() == expected.cells.size() + structure.count(piece.name, "air"),
             piece.name + " hints differ from the reviewed solid and air grid");
+    }
+
+    private static void verifyChannelContract(ReviewedStructure<Machine> structure, ReviewedGeometry data)
+        throws InstantiationException {
+        int maxCasingTier = 1;
+        boolean tiered = !data.dynamicChannel.isEmpty();
+        if (data.glass != null && data.glass.grades.length > 1) {
+            tiered = true;
+            if (GTSRStructureChannels.CASING.get()
+                .equals(ReviewedStructure.normalizeChannel(data.glass.channel))) {
+                maxCasingTier = Math.max(maxCasingTier, data.glass.grades.length);
+            }
+        }
+        for (Rule rule : data.rules) {
+            if (rule.selection != null && rule.selection.choices.length > 1) {
+                tiered = true;
+                if (GTSRStructureChannels.CASING.get()
+                    .equals(ReviewedStructure.normalizeChannel(rule.selection.channel))) {
+                    maxCasingTier = Math.max(maxCasingTier, rule.selection.choices.length);
+                }
+            }
+        }
+
+        var explicit = structure.getExplicitChannelDefinitions();
+        for (IChannelDefinition def : explicit) {
+            require(!"master".equals(def.getChannel()), data.id + " leaked raw master channel");
+            require(!"lenght".equals(def.getChannel()), data.id + " leaked raw lenght channel");
+            require(
+                def.getMinimumValue() == 1 && def.getMaximumValue() >= 1 && def.getMaximumValue() < Integer.MAX_VALUE,
+                data.id + " invalid channel bounds for " + def.getChannel());
+        }
+        for (IChannelDefinition def : structure.getChannelDefinitions()) {
+            require(!"master".equals(def.getChannel()), data.id + " leaked raw master channel");
+            require(!"lenght".equals(def.getChannel()), data.id + " leaked raw lenght channel");
+        }
+        if (tiered) {
+            require(!explicit.isEmpty(), data.id + " tiered reviewed structure must expose explicit channels");
+        }
+        if (maxCasingTier <= 1) return;
+
+        Piece piece = data.pieces[0];
+        ExtendedFacing facing = FACINGS[0];
+        Offsets offset = structure.offsets(piece.name);
+        Machine machine = new Machine();
+        int targetTier = maxCasingTier;
+
+        ItemStack channelTrigger = new ItemStack(Blocks.stone, 1);
+        ChannelDataAccessor.setChannelData(channelTrigger, GTSRStructureChannels.CASING.get(), targetTier);
+        SparseWorld channelBuilt = sparseWorld();
+        require(
+            structure.build(
+                machine,
+                channelTrigger,
+                piece.name,
+                channelBuilt,
+                facing,
+                0,
+                Y,
+                0,
+                offset.a(),
+                offset.b(),
+                offset.c()),
+            data.id + " channel creative build failed for casing=" + targetTier);
+
+        ItemStack stackTrigger = new ItemStack(Blocks.stone, targetTier);
+        SparseWorld stackBuilt = sparseWorld();
+        require(
+            structure.build(
+                machine,
+                stackTrigger,
+                piece.name,
+                stackBuilt,
+                facing,
+                0,
+                Y,
+                0,
+                offset.a(),
+                offset.b(),
+                offset.c()),
+            data.id + " stackSize fallback build failed for stackSize=" + targetTier);
+
+        for (int[] run : piece.runs) {
+            Rule rule = data.rules[run[2]];
+            BlockState expectedBlock = null;
+            if (rule.selection != null && rule.selection.choices.length > 1
+                && GTSRStructureChannels.CASING.get()
+                    .equals(ReviewedStructure.normalizeChannel(rule.selection.channel))) {
+                int idx = Math.min(targetTier, rule.selection.choices.length) - 1;
+                expectedBlock = rule.selection.choices[idx];
+            } else if (rule.role.equals("glass") && data.glass != null
+                && data.glass.grades.length > 1
+                && GTSRStructureChannels.CASING.get()
+                    .equals(ReviewedStructure.normalizeChannel(data.glass.channel))) {
+                        int idx = Math.min(targetTier, data.glass.grades.length) - 1;
+                        expectedBlock = data.glass.grades[idx].block;
+                    }
+            if (expectedBlock == null) continue;
+            Pair<Block, Integer> expectedCell = Pair.of(expectedBlock.block(), expectedBlock.meta);
+            for (int index = run[0]; index < run[0] + run[1]; index++) {
+                Vec3Impl xyz = position(facing, piece.relative(index));
+                require(
+                    expectedCell.equals(channelBuilt.cells.get(xyz)),
+                    data.id + " casing channel=" + targetTier + " placed wrong block at " + xyz);
+                require(
+                    expectedCell.equals(stackBuilt.cells.get(xyz)),
+                    data.id + " stackSize fallback=" + targetTier + " placed wrong block at " + xyz);
+            }
+        }
+
+        channelBuilt.isRemote = true;
+        require(
+            structure.hints(
+                machine,
+                channelTrigger,
+                piece.name,
+                channelBuilt,
+                facing,
+                0,
+                Y,
+                0,
+                offset.a(),
+                offset.b(),
+                offset.c()),
+            data.id + " channel hint walk failed for casing=" + targetTier);
+        require(
+            channelBuilt.hints.size() == channelBuilt.cells.size() + structure.count(piece.name, "air"),
+            data.id + " channel hints count mismatch for casing=" + targetTier);
     }
 
     private static void diagnose(ReviewedStructure<Machine> structure, Machine machine, ReviewedGeometry data,

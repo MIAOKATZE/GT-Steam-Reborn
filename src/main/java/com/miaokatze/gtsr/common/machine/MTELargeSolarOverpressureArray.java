@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.fillReviewedWater;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.enums.HatchElement.InputHatch;
@@ -72,6 +73,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -441,6 +443,9 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTELargeSolarOverpressureArray>builder()
+                .addChannel("casing", 1, 2)
+                .addChannel("glass", 1, 2)
+                .addChannel("material", 1, 3)
                 .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
                 .addElement(
                     'A',
@@ -453,42 +458,50 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 t -> {},
-                                ofBlocksTiered(
-                                    MTELargeSolarOverpressureArray::getCasingTier,
-                                    ImmutableList.of(
-                                        Pair.of(GregTechAPI.sBlockCasings1, 10),
-                                        Pair.of(GregTechAPI.sBlockCasings2, 0)),
-                                    -1,
-                                    (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierCasing = tier,
-                                    (MTELargeSolarOverpressureArray t) -> t.tierCasing)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTELargeSolarOverpressureArray::getCasingTier,
+                                        ImmutableList.of(
+                                            Pair.of(GregTechAPI.sBlockCasings1, 10),
+                                            Pair.of(GregTechAPI.sBlockCasings2, 0)),
+                                        -1,
+                                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierCasing = tier,
+                                        (MTELargeSolarOverpressureArray t) -> t.tierCasing))))))
                 .addElement(
                     'B',
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getGearTier,
-                        ImmutableList
-                            .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGear = tier,
-                        (MTELargeSolarOverpressureArray t) -> t.tierGear))
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeSolarOverpressureArray::getGearTier,
+                            ImmutableList
+                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                            -1,
+                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGear = tier,
+                            (MTELargeSolarOverpressureArray t) -> t.tierGear)))
                 .addElement(
                     'C',
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getPipeTier,
-                        ImmutableList
-                            .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierPipe = tier,
-                        (MTELargeSolarOverpressureArray t) -> t.tierPipe))
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeSolarOverpressureArray::getPipeTier,
+                            ImmutableList
+                                .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                            -1,
+                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierPipe = tier,
+                            (MTELargeSolarOverpressureArray t) -> t.tierPipe)))
                 .addElement(
                     'D',
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getFrameTier,
-                        ImmutableList.of(
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                            Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierFrame = tier,
-                        (MTELargeSolarOverpressureArray t) -> t.tierFrame))
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeSolarOverpressureArray::getFrameTier,
+                            ImmutableList.of(
+                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
+                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                            -1,
+                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierFrame = tier,
+                            (MTELargeSolarOverpressureArray t) -> t.tierFrame)))
                 .addElement(
                     'E',
                     ofChain(
@@ -498,28 +511,33 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 .addElement('F', isAir())
                 .addElement(
                     'G',
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getGlassTier,
-                        ImmutableList.of(
-                            Pair.of(Blocks.glass, 0),
-                            // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                            Pair.of(
-                                GTVersionCompat.getReinforcedGlassBlock(),
-                                GTVersionCompat.getReinforcedGlassMeta())),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGlass = Math.max(t.tierGlass, tier),
-                        (MTELargeSolarOverpressureArray t) -> t.tierGlass))
+                    withChannel(
+                        "glass",
+                        ofBlocksTiered(
+                            MTELargeSolarOverpressureArray::getGlassTier,
+                            ImmutableList.of(
+                                Pair.of(Blocks.glass, 0),
+                                // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
+                                Pair.of(
+                                    GTVersionCompat.getReinforcedGlassBlock(),
+                                    GTVersionCompat.getReinforcedGlassMeta())),
+                            -1,
+                            (MTELargeSolarOverpressureArray t,
+                                Integer tier) -> t.tierGlass = Math.max(t.tierGlass, tier),
+                            (MTELargeSolarOverpressureArray t) -> t.tierGlass)))
                 .addElement(
                     'H',
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getMetalTier,
-                        ImmutableList.of(
-                            Pair.of(Blocks.gold_block, 0),
-                            Pair.of(GregTechAPI.sBlockMetal5, 4),
-                            Pair.of(GregTechAPI.sBlockMetal6, 10)),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierMetal = tier,
-                        (MTELargeSolarOverpressureArray t) -> t.tierMetal))
+                    withChannel(
+                        "material",
+                        ofBlocksTiered(
+                            MTELargeSolarOverpressureArray::getMetalTier,
+                            ImmutableList.of(
+                                Pair.of(Blocks.gold_block, 0),
+                                Pair.of(GregTechAPI.sBlockMetal5, 4),
+                                Pair.of(GregTechAPI.sBlockMetal6, 10)),
+                            -1,
+                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierMetal = tier,
+                            (MTELargeSolarOverpressureArray t) -> t.tierMetal)))
                 .addElement('-', isAir())
                 .build();
         }
@@ -995,6 +1013,9 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                     9,
                     false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.air_block"), 18, false)
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
+                .addSubChannelUsage(GTSRStructureChannels.GLASS)
+                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance")
                 .addSeparator();
         }

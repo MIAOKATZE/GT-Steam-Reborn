@@ -70,6 +70,7 @@ import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
@@ -391,6 +392,17 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                             (t, tier) -> t.setMaterialTier(tier),
                             t -> t.mMaterialTier))));
             STRUCTURE_DEFINITION = StructureDefinition.<MTEKineticProcessingArray>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    RebuiltMachineMaterials.voltageChoices()
+                        .size())
+                .addChannel("material", 1, SHELL_CHOICES.size())
+                .addChannel(
+                    "glass",
+                    1,
+                    RebuiltMachineGlass.choices()
+                        .size())
                 .addShape(STRUCTURE_PIECE_MAIN, transpose(visualDefinition().shapeLayers()))
                 .addElement('B', casing)
                 .addElement('H', casing)
@@ -1774,6 +1786,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_material"))
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_required"))
                 .addSubChannelUsage(GTStructureChannels.TIER_CASING)
+                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
+                .addSubChannelUsage(GTSRStructureChannels.GLASS)
                 .addStructureHint("gtsr.structurelib.channel.material.usage");
         }
         return tt.toolTipFinisher();

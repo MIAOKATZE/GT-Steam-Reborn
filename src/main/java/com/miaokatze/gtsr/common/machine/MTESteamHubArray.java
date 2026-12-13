@@ -85,6 +85,12 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     static {
         STRUCTURE_DEFINITION = StructureDefinition.<MTESteamHubArray>builder()
+            .addChannel(
+                "casing",
+                1,
+                HubMaterial.casingChoices()
+                    .size())
+            .addChannel("height", 1, 30)
             .addShape(
                 STRUCTURE_PIECE_BASE,
                 transpose(

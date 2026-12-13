@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
@@ -53,6 +54,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -226,6 +228,11 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTEAtmosphericCentrifuge>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -261,25 +268,31 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTEAtmosphericCentrifuge::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTEAtmosphericCentrifuge::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTEAtmosphericCentrifuge::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
 
-                                    (MTEAtmosphericCentrifuge t, Integer tier) -> {
-                                        if (tier > t.mSetTier) t.mSetTier = tier;
-                                    },
-                                    (MTEAtmosphericCentrifuge t) -> t.mSetTier)))))
+                                        (MTEAtmosphericCentrifuge t, Integer tier) -> {
+                                            if (tier > t.mSetTier) t.mSetTier = tier;
+                                        },
+                                        (MTEAtmosphericCentrifuge t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTEAtmosphericCentrifuge::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEAtmosphericCentrifuge::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTEAtmosphericCentrifuge t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEAtmosphericCentrifuge t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEAtmosphericCentrifuge::getGearTier,
+                                OrdinarySteamMaterials.gearChoices(),
+                                -1,
+                                (MTEAtmosphericCentrifuge t, Integer tier) -> {
+                                    if (tier > t.mSetTier) t.mSetTier = tier;
+                                },
+                                (MTEAtmosphericCentrifuge t) -> t.mSetTier))))
                 .addElement(
                     'D',
                     onElementPass(
@@ -290,12 +303,16 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                     'E',
                     onElementPass(
                         MTEAtmosphericCentrifuge::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEAtmosphericCentrifuge::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTEAtmosphericCentrifuge t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEAtmosphericCentrifuge t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEAtmosphericCentrifuge::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTEAtmosphericCentrifuge t, Integer tier) -> {
+                                    if (tier > t.mSetTier) t.mSetTier = tier;
+                                },
+                                (MTEAtmosphericCentrifuge t) -> t.mSetTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -604,6 +621,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                     false)
                 .addStructureInfo(
                     StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.legacy_structure"))
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureInfo(
                     EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
                         + ": "

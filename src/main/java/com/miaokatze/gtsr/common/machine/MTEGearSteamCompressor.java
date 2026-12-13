@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
@@ -63,6 +64,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -281,6 +283,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     public IStructureDefinition<MTEGearSteamCompressor> getStructureDefinition() {
         if (STRUCTURE_DEFINITION == null) {
             STRUCTURE_DEFINITION = StructureDefinition.<MTEGearSteamCompressor>builder()
+                .addChannel("casing", 1, ALLOWED_CASINGS.size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -318,32 +321,38 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTEGearSteamCompressor::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTEGearSteamCompressor::getCasingTier,
-                                    ALLOWED_CASINGS,
-                                    -1,
-                                    (t, tier) -> t.mCasingTier = tier,
-                                    t -> t.mCasingTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTEGearSteamCompressor::getCasingTier,
+                                        ALLOWED_CASINGS,
+                                        -1,
+                                        (t, tier) -> t.mCasingTier = tier,
+                                        t -> t.mCasingTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTEGearSteamCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEGearSteamCompressor::getPipeTier,
-                            PIPE_CASINGS,
-                            -1,
-                            (t, tier) -> t.mPipeTier = tier,
-                            t -> t.mPipeTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEGearSteamCompressor::getPipeTier,
+                                PIPE_CASINGS,
+                                -1,
+                                (t, tier) -> t.mPipeTier = tier,
+                                t -> t.mPipeTier))))
                 .addElement(
                     'D',
                     onElementPass(
                         MTEGearSteamCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEGearSteamCompressor::getGearTier,
-                            GEAR_CASINGS,
-                            -1,
-                            (t, tier) -> t.mGearTier = tier,
-                            t -> t.mGearTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEGearSteamCompressor::getGearTier,
+                                GEAR_CASINGS,
+                                -1,
+                                (t, tier) -> t.mGearTier = tier,
+                                t -> t.mGearTier))))
                 .addElement(
                     'E',
                     onElementPass(
@@ -354,12 +363,14 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
                     'F',
                     onElementPass(
                         MTEGearSteamCompressor::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEGearSteamCompressor::getFrameTier,
-                            FRAME_CASINGS,
-                            -1,
-                            (t, tier) -> t.mFrameTier = tier,
-                            t -> t.mFrameTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEGearSteamCompressor::getFrameTier,
+                                FRAME_CASINGS,
+                                -1,
+                                (t, tier) -> t.mFrameTier = tier,
+                                t -> t.mFrameTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -829,6 +840,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 30, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 12, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"), 10, false)
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance");
         }
         return tt.toolTipFinisher();

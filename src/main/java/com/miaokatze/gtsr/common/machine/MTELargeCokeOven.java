@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -48,6 +49,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -338,6 +340,11 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
         final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
         return StructureDefinition.<MTELargeCokeOven>builder()
+            .addChannel(
+                "casing",
+                1,
+                OrdinarySteamMaterials.casingChoices()
+                    .size())
             .addShape(
                 STRUCTURE_PIECE_MAIN,
                 transpose(
@@ -359,46 +366,56 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                         .build(),
                     onElementPass(
                         t -> t.mMechanicalCasingCount++,
-                        ofBlocksTiered(
-                            MTELargeCokeOven::getCasingTier,
-                            OrdinarySteamMaterials.casingChoices(),
-                            -1,
-                            (MTELargeCokeOven t, Integer tier) -> t.mTier = tier,
-                            (MTELargeCokeOven t) -> t.mTier))))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTELargeCokeOven::getCasingTier,
+                                OrdinarySteamMaterials.casingChoices(),
+                                -1,
+                                (MTELargeCokeOven t, Integer tier) -> t.mTier = tier,
+                                (MTELargeCokeOven t) -> t.mTier)))))
             .addElement(
                 'C',
-                ofBlocksTiered(
-                    MTELargeCokeOven::getPipeTier,
-                    OrdinarySteamMaterials.pipeChoices(),
-                    -1,
-                    (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
-                    (MTELargeCokeOven t) -> t.mTier))
-            .addElement(
-                'D',
-                ofBlocksTiered(
-                    MTELargeCokeOven::getGearTier,
-                    OrdinarySteamMaterials.gearChoices(),
-                    -1,
-                    (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
-                    (MTELargeCokeOven t) -> t.mTier))
-            .addElement(
-                'E',
-                FireboxEffects.element(
+                withChannel(
+                    "casing",
                     ofBlocksTiered(
-                        MTELargeCokeOven::getFireboxTier,
-                        OrdinarySteamMaterials.fireboxChoices(),
+                        MTELargeCokeOven::getPipeTier,
+                        OrdinarySteamMaterials.pipeChoices(),
                         -1,
                         (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
                         (MTELargeCokeOven t) -> t.mTier)))
+            .addElement(
+                'D',
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTELargeCokeOven::getGearTier,
+                        OrdinarySteamMaterials.gearChoices(),
+                        -1,
+                        (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
+                        (MTELargeCokeOven t) -> t.mTier)))
+            .addElement(
+                'E',
+                FireboxEffects.element(
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeCokeOven::getFireboxTier,
+                            OrdinarySteamMaterials.fireboxChoices(),
+                            -1,
+                            (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
+                            (MTELargeCokeOven t) -> t.mTier))))
             .addElement('F', ofBlock(GregTechAPI.sBlockCasings4, 15))
             .addElement(
                 'G',
-                ofBlocksTiered(
-                    MTELargeCokeOven::getFrameTier,
-                    OrdinarySteamMaterials.frameChoices(),
-                    -1,
-                    (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
-                    (MTELargeCokeOven t) -> t.mTier))
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTELargeCokeOven::getFrameTier,
+                        OrdinarySteamMaterials.frameChoices(),
+                        -1,
+                        (MTELargeCokeOven t, Integer tier) -> { if (tier > t.mTier) t.mTier = tier; },
+                        (MTELargeCokeOven t) -> t.mTier)))
             .build();
     }
 
@@ -451,6 +468,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebrick"), 45, false)
                 .addStructureInfo(
                     EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.coke_oven.parallel"))
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance");
         }
         return tt.toolTipFinisher();

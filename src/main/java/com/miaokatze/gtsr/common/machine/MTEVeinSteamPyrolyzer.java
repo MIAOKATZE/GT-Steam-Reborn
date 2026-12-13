@@ -7,6 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
@@ -50,6 +51,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -253,6 +255,11 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTEVeinSteamPyrolyzer>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -284,45 +291,57 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTEVeinSteamPyrolyzer::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTEVeinSteamPyrolyzer::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
-                                    (MTEVeinSteamPyrolyzer t, Integer tier) -> t.mSetTier = tier,
-                                    (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTEVeinSteamPyrolyzer::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
+                                        (MTEVeinSteamPyrolyzer t, Integer tier) -> t.mSetTier = tier,
+                                        (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTEVeinSteamPyrolyzer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEVeinSteamPyrolyzer::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTEVeinSteamPyrolyzer::onCasingAdded,
-                        FireboxEffects.element(
+                        withChannel(
+                            "casing",
                             ofBlocksTiered(
-                                MTEVeinSteamPyrolyzer::getFireboxTier,
-                                OrdinarySteamMaterials.fireboxChoices(),
+                                MTEVeinSteamPyrolyzer::getGearTier,
+                                OrdinarySteamMaterials.gearChoices(),
                                 -1,
                                 (MTEVeinSteamPyrolyzer t, Integer tier) -> {
                                     if (tier > t.mSetTier) t.mSetTier = tier;
                                 },
                                 (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
                 .addElement(
+                    'D',
+                    onElementPass(
+                        MTEVeinSteamPyrolyzer::onCasingAdded,
+                        FireboxEffects.element(
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTEVeinSteamPyrolyzer::getFireboxTier,
+                                    OrdinarySteamMaterials.fireboxChoices(),
+                                    -1,
+                                    (MTEVeinSteamPyrolyzer t, Integer tier) -> {
+                                        if (tier > t.mSetTier) t.mSetTier = tier;
+                                    },
+                                    (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))
+                .addElement(
                     'E',
                     onElementPass(
                         MTEVeinSteamPyrolyzer::onCasingAdded,
-                        ofBlocksTiered(
-                            MTEVeinSteamPyrolyzer::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTEVeinSteamPyrolyzer::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTEVeinSteamPyrolyzer t, Integer tier) -> {
+                                    if (tier > t.mSetTier) t.mSetTier = tier;
+                                },
+                                (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -589,6 +608,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 3, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 33, false)
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance")
                 .addStructureHint("gtsr.tooltip.vein_pyrolyzer.hint_bronze");
         }

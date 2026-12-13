@@ -3,11 +3,14 @@
 
 package com.miaokatze.gtsr.common.structure;
 
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.PieceSummary;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Summary;
@@ -87,7 +90,27 @@ public final class ControllerTooltips {
         if (airMax > 0) line(tooltip, "air", range(airMin, airMax));
         int seats = count(first, "singularity");
         if (seats > 0) line(tooltip, seats == 1 ? "focus" : "double_focus");
+        addSubChannels(tooltip, revision);
         return true;
+    }
+
+    private static void addSubChannels(MultiblockTooltipBuilder tooltip, ControllerRevision revision) {
+        Set<GTSRStructureChannels> channels = new LinkedHashSet<>();
+        for (IChannelDefinition def : ReviewedStructure.explicitChannels(revision.designId())) {
+            GTSRStructureChannels channel = GTSRStructureChannels.forChannel(def.getChannel());
+            if (channel != null) channels.add(channel);
+        }
+        if (revision == ControllerRevision.KINETIC_PROCESSING_ARRAY) {
+            channels.add(GTSRStructureChannels.CASING);
+            channels.add(GTSRStructureChannels.MATERIAL);
+            channels.add(GTSRStructureChannels.GLASS);
+        } else if (revision == ControllerRevision.MEGA_STEAM_TURBINE_ARRAY) {
+            channels.add(GTSRStructureChannels.CASING);
+            channels.add(GTSRStructureChannels.MATERIAL);
+            channels.add(GTSRStructureChannels.GLASS);
+            channels.add(GTSRStructureChannels.LENGTH);
+        }
+        for (GTSRStructureChannels channel : channels) tooltip.addSubChannelUsage(channel);
     }
 
     private static void addPorts(MultiblockTooltipBuilder tooltip, ControllerRevision revision, Summary summary) {

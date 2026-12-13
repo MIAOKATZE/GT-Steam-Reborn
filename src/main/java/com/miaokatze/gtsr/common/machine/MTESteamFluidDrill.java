@@ -7,6 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
@@ -54,6 +55,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -232,6 +234,11 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
             STRUCTURE_DEFINITION = StructureDefinition.<MTESteamFluidDrill>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     STRUCTURE_PIECE_MAIN,
                     transpose(
@@ -263,42 +270,50 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTESteamFluidDrill::onCasingAdded,
-                                ofBlocksTiered(
-                                    MTESteamFluidDrill::getCasingTier,
-                                    OrdinarySteamMaterials.casingChoices(),
-                                    -1,
-                                    (MTESteamFluidDrill t, Integer tier) -> t.mSetTier = tier,
-                                    (MTESteamFluidDrill t) -> t.mSetTier)))))
+                                withChannel(
+                                    "casing",
+                                    ofBlocksTiered(
+                                        MTESteamFluidDrill::getCasingTier,
+                                        OrdinarySteamMaterials.casingChoices(),
+                                        -1,
+                                        (MTESteamFluidDrill t, Integer tier) -> t.mSetTier = tier,
+                                        (MTESteamFluidDrill t) -> t.mSetTier))))))
                 .addElement(
                     'C',
                     onElementPass(
                         MTESteamFluidDrill::onCasingAdded,
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getPipeTier,
-                            OrdinarySteamMaterials.pipeChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTESteamFluidDrill::getPipeTier,
+                                OrdinarySteamMaterials.pipeChoices(),
+                                -1,
+                                (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTESteamFluidDrill t) -> t.mSetTier))))
                 .addElement(
                     'D',
                     onElementPass(
                         MTESteamFluidDrill::onCasingAdded,
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTESteamFluidDrill::getGearTier,
+                                OrdinarySteamMaterials.gearChoices(),
+                                -1,
+                                (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTESteamFluidDrill t) -> t.mSetTier))))
                 .addElement(
                     'E',
                     onElementPass(
                         MTESteamFluidDrill::onCasingAdded,
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier)))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTESteamFluidDrill::getFrameTier,
+                                OrdinarySteamMaterials.frameChoices(),
+                                -1,
+                                (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                                (MTESteamFluidDrill t) -> t.mSetTier))))
                 .build();
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
@@ -831,6 +846,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 3, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 4, false)
                 .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance")
                 .addStructureHint("gtsr.tooltip.fluid_drill.hint_bronze")
                 .addStructureHint("gtsr.tooltip.shared.optional_cooling");

@@ -41,6 +41,7 @@ final class CenterNativeStructure implements IStructureDefinition<MTEMineralInte
     private final IStructureDefinition<MTEMineralIntegrationCenter> declarations = StructureDefinition
         .<MTEMineralIntegrationCenter>builder()
         .addChannel(CenterStructure.SECTOR_CHANNEL, 1, 6)
+        .addChannel("casing", 1, CenterStructure.TOWER_TIERS)
         .addShape(LEGACY_PORT, new String[][] { { "P" } })
         .addElement(
             'P',

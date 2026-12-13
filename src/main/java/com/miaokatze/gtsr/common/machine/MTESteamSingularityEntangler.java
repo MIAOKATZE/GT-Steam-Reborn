@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksT
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -42,6 +43,7 @@ import com.miaokatze.gtsr.common.event.GTSRSingularityStructCollapseEvent;
 import com.miaokatze.gtsr.common.gui.MTESteamSingularityEntanglerGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -247,6 +249,7 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
         List<Pair<Block, Integer>> glassTiers = new ArrayList<>();
         glassTiers.add(Pair.of(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()));
         return StructureDefinition.<MTESteamSingularityEntangler>builder()
+            .addChannel("casing", 1, casingTiers.size())
             .addShape(
                 STRUCTURE_PIECE_MAIN,
                 transpose(
@@ -549,36 +552,44 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
                         .build(),
                     onElementPass(
                         t -> t.mCasingCount++,
-                        ofBlocksTiered(
-                            MTESteamSingularityEntangler::getCasingTier,
-                            casingTiers,
-                            -1,
-                            (t, tier) -> t.mCasingTierA = tier,
-                            t -> t.mCasingTierA))))
+                        withChannel(
+                            "casing",
+                            ofBlocksTiered(
+                                MTESteamSingularityEntangler::getCasingTier,
+                                casingTiers,
+                                -1,
+                                (t, tier) -> t.mCasingTierA = tier,
+                                t -> t.mCasingTierA)))))
             .addElement(
                 'B',
-                ofBlocksTiered(
-                    MTESteamSingularityEntangler::getPipeTier,
-                    pipeTiers,
-                    -1,
-                    (t, tier) -> t.mCasingTierB = tier,
-                    t -> t.mCasingTierB))
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTESteamSingularityEntangler::getPipeTier,
+                        pipeTiers,
+                        -1,
+                        (t, tier) -> t.mCasingTierB = tier,
+                        t -> t.mCasingTierB)))
             .addElement(
                 'C',
-                ofBlocksTiered(
-                    MTESteamSingularityEntangler::getFrameTier,
-                    frameTiers,
-                    -1,
-                    (t, tier) -> t.mCasingTierC = tier,
-                    t -> t.mCasingTierC))
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTESteamSingularityEntangler::getFrameTier,
+                        frameTiers,
+                        -1,
+                        (t, tier) -> t.mCasingTierC = tier,
+                        t -> t.mCasingTierC)))
             .addElement(
                 'D',
-                ofBlocksTiered(
-                    MTESteamSingularityEntangler::getGlassTier,
-                    glassTiers,
-                    -1,
-                    (t, tier) -> t.mCasingTierD = tier,
-                    t -> t.mCasingTierD))
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTESteamSingularityEntangler::getGlassTier,
+                        glassTiers,
+                        -1,
+                        (t, tier) -> t.mCasingTierD = tier,
+                        t -> t.mCasingTierD)))
             .addElement('E', singularityLocator())
             .addElement('-', isAir())
             .build();
@@ -709,6 +720,7 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
                 .addStructureInfo(
                     EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "tier1_blocks"))
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
+                .addSubChannelUsage(GTSRStructureChannels.CASING)
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance");
         }
         return tt.toolTipFinisher();

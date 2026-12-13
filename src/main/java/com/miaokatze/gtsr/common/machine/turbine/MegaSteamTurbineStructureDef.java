@@ -59,7 +59,16 @@ public final class MegaSteamTurbineStructureDef {
     }
 
     public static int constructExtraStacks(ItemStack trigger) {
-        int selection = trigger == null ? 1 : ChannelDataAccessor.getChannelData(trigger, "lenght");
+        int selection = 1;
+        if (trigger != null) {
+            if (ChannelDataAccessor.hasSubChannel(trigger, "length")) {
+                selection = ChannelDataAccessor.getChannelData(trigger, "length");
+            } else if (ChannelDataAccessor.hasSubChannel(trigger, "lenght")) {
+                selection = ChannelDataAccessor.getChannelData(trigger, "lenght");
+            } else {
+                selection = trigger.stackSize;
+            }
+        }
         return (int) Math.max(0L, Math.min(MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS, (long) selection - 1L));
     }
 
@@ -89,8 +98,18 @@ public final class MegaSteamTurbineStructureDef {
         if (STRUCTURE_DEFINITION == null) {
             StructureDefinition.Builder<MTEMegaSteamTurbineArray> builder = StructureDefinition
                 .<MTEMegaSteamTurbineArray>builder()
-                .addChannel("lenght", 1, MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS + 1)
-                .addChannel("casing", 1, MegaSteamTurbinePolicy.MAX_CASING_TIER);
+                .addChannel("length", 1, MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS + 1)
+                .addChannel("casing", 1, MegaSteamTurbinePolicy.MAX_CASING_TIER)
+                .addChannel(
+                    "material",
+                    1,
+                    RebuiltMachineMaterials.shellChoices()
+                        .size())
+                .addChannel(
+                    "glass",
+                    1,
+                    RebuiltMachineGlass.choices()
+                        .size());
             for (int count = 0; count <= MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS; count++) {
                 builder.addShape(piece(count), transpose(visual(count).shapeLayers()));
             }

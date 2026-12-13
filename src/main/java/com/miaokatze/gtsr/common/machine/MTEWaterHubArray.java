@@ -84,6 +84,12 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     static {
         STRUCTURE_DEFINITION = StructureDefinition.<MTEWaterHubArray>builder()
+            .addChannel(
+                "casing",
+                1,
+                HubMaterial.casingChoices()
+                    .size())
+            .addChannel("height", 1, 30)
             .addShape(
                 STRUCTURE_PIECE_BASE,
                 transpose(

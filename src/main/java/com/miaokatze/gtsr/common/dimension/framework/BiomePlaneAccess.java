@@ -109,8 +109,11 @@ public final class BiomePlaneAccess {
     /** 与 {@link #HOOK} 同批探测；{@code null} 表示接口在但形状不符（老版本/改名），一律降级为 skip。 */
     private static final Method SHORT_SETTER = probeShortSetter(HOOK);
 
-    /** 同上，读侧探针（仅 {@link #writeColumn} 用；null ⇒ short 列写不可用，走 skip 口径）。 */
+    /** 同上，读侧探针（仅 {@link #writeColumn} / {@link #readShortPlane} 用；null ⇒ short 读不可用）。 */
     private static final Method SHORT_GETTER = probeShortGetter(HOOK);
+
+    /** Zero-arg reflection invocation buffer to keep {@link #readShortPlane} allocation-free. */
+    private static final Object[] NO_ARGS = new Object[0];
 
     /** skip 原因只打一次（{@code provideChunk} 每 chunk 都过这里，逐 chunk 打会淹掉日志）。 */
     private static final AtomicBoolean SKIP_LOGGED = new AtomicBoolean();
@@ -233,6 +236,46 @@ public final class BiomePlaneAccess {
                 "unexpected " + t.getClass()
                     .getName() + ": " + t.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Zero-allocation read of the 256-entry EndlessIDs {@code short[]} biome plane, or {@code null}
+     * when this chunk does not use the short plane or reflective access is unavailable.
+     */
+    public static short[] readShortPlane(Chunk chunk) {
+        if (!useShortPlane(chunk) || SHORT_GETTER == null) {
+            return null;
+        }
+        try {
+            final short[] plane = (short[]) SHORT_GETTER.invoke(chunk, NO_ARGS);
+            return plane != null && plane.length == PLANE_COLUMNS ? plane : null;
+        } catch (Throwable t) {
+            logSkipOnce(
+                mode(chunk),
+                "short plane read unexpected " + t.getClass()
+                    .getName() + ": " + t.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Zero-allocation read of the 256-entry vanilla {@code byte[]} biome plane, or {@code null}
+     * when this chunk uses the EndlessIDs short plane or access fails.
+     */
+    public static byte[] readBytePlane(Chunk chunk) {
+        if (chunk == null || useShortPlane(chunk)) {
+            return null;
+        }
+        try {
+            final byte[] plane = chunk.getBiomeArray();
+            return plane != null && plane.length == PLANE_COLUMNS ? plane : null;
+        } catch (Throwable t) {
+            logSkipOnce(
+                mode(chunk),
+                "byte plane read unexpected " + t.getClass()
+                    .getName() + ": " + t.getMessage());
+            return null;
         }
     }
 

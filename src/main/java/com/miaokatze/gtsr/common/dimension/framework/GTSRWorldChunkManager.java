@@ -236,9 +236,9 @@ public class GTSRWorldChunkManager extends WorldChunkManager {
     }
 
     /**
-     * 遗忘之湖的方块列覆写：生成期表层、持久平面与单点回填共用同一谓词。
-     * 粗层身份仍走基础链；isSanzuColumn 的高度求值会读粗层，不能把此覆写接入粗层形成递归。
-     * 缺席列/未配槽湖群系不补造身份，其他维度也不求湖场。
+     * 遗忘之湖与枯竭河床的方块列覆写：生成期表层、持久平面与单点回填共用同一谓词。
+     * 粗层身份仍走基础链；isSanzuColumn / isDryRiverColumn 的高度求值会读粗层，不能把此覆写接入粗层形成递归。
+     * 缺席列/未配槽群系不补造身份，其他维度也不求河湖场。
      */
     private BiomeGenBase columnBiomeAt(int x, int z, BiomeGenBase base) {
         if (base == null || !GTSRBiomeAuthority.DIM_KEY_PROSPERITY.equals(this.dimKey)) {
@@ -247,10 +247,24 @@ public class GTSRWorldChunkManager extends WorldChunkManager {
         final GTSRBiomeAuthority authority = GTSRBiomeAuthority.forDimKey(this.dimKey);
         final int lakeId = authority.actualIdOf(GTSRBiomeAuthority.BiomeId.SANZU_RIVER);
         final BiomeGenBase lake = authority.biomeOf(GTSRBiomeAuthority.BiomeId.SANZU_RIVER);
-        if (lake == null || lakeId < 0 || lakeId > GTSRBiomeBase.HARD_ID_MAX || lake.biomeID != lakeId) {
+        final boolean hasLake = lake != null && lakeId >= 0
+            && lakeId <= GTSRBiomeBase.HARD_ID_MAX
+            && lake.biomeID == lakeId;
+        final int witheredId = authority.actualIdOf(GTSRBiomeAuthority.BiomeId.WITHERED_RIVERBED);
+        final BiomeGenBase withered = authority.biomeOf(GTSRBiomeAuthority.BiomeId.WITHERED_RIVERBED);
+        final boolean hasWithered = withered != null && witheredId >= 0
+            && witheredId <= GTSRBiomeBase.HARD_ID_MAX
+            && withered.biomeID == witheredId;
+        if (!hasLake && !hasWithered) {
             return base;
         }
-        return GTSRVoronoiRiverField.isSanzuColumn(this.seed, x, z) ? lake : base;
+        if (GTSRVoronoiRiverField.isSanzuColumn(this.seed, x, z)) {
+            return hasLake ? lake : base;
+        }
+        if (hasWithered && GTSRVoronoiRiverField.isDryRiverColumn(this.seed, x, z)) {
+            return withered;
+        }
+        return base;
     }
 
     /**

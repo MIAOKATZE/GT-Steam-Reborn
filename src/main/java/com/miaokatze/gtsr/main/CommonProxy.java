@@ -7,10 +7,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 
-import com.gtnewhorizon.structurelib.StructureLibAPI;
 import com.miaokatze.gtsr.Tags;
 import com.miaokatze.gtsr.common.commands.GTSRCommand;
 import com.miaokatze.gtsr.common.commands.SpacetimeAuditCommand;
@@ -73,6 +71,7 @@ import gregtech.api.structure.error.StructureErrorRegistry;
 public class CommonProxy {
 
     private LabLifecycle lab;
+    private GTSRDimensionDef prosperityDef;
 
     /** Client context only; common providers must not link Minecraft on a dedicated server. */
     public net.minecraft.entity.Entity getRenderCamera(net.minecraft.world.World world) {
@@ -192,7 +191,9 @@ public class CommonProxy {
             // GTSRWorldChunkManager 背后的 GTSRGenLayerChain（等权 + Zoom×{@code DEFAULT_ZOOM_LEVELS}
             // 当前 5 档 + Smooth），def 不再挂
             // 任何选择策略； prosperityBiomes.init 的权重挂接仅剩元数据意义。
-            ProsperityBiomes.init(prosperityDef);
+            // Issue #196: ProsperityBiomes.init is deferred to postInit so later-loading mods
+            // (GT++, GalaxySpace, Et Futurum) claim their hardcoded biome IDs first.
+            this.prosperityDef = prosperityDef;
             DimensionRegistrar.preInitDimensions(prosperityDef);
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[GTSR] 维度框架注册过程中发生严重错误", t);
@@ -228,27 +229,7 @@ public class CommonProxy {
     }
 
     private static void registerStructureChannels() {
-        StructureLibAPI.registerChannelDescription("tier", "gtsr", "gtsr.structurelib.channel.tier.desc");
-        StructureLibAPI.registerChannelDescription(
-            com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.SECTOR_CHANNEL,
-            "gtsr",
-            "gtsr.structurelib.channel.ore_center_sectors.desc");
-        StructureLibAPI.registerChannelDescription("gear", "gtsr", "gtsr.structurelib.channel.gear.desc");
-        for (int tier = 1; tier <= 2; tier++) {
-            ItemStack indicator = new ItemStack(GregTechAPI.sBlockCasings2, 1, tier + 1);
-            if (indicator.getItem() != null) StructureLibAPI.registerChannelItem("gear", "gtsr", tier, indicator);
-        }
-        java.util.List<org.apache.commons.lang3.tuple.Pair<net.minecraft.block.Block, Integer>> family = com.miaokatze.gtsr.common.machine.base.TieredCasingSupport
-            .casingFamily();
-        for (int tier = 1; tier <= 4; tier++) {
-            org.apache.commons.lang3.tuple.Pair<net.minecraft.block.Block, Integer> casing = family.get(tier - 1);
-            ItemStack indicator = new ItemStack(casing.getLeft(), 1, casing.getRight());
-            if (indicator.getItem() == null) {
-                GTSteamReborn.LOG.warn("tier 通道第 {} 档指示物无 Item（casing 方块未就绪），跳过该档注册", tier);
-                continue;
-            }
-            StructureLibAPI.registerChannelItem("tier", "gtsr", tier, indicator);
-        }
+        com.miaokatze.gtsr.common.structure.GTSRStructureChannels.register();
     }
 
     /**
@@ -324,6 +305,20 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void postInit(FMLPostInitializationEvent event) {
+        // Issue #196: Deferred Prosperity biome allocation (postInit runs after all mods' preInit/init,
+        // so GT++ ToxicEverglades ID 199 and other hardcoded biome IDs are already claimed).
+        if (this.prosperityDef != null) {
+            try {
+                ProsperityBiomes.init(this.prosperityDef);
+                if (Config.planDimension.prosperityDimension) {
+                    MinecraftForge.EVENT_BUS.register(
+                        new com.miaokatze.gtsr.common.dimension.prosperity.biome.ProsperityBiomeChunkRepair(
+                            Config.prosperityDimId));
+                }
+            } catch (Throwable t) {
+                GTSteamReborn.LOG.error("[GTSR] 繁荣维度群系后置注册过程中发生严重错误", t);
+            }
+        }
         BlockLoader.registerSteamMachineBlocks();
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion
             .register(Config.lifeDisintegrationPotionId);
@@ -388,6 +383,12 @@ public class CommonProxy {
                 // Optimization only: a missing optional input must not prevent the pack from starting.
                 GTSteamReborn.LOG.warn("[GTSR][center] startup warmup unavailable; first batch remains cold", failure);
             }
+        }
+        // Issue #196: post-load biome slot ownership invariant check.
+        try {
+            ProsperityBiomes.verifyBiomeOwnership();
+        } catch (Throwable t) {
+            GTSteamReborn.LOG.warn("[GTSR] prosperity biome ownership verification failed", t);
         }
         // P12（L8）：装配进维一次性诊断行的内容段供给器 + 打一行 [GTSR][diag] boot 汇总
         // （降级三态/owner 快照/开关/roster/贴图）。纯观测：任何异常只 WARN，不影响加载链。

@@ -55,6 +55,7 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -424,7 +425,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     static int selectedTier(ItemStack stack) {
         // Construction follows material progress. Resource indices are also stored in formation snapshots.
-        return switch (Math.max(1, Math.min(CenterStructure.TOWER_TIERS, stack.stackSize))) {
+        int value = stack == null ? 1
+            : ChannelDataAccessor.hasSubChannel(stack, "casing") ? ChannelDataAccessor.getChannelData(stack, "casing")
+                : stack.stackSize;
+        return switch (Math.max(1, Math.min(CenterStructure.TOWER_TIERS, value))) {
             case 1 -> 0;
             case 2 -> 1;
             case 3 -> 4;
@@ -679,6 +683,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.terminal"))
             .addInfo(StatCollector.translateToLocal("gtsr.ore_center.tooltip.queue"));
         for (String line : structureDescription()) tooltip.addStructureInfo(line);
+        tooltip.addSubChannelUsage(GTSRStructureChannels.CASING);
         return tooltip.toolTipFinisher("GTSR");
     }
 

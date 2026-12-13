@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.IntFunction;
 
 import net.minecraft.block.Block;
+import net.minecraft.world.biome.BiomeGenBase;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
@@ -127,6 +128,42 @@ public final class ProsperityBiomes {
         // （onPopulate → BiomePlaneAccess，谓词 isDryRiverColumn）
         registered += attachWitheredRiverbed(start + 5, maxId, scannedOccupants);
         logAllocation(def, start, maxId, registered, scannedOccupants);
+    }
+
+    /**
+     * Post-load biome slot ownership invariant check (Issue #196).
+     * Verifies for every allocated Prosperity {@link BiomeId} in {@link GTSRBiomeAuthority} that
+     * {@code BiomeGenBase.getBiome(actualId)} still points to our registered biome instance.
+     * Logs an explicit {@code ERROR} naming both the GTSR biome and the usurping biome if any slot was overwritten.
+     *
+     * @return {@code true} if all allocated Prosperity biome slots are intact; {@code false} if any was overwritten
+     */
+    public static boolean verifyBiomeOwnership() {
+        final GTSRBiomeAuthority authority = GTSRBiomeAuthority.forDimKey(GTSRBiomeAuthority.DIM_KEY_PROSPERITY);
+        boolean allOwned = true;
+        for (final BiomeId key : authority.rosterKeys()) {
+            final BiomeGenBase expected = authority.biomeOf(key);
+            final int actualId = authority.actualIdOf(key);
+            if (expected == null || actualId < 0) {
+                continue;
+            }
+            final BiomeGenBase current = BiomeGenBase.getBiome(actualId);
+            if (current != expected) {
+                allOwned = false;
+                final String usurper = current == null ? "<null>"
+                    : current.biomeName + " ("
+                        + current.getClass()
+                            .getName()
+                        + ")";
+                GTSteamReborn.LOG.error(
+                    "[GTSR] prosperity biome ownership VIOLATION: {} ({}) expected at slot {} was overwritten by {}",
+                    key.name(),
+                    expected.biomeName,
+                    actualId,
+                    usurper);
+            }
+        }
+        return allOwned;
     }
 
     /**

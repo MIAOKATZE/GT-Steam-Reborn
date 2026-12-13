@@ -69,6 +69,11 @@ public final class HeavySteamTurbineStructureDef {
                     .build(),
                 casing);
             definition = StructureDefinition.<MTEHeavySteamTurbine>builder()
+                .addChannel(
+                    "casing",
+                    1,
+                    OrdinarySteamMaterials.casingChoices()
+                        .size())
                 .addShape(
                     "main",
                     transpose(
