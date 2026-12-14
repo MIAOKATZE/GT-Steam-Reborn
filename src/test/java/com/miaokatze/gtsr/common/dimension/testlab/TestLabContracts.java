@@ -228,7 +228,7 @@ public final class TestLabContracts {
                 task -> task.id()
                     .startsWith("recovery."))
             .count();
-        require(recoveryCases == 15, "five restart representatives require prepare/resume/cleanup cases");
+        require(recoveryCases == 18, "six restart representatives require prepare/resume/cleanup cases");
         long preparationCases = tasks.stream()
             .filter(
                 task -> task.id()
@@ -245,6 +245,10 @@ public final class TestLabContracts {
             .filter(task -> TestLabCenterLongOutput.ID.equals(task.id()))
             .count();
         require(longOutputCases == (centerEnabled ? 1 : 0), "long output case follows registration");
+        long mePatternRollbackCases = tasks.stream()
+            .filter(task -> TestLabCenterMePatternRollback.ID.equals(task.id()))
+            .count();
+        require(mePatternRollbackCases == (centerEnabled ? 1 : 0), "ME pattern rollback case follows registration");
         long nativeResearchCases = tasks.stream()
             .filter(task -> TestLabNativeResearch.ID.equals(task.id()) && !TestLabMetadata.defaultIncluded(task))
             .count();
@@ -298,6 +302,7 @@ public final class TestLabContracts {
                 - preparationCases
                 - coldCases
                 - longOutputCases
+                - mePatternRollbackCases
                 - steamComponentCases
                 - pressureHatchCases
                 - supercriticalFixtures.size()

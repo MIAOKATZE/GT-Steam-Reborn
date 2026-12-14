@@ -34,10 +34,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
+import com.miaokatze.gtsr.common.machine.orecenter.IdleReason;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.miaokatzecore.api.testlab.ArtifactIdentity;
@@ -195,6 +197,7 @@ public final class CenterGraphTcpFixture {
                         .equals(edited.save()),
                 "Graph order or edits absent from NBT");
             Map<String, Object> status = report(runId, "PASS");
+            verifyFaultAndParityChecks(businessActor, status);
             status.put("actorUuid", actorId.toString());
             status.put("actorOp", false);
             status.put("savedGraphOrder", Arrays.asList(SECOND, FIRST));
@@ -354,6 +357,68 @@ public final class CenterGraphTcpFixture {
         tile.setInitialValuesAsNBT(null, (short) id);
         tile.setFrontFacing(ForgeDirection.NORTH);
         return tile;
+    }
+
+    private void verifyFaultAndParityChecks(EntityPlayerMP actor, Map<String, Object> status) {
+        require(actor != null && center != null, "Missing actor or center for fault/parity checks");
+        // 1. Fault quarantine summary sanitization (no raw stacktrace or exception leakage).
+        String sanitized = CenterAdmissionFault.sanitizeSummaryCode(
+            "java.lang.IllegalStateException: secret_token\n\tat com.example.Secret.run(Secret.java:42)");
+        require(
+            sanitized != null && !sanitized.contains("IllegalStateException") && !sanitized.contains("Secret.java"),
+            "Sanitized fault summary leaked raw stacktrace: " + sanitized);
+
+        // 2. Non-OP vs owner vs OP fault resolution auth (CLEAR_FAULT / WRITEOFF_FAULT parity).
+        CenterAdmissionFault.FaultGate gate = new CenterAdmissionFault.FaultGate("parity");
+        CenterAdmissionFault fault = CenterAdmissionFault.createActive(
+            CenterAdmissionFault.FaultStage.WINDOW_CLOSE,
+            1L,
+            0L,
+            false,
+            Collections.emptyList(),
+            sanitized);
+        gate.quarantine(fault);
+        require(gate.hasActiveFault(), "FaultGate failed to enter quarantine");
+        require(
+            gate.tryResolve(true, "parity", UUID.randomUUID(), true).result
+                == CenterAdmissionFault.FaultResolutionResult.DENIED_STALE_OR_MISMATCH_ID && gate.hasActiveFault(),
+            "FaultGate accepted stale/mismatched fault ID");
+        require(
+            gate.tryResolve(false, "parity", fault.faultId, true).result
+                == CenterAdmissionFault.FaultResolutionResult.DENIED_UNAUTHORIZED && gate.hasActiveFault(),
+            "FaultGate accepted unauthorized unlock");
+        require(center.canEditGraphs(actor), "Owner actor lost graph/fault edit authorization");
+        require(
+            gate.tryResolve(true, "parity", fault.faultId, true).result
+                == CenterAdmissionFault.FaultResolutionResult.WRITTEN_OFF && !gate.hasActiveFault(),
+            "FaultGate rejected exact-ID authorized unlock");
+        center.clearAdmissionFault(actor, null);
+
+        // 3. IdleReason, HANDOFF, and batch-mode server parity.
+        IdleReason idle = center.idleReason();
+        require(idle != null && IdleReason.fromName(idle.name()) == idle, "IdleReason enum parity failed: " + idle);
+        CenterGraph handoffGraph = new CenterGraph(
+            999L,
+            "handoff-parity",
+            1,
+            true,
+            Collections.singletonList("rawOreCopper"),
+            Collections.singletonList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.HANDOFF)));
+        CenterGraph reloadedHandoff = CenterGraph.load(handoffGraph.save());
+        require(
+            reloadedHandoff != null && reloadedHandoff.nodes.get(0).next == CenterGraph.HANDOFF,
+            "CenterGraph.HANDOFF did not round-trip through NBT");
+        boolean batchSupported = center.supportsBatchMode();
+        boolean batchBefore = center.isBatchModeEnabled();
+        center.setBatchMode(!batchBefore);
+        boolean batchToggled = center.isBatchModeEnabled();
+        center.setBatchMode(batchBefore);
+        require(!batchSupported || batchToggled != batchBefore, "Batch mode toggle did not update server state");
+
+        status.put("faultAuthVerified", true);
+        status.put("idleReasonParity", idle.name());
+        status.put("handoffParity", CenterGraph.HANDOFF);
+        status.put("batchModeParity", batchSupported);
     }
 
     static void require(boolean condition, String failure) {

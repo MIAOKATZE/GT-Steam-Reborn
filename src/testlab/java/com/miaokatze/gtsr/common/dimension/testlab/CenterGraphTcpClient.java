@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,6 +44,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.gtnewhorizon.structurelib.StructureLibAPI;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
+import com.miaokatze.gtsr.common.machine.orecenter.IdleReason;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
@@ -69,6 +73,7 @@ public final class CenterGraphTcpClient {
     private long since = System.nanoTime(), expectedRevision;
     private int phase, openCooldown, layoutStep, presetNodes;
     private boolean verifiedEmptyBoard, verifiedGraphHistory;
+    private boolean verifiedFaultBanner, verifiedIdleReasonParity;
     private boolean screenshot, done;
     private int projectedHints, previewStep;
     private boolean controllerOverlay, reopenedRoutes, reopenedSelected, openedRules, verifiedCopper;
@@ -189,6 +194,7 @@ public final class CenterGraphTcpClient {
                         verifiedAssemblyMask = terminal.getInteger("Sectors");
                         CenterGraphTcpFixture
                             .require(!fullCenter || verifiedAssemblyMask == 63, "Expected all six live sectors");
+                        verifyFaultBannerAndParity(terminal);
                         capturePage = PAGES[0];
                     } else if (previewStep == 1) click(screen, "page_routes");
                     else if (previewStep == 2) {
@@ -871,6 +877,40 @@ public final class CenterGraphTcpClient {
                 + ")");
     }
 
+    private void verifyFaultBannerAndParity(NBTTagCompound terminal) throws ReflectiveOperationException {
+        NBTTagCompound faultState = (NBTTagCompound) terminal.copy();
+        faultState.setBoolean("PaymentFault", true);
+        Class<?> opText = Class.forName("com.miaokatze.gtsr.common.gui.CenterOperationText");
+        Method pillMethod = opText.getDeclaredMethod("statusPill", NBTTagCompound.class);
+        pillMethod.setAccessible(true);
+        Object pill = pillMethod.invoke(null, faultState);
+        String label = (String) readField(pill, "label");
+        String tooltip = (String) readField(pill, "tooltip");
+        String sanitized = CenterAdmissionFault
+            .sanitizeSummaryCode("java.lang.RuntimeException: raw_secret\n\tat Foo.bar(Foo.java:10)");
+        CenterGraphTcpFixture.require(
+            label != null && !label.isEmpty()
+                && !label.contains("Exception")
+                && !label.contains("java.")
+                && (tooltip == null || (!tooltip.contains("\tat ") && !tooltip.contains("Exception")))
+                && sanitized != null
+                && !sanitized.contains("RuntimeException")
+                && !sanitized.contains("Foo.java"),
+            "Quarantine banner or sanitized fault code leaked raw stacktrace: label=" + label + ", code=" + sanitized);
+        verifiedFaultBanner = true;
+
+        String idleName = terminal.getString("IdleReason");
+        String idleKey = terminal.getString("IdleReasonKey");
+        IdleReason parsed = IdleReason.fromName(idleName);
+        CenterGraphTcpFixture.require(
+            !idleName.isEmpty() && !idleKey.isEmpty()
+                && parsed.name()
+                    .equals(idleName)
+                && CenterGraph.HANDOFF == -3,
+            "Client terminal IdleReason/HANDOFF parity mismatch: idleName=" + idleName + ", idleKey=" + idleKey);
+        verifiedIdleReasonParity = true;
+    }
+
     private void finish(String error) {
         done = true;
         Map<String, Object> report = CenterGraphTcpFixture.report(runId, error == null ? "PASS" : "FAIL");
@@ -882,6 +922,8 @@ public final class CenterGraphTcpClient {
         report.put("verifiedCopper", verifiedCopper);
         report.put("verifiedEmptyBoardPanAndZoom", verifiedEmptyBoard);
         report.put("verifiedGraphHistory", verifiedGraphHistory);
+        report.put("verifiedFaultBanner", verifiedFaultBanner);
+        report.put("verifiedIdleReasonParity", verifiedIdleReasonParity);
         report.put("nonOverlappingPresetCards", presetNodes);
         report.put("trialTicks", trialTicks);
         report.put("assemblySectors", verifiedAssemblyMask);

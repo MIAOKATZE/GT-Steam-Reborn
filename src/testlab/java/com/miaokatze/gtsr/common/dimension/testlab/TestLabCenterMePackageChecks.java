@@ -21,6 +21,7 @@ import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterMeInputs;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 
@@ -87,30 +88,27 @@ final class TestLabCenterMePackageChecks {
             .copy();
         for (ItemStack pack : packages) network.supplyItem(pack, 1);
         network.verifyInputCells();
-        Method itemSlots = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
-            .method(MTEMineralIntegrationCenter.class, "itemSlots");
-        List<?> slots = (List<?>) itemSlots.invoke(center);
-        require(slots.size() == 5, "Duplicate network filter created another source");
-        List<Object> meSlots = new ArrayList<>();
+        CenterMeInputs.ItemSources sources = new CenterMeInputs.ItemSources();
+        sources.add(bus);
+        require(sources.result.size() == filters.length, "Duplicate network filter created another source");
+        List<CenterMeInputs.ItemSource> meSlots = new ArrayList<>();
         List<Map<String, Object>> receipts = new ArrayList<>();
+        Field indexField = CenterMeInputs.ItemSource.class.getDeclaredField("index");
+        indexField.setAccessible(true);
         for (int i = 0; i < filters.length; i++) {
-            Object selected = null;
-            for (Object slot : slots) if (slot.getClass()
-                .getSimpleName()
-                .equals("MeSlot")) {
-                    Field index = slot.getClass()
-                        .getSuperclass()
-                        .getDeclaredField("index");
-                    index.setAccessible(true);
-                    if (index.getInt(slot) == filters[i]) selected = slot;
-                }
-            require(selected != null, "Production itemSlots omitted the configured ME package filter");
+            CenterMeInputs.ItemSource selected = null;
+            for (CenterMeInputs.ItemSource source : sources.result) {
+                if (indexField.getInt(source) == filters[i]) selected = source;
+            }
+            require(selected != null, "Production CenterMeInputs omitted the configured ME package filter");
             meSlots.add(selected);
             Map<String, Long> before = network.inputItems(), expected = new LinkedHashMap<>(before);
             String key = key(packages[i]);
             require(before.getOrDefault(key, 0L) == 1, "ME package supply must contain exactly one real item");
             expected.remove(key);
-            require(take(selected, packages[i]), "Production MeSlot did not pay the package from native ME storage");
+            require(
+                take(center, packages[i]),
+                "Production CenterHatchIO did not pay the package from native ME storage");
             require(
                 network.inputItems()
                     .equals(expected),
@@ -130,7 +128,7 @@ final class TestLabCenterMePackageChecks {
                 .isEmpty(),
             "Package payment did not empty the finite ME resource cells");
         for (int i = 0; i < meSlots.size(); i++) {
-            require(!take(meSlots.get(i), packages[i]), "An empty ME source falsely paid a second package");
+            require(!take(center, packages[i]), "An empty ME source falsely paid a second package");
             unchanged(circuit, manual);
         }
         require(
@@ -221,7 +219,7 @@ final class TestLabCenterMePackageChecks {
         }
     }
 
-    private Map<String, Object> meteredDebit(List<Object> slots)
+    private Map<String, Object> meteredDebit(List<CenterMeInputs.ItemSource> slots)
         throws ReflectiveOperationException, GridAccessException {
         for (ItemStack pack : packages) network.supplyItem(pack, 1);
         var proxy = bus.getProxy();
@@ -234,17 +232,8 @@ final class TestLabCenterMePackageChecks {
         changed.setTagCompound(new NBTTagCompound());
         changed.getTagCompound()
             .setBoolean("testlabDifferentIdentity", true);
-        Method has = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(
-            slots.get(0)
-                .getClass(),
-            "has",
-            ItemStack.class,
-            int.class);
-        Method debit = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect.method(
-            slots.get(0)
-                .getClass(),
-            "take",
-            int.class);
+        Method has = CenterMeInputs.ItemSource.class.getDeclaredMethod("has", ItemStack.class, int.class);
+        has.setAccessible(true);
         List<String> notifications = new ArrayList<>();
         var listener = new IMEMonitorHandlerReceiver<IAEItemStack>() {
 
@@ -276,14 +265,20 @@ final class TestLabCenterMePackageChecks {
             require(
                 notifications.isEmpty() && power(energy) == initial,
                 "ME preflight charged power or notified storage");
-            require((Integer) debit.invoke(slots.get(0), 1) == 1, "First metered ME debit failed");
+            require(
+                slots.get(0)
+                    .take(1, center) == 1,
+                "First metered ME debit failed");
             double afterFirst = power(energy);
             require(
-                (Integer) debit.invoke(slots.get(1), 1) == 0 && power(energy) == afterFirst,
+                slots.get(1)
+                    .take(1, center) == 0 && power(energy) == afterFirst,
                 "A listener changed the filter, but the old source was used or charged");
             bus.setSlotConfig(filters[1], packages[1]);
-            for (int i = 1; i < slots.size(); i++)
-                require((Integer) debit.invoke(slots.get(i), 1) == 1, "Metered debit rejected a current source");
+            for (int i = 1; i < slots.size(); i++) require(
+                slots.get(i)
+                    .take(1, center) == 1,
+                "Metered debit rejected a current source");
             double charged = initial - power(energy);
             require(
                 Math.abs(charged - 3) < 0.0001 && Math.abs(initial - afterFirst - 1) < 0.0001,
@@ -312,11 +307,12 @@ final class TestLabCenterMePackageChecks {
         return energy.extractAEPower(1_000_000, Actionable.SIMULATE, PowerMultiplier.CONFIG);
     }
 
-    private static boolean take(Object slot, ItemStack expected) throws ReflectiveOperationException {
-        Method method = slot.getClass()
-            .getDeclaredMethod("takePackage", ItemStack.class);
+    private static boolean take(MTEMineralIntegrationCenter center, ItemStack expected)
+        throws ReflectiveOperationException {
+        Class<?> hatchIo = Class.forName("com.miaokatze.gtsr.common.machine.orecenter.CenterHatchIO");
+        Method method = hatchIo.getDeclaredMethod("takePackageFromBuses", List.class, List.class, ItemStack.class);
         method.setAccessible(true);
-        return (Boolean) method.invoke(slot, expected);
+        return (Boolean) method.invoke(null, center.mInputBusses, center.mDualInputHatches, expected);
     }
 
     private void unchanged(ItemStack circuit, ItemStack manual) {

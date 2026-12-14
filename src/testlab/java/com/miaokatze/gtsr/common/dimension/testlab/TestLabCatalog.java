@@ -95,6 +95,7 @@ public final class TestLabCatalog {
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.COLD_ID));
             tasks.add(new TestLabCenterLongOutput());
+            tasks.add(new TestLabCenterMePatternRollback());
         }
         tasks.add(TestLabStructureContractTask.steamComponents());
         return Collections.unmodifiableList(tasks);

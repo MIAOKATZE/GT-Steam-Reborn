@@ -22,6 +22,7 @@ final class TestLabMetadata {
                 TestLabIntegrationCenter.PLANNER,
                 TestLabIntegrationCenterMachine.ID,
                 TestLabCenterLongOutput.ID,
+                TestLabCenterMePatternRollback.ID,
                 TestLabMachineTask.SUPERCRITICAL_AIR_COMPRESSOR,
                 TestLabMachineTask.DENSE_SUPERCRITICAL_AIR_COMPRESSOR,
                 "heavy_steam_turbine_reload",
@@ -69,6 +70,7 @@ final class TestLabMetadata {
             || task instanceof TestLabCenterPresetLoad
             || task instanceof TestLabCenterSaturation
             || task instanceof TestLabCenterLongOutput
+            || task instanceof TestLabCenterMePatternRollback
                 ? "ore-integration-center"
                 : task instanceof TestLabAmmoniaNaturalTask ? "ammonia-natural"
                     : task instanceof TestLabFollowupTask ? "followup"
