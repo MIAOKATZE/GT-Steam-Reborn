@@ -98,6 +98,7 @@ import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.TranslatableText;
 import gregtech.api.util.FluidEjectionHelper;
+import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility.FluidId;
 import gregtech.api.util.GTUtility.ItemId;
 import gregtech.api.util.ItemEjectionHelper;
@@ -218,6 +219,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private int inputFluidSlotCount = -1;
     private final CenterLedger ledger = new CenterLedger();
     private final CenterPlanner.RouteCache routeCache = new CenterPlanner.RouteCache();
+    private final ChainCompiler<ItemId, FluidId, GTRecipe> chainCompiler = new ChainCompiler<>();
+    private long planEpoch = 1L;
     private CenterPlanner.Session planning;
     private Admission admission;
     private CenterBatchOutput.Prepared paidOutput;
@@ -720,6 +723,34 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (dag.valid) {
             compiledGraphs = CenterGraph.rebuildIfChanged(compiledGraphs, graphs, bayGradeCounts);
         }
+        planEpoch++;
+        chainCompiler.invalidateOnEpoch(planEpoch);
+    }
+
+    private void invalidatePlanCaches() {
+        routeCache.clear();
+        planEpoch++;
+        chainCompiler.invalidateOnEpoch(planEpoch);
+    }
+
+    public static String voltageTierLabel(long eut) {
+        long v = Math.abs(eut);
+        if (v <= 0L) return "None";
+        if (v <= 8L) return "ULV";
+        if (v <= 32L) return "LV";
+        if (v <= 128L) return "MV";
+        if (v <= 512L) return "HV";
+        if (v <= 2048L) return "EV";
+        if (v <= 8192L) return "IV";
+        if (v <= 32768L) return "LuV";
+        if (v <= 131072L) return "ZPM";
+        if (v <= 524288L) return "UV";
+        if (v <= 2097152L) return "UHV";
+        if (v <= 8388608L) return "UEV";
+        if (v <= 33554432L) return "UIV";
+        if (v <= 134217728L) return "UMV";
+        if (v <= 536870912L) return "UXV";
+        return "MAX";
     }
 
     public CenterGraph.CompiledGraphSet compiledGraphSet() {
@@ -770,10 +801,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (lastBlockedByEnergyTier) {
             lastIdleRequiredEut = session.requiredEnergyTierEut();
             lastIdleAvailableEut = session.availableEnergyTierEut();
-            lastIdleDetail = lastIdleRequiredEut + " EU/t > " + lastIdleAvailableEut + " EU/t";
+            lastIdleDetail = voltageTierLabel(lastIdleRequiredEut) + " ("
+                + lastIdleRequiredEut
+                + " EU/t) > "
+                + voltageTierLabel(lastIdleAvailableEut)
+                + " ("
+                + lastIdleAvailableEut
+                + " EU/t)";
         } else if (lastBlockedByMissingModule && !session.missingModuleName()
             .isEmpty()) {
                 lastIdleDetail = session.missingModuleName();
+            } else if (session.blockedByHeat()) {
+                lastIdleDetail = "Heat >= " + session.requiredHeat() + " K (max " + session.heatCapacity() + " K)";
+            } else if (lastBlockedByMissingFluid) {
+                lastIdleDetail = !session.missingFluidName()
+                    .isEmpty() ? session.missingFluidName() : "Missing recipe fluid";
+            } else if (lastBlockedByChainTarget) {
+                lastIdleDetail = "Handoff target unavailable";
             }
     }
 
@@ -984,7 +1028,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (installedModuleCount > 0) installedModuleCount--;
             rebuildCompiledGraphs();
             discardPlanning();
-            routeCache.clear();
+            invalidatePlanCaches();
             te.markDirty();
             return "Module package queued at the shared output.";
         }
@@ -1013,7 +1057,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             installedModuleCount++;
             rebuildCompiledGraphs();
             discardPlanning();
-            routeCache.clear();
+            invalidatePlanCaches();
             te.markDirty();
             return "Installed " + module.key + " " + grade;
         }
@@ -1215,7 +1259,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         graphRevision++;
         rebuildCompiledGraphs();
         discardPlanning();
-        routeCache.clear();
+        invalidatePlanCaches();
         planningRootLimit = maxPlanningRoots();
         te.markDirty();
         return true;
@@ -1386,7 +1430,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     if (installedModuleCount > 0) installedModuleCount--;
                     rebuildCompiledGraphs();
                     discardPlanning();
-                    routeCache.clear();
+                    invalidatePlanCaches();
                     te.markDirty();
                 }
             }
@@ -1452,7 +1496,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
             if (tier != plannedTier || mask != plannedMask) {
                 discardPlanning();
-                routeCache.clear();
+                invalidatePlanCaches();
                 planningRootLimit = maxPlanningRoots();
                 plannedTier = tier;
                 plannedMask = mask;
@@ -1777,7 +1821,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             routeCache,
             graphRevision,
             precompiled,
-            maxAcceptedSteamSpeedTenths(tier, admission.tanks));
+            maxAcceptedSteamSpeedTenths(tier, admission.tanks),
+            chainCompiler,
+            planEpoch);
         planning.queueMode(queueMode);
         advancePreparation(tick);
         CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SESSION, setup);
@@ -1831,7 +1877,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             lastBlockedByEnergyTier = true;
             lastIdleRequiredEut = batch.maxRequiredEut;
             lastIdleAvailableEut = liveMaxHatchEu;
-            lastIdleDetail = batch.maxRequiredEut + " EU/t > " + liveMaxHatchEu + " EU/t";
+            lastIdleDetail = voltageTierLabel(batch.maxRequiredEut) + " ("
+                + batch.maxRequiredEut
+                + " EU/t) > "
+                + voltageTierLabel(liveMaxHatchEu)
+                + " ("
+                + liveMaxHatchEu
+                + " EU/t)";
             return false;
         }
         boolean meOutput = hasMeOutput();
@@ -3499,9 +3551,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (lastIdleDetail != null && !lastIdleDetail.isEmpty() && status != IdleReason.RUNNING) {
             statusLine = statusLine + " (" + lastIdleDetail + ")";
         }
+        long maxHatch = maxEnergyHatchEuPerTick();
+        IGregTechTileEntity te = getBaseMetaTileEntity();
+        int currentTier = te != null ? structure.tier(te) : -1;
+        int heatCap = currentTier >= 0 && currentTier < CenterPlanner.HEAT.length ? CenterPlanner.HEAT[currentTier] : 0;
         return new String[] { "Mineral Processing Integration Center", "Status: " + statusLine,
-            "Max Energy Hatch: " + maxEnergyHatchEuPerTick() + " EU/t", "Pad " + (selectedSlot + 1) + "/36",
-            "Batch " + sequence + " · " + elapsed + "/" + totalTicks + " t",
+            "Max Energy Hatch: " + maxHatch
+                + " EU/t ("
+                + voltageTierLabel(maxHatch)
+                + ") · Heat Cap: "
+                + heatCap
+                + " K",
+            "Chain Compiler: hits " + chainCompiler.compiledHits()
+                + " / fallbacks "
+                + chainCompiler.interpreterFallbacks()
+                + " / cached "
+                + chainCompiler.cacheSize(),
+            "Pad " + (selectedSlot + 1) + "/36", "Batch " + sequence + " · " + elapsed + "/" + totalTicks + " t",
             "Buffered outputs " + pendingItems.size() + "/" + pendingFluids.size() };
     }
 
@@ -3532,13 +3598,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             ? StatCollector.translateToLocal(key)
             : status.name();
         String detail = tag.getString("gtsrIdleDetail");
+        if (status == IdleReason.INSUFFICIENT_ENERGY_HATCH_TIER && (detail == null || detail.isEmpty())
+            && tag.hasKey("gtsrIdleRequiredEut")) {
+            long req = tag.getLong("gtsrIdleRequiredEut");
+            long avail = tag.getLong("gtsrIdleAvailableEut");
+            detail = voltageTierLabel(
+                req) + " (" + req + " EU/t) > " + voltageTierLabel(avail) + " (" + avail + " EU/t)";
+        }
         if (detail != null && !detail.isEmpty() && status != IdleReason.RUNNING) {
             tip.add("Status: " + label + " (" + detail + ")");
         } else {
             tip.add("Status: " + label);
         }
         if (tag.hasKey("gtsrMaxEnergyHatchEut")) {
-            tip.add("Energy Hatch Tier: " + tag.getLong("gtsrMaxEnergyHatchEut") + " EU/t");
+            long maxHatch = tag.getLong("gtsrMaxEnergyHatchEut");
+            tip.add("Energy Hatch Tier: " + maxHatch + " EU/t (" + voltageTierLabel(maxHatch) + ")");
         }
     }
 
@@ -3634,7 +3708,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         com.miaokatze.gtsr.common.machinevisual.VirtualStructureNetwork.remove(getBaseMetaTileEntity());
         structure.detach(getBaseMetaTileEntity());
         discardPlanning();
-        routeCache.clear();
+        invalidatePlanCaches();
         super.onUnload();
     }
 
@@ -3646,7 +3720,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         com.miaokatze.gtsr.common.machinevisual.VirtualStructureNetwork.remove(getBaseMetaTileEntity());
         structure.controllerRemoved(getBaseMetaTileEntity());
         discardPlanning();
-        routeCache.clear();
+        invalidatePlanCaches();
         super.onRemoval();
     }
 
@@ -3758,7 +3832,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         discardPlanning();
         preparationElapsed = 0;
         preparationLastTick = Long.MIN_VALUE;
-        routeCache.clear();
+        invalidatePlanCaches();
         plannedTier = -1;
         plannedMask = 0;
         mMachine = false;

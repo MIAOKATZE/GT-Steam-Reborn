@@ -168,6 +168,43 @@ final class CenterOperationText {
         return line(state, index, true) + EnumChatFormatting.RESET;
     }
 
+    static String nativeDiagnosticLine(NBTTagCompound state) {
+        if (state == null || state.hasNoTags()) {
+            return EnumChatFormatting.YELLOW + local("native.diagnostic", EnumChatFormatting.WHITE + "...")
+                + EnumChatFormatting.RESET;
+        }
+        String rawReason = state.hasKey("IdleReason") ? state.getString("IdleReason") : "";
+        String reasonKey = state.hasKey("IdleReasonKey") ? state.getString("IdleReasonKey") : "";
+        String detail = state.hasKey("IdleDetail") ? state.getString("IdleDetail") : "";
+        long requiredEut = state.hasKey("IdleRequiredEut") ? state.getLong("IdleRequiredEut") : 0L;
+        long availableEut = state.hasKey("IdleAvailableEut") ? state.getLong("IdleAvailableEut") : 0L;
+        if (rawReason.isEmpty()) {
+            StatusPill pill = statusPill(state);
+            EnumChatFormatting color = pill.bgColor == StatusPill.GREEN_BG ? EnumChatFormatting.GREEN
+                : pill.bgColor == StatusPill.RED_BG ? EnumChatFormatting.RED : EnumChatFormatting.YELLOW;
+            return EnumChatFormatting.YELLOW + local("native.diagnostic", color + pill.label)
+                + EnumChatFormatting.RESET;
+        }
+        IdleReason parsed = IdleReason.fromName(rawReason);
+        String resolvedKey = !reasonKey.isEmpty() ? reasonKey : parsed.translationKey;
+        String translated = StatCollector.canTranslate(resolvedKey) ? StatCollector.translateToLocal(resolvedKey)
+            : tryLocal(
+                "idle_reason." + rawReason.trim()
+                    .toLowerCase(Locale.ROOT));
+        String label = translated != null ? translated : humanizeIdleReason(rawReason);
+        if (detail.isEmpty() && requiredEut > 0L) {
+            detail = format(requiredEut) + " EU/t > " + format(availableEut) + " EU/t";
+        }
+        EnumChatFormatting color = parsed == IdleReason.RUNNING ? EnumChatFormatting.GREEN
+            : parsed.isError() ? EnumChatFormatting.RED : EnumChatFormatting.YELLOW;
+        if (!detail.isEmpty() && parsed != IdleReason.RUNNING) {
+            return EnumChatFormatting.YELLOW
+                + local("native.diagnostic_detail", color + label, EnumChatFormatting.WHITE + detail)
+                + EnumChatFormatting.RESET;
+        }
+        return EnumChatFormatting.YELLOW + local("native.diagnostic", color + label) + EnumChatFormatting.RESET;
+    }
+
     private static String line(NBTTagCompound state, int index, boolean nativeGui) {
         int duration = state.getInteger("Duration");
         long steamUnits = steamUnits(state), energy = state.getLong("Energy");

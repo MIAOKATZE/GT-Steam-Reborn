@@ -38,6 +38,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPlanner;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure;
+import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 
 final class CenterTerminalPages {
 
@@ -62,6 +63,7 @@ final class CenterTerminalPages {
     private int trialQuantity, trialRootLimit;
     private long trialRevision = -1;
     private String trialStatus;
+    private Object[] trialStatusArgs = new Object[0];
     private final TextFieldWidget batchSize = CenterGraphGui.field("calc_batch_size", 7);
     private final TextFieldWidget search = CenterGraphGui.field("ledger_search", 64);
 
@@ -566,7 +568,7 @@ final class CenterTerminalPages {
                 .top(39)
                 .bottom(17));
         page.child(
-            label(() -> tr(trialStatus == null ? "terminal.calc_live" : trialStatus)).left(3)
+            label(() -> trialStatus == null ? tr("terminal.calc_live") : tr(trialStatus, trialStatusArgs)).left(3)
                 .right(3)
                 .bottom(2)
                 .height(12));
@@ -583,6 +585,47 @@ final class CenterTerminalPages {
         trialQuantity = trialRootLimit = 0;
         trialRevision = -1;
         trialStatus = null;
+        trialStatusArgs = new Object[0];
+    }
+
+    private void recordTrialFailureStatus(CenterPlanner.Session session) {
+        if (session == null) {
+            trialStatus = "terminal.trial_missing";
+            trialStatusArgs = new Object[0];
+            return;
+        }
+        if (session.blockedByEnergyHatchTier()) {
+            long req = session.requiredEnergyTierEut();
+            long avail = session.availableEnergyTierEut();
+            trialStatus = "terminal.trial_blocked_energy_tier";
+            trialStatusArgs = new Object[] { MTEMineralIntegrationCenter.voltageTierLabel(req) + " "
+                + req
+                + " EU/t > "
+                + MTEMineralIntegrationCenter.voltageTierLabel(avail)
+                + " "
+                + avail
+                + " EU/t" };
+        } else if (session.blockedByMissingModule()) {
+            String mod = session.missingModuleName();
+            trialStatus = "terminal.trial_blocked_module";
+            trialStatusArgs = new Object[] { mod.isEmpty() ? "?" : mod };
+        } else if (session.blockedByHeat()) {
+            trialStatus = "terminal.trial_blocked_heat";
+            trialStatusArgs = new Object[] { session.requiredHeat() };
+        } else if (session.blockedByMissingFluid()) {
+            String fluid = session.missingFluidName();
+            trialStatus = "terminal.trial_blocked_fluid";
+            trialStatusArgs = new Object[] { fluid.isEmpty() ? "?" : fluid };
+        } else if (session.blockedByChainTarget()) {
+            trialStatus = "terminal.trial_blocked_chain_target";
+            trialStatusArgs = new Object[0];
+        } else if (session.blockedByEnergy()) {
+            trialStatus = "terminal.trial_blocked_energy";
+            trialStatusArgs = new Object[0];
+        } else {
+            trialStatus = "terminal.trial_missing";
+            trialStatusArgs = new Object[0];
+        }
     }
 
     private void runTrial() {
@@ -1246,6 +1289,7 @@ final class CenterTerminalPages {
                 if (trialBatch != null) {
                     trialJob = null;
                     trialStatus = "terminal.trial_ready";
+                    trialStatusArgs = new Object[0];
                 } else {
                     int retry = CenterGraphPreview.retryLimit(trialJob);
                     if (retry > 0 && retry < trialRootLimit) {
@@ -1257,9 +1301,16 @@ final class CenterTerminalPages {
                             trialStateSnapshot,
                             trialRootLimit);
                         trialStatus = trialJob == null ? "terminal.trial_retry_failed" : "terminal.trial_retry";
+                        trialStatusArgs = new Object[0];
                     } else {
+                        CenterPlanner.Session finishedTrial = trialJob;
                         trialJob = null;
-                        trialStatus = retry == 0 ? "terminal.trial_missing" : "terminal.trial_retry_failed";
+                        if (retry != 0) {
+                            trialStatus = "terminal.trial_retry_failed";
+                            trialStatusArgs = new Object[0];
+                        } else {
+                            recordTrialFailureStatus(finishedTrial);
+                        }
                     }
                 }
             }

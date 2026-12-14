@@ -75,6 +75,12 @@ public final class CenterMachineGui extends MTEMultiBlockBaseGui<MTEMineralInteg
                                 .top(0)
                                 .height(11))
                         .child(bar));
+                var diagnostic = IKey.dynamic(() -> CenterOperationText.nativeDiagnosticLine(status.getValue()))
+                    .asWidget()
+                    .name("center_gt_operation_diagnostic");
+                list.child(
+                    diagnostic.marginBottom(2)
+                        .fullWidth());
             } else list.child(
                 line.marginBottom(2)
                     .fullWidth());

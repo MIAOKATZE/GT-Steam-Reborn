@@ -5099,6 +5099,12 @@ gtsr.ore_center.graph.terminal.calc_live=账单读取实际批次。选择图谱
 gtsr.ore_center.graph.terminal.trial_size=批量请输入 1–4096 的整数。
 gtsr.ore_center.graph.terminal.trial_sample=请在工艺图谱中点选要试算的矿物。
 gtsr.ore_center.graph.terminal.trial_missing=本次未匹配可执行批次。请核对图谱启用、模块、接线、仓室和原生配方。
+gtsr.ore_center.graph.terminal.trial_blocked_energy_tier=试算阻断：能源仓电压等级不足（%s）。
+gtsr.ore_center.graph.terminal.trial_blocked_module=试算阻断：缺少必需的加工模块（%s）。
+gtsr.ore_center.graph.terminal.trial_blocked_fluid=试算阻断：缺少配方所需流体（%s）。
+gtsr.ore_center.graph.terminal.trial_blocked_heat=试算阻断：炉温热容不足（需要 %s K）。
+gtsr.ore_center.graph.terminal.trial_blocked_chain_target=试算阻断：跨链交接目标链路不可用或已禁用。
+gtsr.ore_center.graph.terminal.trial_blocked_energy=试算阻断：能源仓供电功率不足。
 gtsr.ore_center.graph.terminal.trial_working=正在按实际配方和现有模块试算……
 gtsr.ore_center.graph.terminal.trial_ready=试算使用当前模块和可用流体。带概率的产物每批会变化。
 gtsr.ore_center.graph.terminal.trial_consumed=试算实际消耗 ×%d
@@ -5144,6 +5150,8 @@ gtsr.ore_center.status.native.unformed=未成型
 gtsr.ore_center.status.native.rechecking=正在恢复结构识别
 gtsr.ore_center.status.native.ports=缺少仓室
 gtsr.ore_center.status.native.modules=模块 %s · 图谱 %s
+gtsr.ore_center.status.native.diagnostic=诊断：%s
+gtsr.ore_center.status.native.diagnostic_detail=诊断：%s（%s）
 
 # Phase II IdleReason diagnostics (19 states)
 gtsr.ore_center.idle.running=运行中
