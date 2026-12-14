@@ -12,9 +12,9 @@
     "src/main/java/com/miaokatze/gtsr/loader/GTSRRecipeLoader.java": "e15dcd32789c7d120ef19211404acbd8ac41529dce22f641f5f65c417f234b69",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/GTSRItemList.java": "7c6d2a3d426b06637e87de0b2758f7edeabc793ca2ea5e8671fb797d5ce4d02a",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/ControllerRevision.java": "ee02424bf1b7ad50044f74a9eeecc264ae37094a01f3a8c74194505de8ced293",
-    "src/main/java/com/miaokatze/gtsr/common/api/enums/MetaTileEntityID.java": "2c1a678959f1a58a743eaf67b4f6cdc41bf87bf851920b3a55552f9208baf41e",
+    "src/main/java/com/miaokatze/gtsr/common/api/enums/MetaTileEntityID.java": "0b03930e9376b8c643c0811f681929712498c2d8698582bfb89c958cf14922dd",
     "src/main/java/com/miaokatze/gtsr/common/items/CenterModuleItems.java": "952e4e5689ff536b60220f7b27ee54e6a82b74b1529afccabd44f5e03f554f10",
-    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "e8c57cb17618c8b4a934824c06f8f8b351d204e5fd97cff67acc0d8096c31ca7",
+    "src/main/java/com/miaokatze/gtsr/common/machine/orecenter/MTEMineralIntegrationCenter.java": "4d4bf7c0f2529c001861bc7102ccc1b80b46b57a4358d786135baf8a42347a6b",
     "src/main/java/com/miaokatze/gtsr/loader/recipes/OreIntegrationCenterRecipes.java": "e2cefe3e204257370239741ba15597977b7e6e2df5152b06112177253487c7fd"
   },
   "providerClassSha256": {

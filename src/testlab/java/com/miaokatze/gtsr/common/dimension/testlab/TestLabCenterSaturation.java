@@ -276,7 +276,7 @@ final class TestLabCenterSaturation implements TestLabTask {
                 if (coldOnly) return scoredResult;
                 try {
                     debitComparison = new TestLabCenterMeDebitComparison(center, inputs, ores, network, OFFER_PER_ORE);
-                } catch (ReflectiveOperationException | RuntimeException failure) {
+                } catch (RuntimeException failure) {
                     Map<String, Object> diagnostic = new LinkedHashMap<>();
                     diagnostic.put("scope", "DIAGNOSTIC_NATIVE_COMPARISON");
                     diagnostic.put("status", "FAIL");

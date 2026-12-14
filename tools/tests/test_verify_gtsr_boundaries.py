@@ -312,6 +312,69 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             self.assertEqual(rc, 5)
             self.assertNotIn("GTSR_BOUNDARIES_OK", out)
 
+    def test_agents_md_size_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            (root / "AGENTS.md").write_bytes(b"a" * 1500)
+            self.assertEqual(vgb.verify_gtsr_repo(root), [])
+            (root / "AGENTS.md").write_bytes(b"a" * 1501)
+            self.assertIn("agents.oversize", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
+    def _write_mte_id(self, root: Path, enum_body: str, guards: str | None = None) -> None:
+        default_guards = (
+            "public static final int RETIRED_MINERAL_CENTER_RELATIVE = 272;\n"
+            "public static final int RETIRED_CLUSTER_MIN_RELATIVE = 351;\n"
+            "public static final int RETIRED_CLUSTER_MAX_RELATIVE = 364;\n"
+            "public static final int MAX_ALLOWED_RELATIVE_EXCLUSIVE = 365;\n"
+            "MetaTileEntityID(int relative) {\n"
+            "  if (relative == RETIRED_MINERAL_CENTER_RELATIVE) throw new IllegalArgumentException();\n"
+            "  if (relative >= RETIRED_CLUSTER_MIN_RELATIVE && relative <= RETIRED_CLUSTER_MAX_RELATIVE) throw new IllegalArgumentException();\n"
+            "  if (relative >= MAX_ALLOWED_RELATIVE_EXCLUSIVE) throw new IllegalArgumentException();\n"
+            "}\n"
+        )
+        mte = root / vgb.MTE_ID_REL
+        mte.parent.mkdir(parents=True, exist_ok=True)
+        mte.write_text(
+            f"package com.miaokatze.gtsr.common.api.enums;\npublic enum MetaTileEntityID {{\n{enum_body}\n;\n{guards if guards is not None else default_guards}\n}}\n",
+            encoding="utf-8",
+        )
+
+    def test_meta_tile_entity_id_valid_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            self._write_mte_id(root, "STEAM_HUB_ARRAY(50),\nSTEAM_HUB_ARRAY_NEW(53),\nREDSTONE_HATCH(267),\nHIGH_PRESSURE_STEAM_HATCH(277)")
+            self.assertEqual(vgb.verify_gtsr_repo(root), [])
+
+    def test_meta_tile_entity_id_272_reservation_enforced(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            self._write_mte_id(root, "LEGACY_CENTER(272)")
+            self.assertIn("mte_id.occupied_272", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
+    def test_meta_tile_entity_id_351_to_364_tombstone_enforced(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            self._write_mte_id(root, "RETIRED_CLUSTER_NODE(351)")
+            self.assertIn("mte_id.occupied_tombstone", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
+    def test_meta_tile_entity_id_365_plus_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            self._write_mte_id(root, "OVER_BOUNDARY(365)")
+            self.assertIn("mte_id.occupied_gt5u_boundary", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
+    def test_meta_tile_entity_id_missing_old_tombstone_detected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            self._write_mte_id(root, "STEAM_HUB_ARRAY_NEW(53)")
+            self.assertIn("mte_id.missing_old_tombstone", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
 
 if __name__ == "__main__":
     unittest.main()

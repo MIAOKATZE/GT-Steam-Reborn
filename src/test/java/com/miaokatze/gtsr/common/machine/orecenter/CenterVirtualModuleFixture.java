@@ -90,13 +90,19 @@ final class CenterVirtualModuleFixture {
         Map<String, Cell> physical = new HashMap<>(world.cells);
         Map<String, net.minecraft.tileentity.TileEntity> interfaces = new HashMap<>(world.tiles);
         int[] types = (int[]) get(machine, "modules"), grades = (int[]) get(machine, "grades");
+        long mask = 0L;
+        int count = 0;
         for (int slot : new int[] { 0, 1, 3 }) {
             CenterModule module = slot == 0 ? CenterModule.SPEED
                 : slot == 1 ? CenterModule.CRUSHER : CenterModule.LOGISTICS;
             check(structure.install(tile, slot, module, 1), "formed real structure accepts virtual module ownership");
             types[slot] = module.ordinal();
             grades[slot] = 1;
+            mask |= 1L << slot;
+            count++;
         }
+        set(machine, "installedModuleMask", mask);
+        set(machine, "installedModuleCount", count);
         check(
             machine.graphCapacity() == 1,
             "logistics capability requires both the real formed sector and virtual package");

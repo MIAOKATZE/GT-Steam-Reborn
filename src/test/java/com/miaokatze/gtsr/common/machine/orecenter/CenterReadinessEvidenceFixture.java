@@ -60,10 +60,10 @@ final class CenterReadinessEvidenceFixture {
                 structure.isExecutionReady(te) && structure.isNewBatchReady(te) && structure.isExecutionReady(te),
                 "stable execution and debit retain current monitor gates");
         }
-        int probes = 6500 / 20;
+        int probes = 6500 / CenterStructure.SLOW_PORT_POLL_TICKS;
         check(
             world.blockReads <= ports * probes && world.tileReads <= ports * probes,
-            "6500 stable ticks read ports at most once per 20 ticks, with no duplicate same-tick readiness walk");
+            "6500 stable ticks read ports at most once per slow poll period, with no duplicate same-tick readiness walk");
         check(
             world.chunkChecks <= ports * probes,
             "stable footprint proof is reused instead of rechecking every tower/wing chunk each call");
@@ -87,9 +87,9 @@ final class CenterReadinessEvidenceFixture {
         structure.collectHatches(te, (hatch, texture) -> {});
         check(structure.isNewBatchReady(te), "same TE validation event permits fresh port evidence");
 
-        // Third-party changes with no callback remain bounded by the existing 20-tick identity fallback.
+        // Third-party changes with no callback remain bounded by the slow identity fallback.
         first.isDead = true;
-        world.now += 20;
+        world.now += CenterStructure.SLOW_PORT_POLL_TICKS;
         check(
             structure.hatchesNeedBinding(te) && !structure.isNewBatchReady(te),
             "identity fallback includes native meta.isValid, even when TE/meta references stay identical");
