@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -275,31 +276,55 @@ public final class CenterGraphGui {
         }
     }
 
-    /** Auto-committing text field: commits on Enter or focus-loss without manual Save buttons. */
+    /** Auto-committing text field: commits on Enter or focus-loss without dropping edits while sync is busy. */
     private static final class AutoCommitField extends TextFieldWidget {
 
         private final Runnable commit;
+        private final BooleanSupplier isBusy;
         private boolean wasFocused;
+        private boolean pendingCommit;
 
-        AutoCommitField(String key, int maxLength, Runnable commit) {
+        AutoCommitField(String key, int maxLength, BooleanSupplier isBusy, Runnable commit) {
             this.commit = commit;
+            this.isBusy = isBusy;
             name("center_graph_" + key).background(CriticalGuiStyle.CARD)
                 .setMaxLength(maxLength);
+        }
+
+        boolean hasPendingCommit() {
+            return pendingCommit;
+        }
+
+        void clearPendingCommit() {
+            pendingCommit = false;
         }
 
         @Override
         public void onUpdate() {
             super.onUpdate();
             boolean focused = isFocused();
-            if (wasFocused && !focused) commit.run();
+            if (focused) {
+                pendingCommit = false;
+            } else if (wasFocused) {
+                pendingCommit = true;
+            }
             wasFocused = focused;
+            if (pendingCommit && !focused && !isBusy.getAsBoolean()) {
+                pendingCommit = false;
+                commit.run();
+            }
         }
 
         @Override
         public Result onKeyPressed(char character, int keyCode) {
             if (isFocused() && (keyCode == 28 || keyCode == 156)) {
                 wasFocused = false;
-                commit.run();
+                if (isBusy.getAsBoolean()) {
+                    pendingCommit = true;
+                } else {
+                    pendingCommit = false;
+                    commit.run();
+                }
                 getContext().removeFocus();
                 return Result.SUCCESS;
             }
@@ -349,11 +374,15 @@ public final class CenterGraphGui {
 
         private Editor(CenterGraphSync sync) {
             this.sync = sync;
-            this.name = new AutoCommitField("name", 32, this::commitName);
-            this.priority = new AutoCommitField("priority", 11, this::commitPriority);
-            this.rules = new AutoCommitField("rules", TEXT_LIMIT, this::commitRules);
-            this.itemAuxInput = new AutoCommitField("item_aux_input", TEXT_LIMIT, () -> commitAux(0));
-            this.fluidAuxInput = new AutoCommitField("fluid_aux_input", TEXT_LIMIT, () -> commitAux(1));
+            this.name = new AutoCommitField("name", 32, sync::isWaiting, this::commitName);
+            this.priority = new AutoCommitField("priority", 11, sync::isWaiting, this::commitPriority);
+            this.rules = new AutoCommitField("rules", TEXT_LIMIT, sync::isWaiting, this::commitRules);
+            this.itemAuxInput = new AutoCommitField("item_aux_input", TEXT_LIMIT, sync::isWaiting, () -> commitAux(0));
+            this.fluidAuxInput = new AutoCommitField(
+                "fluid_aux_input",
+                TEXT_LIMIT,
+                sync::isWaiting,
+                () -> commitAux(1));
             this.tabs = new Tabs(this);
             this.stepList = new StepListWidget();
             this.stepList.name("center_chain_steps");
@@ -1181,12 +1210,26 @@ public final class CenterGraphGui {
                 graph = snapshot.graphs()
                     .get(0);
             graphId = graph == null ? -1 : graph.id;
-            if (previousId != graphId) confirmDelete = false;
-            setField(name, graph == null ? "" : graph.name.isEmpty() ? tr("graph") + " " + graph.id : graph.name);
-            setField(priority, graph == null ? "" : Integer.toString(graph.priority));
-            setField(rules, graph == null ? "" : String.join(";", graph.rules()));
+            boolean switchedGraph = previousId != graphId;
+            if (switchedGraph) {
+                confirmDelete = false;
+                name.clearPendingCommit();
+                priority.clearPendingCommit();
+                rules.clearPendingCommit();
+                itemAuxInput.clearPendingCommit();
+                fluidAuxInput.clearPendingCommit();
+            }
+            if (switchedGraph || (!name.isFocused() && !name.hasPendingCommit())) {
+                setField(name, graph == null ? "" : graph.name.isEmpty() ? tr("graph") + " " + graph.id : graph.name);
+            }
+            if (switchedGraph || (!priority.isFocused() && !priority.hasPendingCommit())) {
+                setField(priority, graph == null ? "" : Integer.toString(graph.priority));
+            }
+            if (switchedGraph || (!rules.isFocused() && !rules.hasPendingCommit())) {
+                setField(rules, graph == null ? "" : String.join(";", graph.rules()));
+            }
             nodeIndex = graph == null || graph.nodes.isEmpty() ? 0 : Math.min(nodeIndex, graph.nodes.size() - 1);
-            readSelectedStep();
+            readSelectedStep(switchedGraph);
             renderedStepsGraph = null;
         }
 
@@ -1200,7 +1243,9 @@ public final class CenterGraphGui {
 
         private void selectNode(int index) {
             nodeIndex = index;
-            readSelectedStep();
+            itemAuxInput.clearPendingCommit();
+            fluidAuxInput.clearPendingCommit();
+            readSelectedStep(true);
             renderedStepsSelected = -1;
         }
 
@@ -1209,10 +1254,14 @@ public final class CenterGraphGui {
                 : graph.nodes.get(nodeIndex);
         }
 
-        private void readSelectedStep() {
+        private void readSelectedStep(boolean force) {
             Node current = node();
-            setField(itemAuxInput, current == null ? "" : String.join(";", current.itemAuxWhitelist()));
-            setField(fluidAuxInput, current == null ? "" : String.join(";", current.fluidAuxWhitelist()));
+            if (force || (!itemAuxInput.isFocused() && !itemAuxInput.hasPendingCommit())) {
+                setField(itemAuxInput, current == null ? "" : String.join(";", current.itemAuxWhitelist()));
+            }
+            if (force || (!fluidAuxInput.isFocused() && !fluidAuxInput.hasPendingCommit())) {
+                setField(fluidAuxInput, current == null ? "" : String.join(";", current.fluidAuxWhitelist()));
+            }
         }
 
         private void edit(CenterGraphSync.Action action, int a, int b, String value) {

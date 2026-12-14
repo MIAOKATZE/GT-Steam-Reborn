@@ -159,6 +159,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         return status;
     }
 
+    boolean isWaiting() {
+        return waiting;
+    }
+
     String cycleError() {
         return cycleError;
     }
@@ -347,23 +351,59 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         }
     }
 
+    private static boolean isTerminalAction(Action action) {
+        return action == Action.ASSEMBLY || action == Action.RESET_LEDGER || action == Action.QUEUE;
+    }
+
+    private void sendRejectReceipt(Action action, int resultCode, String terminalStatus) {
+        if (player == null || !manager.getModularSyncManager()
+            .isOpen()) return;
+        try {
+            if (action != null && isTerminalAction(action)) {
+                syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(terminalStatus));
+            } else {
+                syncToClient(RESULT, outgoing -> outgoing.writeByte(resultCode));
+            }
+        } catch (RuntimeException ignored) {
+            // Container or network channel already closed; client GUI is no longer active.
+        }
+    }
+
     @Override
     public void readOnServer(int id, PacketBuffer buffer) throws IOException {
-        if (id != EDIT || buffer.readableBytes() < 26 || buffer.readableBytes() > 26 + MAX_TEXT * 4 + 4) return;
+        if (id != EDIT) return;
+        if (buffer.readableBytes() < 26 || buffer.readableBytes() > 26 + MAX_TEXT * 4 + 4) {
+            sendRejectReceipt(null, RES_INVALID, "status.invalid");
+            return;
+        }
         int opcode = buffer.readUnsignedByte();
-        if (opcode >= ACTIONS.length) return;
+        if (opcode >= ACTIONS.length) {
+            sendRejectReceipt(null, RES_INVALID, "status.invalid");
+            return;
+        }
+        Action action = ACTIONS[opcode];
         long revision = buffer.readLong(), graph = buffer.readLong();
         int a = buffer.readInt(), b = buffer.readInt();
         String text = buffer.readStringFromBuffer(MAX_TEXT);
-        if (text.length() > MAX_TEXT || buffer.isReadable()) return;
+        if (text.length() > MAX_TEXT || buffer.isReadable()) {
+            sendRejectReceipt(action, RES_INVALID, "status.invalid");
+            return;
+        }
         ModularContainer container = manager.getContainer();
         long openedAt = generation.get();
         if (player == null || container == null
             || player.openContainer != container
             || !manager.getModularSyncManager()
-                .isOpen()
-            || !queued.compareAndSet(false, true)) return;
+                .isOpen()) {
+            sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
+            return;
+        }
+        if (!queued.compareAndSet(false, true)) {
+            sendRejectReceipt(action, RES_STALE, "status.stale");
+            return;
+        }
         Mui2ServerActions.enqueue(() -> {
+            boolean receiptSent = false;
             try {
                 if (!ServerPacketAuthority.isCurrentPlayer(player, connection) || openedAt != generation.get()
                     || !manager.getModularSyncManager()
@@ -371,9 +411,12 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     || manager.getPlayer() != player
                     || manager.getContainer() != container
                     || player.openContainer != container
-                    || !container.canInteractWith(player)) return;
-                Action action = ACTIONS[opcode];
-                if (action == Action.ASSEMBLY || action == Action.RESET_LEDGER || action == Action.QUEUE) {
+                    || !container.canInteractWith(player)) {
+                    sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
+                    receiptSent = true;
+                    return;
+                }
+                if (isTerminalAction(action)) {
                     String result = "status.read_only";
                     if (machine.canEditGraphs(player)) {
                         if (action == Action.ASSEMBLY && text.isEmpty())
@@ -387,6 +430,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     detectAndSendChanges(false);
                     String receipt = result;
                     syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(receipt));
+                    receiptSent = true;
                     return;
                 }
                 lastCycleError = "";
@@ -402,7 +446,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     else if (result == RES_CYCLE && !cycleMsg.isEmpty())
                         outgoing.writeStringToBuffer(cycleMsg.length() > 256 ? cycleMsg.substring(0, 256) : cycleMsg);
                 });
+                receiptSent = true;
             } finally {
+                if (!receiptSent) sendRejectReceipt(action, RES_INVALID, "status.invalid");
                 queued.set(false);
             }
         });
@@ -450,7 +496,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                 if (index < 0) return RES_INVALID;
                 CenterGraph graph = graphs.get(index);
                 switch (action) {
-                    case DELETE -> graphs.remove(index);
+                    case DELETE -> {
+                        graphs.remove(index);
+                        clearDanglingHandoffs(graphs, id);
+                    }
                     case REORDER -> {
                         if (a < 0 || a >= graphs.size()) return RES_INVALID;
                         graphs.add(a, graphs.remove(index));
@@ -510,6 +559,26 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             return RES_OK;
         }
         return RES_INVALID;
+    }
+
+    private static void clearDanglingHandoffs(List<CenterGraph> graphs, long deletedId) {
+        if (deletedId <= 0) return;
+        for (int i = 0; i < graphs.size(); i++) {
+            CenterGraph g = graphs.get(i);
+            boolean changed = false;
+            List<Node> updatedNodes = null;
+            for (int n = 0; n < g.nodes.size(); n++) {
+                Node node = g.nodes.get(n);
+                if (node.handoffGraphId == deletedId) {
+                    if (updatedNodes == null) updatedNodes = new ArrayList<>(g.nodes);
+                    updatedNodes.set(n, node.withNext(node.next, 0));
+                    changed = true;
+                }
+            }
+            if (changed) {
+                graphs.set(i, g.reconfigure(g.name, g.priority, g.enabled, g.rules(), updatedNodes, g.entryRoutes()));
+            }
+        }
     }
 
     private static void remember(Deque<Change> history, Change change) {

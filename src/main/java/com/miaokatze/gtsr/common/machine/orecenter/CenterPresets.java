@@ -233,8 +233,20 @@ public final class CenterPresets {
                                 Arrays.asList(
                                     "fluid:lightly_hydrocracked_gas",
                                     "fluid:severely_hydrocracked_gas",
+                                    "fluid:lightly_steamcracked_gas",
+                                    "fluid:severely_steamcracked_gas",
+                                    "fluid:lightly_hydrocracked_naphtha",
+                                    "fluid:severely_hydrocracked_naphtha",
                                     "fluid:lightly_steamcracked_naphtha",
-                                    "fluid:severely_steamcracked_naphtha"),
+                                    "fluid:severely_steamcracked_naphtha",
+                                    "fluid:lightly_hydrocracked_light_fuel",
+                                    "fluid:severely_hydrocracked_light_fuel",
+                                    "fluid:lightly_steamcracked_light_fuel",
+                                    "fluid:severely_steamcracked_light_fuel",
+                                    "fluid:lightly_hydrocracked_heavy_fuel",
+                                    "fluid:severely_hydrocracked_heavy_fuel",
+                                    "fluid:lightly_steamcracked_heavy_fuel",
+                                    "fluid:severely_steamcracked_heavy_fuel"),
                                 Collections.singletonList(
                                     new CenterGraph.Node(CenterProcess.DISTILLATION_TOWER, CenterGraph.BUS))));
                     }),

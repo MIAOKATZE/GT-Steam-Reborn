@@ -50,6 +50,7 @@ import gregtech.api.util.GTRecipe;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
+import tectech.thing.CustomItemList;
 
 /** Native recipes, debit and whole-batch ME capacity boundaries, observed only on natural world ticks. */
 final class TestLabCenterLongOutput implements TestLabTask {
@@ -350,7 +351,7 @@ final class TestLabCenterLongOutput implements TestLabTask {
         ChannelDataAccessor.setChannelData(stack, "ore_center_sectors", 6);
         center.construct(stack, false);
         ports = CenterFixtureGeometry.towerPorts();
-        for (int i = 0; i < 4; i++) energy.add(placePort(world, ItemList.Hatch_Energy_UXV.get(1)));
+        for (int i = 0; i < 8; i++) energy.add(placePort(world, CustomItemList.eM_energyMulti64_UXV.get(1)));
         steam = (MTEHatchInput) placePort(world, GTSRItemList.OverpressureTurbineInputHatch.get(1)).getMetaTileEntity();
         bootstrapFluid = placePort(world, ItemList.Hatch_Input_MAX.get(1));
         bootstrapInput = (MTEHatchInputBusCompressed) placePort(world, ItemList.CompressedInputBusUXV.get(1))

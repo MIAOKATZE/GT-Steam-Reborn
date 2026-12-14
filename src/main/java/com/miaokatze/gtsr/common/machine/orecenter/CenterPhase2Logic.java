@@ -75,6 +75,47 @@ public final class CenterPhase2Logic {
         return required;
     }
 
+    /**
+     * Returns {@code true} iff a recipe step's EU consumption must be billed.
+     * LV-exempt processes with 0 standby EU are exempt only up to {@link #LV_EXEMPT_MAX_EUT};
+     * any recipe exceeding 32 EU/t is always billed to prevent high-voltage 0-EU bypass.
+     */
+    public static boolean shouldBillRecipeEnergy(CenterProcess process, int moduleStandbyEu, long recipeEuPerTick) {
+        return moduleStandbyEu > 0 || process == null
+            || !process.isLvEnergyExempt()
+            || Math.abs(recipeEuPerTick) > LV_EXEMPT_MAX_EUT;
+    }
+
+    /**
+     * Computes steam-accelerated batch duration in ticks using the exact ceiling formula shared by
+     * {@link CenterPlanner} and {@link MTEMineralIntegrationCenter}.
+     * {@code speedTenths <= 10} returns {@code Math.max(1, baseTicks)}; {@code 12} and {@code 15}
+     * match {@code ceil(10L * baseTicks / speedTenths)} bit-for-bit.
+     */
+    public static int steamDuration(int baseTicks, int speedTenths) {
+        int clampedBase = Math.max(1, baseTicks);
+        if (speedTenths <= 10) return clampedBase;
+        long scaled = 10L * clampedBase;
+        long ticks = scaled / speedTenths + (scaled % speedTenths == 0L ? 0L : 1L);
+        return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, ticks));
+    }
+
+    /**
+     * Clamps a snapshot fluid lot quantity against live remaining fluid availability and {@link Integer#MAX_VALUE}.
+     */
+    public static long clampFluidQuantity(long snapshotQuantity, long liveAvailable) {
+        return Math
+            .max(0L, Math.min(snapshotQuantity, Math.min((long) Integer.MAX_VALUE, Math.max(0L, liveAvailable))));
+    }
+
+    /**
+     * Validates that a cross-chain handoff entry index is in bounds {@code [0, nodeCount)} and permitted by the
+     * target graph's exclusion rules before indexing into target input queues.
+     */
+    public static boolean isValidHandoffEntry(int entryIndex, int nodeCount, boolean permittedByExclusions) {
+        return entryIndex >= 0 && entryIndex < nodeCount && permittedByExclusions;
+    }
+
     // -------------------------------------------------------------------------
     // 2. Virtual Circuit Filtering & Atomic Rollback
     // -------------------------------------------------------------------------

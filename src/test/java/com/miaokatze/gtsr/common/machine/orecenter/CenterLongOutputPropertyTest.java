@@ -196,7 +196,7 @@ class CenterLongOutputPropertyTest {
             new ClassReader(in).accept(controller, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         }
         checkGuard(controller, "commit", Opcodes.IRETURN, "executeAtomicDebits");
-        checkGuard(controller, "ejectBatch", Opcodes.RETURN, "run", "commit", "clear", "clear");
+        checkGuard(controller, "ejectBatch", Opcodes.RETURN, "run", "clear", "commit", "clear");
     }
 
     private static void checkGuard(ClassNode owner, String name, int exit, String... effects) {

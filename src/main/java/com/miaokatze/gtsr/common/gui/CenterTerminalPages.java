@@ -101,12 +101,20 @@ final class CenterTerminalPages {
         return slot % 6 == 0 ? 0 : slot % 6 <= 2 ? 1 : 2;
     }
 
+    private static CenterModule moduleAt(int index) {
+        return index >= 0 && index < MODULES.length ? MODULES[index] : MODULES[0];
+    }
+
+    private static String gradeLabel(int level) {
+        return level >= 1 && level <= GRADES.length ? GRADES[level - 1] : "–";
+    }
+
     private void select(int index) {
         slot = index;
         int currentGrade = installedGrade();
         if (currentGrade > 0) {
-            selected = MODULES[value("Modules", slot)];
-            grade = currentGrade;
+            selected = moduleAt(value("Modules", slot));
+            grade = Math.max(1, Math.min(GRADES.length, currentGrade));
         } else {
             if (selected.kind != kind()) {
                 for (CenterModule module : MODULES) if (module.kind == kind()) {
@@ -325,7 +333,7 @@ final class CenterTerminalPages {
                 .height(11));
         selection.child(
             label(
-                () -> installedGrade() != 0 ? tr("terminal.installed_grade", GRADES[installedGrade() - 1])
+                () -> installedGrade() != 0 ? tr("terminal.installed_grade", gradeLabel(installedGrade()))
                     : tr((mask() & 1 << (slot / 6)) == 0 ? "assembly.planned" : "assembly.vacant")).left(24)
                         .right(3)
                         .top(12)
@@ -337,7 +345,7 @@ final class CenterTerminalPages {
         for (int g = 1; g <= 3; g++) {
             int level = g;
             detail.child(
-                button("pack_grade_" + g, () -> tr("terminal.pack_grade", GRADES[level - 1]), () -> grade = level)
+                button("pack_grade_" + g, () -> tr("terminal.pack_grade", gradeLabel(level)), () -> grade = level)
                     .right(4 + (3 - g) * 24)
                     .top(40)
                     .size(22, 11)
@@ -361,11 +369,11 @@ final class CenterTerminalPages {
                     .top(120)
                     .size(78, 13));
         detail.child(
-            label(() -> installedGrade() == 0 ? "" : roleText(MODULES[value("Modules", slot)])).pos(4, 135)
+            label(() -> installedGrade() == 0 ? "" : roleText(moduleAt(value("Modules", slot)))).pos(4, 135)
                 .size(170, 10)
                 .tooltipBuilder(t -> { if (installedGrade() != 0) padTooltip(t, slot); }));
         detail.child(
-            label(() -> installedGrade() == 0 ? "" : usageText(MODULES[value("Modules", slot)])).pos(4, 146)
+            label(() -> installedGrade() == 0 ? "" : usageText(moduleAt(value("Modules", slot)))).pos(4, 146)
                 .size(170, 10));
         detail.child(
             label(() -> tr("assembly.bus")).pos(4, 158)
@@ -437,8 +445,8 @@ final class CenterTerminalPages {
             tooltip.add(code + "  " + tr((mask() & 1 << (pad / 6)) == 0 ? "assembly.planned" : "assembly.vacant"));
             return;
         }
-        CenterModule module = MODULES[value("Modules", pad)];
-        tooltip.add(code + "  " + pack(module, g).getDisplayName());
+        CenterModule module = moduleAt(value("Modules", pad));
+        tooltip.add(code + "  " + pack(module, Math.max(1, Math.min(GRADES.length, g))).getDisplayName());
         tooltip.add(roleText(module));
         if (module.kind == 1) {
             List<CenterGraph> graphs = references(module);
@@ -656,9 +664,9 @@ final class CenterTerminalPages {
             case 7 -> (batch != null ? batch.maintenanceEnergy : state.getLong("MaintenanceEnergy")) + " EU";
             case 8 -> (batch != null ? batch.processingSteam : state.getLong("ProcessingSteam")) + " L eq.";
             case 9 -> (batch != null ? batch.maintenanceSteam : state.getLong("MaintenanceSteam")) + " L eq.";
-            case 10 -> (batch != null ? CenterOperationText.ceilDivide(energy, time)
+            case 10 -> (batch != null ? (time <= 0 ? 0L : CenterOperationText.ceilDivide(energy, time))
                 : CenterOperationText.peak(state, "EnergyPeak", energy)) + " EU/t";
-            case 11 -> batch != null ? CenterOperationText.ceilDivide(steam, time) + " L eq./t"
+            case 11 -> batch != null ? (time <= 0 ? 0L : CenterOperationText.ceilDivide(steam, time)) + " L eq./t"
                 : CenterOperationText.peak(state, "SteamPeak", steam) + " L/t";
             case 12 -> Integer.toString(batch != null ? batch.capacity : state.getInteger("BatchCapacity"));
             case 13 -> Integer.toString(batch != null ? batch.chargedRounds : state.getInteger("BatchRounds"));
@@ -763,9 +771,9 @@ final class CenterTerminalPages {
                     if (pad == slot) TerminalUiStyle.CHIP_ACTIVE.draw(context, 0, y, contentW, 12, theme.getTheme());
                     text(context, SLOT_CODES[pad % 6], 3, y, 23, 12, pad == slot);
                     String name = level == 0 ? tr("assembly.vacant")
-                        : tr("assembly.short." + MODULES[value("Modules", pad)].key);
+                        : tr("assembly.short." + moduleAt(value("Modules", pad)).key);
                     text(context, name, 24, y, contentW - 40, 12, pad == slot);
-                    text(context, level == 0 ? "–" : GRADES[level - 1], contentW - 17, y, 17, 12, false);
+                    text(context, level == 0 ? "–" : gradeLabel(level), contentW - 17, y, 17, 12, false);
                 }
             }
             CenterTerminalLayout.drawScrollbar(getArea().width - 4, 0, getArea().height, first, visible, items.size());
@@ -866,7 +874,7 @@ final class CenterTerminalPages {
                 int stripe = formed ? 0xFF68808C : 0xFF3A4953;
                 int labelInset = 2;
                 if (g > 0) {
-                    CenterModule module = MODULES[value("Modules", i)];
+                    CenterModule module = moduleAt(value("Modules", i));
                     stripe = usedInBatch(module) ? 0xFF83DDBC : 0xFFDEAC6A;
                     if (halfWidth >= 12) {
                         int iconSize = Math.min(2 * halfHeight - 2, halfWidth - 2);

@@ -380,12 +380,21 @@ final class TestLabIntegrationCenter implements TestLabTask {
         require(tin != null, "Missing native tin sample");
         ItemStack[] sample = { copper, tin };
         CenterPlanner.Batch first = plan(Arrays.asList(early, saved), sample, NO_FLUIDS, bronze, 0, 1, 0, 0, SEED);
-        CenterPlanner.Batch afterDrag = plan(Arrays.asList(saved, early), sample, NO_FLUIDS, bronze, 0, 1, 0, 0, SEED);
-        require(quantity(afterDrag.consumed, tin) == 0, "Negative assertion accepted tin");
+        CenterPlanner.Batch permuted = plan(Arrays.asList(saved, early), sample, NO_FLUIDS, bronze, 0, 1, 0, 0, SEED);
+        CenterGraph higherId = new CenterGraph(
+            20,
+            "Copper crush fallback",
+            0,
+            true,
+            Arrays.asList("rawOreCopper"),
+            early.nodes);
+        CenterPlanner.Batch byId = plan(Arrays.asList(higherId, saved), sample, NO_FLUIDS, bronze, 0, 1, 0, 0, SEED);
+        require(quantity(byId.consumed, tin) == 0, "Negative assertion accepted tin");
         require(
             quantity(first.outputs, crushing.mOutputs[0]) == 128
-                && quantity(afterDrag.outputs, separating.mOutputs[0]) == 128,
-            "Same priority must follow persisted tab order");
+                && quantity(permuted.outputs, crushing.mOutputs[0]) == 128
+                && quantity(byId.outputs, separating.mOutputs[0]) == 128,
+            "Same priority must follow deterministic (priority desc, id asc, index asc) order");
         try {
             new CenterGraph(9, "", 0, true, Arrays.asList("^(a+)+$"), dry);
             throw new AssertionError("Nested unbounded repetition was accepted");
@@ -395,7 +404,7 @@ final class TestLabIntegrationCenter implements TestLabTask {
     }
 
     private static Map<String, Integer> verifyRegistrations() {
-        int workbench = 0, assembler = 0;
+        int workbench = 0, assembler = 0, assemblyLine = 0;
         requireCrafting(GTSRItemList.OreIntegrationCenter.get(1));
         workbench++;
         for (int grade = 1; grade <= 3; grade++) {
@@ -412,6 +421,10 @@ final class TestLabIntegrationCenter implements TestLabTask {
                 if (module.tier == 0 && grade == 1) {
                     requireCrafting(pack);
                     workbench++;
+                } else if (grade == 3) {
+                    ItemStack previous = CenterModuleItems.stack(module, 2);
+                    requireAssemblyLine(pack, shell, previous);
+                    assemblyLine++;
                 } else {
                     ItemStack previous = grade > 1 ? CenterModuleItems.stack(module, grade - 1) : null;
                     requireAssembler(pack, shell, previous);
@@ -419,10 +432,13 @@ final class TestLabIntegrationCenter implements TestLabTask {
                 }
             }
         }
-        require(workbench == 12 && assembler == 43, "Incomplete registered crafting or assembly catalog");
+        require(
+            workbench == 12 && assembler == 26 && assemblyLine == 17,
+            "Incomplete registered crafting or assembly catalog");
         Map<String, Integer> registered = new LinkedHashMap<>();
         registered.put("workbench", workbench);
         registered.put("assembler", assembler);
+        registered.put("assemblyLine", assemblyLine);
         return registered;
     }
 
@@ -453,6 +469,30 @@ final class TestLabIntegrationCenter implements TestLabTask {
             found++;
         }
         require(found == 1, "Expected exactly one assembler recipe for " + output + ", observed " + found);
+    }
+
+    private static void requireAssemblyLine(ItemStack output, ItemStack shell, ItemStack previous) {
+        int assemblerFound = 0;
+        for (GTRecipe recipe : RecipeMaps.assemblerRecipes.getAllRecipes()) {
+            if (!recipe.mEnabled || recipe.mFakeRecipe
+                || recipe.mOutputs.length != 1
+                || !GTUtility.areStacksEqual(recipe.mOutputs[0], output, false)) continue;
+            assemblerFound++;
+        }
+        require(assemblerFound == 0, "Unexpected assembler shortcut for grade-III pack " + output);
+        int found = 0;
+        for (GTRecipe.RecipeAssemblyLine recipe : GTRecipe.RecipeAssemblyLine.sAssemblylineRecipes) {
+            if (recipe.mOutput == null || !GTUtility.areStacksEqual(recipe.mOutput, output, false)) continue;
+            if (recipe.mOutput.stackSize != 1) continue;
+            require(
+                shell == null || quantity(Arrays.asList(recipe.mInputs), shell) == 1,
+                "Incorrect shell input for " + output);
+            require(
+                previous == null || quantity(Arrays.asList(recipe.mInputs), previous) == 1,
+                "Incorrect prior pack for " + output);
+            found++;
+        }
+        require(found == 1, "Expected exactly one assembly line recipe for " + output + ", observed " + found);
     }
 
     private TestLabReport.Result stressTick(WorldServer world) {
