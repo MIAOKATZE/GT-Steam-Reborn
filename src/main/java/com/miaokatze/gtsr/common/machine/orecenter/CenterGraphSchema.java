@@ -128,6 +128,26 @@ public final class CenterGraphSchema {
     }
 
     /**
+     * Bounded graph load/migration result so callers can preserve a pre-migration V1 NBT backup
+     * whenever expanded Schema 1 companion chains exceed {@code maxGraphs}.
+     */
+    public static final class LoadResult {
+
+        public final List<CenterGraph> graphs;
+        public final int overflowCount;
+        public final boolean migratedFromV1;
+        public final NBTTagList rawLegacyBackup;
+
+        public LoadResult(List<CenterGraph> graphs, int overflowCount, boolean migratedFromV1,
+            NBTTagList rawLegacyBackup) {
+            this.graphs = graphs == null ? Collections.emptyList() : graphs;
+            this.overflowCount = Math.max(0, overflowCount);
+            this.migratedFromV1 = migratedFromV1;
+            this.rawLegacyBackup = rawLegacyBackup;
+        }
+    }
+
+    /**
      * Loads a list of saved graphs from NBT, losslessly migrating any Schema 1 graphs (including split-target
      * companion chains) into valid acyclic Schema 2 linear chains.
      */
@@ -154,6 +174,44 @@ public final class CenterGraphSchema {
             }
         }
         return result;
+    }
+
+    /**
+     * Loads and migrates saved graphs bounded to {@code maxGraphs}. When Schema 1 migration expands
+     * beyond {@code maxGraphs}, preserves a deep copy of the original pre-migration NBT list in
+     * {@link LoadResult#rawLegacyBackup} and reports the dropped count in {@link LoadResult#overflowCount}.
+     */
+    public static LoadResult loadGraphsBounded(NBTTagList list, int maxGraphs) {
+        if (list == null || list.tagCount() == 0) {
+            return new LoadResult(Collections.emptyList(), 0, false, null);
+        }
+        int limit = Math.max(0, maxGraphs);
+        long maxId = 0L;
+        for (int i = 0; i < list.tagCount(); i++) {
+            long id = list.getCompoundTagAt(i)
+                .getLong("Id");
+            if (id > maxId) maxId = id;
+        }
+        long nextCompanionId = maxId + 1L;
+        boolean migratedFromV1 = false;
+        List<CenterGraph> expanded = new ArrayList<>(list.tagCount());
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound tag = list.getCompoundTagAt(i);
+            if (detectSchemaVersion(tag) >= SCHEMA_V2) {
+                expanded.add(loadGraphV2(tag));
+            } else {
+                migratedFromV1 = true;
+                List<CenterGraph> migrated = migrateV1ToGraphs(tag, nextCompanionId);
+                expanded.addAll(migrated);
+                for (CenterGraph g : migrated) {
+                    if (g.id >= nextCompanionId) nextCompanionId = g.id + 1L;
+                }
+            }
+        }
+        int overflowCount = Math.max(0, expanded.size() - limit);
+        List<CenterGraph> bounded = overflowCount > 0 ? new ArrayList<>(expanded.subList(0, limit)) : expanded;
+        NBTTagList rawLegacyBackup = (migratedFromV1 && overflowCount > 0) ? (NBTTagList) list.copy() : null;
+        return new LoadResult(bounded, overflowCount, migratedFromV1, rawLegacyBackup);
     }
 
     /**

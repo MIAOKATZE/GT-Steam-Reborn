@@ -210,6 +210,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** Native removal/unload also enters clearHatches; release custom I/O references there too. */
     @Override
     public void clearHatches() {
+        mAutoOutputBackoff.resetAll();
         detachHatchControllers();
         super.clearHatches();
     }
@@ -244,6 +245,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         BoundCacheNode existing = findBoundNode(x, y, z, dim);
         if (existing != null) {
             existing.isOutputMode = isOutputMode;
+            existing.invalidateCache();
         } else {
             mBoundNodes.add(new BoundCacheNode(x, y, z, dim, false, isOutputMode));
         }

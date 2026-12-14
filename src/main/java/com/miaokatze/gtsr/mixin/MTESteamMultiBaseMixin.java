@@ -457,10 +457,10 @@ public abstract class MTESteamMultiBaseMixin extends MTEExtendedPowerMultiBlockB
             : SteamFuel.of(identity);
         if (fuel == null || !fuel.isAllowed(materialRank) || gtsr$tickFuel != null && gtsr$tickFuel != fuel)
             return false;
-        if (fuel == gtsr$fuelAccount.fuel() && gtsr$fuelAccount.pendingCoolant() > 0) {
-            boolean flushed = SteamCoolingSupport.flushFuelCooling(this, gtsr$fuelAccount);
+        if (gtsr$fuelAccount.pendingCoolant() > 0) {
+            boolean ready = SteamCoolingSupport.prepareFuelSwitch(this, gtsr$fuelAccount, fuel, mMachine);
             gtsr$dirtyPending = true;
-            if (!flushed) {
+            if (!ready) {
                 markDirty();
                 gtsr$dirtyPending = false;
                 return false;

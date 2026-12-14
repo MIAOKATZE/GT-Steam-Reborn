@@ -82,6 +82,12 @@ public class MTESteamOutputHatch extends MTEHatchOutput {
             cooldown = interval - 1;
         }
 
+        public void reset() {
+            interval = ACTIVE_INTERVAL;
+            cooldown = 0;
+            lastFacingOrdinal = -1;
+        }
+
         public int currentInterval() {
             return interval;
         }
@@ -166,7 +172,10 @@ public class MTESteamOutputHatch extends MTEHatchOutput {
         // visible (temporarily hiding mFluid around super would mislead native watchers).
         if (!aBaseMetaTileEntity.isServerSide()) return;
         try {
-            if (!aBaseMetaTileEntity.isAllowedToWork()) return;
+            if (!aBaseMetaTileEntity.isAllowedToWork()) {
+                mPushGate.reset();
+                return;
+            }
             int stored = mFluid == null ? 0 : mFluid.amount;
             ForgeDirection outputDirection = aBaseMetaTileEntity.getFrontFacing();
             if (!mPushGate.shouldAttempt(stored, outputDirection.ordinal())) return;

@@ -87,9 +87,14 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
             long work = base * advance;
             long amount = gtsr$steamAccount.required(fuel, work, divisor);
             if (amount > Integer.MAX_VALUE) continue;
-            if (fuel == gtsr$steamAccount.fuel() && !SteamCoolingSupport.flushFuelCooling(cooling, gtsr$steamAccount)) {
-                if (gtsr$recipeFuel != null) break;
-                continue;
+            if (gtsr$steamAccount.pendingCoolant() > 0) {
+                boolean ready = SteamCoolingSupport.prepareFuelSwitch(cooling, gtsr$steamAccount, fuel, self.mMachine);
+                self.getBaseMetaTileEntity()
+                    .markDirty();
+                if (!ready) {
+                    cir.setReturnValue(false);
+                    return;
+                }
             }
             if (amount > 0) {
                 FluidStack request = new FluidStack(fluid, (int) amount);
@@ -116,6 +121,15 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
             return;
         }
         if (gtsr$recipeFuel == null) {
+            if (gtsr$steamAccount.pendingCoolant() > 0) {
+                boolean ready = SteamCoolingSupport.prepareFuelSwitch(cooling, gtsr$steamAccount, null, self.mMachine);
+                self.getBaseMetaTileEntity()
+                    .markDirty();
+                if (!ready) {
+                    cir.setReturnValue(false);
+                    return;
+                }
+            }
             // GTNL's own compressed-steam family keeps its existing conversion.
             List<GTNLSteamPayment.Fuel> other = nativeFuels.stream()
                 .filter(fuel -> SteamFuel.of(fuel.fluid()) == null)

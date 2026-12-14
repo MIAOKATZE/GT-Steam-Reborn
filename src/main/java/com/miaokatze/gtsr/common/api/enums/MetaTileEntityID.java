@@ -136,8 +136,10 @@ public enum MetaTileEntityID {
     final int defaultId;
 
     private static final int BASE = 14700;
+    public static final int RETIRED_MINERAL_CENTER_RELATIVE = 272;
     public static final int RETIRED_CLUSTER_MIN_RELATIVE = 351;
     public static final int RETIRED_CLUSTER_MAX_RELATIVE = 364;
+    public static final int MAX_ALLOWED_RELATIVE_EXCLUSIVE = 365;
     public static final int RETIRED_CLUSTER_MIN_DEFAULT_ID = BASE + RETIRED_CLUSTER_MIN_RELATIVE;
     public static final int RETIRED_CLUSTER_MAX_DEFAULT_ID = BASE + RETIRED_CLUSTER_MAX_RELATIVE;
 
@@ -149,12 +151,27 @@ public enum MetaTileEntityID {
      * 教训：v1.20.2 曾将 TCDS 控制器置于相对 366，落入上述 GT5U 占用区引发注册冲突，v1.20.3 迁至蒸汽基类段 109。
      */
     MetaTileEntityID(int relative) {
+        if (relative < 0) {
+            throw new IllegalArgumentException("MetaTileEntityID relative must be >= 0: " + relative);
+        }
+        if (relative == RETIRED_MINERAL_CENTER_RELATIVE) {
+            throw new IllegalArgumentException(
+                "MetaTileEntityID relative " + relative + " is reserved for legacy mineral center migration");
+        }
         if (relative >= RETIRED_CLUSTER_MIN_RELATIVE && relative <= RETIRED_CLUSTER_MAX_RELATIVE) {
             throw new IllegalArgumentException(
                 "MetaTileEntityID relative " + relative + " is tombstoned (retired Processing Cluster 351-364)");
         }
+        if (relative >= MAX_ALLOWED_RELATIVE_EXCLUSIVE) {
+            throw new IllegalArgumentException(
+                "MetaTileEntityID relative " + relative + " exceeds hard boundary (< 365, GT5U starts at 15065)");
+        }
         this.defaultId = BASE + relative;
         this.ID = defaultId + Config.metaIdOffset;
+    }
+
+    public int relativeId() {
+        return defaultId - BASE;
     }
 
 }

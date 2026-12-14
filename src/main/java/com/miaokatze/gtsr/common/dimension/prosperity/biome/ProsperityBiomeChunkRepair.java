@@ -36,6 +36,7 @@ public final class ProsperityBiomeChunkRepair {
 
     private final int prosperityDimId;
     private final boolean[] validLookup;
+    private final boolean[] repairableLookup;
     private final BiomeGenBase witheredBiome;
     private final int witheredId;
 
@@ -56,11 +57,18 @@ public final class ProsperityBiomeChunkRepair {
         this.validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(trimmed);
         this.witheredBiome = authority.biomeOf(BiomeId.WITHERED_RIVERBED);
         this.witheredId = authority.actualIdOf(BiomeId.WITHERED_RIVERBED);
+        this.repairableLookup = ProsperityBiomeRepairPolicy.buildRepairableLookup(
+            this.validLookup,
+            this.witheredId,
+            authority.preferredIdOf(BiomeId.WITHERED_RIVERBED));
     }
 
     @SubscribeEvent
     public void onChunkLoad(ChunkEvent.Load event) {
-        if (event == null || this.witheredBiome == null || this.witheredId < 0 || this.validLookup.length == 0) {
+        if (event == null || this.witheredBiome == null
+            || this.witheredId < 0
+            || this.validLookup.length == 0
+            || this.repairableLookup.length == 0) {
             return;
         }
         final World world = event.world;
@@ -77,11 +85,11 @@ public final class ProsperityBiomeChunkRepair {
         final short[] shorts = shortPlane ? BiomePlaneAccess.readShortPlane(chunk) : null;
         final byte[] bytes = shortPlane ? null : BiomePlaneAccess.readBytePlane(chunk);
         if (shortPlane) {
-            if (!ProsperityBiomeRepairPolicy.hasForeignBiome(shorts, this.validLookup)) {
+            if (!ProsperityBiomeRepairPolicy.hasRepairableConflictBiome(shorts, this.repairableLookup)) {
                 return;
             }
         } else {
-            if (!ProsperityBiomeRepairPolicy.hasForeignBiome(bytes, this.validLookup)) {
+            if (!ProsperityBiomeRepairPolicy.hasRepairableConflictBiome(bytes, this.repairableLookup)) {
                 return;
             }
         }
@@ -96,7 +104,8 @@ public final class ProsperityBiomeChunkRepair {
                 final int index = row | lx;
                 final int storedId = shortPlane ? (shorts[index] & 0xFFFF) : (bytes[index] & 0xFF);
                 if (storedId == this.witheredId
-                    || ProsperityBiomeRepairPolicy.isValidProsperityId(storedId, this.validLookup)) {
+                    || ProsperityBiomeRepairPolicy.isValidProsperityId(storedId, this.validLookup)
+                    || !ProsperityBiomeRepairPolicy.isRepairableConflictId(storedId, this.repairableLookup)) {
                     continue;
                 }
                 final int wx = baseX + lx;

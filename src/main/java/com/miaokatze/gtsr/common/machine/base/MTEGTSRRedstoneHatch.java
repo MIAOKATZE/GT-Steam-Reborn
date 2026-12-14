@@ -171,6 +171,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
         threshold = aNBT.getDouble("mThreshold");
         inverted = aNBT.getBoolean("mInverted");
         updateInterval = aNBT.getInteger("mUpdateInterval");
+        nextUpdateTick = 0;
         outputState.invalidate();
         super.loadNBTData(aNBT);
     }
@@ -202,11 +203,13 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
         super.onPostTick(aBaseMetaTileEntity, aTick);
     }
 
-    /** 校验控制器有效性：base tile 存活且 metaTE 仍等于控制器，否则清空（结构被破坏/控制器消失时关闭输出） */
+    /** 校验控制器有效性：base tile 存活、metaTE 仍等于控制器且多方块已成型，否则清空（结构被破坏/控制器消失时关闭输出） */
     private void validateController() {
         if (controllerMeta == null) return;
         IGregTechTileEntity base = controllerMeta.getBaseMetaTileEntity();
-        if (base == null || base.isDead() || base.getMetaTileEntity() != controllerMeta) {
+        if (base == null || base.isDead()
+            || base.getMetaTileEntity() != controllerMeta
+            || (controllerMeta instanceof MTEMultiBlockBase mb && !mb.mMachine)) {
             controllerMeta = null;
         }
     }
@@ -290,7 +293,10 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
     // ============================================================
 
     public void setController(IMetaTileEntity mte) {
-        this.controllerMeta = mte;
+        if (this.controllerMeta != mte) {
+            this.controllerMeta = mte;
+            this.nextUpdateTick = 0;
+        }
     }
 
     /**
@@ -315,6 +321,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
 
     public void setEntryKey(String entryKey) {
         this.entryKey = entryKey;
+        this.nextUpdateTick = 0;
     }
 
     public double getThreshold() {
@@ -323,6 +330,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
 
     public void setThreshold(double threshold) {
         this.threshold = threshold;
+        this.nextUpdateTick = 0;
     }
 
     public boolean isInverted() {
@@ -331,6 +339,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
 
     public void setInverted(boolean inverted) {
         this.inverted = inverted;
+        this.nextUpdateTick = 0;
     }
 
     public int getUpdateInterval() {
@@ -339,6 +348,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
 
     public void setUpdateInterval(int updateInterval) {
         this.updateInterval = updateInterval;
+        this.nextUpdateTick = 0;
     }
 
     // ============================================================
