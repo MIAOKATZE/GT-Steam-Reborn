@@ -138,7 +138,13 @@ class CenterVirtualCircuitRollbackPropertyTest {
 
         CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
         assertFalse(outcome.committed);
-        assertTrue(outcome.rolledBackCleanly, "Clean rollback must succeed when restore is supported");
+        if (throwException) {
+            assertFalse(outcome.rolledBackCleanly, "Exception during take() leaves debit state unknown");
+            assertTrue(outcome.hasUnknownEffect);
+            assertEquals(CenterPhase2Logic.DebitFailureStage.TAKE_THREW_UNKNOWN, outcome.failureStage);
+        } else {
+            assertTrue(outcome.rolledBackCleanly, "Clean rollback must succeed when restore is supported");
+        }
         assertEquals(failIndex, outcome.failedIndex);
         assertEquals(throwException ? -1L : initial[failIndex], outcome.actualAtFailure);
 
