@@ -1198,6 +1198,10 @@ public final class CenterPlanner {
             return sessionInterpreterFallbacks;
         }
 
+        Random randomForTest() {
+            return random;
+        }
+
         public boolean noMatchingGraph() {
             return noMatchingGraph;
         }
@@ -1330,19 +1334,22 @@ public final class CenterPlanner {
                 lastYield = CenterTickTiming.Yield.DEFERRED;
                 return false;
             }
-            if (!failed && recordingChain
-                && recordingSafe
-                && rootPaid > 0
-                && !recordingStepInputs.isEmpty()
-                && recordingRootUnit > 0L
-                && chainCompiler != null) {
-                chainCompiler.compileAndCache(
-                    recordingKey,
-                    dagValid,
-                    recordingRootUnit,
-                    recordingStepInputs,
-                    activeBoostFluidKeys());
+            if (recordingChain) {
+                if (!failed && recordingSafe
+                    && rootPaid > 0
+                    && !recordingStepInputs.isEmpty()
+                    && recordingRootUnit > 0L
+                    && chainCompiler != null) {
+                    chainCompiler.compileAndCache(
+                        recordingKey,
+                        dagValid,
+                        recordingRootUnit,
+                        recordingStepInputs,
+                        activeBoostFluidKeys());
+                }
+                // Never negative-cache dynamic contention or partial recordings when recordingSafe == false.
                 recordingChain = false;
+                recordingStepInputs.clear();
             }
             boolean requireItemQueueThreshold = queueMode && proposedRoots > 0;
             if (failed || rootPaid < (requireItemQueueThreshold ? parallelLimit() : 1)) {
@@ -2013,24 +2020,11 @@ public final class CenterPlanner {
         }
 
         private long sample(long n, double p) {
-            if (n <= Integer.MAX_VALUE) return sample((int) n, p);
-            if (p <= 0) return 0;
-            if (p >= 1) return n;
-            long sampled = 0;
-            while (n > 0) {
-                int part = (int) Math.min(Integer.MAX_VALUE, n);
-                sampled = Math.addExact(sampled, sample(part, p));
-                n -= part;
-            }
-            return sampled;
+            return CenterBinomial.samplePlannerLong(random, n, p);
         }
 
         private int sample(int n, double p) {
-            if (n > BASE_WORK && n * Math.min(p, 1 - p) >= 32) return CenterBinomial.sample(random, n, p);
-            if (p <= 0 || n == 0) return 0;
-            if (p >= 1) return n;
-            if (p > .5) return n - sample(n, 1 - p);
-            return CenterBinomial.geometric(random, n, p);
+            return CenterBinomial.samplePlanner(random, n, p);
         }
 
         private double machineSpeed() {
@@ -2294,39 +2288,49 @@ public final class CenterPlanner {
                     }
                 }
             }
-            CompiledChainPlan.EvaluationResult<ItemId, FluidId> eval = plan
-                .evaluate(entryLot.quantity, availableItems, availableFluids, gain[3] / 100.0, ignoreFluids, random);
-            if (!eval.usedCompiledPlan || eval.executedRoots <= 0L
-                || eval.executedRoots > entryLot.quantity
-                || eval.executedRoots > Integer.MAX_VALUE) {
+            // Phase 1: Zero-RNG preflight and complete runtime validation before any RNG draw.
+            CompiledChainPlan.PreflightPlan<ItemId, FluidId> preflight = plan
+                .preflight(entryLot.quantity, availableItems, availableFluids, ignoreFluids);
+            if (!preflight.ok || preflight.executedRoots <= 0L
+                || preflight.executedRoots > entryLot.quantity
+                || preflight.executedRoots > Integer.MAX_VALUE) {
                 sessionInterpreterFallbacks++;
+                chainCompiler.recordFallback(
+                    preflight.ok ? CompiledChainPlan.FallbackReason.STOCK_CONTENTION : preflight.fallbackReason);
                 return false;
             }
-            Long rootConsumed = eval.consumedItems.get(rootItemKey);
-            if (rootConsumed == null || rootConsumed.longValue() != eval.executedRoots) {
+            Long rootConsumed = preflight.consumedItems.get(rootItemKey);
+            if (rootConsumed == null || rootConsumed.longValue() != preflight.executedRoots) {
                 sessionInterpreterFallbacks++;
+                chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.STOCK_CONTENTION);
                 return false;
             }
-            long batches = eval.executedRoots / plan.rootUnit();
+            long batches = preflight.batches;
             if (batches <= 0L) {
                 sessionInterpreterFallbacks++;
+                chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.STOCK_CONTENTION);
                 return false;
             }
             long totalStepExecs = 0L;
             List<CompiledChainPlan.CompiledStep<GTRecipe>> steps = plan.steps();
+            int remainingWork = workLimit - executions;
             for (int i = 0, n = steps.size(); i < n; i++) {
-                long stepExec = steps.get(i).unitInputMultiplier * batches;
-                if (stepExec <= 0L || stepExec > Integer.MAX_VALUE) {
+                long stepExec;
+                try {
+                    stepExec = Math.multiplyExact(steps.get(i).unitInputMultiplier, batches);
+                    totalStepExecs = Math.addExact(totalStepExecs, stepExec);
+                } catch (ArithmeticException overflow) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW);
                     return false;
                 }
-                totalStepExecs += stepExec;
-                if (totalStepExecs > (long) (workLimit - executions)) {
+                if (stepExec <= 0L || stepExec > Integer.MAX_VALUE || totalStepExecs > (long) remainingWork) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.WORK_LIMIT_EXCEEDED);
                     return false;
                 }
             }
-            // Build prototype maps and verify complete availability before mutating any session state.
+            // Build prototype maps and verify complete availability before mutating RNG or session state.
             Map<ItemId, ItemStack> itemPrototypes = new HashMap<>();
             itemPrototypes.put(rootItemKey, entryLot.stack);
             for (Map.Entry<ItemId, ItemStack> aux : auxiliary.entrySet()) {
@@ -2354,11 +2358,17 @@ public final class CenterPlanner {
                     }
                 }
             }
-            for (Map.Entry<ItemId, Long> e : eval.consumedItems.entrySet()) {
+            for (Map.Entry<ItemId, Long> e : preflight.consumedItems.entrySet()) {
                 long qty = e.getValue()
                     .longValue();
-                if (qty <= 0L || qty > Integer.MAX_VALUE || !itemPrototypes.containsKey(e.getKey())) {
+                if (qty <= 0L || qty > Integer.MAX_VALUE) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW);
+                    return false;
+                }
+                if (!itemPrototypes.containsKey(e.getKey())) {
+                    sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.PROTOTYPE_MISSING);
                     return false;
                 }
                 if (!e.getKey()
@@ -2366,37 +2376,58 @@ public final class CenterPlanner {
                     ItemStack auxStock = auxiliary.get(e.getKey());
                     if (auxStock == null || auxStock.stackSize < qty) {
                         sessionInterpreterFallbacks++;
+                        chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.STOCK_CONTENTION);
                         return false;
                     }
                 }
             }
             if (!ignoreFluids) {
-                for (Map.Entry<FluidId, Long> e : eval.consumedFluids.entrySet()) {
+                for (Map.Entry<FluidId, Long> e : preflight.consumedFluids.entrySet()) {
                     long qty = e.getValue()
                         .longValue();
-                    if (qty <= 0L || qty > Integer.MAX_VALUE || !fluidPrototypes.containsKey(e.getKey())) {
+                    if (qty <= 0L || qty > Integer.MAX_VALUE) {
                         sessionInterpreterFallbacks++;
+                        chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW);
+                        return false;
+                    }
+                    if (!fluidPrototypes.containsKey(e.getKey())) {
+                        sessionInterpreterFallbacks++;
+                        chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.PROTOTYPE_MISSING);
                         return false;
                     }
                 }
             }
-            for (ItemId k : eval.outputs.keySet()) {
+            for (ItemId k : preflight.deterministicOutputs.keySet()) {
                 if (!itemPrototypes.containsKey(k)) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.PROTOTYPE_MISSING);
                     return false;
                 }
             }
-            for (ItemId k : eval.bonuses.keySet()) {
-                if (!itemPrototypes.containsKey(k)) {
+            List<CompiledChainPlan.ProbabilisticOutput<ItemId>> probOutputs = plan.probabilisticItemOutputs();
+            for (int i = 0, n = probOutputs.size(); i < n; i++) {
+                CompiledChainPlan.ProbabilisticOutput<ItemId> pout = probOutputs.get(i);
+                if (pout.amountPerTrial > 0L && pout.chanceBasisPoints > 0 && !itemPrototypes.containsKey(pout.key)) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.PROTOTYPE_MISSING);
                     return false;
                 }
             }
-            for (FluidId k : eval.outputFluids.keySet()) {
+            for (FluidId k : preflight.outputFluids.keySet()) {
                 if (!fluidPrototypes.containsKey(k)) {
                     sessionInterpreterFallbacks++;
+                    chainCompiler.recordFallback(CompiledChainPlan.FallbackReason.PROTOTYPE_MISSING);
                     return false;
                 }
+            }
+
+            // Phase 2: Point of no return — materialize probabilistic outputs and commit atomically.
+            // Never return false after materialize() because session RNG has already been advanced.
+            CompiledChainPlan.EvaluationResult<ItemId, FluidId> eval = plan
+                .materialize(preflight, gain[3] / 100.0, random);
+            if (!eval.usedCompiledPlan) {
+                failed = workLimitReached = true;
+                return true;
             }
 
             // Apply evaluation atomically to session state.
@@ -2429,7 +2460,7 @@ public final class CenterPlanner {
             double chainPath = 0.0;
             for (int i = 0, n = steps.size(); i < n; i++) {
                 CompiledChainPlan.CompiledStep<GTRecipe> step = steps.get(i);
-                long stepTimes = step.unitInputMultiplier * batches;
+                long stepTimes = Math.multiplyExact(step.unitInputMultiplier, batches);
                 chainPath += Math.max(0.0, step.stepTimeTicks);
                 if (step.moduleOrdinal >= 0 && step.moduleOrdinal < MODULES.length) {
                     CenterModule mod = MODULES[step.moduleOrdinal];
@@ -2466,6 +2497,7 @@ public final class CenterPlanner {
                 if (failed) return true;
             }
             sessionCompiledHits++;
+            chainCompiler.recordApplied();
             return true;
         }
 

@@ -5,7 +5,7 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -139,9 +139,13 @@ public final class ChainCompiler<IK, FK, R> {
     private final LinkedHashMap<CompiledChainPlan.PlanCacheKey<?>, CompiledChainPlan<IK, FK, R>> cache;
 
     private long currentEpoch = Long.MIN_VALUE;
-    private long compiledHits;
+    private long cacheLookups;
+    private long cacheHits;
+    private long appliedPlans;
+    private long negativeCacheHits;
     private long interpreterFallbacks;
     private long evictions;
+    private final long[] fallbackCounts = new long[CompiledChainPlan.FallbackReason.values().length];
     private CompiledChainPlan.FallbackReason lastFallbackReason = CompiledChainPlan.FallbackReason.NONE;
 
     public ChainCompiler() {
@@ -170,8 +174,28 @@ public final class ChainCompiler<IK, FK, R> {
         };
     }
 
+    public long cacheLookups() {
+        return cacheLookups;
+    }
+
+    public long cacheHits() {
+        return cacheHits;
+    }
+
     public long compiledHits() {
-        return compiledHits;
+        return cacheHits;
+    }
+
+    public long appliedPlans() {
+        return appliedPlans;
+    }
+
+    public void recordApplied() {
+        appliedPlans++;
+    }
+
+    public long negativeCacheHits() {
+        return negativeCacheHits;
     }
 
     public long interpreterFallbacks() {
@@ -184,6 +208,29 @@ public final class ChainCompiler<IK, FK, R> {
 
     public CompiledChainPlan.FallbackReason lastFallbackReason() {
         return lastFallbackReason;
+    }
+
+    public long fallbackCount(CompiledChainPlan.FallbackReason reason) {
+        return reason == null ? 0L : fallbackCounts[reason.ordinal()];
+    }
+
+    public Map<CompiledChainPlan.FallbackReason, Long> fallbackCounts() {
+        EnumMap<CompiledChainPlan.FallbackReason, Long> snapshot = new EnumMap<>(
+            CompiledChainPlan.FallbackReason.class);
+        CompiledChainPlan.FallbackReason[] reasons = CompiledChainPlan.FallbackReason.values();
+        for (int i = 0; i < reasons.length; i++) {
+            if (fallbackCounts[i] > 0L) {
+                snapshot.put(reasons[i], fallbackCounts[i]);
+            }
+        }
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    public void recordFallback(CompiledChainPlan.FallbackReason reason) {
+        CompiledChainPlan.FallbackReason effective = reason == null ? CompiledChainPlan.FallbackReason.NONE : reason;
+        interpreterFallbacks++;
+        lastFallbackReason = effective;
+        fallbackCounts[effective.ordinal()]++;
     }
 
     public int cacheSize() {
@@ -218,13 +265,14 @@ public final class ChainCompiler<IK, FK, R> {
         if (key == null) {
             return null;
         }
+        cacheLookups++;
         CompiledChainPlan<IK, FK, R> plan = cache.get(key);
         if (plan == null) {
             return null;
         }
         if (plan.status() == CompiledChainPlan.CompileStatus.INTERPRETER_ONLY) {
-            interpreterFallbacks++;
-            lastFallbackReason = plan.fallbackReason();
+            negativeCacheHits++;
+            recordFallback(plan.fallbackReason());
             return plan;
         }
         CompiledChainPlan.PlanCacheKey<?> planKey = plan.key();
@@ -233,7 +281,7 @@ public final class ChainCompiler<IK, FK, R> {
             evictions++;
             return null;
         }
-        compiledHits++;
+        cacheHits++;
         return plan;
     }
 
@@ -281,14 +329,12 @@ public final class ChainCompiler<IK, FK, R> {
             }
         }
 
-        // 3. Multi-step static folding and conflict detection.
+        // 3. Multi-step static folding and conflict detection with exact overflow checks.
         Map<IK, Long> netItemIn = new LinkedHashMap<>();
         Map<IK, Long> itemCatalysts = new LinkedHashMap<>();
         Map<FK, Long> netFluidIn = new LinkedHashMap<>();
         Map<FK, Long> fluidCatalysts = new LinkedHashMap<>();
         Map<IK, Long> detItemOut = new LinkedHashMap<>();
-        Map<IK, Boolean> detItemMineralEligible = new HashMap<>();
-        Map<IK, Boolean> detItemBonusSlot = new HashMap<>();
         List<CompiledChainPlan.ProbabilisticOutput<IK>> probItemOut = new ArrayList<>();
         Set<IK> probProducedItems = new HashSet<>();
         Map<FK, Long> detFluidOut = new LinkedHashMap<>();
@@ -300,167 +346,164 @@ public final class ChainCompiler<IK, FK, R> {
         long recipeEnergyPerRootUnit = 0L;
         double pathTicksPerRootUnit = 0.0;
 
-        for (int i = 0, n = steps.size(); i < n; i++) {
-            StepInput<IK, FK, R> step = steps.get(i);
-            long mult = step.unitInputMultiplier;
+        try {
+            for (int i = 0, n = steps.size(); i < n; i++) {
+                StepInput<IK, FK, R> step = steps.get(i);
+                long mult = step.unitInputMultiplier;
 
-            // Fold item inputs against deterministic outputs produced by earlier steps.
-            for (int j = 0, m = step.itemInputs.size(); j < m; j++) {
-                CompiledChainPlan.ResourceAmount<IK> in = step.itemInputs.get(j);
-                if (in == null) continue;
-                if (in.catalyst) {
-                    Long prev = itemCatalysts.get(in.key);
-                    itemCatalysts.put(in.key, prev == null ? in.amount : Math.max(prev.longValue(), in.amount));
-                } else if (in.amount > 0L) {
-                    if (probProducedItems.contains(in.key)) {
+                // Fold item inputs against deterministic outputs produced by earlier steps.
+                for (int j = 0, m = step.itemInputs.size(); j < m; j++) {
+                    CompiledChainPlan.ResourceAmount<IK> in = step.itemInputs.get(j);
+                    if (in == null) continue;
+                    if (in.catalyst) {
+                        if (netItemIn.containsKey(in.key) || detItemOut.containsKey(in.key)
+                            || probProducedItems.contains(in.key)) {
+                            return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
+                        }
+                        Long prev = itemCatalysts.get(in.key);
+                        itemCatalysts.put(in.key, prev == null ? in.amount : Math.max(prev.longValue(), in.amount));
+                    } else if (in.amount > 0L) {
+                        if (itemCatalysts.containsKey(in.key) || probProducedItems.contains(in.key)) {
+                            return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
+                        }
+                        long req = Math.multiplyExact(in.amount, mult);
+                        Long availBoxed = detItemOut.get(in.key);
+                        long avail = availBoxed == null ? 0L : availBoxed.longValue();
+                        long consumedFromPrev = Math.min(avail, req);
+                        if (consumedFromPrev > 0L) {
+                            long rem = avail - consumedFromPrev;
+                            if (rem == 0L) {
+                                detItemOut.remove(in.key);
+                            } else {
+                                detItemOut.put(in.key, rem);
+                            }
+                        }
+                        long externalReq = req - consumedFromPrev;
+                        if (externalReq > 0L) {
+                            CompiledChainPlan.addExact(netItemIn, in.key, externalReq);
+                        }
+                    }
+                }
+
+                // Fold fluid inputs against deterministic fluid outputs produced by earlier steps.
+                for (int j = 0, m = step.fluidInputs.size(); j < m; j++) {
+                    CompiledChainPlan.ResourceAmount<FK> fin = step.fluidInputs.get(j);
+                    if (fin == null) continue;
+                    if (fin.catalyst) {
+                        if (netFluidIn.containsKey(fin.key) || detFluidOut.containsKey(fin.key)) {
+                            return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
+                        }
+                        Long prev = fluidCatalysts.get(fin.key);
+                        fluidCatalysts.put(fin.key, prev == null ? fin.amount : Math.max(prev.longValue(), fin.amount));
+                    } else if (fin.amount > 0L) {
+                        if (fluidCatalysts.containsKey(fin.key)) {
+                            return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
+                        }
+                        long req = Math.multiplyExact(fin.amount, mult);
+                        Long availBoxed = detFluidOut.get(fin.key);
+                        long avail = availBoxed == null ? 0L : availBoxed.longValue();
+                        long consumedFromPrev = Math.min(avail, req);
+                        if (consumedFromPrev > 0L) {
+                            long rem = avail - consumedFromPrev;
+                            if (rem == 0L) {
+                                detFluidOut.remove(fin.key);
+                            } else {
+                                detFluidOut.put(fin.key, rem);
+                            }
+                        }
+                        long externalReq = req - consumedFromPrev;
+                        if (externalReq > 0L) {
+                            CompiledChainPlan.addExact(netFluidIn, fin.key, externalReq);
+                        }
+                    }
+                }
+
+                // Validate and accumulate item outputs in exact step/slot order.
+                for (int j = 0, m = step.itemOutputs.size(); j < m; j++) {
+                    CompiledChainPlan.ProbabilisticOutput<IK> out = step.itemOutputs.get(j);
+                    if (out == null || out.amountPerTrial <= 0L || out.chanceBasisPoints <= 0) {
+                        continue;
+                    }
+                    if (netItemIn.containsKey(out.key) || itemCatalysts.containsKey(out.key)) {
                         return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
                     }
-                    long req = CompiledChainPlan.saturatedMultiply(in.amount, mult);
-                    Long availBoxed = detItemOut.get(in.key);
-                    long avail = availBoxed == null ? 0L : availBoxed.longValue();
-                    long consumedFromPrev = Math.min(avail, req);
-                    if (consumedFromPrev > 0L) {
-                        long rem = avail - consumedFromPrev;
-                        if (rem == 0L) {
-                            detItemOut.remove(in.key);
-                            detItemMineralEligible.remove(in.key);
-                            detItemBonusSlot.remove(in.key);
-                        } else {
-                            detItemOut.put(in.key, rem);
-                        }
-                    }
-                    long externalReq = req - consumedFromPrev;
-                    if (externalReq > 0L) {
-                        CompiledChainPlan.addSaturated(netItemIn, in.key, externalReq);
-                    }
-                }
-            }
-
-            // Fold fluid inputs against deterministic fluid outputs produced by earlier steps.
-            for (int j = 0, m = step.fluidInputs.size(); j < m; j++) {
-                CompiledChainPlan.ResourceAmount<FK> fin = step.fluidInputs.get(j);
-                if (fin == null) continue;
-                if (fin.catalyst) {
-                    Long prev = fluidCatalysts.get(fin.key);
-                    fluidCatalysts.put(fin.key, prev == null ? fin.amount : Math.max(prev.longValue(), fin.amount));
-                } else if (fin.amount > 0L) {
-                    long req = CompiledChainPlan.saturatedMultiply(fin.amount, mult);
-                    Long availBoxed = detFluidOut.get(fin.key);
-                    long avail = availBoxed == null ? 0L : availBoxed.longValue();
-                    long consumedFromPrev = Math.min(avail, req);
-                    if (consumedFromPrev > 0L) {
-                        long rem = avail - consumedFromPrev;
-                        if (rem == 0L) {
-                            detFluidOut.remove(fin.key);
-                        } else {
-                            detFluidOut.put(fin.key, rem);
-                        }
-                    }
-                    long externalReq = req - consumedFromPrev;
-                    if (externalReq > 0L) {
-                        CompiledChainPlan.addSaturated(netFluidIn, fin.key, externalReq);
+                    if (out.chanceBasisPoints >= 10000 && !out.mineralYieldEligible && !out.bonusSlot) {
+                        long totalPerUnit = Math
+                            .multiplyExact(Math.multiplyExact(out.amountPerTrial, out.trialsPerRootUnit), mult);
+                        CompiledChainPlan.addExact(detItemOut, out.key, totalPerUnit);
+                    } else {
+                        long trialsPerUnit = Math.multiplyExact(out.trialsPerRootUnit, mult);
+                        Math.multiplyExact(trialsPerUnit, out.amountPerTrial);
+                        probProducedItems.add(out.key);
+                        probItemOut.add(
+                            new CompiledChainPlan.ProbabilisticOutput<>(
+                                out.key,
+                                out.amountPerTrial,
+                                trialsPerUnit,
+                                out.chanceBasisPoints,
+                                out.mineralYieldEligible,
+                                out.bonusSlot));
                     }
                 }
-            }
 
-            // Validate and accumulate item outputs.
-            for (int j = 0, m = step.itemOutputs.size(); j < m; j++) {
-                CompiledChainPlan.ProbabilisticOutput<IK> out = step.itemOutputs.get(j);
-                if (out == null || out.amount <= 0L || out.chanceBasisPoints <= 0) {
-                    continue;
-                }
-                if (netItemIn.containsKey(out.key) || itemCatalysts.containsKey(out.key)) {
-                    return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
-                }
-                if (out.chanceBasisPoints >= 10000) {
-                    CompiledChainPlan
-                        .addSaturated(detItemOut, out.key, CompiledChainPlan.saturatedMultiply(out.amount, mult));
-                    if (out.mineralYieldEligible) {
-                        detItemMineralEligible.put(out.key, Boolean.TRUE);
+                // Validate and accumulate fluid outputs.
+                for (int j = 0, m = step.fluidOutputs.size(); j < m; j++) {
+                    CompiledChainPlan.ResourceAmount<FK> fout = step.fluidOutputs.get(j);
+                    if (fout == null || fout.amount <= 0L) {
+                        continue;
                     }
-                    if (out.bonusSlot) {
-                        detItemBonusSlot.put(out.key, Boolean.TRUE);
+                    if (boostFluidKeys != null && boostFluidKeys.contains(fout.key)) {
+                        return cacheFallback(key, CompiledChainPlan.FallbackReason.BOOST_FLUID_CONFLICT);
                     }
-                } else {
-                    probProducedItems.add(out.key);
-                    probItemOut.add(
-                        new CompiledChainPlan.ProbabilisticOutput<>(
-                            out.key,
-                            CompiledChainPlan.saturatedMultiply(out.amount, mult),
-                            out.chanceBasisPoints,
-                            out.mineralYieldEligible,
-                            out.bonusSlot));
+                    if (netFluidIn.containsKey(fout.key) || fluidCatalysts.containsKey(fout.key)) {
+                        return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
+                    }
+                    CompiledChainPlan.addExact(detFluidOut, fout.key, Math.multiplyExact(fout.amount, mult));
+                }
+
+                compiledSteps.add(
+                    new CompiledChainPlan.CompiledStep<>(
+                        step.nodeIndex,
+                        step.graphId,
+                        step.processOrdinal,
+                        step.moduleOrdinal,
+                        step.recipeRef,
+                        step.unitInputMultiplier,
+                        step.recipeDurationTicks,
+                        step.recipeEut,
+                        step.billsEnergy,
+                        step.requiredEnergyTierEut,
+                        step.stepTimeTicks,
+                        step.stepSteamPerExec,
+                        step.stepEnergyPerExec));
+
+                if (step.moduleOrdinal >= 0 && step.moduleOrdinal < 31) {
+                    usedModuleMask |= (1 << step.moduleOrdinal);
+                }
+                if (step.requiredEnergyTierEut > maxRequiredEut) {
+                    maxRequiredEut = step.requiredEnergyTierEut;
+                }
+                pathTicksPerRootUnit += Math.max(0.0, step.stepTimeTicks) * mult;
+                if (!Double.isFinite(pathTicksPerRootUnit)) {
+                    return cacheFallback(key, CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW);
+                }
+                workSteamPerRootUnit = Math
+                    .addExact(workSteamPerRootUnit, Math.multiplyExact(Math.max(0L, step.stepSteamPerExec), mult));
+                if (step.billsEnergy) {
+                    recipeEnergyPerRootUnit = Math.addExact(
+                        recipeEnergyPerRootUnit,
+                        Math.multiplyExact(Math.max(0L, step.stepEnergyPerExec), mult));
                 }
             }
-
-            // Validate and accumulate fluid outputs.
-            for (int j = 0, m = step.fluidOutputs.size(); j < m; j++) {
-                CompiledChainPlan.ResourceAmount<FK> fout = step.fluidOutputs.get(j);
-                if (fout == null || fout.amount <= 0L) {
-                    continue;
-                }
-                if (boostFluidKeys != null && boostFluidKeys.contains(fout.key)) {
-                    return cacheFallback(key, CompiledChainPlan.FallbackReason.BOOST_FLUID_CONFLICT);
-                }
-                if (netFluidIn.containsKey(fout.key) || fluidCatalysts.containsKey(fout.key)) {
-                    return cacheFallback(key, CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT);
-                }
-                CompiledChainPlan
-                    .addSaturated(detFluidOut, fout.key, CompiledChainPlan.saturatedMultiply(fout.amount, mult));
-            }
-
-            compiledSteps.add(
-                new CompiledChainPlan.CompiledStep<>(
-                    step.nodeIndex,
-                    step.graphId,
-                    step.processOrdinal,
-                    step.moduleOrdinal,
-                    step.recipeRef,
-                    step.unitInputMultiplier,
-                    step.recipeDurationTicks,
-                    step.recipeEut,
-                    step.billsEnergy,
-                    step.requiredEnergyTierEut,
-                    step.stepTimeTicks,
-                    step.stepSteamPerExec,
-                    step.stepEnergyPerExec));
-
-            if (step.moduleOrdinal >= 0 && step.moduleOrdinal < 31) {
-                usedModuleMask |= (1 << step.moduleOrdinal);
-            }
-            if (step.requiredEnergyTierEut > maxRequiredEut) {
-                maxRequiredEut = step.requiredEnergyTierEut;
-            }
-            pathTicksPerRootUnit += Math.max(0.0, step.stepTimeTicks) * mult;
-            workSteamPerRootUnit = CompiledChainPlan.saturatedAdd(
-                workSteamPerRootUnit,
-                CompiledChainPlan.saturatedMultiply(Math.max(0L, step.stepSteamPerExec), mult));
-            if (step.billsEnergy) {
-                recipeEnergyPerRootUnit = CompiledChainPlan.saturatedAdd(
-                    recipeEnergyPerRootUnit,
-                    CompiledChainPlan.saturatedMultiply(Math.max(0L, step.stepEnergyPerExec), mult));
-            }
-        }
-
-        // Partition remaining 100%-chance item outputs: plain deterministic outputs vs mineral-yield-eligible outputs.
-        List<CompiledChainPlan.ResourceAmount<IK>> finalDetItemOutputs = new ArrayList<>(detItemOut.size());
-        for (Map.Entry<IK, Long> entry : detItemOut.entrySet()) {
-            IK itemKey = entry.getKey();
-            long qty = entry.getValue()
-                .longValue();
-            boolean eligible = Boolean.TRUE.equals(detItemMineralEligible.get(itemKey));
-            boolean bonus = Boolean.TRUE.equals(detItemBonusSlot.get(itemKey));
-            if (eligible || bonus) {
-                probItemOut.add(new CompiledChainPlan.ProbabilisticOutput<>(itemKey, qty, 10000, eligible, bonus));
-            } else {
-                finalDetItemOutputs.add(new CompiledChainPlan.ResourceAmount<>(itemKey, qty, false));
-            }
+        } catch (ArithmeticException overflow) {
+            return cacheFallback(key, CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW);
         }
 
         List<CompiledChainPlan.ResourceAmount<IK>> finalItemInputs = assembleResourceInputs(netItemIn, itemCatalysts);
         List<CompiledChainPlan.ResourceAmount<FK>> finalFluidInputs = assembleResourceInputs(
             netFluidIn,
             fluidCatalysts);
+        List<CompiledChainPlan.ResourceAmount<IK>> finalDetItemOutputs = assembleResourceOutputs(detItemOut);
         List<CompiledChainPlan.ResourceAmount<FK>> finalDetFluidOutputs = assembleResourceOutputs(detFluidOut);
 
         CompiledChainPlan<IK, FK, R> compiled = CompiledChainPlan.compiled(
@@ -483,10 +526,12 @@ public final class ChainCompiler<IK, FK, R> {
 
     private CompiledChainPlan<IK, FK, R> cacheFallback(CompiledChainPlan.PlanCacheKey<?> key,
         CompiledChainPlan.FallbackReason reason) {
-        CompiledChainPlan<IK, FK, R> plan = CompiledChainPlan.interpreterOnly(key, reason);
-        cache.put(key, plan);
-        interpreterFallbacks++;
-        lastFallbackReason = reason;
+        CompiledChainPlan.FallbackReason effective = reason == null ? CompiledChainPlan.FallbackReason.NONE : reason;
+        CompiledChainPlan<IK, FK, R> plan = CompiledChainPlan.interpreterOnly(key, effective);
+        if (effective.isStaticUncompilable()) {
+            cache.put(key, plan);
+        }
+        recordFallback(effective);
         return plan;
     }
 
