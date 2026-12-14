@@ -99,6 +99,9 @@ public final class CenterStructure {
     private long moduleRevision;
     private boolean attachClaims = true;
     private boolean geometryDirty = true, hatchesDirty = true;
+    private int unconvertedModuleCount;
+    private boolean legacyClaimsEmpty;
+    private Frame cachedPortFrame;
     private long portIdentityTick = Long.MIN_VALUE;
     private int[] polledPorts = new int[0];
     private int portPollCursor, portPollPhase;
@@ -452,8 +455,7 @@ public final class CenterStructure {
     }
 
     boolean hasUnconvertedModules() {
-        for (ModuleCheck module : modules) if (module != null && !module.virtual) return true;
-        return false;
+        return unconvertedModuleCount > 0;
     }
 
     public void controllerRemoved(IGregTechTileEntity te) {
@@ -472,6 +474,8 @@ public final class CenterStructure {
         footprintFacing = ForgeDirection.UNKNOWN;
         attachClaims = true;
         geometryDirty = hatchesDirty = true;
+        legacyClaimsEmpty = false;
+        cachedPortFrame = null;
         boundPorts.clear();
         polledPorts = new int[0];
         portIdentityTick = Long.MIN_VALUE;
@@ -501,9 +505,9 @@ public final class CenterStructure {
         long elapsed = portIdentityTick == Long.MIN_VALUE || now < portIdentityTick ? 20
             : Math.min(20, now - portIdentityTick);
         portIdentityTick = now;
-        Frame frame = new Frame(te);
-        Shape body = towerShape(towerTier, serviceFront);
-        body.prepareLookup();
+        if (polledPorts.length == 0) return hatchesDirty;
+        Frame frame = null;
+        Shape body = null;
         while (elapsed > 0) {
             if (portPollPhase == 0) {
                 portPollRevision = readinessRevision;
@@ -511,17 +515,24 @@ public final class CenterStructure {
             }
             int advance = (int) Math.min(elapsed, 20 - portPollPhase);
             int end = (int) ((long) polledPorts.length * (portPollPhase + advance) / 20);
-            while (portPollCursor < end) {
-                int cell = polledPorts[portPollCursor++];
-                int verdict = knownPortReady(frame, body, cell, true);
-                if (verdict == PORT_REMOVED || verdict == PORT_OUTSIDE) knownPorts.remove(cell);
-                if (verdict == PORT_READY) continue;
-                portPollAvailable = false;
-                // A single missing port revokes authorization immediately; positive evidence needs a full round.
-                if (portPollRevision == readinessRevision
-                    && (portsAvailable || portEvidenceRevision != portPollRevision))
-                    publishPortEvidence(te, false, portPollRevision);
-                if (hatchesDirty || portPollRevision != readinessRevision) return hatchesDirty;
+            if (end > portPollCursor) {
+                if (frame == null) {
+                    frame = cachedPortFrame(te);
+                    body = towerShape(towerTier, serviceFront);
+                    body.prepareLookup();
+                }
+                while (portPollCursor < end) {
+                    int cell = polledPorts[portPollCursor++];
+                    int verdict = knownPortReady(frame, body, cell, true);
+                    if (verdict == PORT_REMOVED || verdict == PORT_OUTSIDE) knownPorts.remove(cell);
+                    if (verdict == PORT_READY) continue;
+                    portPollAvailable = false;
+                    // A single missing port revokes authorization immediately; positive evidence needs a full round.
+                    if (portPollRevision == readinessRevision
+                        && (portsAvailable || portEvidenceRevision != portPollRevision))
+                        publishPortEvidence(te, false, portPollRevision);
+                    if (hatchesDirty || portPollRevision != readinessRevision) return hatchesDirty;
+                }
             }
             elapsed -= advance;
             portPollPhase += advance;
@@ -531,6 +542,18 @@ public final class CenterStructure {
             }
         }
         return hatchesDirty;
+    }
+
+    private Frame cachedPortFrame(IGregTechTileEntity te) {
+        World world = te.getWorld();
+        int x = te.getXCoord(), y = te.getYCoord(), z = te.getZCoord();
+        ForgeDirection dir = CriticalStructureAlignment.horizontal(te.getFrontFacing());
+        Frame f = cachedPortFrame;
+        if (f == null || f.world != world || f.x != x || f.y != y || f.z != z || f.facing != dir) {
+            f = new Frame(world, x, y, z, dir);
+            cachedPortFrame = f;
+        }
+        return f;
     }
 
     private void publishPortEvidence(IGregTechTileEntity te, boolean available, long revision) {
@@ -691,6 +714,24 @@ public final class CenterStructure {
 
     public void tick(IGregTechTileEntity te) {
         if (te == null || te.getWorld().isRemote) return;
+        boolean anySectorFastSweep = false;
+        for (int i = 0; i < sectors.length; i++) {
+            if (sectors[i].isFastSweep()) {
+                anySectorFastSweep = true;
+                break;
+            }
+        }
+        if (CenterSingleTickKernel.canShortCircuitStructureTick(
+            legacyClaimsEmpty,
+            unconvertedModuleCount,
+            geometryDirty,
+            attachClaims,
+            reviewSectors,
+            te.getFrontFacing() == facing,
+            tower.isFastSweep(),
+            anySectorFastSweep)) {
+            return;
+        }
         World world = te.getWorld();
         CenterClaims claims = CenterClaims.get(world);
         if (!claims.allowsScan(this, world.getTotalWorldTime())) return;
@@ -1299,6 +1340,7 @@ public final class CenterStructure {
     /** Records a paid package without reading a template, clearing terrain, or writing any world voxel. */
     public boolean install(IGregTechTileEntity te, int slot, CenterModule module, int grade) {
         if (!canInstall(te, slot, module, grade)) return false;
+        if (modules[slot] != null && !modules[slot].virtual && unconvertedModuleCount > 0) unconvertedModuleCount--;
         modules[slot] = new ModuleCheck(moduleKey(slot, module, grade));
         modules[slot].virtual = true;
         moduleRevision++;
@@ -1308,6 +1350,7 @@ public final class CenterStructure {
     /** The caller owns the single pending-output refund transaction. */
     public boolean remove(IGregTechTileEntity te, int slot, CenterModule module, int grade) {
         if (te == null || te.getWorld().isRemote || !moduleIntact(te, slot, module, grade)) return false;
+        if (modules[slot] != null && !modules[slot].virtual && unconvertedModuleCount > 0) unconvertedModuleCount--;
         modules[slot] = null;
         moduleRevision++;
         reviewModules &= ~(1L << slot);
@@ -1333,9 +1376,11 @@ public final class CenterStructure {
             // Completion is recorded in the controller before the claim can be retired. Missing proof is loss.
             if (!module.migrationComplete) module.damaged = true;
             module.virtual = true;
+            if (unconvertedModuleCount > 0) unconvertedModuleCount--;
             moduleRevision++;
             te.markDirty();
         }
+        legacyClaimsEmpty = !claims.migrationPending(frame) && unconvertedModuleCount == 0;
     }
 
     boolean legacyRecord(int slot, String resource) {
@@ -1358,6 +1403,7 @@ public final class CenterStructure {
         module.damaged |= damaged;
         module.migrationComplete = true;
         module.virtual = true;
+        if (unconvertedModuleCount > 0) unconvertedModuleCount--;
         moduleRevision++;
     }
 
@@ -1601,6 +1647,9 @@ public final class CenterStructure {
         formedSectors = scanCursor = 0;
         tower.reset();
         for (CriticalStructureMonitor sector : sectors) sector.reset();
+        unconvertedModuleCount = 0;
+        legacyClaimsEmpty = false;
+        cachedPortFrame = null;
         for (int i = 0; i < modules.length; i++) {
             String key = app.getString(Integer.toString(i));
             modules[i] = key.matches("module-" + i % 6 + "-[a-z]+-[123]") ? new ModuleCheck(key) : null;
@@ -1609,6 +1658,7 @@ public final class CenterStructure {
                 modules[i].virtual = app.getInteger("ModuleFormat") == 1 && app.getBoolean("v" + i);
                 modules[i].migrationComplete = app.getBoolean("m" + i);
                 modules[i].receiptLoaded = modules[i].virtual && modules[i].migrationComplete;
+                if (!modules[i].virtual) unconvertedModuleCount++;
             }
         }
         moduleRevision = Math.max(0, app.getLong("ModuleRevision"));
@@ -1689,6 +1739,8 @@ public final class CenterStructure {
                 : piece == 1 ? "outer-full" : moduleKey(slot, module, 3);
             if (slot >= 0) {
                 if (claims.hasLegacy(frame, slot)) return finish("gtsr.wand.debug.build_blocked");
+                if (modules[slot] != null && !modules[slot].virtual && unconvertedModuleCount > 0)
+                    unconvertedModuleCount--;
                 modules[slot] = new ModuleCheck(target);
                 modules[slot].virtual = true;
                 types[slot] = module.ordinal();

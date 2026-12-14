@@ -481,6 +481,9 @@ final class TestLabCenterLongOutput implements TestLabTask {
 
     private boolean nativeAdmissionBlocked() {
         try {
+            java.lang.reflect.Field lastBlocked = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
+                .findField(MTEMineralIntegrationCenter.class, "lastOutputBlocked");
+            if (lastBlocked.getBoolean(center)) return true;
             java.lang.reflect.Field admission = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
                 .findField(MTEMineralIntegrationCenter.class, "admission");
             Object value = admission.get(center);
