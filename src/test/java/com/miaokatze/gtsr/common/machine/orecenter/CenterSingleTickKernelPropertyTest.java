@@ -6,8 +6,6 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -310,19 +308,23 @@ class CenterSingleTickKernelPropertyTest {
     private enum FaultKind {
         NONE,
         START_WINDOW_FALSE,
+        START_WINDOW_K_THROWS,
         NO_WORK,
         OUTPUT_FULL,
         DEBIT_FAIL_CLEAN_ROLLBACK,
         DEBIT_FAIL_DIRTY_ROLLBACK,
-        END_WINDOW_FALSE_CLEAN_ROLLBACK,
-        END_WINDOW_THROWS_CLEAN_ROLLBACK,
-        END_WINDOW_FALSE_DIRTY_ROLLBACK,
-        END_WINDOW_THROWS_DIRTY_ROLLBACK
+        DEBIT_THROWS_UNKNOWN,
+        END_WINDOW_ALL_REJECTED_CLEAN_ROLLBACK,
+        END_WINDOW_ALL_REJECTED_DIRTY_ROLLBACK,
+        END_WINDOW_MIXED_OK_AND_REJECTED,
+        END_WINDOW_THREW_UNKNOWN,
+        END_WINDOW_NULL_UNKNOWN,
+        LATE_MARK_DIRTY_THROWS
     }
 
-    @Property(tries = 200)
+    @Property(tries = 250)
     void singleTickTransactionConservesInventoryAndAlwaysClosesAwareWindow(
-        @ForAll @IntRange(min = 1, max = 4) int phase1NonMeSlots, @ForAll @IntRange(min = 1, max = 4) int phase2MeSlots,
+        @ForAll @IntRange(min = 1, max = 4) int phase1NonMeSlots, @ForAll @IntRange(min = 2, max = 4) int phase2MeSlots,
         @ForAll @LongRange(min = 2L, max = 500L) long requestedPerSlot,
         @ForAll @LongRange(min = 0L, max = 300L) long surplusPerSlot, @ForAll FaultKind faultKind, @ForAll long seed) {
         Random rng = new Random(seed);
@@ -330,9 +332,10 @@ class CenterSingleTickKernelPropertyTest {
         long initialBalance = requestedPerSlot + surplusPerSlot;
 
         int failIndex = rng.nextInt(totalSlots);
-        int debitFailMode = rng.nextInt(3); // 0 = zero taken, 1 = partial taken, 2 = throws RuntimeException
+        int debitFailMode = rng.nextInt(2); // 0 = zero taken, 1 = partial taken
         int dirtyRestoreIndex = failIndex > 0 ? rng.nextInt(failIndex) : 0;
         boolean dirtyRestoreThrows = rng.nextBoolean();
+        boolean throwDirectVariant = rng.nextBoolean();
 
         List<SimulatedSlot> slots = new ArrayList<>(totalSlots);
         List<CenterPhase2Logic.DebitOperation> operations = new ArrayList<>(totalSlots);
@@ -368,22 +371,29 @@ class CenterSingleTickKernelPropertyTest {
             operations.add(new CenterPhase2Logic.DebitOperation(slot, requestedPerSlot));
         }
 
-        RecordingTransactionHooks hooks = new RecordingTransactionHooks(faultKind, slots, operations, requestedPerSlot);
+        RecordingTransactionHooks hooks = new RecordingTransactionHooks(
+            faultKind,
+            phase1NonMeSlots,
+            phase2MeSlots,
+            slots,
+            operations,
+            requestedPerSlot,
+            throwDirectVariant);
 
         CenterSingleTickKernel.TransactionOutcome outcome = CenterSingleTickKernel.SingleTickTransaction.run(hooks);
 
         // Invariant A: Aware window closure contract.
-        if (hooks.startWindowReturnedTrue) {
+        if (hooks.startWindowSucceeded) {
             assertEquals(
                 1,
                 hooks.endWindowCalls,
-                "endAwareWindow() must be called exactly once whenever startAwareWindow() returns true (" + faultKind
+                "endAwareWindow() must be called exactly once whenever startAwareWindow() succeeds (" + faultKind
                     + ")");
         } else {
             assertEquals(
                 0,
                 hooks.endWindowCalls,
-                "endAwareWindow() must not be called when startAwareWindow() returns false");
+                "endAwareWindow() must not be called when startAwareWindow() fails (" + faultKind + ")");
         }
 
         // Invariant B: Outcome, commit publication, quarantine, and exact inventory conservation.
@@ -402,10 +412,17 @@ class CenterSingleTickKernelPropertyTest {
                 break;
 
             case START_WINDOW_FALSE:
-                assertNotEquals(CenterSingleTickKernel.TransactionOutcome.COMMITTED, outcome);
-                assertNotEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
-                assertEquals(0, hooks.publishCommitCalls, "Failed window start must not publish commit");
-                assertEquals(0, hooks.quarantineCalls, "Failed window start must not quarantine");
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.FAILED_ROLLED_BACK, outcome);
+                assertEquals(0, hooks.publishCommitCalls, "Clean failed window start must not publish commit");
+                assertEquals(0, hooks.quarantineCalls, "Clean failed window start must not quarantine");
+                assertAllSlotsConserved(slots, initialBalance);
+                break;
+
+            case START_WINDOW_K_THROWS:
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
+                assertEquals(1, hooks.quarantineCalls, "START_WINDOW_K_THROWS must quarantine");
+                assertEquals(CenterSingleTickKernel.STAGE_WINDOW_OPEN, hooks.lastQuarantineReason);
+                assertEquals(0, hooks.publishCommitCalls, "START_WINDOW_K_THROWS must not publish commit");
                 assertAllSlotsConserved(slots, initialBalance);
                 break;
 
@@ -424,8 +441,7 @@ class CenterSingleTickKernelPropertyTest {
                 break;
 
             case DEBIT_FAIL_CLEAN_ROLLBACK:
-            case END_WINDOW_FALSE_CLEAN_ROLLBACK:
-            case END_WINDOW_THROWS_CLEAN_ROLLBACK:
+            case END_WINDOW_ALL_REJECTED_CLEAN_ROLLBACK:
                 assertEquals(
                     CenterSingleTickKernel.TransactionOutcome.FAILED_ROLLED_BACK,
                     outcome,
@@ -435,22 +451,72 @@ class CenterSingleTickKernelPropertyTest {
                 assertAllSlotsConserved(slots, initialBalance);
                 break;
 
-            case DEBIT_FAIL_DIRTY_ROLLBACK:
-            case END_WINDOW_FALSE_DIRTY_ROLLBACK:
-            case END_WINDOW_THROWS_DIRTY_ROLLBACK:
+            case DEBIT_THROWS_UNKNOWN:
                 assertEquals(
                     CenterSingleTickKernel.TransactionOutcome.QUARANTINED,
                     outcome,
-                    "Dirty rollback must return QUARANTINED for " + faultKind);
-                assertEquals(1, hooks.quarantineCalls, "QUARANTINED must invoke quarantineFault() exactly once");
-                assertEquals(0, hooks.publishCommitCalls, "QUARANTINED must never publish commit");
-                assertNotNull(hooks.lastQuarantineReason, "quarantineFault reason must be non-null");
-                assertFalse(hooks.lastQuarantineReason.isEmpty(), "quarantineFault reason must be non-empty");
-                if (faultKind == FaultKind.DEBIT_FAIL_DIRTY_ROLLBACK) {
+                    "executeDebits() throwing RuntimeException must ALWAYS quarantine, never FAILED_ROLLED_BACK");
+                assertEquals(1, hooks.endWindowCalls, "DEBIT_THROWS_UNKNOWN must still close aware window once");
+                assertEquals(1, hooks.quarantineCalls, "DEBIT_THROWS_UNKNOWN must quarantine once");
+                assertEquals(CenterSingleTickKernel.STAGE_DEBIT_THREW, hooks.lastQuarantineReason);
+                assertEquals(0, hooks.publishCommitCalls, "DEBIT_THROWS_UNKNOWN must never publish commit");
+                break;
+
+            case DEBIT_FAIL_DIRTY_ROLLBACK:
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
+                assertEquals(1, hooks.quarantineCalls);
+                assertEquals(CenterSingleTickKernel.STAGE_DEBIT_ROLLBACK, hooks.lastQuarantineReason);
+                assertEquals(0, hooks.publishCommitCalls);
+                assertEquals(failIndex, hooks.lastQuarantineFailedIndex);
+                break;
+
+            case END_WINDOW_MIXED_OK_AND_REJECTED:
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
+                assertEquals(1, hooks.rollbackCommittedCalls, "Mixed close must invoke rollbackCommittedDebits");
+                assertEquals(0, hooks.publishCommitCalls, "Mixed close must never publish commit");
+                assertEquals(1, hooks.quarantineCalls, "Mixed close with OK hatch must quarantine");
+                assertEquals(CenterSingleTickKernel.STAGE_WINDOW_CLOSE, hooks.lastQuarantineReason);
+                // Non-ME slots (provably reversible) and REJECTED ME slot must be refunded; OK ME hatch MUST NOT be
+                // blindly refunded.
+                for (int i = 0; i < phase1NonMeSlots; i++) {
+                    assertEquals(initialBalance, slots.get(i).balance, "Reversible non-ME slot must be refunded");
+                }
+                assertEquals(
+                    initialBalance - requestedPerSlot,
+                    slots.get(phase1NonMeSlots).balance,
+                    "OK hatch slot must NOT be blindly refunded");
+                for (int i = phase1NonMeSlots + 1; i < totalSlots; i++) {
+                    assertEquals(initialBalance, slots.get(i).balance, "REJECTED hatch slot must be refunded");
+                }
+                break;
+
+            case END_WINDOW_THREW_UNKNOWN:
+            case END_WINDOW_NULL_UNKNOWN:
+            case END_WINDOW_ALL_REJECTED_DIRTY_ROLLBACK:
+                assertEquals(
+                    CenterSingleTickKernel.TransactionOutcome.QUARANTINED,
+                    outcome,
+                    "Unknown or dirty close must return QUARANTINED for " + faultKind);
+                assertEquals(1, hooks.rollbackCommittedCalls);
+                assertEquals(1, hooks.quarantineCalls);
+                assertEquals(CenterSingleTickKernel.STAGE_WINDOW_CLOSE, hooks.lastQuarantineReason);
+                assertEquals(0, hooks.publishCommitCalls);
+                break;
+
+            case LATE_MARK_DIRTY_THROWS:
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
+                assertEquals(1, hooks.publishCommitCalls, "LATE_MARK_DIRTY_THROWS occurs during publishCommit");
+                assertEquals(
+                    0,
+                    hooks.rollbackCommittedCalls,
+                    "LATE_MARK_DIRTY_THROWS must NOT roll back published batch");
+                assertEquals(1, hooks.quarantineCalls);
+                assertEquals(CenterSingleTickKernel.STAGE_LATE_MARK_DIRTY, hooks.lastQuarantineReason);
+                for (int i = 0; i < totalSlots; i++) {
                     assertEquals(
-                        failIndex,
-                        hooks.lastQuarantineFailedIndex,
-                        "quarantineFault must report the failing debit index");
+                        initialBalance - requestedPerSlot,
+                        slots.get(i).balance,
+                        "Published batch debits must remain committed on LATE_MARK_DIRTY");
                 }
                 break;
         }
@@ -576,11 +642,14 @@ class CenterSingleTickKernelPropertyTest {
     private static final class RecordingTransactionHooks implements CenterSingleTickKernel.TransactionHooks {
 
         private final FaultKind faultKind;
+        private final int phase1NonMeSlots;
+        private final int phase2MeSlots;
         private final List<SimulatedSlot> slots;
         private final List<CenterPhase2Logic.DebitOperation> operations;
         private final long requestedPerSlot;
+        private final boolean throwDirectVariant;
 
-        boolean startWindowReturnedTrue;
+        boolean startWindowSucceeded;
         int endWindowCalls;
         int rollbackCommittedCalls;
         int publishCommitCalls;
@@ -589,22 +658,36 @@ class CenterSingleTickKernelPropertyTest {
         int lastQuarantineFailedIndex = Integer.MIN_VALUE;
         long lastQuarantineActual = Long.MIN_VALUE;
 
-        RecordingTransactionHooks(FaultKind faultKind, List<SimulatedSlot> slots,
-            List<CenterPhase2Logic.DebitOperation> operations, long requestedPerSlot) {
+        RecordingTransactionHooks(FaultKind faultKind, int phase1NonMeSlots, int phase2MeSlots,
+            List<SimulatedSlot> slots, List<CenterPhase2Logic.DebitOperation> operations, long requestedPerSlot,
+            boolean throwDirectVariant) {
             this.faultKind = faultKind;
+            this.phase1NonMeSlots = phase1NonMeSlots;
+            this.phase2MeSlots = phase2MeSlots;
             this.slots = slots;
             this.operations = operations;
             this.requestedPerSlot = requestedPerSlot;
+            this.throwDirectVariant = throwDirectVariant;
         }
 
         @Override
-        public boolean startAwareWindow() {
+        public CenterSingleTickKernel.WindowOpenReceipt startAwareWindow() {
             if (faultKind == FaultKind.START_WINDOW_FALSE) {
-                startWindowReturnedTrue = false;
-                return false;
+                startWindowSucceeded = false;
+                return CenterSingleTickKernel.WindowOpenReceipt
+                    .failed(0, 0, CenterSingleTickKernel.RollbackReceipt.clean(0));
             }
-            startWindowReturnedTrue = true;
-            return true;
+            if (faultKind == FaultKind.START_WINDOW_K_THROWS) {
+                startWindowSucceeded = false;
+                if (throwDirectVariant) {
+                    throw new IllegalStateException("Simulated startAwareWindow hatch k throw");
+                }
+                int k = Math.min(1, phase2MeSlots - 1);
+                return CenterSingleTickKernel.WindowOpenReceipt
+                    .failed(k, k, CenterSingleTickKernel.RollbackReceipt.unknown(k));
+            }
+            startWindowSucceeded = true;
+            return CenterSingleTickKernel.WindowOpenReceipt.ok(phase2MeSlots);
         }
 
         @Override
@@ -619,43 +702,102 @@ class CenterSingleTickKernelPropertyTest {
 
         @Override
         public CenterPhase2Logic.AtomicDebitOutcome executeDebits() {
+            if (faultKind == FaultKind.DEBIT_THROWS_UNKNOWN) {
+                throw new IllegalStateException("Simulated executeDebits RuntimeException");
+            }
             return CenterPhase2Logic.executeAtomicDebits(operations);
         }
 
         @Override
-        public boolean endAwareWindow() {
+        public CenterSingleTickKernel.WindowCloseReceipt endAwareWindow() {
             endWindowCalls++;
-            if (faultKind == FaultKind.END_WINDOW_FALSE_CLEAN_ROLLBACK
-                || faultKind == FaultKind.END_WINDOW_FALSE_DIRTY_ROLLBACK) {
-                return false;
+            if (faultKind == FaultKind.END_WINDOW_ALL_REJECTED_CLEAN_ROLLBACK
+                || faultKind == FaultKind.END_WINDOW_ALL_REJECTED_DIRTY_ROLLBACK) {
+                List<CenterSingleTickKernel.WindowCloseEntry> entries = new ArrayList<>(phase2MeSlots);
+                for (int i = 0; i < phase2MeSlots; i++) {
+                    entries.add(
+                        new CenterSingleTickKernel.WindowCloseEntry(
+                            i,
+                            CenterSingleTickKernel.WindowCloseStatus.REJECTED));
+                }
+                return CenterSingleTickKernel.WindowCloseReceipt.of(entries);
             }
-            if (faultKind == FaultKind.END_WINDOW_THROWS_CLEAN_ROLLBACK
-                || faultKind == FaultKind.END_WINDOW_THROWS_DIRTY_ROLLBACK) {
-                throw new IllegalStateException("Simulated endAwareWindow fault");
+            if (faultKind == FaultKind.END_WINDOW_MIXED_OK_AND_REJECTED) {
+                List<CenterSingleTickKernel.WindowCloseEntry> entries = new ArrayList<>(phase2MeSlots);
+                entries
+                    .add(new CenterSingleTickKernel.WindowCloseEntry(0, CenterSingleTickKernel.WindowCloseStatus.OK));
+                for (int i = 1; i < phase2MeSlots; i++) {
+                    entries.add(
+                        new CenterSingleTickKernel.WindowCloseEntry(
+                            i,
+                            CenterSingleTickKernel.WindowCloseStatus.REJECTED));
+                }
+                return CenterSingleTickKernel.WindowCloseReceipt.of(entries);
             }
-            return true;
+            if (faultKind == FaultKind.END_WINDOW_THREW_UNKNOWN) {
+                if (throwDirectVariant) {
+                    throw new IllegalStateException("Simulated endAwareWindow throw");
+                }
+                return CenterSingleTickKernel.WindowCloseReceipt.threwUnknown(0);
+            }
+            if (faultKind == FaultKind.END_WINDOW_NULL_UNKNOWN) {
+                if (throwDirectVariant) {
+                    return null;
+                }
+                return CenterSingleTickKernel.WindowCloseReceipt.nullUnknown(0);
+            }
+            List<CenterSingleTickKernel.WindowCloseEntry> okEntries = new ArrayList<>(phase2MeSlots);
+            for (int i = 0; i < phase2MeSlots; i++) {
+                okEntries
+                    .add(new CenterSingleTickKernel.WindowCloseEntry(i, CenterSingleTickKernel.WindowCloseStatus.OK));
+            }
+            return CenterSingleTickKernel.WindowCloseReceipt.allOk(okEntries);
         }
 
         @Override
-        public boolean rollbackCommittedDebits() {
+        public CenterSingleTickKernel.RollbackReceipt rollbackCommittedDebits(
+            CenterSingleTickKernel.WindowCloseReceipt closeReceipt) {
             rollbackCommittedCalls++;
-            if (faultKind == FaultKind.END_WINDOW_FALSE_DIRTY_ROLLBACK
-                || faultKind == FaultKind.END_WINDOW_THROWS_DIRTY_ROLLBACK) {
-                return false;
+            if (faultKind == FaultKind.END_WINDOW_ALL_REJECTED_DIRTY_ROLLBACK) {
+                return CenterSingleTickKernel.RollbackReceipt.failed(0, 0, false);
             }
+            int restored = 0;
             boolean clean = true;
-            for (int i = slots.size() - 1; i >= 0; i--) {
-                if (!slots.get(i)
+            // Always refund provably reversible non-ME slots.
+            for (int i = phase1NonMeSlots - 1; i >= 0; i--) {
+                if (slots.get(i)
                     .restore(requestedPerSlot)) {
+                    restored++;
+                } else {
                     clean = false;
                 }
             }
-            return clean;
+            // Only refund ME slots whose aware-window close entry is provably reversible (REJECTED); never blindly
+            // refund OK/THREW_UNKNOWN/NULL_UNKNOWN hatches.
+            if (closeReceipt != null) {
+                for (CenterSingleTickKernel.WindowCloseEntry entry : closeReceipt.entries) {
+                    if (entry.isReversible() && entry.hatchIndex >= 0 && entry.hatchIndex < phase2MeSlots) {
+                        int slotIdx = phase1NonMeSlots + entry.hatchIndex;
+                        if (slots.get(slotIdx)
+                            .restore(requestedPerSlot)) {
+                            restored++;
+                        } else {
+                            clean = false;
+                        }
+                    }
+                }
+            }
+            return clean ? CenterSingleTickKernel.RollbackReceipt.clean(restored)
+                : CenterSingleTickKernel.RollbackReceipt.failed(restored, 0, false);
         }
 
         @Override
-        public void publishCommit() {
+        public CenterSingleTickKernel.PublishReceipt publishCommit() {
             publishCommitCalls++;
+            if (faultKind == FaultKind.LATE_MARK_DIRTY_THROWS) {
+                return CenterSingleTickKernel.PublishReceipt.lateMarkDirtyFailed();
+            }
+            return CenterSingleTickKernel.PublishReceipt.ok();
         }
 
         @Override

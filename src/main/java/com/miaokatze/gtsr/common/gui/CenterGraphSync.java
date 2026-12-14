@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -25,6 +26,7 @@ import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.SyncHandler;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault.FaultResolutionResult;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview;
@@ -65,7 +67,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         REDO,
         ASSEMBLY,
         RESET_LEDGER,
-        QUEUE
+        QUEUE,
+        CLEAR_FAULT,
+        WRITEOFF_FAULT
     }
 
     private static final Action[] ACTIONS = Action.values();
@@ -352,7 +356,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private static boolean isTerminalAction(Action action) {
-        return action == Action.ASSEMBLY || action == Action.RESET_LEDGER || action == Action.QUEUE;
+        return action == Action.ASSEMBLY || action == Action.RESET_LEDGER
+            || action == Action.QUEUE
+            || action == Action.CLEAR_FAULT
+            || action == Action.WRITEOFF_FAULT;
     }
 
     private void sendRejectReceipt(Action action, int resultCode, String terminalStatus) {
@@ -418,7 +425,32 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                 }
                 if (isTerminalAction(action)) {
                     String result = "status.read_only";
-                    if (machine.canEditGraphs(player)) {
+                    if (action == Action.CLEAR_FAULT || action == Action.WRITEOFF_FAULT) {
+                        if (!machine.canResolveFault(player)) {
+                            result = "status.fault_unauthorized";
+                        } else {
+                            UUID faultId = null;
+                            try {
+                                faultId = UUID.fromString(text.trim());
+                            } catch (IllegalArgumentException ignored) {}
+                            if (faultId == null) {
+                                result = "status.fault_invalid_id";
+                            } else {
+                                FaultResolutionResult resolution = action == Action.CLEAR_FAULT
+                                    ? machine.clearAdmissionFault(player, faultId)
+                                    : machine.writeOffAdmissionFault(player, faultId);
+                                result = switch (resolution) {
+                                    case CLEARED -> "status.fault_cleared";
+                                    case WRITTEN_OFF -> "status.fault_written_off";
+                                    case DENIED_UNAUTHORIZED -> "status.fault_unauthorized";
+                                    case DENIED_WRONG_INSTANCE -> "status.fault_wrong_instance";
+                                    case DENIED_STALE_OR_MISMATCH_ID -> "status.fault_mismatch_id";
+                                    case DENIED_NO_ACTIVE_FAULT -> "status.fault_none";
+                                    case DENIED_DEBT_REQUIRES_WRITEOFF -> "status.fault_debt_writeoff";
+                                };
+                            }
+                        }
+                    } else if (machine.canEditGraphs(player)) {
                         if (action == Action.ASSEMBLY && text.isEmpty())
                             result = machine.applyModuleEdit(player, a, b >> 2, b & 3);
                         else if (action == Action.RESET_LEDGER && machine.resetTerminalLedger(player))

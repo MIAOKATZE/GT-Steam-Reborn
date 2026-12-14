@@ -3,6 +3,11 @@
 
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
 /**
  * Pure-Java single-tick atomic kernel for {@link MTEMineralIntegrationCenter}.
  * Zero MC/GT/AE2 {@code <clinit>} dependency so unit and property tests execute directly against production logic.
@@ -14,6 +19,13 @@ public final class CenterSingleTickKernel {
     public static final int ACTION_NONE = 0;
     public static final int ACTION_DIRTY = 1;
     public static final int ACTION_COOLING = 2;
+
+    public static final String STAGE_WINDOW_OPEN = "WINDOW_OPEN";
+    public static final String STAGE_DEBIT_ROLLBACK = "DEBIT_ROLLBACK";
+    public static final String STAGE_DEBIT_THREW = "DEBIT_THREW";
+    public static final String STAGE_WINDOW_CLOSE = "WINDOW_CLOSE";
+    public static final String STAGE_OUTPUT_COMMIT = "OUTPUT_COMMIT";
+    public static final String STAGE_LATE_MARK_DIRTY = "LATE_MARK_DIRTY";
 
     private final BackoffScheduler backoff = new BackoffScheduler();
     private final MaintenanceBatcher maintenance = new MaintenanceBatcher();
@@ -173,9 +185,196 @@ public final class CenterSingleTickKernel {
         QUARANTINED
     }
 
+    public enum WindowCloseStatus {
+        OK,
+        REJECTED,
+        THREW_UNKNOWN,
+        NULL_UNKNOWN
+    }
+
+    public static final class WindowCloseEntry {
+
+        public final int hatchIndex;
+        public final String hatchId;
+        public final WindowCloseStatus status;
+
+        public WindowCloseEntry(int hatchIndex, WindowCloseStatus status) {
+            this(hatchIndex, "hatch#" + hatchIndex, status);
+        }
+
+        public WindowCloseEntry(int hatchIndex, String hatchId, WindowCloseStatus status) {
+            this.hatchIndex = hatchIndex;
+            this.hatchId = hatchId == null ? "" : hatchId;
+            this.status = Objects.requireNonNull(status, "status");
+        }
+
+        public boolean isReversible() {
+            return status == WindowCloseStatus.REJECTED;
+        }
+    }
+
+    public static final class WindowCloseReceipt {
+
+        public final List<WindowCloseEntry> entries;
+        public final boolean allOk;
+
+        public WindowCloseReceipt(List<WindowCloseEntry> entries, boolean allOk) {
+            List<WindowCloseEntry> copied = entries == null ? Collections.emptyList() : new ArrayList<>(entries);
+            boolean computedAllOk = allOk;
+            for (WindowCloseEntry entry : copied) {
+                Objects.requireNonNull(entry, "entry");
+                if (entry.status != WindowCloseStatus.OK) {
+                    computedAllOk = false;
+                }
+            }
+            this.entries = Collections.unmodifiableList(copied);
+            this.allOk = computedAllOk;
+        }
+
+        public static WindowCloseReceipt of(List<WindowCloseEntry> entries) {
+            return new WindowCloseReceipt(entries, true);
+        }
+
+        public static WindowCloseReceipt okEmpty() {
+            return new WindowCloseReceipt(Collections.emptyList(), true);
+        }
+
+        public static WindowCloseReceipt allOk(List<WindowCloseEntry> entries) {
+            return new WindowCloseReceipt(entries, true);
+        }
+
+        public static WindowCloseReceipt threwUnknown(int hatchIndex) {
+            return new WindowCloseReceipt(
+                Collections.singletonList(new WindowCloseEntry(hatchIndex, WindowCloseStatus.THREW_UNKNOWN)),
+                false);
+        }
+
+        public static WindowCloseReceipt nullUnknown(int hatchIndex) {
+            return new WindowCloseReceipt(
+                Collections.singletonList(new WindowCloseEntry(hatchIndex, WindowCloseStatus.NULL_UNKNOWN)),
+                false);
+        }
+
+        public boolean anyOk() {
+            for (WindowCloseEntry entry : entries) {
+                if (entry.status == WindowCloseStatus.OK) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean anyRejected() {
+            for (WindowCloseEntry entry : entries) {
+                if (entry.status == WindowCloseStatus.REJECTED) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean anyUnknown() {
+            for (WindowCloseEntry entry : entries) {
+                if (entry.status == WindowCloseStatus.THREW_UNKNOWN || entry.status == WindowCloseStatus.NULL_UNKNOWN) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    public static final class RollbackReceipt {
+
+        public final boolean clean;
+        public final boolean anyUnknown;
+        public final int rolledBackCount;
+        public final int failedIndex;
+
+        public RollbackReceipt(boolean clean, boolean anyUnknown, int rolledBackCount, int failedIndex) {
+            this.clean = clean && !anyUnknown;
+            this.anyUnknown = anyUnknown;
+            this.rolledBackCount = Math.max(0, rolledBackCount);
+            this.failedIndex = failedIndex;
+        }
+
+        public static RollbackReceipt clean(int rolledBackCount) {
+            return new RollbackReceipt(true, false, rolledBackCount, -1);
+        }
+
+        public static RollbackReceipt failed(int rolledBackCount, int failedIndex, boolean anyUnknown) {
+            return new RollbackReceipt(false, anyUnknown, rolledBackCount, failedIndex);
+        }
+
+        public static RollbackReceipt unknown(int failedIndex) {
+            return new RollbackReceipt(false, true, 0, failedIndex);
+        }
+    }
+
+    public static final class WindowOpenReceipt {
+
+        public final boolean openSucceeded;
+        public final int openedCount;
+        public final int failedOpenIndex;
+        public final RollbackReceipt openRollbackReceipt;
+
+        public WindowOpenReceipt(boolean openSucceeded, int openedCount, int failedOpenIndex,
+            RollbackReceipt openRollbackReceipt) {
+            this.openSucceeded = openSucceeded;
+            this.openedCount = Math.max(0, openedCount);
+            this.failedOpenIndex = failedOpenIndex;
+            this.openRollbackReceipt = openRollbackReceipt;
+        }
+
+        public static WindowOpenReceipt ok(int openedCount) {
+            return new WindowOpenReceipt(true, openedCount, -1, null);
+        }
+
+        public static WindowOpenReceipt failed(int openedCount, int failedOpenIndex,
+            RollbackReceipt openRollbackReceipt) {
+            return new WindowOpenReceipt(false, openedCount, failedOpenIndex, openRollbackReceipt);
+        }
+
+        public boolean requiresQuarantine() {
+            if (openSucceeded) {
+                return false;
+            }
+            if (failedOpenIndex < 0) {
+                return true;
+            }
+            return openRollbackReceipt == null || !openRollbackReceipt.clean || openRollbackReceipt.anyUnknown;
+        }
+    }
+
+    public static final class PublishReceipt {
+
+        public final boolean published;
+        public final boolean markDirtyFailed;
+        public final CenterOutputAccounting.OutputCommitReceipt outputReceipt;
+
+        public PublishReceipt(boolean published, boolean markDirtyFailed,
+            CenterOutputAccounting.OutputCommitReceipt outputReceipt) {
+            this.published = published;
+            this.markDirtyFailed = markDirtyFailed;
+            this.outputReceipt = outputReceipt;
+        }
+
+        public static PublishReceipt ok() {
+            return new PublishReceipt(true, false, null);
+        }
+
+        public static PublishReceipt lateMarkDirtyFailed() {
+            return new PublishReceipt(true, true, null);
+        }
+
+        public static PublishReceipt of(boolean published, boolean markDirtyFailed,
+            CenterOutputAccounting.OutputCommitReceipt outputReceipt) {
+            return new PublishReceipt(published, markDirtyFailed, outputReceipt);
+        }
+    }
+
     public interface TransactionHooks {
 
-        boolean startAwareWindow();
+        WindowOpenReceipt startAwareWindow();
 
         boolean snapshotAndPlan();
 
@@ -183,11 +382,11 @@ public final class CenterSingleTickKernel {
 
         CenterPhase2Logic.AtomicDebitOutcome executeDebits();
 
-        boolean endAwareWindow();
+        WindowCloseReceipt endAwareWindow();
 
-        boolean rollbackCommittedDebits();
+        RollbackReceipt rollbackCommittedDebits(WindowCloseReceipt closeReceipt);
 
-        void publishCommit();
+        PublishReceipt publishCommit();
 
         void quarantineFault(String reason, int failedIndex, long actualAtFailure);
     }
@@ -200,20 +399,30 @@ public final class CenterSingleTickKernel {
             if (hooks == null) {
                 throw new IllegalArgumentException("hooks must not be null");
             }
-            boolean windowStarted;
+            WindowOpenReceipt openReceipt;
             try {
-                windowStarted = hooks.startAwareWindow();
+                openReceipt = hooks.startAwareWindow();
             } catch (RuntimeException failure) {
-                return TransactionOutcome.FAILED_ROLLED_BACK;
+                hooks.quarantineFault(STAGE_WINDOW_OPEN, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
             }
-            if (!windowStarted) {
+            if (openReceipt == null) {
+                hooks.quarantineFault(STAGE_WINDOW_OPEN, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
+            if (!openReceipt.openSucceeded) {
+                if (openReceipt.requiresQuarantine()) {
+                    hooks.quarantineFault(STAGE_WINDOW_OPEN, openReceipt.failedOpenIndex, -1L);
+                    return TransactionOutcome.QUARANTINED;
+                }
                 return TransactionOutcome.FAILED_ROLLED_BACK;
             }
 
             TransactionOutcome earlyOutcome = null;
             CenterPhase2Logic.AtomicDebitOutcome failedDebit = null;
+            boolean debitThrew = false;
             boolean debitsCommitted = false;
-            boolean endWindowOk = false;
+            WindowCloseReceipt closeReceipt = null;
 
             try {
                 boolean planned;
@@ -245,12 +454,16 @@ public final class CenterSingleTickKernel {
                     try {
                         outcome = hooks.executeDebits();
                     } catch (RuntimeException failure) {
-                        earlyOutcome = TransactionOutcome.FAILED_ROLLED_BACK;
+                        debitThrew = true;
+                        earlyOutcome = TransactionOutcome.QUARANTINED;
                         outcome = null;
                     }
-                    if (earlyOutcome == null) {
-                        if (outcome == null || !outcome.committed) {
-                            if (outcome != null && !outcome.rolledBackCleanly) {
+                    if (!debitThrew) {
+                        if (outcome == null) {
+                            debitThrew = true;
+                            earlyOutcome = TransactionOutcome.QUARANTINED;
+                        } else if (!outcome.committed) {
+                            if (!outcome.rolledBackCleanly) {
                                 failedDebit = outcome;
                                 earlyOutcome = TransactionOutcome.QUARANTINED;
                             } else {
@@ -262,38 +475,79 @@ public final class CenterSingleTickKernel {
                     }
                 }
             } finally {
-                if (windowStarted) {
-                    try {
-                        endWindowOk = hooks.endAwareWindow();
-                    } catch (RuntimeException failure) {
-                        endWindowOk = false;
-                    }
+                try {
+                    closeReceipt = hooks.endAwareWindow();
+                } catch (RuntimeException failure) {
+                    closeReceipt = WindowCloseReceipt.threwUnknown(-1);
+                }
+                if (closeReceipt == null) {
+                    closeReceipt = WindowCloseReceipt.nullUnknown(-1);
                 }
             }
 
             if (!debitsCommitted) {
+                if (debitThrew) {
+                    hooks.quarantineFault(STAGE_DEBIT_THREW, -1, -1L);
+                    return TransactionOutcome.QUARANTINED;
+                }
                 if (earlyOutcome == TransactionOutcome.QUARANTINED && failedDebit != null) {
-                    hooks
-                        .quarantineFault("debit_rollback_failed", failedDebit.failedIndex, failedDebit.actualAtFailure);
+                    hooks.quarantineFault(STAGE_DEBIT_ROLLBACK, failedDebit.failedIndex, failedDebit.actualAtFailure);
+                    return TransactionOutcome.QUARANTINED;
+                }
+                if (!closeReceipt.allOk && closeReceipt.anyUnknown()) {
+                    hooks.quarantineFault(STAGE_WINDOW_CLOSE, -1, -1L);
+                    return TransactionOutcome.QUARANTINED;
                 }
                 return earlyOutcome != null ? earlyOutcome : TransactionOutcome.FAILED_ROLLED_BACK;
             }
 
-            if (!endWindowOk) {
-                boolean rolledBackCleanly;
+            if (!closeReceipt.allOk) {
+                RollbackReceipt rollbackReceipt;
                 try {
-                    rolledBackCleanly = hooks.rollbackCommittedDebits();
+                    rollbackReceipt = hooks.rollbackCommittedDebits(closeReceipt);
                 } catch (RuntimeException failure) {
-                    rolledBackCleanly = false;
+                    rollbackReceipt = RollbackReceipt.unknown(-1);
                 }
-                if (!rolledBackCleanly) {
-                    hooks.quarantineFault("aware_window", -1, -1L);
+                if (rollbackReceipt == null) {
+                    rollbackReceipt = RollbackReceipt.unknown(-1);
+                }
+                boolean mustQuarantine = closeReceipt.anyOk() || closeReceipt.anyUnknown()
+                    || !rollbackReceipt.clean
+                    || rollbackReceipt.anyUnknown;
+                if (mustQuarantine) {
+                    hooks.quarantineFault(STAGE_WINDOW_CLOSE, rollbackReceipt.failedIndex, -1L);
                     return TransactionOutcome.QUARANTINED;
                 }
                 return TransactionOutcome.FAILED_ROLLED_BACK;
             }
 
-            hooks.publishCommit();
+            PublishReceipt publishReceipt;
+            try {
+                publishReceipt = hooks.publishCommit();
+            } catch (RuntimeException failure) {
+                hooks.quarantineFault(STAGE_OUTPUT_COMMIT, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
+            if (publishReceipt == null) {
+                hooks.quarantineFault(STAGE_OUTPUT_COMMIT, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
+            if (publishReceipt.published && publishReceipt.markDirtyFailed) {
+                hooks.quarantineFault(STAGE_LATE_MARK_DIRTY, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
+            if (!publishReceipt.published) {
+                hooks.quarantineFault(STAGE_OUTPUT_COMMIT, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
+            if (publishReceipt.outputReceipt != null && publishReceipt.outputReceipt.hasFault()) {
+                boolean onlyPersistenceUnconfirmed = publishReceipt.outputReceipt.persistenceUnconfirmed
+                    && !publishReceipt.outputReceipt.hasUnattempted()
+                    && !publishReceipt.outputReceipt.hasAttemptedUnknown();
+                hooks
+                    .quarantineFault(onlyPersistenceUnconfirmed ? STAGE_LATE_MARK_DIRTY : STAGE_OUTPUT_COMMIT, -1, -1L);
+                return TransactionOutcome.QUARANTINED;
+            }
             return TransactionOutcome.COMMITTED;
         }
     }

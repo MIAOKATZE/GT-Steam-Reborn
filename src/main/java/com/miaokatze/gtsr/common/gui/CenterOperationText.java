@@ -70,9 +70,13 @@ final class CenterOperationText {
             return new StatusPill("Unformed", msg, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT);
         }
         if (state.getBoolean("PaymentFault")) {
+            String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
+            String faultId = state.hasKey("FaultId") ? state.getString("FaultId") : "";
+            String prefix = faultId.length() >= 8 ? faultId.substring(0, 8) : faultId;
+            String detail = prefix.isEmpty() ? stage : stage + " #" + prefix;
             return new StatusPill(
-                "Power Fault",
-                "Insufficient steam or EU to sustain active batch.",
+                "Fault: " + stage,
+                "Quarantined fault (" + detail + ")",
                 StatusPill.RED_BG,
                 StatusPill.RED_BORDER,
                 StatusPill.RED_TEXT);
@@ -169,6 +173,14 @@ final class CenterOperationText {
     static String nativeDiagnosticLine(NBTTagCompound state) {
         if (state == null || state.hasNoTags()) {
             return EnumChatFormatting.YELLOW + local("native.diagnostic", EnumChatFormatting.WHITE + "...")
+                + EnumChatFormatting.RESET;
+        }
+        if (state.getBoolean("PaymentFault")) {
+            String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
+            String faultId = state.hasKey("FaultId") ? state.getString("FaultId") : "";
+            String prefix = faultId.length() >= 8 ? faultId.substring(0, 8) : faultId;
+            String detail = prefix.isEmpty() ? stage : stage + " #" + prefix;
+            return EnumChatFormatting.YELLOW + local("native.diagnostic", EnumChatFormatting.RED + "Fault: " + detail)
                 + EnumChatFormatting.RESET;
         }
         String rawReason = state.hasKey("IdleReason") ? state.getString("IdleReason") : "";
