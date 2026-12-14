@@ -59,8 +59,6 @@ public final class CenterGraphSchema {
         tag.setString("Name", graph.name);
         tag.setInteger("Priority", graph.priority);
         tag.setBoolean("Enabled", graph.enabled);
-        if (graph.inputPosition != null) graph.inputPosition.save(tag, "InputPosition");
-        if (graph.outputPosition != null) graph.outputPosition.save(tag, "OutputPosition");
 
         tag.setTag("Rules", writeStringList(graph.rules()));
         NBTTagList steps = new NBTTagList();
@@ -73,10 +71,6 @@ public final class CenterGraphSchema {
                 step.setInteger("HandoffGraphId", node.handoffGraphId);
             }
             step.setInteger("Circuit", node.circuit);
-            if (node.x != CenterGraph.AUTO_POSITION) {
-                step.setInteger("X", node.x);
-                step.setInteger("Y", node.y);
-            }
             if (node.hasItemAuxWhitelist()) {
                 step.setTag("ItemAux", writeStringList(node.itemAuxWhitelist()));
             }
@@ -180,8 +174,6 @@ public final class CenterGraphSchema {
         String name = sanitizeName(tag.getString("Name"));
         int priority = tag.getInteger("Priority");
         boolean enabled = tag.getBoolean("Enabled");
-        CenterGraph.BusPosition inputPos = CenterGraph.BusPosition.load(tag, "InputPosition");
-        CenterGraph.BusPosition outputPos = CenterGraph.BusPosition.load(tag, "OutputPosition");
 
         if (n == 0) {
             return Collections.singletonList(
@@ -195,9 +187,7 @@ public final class CenterGraphSchema {
                     Collections.emptyList(),
                     excluded,
                     Collections.emptyList(),
-                    Collections.emptyList(),
-                    inputPos,
-                    outputPos));
+                    Collections.emptyList()));
         }
 
         V1Node[] v1Nodes = new V1Node[n];
@@ -256,8 +246,7 @@ public final class CenterGraphSchema {
             int orig = primaryOrder.get(idx);
             V1Node src = v1Nodes[orig];
             int mappedNext = src.primaryNext >= 0 ? primaryIndexMap[src.primaryNext] : src.primaryNext;
-            primaryNodes.add(
-                new CenterGraph.Node(src.process, mappedNext, 0, src.circuit, src.itemAux, src.fluidAux, src.x, src.y));
+            primaryNodes.add(new CenterGraph.Node(src.process, mappedNext, 0, src.circuit, src.itemAux, src.fluidAux));
         }
 
         List<CenterGraph.EntryRoute> primaryEntryRoutes = new ArrayList<>(rawEntryRoutes.size());
@@ -276,9 +265,7 @@ public final class CenterGraphSchema {
             primaryEntryRoutes,
             excluded,
             Collections.emptyList(),
-            Collections.emptyList(),
-            inputPos,
-            outputPos);
+            Collections.emptyList());
 
         List<CenterGraph> migrated = new ArrayList<>();
         migrated.add(primaryGraph);
@@ -301,15 +288,7 @@ public final class CenterGraphSchema {
                     int stepNext = c + 1 < chainOrigIndices.size() ? c + 1
                         : (step.primaryNext == CenterGraph.UNCONNECTED ? CenterGraph.UNCONNECTED : CenterGraph.BUS);
                     companionNodes.add(
-                        new CenterGraph.Node(
-                            step.process,
-                            stepNext,
-                            0,
-                            step.circuit,
-                            step.itemAux,
-                            step.fluidAux,
-                            step.x,
-                            step.y));
+                        new CenterGraph.Node(step.process, stepNext, 0, step.circuit, step.itemAux, step.fluidAux));
                 }
 
                 List<String> branchRules = branch.getValue()
@@ -360,9 +339,7 @@ public final class CenterGraphSchema {
             List<String> fluidAux = step.hasKey("FluidAux", 9)
                 ? readStringList(step.getTagList("FluidAux", 8), CenterGraph.MAX_AUXILIARY)
                 : Collections.emptyList();
-            int x = step.hasKey("X", 3) && step.hasKey("Y", 3) ? step.getInteger("X") : CenterGraph.AUTO_POSITION;
-            int y = step.hasKey("X", 3) && step.hasKey("Y", 3) ? step.getInteger("Y") : CenterGraph.AUTO_POSITION;
-            steps.add(new CenterGraph.Node(process, next, handoffGraphId, circuit, itemAux, fluidAux, x, y));
+            steps.add(new CenterGraph.Node(process, next, handoffGraphId, circuit, itemAux, fluidAux));
         }
 
         NBTTagList rawRoutes = tag.getTagList("EntryRoutes", 10);
@@ -385,27 +362,22 @@ public final class CenterGraphSchema {
             entryRoutes,
             excluded,
             chainItemAux,
-            chainFluidAux,
-            CenterGraph.BusPosition.load(tag, "InputPosition"),
-            CenterGraph.BusPosition.load(tag, "OutputPosition"));
+            chainFluidAux);
     }
 
     private static final class V1Node {
 
         final CenterProcess process;
         final int circuit;
-        final int x, y;
         final int primaryNext;
         final Map<Integer, List<String>> secondaryTargets;
         final List<String> itemAux;
         final List<String> fluidAux;
 
-        V1Node(CenterProcess process, int circuit, int x, int y, int primaryNext,
-            Map<Integer, List<String>> secondaryTargets, List<String> itemAux, List<String> fluidAux) {
+        V1Node(CenterProcess process, int circuit, int primaryNext, Map<Integer, List<String>> secondaryTargets,
+            List<String> itemAux, List<String> fluidAux) {
             this.process = process;
             this.circuit = circuit;
-            this.x = x;
-            this.y = y;
             this.primaryNext = primaryNext;
             this.secondaryTargets = secondaryTargets;
             this.itemAux = itemAux;
@@ -418,8 +390,6 @@ public final class CenterGraphSchema {
         int circuit = process.supportsCircuit()
             ? Math.max(0, Math.min(CenterGraph.MAX_CIRCUIT, step.getInteger("Circuit")))
             : 0;
-        int x = step.hasKey("X", 3) && step.hasKey("Y", 3) ? step.getInteger("X") : CenterGraph.AUTO_POSITION;
-        int y = step.hasKey("X", 3) && step.hasKey("Y", 3) ? step.getInteger("Y") : CenterGraph.AUTO_POSITION;
 
         // Parse legacy Filters map: slot -> allow rules.
         Map<Integer, List<String>> allowFiltersBySlot = new HashMap<>();
@@ -474,7 +444,7 @@ public final class CenterGraphSchema {
             }
         }
 
-        return new V1Node(process, circuit, x, y, primaryNext, secondaryTargets, itemAux, fluidAux);
+        return new V1Node(process, circuit, primaryNext, secondaryTargets, itemAux, fluidAux);
     }
 
     private static List<Integer> traceLinearChain(V1Node[] nodes, int start) {

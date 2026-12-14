@@ -254,9 +254,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                         7,
                         true,
                         Arrays.asList("rawOreCopper"),
-                        Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS))).withBusPositions(
-                            new CenterGraph.BusPosition(-30, 64),
-                            new CenterGraph.BusPosition(390, 86));
+                        Arrays.asList(new CenterGraph.Node(CenterProcess.CRUSHER, CenterGraph.BUS)));
                     require(center.setGraphs(Arrays.asList(graph)), "Controller rejected valid copper graph");
                     supply();
                     var preview = new CenterGraphPreview(graph, ore, center.terminalState());
@@ -347,12 +345,13 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                         CenterGraph restored = center.graphSnapshot()
                             .get(0);
                         require(
-                            restored.inputPosition != null && restored.inputPosition.x == -30
-                                && restored.inputPosition.y == 64
-                                && restored.outputPosition != null
-                                && restored.outputPosition.x == 390
-                                && restored.outputPosition.y == 86,
-                            "Controller NBT lost graph bus positions");
+                            restored.priority == 7 && restored.enabled
+                                && restored.rules()
+                                    .equals(Arrays.asList("rawOreCopper"))
+                                && restored.nodes.size() == 1
+                                && restored.nodes.get(0).process == CenterProcess.CRUSHER
+                                && restored.nodes.get(0).next == CenterGraph.BUS,
+                            "Controller NBT lost graph structure or rules");
                         // Restore the paired tank too: cooling can drain its backlog during a stalled batch.
                         cooling.setFillableStack(coolingAtCheckpoint);
                         require(center.batchSequence() == initialSequence + 1, "NBT restore changed batch identity");
@@ -452,7 +451,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                             Map<String, Object> report = new LinkedHashMap<>();
                             report.put("hatchCasingTexturesByTowerTier", hatchTexturesByTier);
                             report.put("hatchesKeptDuringTowerRebuild", hatches.size());
-                            report.put("restoredGraphBusPositions", true);
+                            report.put("restoredGraphRoundTrip", true);
                             report.put("copperCrusherProductAcceptedByNativeWasher", true);
                             report.put("presetRawSamplesFollowFourProcessStagesWithoutStock", true);
                             report.put("fourRequiredPortsFormed", true);
@@ -652,8 +651,10 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             + status.getInteger("Sectors")
             + " working="
             + controller.isAllowedToWork()
-            + " workStage="
-            + center.workStage()
+            + " active="
+            + status.getBoolean("Active")
+            + " idleReason="
+            + status.getString("IdleReason")
             + " shutdown="
             + controller.getLastShutDownReason()
                 .getKey()

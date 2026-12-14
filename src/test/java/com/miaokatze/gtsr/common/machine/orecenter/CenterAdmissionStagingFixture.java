@@ -10,7 +10,6 @@ import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.taggedStr;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -26,34 +25,30 @@ import net.minecraftforge.fluids.FluidStack;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
-import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.util.GTUtility.FluidId;
+import gregtech.api.util.GTUtility.ItemId;
 
-/** Hand-built bills isolate unpaid allocation and native payment; this is not recipe-planning acceptance. */
+/** Single-tick CenterHatchIO atomic debit, physical-before-ME ordering, rollback and fault-isolation contracts. */
 final class CenterAdmissionStagingFixture {
 
-    private static final Class<?> OWNER = MTEMineralIntegrationCenter.class;
-    private static final Class<?> ADMISSION = nested(OWNER, "Admission"), SLOT = nested(OWNER, "Slot"),
-        FLUID_SLOT = nested(OWNER, "FluidSlot");
-
     static void run() throws Exception {
-        sourceDiscoveryAndDefaultRoute();
-        indexedPreparationAndNativePayment();
-        boundedDemandMatching();
-        finalLiveValidation();
+        snapshotDiscoveryAndDefaultRoute();
+        physicalBeforeMeAndNativePayment();
+        liveDepletionAndAtomicRollbackZeroLeak();
         shortagesNeverPay();
-        reloadDiscardsUnpaidAllocationAndRetainsFault();
+        faultIsolationAndReloadRetainsFault();
         result.put(
-            "unpaidAdmissionStaging",
-            "hand-built payment bills only: index before bill, expired deadlines and 1024-unit resume, unchanged unpaid "
-                + "stock, full native item/fluid take returns, live count/NBT/invalid-tile gates, shortage rejection, "
-                + "reload discard and persistent partial-payment fault; no recipe or GUI acceptance");
+            "singleTickAtomicAdmission",
+            "CenterHatchIO single-tick snapshot & buildAtomicDebits: physical-before-ME debit ordering, exact native "
+                + "item/fluid payment and remainders, 100% zero-leak rollback on item/fluid depletion or explicit "
+                + "rollback, shortage rejection, admissionFault quarantine/clear and reload fault retention");
     }
 
     @SuppressWarnings("unchecked")
-    private static void sourceDiscoveryAndDefaultRoute() throws Exception {
+    private static void snapshotDiscoveryAndDefaultRoute() throws Exception {
         try (Fixture f = new Fixture()) {
             List<MTEHatchInputBus> buses = (List<MTEHatchInputBus>) CenterContractHelpers
                 .field(MTEMultiBlockBase.class, "mInputBusses")
@@ -69,23 +64,22 @@ final class CenterAdmissionStagingFixture {
                 bind(port, f.world);
                 buses.add(port);
             }
-            Object staged = construct(ADMISSION, new Class<?>[] { OWNER }, f.machine);
-            Class<?>[] limit = { long.class };
             check(
-                !(Boolean) invoke(staged, "discoverSources", limit, 0L) && ((List<?>) get(staged, "slots")).isEmpty(),
-                "expired discovery never enumerates a slot");
+                !CenterHatchIO.canSkipEmptyAdmission(buses, tanks, Collections.emptyList(), null, null),
+                "non-empty physical buses cannot skip single-tick admission");
+            CenterHatchIO.InputSnapshot snapshot = CenterHatchIO
+                .captureSnapshot(buses, tanks, Collections.emptyList(), null, null);
             check(
-                !(Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
-                "physical enumeration resumes after the slice work limit");
+                !snapshot.isEmpty() && snapshot.items().length == 2 && snapshot.fluids().length == 2,
+                "single-tick captureSnapshot yields real ordered native item and fluid stocks");
+            f.unchanged("single-tick snapshot capture never debits physical sources");
+
+            List<MTEHatchInputBus> emptyBuses = Collections.singletonList(buses.get(1));
             check(
-                (Boolean) invoke(staged, "discoverSources", limit, Long.MAX_VALUE),
-                "the same cursor completes remaining item and fluid sources");
-            advance(staged, null, Long.MAX_VALUE);
-            check(
-                ((List<?>) get(staged, "itemSnapshots")).size() == 2
-                    && ((List<?>) get(staged, "fluidSnapshots")).size() == 2,
-                "discovery yields real ordered native stocks");
-            f.unchanged("staged enumeration, stock indexing and preparation do not pay");
+                CenterHatchIO
+                    .canSkipEmptyAdmission(emptyBuses, Collections.emptyList(), Collections.emptyList(), null, null),
+                "empty physical-only buses can skip admission");
+
             int[] grades = new int[CenterModule.values().length];
             grades[CenterModule.CRUSHER.ordinal()] = 1;
             var dry = f.machine.defaultGraphs(grades);
@@ -105,190 +99,229 @@ final class CenterAdmissionStagingFixture {
         }
     }
 
-    private static void indexedPreparationAndNativePayment() throws Exception {
+    @SuppressWarnings("unchecked")
+    private static void physicalBeforeMeAndNativePayment() throws Exception {
         try (Fixture f = new Fixture()) {
-            advance(f.admission, null, 0);
-            check(
-                (Integer) get(f.admission, "phase") == 0 && (Integer) get(f.admission, "cursor") == 0,
-                "expired admission deadline does not start indexing");
-            advance(f.admission, null, Long.MAX_VALUE);
-            check(
-                (Integer) get(f.admission, "phase") == 2 && get(f.admission, "batch") == null,
-                "source indexing finishes before an explicit bill exists");
-            check(
-                map(f.admission, "debits").isEmpty() && map(f.admission, "ingredients").isEmpty(),
-                "indexing alone cannot allocate or pay a bill");
-            f.unchanged("indexing preserves all physical sources");
+            CenterHatchIO.InputSnapshot snapshot = f.capture();
             CenterPlanner.Batch bill = bill(
                 Arrays.asList(tagged(6, "ore")),
                 Arrays.asList(water(70, "process"), water(10, "process")));
-            advance(f.admission, bill, 0);
+            List<CenterPhase2Logic.DebitOperation> ops = snapshot.buildAtomicDebits(bill);
             check(
-                get(f.admission, "batch") == bill && !ready(f.admission) && map(f.admission, "debits").isEmpty(),
-                "expired matching deadline binds the bill but defers allocation");
-            finish(f.admission, bill);
-            check(validate(f.admission), "indexed bill is ready and live sources validate");
+                ops != null && ops.size() == 4,
+                "single-tick buildAtomicDebits combines native item slots and repeated fluid demands");
+            f.unchanged("building atomic debits leaves all physical sources untouched before execution");
+
+            // Verify Phase 1 (physical item -> physical fluid) strictly precedes Phase 2 (ME item -> ME fluid).
+            CenterHatchIO.InputSnapshot mixed = f.capture();
+            Class<?> meItemClass = nested(CenterHatchIO.class, "MeItemSlot");
+            Class<?> meFluidClass = nested(CenterHatchIO.class, "MeFluidSlot");
+            Class<?> itemStockClass = nested(CenterHatchIO.class, "ItemSlotStock");
+            Class<?> fluidStockClass = nested(CenterHatchIO.class, "FluidSlotStock");
+            Object meItem = unsafe.allocateInstance(meItemClass);
+            Object meFluid = unsafe.allocateInstance(meFluidClass);
+            ItemStack meOre = tagged(12, "ore");
+            FluidStack meWater = water(50, "process");
+            Map<ItemId, List<Object>> itemStock = (Map<ItemId, List<Object>>) get(mixed, "itemStock");
+            Map<Object, ItemStack> itemIdentity = (Map<Object, ItemStack>) get(mixed, "itemIdentity");
+            Map<FluidId, List<Object>> fluidStock = (Map<FluidId, List<Object>>) get(mixed, "fluidStock");
+            Map<Object, FluidStack> fluidIdentity = (Map<Object, FluidStack>) get(mixed, "fluidIdentity");
+            itemStock.get(CenterPlanner.itemKey(meOre))
+                .add(
+                    construct(
+                        itemStockClass,
+                        new Class<?>[] { nested(CenterHatchIO.class, "ItemSlot"), int.class },
+                        meItem,
+                        12));
+            itemIdentity.put(meItem, meOre);
+            fluidStock.get(FluidId.create(meWater))
+                .add(
+                    construct(
+                        fluidStockClass,
+                        new Class<?>[] { nested(CenterHatchIO.class, "FluidSlot"), FluidStack.class, long.class },
+                        meFluid,
+                        meWater,
+                        50L));
+            fluidIdentity.put(meFluid, meWater);
+
+            CenterPlanner.Batch mixedBill = bill(
+                Collections.singletonList(tagged(12, "ore")),
+                Collections.singletonList(water(125, "process")));
+            List<CenterPhase2Logic.DebitOperation> mixedOps = mixed.buildAtomicDebits(mixedBill);
             check(
-                map(f.admission, "debits").size() == 2 && map(f.admission, "ingredients").size() == 2,
-                "one bill combines native slots and repeated fluid demands without double allocation");
-            f.unchanged("ready unpaid bill has not taken items or fluids");
-            int items = 0, fluids = 0;
-            for (var debit : map(f.admission, "debits").entrySet()) {
-                int actual = (Integer) invoke(debit.getKey(), "take", new Class<?>[] { int.class }, debit.getValue());
-                check(actual == debit.getValue(), "native decrStackSize returns the exact prepared item debit");
-                items += actual;
-            }
-            for (var debit : longMap(f.admission, "ingredients").entrySet()) {
-                long want = debit.getValue();
-                long actual = (Long) invoke(debit.getKey(), "takeLong", new Class<?>[] { long.class }, want);
-                check(actual == want, "native drain returns the exact prepared fluid debit");
-                fluids += actual;
-            }
+                mixedOps != null && mixedOps.size() == 6
+                    && mixedOps.get(0).requested == 3L
+                    && mixedOps.get(1).requested == 5L
+                    && mixedOps.get(2).requested == 30L
+                    && mixedOps.get(3).requested == 70L
+                    && mixedOps.get(4).requested == 4L
+                    && mixedOps.get(5).requested == 25L,
+                "buildAtomicDebits orders physical items and fluids (Phase 1) strictly before ME items and fluids (Phase 2)");
+
+            // Execute native physical debits and verify exact consumption and remainders.
+            CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
             check(
-                items == 6 && fluids == 80
-                    && f.bus.getStackInSlot(0) == null
-                    && f.bus.getStackInSlot(1).stackSize == 2
+                outcome.committed && outcome.rolledBackCleanly,
+                "executeAtomicDebits commits valid physical item and fluid operations cleanly");
+            check(
+                f.bus.getStackInSlot(0) == null && f.bus.getStackInSlot(1).stackSize == 2
                     && f.first.getFluid() == null
                     && f.second.getFluid().amount == 20,
                 "native payment empties exact sources and preserves remainders");
-            check(!validate(f.admission), "a paid allocation cannot validate against already-depleted stock");
+
+            // Depleted stock can no longer build the same bill.
+            check(
+                f.capture()
+                    .buildAtomicDebits(bill) == null,
+                "a paid allocation cannot build debits against already-depleted stock");
+
+            // Explicit rollbackOperations restores all physical debits losslessly.
+            check(
+                CenterHatchIO.InputSnapshot.rollbackOperations(ops),
+                "rollbackOperations succeeds for committed physical debits");
+            f.unchanged("explicit rollbackOperations restores exact original item/fluid counts and NBT");
         }
     }
 
-    private static void boundedDemandMatching() throws Exception {
+    private static void liveDepletionAndAtomicRollbackZeroLeak() throws Exception {
+        // 1. Live item shortage on second slot rolls back first slot with 0 leak.
         try (Fixture f = new Fixture()) {
-            f.bus.setInventorySlotContents(0, tagged(2048, "ore"));
-            f.bus.setInventorySlotContents(1, null);
-            advance(f.admission, null, Long.MAX_VALUE);
-            List<ItemStack> demands = new ArrayList<>();
-            for (int i = 0; i < 1100; i++) demands.add(tagged(1, "ore"));
-            CenterPlanner.Batch bill = bill(demands, Collections.emptyList());
-            advance(f.admission, bill, Long.MAX_VALUE);
+            CenterHatchIO.InputSnapshot snapshot = f.capture();
+            List<CenterPhase2Logic.DebitOperation> ops = snapshot.buildAtomicDebits(
+                bill(Collections.singletonList(tagged(6, "ore")), Collections.singletonList(water(80, "process"))));
+            check(ops != null && ops.size() == 4, "item-rollback bill builds 4 atomic operations");
+            f.bus.setInventorySlotContents(1, tagged(2, "ore"));
+            CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
             check(
-                !ready(f.admission) && (Integer) get(f.admission, "phase") == 2
-                    && (Integer) get(f.admission, "demandCursor") <= 1024,
-                "one admission advance cannot consume more than its 1024 matching units");
-            int cursor = (Integer) get(f.admission, "demandCursor");
-            advance(f.admission, bill, 0);
+                !outcome.committed && outcome.rolledBackCleanly
+                    && outcome.failedIndex == 1
+                    && outcome.actualAtFailure == 2L,
+                "second item slot shortage aborts atomically and rolls back cleanly");
             check(
-                (Integer) get(f.admission, "demandCursor") == cursor,
-                "expired deadline preserves the partially matched bill cursor");
-            finish(f.admission, bill);
-            check(
-                validate(f.admission) && map(f.admission, "debits").values()
-                    .stream()
-                    .mapToInt(Integer::intValue)
-                    .sum() == 1100,
-                "resumed matching produces the same exact debit as the full hand-built bill");
-            check(
-                f.bus.getStackInSlot(0).stackSize == 2048 && f.first.getFluid().amount == 30,
-                "multi-call matching and product preparation still leave sources unpaid");
+                ItemStack.areItemStacksEqual(f.bus.getStackInSlot(0), tagged(3, "ore"))
+                    && ItemStack.areItemStacksEqual(f.bus.getStackInSlot(1), tagged(2, "ore"))
+                    && f.first.getFluid().amount == 30
+                    && f.second.getFluid().amount == 70,
+                "item depletion rollback leaves 0 item or fluid leak");
         }
-    }
 
-    private static void finalLiveValidation() throws Exception {
+        // 2. Live fluid shortage on second tank rolls back both item slots AND first fluid tank with 0 leak.
         try (Fixture f = new Fixture()) {
-            finish(f.admission, bill(Arrays.asList(tagged(6, "ore")), Arrays.asList(water(80, "process"))));
-            f.bus.setInventorySlotContents(0, tagged(20, "ore"));
-            f.first.setFillableStack(water(200, "process"));
-            check(validate(f.admission), "increased live quantities do not invalidate an otherwise sufficient bill");
-            f.bus.getStackInSlot(0)
-                .getTagCompound()
-                .setString("origin", "different");
-            check(!validate(f.admission), "same item and metadata with different live NBT rejects the old bill");
-            f.bus.setInventorySlotContents(0, tagged(2, "ore"));
-            check(!validate(f.admission), "a source below its allocated debit rejects payment");
-            f.bus.setInventorySlotContents(0, tagged(20, "ore"));
-            f.bus.setInventorySlotContents(1, new ItemStack(Items.gold_ingot, 20));
-            check(!validate(f.admission), "replacement of a second allocated slot rejects payment");
-            f.bus.setInventorySlotContents(1, tagged(20, "ore"));
-            f.first.setFillableStack(water(200, "different"));
-            check(!validate(f.admission), "same fluid with different live NBT rejects the old bill");
-            f.first.setFillableStack(water(29, "process"));
-            check(!validate(f.admission), "a fluid source below its allocated debit rejects payment");
-            f.first.setFillableStack(new FluidStack(FluidRegistry.LAVA, 200));
-            check(!validate(f.admission), "live fluid replacement rejects payment");
-            f.first.setFillableStack(null);
-            check(!validate(f.admission), "a fluid source emptied after preparation rejects payment");
-            f.first.setFillableStack(water(200, "process"));
-            check(validate(f.admission), "restored sufficient exact sources validate again without a payment");
+            CenterHatchIO.InputSnapshot snapshot = f.capture();
+            List<CenterPhase2Logic.DebitOperation> ops = snapshot.buildAtomicDebits(
+                bill(Collections.singletonList(tagged(6, "ore")), Collections.singletonList(water(80, "process"))));
+            check(ops != null && ops.size() == 4, "fluid-rollback bill builds 4 atomic operations");
+            f.second.setFillableStack(water(25, "process"));
+            CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
+            check(
+                !outcome.committed && outcome.rolledBackCleanly
+                    && outcome.failedIndex == 3
+                    && outcome.actualAtFailure == 25L,
+                "second fluid tank shortage aborts atomically and rolls back all prior debits cleanly");
+            check(
+                ItemStack.areItemStacksEqual(f.bus.getStackInSlot(0), tagged(3, "ore"))
+                    && ItemStack.areItemStacksEqual(f.bus.getStackInSlot(1), tagged(5, "ore"))
+                    && f.first.getFluid() != null
+                    && f.first.getFluid().amount == 30
+                    && f.first.getFluid()
+                        .isFluidEqual(water(30, "process"))
+                    && f.second.getFluid() != null
+                    && f.second.getFluid().amount == 25
+                    && f.second.getFluid()
+                        .isFluidEqual(water(25, "process")),
+                "fluid depletion rollback restores both item slots and both fluid tanks with 0 leak");
+        }
+
+        // 3. Invalidated tile before capture is excluded and cannot be debited.
+        try (Fixture f = new Fixture()) {
             ((BaseMetaTileEntity) f.first.getBaseMetaTileEntity()).invalidate();
-            check(!validate(f.admission), "an invalid native fluid tile cannot supply a prepared debit");
-        }
-        try (Fixture itemInvalid = new Fixture()) {
-            finish(itemInvalid.admission, bill(Arrays.asList(tagged(6, "ore")), Collections.emptyList()));
-            ((BaseMetaTileEntity) itemInvalid.bus.getBaseMetaTileEntity()).invalidate();
-            check(!validate(itemInvalid.admission), "an invalid native item tile cannot supply a prepared debit");
-        }
-        try (Fixture duringIndex = new Fixture()) {
-            advance(duringIndex.admission, null, Long.MAX_VALUE);
-            duringIndex.bus.getStackInSlot(0)
-                .getTagCompound()
-                .setString("origin", "changed-after-index");
-            advance(
-                duringIndex.admission,
-                bill(Arrays.asList(tagged(6, "ore")), Collections.emptyList()),
-                Long.MAX_VALUE);
+            CenterHatchIO.InputSnapshot snapshot = f.capture();
             check(
-                (Boolean) get(duringIndex.admission, "failed")
-                    || ready(duringIndex.admission) && !validate(duringIndex.admission),
-                "NBT changed after indexing is rejected during matching or the final live check");
+                snapshot.buildAtomicDebits(
+                    bill(Collections.singletonList(tagged(6, "ore")), Collections.singletonList(water(80, "process"))))
+                    == null,
+                "invalidated native fluid tile is excluded from single-tick snapshot");
         }
-        try (Fixture replacedOwner = new Fixture()) {
-            finish(replacedOwner.admission, bill(Arrays.asList(tagged(6, "ore")), Collections.emptyList()));
-            IGregTechTileEntity sameTile = replacedOwner.bus.getBaseMetaTileEntity();
+
+        // 4. Owner replacement on tile fails rollback cleanly without corrupting the new owner.
+        try (Fixture f = new Fixture()) {
+            CenterHatchIO.InputSnapshot snapshot = f.capture();
+            List<CenterPhase2Logic.DebitOperation> ops = snapshot
+                .buildAtomicDebits(bill(Collections.singletonList(tagged(6, "ore")), Collections.emptyList()));
+            check(ops != null && ops.size() == 2, "owner-replacement bill builds 2 item operations");
+            IGregTechTileEntity sameTile = f.bus.getBaseMetaTileEntity();
             MTEHatchInputBus replacement = new MTEHatchInputBus("admission_replacement", 1, new String[0], null);
             replacement.setBaseMetaTileEntity(sameTile);
             replacement.setInventorySlotContents(0, tagged(3, "ore"));
-            replacement.setInventorySlotContents(1, tagged(5, "ore"));
+            replacement.setInventorySlotContents(1, tagged(1, "ore"));
             check(
                 replacement.isValid() && sameTile.getMetaTileEntity() == replacement,
                 "replacement fixture retains a live native tile with a new valid inventory owner");
+            CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
             check(
-                !validate(replacedOwner.admission),
-                "same tile and matching stock cannot authorize an allocation owned by its previous meta tile");
-            check(
-                replacedOwner.bus.getStackInSlot(0).stackSize == 3 && replacedOwner.bus.getStackInSlot(1).stackSize == 5
-                    && replacement.getStackInSlot(0).stackSize == 3
-                    && replacement.getStackInSlot(1).stackSize == 5,
-                "owner replacement rejection leaves both old and new native inventories untouched");
+                !outcome.committed && !outcome.rolledBackCleanly,
+                "owner replacement reports dirty rollback so controller quarantines admissionFault");
         }
     }
 
     private static void shortagesNeverPay() throws Exception {
         for (boolean fluidShortage : new boolean[] { false, true }) {
             try (Fixture f = new Fixture()) {
+                CenterHatchIO.InputSnapshot snapshot = f.capture();
                 CenterPlanner.Batch bill = bill(
-                    Arrays.asList(tagged(fluidShortage ? 6 : 9, "ore")),
-                    Arrays.asList(water(fluidShortage ? 101 : 80, "process")));
-                advance(f.admission, bill, Long.MAX_VALUE);
+                    Collections.singletonList(tagged(fluidShortage ? 6 : 9, "ore")),
+                    Collections.singletonList(water(fluidShortage ? 101 : 80, "process")));
                 check(
-                    (Boolean) get(f.admission, "failed") && !ready(f.admission),
-                    "insufficient " + (fluidShortage ? "fluid" : "item") + " stock rejects the unpaid allocation");
-                f.unchanged("allocation failure leaves every original source untouched");
+                    snapshot.buildAtomicDebits(bill) == null,
+                    "insufficient " + (fluidShortage ? "fluid" : "item") + " stock rejects debit allocation");
+                f.unchanged("shortage rejection leaves every original source untouched");
             }
         }
     }
 
-    private static void reloadDiscardsUnpaidAllocationAndRetainsFault() throws Exception {
+    private static void faultIsolationAndReloadRetainsFault() throws Exception {
         try (Fixture f = new Fixture()) {
-            finish(f.admission, bill(Arrays.asList(tagged(6, "ore")), Arrays.asList(water(80, "process"))));
-            set(f.machine, "admission", f.admission);
+            // Quarantine sets admissionFault, deactivates controller, and surfaces PaymentFault in operationStatus.
+            invoke(
+                f.machine,
+                "quarantineSingleTickFault",
+                new Class<?>[] { IGregTechTileEntity.class, String.class, long.class },
+                f.machine.getBaseMetaTileEntity(),
+                "rollback_failed",
+                2L);
+            NBTTagCompound quarantined = (NBTTagCompound) get(f.machine, "admissionFault");
+            check(
+                quarantined != null && "rollback_failed".equals(quarantined.getString("Reason"))
+                    && quarantined.getLong("ActualAtFailure") == 2L
+                    && !f.machine.getBaseMetaTileEntity()
+                        .isActive(),
+                "quarantineSingleTickFault isolates failure into admissionFault and deactivates controller");
+            NBTTagCompound faultStatus = f.machine.operationStatus();
+            check(
+                faultStatus.getBoolean("PaymentFault") && !faultStatus.getBoolean("Active"),
+                "operationStatus exposes PaymentFault when admissionFault is active");
+            f.machine.clearAdmissionFault();
+            check(
+                get(f.machine, "admissionFault") == null && !f.machine.operationStatus()
+                    .getBoolean("PaymentFault"),
+                "clearAdmissionFault clears quarantined payment fault");
+
+            // Reload clears transient state with no partial-commit residue.
             NBTTagCompound saved = new NBTTagCompound();
             f.machine.saveNBTData(saved);
             f.machine.loadNBTData(saved);
             check(
-                get(f.machine, "admission") == null && get(f.machine, "planning") == null
-                    && get(f.machine, "paidOutput") == null
+                get(f.machine, "planning") == null && get(f.machine, "paidOutput") == null
                     && f.machine.mOutputItems == null,
-                "same-controller reload discards unpaid allocation, planning and prepared output");
+                "same-controller reload leaves no transient planning or unpaid output residue");
             MTEMineralIntegrationCenter loaded = center(f.world);
             loaded.loadNBTData(saved);
             check(
-                get(loaded, "admission") == null && get(loaded, "planning") == null && loaded.mOutputItems == null,
+                get(loaded, "planning") == null && get(loaded, "paidOutput") == null && loaded.mOutputItems == null,
                 "fresh-controller reload cannot restore or publish an unpaid bill");
-            f.unchanged("reloading unpaid preparation cannot debit fixture sources");
+            f.unchanged("reloading idle controller cannot debit fixture sources");
 
+            // Persistent partial-payment fault survives save/load, does not alias caller NBT, and blocks tickBatch.
             NBTTagCompound fault = new NBTTagCompound();
             fault.setString("Reason", "item");
             fault.setInteger("ActualAtFailure", 2);
@@ -334,7 +367,7 @@ final class CenterAdmissionStagingFixture {
         CenterPlanner.Batch batch = (CenterPlanner.Batch) unsafe.allocateInstance(CenterPlanner.Batch.class);
         set(batch, "consumed", items);
         set(batch, "consumedFluids", fluids);
-        set(batch, "outputs", Arrays.asList(new ItemStack(Items.iron_ingot, 2)));
+        set(batch, "outputs", Collections.singletonList(new ItemStack(Items.iron_ingot, 2)));
         return batch;
     }
 
@@ -344,34 +377,6 @@ final class CenterAdmissionStagingFixture {
 
     private static FluidStack water(int amount, String origin) {
         return taggedFluid(FluidRegistry.WATER, amount, "origin", origin);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Object, Integer> map(Object target, String name) throws Exception {
-        return (Map<Object, Integer>) get(target, name);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Object, Long> longMap(Object target, String name) throws Exception {
-        return (Map<Object, Long>) get(target, name);
-    }
-
-    private static void advance(Object admission, CenterPlanner.Batch bill, long deadline) throws Exception {
-        invoke(admission, "advance", new Class<?>[] { CenterPlanner.Batch.class, long.class }, bill, deadline);
-    }
-
-    private static boolean ready(Object admission) throws Exception {
-        return (Boolean) invoke(admission, "ready", new Class<?>[0]);
-    }
-
-    private static boolean validate(Object admission) throws Exception {
-        return (Boolean) invoke(admission, "validate", new Class<?>[0]);
-    }
-
-    private static void finish(Object admission, CenterPlanner.Batch bill) throws Exception {
-        for (int i = 0; i < 8 && !ready(admission) && !(Boolean) get(admission, "failed"); i++)
-            advance(admission, bill, Long.MAX_VALUE);
-        check(ready(admission), "bounded fixture bill allocation completes without failure");
     }
 
     private static BaseMetaTileEntity bind(MetaTileEntity hatch, SparseWorld world) {
@@ -389,7 +394,6 @@ final class CenterAdmissionStagingFixture {
         final MTEMineralIntegrationCenter machine;
         final MTEHatchInputBus bus;
         final MTEHatchInput first, second;
-        final Object admission;
 
         Fixture() throws Exception {
             world = world();
@@ -397,20 +401,22 @@ final class CenterAdmissionStagingFixture {
             bus = new MTEHatchInputBus("admission_input", 1, new String[0], null);
             first = new MTEHatchInput("admission_fluid_a", 1, new String[0], null);
             second = new MTEHatchInput("admission_fluid_b", 1, new String[0], null);
-            BaseMetaTileEntity inputTile = bind(bus, world);
+            bind(bus, world);
             bind(first, world);
             bind(second, world);
             bus.setInventorySlotContents(0, tagged(3, "ore"));
             bus.setInventorySlotContents(1, tagged(5, "ore"));
             first.setFillableStack(water(30, "process"));
             second.setFillableStack(water(70, "process"));
-            List<Object> slots = Arrays.asList(
-                construct(SLOT, new Class<?>[] { IGregTechTileEntity.class, int.class }, inputTile, 0),
-                construct(SLOT, new Class<?>[] { IGregTechTileEntity.class, int.class }, inputTile, 1));
-            List<Object> tanks = Arrays.asList(
-                construct(FLUID_SLOT, new Class<?>[] { MTEHatch.class }, first),
-                construct(FLUID_SLOT, new Class<?>[] { MTEHatch.class }, second));
-            admission = construct(ADMISSION, new Class<?>[] { OWNER, List.class, List.class }, machine, slots, tanks);
+        }
+
+        CenterHatchIO.InputSnapshot capture() {
+            return CenterHatchIO.captureSnapshot(
+                Collections.singletonList(bus),
+                Arrays.asList(first, second),
+                Collections.emptyList(),
+                null,
+                null);
         }
 
         void unchanged(String label) {

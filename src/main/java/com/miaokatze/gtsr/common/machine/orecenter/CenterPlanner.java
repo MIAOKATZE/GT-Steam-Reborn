@@ -44,9 +44,9 @@ public final class CenterPlanner {
     // Stable tower IDs: bronze, steel, titanium, tungsten steel, aluminium, stainless steel.
     private static final int[] STEAM = { 4000, 24000, 112000, 384000, 42000, 72000 },
         WIDTH = { 24, 48, 72, 136, 56, 60 }, BASE_PARALLEL = { 240, 960, 2160, 5440, 1120, 1440 },
-        VOLTAGE = { 32, 128, 512, 2048, 128, 128 }, CONTROL_EU = { 0, 32, 128, 512, 48, 64 };
+        CONTROL_EU = { 0, 32, 128, 512, 48, 64 };
     static final int[] HEAT = { 0, 0, 2700, 4500, 0, 0 };
-    private static final double[] MACHINE_SPEED = { 1, 2.5, 5.5, 11, 3, 3.75 }, GRADE_STEAM = { 1, 1.45, 2.1 };
+    private static final double[] MACHINE_SPEED = { 1, 2.5, 5.5, 11, 3, 3.75 };
     private static final int[] LOGISTICS_PARALLEL = { 240, 1440, 11520 };
     private static final CenterModule[] MODULES = CenterModule.values();
     private static volatile long startupWarmupNanos = -1;

@@ -483,16 +483,9 @@ final class TestLabCenterLongOutput implements TestLabTask {
         try {
             java.lang.reflect.Field lastBlocked = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
                 .findField(MTEMineralIntegrationCenter.class, "lastOutputBlocked");
-            if (lastBlocked.getBoolean(center)) return true;
-            java.lang.reflect.Field admission = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
-                .findField(MTEMineralIntegrationCenter.class, "admission");
-            Object value = admission.get(center);
-            if (value == null) return false;
-            java.lang.reflect.Field blocked = com.miaokatze.gtsr.common.dimension.testlab.TestLabReflect
-                .findField(value.getClass(), "outputBlocked");
-            return blocked.getBoolean(value);
+            return lastBlocked.getBoolean(center);
         } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Cannot observe native unpaid output rejection", failure);
+            throw new IllegalStateException("Cannot observe native output-blocked state", failure);
         }
     }
 

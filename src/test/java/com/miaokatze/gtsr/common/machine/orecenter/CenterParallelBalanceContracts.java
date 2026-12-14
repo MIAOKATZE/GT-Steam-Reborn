@@ -236,7 +236,7 @@ public final class CenterParallelBalanceContracts {
             CenterProcess.ELECTROLYZER, CenterProcess.FLUID_EXTRACTOR, CenterProcess.REACTOR, CenterProcess.FURNACE,
             CenterProcess.DRYER };
         int[] timePercent = { 10, 10, 10, 50, 50, 50, 50, 50, 50, 75, 75, 50 };
-        int[] energyPercent = { 50, 50, 50, 10, 10, 10, 10, 10, 10, 75, 75, 10 };
+        int[] energyPercent = { 50, 50, 50, 10, 10, 10, 10, 10, 10, 75, 75, 65 };
         int[] steamRate = { 2000, 500, 1000, 3000, 2000, 1000, 300, 1000, 600, 2400, 4000, 4000 };
         int[][] gradeSpeed = { { 1, 3, 10 }, { 1, 3, 10 }, { 1, 3, 10 }, { 1, 6, 48 }, { 1, 6, 48 }, { 1, 6, 48 },
             { 1, 6, 48 }, { 1, 6, 48 }, { 1, 6, 48 }, { 1, 9, 72 }, { 1, 9, 72 }, { 1, 6, 48 } };

@@ -39,7 +39,6 @@ public final class CenterGraph {
     public static final int BUS = -1;
     public static final int UNCONNECTED = -2;
     public static final int HANDOFF = -3;
-    public static final int AUTO_POSITION = Integer.MIN_VALUE;
     static final int MAX_DEPTH = 32;
     private static final int MAX_RULE_CHARACTERS = 24576;
 
@@ -188,53 +187,23 @@ public final class CenterGraph {
         public final int handoffGraphId;
         /** Integrated circuit number 0..24 (0 = unset). */
         public final int circuit;
-        public final int x, y;
         private final List<String> itemAuxWhitelist;
         private final List<String> fluidAuxWhitelist;
 
         public Node(CenterProcess process, int next) {
-            this(process, next, 0, 0, Collections.emptyList(), Collections.emptyList(), AUTO_POSITION, AUTO_POSITION);
+            this(process, next, 0, 0, Collections.emptyList(), Collections.emptyList());
         }
 
         public Node(CenterProcess process, int next, int circuit) {
-            this(
-                process,
-                next,
-                0,
-                circuit,
-                Collections.emptyList(),
-                Collections.emptyList(),
-                AUTO_POSITION,
-                AUTO_POSITION);
+            this(process, next, 0, circuit, Collections.emptyList(), Collections.emptyList());
         }
 
         public Node(CenterProcess process, int next, int handoffGraphId, int circuit) {
-            this(
-                process,
-                next,
-                handoffGraphId,
-                circuit,
-                Collections.emptyList(),
-                Collections.emptyList(),
-                AUTO_POSITION,
-                AUTO_POSITION);
+            this(process, next, handoffGraphId, circuit, Collections.emptyList(), Collections.emptyList());
         }
 
         public Node(CenterProcess process, int next, int handoffGraphId, int circuit, List<String> itemAuxWhitelist,
             List<String> fluidAuxWhitelist) {
-            this(
-                process,
-                next,
-                handoffGraphId,
-                circuit,
-                itemAuxWhitelist,
-                fluidAuxWhitelist,
-                AUTO_POSITION,
-                AUTO_POSITION);
-        }
-
-        public Node(CenterProcess process, int next, int handoffGraphId, int circuit, List<String> itemAuxWhitelist,
-            List<String> fluidAuxWhitelist, int x, int y) {
             if (process == null || next < HANDOFF || circuit < 0 || circuit > MAX_CIRCUIT) {
                 throw new IllegalArgumentException("Invalid processing node");
             }
@@ -247,18 +216,10 @@ public final class CenterGraph {
             if (circuit != 0 && !process.supportsCircuit()) {
                 throw new IllegalArgumentException("Process does not support integrated circuit: " + process);
             }
-            if (x != AUTO_POSITION && (x < -8192 || x > 8192)) {
-                throw new IllegalArgumentException("Node X outside canvas bounds: " + x);
-            }
-            if (y != AUTO_POSITION && (y < -8192 || y > 8192)) {
-                throw new IllegalArgumentException("Node Y outside canvas bounds: " + y);
-            }
             this.process = process;
             this.next = next;
             this.handoffGraphId = handoffGraphId;
             this.circuit = circuit;
-            this.x = x;
-            this.y = y;
             this.itemAuxWhitelist = validateItemAuxList(itemAuxWhitelist);
             this.fluidAuxWhitelist = validateFluidAuxList(fluidAuxWhitelist);
         }
@@ -298,36 +259,15 @@ public final class CenterGraph {
                 newNext == HANDOFF ? newHandoffGraphId : 0,
                 circuit,
                 itemAuxWhitelist,
-                fluidAuxWhitelist,
-                x,
-                y);
+                fluidAuxWhitelist);
         }
 
         public Node withCircuit(int newCircuit) {
-            return new Node(process, next, handoffGraphId, newCircuit, itemAuxWhitelist, fluidAuxWhitelist, x, y);
+            return new Node(process, next, handoffGraphId, newCircuit, itemAuxWhitelist, fluidAuxWhitelist);
         }
 
         public Node withAuxWhitelists(List<String> newItemAux, List<String> newFluidAux) {
-            return new Node(process, next, handoffGraphId, circuit, newItemAux, newFluidAux, x, y);
-        }
-
-        public Node withPosition(int newX, int newY) {
-            if (newX < -8192 || newX > 8192 || newY < -8192 || newY > 8192) {
-                throw new IllegalArgumentException("Node position outside canvas bounds");
-            }
-            return new Node(process, next, handoffGraphId, circuit, itemAuxWhitelist, fluidAuxWhitelist, newX, newY);
-        }
-
-        public Node withoutPosition() {
-            return new Node(
-                process,
-                next,
-                handoffGraphId,
-                circuit,
-                itemAuxWhitelist,
-                fluidAuxWhitelist,
-                AUTO_POSITION,
-                AUTO_POSITION);
+            return new Node(process, next, handoffGraphId, circuit, newItemAux, newFluidAux);
         }
 
         public boolean acceptsAuxiliaryItemKey(String itemKey) {
@@ -388,54 +328,13 @@ public final class CenterGraph {
             return process == other.process && next == other.next
                 && handoffGraphId == other.handoffGraphId
                 && circuit == other.circuit
-                && x == other.x
-                && y == other.y
                 && itemAuxWhitelist.equals(other.itemAuxWhitelist)
                 && fluidAuxWhitelist.equals(other.fluidAuxWhitelist);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(process, next, handoffGraphId, circuit, x, y, itemAuxWhitelist, fluidAuxWhitelist);
-        }
-    }
-
-    public static final class BusPosition {
-
-        public final int x, y;
-
-        public BusPosition(int x, int y) {
-            if (x < -8192 || x > 8192 || y < -8192 || y > 8192) {
-                throw new IllegalArgumentException("Bus position outside canvas bounds");
-            }
-            this.x = x;
-            this.y = y;
-        }
-
-        void save(NBTTagCompound graph, String key) {
-            NBTTagCompound position = new NBTTagCompound();
-            position.setInteger("X", x);
-            position.setInteger("Y", y);
-            graph.setTag(key, position);
-        }
-
-        static BusPosition load(NBTTagCompound graph, String key) {
-            NBTTagCompound position = graph.getCompoundTag(key);
-            return position.hasKey("X", 3) && position.hasKey("Y", 3)
-                ? new BusPosition(position.getInteger("X"), position.getInteger("Y"))
-                : null;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof BusPosition other)) return false;
-            return x == other.x && y == other.y;
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * x + y;
+            return Objects.hash(process, next, handoffGraphId, circuit, itemAuxWhitelist, fluidAuxWhitelist);
         }
     }
 
@@ -695,7 +594,6 @@ public final class CenterGraph {
     private final boolean runnable;
     private final boolean acceptsFluidOnly;
     private final boolean hasHandoff;
-    public final BusPosition inputPosition, outputPosition;
 
     public CenterGraph(int priority, boolean enabled, List<String> oreRules, List<Node> nodes) {
         this(0, "", priority, enabled, oreRules, nodes);
@@ -717,14 +615,12 @@ public final class CenterGraph {
             entryRoutes,
             excludedRules,
             Collections.emptyList(),
-            Collections.emptyList(),
-            null,
-            null);
+            Collections.emptyList());
     }
 
     public CenterGraph(long id, String name, int priority, boolean enabled, List<String> oreRules, List<Node> nodes,
         List<EntryRoute> entryRoutes, List<String> excludedRules, List<String> itemAuxWhitelist,
-        List<String> fluidAuxWhitelist, BusPosition inputPosition, BusPosition outputPosition) {
+        List<String> fluidAuxWhitelist) {
         if (nodes == null || oreRules == null || entryRoutes == null || excludedRules == null) {
             throw new IllegalArgumentException("Graph lists must not be null");
         }
@@ -743,8 +639,6 @@ public final class CenterGraph {
         this.enabled = enabled;
         this.id = id;
         this.name = name;
-        this.inputPosition = inputPosition;
-        this.outputPosition = outputPosition;
         this.rules = immutableRules(oreRules);
         this.nodes = Collections.unmodifiableList(new ArrayList<>(nodes));
         this.entryRoutes = Collections.unmodifiableList(new ArrayList<>(entryRoutes));
@@ -859,9 +753,7 @@ public final class CenterGraph {
             entries,
             excludedRules,
             itemAuxWhitelist,
-            fluidAuxWhitelist,
-            inputPosition,
-            outputPosition);
+            fluidAuxWhitelist);
     }
 
     public CenterGraph withId(long replacement) {
@@ -875,25 +767,7 @@ public final class CenterGraph {
             entryRoutes,
             excludedRules,
             itemAuxWhitelist,
-            fluidAuxWhitelist,
-            inputPosition,
-            outputPosition);
-    }
-
-    public CenterGraph withBusPositions(BusPosition input, BusPosition output) {
-        return new CenterGraph(
-            id,
-            name,
-            priority,
-            enabled,
-            rules,
-            nodes,
-            entryRoutes,
-            excludedRules,
-            itemAuxWhitelist,
-            fluidAuxWhitelist,
-            input,
-            output);
+            fluidAuxWhitelist);
     }
 
     public CenterGraph withAuxWhitelists(List<String> newItemAux, List<String> newFluidAux) {
@@ -907,9 +781,7 @@ public final class CenterGraph {
             entryRoutes,
             excludedRules,
             newItemAux,
-            newFluidAux,
-            inputPosition,
-            outputPosition);
+            newFluidAux);
     }
 
     public boolean matchesItemKey(String itemKey, String[] tags) {
@@ -1273,9 +1145,7 @@ public final class CenterGraph {
             && entryRoutes.equals(other.entryRoutes)
             && excludedRules.equals(other.excludedRules)
             && itemAuxWhitelist.equals(other.itemAuxWhitelist)
-            && fluidAuxWhitelist.equals(other.fluidAuxWhitelist)
-            && Objects.equals(inputPosition, other.inputPosition)
-            && Objects.equals(outputPosition, other.outputPosition);
+            && fluidAuxWhitelist.equals(other.fluidAuxWhitelist);
     }
 
     @Override
@@ -1290,8 +1160,6 @@ public final class CenterGraph {
             entryRoutes,
             excludedRules,
             itemAuxWhitelist,
-            fluidAuxWhitelist,
-            inputPosition,
-            outputPosition);
+            fluidAuxWhitelist);
     }
 }

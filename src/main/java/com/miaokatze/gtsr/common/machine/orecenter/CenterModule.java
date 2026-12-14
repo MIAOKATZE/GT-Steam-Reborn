@@ -17,7 +17,7 @@ public enum CenterModule {
     EXTRACTOR("extractor", 1, 1, 600, 12),
     REACTOR("reactor", 2, 1, 2400, 32, 75, 75, 9, 72),
     FURNACE("furnace", 2, 1, 4000, 64, 75, 75, 9, 72),
-    DRYER("dryer", 3, 1, 4000, 64),
+    DRYER("dryer", 3, 1, 4000, 64, 50, 65, 6, 48),
     SPEED("speed", 0, 0, 0, 0),
     PARALLEL("parallel", 0, 0, 0, 0),
     YIELD("yield", 0, 0, 0, 0),
@@ -120,10 +120,6 @@ public enum CenterModule {
     public long baySteamHoldSum(int bayCount) {
         if (bayCount < 0) throw new IllegalArgumentException("Negative bay count: " + bayCount);
         return (long) steamRate * bayCount;
-    }
-
-    public double timeMultiplier(int grade) {
-        return recipeTimePercent / (100.0 * gradeSpeed(grade));
     }
 
     /** Effective recipe duration multiplier using linearly summed bay speeds. */

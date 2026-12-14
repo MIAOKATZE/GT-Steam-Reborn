@@ -3,9 +3,7 @@ package com.miaokatze.gtsr.common.machine.orecenter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,7 +73,6 @@ import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
@@ -133,7 +130,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private static int budgetTick = Integer.MIN_VALUE;
     private static long workInTick;
     private static final long PLANNING_WORLD_NANOS = 650_000;
-    private static final int PREPARATION_TICKS = 10;
 
     /**
      * Pure-Java steady-state gate helpers (zero MC/GT {@code <clinit>} dependency).
@@ -159,7 +155,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
-    private long controllerDeadline;
     private boolean lastTowerFireboxWorking;
     private boolean towerFireboxSynced;
     private int installedModuleCount;
@@ -223,13 +218,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private final ChainCompiler<ItemId, FluidId, GTRecipe> chainCompiler = new ChainCompiler<>();
     private long planEpoch = 1L;
     private CenterPlanner.Session planning;
-    private Admission admission;
     private CenterBatchOutput.Prepared paidOutput;
     // Unexpected native partial payment is quarantined, never silently retried as a fresh unpaid batch.
     private NBTTagCompound admissionFault;
-    // Unpaid preparation is deliberately transient. Only committed products belong to the saved batch journal.
-    private int preparationElapsed;
-    private long preparationLastTick = Long.MIN_VALUE;
     private int planningRootLimit = CenterPlanner.MAX_ROOTS;
     private boolean plannedBatchMode;
     private boolean queueMode;
@@ -567,7 +558,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private void bindHatches(IGregTechTileEntity te) {
         discardPlanning();
-        admission = null;
         inputFluidSlots = null;
         kernel.wakeUp();
         clearHatches();
@@ -827,7 +817,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private IdleReason resolveCurrentIdleReason() {
         IGregTechTileEntity te = getBaseMetaTileEntity();
-        boolean running = elapsed < totalTicks || isPreparing();
+        boolean running = elapsed < totalTicks;
         boolean allowed = te != null && te.isAllowedToWork();
         boolean formed = mMachine && te != null && structure.isExecutionReady(te);
         boolean maintenance = admissionFault != null || isModuleMigrationPending();
@@ -913,7 +903,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (admissionFault == null) return false;
         admissionFault = null;
         discardPlanning();
-        admission = null;
         planningRootLimit = maxPlanningRoots();
         nextProbe = 0;
         kernel.wakeUp();
@@ -1119,31 +1108,19 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setInteger("Graphs", graphs.size());
         tag.setInteger("Elapsed", elapsed);
         tag.setInteger("Duration", totalTicks);
-        boolean preparing = isPreparing();
-        tag.setBoolean("Preprocessing", preparing);
-        tag.setString("WorkStage", workStage());
         if (admissionFault != null) tag.setBoolean("PaymentFault", true);
-        tag.setInteger("PreparationElapsed", preparationElapsed);
-        if (preparing) {
-            tag.setInteger("Elapsed", Math.min(PREPARATION_TICKS - 1, preparationElapsed));
-            tag.setInteger("Duration", PREPARATION_TICKS);
-        }
         tag.setLong("Energy", energyTotal);
         tag.setInteger("BatchModules", batchModules);
         tag.setInteger("BatchRounds", batchRounds);
         tag.setLong("Steam", steamTotal);
         writeBillDetails(tag, "");
-        if (preparing) {
-            tag.setLong("Energy", 0);
-            tag.setLong("Steam", 0);
-        }
         SteamGrade steam = STEAMS[steamKind];
         SteamFuel fuel = SteamFuel.values()[steamKind];
         int divisor = baseWorkTicks == 0 ? steam.getDivisor() : steamDivisor(fuel, fixedSteamSettlement);
         long units = fixedSteamSettlement ? batchSteamUnits : tickCeiling(steamTotal, divisor);
         tag.setInteger("SteamDensity", divisor);
-        tag.setLong("SteamUnits", preparing ? 0 : units);
-        if (totalTicks > 0 && !preparing) {
+        tag.setLong("SteamUnits", units);
+        if (totalTicks > 0) {
             int paymentTicks = !fixedSteamSettlement && baseWorkTicks > 0 ? baseWorkTicks : totalTicks;
             int work = !fixedSteamSettlement && baseWorkTicks > 0 ? Math.min(fuel.speed(), paymentTicks) : 1;
             long peakSteam = baseWorkTicks == 0 ? SteamWorkBudget.peak(units, paymentTicks, 1)
@@ -1333,7 +1310,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     @Override
     public void onPostTick(IGregTechTileEntity te, long tick) {
-        controllerDeadline = System.nanoTime() + 850_000;
         long measured = CenterTickTiming.begin();
         try {
             tickCenter(te, tick);
@@ -1379,33 +1355,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private void discardPlanning() {
         planning = null;
-        admission = null;
-    }
-
-    private boolean isPreparing() {
-        return (planning != null || admission != null) && elapsed >= totalTicks
-            && pendingItems.isEmpty()
-            && pendingFluids.isEmpty();
-    }
-
-    public String workStage() {
-        if (admissionFault != null) return "payment_fault";
-        if (elapsed < totalTicks) return "processing";
-        if (isPreparing())
-            return preparationElapsed < 5 || planning == null || !planning.routingReady() ? "species" : "quantity";
-        return "idle";
     }
 
     private void mirrorProgress() {
-        // The waiting recipe uses GT's normal progress channel, without publishing unpaid products.
-        mProgresstime = isPreparing() ? Math.min(PREPARATION_TICKS - 1, preparationElapsed) : elapsed;
-        mMaxProgresstime = isPreparing() ? PREPARATION_TICKS : totalTicks;
-    }
-
-    private void advancePreparation(long tick) {
-        if (planning == null && admission == null || preparationLastTick == tick) return;
-        preparationLastTick = tick;
-        preparationElapsed = Math.min(PREPARATION_TICKS, preparationElapsed + 1);
+        mProgresstime = elapsed;
+        mMaxProgresstime = totalTicks;
     }
 
     private void flushDirtyBoundary(IGregTechTileEntity te) {
@@ -1474,7 +1428,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         totalTicks = elapsed = 0;
         tryStartSingleTickBatch(te, tick);
-        boolean activeNow = (elapsed < totalTicks || isPreparing()) && te.isAllowedToWork();
+        boolean activeNow = elapsed < totalTicks && te.isAllowedToWork();
         setActiveIfChanged(te, activeNow);
         if (activeNow) {
             visual.advanced(te.getTimer());
@@ -1617,13 +1571,14 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     .onIdle(tick);
                 return;
             }
-            SingleTickCommitResult res = commitSingleTick(te, batch, tier, snapshot);
-            if (!res.debited) {
-                lastOutputBlocked = res.outputBlocked;
+            SingleTickCommitResult[] commitOut = new SingleTickCommitResult[1];
+            if (!commit(te, batch, tier, snapshot, commitOut)) {
+                lastOutputBlocked = commitOut[0] != null && commitOut[0].outputBlocked;
                 kernel.backoff()
                     .onIdle(tick);
                 return;
             }
+            SingleTickCommitResult res = commitOut[0];
             executedOps = res.operations;
             committedBatch = batch;
             preparedOutput = res.preparedOutput;
@@ -1750,11 +1705,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
-    private SingleTickCommitResult commitSingleTick(IGregTechTileEntity te, CenterPlanner.Batch batch, int tier,
-        CenterHatchIO.InputSnapshot snapshot) {
+    private boolean commit(IGregTechTileEntity te, CenterPlanner.Batch batch, int tier,
+        CenterHatchIO.InputSnapshot snapshot, SingleTickCommitResult[] out) {
         long validationTime = CenterTickTiming.begin();
         if (!structure.isNewBatchReady(te) || (batch.consumed.isEmpty() && batch.consumedFluids.isEmpty()))
-            return SingleTickCommitResult.failed(false);
+            return false;
         long liveMaxHatchEu = maxEnergyHatchEuPerTick();
         if (!debugIgnoreEnergy && batch.maxRequiredEut > liveMaxHatchEu) {
             lastBlockedByEnergyTier = true;
@@ -1767,16 +1722,18 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 + " ("
                 + liveMaxHatchEu
                 + " EU/t)";
-            return SingleTickCommitResult.failed(false);
+            return false;
         }
         boolean meOutput = hasMeOutput();
         double capacity = outputCapacityRatio(batch, meOutput);
         if (capacity < 1) {
             if (batch.roots > 1 && !meOutput) planningRootLimit = Math.max(1, (int) (batch.roots * capacity));
-            return SingleTickCommitResult.failed(true);
+            out[0] = SingleTickCommitResult.failed(true);
+            return false;
         }
         if (!meOutput && !batch.outputFluids.isEmpty() && stageFluidOutputs(batch.outputFluids) == null) {
-            return SingleTickCommitResult.failed(true);
+            out[0] = SingleTickCommitResult.failed(true);
+            return false;
         }
         SteamFuelAccount nextSteamAccount = steamAccount;
         SteamFuel creditedFuel = steamAccount.fuel();
@@ -1798,20 +1755,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (accepted < 0) accepted = chooseSteam(batch, tier, supply, ingredientReservations, nextSteamAccount);
             if (accepted < 0) {
                 lastBlockedBySteam = true;
-                return SingleTickCommitResult.failed(false);
+                return false;
             }
         }
         SteamFuel fuel = SteamFuel.values()[accepted];
         int duration = steamDuration(batch.ticks, fuel);
         if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) {
             lastBlockedByEnergy = true;
-            return SingleTickCommitResult.failed(false);
+            return false;
         }
         CenterBatchOutput.Prepared prepared = new CenterBatchOutput.Prepared(batch.outputs);
         prepared.advance(Long.MAX_VALUE);
         List<CenterPhase2Logic.DebitOperation> operations = snapshot.buildAtomicDebits(batch);
         if (operations == null) {
-            return SingleTickCommitResult.failed(false);
+            return false;
         }
         CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_VALIDATION, validationTime);
         long debitTime = CenterTickTiming.begin();
@@ -1821,9 +1778,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (!outcome.rolledBackCleanly) {
                 quarantineSingleTickFault(te, "single_tick_debit", outcome.actualAtFailure);
             }
-            return SingleTickCommitResult.failed(false);
+            return false;
         }
-        return SingleTickCommitResult.ok(operations, prepared, accepted, duration, nextSteamAccount);
+        out[0] = SingleTickCommitResult.ok(operations, prepared, accepted, duration, nextSteamAccount);
+        return true;
     }
 
     private void publishCommittedBatch(IGregTechTileEntity te, CenterPlanner.Batch batch, int accepted, int duration,
@@ -1861,7 +1819,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         pendingItems.addAll(batch.outputs);
         pendingFluids.addAll(batch.outputFluids);
         paidOutput = preparedOutput;
-        admission = null;
         lastOutputBlocked = false;
         planningRootLimit = maxPlanningRoots();
         mirrorBatchOutputs();
@@ -1876,34 +1833,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         admissionFault.setLong("ActualAtFailure", actual);
         admissionFault.setLong("Sequence", sequence + 1);
         discardPlanning();
-        admission = null;
         te.setActive(false);
         kernel.maintenance()
             .consumeDirtyOnBoundary();
         te.markDirty();
-    }
-
-    private void advancePlanning(IGregTechTileEntity te, long tick, boolean allowCommit) {
-        if (!te.isAllowedToWork()) return;
-        if (tick < nextProbe) return;
-        advancePreparation(tick);
-        // Leave room for the final non-interruptible native lookup or inventory operation.
-        if (!hasTickBudget()) return;
-        long start = System.nanoTime();
-        long slice = allowCommit ? 450_000 : 350_000;
-        long deadline = start + Math.min(slice, PLANNING_WORLD_NANOS - workInTick);
-        // Output and preparation share this controller tick: never grant a fresh slice after an expensive delivery.
-        if (controllerDeadline != 0) deadline = Math.min(deadline, controllerDeadline);
-        if (deadline - start <= 100_000) return;
-        long measured = CenterTickTiming.begin();
-        long callStart = measured == 0 ? 0 : System.nanoTime();
-        try {
-            planTick(te, tick, plannedTier, plannedMask, allowCommit, deadline);
-        } finally {
-            long callEnd = System.nanoTime();
-            workInTick += callEnd - start;
-            CenterTickTiming.planning(te, measured, callStart, callEnd);
-        }
     }
 
     private void refreshFormation(IGregTechTileEntity te, long tick) {
@@ -1961,188 +1894,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
-    private void planTick(IGregTechTileEntity te, long tick, int tier, int mask, boolean allowCommit, long deadline) {
-        if (planning == null) {
-            long snapshot = CenterTickTiming.begin();
-            try {
-                openPlanningSession(te, tick, tier, mask, deadline);
-            } finally {
-                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SNAPSHOT, snapshot);
-            }
-            if (planning == null) return;
-        }
-        // From tick five, overlap live-source indexing with the existing recipe planner. No source is reserved yet.
-        if (preparationElapsed >= 5 && admission != null) advanceAdmission(te, planning.batch(), deadline);
-        long graph = CenterTickTiming.begin();
-        boolean timed = graph != 0;
-        long queries = timed ? planning.nativeRecipeQueries() : 0;
-        long hits = timed ? planning.reusedRecipeQueries() : 0;
-        long routeHits = timed ? routeCache.hits() : 0;
-        int routeChecks = timed ? planning.routeChecks() : 0;
-        int stockEntries = timed ? planning.stockViewEntries() : 0;
-        boolean ready = planning.advanceUntil(64, deadline, timed);
-        if (timed) CenterTickTiming.graph(
-            te,
-            graph,
-            planning,
-            planning.nativeRecipeQueries() - queries,
-            planning.reusedRecipeQueries() - hits,
-            routeCache.hits() - routeHits,
-            planning.routeChecks() - routeChecks,
-            planning.stockViewEntries() - stockEntries);
-        queueParallel = planning.parallelLimit();
-        if (!ready) return;
-        CenterPlanner.Batch batch = planning.batch();
-        if (batch != null && admission != null && preparationElapsed >= 5) {
-            advanceAdmission(te, batch, deadline);
-            if (admission.failed) {
-                discardPlanning();
-                admission = null;
-                nextProbe = tick + 1;
-                return;
-            }
-            if (!admission.ready()) return;
-        }
-        // An already-paid batch remains the only transaction allowed to own the output buffer.
-        if (batch != null && (!allowCommit || preparationElapsed < PREPARATION_TICKS)) return;
-        if (batch != null && !structure.isNewBatchReady(te)) {
-            awaitingStructureReview = true;
-            return;
-        }
-        // Keep a ready plan for the next tick instead of stacking the atomic inventory transaction onto spent time.
-        if (batch != null && System.nanoTime() >= deadline - 100_000) return;
-        int retryLimit = planning.smallerRootLimit();
-        int queueLimit = Math.max(1, planning.parallelLimit());
-        CenterPlanner.Session completedPlan = planning;
-        planning = null;
-        if (retryLimit > 0) {
-            admission = null;
-            if (queueMode && retryLimit < queueLimit) {
-                if (planningRootLimit > queueLimit) {
-                    planningRootLimit = queueLimit;
-                    return;
-                }
-                planningRootLimit = maxPlanningRoots();
-                nextProbe = tick + 20;
-                return;
-            }
-            planningRootLimit = retryLimit;
-            return;
-        }
-        if (queueMode && batch == null) planningRootLimit = maxPlanningRoots();
-        if (batch == null) {
-            recordPlannerDiagnostics(completedPlan);
-            admission = null;
-        }
-        nextProbe = tick + 20;
-        if (batch != null) {
-            long measured = CenterTickTiming.begin();
-            try {
-                if (commit(te, batch, tier)) {
-                    clearPlannerBlockers();
-                    nextProbe = tick + 1;
-                } else if (admission != null && admission.outputBlocked) {
-                    lastOutputBlocked = true;
-                    // Retain the unpaid plan while waiting for output space, never the native output transaction.
-                    planning = completedPlan;
-                } else admission = null;
-            } finally {
-                CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT, measured);
-            }
-        }
-    }
-
-    /**
-     * Zero-allocation fast pre-check before opening an {@link Admission}: respects ME input buses,
-     * {@link IDualInputHatch} / {@link IRecipeProcessingAwareHatch} hatches, physical item buses,
-     * and fluid-only graphs when fluid hatches hold stock.
-     */
-    private boolean canSkipEmptyAdmission() {
-        boolean hasMeInputBus = false;
-        boolean hasDualOrAwareHatch = false;
-        boolean hasPhysicalItem = false;
-        if (!mDualInputHatches.isEmpty()) {
-            for (int i = 0, n = mDualInputHatches.size(); i < n; i++) {
-                if (isValidDualHatch(mDualInputHatches.get(i))) {
-                    hasDualOrAwareHatch = true;
-                    break;
-                }
-            }
-        }
-        for (int i = 0, n = mInputBusses.size(); i < n && !hasDualOrAwareHatch; i++) {
-            MTEHatchInputBus bus = mInputBusses.get(i);
-            if (bus == null || !bus.isValid()) continue;
-            if (bus.getClass() == MTEHatchInputBusME.class) {
-                hasMeInputBus = true;
-                break;
-            }
-            if (bus instanceof IRecipeProcessingAwareHatch) {
-                hasDualOrAwareHatch = true;
-                break;
-            }
-            if (bus instanceof MTEHatchInputBusCompressed packed) {
-                var inv = packed.getAEInventory();
-                for (int s = 0, slots = inv.getSlots(); s < slots; s++) {
-                    var stock = inv.getAEStackInSlot(s);
-                    if (stock != null && stock.getStackSize() > 0) {
-                        hasPhysicalItem = true;
-                        break;
-                    }
-                }
-            } else {
-                IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
-                for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
-                    if (!bus.isValidSlot(s)) continue;
-                    ItemStack stack = tile.getStackInSlot(s);
-                    if (stack != null && stack.stackSize > 0 && !isVirtualCircuitStack(stack)) {
-                        hasPhysicalItem = true;
-                        break;
-                    }
-                }
-            }
-            if (hasPhysicalItem) break;
-        }
-        boolean hasFluidOnlyGraph = false;
-        if (!hasMeInputBus && !hasDualOrAwareHatch && !hasPhysicalItem) {
-            for (int i = 0, n = graphs.size(); i < n; i++) {
-                CenterGraph g = graphs.get(i);
-                if (g.enabled && g.acceptsFluidOnly()) {
-                    hasFluidOnlyGraph = true;
-                    break;
-                }
-            }
-        }
-        boolean hasInputFluid = false;
-        if (hasFluidOnlyGraph) {
-            for (int i = 0, n = mInputHatches.size(); i < n; i++) {
-                MTEHatchInput hatch = mInputHatches.get(i);
-                if (hatch == null || !hatch.isValid()) continue;
-                if (CenterMeInputs.supportsFluid(hatch) || hatch instanceof IRecipeProcessingAwareHatch) {
-                    hasInputFluid = true;
-                    break;
-                }
-                if (hatch instanceof MTEHatchMultiInput multi) {
-                    for (FluidStack f : multi.getStoredFluid()) {
-                        if (f != null && f.amount > 0) {
-                            hasInputFluid = true;
-                            break;
-                        }
-                    }
-                } else {
-                    FluidStack f = hatch.getFluid();
-                    if (f != null && f.amount > 0) hasInputFluid = true;
-                }
-                if (hasInputFluid) break;
-            }
-        }
-        return CenterPhase2Logic.shouldSkipEmptyAdmission(
-            hasMeInputBus,
-            hasDualOrAwareHatch,
-            hasPhysicalItem,
-            hasFluidOnlyGraph,
-            hasInputFluid);
-    }
-
     private static boolean hasFluidOnlyGraph(List<CenterGraph> sourceGraphs) {
         if (sourceGraphs == null) return false;
         for (int i = 0, n = sourceGraphs.size(); i < n; i++) {
@@ -2150,107 +1901,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (g.enabled && g.acceptsFluidOnly()) return true;
         }
         return false;
-    }
-
-    private void openPlanningSession(IGregTechTileEntity te, long tick, int tier, int mask, long deadline) {
-        if (admission == null) {
-            if (canSkipEmptyAdmission()) {
-                lastHadAnyInput = false;
-                clearPlannerBlockers();
-                planningRootLimit = maxPlanningRoots();
-                nextProbe = tick + 20;
-                return;
-            }
-            int[][] counts = new int[MODULES.length][3];
-            int[] best = new int[MODULES.length];
-            int logistics = 0;
-            for (int i = 0; i < grades.length; i++) if (grades[i] > 0 && (mask & 1 << (i / 6)) != 0) {
-                CenterModule module = MODULES[modules[i]];
-                if (!module.acceptsGrade(grades[i], tier) || !structure.moduleIntact(te, i, module, grades[i]))
-                    continue;
-                best[module.ordinal()] = Math.max(best[module.ordinal()], grades[i]);
-                counts[module.ordinal()][grades[i] - 1]++;
-                if (module == CenterModule.LOGISTICS) logistics += grades[i];
-            }
-            if (logistics == 0) {
-                nextProbe = tick + 20;
-                return;
-            }
-            List<CenterGraph> live = configuredGraphs ? assignedGraphs(logistics) : defaultGraphs(best);
-            admission = new Admission();
-            admission.sourceGraphs = live;
-            admission.moduleCounts = counts;
-            preparationElapsed = 0;
-            preparationLastTick = Long.MIN_VALUE;
-            advancePreparation(tick);
-        }
-        if (admission.discoveringSources()) {
-            long measured = CenterTickTiming.begin();
-            try {
-                if (!admission.discoverSources(deadline)) return;
-            } finally {
-                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_DISCOVERY, measured);
-            }
-        }
-        if (admission.phase < 2) {
-            long measured = CenterTickTiming.begin();
-            try {
-                admission.advance(null, deadline);
-            } finally {
-                CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_STOCK, measured);
-            }
-            if (admission.phase < 2) return;
-        }
-        boolean allowFluidOnly = hasFluidOnlyGraph(admission.sourceGraphs) && !admission.fluidSnapshots.isEmpty();
-        if (admission.itemSnapshots.isEmpty() && !allowFluidOnly) {
-            lastHadAnyInput = false;
-            clearPlannerBlockers();
-            admission = null;
-            planningRootLimit = maxPlanningRoots();
-            nextProbe = tick + 20;
-            return;
-        }
-        lastHadAnyInput = true;
-        if (System.nanoTime() >= deadline) return;
-        long fragments = CenterTickTiming.begin();
-        boolean fluidsReady;
-        try {
-            if (admission.fluidFragments == null) admission.fluidFragments = new FluidFragments(
-                admission.fluidSnapshots,
-                admission.fluidAmounts,
-                CenterPlanner.MAX_OUTPUTS);
-            fluidsReady = admission.fluidFragments.advance(deadline);
-        } finally {
-            CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_FLUID_FRAGMENTS, fragments);
-        }
-        if (!fluidsReady || System.nanoTime() >= deadline) return;
-        long setup = CenterTickTiming.begin();
-        CenterGraph.CompiledGraphSet precompiled = compiledGraphs;
-        planning = new CenterPlanner.Session(
-            admission.sourceGraphs,
-            admission.itemSnapshots.toArray(new ItemStack[0]),
-            admission.fluidFragments.result.toArray(new FluidStack[0]),
-            admission.moduleCounts,
-            tier,
-            Integer.bitCount(mask),
-            maxEnergyHatchEuPerTick(),
-            getMaxInputEu(),
-            CenterPlanner.HEAT[tier],
-            getBaseMetaTileEntity().getWorld()
-                .getSeed() ^ sequence ^ (long) te.getXCoord() * 341873128712L ^ (long) te.getZCoord() * 132897987541L,
-            debugIgnoreFluids,
-            debugIgnoreEnergy,
-            planningRootLimit,
-            plannedBatchMode ? getMaxBatchSize() : 1,
-            routeCache,
-            graphRevision,
-            precompiled,
-            maxAcceptedSteamSpeedTenths(tier, admission.tanks),
-            chainCompiler,
-            planEpoch);
-        planning.queueMode(queueMode);
-        advancePreparation(tick);
-        CenterTickTiming.end(te, CenterTickTiming.Stage.INPUT_SESSION, setup);
     }
 
     private List<CenterGraph> assignedGraphs(int logistics) {
@@ -2279,250 +1929,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         defaultRoute = Collections.singletonList(new CenterGraph(0, true, Collections.emptyList(), nodes));
         defaultRouteKey = key;
         return defaultRoute;
-    }
-
-    private void advanceAdmission(IGregTechTileEntity te, CenterPlanner.Batch batch, long deadline) {
-        long measured = CenterTickTiming.begin();
-        try {
-            admission.advance(batch, deadline);
-        } finally {
-            CenterTickTiming.end(te, CenterTickTiming.Stage.PAYMENT_PREPARATION, measured);
-        }
-    }
-
-    private boolean commit(IGregTechTileEntity te, CenterPlanner.Batch batch, int tier) {
-        long validationTime = CenterTickTiming.begin();
-        if (admission != null) admission.outputBlocked = false;
-        if (!structure.isNewBatchReady(te) || (batch.consumed.isEmpty() && batch.consumedFluids.isEmpty()))
-            return false;
-        // Re-verify Energy Hatch Voltage-Tier Gate at commit time so hatch swaps mid-planning can never bypass it.
-        long liveMaxHatchEu = maxEnergyHatchEuPerTick();
-        if (!debugIgnoreEnergy && batch.maxRequiredEut > liveMaxHatchEu) {
-            lastBlockedByEnergyTier = true;
-            lastIdleRequiredEut = batch.maxRequiredEut;
-            lastIdleAvailableEut = liveMaxHatchEu;
-            lastIdleDetail = voltageTierLabel(batch.maxRequiredEut) + " ("
-                + batch.maxRequiredEut
-                + " EU/t) > "
-                + voltageTierLabel(liveMaxHatchEu)
-                + " ("
-                + liveMaxHatchEu
-                + " EU/t)";
-            return false;
-        }
-        boolean meOutput = hasMeOutput();
-        double capacity = outputCapacityRatio(batch, meOutput);
-        if (capacity < 1) {
-            lastOutputBlocked = true;
-            if (admission != null && meOutput) admission.outputBlocked = true;
-            if (batch.roots > 1 && !meOutput) planningRootLimit = Math.max(1, (int) (batch.roots * capacity));
-            return false;
-        }
-        Admission payment = admission;
-        if (payment == null || payment.batch != batch || !payment.ready() || !payment.validate()) return false;
-        // Total tank capacity only bounds the batch size. Native staging also checks fluid identity and locks.
-        if (!meOutput && !batch.outputFluids.isEmpty() && stageFluidOutputs(batch.outputFluids) == null) {
-            lastOutputBlocked = true;
-            payment.outputBlocked = true;
-            return false;
-        }
-        Map<Slot, Integer> debits = payment.debits;
-        Map<FluidSlot, Long> ingredients = payment.ingredients;
-        SteamFuelAccount nextSteamAccount = steamAccount;
-        SteamFuel creditedFuel = steamAccount.fuel();
-        if (!fixedSteamSettlement && creditedFuel != null) nextSteamAccount = steamAccount
-            .withBillingDivisor(steamDivisor(creditedFuel, false), steamDivisor(creditedFuel, true));
-        int accepted = 0;
-        if (!debugIgnoreFluids) {
-            List<FluidSlot> dedicated = steamSlots();
-            List<FluidSlot> supply = new ArrayList<>(dedicated);
-            supply.addAll(payment.tanks);
-            accepted = chooseSteam(batch, tier, dedicated, ingredients, nextSteamAccount);
-            if (accepted < 0) accepted = chooseSteam(batch, tier, supply, ingredients, nextSteamAccount);
-            if (accepted < 0) {
-                lastBlockedBySteam = true;
-                return false;
-            }
-        }
-        SteamFuel fuel = SteamFuel.values()[accepted];
-        int duration = steamDuration(batch.ticks, fuel);
-        if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) {
-            lastBlockedByEnergy = true;
-            return false;
-        }
-        CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_VALIDATION, validationTime);
-        long debitTime = CenterTickTiming.begin();
-        // AE inventory hooks publish each quantity change. Persist each touched bus once per paid batch.
-        Set<MTEHatchInputBusCompressed> compressed = null;
-        List<IRecipeProcessingAwareHatch> awareWindow = startAwareHatchWindow();
-        int totalOps = debits.size() + ingredients.size();
-        List<CenterPhase2Logic.DebitOperation> operations = new ArrayList<>(totalOps);
-        boolean[] opIsItem = new boolean[totalOps];
-        int opIndex = 0;
-        final int itemCount = debits.size();
-        // Phase 1: reversible physical/compressed/dual item slots first, then physical/multi fluid slots.
-        for (var debit : debits.entrySet()) {
-            Slot slot = debit.getKey();
-            if (slot instanceof MeSlot) continue;
-            ItemStack expected = payment.itemIdentity.get(slot);
-            if (slot instanceof CompressedSlot cSlot) {
-                if (compressed == null) compressed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-                compressed.add(cSlot.bus);
-            }
-            opIsItem[opIndex++] = true;
-            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long amount) {
-                    int qty = (int) amount;
-                    return slot instanceof CompressedSlot cSlot ? cSlot.extract(qty) : slot.take(qty);
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    return slot.restore(expected, (int) amount);
-                }
-            }, debit.getValue()));
-        }
-        for (var debit : ingredients.entrySet()) {
-            FluidSlot slot = debit.getKey();
-            if (slot instanceof MeFluidSlot) continue;
-            FluidStack expected = payment.fluidIdentity.get(slot);
-            opIsItem[opIndex++] = false;
-            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long amount) {
-                    return slot.takeLong(amount);
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    return slot.restore(expected, amount);
-                }
-            }, debit.getValue()));
-        }
-        // Phase 2: irreversible/compensation-only ME item and ME fluid slots last.
-        for (var debit : debits.entrySet()) {
-            Slot slot = debit.getKey();
-            if (!(slot instanceof MeSlot)) continue;
-            ItemStack expected = payment.itemIdentity.get(slot);
-            opIsItem[opIndex++] = true;
-            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long amount) {
-                    return slot.take((int) amount);
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    return slot.restore(expected, (int) amount);
-                }
-            }, debit.getValue()));
-        }
-        for (var debit : ingredients.entrySet()) {
-            FluidSlot slot = debit.getKey();
-            if (!(slot instanceof MeFluidSlot)) continue;
-            FluidStack expected = payment.fluidIdentity.get(slot);
-            opIsItem[opIndex++] = false;
-            operations.add(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long amount) {
-                    return slot.takeLong(amount);
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    return slot.restore(expected, amount);
-                }
-            }, debit.getValue()));
-        }
-        CenterPhase2Logic.AtomicDebitOutcome outcome;
-        boolean awareWindowFailed = false;
-        try {
-            outcome = CenterPhase2Logic.executeAtomicDebits(operations);
-        } finally {
-            if (!endAwareHatchWindow(awareWindow)) awareWindowFailed = true;
-            if (compressed != null) compressed.forEach(MTEHatchInputBusCompressed::markDirty);
-        }
-        if (!outcome.committed) {
-            if (!outcome.rolledBackCleanly) {
-                int failedIdx = outcome.failedIndex;
-                boolean itemFailure = failedIdx >= 0 && failedIdx < opIndex && opIsItem[failedIdx];
-                int appliedItems = 0;
-                int appliedFluids = 0;
-                for (int i = 0; i < Math.min(failedIdx, opIndex); i++) {
-                    if (opIsItem[i]) appliedItems++;
-                    else appliedFluids++;
-                }
-                String reason = itemFailure ? (outcome.actualAtFailure < 0 ? "item:native_window" : "item") : "fluid";
-                paymentFault(te, payment, appliedItems, appliedFluids, outcome.actualAtFailure, reason);
-            }
-            return false;
-        }
-        if (awareWindowFailed) {
-            boolean rolledBackCleanly = true;
-            for (int j = operations.size() - 1; j >= 0; j--) {
-                CenterPhase2Logic.DebitOperation op = operations.get(j);
-                if (op.requested > 0L) {
-                    try {
-                        if (!op.slot.restore(op.requested)) rolledBackCleanly = false;
-                    } catch (RuntimeException failure) {
-                        rolledBackCleanly = false;
-                    }
-                }
-            }
-            if (compressed != null) compressed.forEach(MTEHatchInputBusCompressed::markDirty);
-            if (!rolledBackCleanly) {
-                paymentFault(te, payment, itemCount, ingredients.size(), -1L, "aware_window");
-            }
-            return false;
-        }
-        CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_DEBIT, debitTime);
-        long publicationTime = CenterTickTiming.begin();
-        elapsed = 0;
-        if (baseWorkTicks == 0 && coolingSteam > 0) legacyCoolingFuel = SteamFuel.values()[steamKind];
-        baseWorkTicks = batch.ticks;
-        totalTicks = duration;
-        steamTotal = debugIgnoreFluids ? 0 : batch.steam;
-        energyTotal = debugIgnoreEnergy ? 0 : batch.energy;
-        steamKind = accepted;
-        fixedSteamSettlement = true;
-        steamAccount = nextSteamAccount;
-        batchSteamUnits = steamAccount.required(fuel, steamTotal, steamDivisor(fuel, true));
-        workingSteamCredit = 0;
-        workingEnergyCredit = 0;
-        System.arraycopy(batch.boostFluids, 0, boostFluids, 0, boostFluids.length);
-        batchModules = batch.usedModules;
-        batchRounds = batch.chargedRounds;
-        batchParallel = batch.parallel;
-        batchRoots = batch.roots;
-        batchCapacity = batch.capacity;
-        batchModifier = batch.batchModifier;
-        batched = batch.batched;
-        weightedTicks = batch.weightedTicks;
-        processingEnergy = batch.processingEnergy;
-        maintenanceEnergy = batch.maintenanceEnergy;
-        processingSteam = batch.processingSteam;
-        maintenanceSteam = batch.maintenanceSteam;
-        billBreakdownKnown = true;
-        chainTimes = batch.chainTimes;
-        sequence++;
-        pendingItems.addAll(batch.outputs);
-        pendingFluids.addAll(batch.outputFluids);
-        paidOutput = payment.output;
-        admission = null;
-        if (!payment.outputBlocked) planningRootLimit = maxPlanningRoots();
-        mirrorBatchOutputs();
-        for (ItemStack item : batch.consumed) ledger.add(item, 0, item.stackSize);
-        for (ItemStack item : batch.bonuses) ledger.add(item, 2, item.stackSize);
-        kernel.maintenance()
-            .consumeDirtyOnBoundary();
-        te.markDirty();
-        CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_PUBLICATION, publicationTime);
-        return true;
     }
 
     /** Reject batches too large even for empty native ports before taking any supplies. */
@@ -2964,307 +2370,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         mOutputFluids = pendingFluids.isEmpty() ? null : pendingFluids.toArray(new FluidStack[0]);
     }
 
-    private static final class SlotStock {
-
-        final Slot slot;
-        final int amount;
-
-        SlotStock(Slot slot, int amount) {
-            this.slot = slot;
-            this.amount = amount;
-        }
-    }
-
-    /** One batch's unpaid source allocation. It owns copies/slot references, never a native transaction or a lock. */
-    private final class Admission {
-
-        final List<Slot> slots;
-        final List<FluidSlot> tanks;
-        final Map<ItemId, List<SlotStock>> stock = new HashMap<>();
-        final Map<FluidId, List<FluidStock>> fluids = new HashMap<>();
-        final Map<Slot, Integer> debits = new LinkedHashMap<>();
-        final Map<Slot, ItemStack> itemIdentity = new IdentityHashMap<>();
-        final Map<FluidSlot, Long> ingredients = new LinkedHashMap<>();
-        final Map<FluidSlot, FluidStack> fluidIdentity = new IdentityHashMap<>();
-        final Map<FluidId, Integer> fluidCursors = new HashMap<>();
-        final List<ItemStack> itemSnapshots = new ArrayList<>();
-        final List<FluidStack> fluidSnapshots = new ArrayList<>();
-        final List<Long> fluidAmounts = new ArrayList<>();
-        List<CenterGraph> sourceGraphs;
-        int[][] moduleCounts;
-        CenterPlanner.Batch batch;
-        CenterBatchOutput.Prepared output;
-        int phase, cursor, demandCursor, sourceCursor, left;
-        boolean failed, outputBlocked;
-        List<SlotStock> itemSources;
-        List<FluidStock> fluidSources;
-        FluidId fluidKey;
-        ItemInputs itemInputs;
-        FluidInputs fluidInputs;
-        FluidFragments fluidFragments;
-
-        Admission() {
-            this(new ArrayList<>(), new ArrayList<>());
-            itemInputs = new ItemInputs(slots);
-            fluidInputs = new FluidInputs(tanks);
-        }
-
-        Admission(List<Slot> slots, List<FluidSlot> tanks) {
-            this.slots = slots;
-            this.tanks = tanks;
-        }
-
-        boolean discoveringSources() {
-            return itemInputs != null || fluidInputs != null;
-        }
-
-        boolean discoverSources(long deadline) {
-            for (int units = 0; units < 64 && System.nanoTime() < deadline; units++) {
-                if (itemInputs != null) {
-                    if (!itemInputs.step()) itemInputs = null;
-                } else if (fluidInputs != null) {
-                    if (!fluidInputs.step()) fluidInputs = null;
-                } else return true;
-            }
-            return !discoveringSources();
-        }
-
-        boolean ready() {
-            return !failed && phase == 5;
-        }
-
-        void advance(CenterPlanner.Batch plan, long deadline) {
-            if (failed || ready()) return;
-            if (plan != null && batch == null) {
-                batch = plan;
-                output = new CenterBatchOutput.Prepared(plan.outputs);
-            }
-            for (int units = 0; units < 1024 && !failed && !ready(); units++) {
-                if ((phase < 2 || (units & 7) == 0) && System.nanoTime() >= deadline) return;
-                if (phase == 0) {
-                    if (cursor < slots.size()) {
-                        Slot slot = slots.get(cursor++);
-                        ItemStack item = slot.get();
-                        if (item != null && item.stackSize > 0 && !isVirtualCircuitStack(item)) {
-                            ItemStack snapshot = item.copy();
-                            itemSnapshots.add(snapshot);
-                            ItemId key = CenterPlanner.itemKey(snapshot);
-                            List<SlotStock> group = stock.get(key);
-                            if (group == null) {
-                                group = new ArrayList<>();
-                                stock.put(key, group);
-                            }
-                            group.add(new SlotStock(slot, item.stackSize));
-                            itemIdentity.put(slot, snapshot);
-                        }
-                    } else {
-                        cursor = 0;
-                        phase++;
-                    }
-                } else if (phase == 1) {
-                    if (cursor < tanks.size()) {
-                        FluidSlot slot = tanks.get(cursor++);
-                        FluidStock reading = slot.snapshot();
-                        if (reading != null) {
-                            FluidStack snapshot = reading.identity;
-                            fluidSnapshots.add(snapshot);
-                            fluidAmounts.add(reading.amount);
-                            FluidId key = FluidId.create(snapshot);
-                            List<FluidStock> group = fluids.get(key);
-                            if (group == null) {
-                                group = new ArrayList<>();
-                                fluids.put(key, group);
-                            }
-                            group.add(reading);
-                            fluidIdentity.put(slot, snapshot);
-                        }
-                    } else phase++;
-                } else if (batch == null) return;
-                else if (phase == 2) {
-                    if (left == 0) {
-                        if (demandCursor == batch.consumed.size()) {
-                            phase++;
-                            demandCursor = sourceCursor = 0;
-                            continue;
-                        }
-                        ItemStack need = batch.consumed.get(demandCursor++);
-                        left = need.stackSize;
-                        itemSources = stock.get(CenterPlanner.itemKey(need));
-                        sourceCursor = 0;
-                    }
-                    if (itemSources == null || sourceCursor == itemSources.size()) {
-                        failed = true;
-                        continue;
-                    }
-                    SlotStock source = itemSources.get(sourceCursor++);
-                    int count = Math.min(left, source.amount - debits.getOrDefault(source.slot, 0));
-                    if (count > 0) debits.put(source.slot, debits.getOrDefault(source.slot, 0) + count);
-                    left -= count;
-                } else if (phase == 3) {
-                    if (debugIgnoreFluids || left == 0 && demandCursor == batch.consumedFluids.size()) {
-                        phase++;
-                        continue;
-                    }
-                    if (left == 0) {
-                        FluidStack need = batch.consumedFluids.get(demandCursor++);
-                        left = need.amount;
-                        fluidKey = FluidId.create(need);
-                        fluidSources = fluids.get(fluidKey);
-                        sourceCursor = fluidCursors.getOrDefault(fluidKey, 0);
-                    }
-                    if (fluidSources == null || sourceCursor == fluidSources.size()) {
-                        failed = true;
-                        continue;
-                    }
-                    FluidStock source = fluidSources.get(sourceCursor);
-                    long prior = ingredients.getOrDefault(source.slot, 0L);
-                    int count = (int) Math.min(left, source.amount - prior);
-                    if (count > 0) ingredients.put(source.slot, prior + count);
-                    left -= count;
-                    if (prior + count == source.amount) sourceCursor++;
-                    fluidCursors.put(fluidKey, sourceCursor);
-                } else if (output.advance(deadline)) phase++;
-                else return;
-            }
-        }
-
-        /** Final live comparisons only; never rebuild an inventory index at the payment boundary. */
-        boolean validate() {
-            for (var debit : debits.entrySet()) {
-                Slot slot = debit.getKey();
-                if (!slot.has(itemIdentity.get(slot), debit.getValue())) return false;
-            }
-            for (var debit : ingredients.entrySet()) {
-                FluidStack expected = fluidIdentity.get(debit.getKey());
-                long amount = debit.getValue();
-                if (debit.getKey()
-                    .available(expected.getFluid(), expected, amount) < amount) return false;
-            }
-            return true;
-        }
-    }
-
-    private static final class FluidStock {
-
-        final FluidSlot slot;
-        final FluidStack identity;
-        final long amount;
-
-        FluidStock(FluidSlot slot, FluidStack identity, long amount) {
-            this.slot = slot;
-            this.identity = identity;
-            this.amount = amount;
-        }
-    }
-
-    private void paymentFault(IGregTechTileEntity te, Admission payment, int items, int fluids, long actual,
-        String reason) {
-        admissionFault = new NBTTagCompound();
-        admissionFault.setString("Reason", reason);
-        admissionFault.setLong("ActualAtFailure", actual);
-        admissionFault.setLong("Sequence", sequence + 1);
-        NBTTagList receipts = new NBTTagList();
-        int index = 0;
-        for (var debit : payment.debits.entrySet()) {
-            NBTTagCompound row = payment.itemIdentity.get(debit.getKey())
-                .writeToNBT(new NBTTagCompound());
-            row.setLong("Requested", debit.getValue());
-            row.setLong(
-                "Paid",
-                index < items ? debit.getValue() : index == items && actual >= 0 && "item".equals(reason) ? actual : 0);
-            row.setBoolean("Uncertain", index == items && actual < 0 && reason.startsWith("item:"));
-            row.setInteger("Slot", debit.getKey().index);
-            if (debit.getKey().te != null) {
-                row.setInteger("X", debit.getKey().te.getXCoord());
-                row.setInteger("Y", debit.getKey().te.getYCoord());
-                row.setInteger("Z", debit.getKey().te.getZCoord());
-            }
-            receipts.appendTag(row);
-            index++;
-        }
-        admissionFault.setTag("Items", receipts);
-        receipts = new NBTTagList();
-        index = 0;
-        for (var debit : payment.ingredients.entrySet()) {
-            NBTTagCompound row = payment.fluidIdentity.get(debit.getKey())
-                .writeToNBT(new NBTTagCompound());
-            row.setLong("Requested", debit.getValue());
-            row.setLong(
-                "Paid",
-                index < fluids ? debit.getValue()
-                    : index == fluids && actual >= 0 && "fluid".equals(reason) ? actual : 0);
-            row.setBoolean("Uncertain", index == fluids && actual < 0 && reason.startsWith("fluid:"));
-            var tile = debit.getKey().tank != null ? debit.getKey().tank.getBaseMetaTileEntity() : null;
-            if (tile != null) {
-                row.setInteger("X", tile.getXCoord());
-                row.setInteger("Y", tile.getYCoord());
-                row.setInteger("Z", tile.getZCoord());
-            }
-            receipts.appendTag(row);
-            index++;
-        }
-        admissionFault.setTag("Fluids", receipts);
-        discardPlanning();
-        admission = null;
-        te.setActive(false);
-        kernel.maintenance()
-            .consumeDirtyOnBoundary();
-        te.markDirty();
-    }
-
-    private static boolean isVirtualCircuitStack(ItemStack stack) {
-        if (stack == null) return false;
-        boolean isCircuit = ItemList.Circuit_Integrated.hasBeenSet()
-            && stack.getItem() == ItemList.Circuit_Integrated.getItem();
-        return CenterPhase2Logic.isVirtualCircuitOrCatalyst(isCircuit, false, stack.stackSize);
-    }
-
-    private List<IRecipeProcessingAwareHatch> startAwareHatchWindow() {
-        List<IRecipeProcessingAwareHatch> active = new ArrayList<>();
-        Set<IRecipeProcessingAwareHatch> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
-            MTEHatchInputBus bus = mInputBusses.get(i);
-            if (bus == null || !bus.isValid()) continue;
-            if (CenterPhase2Logic.usesDirectMePath(bus.getClass() == MTEHatchInputBusME.class)) continue;
-            if (bus instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
-                aware.startRecipeProcessing();
-                active.add(aware);
-            }
-        }
-        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
-            MTEHatchInput hatch = mInputHatches.get(i);
-            if (hatch == null || !hatch.isValid()) continue;
-            if (CenterPhase2Logic.usesDirectMePath(CenterMeInputs.supportsFluid(hatch))) continue;
-            if (hatch instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
-                aware.startRecipeProcessing();
-                active.add(aware);
-            }
-        }
-        for (int i = 0, n = mDualInputHatches.size(); i < n; i++) {
-            IDualInputHatch dual = mDualInputHatches.get(i);
-            if (dual == null || (dual instanceof MTEHatch h && !h.isValid())) continue;
-            if (dual instanceof IRecipeProcessingAwareHatch aware && seen.add(aware)) {
-                aware.startRecipeProcessing();
-                active.add(aware);
-            }
-        }
-        return active;
-    }
-
-    private boolean endAwareHatchWindow(List<IRecipeProcessingAwareHatch> active) {
-        boolean ok = true;
-        for (int i = active.size() - 1; i >= 0; i--) {
-            IRecipeProcessingAwareHatch aware = active.get(i);
-            try {
-                CheckRecipeResult result = aware.endRecipeProcessing(this);
-                if (result != null && !result.wasSuccessful()) ok = false;
-            } catch (RuntimeException failure) {
-                ok = false;
-            }
-        }
-        return ok;
-    }
-
     private static class Slot {
 
         final IGregTechTileEntity te;
@@ -3458,73 +2563,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
     }
 
-    private static final class DualItemSlot extends Slot {
-
-        private final ItemStack[] array;
-
-        DualItemSlot(IDualInputHatch hatch, ItemStack[] array, int arrayIndex) {
-            super(hatch != null ? hatch.getBaseMetaTileEntity() : null, arrayIndex);
-            this.array = array;
-        }
-
-        @Override
-        ItemStack get() {
-            if (array == null || index < 0 || index >= array.length) return null;
-            return array[index];
-        }
-
-        @Override
-        boolean has(ItemStack expected, int quantity) {
-            if (owner instanceof MTEHatch hatch && !hatch.isValid()) return false;
-            ItemStack live = get();
-            return live != null && live.stackSize >= quantity
-                && live.isItemEqual(expected)
-                && ItemStack.areItemStackTagsEqual(live, expected);
-        }
-
-        @Override
-        boolean takePackage(ItemStack expected) {
-            ItemStack live = get();
-            if (live == null || live.stackSize < 1 || !ItemStack.areItemStacksEqual(live, expected)) return false;
-            live.stackSize--;
-            if (live.stackSize <= 0) array[index] = null;
-            if (te != null) te.markDirty();
-            return true;
-        }
-
-        @Override
-        int take(int count) {
-            ItemStack live = get();
-            if (live == null || count <= 0) return 0;
-            int taken = Math.min(count, live.stackSize);
-            live.stackSize -= taken;
-            if (live.stackSize <= 0) array[index] = null;
-            if (te != null) te.markDirty();
-            return taken;
-        }
-
-        @Override
-        boolean restore(ItemStack expected, int count) {
-            if (expected == null || count <= 0) return true;
-            if (array == null || index < 0 || index >= array.length) return false;
-            if (owner instanceof MTEHatch hatch && !hatch.isValid()) return false;
-            ItemStack live = array[index];
-            if (live == null) {
-                ItemStack restored = expected.copy();
-                restored.stackSize = count;
-                array[index] = restored;
-                if (te != null) te.markDirty();
-                return true;
-            }
-            if (live.isItemEqual(expected) && ItemStack.areItemStackTagsEqual(live, expected)) {
-                live.stackSize += count;
-                if (te != null) te.markDirty();
-                return true;
-            }
-            return false;
-        }
-    }
-
     private static class FluidSlot {
 
         final MTEHatch tank;
@@ -3542,11 +2580,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
                 && PipelessSteamSupport.isSupplyHatch(tank)) return null;
             return contents;
-        }
-
-        FluidStock snapshot() {
-            FluidStack live = get();
-            return live == null || live.amount <= 0 ? null : new FluidStock(this, live.copy(), live.amount);
         }
 
         long available(Fluid fluid, FluidStack exact, long cap) {
@@ -3586,12 +2619,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         MeFluidSlot(CenterMeInputs.FluidSource source) {
             super(source.hatch);
             this.source = source;
-        }
-
-        @Override
-        FluidStock snapshot() {
-            long amount = source.amount(SNAPSHOT_LIMIT);
-            return amount <= 0 ? null : new FluidStock(this, stackView(amount), amount);
         }
 
         @Override
@@ -3743,82 +2770,33 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
 
     private List<Slot> itemSlots() {
         List<Slot> slots = new ArrayList<>();
-        ItemInputs inputs = new ItemInputs(slots);
-        while (inputs.step()) {}
+        CenterMeInputs.ItemSources me = new CenterMeInputs.ItemSources();
+        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
+            MTEHatchInputBus bus = mInputBusses.get(i);
+            if (!bus.isValid()) continue;
+            if (CenterPhase2Logic.usesDirectMePath(bus.getClass() == MTEHatchInputBusME.class)) {
+                MTEHatchInputBusME input = (MTEHatchInputBusME) bus;
+                slots.add(new Slot(input.getBaseMetaTileEntity(), input.getManualSlot()));
+                slots.add(new Slot(input.getBaseMetaTileEntity(), input.getCircuitSlot()));
+                me.add(bus);
+                continue;
+            }
+            if (bus instanceof MTEHatchInputBusCompressed packed) {
+                int size = packed.getAEInventory()
+                    .getSlots();
+                for (int s = 0; s < size; s++) slots.add(new CompressedSlot(packed, s));
+            } else {
+                IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
+                int size = tile.getSizeInventory();
+                for (int s = 0; s < size; s++) {
+                    if (bus.isValidSlot(s)) slots.add(new Slot(tile, s));
+                }
+            }
+        }
+        for (int i = 0, n = me.result.size(); i < n; i++) {
+            slots.add(new MeSlot(MTEMineralIntegrationCenter.this, me.result.get(i)));
+        }
         return slots;
-    }
-
-    private final class ItemInputs {
-
-        private final List<Slot> slots;
-        private final CenterMeInputs.ItemSources me = new CenterMeInputs.ItemSources();
-        private int physical, index, network, dual;
-        private int size = -1;
-
-        ItemInputs(List<Slot> slots) {
-            this.slots = slots;
-        }
-
-        boolean step() {
-            if (physical < mInputBusses.size()) {
-                MTEHatchInputBus bus = mInputBusses.get(physical);
-                if (!bus.isValid()) {
-                    nextPhysical();
-                    return true;
-                }
-                if (CenterPhase2Logic.usesDirectMePath(bus.getClass() == MTEHatchInputBusME.class)) {
-                    MTEHatchInputBusME input = (MTEHatchInputBusME) bus;
-                    slots.add(new Slot(input.getBaseMetaTileEntity(), input.getManualSlot()));
-                    slots.add(new Slot(input.getBaseMetaTileEntity(), input.getCircuitSlot()));
-                    nextPhysical();
-                    return true;
-                }
-                if (bus instanceof MTEHatchInputBusCompressed packed) {
-                    if (size < 0) size = packed.getAEInventory()
-                        .getSlots();
-                    if (index < size) slots.add(new CompressedSlot(packed, index++));
-                } else {
-                    IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
-                    if (size < 0) size = tile.getSizeInventory();
-                    if (index < size) {
-                        int slot = index++;
-                        if (bus.isValidSlot(slot)) slots.add(new Slot(tile, slot));
-                    }
-                }
-                if (index >= size) nextPhysical();
-                return true;
-            }
-            if (network < mInputBusses.size()) {
-                int before = me.result.size();
-                me.add(mInputBusses.get(network++));
-                for (int i = before; i < me.result.size(); i++)
-                    slots.add(new MeSlot(MTEMineralIntegrationCenter.this, me.result.get(i)));
-                return true;
-            }
-            if (dual >= mDualInputHatches.size()) return false;
-            IDualInputHatch hatch = mDualInputHatches.get(dual++);
-            if (hatch != null && (!(hatch instanceof MTEHatch h) || h.isValid())) {
-                Iterator<? extends IDualInputInventory> it = hatch.inventories();
-                while (it != null && it.hasNext()) {
-                    IDualInputInventory inv = it.next();
-                    if (inv == null) continue;
-                    ItemStack[] items = inv.getItemInputs();
-                    if (items == null) continue;
-                    for (int i = 0; i < items.length; i++) {
-                        if (items[i] != null && items[i].stackSize > 0 && !isVirtualCircuitStack(items[i])) {
-                            slots.add(new DualItemSlot(hatch, items, i));
-                        }
-                    }
-                }
-            }
-            return true;
-        }
-
-        private void nextPhysical() {
-            physical++;
-            index = 0;
-            size = -1;
-        }
     }
 
     private List<FluidSlot> fluidSlots() {
@@ -3833,50 +2811,28 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         if (!dynamic && inputFluidSlots != null && inputFluidSlotCount == mInputHatches.size()) return inputFluidSlots;
         List<FluidSlot> slots = new ArrayList<>();
-        FluidInputs inputs = new FluidInputs(slots);
-        while (inputs.step()) {}
-        inputFluidSlotCount = mInputHatches.size();
-        inputFluidSlots = dynamic ? null : slots;
-        return slots;
-    }
-
-    private final class FluidInputs {
-
-        private final List<FluidSlot> slots;
-        private final CenterMeInputs.FluidSources me = new CenterMeInputs.FluidSources();
-        private int physical, network, dual;
-
-        FluidInputs(List<FluidSlot> slots) {
-            this.slots = slots;
-        }
-
-        boolean step() {
-            if (physical < mInputHatches.size()) {
-                MTEHatchInput hatch = mInputHatches.get(physical++);
-                if (hatch.isValid() && !CenterMeInputs.supportsFluid(hatch)) {
-                    if (hatch instanceof MTEHatchMultiInput multi) {
-                        FluidStack[] stored = multi.getStoredFluid();
-                        if (stored != null) {
-                            for (int i = 0; i < stored.length; i++) {
-                                if (stored[i] != null && stored[i].amount > 0) {
-                                    slots.add(new MultiFluidSlot(multi, i));
-                                }
-                            }
-                        }
-                    } else {
-                        slots.add(new FluidSlot(hatch));
+        CenterMeInputs.FluidSources me = new CenterMeInputs.FluidSources();
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatchInput hatch = mInputHatches.get(i);
+            if (!hatch.isValid()) continue;
+            if (CenterMeInputs.supportsFluid(hatch)) {
+                me.add(hatch);
+                continue;
+            }
+            if (hatch instanceof MTEHatchMultiInput multi) {
+                FluidStack[] stored = multi.getStoredFluid();
+                if (stored != null) {
+                    for (int s = 0; s < stored.length; s++) {
+                        if (stored[s] != null && stored[s].amount > 0) slots.add(new MultiFluidSlot(multi, s));
                     }
                 }
-                return true;
+            } else {
+                slots.add(new FluidSlot(hatch));
             }
-            if (network < mInputHatches.size()) {
-                int before = me.result.size();
-                me.add(mInputHatches.get(network++));
-                for (int i = before; i < me.result.size(); i++) slots.add(new MeFluidSlot(me.result.get(i)));
-                return true;
-            }
-            if (dual >= mDualInputHatches.size()) return false;
-            IDualInputHatch hatch = mDualInputHatches.get(dual++);
+        }
+        for (int i = 0, n = me.result.size(); i < n; i++) slots.add(new MeFluidSlot(me.result.get(i)));
+        for (int i = 0, n = mDualInputHatches.size(); i < n; i++) {
+            IDualInputHatch hatch = mDualInputHatches.get(i);
             if (hatch != null && hatch.supportsFluids() && (!(hatch instanceof MTEHatch h) || h.isValid())) {
                 Iterator<? extends IDualInputInventory> it = hatch.inventories();
                 while (it != null && it.hasNext()) {
@@ -3884,79 +2840,28 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     if (inv == null) continue;
                     FluidStack[] fluidArr = inv.getFluidInputs();
                     if (fluidArr == null) continue;
-                    for (int i = 0; i < fluidArr.length; i++) {
-                        if (fluidArr[i] != null && fluidArr[i].amount > 0) {
-                            slots.add(new DualFluidSlot(hatch, fluidArr, i));
+                    for (int s = 0; s < fluidArr.length; s++) {
+                        if (fluidArr[s] != null && fluidArr[s].amount > 0) {
+                            slots.add(new DualFluidSlot(hatch, fluidArr, s));
                         }
                     }
                 }
             }
-            return true;
         }
-    }
-
-    /** Keep every configured identity visible before spending the remaining bounded quantity-copy budget. */
-    static FluidStack[] splitFluidSnapshot(List<FluidStack> identities, List<Long> amounts, int budget) {
-        FluidFragments fragments = new FluidFragments(identities, amounts, budget);
-        fragments.advance(Long.MAX_VALUE);
-        return fragments.result.toArray(new FluidStack[0]);
-    }
-
-    static final class FluidFragments {
-
-        final List<FluidStack> result = new ArrayList<>();
-        private final List<FluidStack> identities;
-        private final List<Long> amounts;
-        private final long[] remaining;
-        private final int budget;
-        private int initial, extra;
-
-        FluidFragments(List<FluidStack> identities, List<Long> amounts, int budget) {
-            if (identities.size() > budget) throw new IllegalArgumentException("Too many configured fluid identities");
-            this.identities = identities;
-            this.amounts = amounts;
-            this.budget = budget;
-            remaining = new long[identities.size()];
-        }
-
-        boolean advance(long deadline) {
-            return advance(deadline, Integer.MAX_VALUE);
-        }
-
-        boolean advance(long deadline, int units) {
-            while (initial < identities.size()) {
-                if (units-- <= 0 || deadline != Long.MAX_VALUE && System.nanoTime() >= deadline) return false;
-                int index = initial++;
-                long count = amounts.get(index);
-                if (count > 0) remaining[index] = count - add(index, count);
-            }
-            while (extra < identities.size() && result.size() < budget) {
-                if (units-- <= 0 || deadline != Long.MAX_VALUE && System.nanoTime() >= deadline) return false;
-                if (remaining[extra] == 0) extra++;
-                else remaining[extra] -= add(extra, remaining[extra]);
-            }
-            return true;
-        }
-
-        private int add(int index, long count) {
-            FluidStack part = identities.get(index)
-                .copy();
-            part.amount = (int) Math.min(Integer.MAX_VALUE, count);
-            result.add(part);
-            return part.amount;
-        }
+        inputFluidSlotCount = mInputHatches.size();
+        inputFluidSlots = dynamic ? null : slots;
+        return slots;
     }
 
     /** Initialize only controller-local DTO/ledger types; no world, registry mutation or real resource transaction. */
     static void warmUpLocalTypes(ItemStack sample) {
-        new SlotStock(null, 0);
         new FluidSlot(null);
         new CenterLedger().add(sample.copy(), 0, 1);
         new CenterBatchOutput.Prepared(Collections.singletonList(sample)).advance(Long.MAX_VALUE);
         CenterMeInputs.warmUp(sample);
         try {
             ClassLoader loader = MTEMineralIntegrationCenter.class.getClassLoader();
-            for (Class<?> type : new Class<?>[] { Admission.class, FluidStock.class, MeSlot.class, MeFluidSlot.class })
+            for (Class<?> type : new Class<?>[] { CenterHatchIO.class, MeSlot.class, MeFluidSlot.class })
                 Class.forName(type.getName(), true, loader);
         } catch (ClassNotFoundException impossible) {
             throw new IllegalStateException("Missing center payment types", impossible);
@@ -4151,7 +3056,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     public void onUnload() {
         flushDirtyBoundary(getBaseMetaTileEntity());
         inputFluidSlots = null;
-        admission = null;
         paidOutput = null;
         com.miaokatze.gtsr.common.machinevisual.VirtualStructureNetwork.remove(getBaseMetaTileEntity());
         structure.detach(getBaseMetaTileEntity());
@@ -4165,7 +3069,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     public void onRemoval() {
         flushDirtyBoundary(getBaseMetaTileEntity());
         inputFluidSlots = null;
-        admission = null;
         paidOutput = null;
         com.miaokatze.gtsr.common.machinevisual.VirtualStructureNetwork.remove(getBaseMetaTileEntity());
         structure.controllerRemoved(getBaseMetaTileEntity());
@@ -4180,7 +3083,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         inputFluidSlots = null;
         super.loadNBTData(tag);
         planningRootLimit = maxPlanningRoots();
-        admission = null;
         paidOutput = null;
         admissionFault = tag.hasKey("CenterAdmissionFault", 10)
             ? (NBTTagCompound) tag.getCompoundTag("CenterAdmissionFault")
@@ -4281,8 +3183,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         }
         structure.load(tag);
         discardPlanning();
-        preparationElapsed = 0;
-        preparationLastTick = Long.MIN_VALUE;
         invalidatePlanCaches();
         plannedTier = -1;
         plannedMask = 0;

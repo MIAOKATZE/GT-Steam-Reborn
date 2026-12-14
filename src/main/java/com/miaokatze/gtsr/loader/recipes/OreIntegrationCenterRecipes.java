@@ -247,7 +247,7 @@ public final class OreIntegrationCenterRecipes {
             1,
             1920,
             950,
-            item(ItemList.Machine_Multi_LargeChemicalReactor, 1),
+            item(ItemList.Machine_EV_ChemicalReactor, 4),
             ore(pipeLarge, Polytetrafluoroethylene, 4),
             item(ItemList.Electric_Pump_EV, 2),
             singularity(64));
@@ -256,7 +256,7 @@ public final class OreIntegrationCenterRecipes {
             2,
             1920,
             2300,
-            item(ItemList.Machine_EV_ChemicalReactor, 4),
+            item(ItemList.Machine_Multi_LargeChemicalReactor, 1),
             ore(circuit, EV, 8),
             singularity(64),
             singularity(64),

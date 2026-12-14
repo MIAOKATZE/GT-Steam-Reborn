@@ -313,7 +313,7 @@ final class TestLabCenterMeDebitComparison {
         result.put("samples", samples);
         result.put(
             "boundary",
-            "item payment call paths only; the explicit MeSlot.get SIMULATE loop is not Admission.validate, recipe/output-capacity admission, full controller or server performance acceptance");
+            "item payment call paths only; the explicit MeSlot.get SIMULATE loop is not CenterHatchIO single-tick debit, recipe/output-capacity admission, full controller or server performance acceptance");
         result.put(
             "timingPolicy",
             "scored timing is closed before this diagnostic; monitor/cell receipts, supply and control-state capture/restore are excluded; cached method-handle private calls are included without overhead subtraction");

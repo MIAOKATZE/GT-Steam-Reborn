@@ -85,14 +85,12 @@ final class CenterOperationText {
         if (!idleReason.isEmpty() && !"NONE".equalsIgnoreCase(idleReason) && !"RUNNING".equalsIgnoreCase(idleReason)) {
             return pillForIdleReason(idleReason, idleReasonKey, idleDetail, idleRequiredEut, idleAvailableEut);
         }
-        String stage = state.hasKey("WorkStage") ? state.getString("WorkStage") : "idle";
-        if (state.getBoolean("Active") || state.getBoolean("Preprocessing") || !"idle".equals(stage)) {
-            String stageLabel = !"idle".equals(stage) ? local("stage." + stage) : "Running";
+        if (state.getBoolean("Active")) {
             String detail = state.getInteger("Duration") > 0
-                ? stageLabel + " (" + state.getInteger("Elapsed") + "/" + state.getInteger("Duration") + " t)"
-                : stageLabel;
+                ? "Running (" + state.getInteger("Elapsed") + "/" + state.getInteger("Duration") + " t)"
+                : "Running";
             return new StatusPill(
-                stageLabel,
+                "Running",
                 detail,
                 StatusPill.GREEN_BG,
                 StatusPill.GREEN_BORDER,
@@ -223,16 +221,9 @@ final class CenterOperationText {
                     EnumChatFormatting.GOLD + tierName,
                     white + sectors)
                 : local("overview", tierName, sectors, state.getInteger("Installed"), state.getInteger("Graphs"));
-            case 1 -> state.hasKey("WorkStage") && !"idle".equals(state.getString("WorkStage"))
-                ? yellow + local("stage." + state.getString("WorkStage"))
-                    + " · "
-                    + local("preparing_progress", white + state.getInteger("Elapsed"), duration)
-                : state.getBoolean("Preprocessing")
-                    ? yellow + local("preparing", white + state.getInteger("Elapsed"), duration)
-                    : nativeGui
-                        ? yellow
-                            + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
-                        : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
+            case 1 -> nativeGui
+                ? yellow + local("native.modules", white + state.getInteger("Installed"), state.getInteger("Graphs"))
+                : local("progress", state.getInteger("Elapsed"), duration, format(state.getLong("Power")));
             case 2 -> yellow + local(
                 "steam",
                 white + format(peak(state, "SteamPeak", steamUnits)),

@@ -287,11 +287,11 @@ public final class CenterGraphTcpFixture {
         actor.inventory.setInventorySlotContents(9, GTOreDictUnificator.get(OrePrefixes.rawOre, Materials.Copper, 24));
         actor.playerNetServerHandler.setPlayerLocation(X + .5, Y, Z - 2.5, 0, 0);
         List<CenterGraph.Node> nodes = Arrays.asList(
-            new CenterGraph.Node(CenterProcess.CRUSHER, 1).withPosition(174, 91),
-            new CenterGraph.Node(CenterProcess.WASHER, 2).withPosition(282, 91),
-            new CenterGraph.Node(CenterProcess.CRUSHER, 3).withPosition(106, 192),
-            new CenterGraph.Node(CenterProcess.CENTRIFUGE, 4).withPosition(214, 192),
-            new CenterGraph.Node(CenterProcess.SMELTING, CenterGraph.BUS).withPosition(322, 192));
+            new CenterGraph.Node(CenterProcess.CRUSHER, 1),
+            new CenterGraph.Node(CenterProcess.WASHER, 2),
+            new CenterGraph.Node(CenterProcess.CRUSHER, 3),
+            new CenterGraph.Node(CenterProcess.CENTRIFUGE, 4),
+            new CenterGraph.Node(CenterProcess.SMELTING, CenterGraph.BUS));
         require(
             center.setGraphs(
                 Arrays.asList(

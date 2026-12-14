@@ -106,33 +106,14 @@ public enum CenterProcess {
         return this != SMELTING && this != RECYCLER;
     }
 
-    /** Alias for {@link #supportsCircuit()} preserved for caller readability. */
-    public boolean hasCircuitSlot() {
-        return supportsCircuit();
-    }
-
     /**
-     * Returns {@code true} ONLY for the 6 non-electric ore-processing processes that can run without an energy hatch.
+     * Returns {@code true} ONLY for the 7 non-electric ore-processing processes that can run without an energy hatch.
      * Note: {@link #RECYCLER} is {@code false} and requires an energy hatch.
      */
     public boolean isLvEnergyExempt() {
         return switch (this) {
-            case CRUSHER, HAMMER, WASHER, SIMPLE_WASHER, CENTRIFUGE, SMELTING -> true;
+            case CRUSHER, HAMMER, WASHER, SIMPLE_WASHER, SIFTER, CENTRIFUGE, SMELTING -> true;
             default -> false;
         };
-    }
-
-    /** Suggested auxiliary whitelist capacity for UI editors (legacy callers). */
-    public int auxiliarySlots() {
-        return switch (this) {
-            case REACTOR, MIXER -> 3;
-            case FURNACE, PYROLYSE, CRACKING, AUTOCLAVE, CHEMICAL_BATH -> 2;
-            default -> 0;
-        };
-    }
-
-    /** Linear chain model uses a single unified output channel per step. */
-    public int outletCount() {
-        return 1;
     }
 }

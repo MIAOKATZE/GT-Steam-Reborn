@@ -9,12 +9,12 @@ import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContract
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -22,13 +22,13 @@ import net.minecraftforge.fluids.FluidStack;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 
-/** Real production save/load, including the native NBT array ownership that originally broke same-instance fixtures. */
+/** Real production save/load, single-tick progress/status invariants, and fluid snapshot/rollback contracts. */
 final class CenterSnapshotFixture {
 
     static void run() throws Exception {
         linearFluidReservation();
         liveFluidViews();
-        boundedLongFluidIdentities();
+        singleTickFluidSnapshotAndRollback();
         MTEMineralIntegrationCenter machine = center(world());
         int[] modules = (int[]) get(machine, "modules"), grades = (int[]) get(machine, "grades");
         modules[1] = CenterModule.CRUSHER.ordinal();
@@ -55,93 +55,137 @@ final class CenterSnapshotFixture {
             grades[1] == 1 && grades[3] == 2,
             "legacy caller-owned aliases are read before clearing controller state");
 
-        CenterPlanner.Session session = new CenterPlanner.Session(
-            Collections.emptyList(),
-            new ItemStack[0],
-            new FluidStack[0],
-            new int[CenterModule.values().length][3],
-            0,
-            1,
-            32,
-            0,
-            0,
-            123);
-        set(machine, "planning", session);
-        Method advance = method(MTEMineralIntegrationCenter.class, "advancePreparation", long.class);
+        // Single-tick progress and operationStatus invariants (zero 10t preprocessing).
         Method mirror = method(MTEMineralIntegrationCenter.class, "mirrorProgress");
-        Method stage = method(MTEMineralIntegrationCenter.class, "workStage");
-        for (long tick = 1; tick <= 10; tick++) {
-            advance.invoke(machine, tick);
-            advance.invoke(machine, tick);
-            check(
-                (Integer) get(machine, "preparationElapsed") == tick,
-                "waiting recipe advances once per active server tick");
-        }
-        mirror.invoke(machine);
-        check("species".equals(stage.invoke(machine)), "unfinished routing remains in the ore-type GUI stage");
-        session.advance(64, Long.MAX_VALUE);
-        check("quantity".equals(stage.invoke(machine)), "completed routing displays the quantity GUI stage");
-        set(machine, "totalTicks", 20);
-        set(machine, "elapsed", 1);
-        check("processing".equals(stage.invoke(machine)), "paid work takes GUI priority over next-batch preparation");
         set(machine, "totalTicks", 0);
         set(machine, "elapsed", 0);
+        mirror.invoke(machine);
         check(
-            machine.mMaxProgresstime == 10 && machine.mProgresstime == 9,
-            "native waiting recipe progress stays below completion while a plan is unfinished");
+            machine.mMaxProgresstime == 0 && machine.mProgresstime == 0,
+            "idle controller mirrors zero progress rather than a 10t waiting bar");
+        NBTTagCompound idleStatus = machine.operationStatus();
+        check(
+            !idleStatus.hasKey("WorkStage") && !idleStatus.hasKey("Preprocessing")
+                && !idleStatus.hasKey("PreparationElapsed")
+                && !idleStatus.getBoolean("Active")
+                && !idleStatus.getString("IdleReason")
+                    .isEmpty(),
+            "idle operationStatus omits removed 10t keys and reports deterministic IdleReason");
+
+        set(machine, "totalTicks", 20);
+        set(machine, "elapsed", 1);
+        machine.getBaseMetaTileEntity()
+            .setActive(true);
+        mirror.invoke(machine);
+        check(
+            machine.mMaxProgresstime == 20 && machine.mProgresstime == 1,
+            "active batch mirrors exact totalTicks and elapsed in the same tick instead of 10");
+        NBTTagCompound activeStatus = machine.operationStatus();
+        check(
+            activeStatus.getBoolean("Active") && "RUNNING".equals(activeStatus.getString("IdleReason"))
+                && activeStatus.getInteger("Duration") == 20
+                && activeStatus.getInteger("Elapsed") == 1,
+            "active batch exposes Active=true, IdleReason=RUNNING and exact duration/elapsed");
+
+        set(machine, "totalTicks", 0);
+        set(machine, "elapsed", 0);
+        machine.getBaseMetaTileEntity()
+            .setActive(false);
+        set(machine, "lastOutputBlocked", true);
+        mirror.invoke(machine);
+        check(
+            machine.mMaxProgresstime == 0 && machine.mProgresstime == 0,
+            "blocked idle controller keeps mMaxProgresstime == 0");
+
         NBTTagCompound unpaid = new NBTTagCompound();
         machine.saveNBTData(unpaid);
         check(
             unpaid.getInteger("CenterDuration") == 0 && unpaid.getTagList("CenterItemOutputs", 10)
                 .tagCount() == 0,
-            "waiting progress is not saved as a paid batch or imaginary product");
+            "idle state is not saved as a paid batch or imaginary product");
         machine.loadNBTData(unpaid);
         check(
-            get(machine, "planning") == null && (Integer) get(machine, "preparationElapsed") == 0,
-            "unpaid preparation is safely recomputed after reload");
+            get(machine, "planning") == null && machine.mMaxProgresstime == 0 && machine.mProgresstime == 0,
+            "reloading idle state keeps progress zeroed with no transient planning");
         result.put(
-            "snapshotAndPreparation",
-            "independent module arrays; same-instance restore; transient waiting recipe progress");
+            "snapshotAndSingleTickProgress",
+            "independent module arrays; same-instance restore; single-tick progress/IdleReason invariants; "
+                + "fluid split cap and multi-tank rollback consistency");
     }
 
-    private static void boundedLongFluidIdentities() {
+    private static void singleTickFluidSnapshotAndRollback() throws Exception {
+        Method split = method(CenterHatchIO.class, "splitFluidSnapshot", List.class, List.class, int.class);
         FluidStack water = new FluidStack(FluidRegistry.WATER, 1);
         FluidStack tagged = water.copy();
         tagged.tag = new NBTTagCompound();
         tagged.tag.setString("kind", "booster");
-        MTEMineralIntegrationCenter.FluidFragments staged = new MTEMineralIntegrationCenter.FluidFragments(
-            java.util.Arrays.asList(water, tagged),
-            java.util.Arrays.asList(Long.MAX_VALUE, 123L),
-            8);
-        check(!staged.advance(0) && staged.result.isEmpty(), "expired snapshot does not copy a fluid fragment");
-        check(
-            !staged.advance(Long.MAX_VALUE, 1) && staged.result.size() == 1,
-            "fragment cursor pauses after the first identity");
-        check(
-            !staged.advance(Long.MAX_VALUE, 1) && staged.result.get(1)
-                .isFluidEqual(tagged),
-            "later fluid identity is kept before extra water quantities");
-        check(
-            staged.advance(Long.MAX_VALUE) && staged.result.size() == 8,
-            "resuming the cursor fills the bounded fragment snapshot");
-        FluidStack[] snapshots = MTEMineralIntegrationCenter.splitFluidSnapshot(
-            java.util.Arrays.asList(water, tagged),
-            java.util.Arrays.asList(Long.MAX_VALUE, 123L),
-            8);
+
+        FluidStack[] snapshots = (FluidStack[]) split
+            .invoke(null, Arrays.asList(water, tagged), Arrays.asList(Long.MAX_VALUE, 123L), 8);
         long booster = 0;
         for (FluidStack stack : snapshots) if (stack.isFluidEqual(tagged)) booster += stack.amount;
         check(
             snapshots.length == 8 && booster == 123,
-            "a full long water network cannot hide later booster identities");
-        FluidStack[] bill = MTEMineralIntegrationCenter.splitFluidSnapshot(
-            java.util.Collections.singletonList(water),
-            java.util.Collections.singletonList(227343750000L),
-            2048);
+            "a full long water network cannot hide later booster identities within the fragment cap");
+
+        FluidStack[] bill = (FluidStack[]) split
+            .invoke(null, Collections.singletonList(water), Collections.singletonList(227343750000L), 2048);
         long total = 0;
         for (FluidStack stack : bill) total += stack.amount;
         check(
             bill.length == 106 && total == 227343750000L,
             "one ME source snapshots the full long batch with exact int fragments");
+
+        // Multi-tank aggregation and lossless rollback consistency via CenterHatchIO.
+        var w = world();
+        CountingInput tankA = new CountingInput();
+        CountingInput tankB = new CountingInput();
+        CountingInput tankC = new CountingInput();
+        for (CountingInput tank : Arrays.asList(tankA, tankB, tankC)) {
+            var tile = new gregtech.api.metatileentity.BaseMetaTileEntity();
+            tile.setWorldObj(w);
+            tank.setBaseMetaTileEntity(tile);
+        }
+        tankA.mFluid = new FluidStack(FluidRegistry.WATER, 400);
+        tankB.mFluid = new FluidStack(FluidRegistry.WATER, 600);
+        FluidStack taggedCopy = tagged.copy();
+        taggedCopy.amount = 150;
+        tankC.mFluid = taggedCopy;
+
+        CenterHatchIO.InputSnapshot snapshot = CenterHatchIO.captureSnapshot(
+            Collections.emptyList(),
+            Arrays.asList(tankA, tankB, tankC),
+            Collections.emptyList(),
+            null,
+            null);
+        check(
+            snapshot.fluids().length == 3,
+            "multi-tank single-tick capture preserves all physical tank fluid entries");
+
+        CenterPlanner.Batch batch = (CenterPlanner.Batch) unsafe.allocateInstance(CenterPlanner.Batch.class);
+        set(batch, "consumed", Collections.emptyList());
+        FluidStack needTagged = tagged.copy();
+        needTagged.amount = 100;
+        set(batch, "consumedFluids", Arrays.asList(new FluidStack(FluidRegistry.WATER, 850), needTagged));
+        set(batch, "outputs", Collections.emptyList());
+
+        List<CenterPhase2Logic.DebitOperation> ops = snapshot.buildAtomicDebits(batch);
+        check(
+            ops != null && ops.size() == 3,
+            "multi-tank aggregation splits 850 water across two tanks and isolates tagged booster");
+        CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(ops);
+        check(
+            outcome.committed && tankA.getFluid() == null
+                && tankB.getFluid().amount == 150
+                && tankC.getFluid().amount == 50,
+            "multi-tank atomic commit drains exact aggregated amounts");
+        check(
+            CenterHatchIO.InputSnapshot.rollbackOperations(ops) && tankA.getFluid().amount == 400
+                && tankB.getFluid().amount == 600
+                && tankC.getFluid().amount == 150
+                && tankC.getFluid()
+                    .isFluidEqual(tagged),
+            "multi-tank rollback restores exact original quantities and NBT across all tanks");
     }
 
     private static void linearFluidReservation() throws Exception {

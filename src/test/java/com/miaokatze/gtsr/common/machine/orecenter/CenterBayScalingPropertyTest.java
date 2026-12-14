@@ -94,6 +94,7 @@ class CenterBayScalingPropertyTest {
             CenterProcess.WASHER,
             CenterProcess.SIMPLE_WASHER,
             CenterProcess.CENTRIFUGE,
+            CenterProcess.SIFTER,
             CenterProcess.SMELTING);
         for (CenterProcess p : CenterProcess.values()) {
             assertEquals(lvExempt.contains(p), p.isLvEnergyExempt(), "LV energy exemption mismatch for " + p);

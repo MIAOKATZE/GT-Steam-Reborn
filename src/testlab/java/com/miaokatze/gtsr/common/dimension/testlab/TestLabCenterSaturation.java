@@ -67,7 +67,7 @@ final class TestLabCenterSaturation implements TestLabTask {
     private final Map<Fluid, Long> supplyTargets = new LinkedHashMap<>();
     private final List<Map<String, Long>> batchItemOutputs = new ArrayList<>(), batchFluidOutputs = new ArrayList<>();
     private final List<Map<String, Object>> batches = new ArrayList<>();
-    private final Map<String, Map<String, Object>> serverWorkStages = new LinkedHashMap<>();
+    private final Map<String, Object> activeProgressEvidence = new LinkedHashMap<>();
     private final Map<String, Long> delivered = new LinkedHashMap<>();
     private final Map<String, Long> accepted = new LinkedHashMap<>(), previousStock = new LinkedHashMap<>();
     private final Map<String, Long> finalUnusedStock = new LinkedHashMap<>();
@@ -99,8 +99,8 @@ final class TestLabCenterSaturation implements TestLabTask {
     private long firstNetworkDeliveryWorldTick, maxItemOutputCache, maxFluidOutputCache;
     private long requiredItemOutputCache, requiredFluidOutputCache;
     private int firstNetworkDeliveryTick;
-    private int requestTick, firstAcceptedTick, preparationSamples;
-    private boolean checkedUnpaidPreparation, completed;
+    private int requestTick, firstAcceptedTick, activeProgressSamples;
+    private boolean observedActiveProgress, completed;
     private TestLabReport.Result scoredResult;
     private TestLabCenterMeDebitComparison debitComparison;
 
@@ -286,10 +286,8 @@ final class TestLabCenterSaturation implements TestLabTask {
                 phase = 5;
                 return null;
             }
-            String workStage = center.workStage();
-            observeWorkStage(workStage);
+            observeActiveProgress();
             replenish();
-            if (started == 0) observeUnpaidPreparation(workStage);
             settle(tick);
             if (center.batchSequence() != lastSequence) beginBatch(tick);
             if (finished == cycles) {
@@ -496,37 +494,33 @@ final class TestLabCenterSaturation implements TestLabTask {
         return network.inputItems();
     }
 
-    private void observeWorkStage(String stage) {
-        if (serverWorkStages.containsKey(stage)
-            || !("species".equals(stage) || "quantity".equals(stage) || "processing".equals(stage))) return;
-        String synchronizedStage = center.operationStatus()
-            .getString("WorkStage");
-        require(stage.equals(synchronizedStage), "Server work stage differs from the GUI synchronization payload");
-        Map<String, Object> evidence = new LinkedHashMap<>();
-        evidence.put(
-            "worldTick",
-            controller.getWorld()
-                .getTotalWorldTime());
-        evidence.put("workStage", stage);
-        evidence.put("operationStatusWorkStage", synchronizedStage);
-        serverWorkStages.put(stage, evidence);
-    }
-
-    private void observeUnpaidPreparation(String stage) {
-        if (!("species".equals(stage) || "quantity".equals(stage))) return;
-        // The fixture callback can run after commit; require the sequence before interpreting GT's mirror.
-        if (center.batchSequence() != lastSequence) return;
-        preparationSamples++;
+    private void observeActiveProgress() {
+        NBTTagCompound status = center.operationStatus();
         require(
-            controller.isActive() && center.maxProgresstime() == 10 && center.getProgresstime() <= 9,
-            "Unpaid preparation did not expose native active 0..9/10 progress");
+            !status.hasKey("WorkStage") && !status.hasKey("Preprocessing") && !status.hasKey("PreparationElapsed"),
+            "Single-tick operationStatus still exposes removed 10t preprocessing keys");
+        if (!status.getBoolean("Active")) return;
+        int duration = status.getInteger("Duration");
+        if (duration <= 0) return;
+        activeProgressSamples++;
+        require(controller.isActive(), "Active status disagrees with native controller active flag");
         require(
-            inputStock().equals(previousStock) && center.mOutputItems == null,
-            "Preparation took ore or published a paid output before commit");
+            "RUNNING".equals(status.getString("IdleReason")),
+            "Active batch did not report IdleReason=RUNNING: " + status.getString("IdleReason"));
         require(
-            realEnergy == 0 && realSteam == 0 && realWater == 0 && realSpeed == 0 && realParallel == 0,
-            "Unpaid preparation consumed a physical supply");
-        checkedUnpaidPreparation = true;
+            center.maxProgresstime() == duration && center.getProgresstime() == center.batchProgress(),
+            "Real-time progress mirror disagrees with batch duration/progress");
+        if (!observedActiveProgress) {
+            activeProgressEvidence.put(
+                "worldTick",
+                controller.getWorld()
+                    .getTotalWorldTime());
+            activeProgressEvidence.put("active", true);
+            activeProgressEvidence.put("idleReason", status.getString("IdleReason"));
+            activeProgressEvidence.put("duration", duration);
+            activeProgressEvidence.put("progress", center.getProgresstime());
+            observedActiveProgress = true;
+        }
     }
 
     private void beginBatch(int tick) {
@@ -715,12 +709,8 @@ final class TestLabCenterSaturation implements TestLabTask {
 
     private TestLabReport.Result report(int tick) {
         require(
-            serverWorkStages.containsKey("species") && serverWorkStages.containsKey("quantity")
-                && serverWorkStages.containsKey("processing"),
-            "Saturation did not observe all three server work stages");
-        require(
-            checkedUnpaidPreparation && preparationSamples > 0,
-            "Cold window did not observe natural unpaid preparation with unchanged supplies");
+            observedActiveProgress && activeProgressSamples > 0,
+            "Saturation did not observe real-time Active/IdleReason=RUNNING progress");
         require(
             realEnergy == expectedEnergy && realSteam == expectedSteam
                 && expectedWater > 0
@@ -775,12 +765,12 @@ final class TestLabCenterSaturation implements TestLabTask {
         details.put("coldRequestToControllerDeliveredTicks", warmEnd - requestTick);
         details.put("coldRequestToDeliveredTicks", firstNetworkDeliveryTick - requestTick);
         details.put("firstNetworkDeliveryWorldTick", firstNetworkDeliveryWorldTick);
-        details.put("unpaidPreparationSamples", preparationSamples);
-        details.put("unpaidPreparationKeptInputsAndSupplies", checkedUnpaidPreparation);
-        details.put("serverWorkStageSynchronization", serverWorkStages);
+        details.put("activeProgressSamples", activeProgressSamples);
+        details.put("activeProgressObserved", observedActiveProgress);
+        details.put("activeProgressEvidence", activeProgressEvidence);
         details.put(
-            "workStageEvidenceBoundary",
-            "server workStage and operationStatus payload only; client GUI rendering is unverified");
+            "progressEvidenceBoundary",
+            "server operationStatus Active/IdleReason/Duration and real-time controller progress only; client GUI rendering is unverified");
         details.put("oreIdentities", debits.size());
         details.put(
             "oreMaterials",

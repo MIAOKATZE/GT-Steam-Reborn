@@ -26,11 +26,12 @@ class CenterEnergyTierGatePropertyTest {
         CenterProcess.HAMMER,
         CenterProcess.WASHER,
         CenterProcess.SIMPLE_WASHER,
+        CenterProcess.SIFTER,
         CenterProcess.CENTRIFUGE,
         CenterProcess.SMELTING);
 
     @Property(tries = 200)
-    void exactSixProcessesAreLvExemptAndRecyclerIsExcluded(@ForAll CenterProcess process) {
+    void exactSevenProcessesAreLvExemptAndRecyclerIsExcluded(@ForAll CenterProcess process) {
         assertEquals(
             EXPECTED_LV_EXEMPT.contains(process),
             process.isLvEnergyExempt(),
