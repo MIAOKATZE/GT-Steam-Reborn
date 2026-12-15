@@ -20,6 +20,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Frame;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure.Shape;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.util.GTOreDictUnificator;
@@ -165,8 +166,8 @@ public final class CenterFixtureGeometry {
     }
 
     /** Preparation JVM only: let the production planner determine capacity before sizing real hatches. */
-    public static SaturationLoad calibrateSaturation(CenterGraph graph, List<ItemStack> ores, CenterModule[] modules,
-        long voltage, long inputEu) {
+    public static SaturationLoad calibrateSaturation(List<CenterGraph> graphs, List<ItemStack> ores,
+        CenterModule[] modules, long voltage, long inputEu, boolean preview, Map<String, Object> diagnostic) {
         int[][] grades = new int[CenterModule.values().length][3];
         for (CenterModule module : modules) if (module != null) grades[module.ordinal()][2]++;
         List<FluidStack> supply = new ArrayList<>();
@@ -175,39 +176,6 @@ public final class CenterFixtureGeometry {
         supply.add(new FluidStack(CenterPlanner.boostFluid(0), 1_000_000));
         supply.add(new FluidStack(CenterPlanner.boostFluid(1), 1_000_000));
         int quantity = CenterPlanner.MAX_BATCH_ROOTS / ores.size();
-        int limit = CenterPlanner.MAX_BATCH_ROOTS;
-        while (true) {
-            CenterPlanner.Session plan = saturationPlan(
-                graph,
-                ores,
-                grades,
-                supply.toArray(new FluidStack[0]),
-                voltage,
-                inputEu,
-                quantity,
-                limit);
-            if (plan.batch() != null) {
-                Map<ItemId, Long> consumed = new LinkedHashMap<>();
-                for (ItemStack item : plan.batch().consumed)
-                    consumed.merge(CenterPlanner.itemKey(item), (long) item.stackSize, Long::sum);
-                List<String> rejected = new ArrayList<>();
-                for (ItemStack ore : ores) if (consumed.getOrDefault(CenterPlanner.itemKey(ore), 0L) <= 0)
-                    rejected.add(oreMaterial(ore) + " (" + ore + ")");
-                if (!rejected.isEmpty()) throw new IllegalStateException(
-                    "Preparation did not actually accept all " + ores.size()
-                        + " native ore identities; rejected="
-                        + rejected);
-                return new SaturationLoad(plan, quantity, 0);
-            }
-            int smaller = plan.smallerRootLimit();
-            if (smaller <= 0 || smaller >= limit)
-                throw new IllegalStateException("Native preparation failed at root limit " + limit);
-            limit = smaller;
-        }
-    }
-
-    private static CenterPlanner.Session saturationPlan(CenterGraph graph, List<ItemStack> ores, int[][] grades,
-        FluidStack[] supply, long voltage, long inputEu, int quantity, int rootLimit) {
         ItemStack[] stock = new ItemStack[ores.size()];
         for (int i = 0; i < stock.length; i++) {
             stock[i] = ores.get(i)
@@ -215,9 +183,9 @@ public final class CenterFixtureGeometry {
             stock[i].stackSize = quantity;
         }
         CenterPlanner.Session plan = new CenterPlanner.Session(
-            java.util.Collections.singletonList(graph),
+            graphs,
             stock,
-            supply,
+            supply.toArray(new FluidStack[0]),
             grades,
             3,
             6,
@@ -227,12 +195,49 @@ public final class CenterFixtureGeometry {
             246813579L,
             false,
             false,
-            rootLimit,
-            200);
+            CenterPlanner.MAX_BATCH_ROOTS,
+            200,
+            null,
+            0,
+            null,
+            preview ? 10 : MTEMineralIntegrationCenter.fuelSpeedTenths(SteamFuel.DENSE_SUPERCRITICAL));
+        plan.queueMode(!preview);
         while (!plan.advance(64, Long.MAX_VALUE)) {
             // Calibration completes before the timed run.
         }
-        return plan;
+        diagnostic.put("chains", graphs.size());
+        diagnostic.put("maxEUt", inputEu);
+        diagnostic.put("voltage", voltage);
+        diagnostic.put("executions", plan.executions());
+        diagnostic.put("parallel", plan.parallelLimit());
+        diagnostic.put("nativeQueries", plan.nativeRecipeQueries());
+        diagnostic.put("smallerRootLimit", plan.smallerRootLimit());
+        diagnostic.put("energyBlocked", plan.blockedByEnergy());
+        diagnostic.put("tierBlocked", plan.blockedByEnergyHatchTier());
+        diagnostic.put("requiredEUt", plan.requiredEnergyTierEut());
+        diagnostic.put("missingModule", plan.missingModuleName());
+        diagnostic.put("missingFluid", plan.missingFluidName());
+        diagnostic.put("requiredHeat", plan.requiredHeat());
+        diagnostic.put("noGraph", plan.noMatchingGraph());
+        diagnostic.put("missingChain", plan.blockedByChainTarget());
+        diagnostic.put("queueWaiting", plan.queueWaiting());
+        diagnostic.put("planned", plan.batch() != null);
+        if (plan.batch() == null) return null;
+        diagnostic.put("energy", plan.batch().energy);
+        diagnostic.put("roots", plan.batch().roots);
+        diagnostic.put("capacity", plan.batch().capacity);
+        if (!preview) {
+            Map<ItemId, Long> consumed = new LinkedHashMap<>();
+            for (ItemStack item : plan.batch().consumed)
+                consumed.merge(CenterPlanner.itemKey(item), (long) item.stackSize, Long::sum);
+            List<String> rejected = new ArrayList<>();
+            for (ItemStack ore : ores) if (consumed.getOrDefault(CenterPlanner.itemKey(ore), 0L) != quantity)
+                rejected.add(oreMaterial(ore) + " (" + ore + ")");
+            if (!rejected.isEmpty() || plan.batch().roots != CenterPlanner.MAX_BATCH_ROOTS)
+                throw new IllegalStateException(
+                    "Incomplete native saturation: " + diagnostic + " rejected=" + rejected);
+        }
+        return new SaturationLoad(plan, quantity, 0);
     }
 
     public static void verifyBulkSampler() {
