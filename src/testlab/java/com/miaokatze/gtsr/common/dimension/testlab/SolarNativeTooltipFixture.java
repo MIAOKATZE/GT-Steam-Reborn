@@ -313,6 +313,7 @@ public final class SolarNativeTooltipFixture {
         if (clientStack == null || ((Number) call(clientStack, "getItemDamage|func_77960_j")).intValue() != solarMeta)
             return;
         if (((Number) field(player, "ticksExisted|field_70173_aa")).intValue() < 80) return;
+        if (reviewedPreviews && !receipt.containsKey("reviewedPreviewBlocks")) verifyReviewedPreviews();
         if (centerScript && caseIndex == cases.size() && !centerPreviewChecked) {
             if (!verifyCenterPreview()) {
                 if (++settle > 500) cancel(new IllegalStateException("NEI center structure scan did not complete"));
@@ -390,7 +391,6 @@ public final class SolarNativeTooltipFixture {
             definition != null && ((Number) call(definition, "getMinimumValue")).intValue() == 1
                 && ((Number) call(definition, "getMaximumValue")).intValue() == 6,
             "NEI named sector bounds");
-        if (reviewedPreviews) verifyReviewedPreviews();
         Object handler = openStructurePreview(meta, targetStacks[0], data);
         Object renderer = field(handler, "renderer");
         Object world = field(renderer, "world");
@@ -768,9 +768,6 @@ public final class SolarNativeTooltipFixture {
                     type("com.miaokatze.miaokatzecore.api.tooltip.TooltipPages"),
                     "animationEnabled",
                     call(type("com.miaokatze.miaokatzecore.api.tooltip.TooltipPages"), "identity", item)));
-            Object shader = field(type("com.miaokatze.miaokatzecore.client.tooltip.art.SealShader"), "INSTANCE");
-            current.put("sealShaderProgram", field(shader, "program"));
-            current.put("sealShaderFailed", field(shader, "failed"));
             try {
                 current.put("openGL30", field(call(type("org.lwjgl.opengl.GL"), "getCapabilities"), "OpenGL30"));
             } catch (ReflectiveOperationException unavailable) {
