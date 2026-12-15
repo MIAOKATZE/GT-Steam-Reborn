@@ -42,6 +42,7 @@ import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
 import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
+import com.miaokatze.gtsr.common.machine.CrustAggregatorScale;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData.OreEntry;
@@ -553,21 +554,22 @@ public final class AggregatorConfigPanel {
                 : "§l" + tr("steam_cost")
                     + String.format(
                         Locale.ROOT,
-                        "%,.0f L/s §6§l×%.2f",
-                        (s.denseState ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
-                            : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND) * s.steamMult,
+                        "%,d L/s §6§l×%.2f",
+                        CrustAggregatorScale.steamPerSecond(s.denseState, s.steamMult),
                         s.steamMult);
         }
 
         private String steamFormula() {
             AggregatorTerminalData.Snapshot s = session.snapshot();
             if (s == null) return "—";
-            long base = s.denseState ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
-                : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
-            return base + " × "
-                + String.format(Locale.ROOT, "%.2f", s.steamMult)
-                + " = "
-                + String.format(Locale.ROOT, "%,.0f L/s", base * s.steamMult);
+            int base = s.denseState ? MTECrustMatterAggregator.DENSE_STEAM_PER_TICK
+                : MTECrustMatterAggregator.NORMAL_STEAM_PER_TICK;
+            return String.format(
+                Locale.ROOT,
+                "⌈%d × %.2f⌉ × 20 = %,d L/s",
+                base,
+                s.steamMult,
+                CrustAggregatorScale.steamPerSecond(s.denseState, s.steamMult));
         }
 
         private String steamDetail() {

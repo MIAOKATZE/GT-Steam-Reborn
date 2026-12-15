@@ -5,9 +5,11 @@ package com.miaokatze.gtsr.common.machine;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
@@ -16,7 +18,6 @@ import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,9 +43,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.apache.commons.lang3.tuple.Pair;
+
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
@@ -60,6 +64,7 @@ import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
@@ -69,9 +74,6 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import bwcrossmod.galacticgreg.VoidMinerUtility;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.registry.GameRegistry;
-import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.Textures;
@@ -94,34 +96,11 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.GTMockWorld;
 import gregtech.common.ores.OreInfo;
 import gregtech.common.ores.OreManager;
+import gtneioreplugin.plugin.item.ItemDimensionDisplay;
+import gtneioreplugin.util.DimensionHelper;
 
 /**
- * 地壳物质聚合器（Crust Matter Aggregator）——奇点地壳蒸汽掘进机（MTEVoidCrustSteamBorer）的全量改名替代。
- *
- * 脱离 GT++ 蒸汽基类自管蒸汽档位（脱离 MTESteamMultiBlockBase）：
- * - 档位 0=蒸汽 / 1=过热 / 2=超临界；致密流体（densesteam 族）整体优先于普通流体；
- * - 普通档消耗 1200 L/tick（24000 L/s）、周期 400 tick（20 秒）；致密档 12 L/tick（240 L/s）、周期 100 tick（5 秒）；
- * - 产出 = 10 * GRADE_COEF[grade] * 奇点模式系数 * (1 + 本批维度插件数)，实数累积（NBT 持久化），
- * 整数部分经 VoidMinerUtility DropMap 虚空采矿输出矿石。
- *
- * 热量机制已删除：产出恒满、粒子 H 位恒满浓度、字节通道热量位恒 63；基类热量字段与
- * shouldDecayHeat=false 覆写保留无害（基类不再对其做增益/衰减）。
- *
- * 奇点模式（巨型蒸汽轮机式，非右键式）：mSingularityMode 0/1/2（无/蒸汽纠缠/临界），
- * SINGULARITY_DURATION_TICKS=4000（200 秒）；每 20 tick 检查（**仅开机消耗，v1.10.51**）：
- * 无模式时优先消耗临界蒸汽纠缠奇点进入模式 2，其次蒸汽纠缠奇点进入模式 1；
- * 模式中倒计时耗尽时按当前模式对应物品无缝续杯，失败退出；关机/停机期间倒计时照走但不消耗。
- * 失控奇点节点（单 F 位，color "black"，attributeId -2=onlypull）参数随模式变化：
- * 模式 0 (6,0,1, fx10) / 模式 1 (8,0,2, fx15) / 模式 2 (12,0,4, fx20)（range, speed, damage, fxRadius）。
- *
- * 定向模式（螺丝刀切换，服务端）：矿池包含全部 25 槽（v1.10.55 起不再限制维度），插件槽可正常放入；
- * 定向矿石集合内的矿石被瞄准，抽取时跳过非定向矿石；每 tick 消耗 UU 物质
- * （率 = (1+矿石模式/时运加成) × 定向倍率 × 插件成本 L/s）。第 n 个维度插件增加 n 份基础成本。
- * 定向蒸汽采用三倍基准，定向倍率来自最低三个目标权重之和。
- *
- * 粒子（客户端，太阳能锅炉同款）：G 位（泥土位，54 个）机器工作即每 tick 1 个白色 cloud 粒子；
- * H 位（草方块位，36 个）机器工作即每 tick 2 个（恒满浓度，热量机制已删除）。工作标志经
- * getUpdateData/onValueUpdate 字节通道同步（bit0=工作，bit1-6 恒 63）。
+ * 每个工作周期锁定开工时的矿池、有效模块数、结构等级和蒸汽档。
  */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTECrustMatterAggregator extends MTESingularityMachineBase implements ISurvivalConstructable {
@@ -156,76 +135,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     public static final double[] FORTUNE_STEAM_BONUS = { 0.0d, 0.5d, 1.0d, 1.5d, 2.0d, 2.5d, 3.0d };
     public static final int DIRECTIONAL_STEAM_FACTOR = 3;
 
-    private static final String ITEM_DIM_DISPLAY_CLASS = "gtneioreplugin.plugin.item.ItemDimensionDisplay";
-
-    // 维度缩写 → 维度内部名（即 VoidMinerUtility.dropMapsByDimName 的 key）。
-    // 数据来源：GTNEIOrePlugin 1.3.3 的 gtneioreplugin.util.DimensionHelper.ABBR_TO_INTERNAL 快照。
-    // 设计理由：直接 abbr → dimName 查表，避免原方案 abbr → dimId → dimName 的二次跳转，可同时修复：
-    // 1) TF(Twilight Forest) 通过 dimIdToName 拿不到 DropMap 的 bug
-    // 2) EA(EndAsteroid) 错误映射到 dim 1 导致拿到 "The End" DropMap 的 bug
-    // 3) 扩展支持的维度从原 5 个到 GTNH 全部 43 个
-    // 维护策略：GTNH 新增维度时显式扩展此表。GTSR 与 GTNEIOrePlugin 是 compileOnly 关系，
-    // 玩家可能未安装该插件，因此不能在运行时直接引用 DimensionHelper 类，必须自维护映射表。
-    private static final Map<String, String> ABBR_TO_DIM_NAME = new HashMap<>();
-    static {
-        // —— 原版三个维度 ——
-        ABBR_TO_DIM_NAME.put("Ow", "Overworld");
-        ABBR_TO_DIM_NAME.put("Ne", "Nether");
-        ABBR_TO_DIM_NAME.put("ED", "The End");
-        // —— Twilight Forest（修复：原方案通过 dim 7 中转后 dimIdToName 返回 null）——
-        ABBR_TO_DIM_NAME.put("TF", "Twilight Forest");
-        // —— EndAsteroid（修复：原方案错误映射到 dim 1 导致拿到 The End 的 DropMap）——
-        ABBR_TO_DIM_NAME.put("EA", "EndAsteroid");
-        // —— ToxicEverglades（dimDarkWorld）——
-        ABBR_TO_DIM_NAME.put("Eg", "dimensionDarkWorld");
-        // —— Galacticraft Core / Planets ——
-        ABBR_TO_DIM_NAME.put("Mo", "moon");
-        ABBR_TO_DIM_NAME.put("Ma", "mars");
-        ABBR_TO_DIM_NAME.put("As", "asteroids"); // 注意：As 维度 disableVoidMining，DropMap 为空
-        // —— GalaxySpace 系列（GalacticGreg 提供 DropMap）——
-        ABBR_TO_DIM_NAME.put("De", "deimos");
-        ABBR_TO_DIM_NAME.put("Ph", "phobos");
-        ABBR_TO_DIM_NAME.put("Ca", "callisto");
-        ABBR_TO_DIM_NAME.put("Ce", "ceres");
-        ABBR_TO_DIM_NAME.put("Eu", "europa");
-        ABBR_TO_DIM_NAME.put("Ga", "ganymed");
-        ABBR_TO_DIM_NAME.put("Rb", "ross128b");
-        ABBR_TO_DIM_NAME.put("Io", "iojupiter");
-        ABBR_TO_DIM_NAME.put("Me", "mercury");
-        ABBR_TO_DIM_NAME.put("Ve", "venus");
-        ABBR_TO_DIM_NAME.put("En", "enceladus");
-        ABBR_TO_DIM_NAME.put("Mi", "miranda");
-        ABBR_TO_DIM_NAME.put("Ob", "oberon");
-        ABBR_TO_DIM_NAME.put("Ti", "titan");
-        ABBR_TO_DIM_NAME.put("Ra", "ross128ba");
-        ABBR_TO_DIM_NAME.put("Pr", "proteus");
-        ABBR_TO_DIM_NAME.put("Tr", "triton");
-        ABBR_TO_DIM_NAME.put("Ha", "haumea");
-        ABBR_TO_DIM_NAME.put("KB", "kuiperbelt"); // 注意：KB 维度 disableVoidMining，DropMap 为空
-        ABBR_TO_DIM_NAME.put("MM", "makemake");
-        ABBR_TO_DIM_NAME.put("Pl", "pluto");
-        // —— GalaxySpace 远程恒星系 ——
-        ABBR_TO_DIM_NAME.put("BC", "barnarda2");
-        ABBR_TO_DIM_NAME.put("BE", "barnarda4");
-        ABBR_TO_DIM_NAME.put("BF", "barnarda5");
-        ABBR_TO_DIM_NAME.put("CB", "centauribb");
-        ABBR_TO_DIM_NAME.put("TE", "tcetie");
-        ABBR_TO_DIM_NAME.put("VB", "vega1");
-        // —— AmunRa / GalacticraftAmunRa 系列 ——
-        ABBR_TO_DIM_NAME.put("An", "anubis");
-        ABBR_TO_DIM_NAME.put("Ho", "horus");
-        ABBR_TO_DIM_NAME.put("Mh", "maahes");
-        ABBR_TO_DIM_NAME.put("MB", "asteroidbeltmehen"); // 注意：MB 维度 disableVoidMining，DropMap 为空
-        ABBR_TO_DIM_NAME.put("Np", "neper");
-        ABBR_TO_DIM_NAME.put("Se", "seth");
-        // —— Deep Dark（Underdark）——
-        ABBR_TO_DIM_NAME.put("DD", "Underdark");
-    }
-
-    private static Boolean pluginLoaded = null;
-    private static Class<?> itemDimDisplayClass = null;
-    private static java.lang.reflect.Method getDimensionMethod = null;
-
     private static IStructureDefinition<MTECrustMatterAggregator> STRUCTURE_DEFINITION = null;
     private static ReviewedStructure<MTECrustMatterAggregator> REVIEWED_DEFINITION;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
@@ -239,8 +148,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     public String lastDimAbbr = "None";
     public String mLastOreName = "";
     public boolean dropMapValid = false;
-    public int mCurrentDimId = 0;
-    protected boolean mDefaultDimSupported = false;
     // 矿石模式：0=原矿 / 1=粗矿 / 2=粉碎矿
     public int mOreMode = 0;
     // 时运档位值 3-15 奇数，索引=(v-3)/2（III/V/VII 恒可用、IX/XI 需奇点模式、XIII/XV 需临界模式）
@@ -260,7 +167,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     // A refresh can replace the configured pool while an already paid cycle is running.
     private List<PoolDim> mActivePool = Collections.emptyList();
     private String mActiveDimensions = "None";
-    private int mActiveDimensionId;
+    private int mActiveTier = 1;
     private int mActiveDimensionCount;
     // 矿池重建标记（槽位适配器写入时置位，checkProcessing 轮询消费）
     private boolean mPoolDirty = false;
@@ -301,12 +208,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return "gtsr.gui.crust_matter_agg.";
     }
 
-    // 地壳物质聚合器无等级概念，GUI 终端隐藏等级行。
-    @Override
-    public boolean isHideTierInGui() {
-        return true;
-    }
-
     @Override
     public IMetaTileEntity newMetaEntity(IGregTechTileEntity aTileEntity) {
         return new MTECrustMatterAggregator(mName);
@@ -318,23 +219,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     }
 
     @Override
-    protected double getHeatMax() {
-        return 1.0d;
-    }
-
-    @Override
-    protected long getHeatHalfPoint() {
-        return 1L;
-    }
-
-    @Override
     protected boolean includeDenseSteam() {
         return true;
-    }
-
-    @Override
-    protected ItemStack getAggregationOutput() {
-        return null;
     }
 
     @Override
@@ -356,24 +242,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     protected boolean shouldRenderEntanglementSingularity(IGregTechTileEntity aBaseMetaTileEntity) {
         // 奇点模式期间（含关机）必定渲染失控奇点；其余状态沿用基类"工作即出现"语义
         return mSingularityMode != 0 || super.shouldRenderEntanglementSingularity(aBaseMetaTileEntity);
-    }
-
-    private static synchronized boolean isPluginLoaded() {
-        if (pluginLoaded == null) {
-            if (!Loader.isModLoaded("gtneioreplugin")) {
-                pluginLoaded = false;
-            } else {
-                try {
-                    itemDimDisplayClass = Class
-                        .forName(ITEM_DIM_DISPLAY_CLASS, true, MTECrustMatterAggregator.class.getClassLoader());
-                    getDimensionMethod = itemDimDisplayClass.getMethod("getDimension", ItemStack.class);
-                    pluginLoaded = true;
-                } catch (ClassNotFoundException | NoClassDefFoundError | NoSuchMethodException e) {
-                    pluginLoaded = false;
-                }
-            }
-        }
-        return pluginLoaded;
     }
 
     // Shape: GTUDK export — Y slices (top -> bottom); each row = depth line (front face first);
@@ -455,11 +323,24 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             "D   D  D   D         D   D", "                          ", "                          ",
             "                          ", "D   D  D   D         D   D" } };
 
+    private static IStructureElement<MTECrustMatterAggregator> material(List<Pair<Block, Integer>> choices) {
+        // The ordinary steam table starts with bronze. All four elements share the same tier and build channel.
+        List<Pair<Block, Integer>> tiers = choices.subList(1, 6);
+        return withChannel(
+            "casing",
+            ofBlocksTiered(
+                (block, meta) -> OrdinarySteamMaterials.rank(tiers, block, meta),
+                tiers,
+                -1,
+                (MTECrustMatterAggregator machine, Integer tier) -> machine.mTier = tier,
+                machine -> machine.mTier));
+    }
+
     private static IStructureDefinition<MTECrustMatterAggregator> createStructureDefinition() {
-        int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
+        int casingIndex = OrdinarySteamMaterials.casingTexture(2);
         return StructureDefinition.<MTECrustMatterAggregator>builder()
             .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-            // A = 仓室优先，真实固体钢机械外壳回退；可选流体/物品输入，输出总线必需。
+            // A = 仓室优先，同级机械外壳回退；可选流体/物品输入，输出总线必需。
             .addElement(
                 'A',
                 ofChain(
@@ -480,11 +361,10 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                         .build(),
                     onElementPass(
                         t -> t.mCasingCount++,
-                        ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings2"), 0))))
-            // B = 纯钢齿轮箱外壳
-            .addElement('B', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings2"), 3))
-            .addElement('C', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings2"), 13))
-            .addElement('D', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
+                        material(OrdinarySteamMaterials.casingChoices()))))
+            .addElement('B', material(OrdinarySteamMaterials.gearChoices()))
+            .addElement('C', material(OrdinarySteamMaterials.pipeChoices()))
+            .addElement('D', material(OrdinarySteamMaterials.frameChoices()))
             // E = 防爆玻璃（三版共用 sBlockGlass1/meta10，GTVersionCompat 直接读取）
             .addElement(
                 'E',
@@ -545,11 +425,12 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         PipelessSteamSupport.clear(this);
         mCasingCount = 0;
         mPressureSteamInputs.clear();
-        mTier = getRequiredTier();
+        mTier = -1;
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mTier < 1 || mTier > 5
+            || mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -563,11 +444,16 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     }
 
     @Override
+    protected int getHatchCasingTextureIndex() {
+        return OrdinarySteamMaterials.casingTexture(CrustAggregatorScale.tier(mTier) + 1);
+    }
+
+    @Override
     public ITexture[] getTexture(IGregTechTileEntity aBaseMetaTileEntity, ForgeDirection side, ForgeDirection facing,
         int colorIndex, boolean aActive, boolean redstoneLevel) {
         // 控制器沿用旧 SCSB/CSB 系列材质：正面 固体钢外壳 + 采矿钻头叠层（OVERLAY_FRONT_ORE_DRILL），
         // 其余面仅外壳；不继承基类 Entangler 面板。叠层为 GT5U 内置常量，无需 registerIcons。
-        int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
+        int casingIndex = getHatchCasingTextureIndex();
         if (side == facing) {
             return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingIndex),
                 TextureFactory.of(
@@ -612,51 +498,29 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return mParticleOffsetsH;
     }
 
-    // —— 维度 / 虚空采矿（多维度矿池：槽 1 = mInventory[1]，槽 2-25 = mPluginSlots；无槽回退默认当前维度）——
+    // —— 维度 / 虚空采矿（多维度矿池：槽 1 = mInventory[1]，槽 2-25 = mPluginSlots）——
 
     @Override
     public void onFirstTick(IGregTechTileEntity aBaseMetaTileEntity) {
         super.onFirstTick(aBaseMetaTileEntity);
-        mCurrentDimId = aBaseMetaTileEntity.getWorld().provider.dimensionId;
         rebuildPool();
     }
 
     /** 判定物品是否为 GT NEI Ore Plugin 的维度显示物品（判空安全）。 */
     public static boolean isDimensionDisplayItem(ItemStack stack) {
-        if (stack == null || stack.stackSize <= 0) return false;
-        if (!isPluginLoaded()) return false;
-        Item item = stack.getItem();
-        return item != null && itemDimDisplayClass != null && itemDimDisplayClass.isInstance(item);
-    }
-
-    /** 反射读取单个维度显示物品的维度缩写（非维度物品或读取失败返回 null）。 */
-    private String readDimensionAbbrFromStack(ItemStack stack) {
-        if (!isDimensionDisplayItem(stack)) return null;
-        try {
-            Object result = getDimensionMethod.invoke(null, stack);
-            if (result instanceof String) return (String) result;
-        } catch (Exception e) {
-            GTSteamReborn.LOG.warn("[CrustMatterAggregator] 读取维度物品失败", e);
-        }
-        return null;
-    }
-
-    /** 25 个维度槽（槽 1 = 控制器槽 mInventory[1]，槽 2-25 = 插件槽；v1.10.55 起定向模式不再限制维度，全部槽参与）。 */
-    private List<ItemStack> getDimensionStacks() {
-        List<ItemStack> stacks = new ArrayList<>();
-        stacks.add(mInventory[1]);
-        Collections.addAll(stacks, mPluginSlots);
-        return stacks;
+        return stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemDimensionDisplay;
     }
 
     /** Count valid occupied slots before deduplicating their mining dimensions. */
     private List<String> collectDimensionAbbrs() {
         List<String> abbrs = new ArrayList<>();
         mDimensionCount = 0;
-        for (ItemStack stack : getDimensionStacks()) {
-            String abbr = readDimensionAbbrFromStack(stack);
-            if (abbr == null || abbr.isEmpty() || "None".equals(abbr)) continue;
-            if (ABBR_TO_DIM_NAME.containsKey(abbr)) mDimensionCount++;
+        for (int slot = 0; slot <= mPluginSlots.length; slot++) {
+            ItemStack stack = slot == 0 ? mInventory[1] : mPluginSlots[slot - 1];
+            if (!isDimensionDisplayItem(stack)) continue;
+            String abbr = ItemDimensionDisplay.getDimension(stack);
+            if (abbr == null || !DimensionHelper.ABBR_TO_INTERNAL.containsKey(abbr)) continue;
+            mDimensionCount++;
             if (!abbrs.contains(abbr)) abbrs.add(abbr);
         }
         return abbrs;
@@ -673,7 +537,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return new PoolDim(dimAbbr, dimName, dropMap, extraDropMap);
     }
 
-    /** 重建多维度矿池（无插件槽回退默认当前维度）。 */
+    /** 重建多维度矿池。 */
     private void rebuildPool() {
         rebuildPool(collectDimensionAbbrs());
     }
@@ -681,22 +545,16 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     private void rebuildPool(List<String> abbrs) {
         mPoolDirty = false;
         mWeightCacheDirty = true;
-        mPool = buildPool(abbrs, mCurrentDimId);
+        mPool = buildPool(abbrs);
         lastDimAbbr = abbrs.isEmpty() ? "None" : String.join("+", abbrs);
-        mDefaultDimSupported = abbrs.isEmpty() && !mPool.isEmpty();
         dropMapValid = mPool.stream()
             .anyMatch(pd -> pd.dropMap.getTotalWeight() > 0);
     }
 
-    private List<PoolDim> buildPool(List<String> abbrs, int defaultDimension) {
-        if (abbrs.isEmpty()) {
-            String dimName = VoidMinerUtilityShim.dimIdToName(defaultDimension);
-            return dimName == null ? Collections.emptyList()
-                : Collections.singletonList(createPoolDim("None", dimName));
-        }
+    private List<PoolDim> buildPool(List<String> abbrs) {
         List<PoolDim> pool = new ArrayList<>(abbrs.size());
         for (String abbr : abbrs) {
-            String dimName = ABBR_TO_DIM_NAME.get(abbr);
+            String dimName = DimensionHelper.ABBR_TO_INTERNAL.get(abbr);
             if (dimName == null) GTSteamReborn.LOG.warn("[CrustMatterAggregator] Unknown dimension: " + abbr);
             pool.add(createPoolDim(abbr, dimName));
         }
@@ -725,13 +583,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return super.getSlotLimit(slot);
     }
 
-    /** 25 槽维度集合与当前池是否一致（含无槽模式下当前维度变化检测）。 */
     private boolean isPoolCurrent(List<String> current) {
-        if (current.isEmpty()) {
-            if (getBaseMetaTileEntity().getWorld().provider.dimensionId != mCurrentDimId) return false;
-            if (mPool.isEmpty()) return !mDefaultDimSupported;
-            return mPool.size() == 1 && "None".equals(mPool.get(0).dimAbbr);
-        }
         if (mPool.size() != current.size()) return false;
         for (PoolDim pd : mPool) {
             if (!current.contains(pd.dimAbbr)) return false;
@@ -739,7 +591,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return true;
     }
 
-    /** 槽位轮询：池过期（槽位变化/默认维度传送）或标记脏时重建。 */
+    /** 槽位轮询：池过期（槽位变化）或标记脏时重建。 */
     private void rebuildPoolIfNeeded() {
         List<String> current = collectDimensionAbbrs();
         if (mPoolDirty || !isPoolCurrent(current)) {
@@ -751,22 +603,12 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return mMaxProgresstime > 0 ? mActivePool : mPool;
     }
 
-    /** GUI 维度显示名：多槽显示缩写摘要（如 "Ow+Ne"），无槽时显示默认维度名。 */
     public String getDimensionDisplayName() {
-        if (mPool.isEmpty()) {
-            String dimName = VoidMinerUtilityShim.dimIdToName(mCurrentDimId);
-            return dimName != null ? dimName : ("Dim " + mCurrentDimId);
-        }
-        StringBuilder sb = new StringBuilder();
-        for (PoolDim pd : mPool) {
-            if (sb.length() > 0) sb.append("+");
-            sb.append("None".equals(pd.dimAbbr) ? pd.dimName : pd.dimAbbr);
-        }
-        return sb.toString();
+        return mMaxProgresstime > 0 ? mActiveDimensions : lastDimAbbr;
     }
 
     private boolean hasUsableDimension() {
-        return !mPool.isEmpty();
+        return mDimensionCount > 0 && !mPool.isEmpty();
     }
 
     // —— 过滤与加权抽取（"已解放权重"语义：被过滤矿石完全从抽取分布中剔除）——
@@ -883,21 +725,26 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return getFilterCostIncrease();
     }
 
-    public int getDimensionOutputMultiplier() {
-        return 1 + (mMaxProgresstime > 0 ? mActiveDimensionCount : mDimensionCount);
+    public int pluginCount() {
+        return mMaxProgresstime > 0 ? mActiveDimensionCount : mDimensionCount;
     }
 
-    private int dimensionCostMultiplier() {
-        int n = getDimensionOutputMultiplier() - 1;
-        return 1 + n * (n + 1) / 2;
+    public int getProductionTier() {
+        return mMaxProgresstime > 0 ? mActiveTier : CrustAggregatorScale.tier(mTier);
+    }
+
+    public int getDimensionOutputMultiplier() {
+        return CrustAggregatorScale.draws(pluginCount(), getProductionTier());
     }
 
     public double getDimensionIncreasePercent() {
-        return 100.0d * (dimensionCostMultiplier() - 1);
+        return CrustAggregatorScale.increase(CrustAggregatorScale.cost(pluginCount()));
     }
 
     public double getUUMultiplier() {
-        return mDirectionalMode ? oreModeCost() * dimensionCostMultiplier() * getDirectionalFactor() : 0.0d;
+        return mDirectionalMode
+            ? CrustAggregatorScale.scale(oreModeCost() * getDirectionalFactor(), pluginCount(), getProductionTier())
+            : 0.0d;
     }
 
     /** UU 消耗速率（L/s）：UU 基础 1 L/s × UU 倍率。 */
@@ -1152,7 +999,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         mActiveDimensionCount = mDimensionCount;
         mActivePool = mPool;
         mActiveDimensions = lastDimAbbr;
-        mActiveDimensionId = mCurrentDimId;
+        mActiveTier = CrustAggregatorScale.tier(mTier);
         mMaxProgresstime = dense ? DENSE_CYCLE_TICKS : NORMAL_CYCLE_TICKS;
         // 显式置满效率：自定义 checkProcessing 不经标准流程的 mEfficiency 初始化
         mEfficiency = 10000;
@@ -1170,7 +1017,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         }
         mOreAccumulator += ORES_PER_HEAT_UNIT * GRADE_COEF[mActiveGrade]
             * SINGULARITY_OUTPUT_COEF[mSingularityMode]
-            * (1 + mActiveDimensionCount);
+            * CrustAggregatorScale.draws(mActiveDimensionCount, mActiveTier);
         int out = (int) Math.floor(mOreAccumulator);
         Supplier<GTUtility.ItemId> drawOre = batchOreSampler();
         for (int i = 0; i < out; i++) {
@@ -1349,12 +1196,13 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         }
         if (mUnbatchedTicksRemaining > 0) {
             mUnbatchedTicksRemaining--;
-            if (payWorkingTicks(1)) return true;
+            if (payWorkingTicks(1) == Payment.PAID) return true;
         } else if (mProgresstime % 20 == 0) {
             int remainingInCycle = Math.max(1, mMaxProgresstime - mProgresstime);
             int batchTicks = Math.min(20, remainingInCycle);
-            if (payWorkingTicks(batchTicks)) return true;
-            if (batchTicks > 1 && payWorkingTicks(1)) {
+            Payment result = payWorkingTicks(batchTicks);
+            if (result == Payment.PAID) return true;
+            if (result == Payment.SHORTAGE && batchTicks > 1 && payWorkingTicks(1) == Payment.PAID) {
                 mUnbatchedTicksRemaining = batchTicks - 1;
                 return true;
             }
@@ -1368,7 +1216,14 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return false;
     }
 
-    private boolean payWorkingTicks(int ticks) {
+    // Only a failed preflight is safe to retry. A short receipt can have already drained a hatch.
+    private enum Payment {
+        PAID,
+        SHORTAGE,
+        FAILED
+    }
+
+    private Payment payWorkingTicks(int ticks) {
         double uuRate = getUUMultiplier();
         double steamMultiplier = mDirectionalMode ? DIRECTIONAL_STEAM_FACTOR * uuRate : getSteamMultiplier();
         double steamPerTick = Math
@@ -1377,7 +1232,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         double uuTwentieths = mUuTwentieths + uuRate * ticks;
         double uuBalance = uuTwentieths / 20.0d;
         // A cast to long saturates at 2^63. Such a bill cannot be paid in the native fluid ledger.
-        if (!(steamDue >= 1 && steamDue < 0x1p63 && uuBalance >= 0 && uuBalance < 0x1p63)) return false;
+        if (!(steamDue >= 1 && steamDue < 0x1p63 && uuBalance >= 0 && uuBalance < 0x1p63)) return Payment.FAILED;
         long steamAmount = (long) steamDue;
         long uuAmount = (long) uuBalance;
         FluidStack steam = FluidRegistry
@@ -1386,11 +1241,11 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         List<MTEHatch> inputs = getSteamInputHatches();
         if (GTSRHatchFluidAccess.probeFluidAmountAcross(inputs, steam, steamAmount) < steamAmount
             || uuAmount > 0 && GTSRHatchFluidAccess.probeFluidAmountAcross(inputs, uu, uuAmount) < uuAmount)
-            return false;
+            return Payment.SHORTAGE;
         if (GTSRHatchFluidAccess.depleteFluidAcross(inputs, steam, steamAmount) != steamAmount
-            || uuAmount > 0 && GTSRHatchFluidAccess.depleteFluidAcross(inputs, uu, uuAmount) != uuAmount) return false;
+            || uuAmount > 0 && GTSRHatchFluidAccess.depleteFluidAcross(inputs, uu, uuAmount) != uuAmount) return Payment.FAILED;
         mUuTwentieths = uuTwentieths % 20.0d;
-        return true;
+        return Payment.PAID;
     }
 
     /** UU 物质流体请求（v1.10.55 双名兼容：GTNH 注册名 ic2uumatter 优先，回退旧名 uumatter）。 */
@@ -1454,7 +1309,10 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     public double getSteamMultiplier() {
         if (mDirectionalMode) return DIRECTIONAL_STEAM_FACTOR * getUUMultiplier();
-        return oreModeCost() * dimensionCostMultiplier() * (1.0d + getFilterCostIncrease() / 100.0d);
+        return CrustAggregatorScale.scale(
+            oreModeCost() * (1.0d + getFilterCostIncrease() / 100.0d),
+            pluginCount(),
+            getProductionTier());
     }
 
     @Override
@@ -1565,11 +1423,10 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             0.0D);
     }
 
-    // —— 字节通道：bit0=工作（粒子 G/H 位开关），bit1-6 恒 63（热量机制已删除）——
-
     @Override
     public void onValueUpdate(byte aValue) {
         mWorkingForFX = (aValue & 0x01) != 0;
+        mTier = CrustAggregatorScale.tier(aValue >> 1);
     }
 
     @Override
@@ -1577,8 +1434,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         boolean working = mMachine && mMaxProgresstime > 0
             && getBaseMetaTileEntity() != null
             && getBaseMetaTileEntity().isAllowedToWork();
-        // 热量机制已删除：bit1-6 恒置满（63）
-        return (byte) ((63 << 1) | (working ? 0x01 : 0x00));
+        return (byte) ((CrustAggregatorScale.tier(mTier) << 1) | (working ? 1 : 0));
     }
 
     // —— NBT ——
@@ -1593,7 +1449,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             cycle.setBoolean("dense", mActiveDense);
             cycle.setInteger("plugins", mActiveDimensionCount);
             cycle.setString("dimensions", mActiveDimensions);
-            cycle.setInteger("dimensionId", mActiveDimensionId);
+            cycle.setInteger("tier", mActiveTier);
+            cycle.setInteger("unbatchedTicks", mUnbatchedTicksRemaining);
             aNBT.setTag("aggregationCycle", cycle);
         } else aNBT.removeTag("aggregationCycle");
         aNBT.setDouble("oreAccumulator", mOreAccumulator);
@@ -1606,7 +1463,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         aNBT.setString("lastDimAbbr", lastDimAbbr);
         aNBT.setString("mLastOreName", mLastOreName);
         aNBT.setBoolean("dropMapValid", dropMapValid);
-        aNBT.setInteger("mCurrentDimId", mCurrentDimId);
         aNBT.setInteger("mOreMode", mOreMode);
         aNBT.setInteger("mFortuneLevel", mFortuneLevel);
         // 插件槽（槽 2-25；槽 1 = mInventory[1] 由基类 Inventory 列表保存）
@@ -1639,7 +1495,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         lastDimAbbr = aNBT.getString("lastDimAbbr");
         mLastOreName = aNBT.getString("mLastOreName");
         dropMapValid = aNBT.getBoolean("dropMapValid");
-        mCurrentDimId = aNBT.getInteger("mCurrentDimId");
         mOreMode = aNBT.getInteger("mOreMode");
         mFortuneLevel = aNBT.getInteger("mFortuneLevel");
         if (mOreMode < 0 || mOreMode > 2) mOreMode = 0;
@@ -1653,7 +1508,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         // 定向模式开关与定向矿石集合
         mDirectionalMode = aNBT.getBoolean("mDirectionalMode");
         readOreIdList(aNBT.getTagList("mDirectionalOres", 10), mDirectionalOres);
-        // 槽位与 mCurrentDimId 均已就绪（基类 Inventory 先于 loadNBTData 载入），重建矿池
+        // 槽位已就绪（基类 Inventory 先于 loadNBTData 载入），重建矿池
         rebuildPool();
         mActiveGrade = -1;
         mActiveDense = false;
@@ -1663,23 +1518,29 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         if (mMaxProgresstime > 0) {
             NBTTagCompound cycle = aNBT.getCompoundTag("aggregationCycle");
             int grade = cycle.getInteger("grade");
-            if (!cycle.hasKey("grade", 3) || grade < 0 || grade >= GRADE_COEF.length) {
-                // v2.2.14 did not save the grade of an unfinished batch. Paid output is restored above.
+            int plugins = cycle.getInteger("plugins");
+            if (!cycle.hasKey("grade", 3)
+                || grade < 0
+                || grade >= GRADE_COEF.length
+                || plugins < 1
+                || plugins > 1 + mPluginSlots.length) {
+                // Invalid or unpriced progress must never create ore. Paid balances were restored above.
                 mProgresstime = 0;
                 mMaxProgresstime = 0;
                 return;
             }
             mActiveGrade = grade;
             mActiveDense = cycle.getBoolean("dense");
-            mActiveDimensionCount = Math.max(0, Math.min(1 + mPluginSlots.length, cycle.getInteger("plugins")));
+            mActiveDimensionCount = plugins;
             mActiveDimensions = cycle.getString("dimensions");
-            mActiveDimensionId = cycle.getInteger("dimensionId");
-            if (mActiveDimensions.equals(lastDimAbbr) && mActiveDimensionId == mCurrentDimId) {
+            mActiveTier = CrustAggregatorScale.tier(cycle.getInteger("tier"));
+            mUnbatchedTicksRemaining = Math.max(0, Math.min(19, cycle.getInteger("unbatchedTicks")));
+            if (mActiveDimensions.equals(lastDimAbbr)) {
                 mActivePool = mPool;
             } else {
                 List<String> dimensions = "None".equals(mActiveDimensions) ? Collections.emptyList()
                     : Arrays.asList(mActiveDimensions.split("[+]", 1 + mPluginSlots.length));
-                mActivePool = buildPool(dimensions, mActiveDimensionId);
+                mActivePool = buildPool(dimensions);
             }
         }
     }
@@ -1751,7 +1612,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)) {
             tt.beginStructureBlock(26, 8, 26, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings2.0.name"), MIN_CASINGS, false)
+                .addCasingInfoMin(StatCollector.translateToLocal(keyPrefix + "casing"), MIN_CASINGS, false)
                 .addOtherStructurePart(
                     StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.steam_input_hatch"),
                     StatCollector.translateToLocal(keyPrefix + "steam_input"),

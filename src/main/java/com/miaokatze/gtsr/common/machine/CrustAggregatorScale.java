@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.machine;
+
+public final class CrustAggregatorScale {
+
+    private CrustAggregatorScale() {}
+
+    static int tier(int tier) {
+        return tier >= 1 && tier <= 5 ? tier : 1;
+    }
+
+    public static int factor(int tier) {
+        return 1 << (tier(tier) - 1);
+    }
+
+    public static int cost(int modules) {
+        return modules > 0 ? 1 + modules * (modules - 1) / 2 : 0;
+    }
+
+    public static double increase(int moduleCost) {
+        return 100.0d * Math.max(0, moduleCost - 1);
+    }
+
+    static int draws(int modules, int tier) {
+        return modules * factor(tier);
+    }
+
+    static double scale(double base, int modules, int tier) {
+        return base * cost(modules) * factor(tier);
+    }
+
+    public static long steamPerSecond(boolean dense, double multiplier) {
+        int base = dense ? MTECrustMatterAggregator.DENSE_STEAM_PER_TICK
+            : MTECrustMatterAggregator.NORMAL_STEAM_PER_TICK;
+        return (long) (20.0d * Math.ceil(base * multiplier));
+    }
+}

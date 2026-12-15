@@ -16,12 +16,13 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+import com.miaokatze.gtsr.common.machine.CrustAggregatorScale;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 
 /**
  * 地壳物质聚合器 GUI：基类 MTESingularityMachineGui 已覆盖档位状态/等级行与
  * gtsr.mode/gtsr.fuelTicks 同步（getModeForGui/getFuelTicksForGui），本类补充：
- * 奇点模式行（含剩余秒数）、维度行（覆盖/默认维度 + 无维度/无矿石状态）、当前挖掘矿名、
+ * 奇点模式行（含剩余秒数）、维度行（已装维度或缺少模块/矿石状态）、当前挖掘矿名、
  * 定向模式 UU 消耗行（紫色粗体，含倍率；定向关闭时灰色占位）。
  * 热量机制已删除：覆写 isHeatGuiShown()=false 隐藏基类热量行与「热量累积中」状态（基类 GUI 为 4 机共享，
  * 蒸汽奇点压缩机/临界压缩机/致密态操控机不受影响）。
@@ -115,11 +116,7 @@ public class MTECrustMatterAggregatorGui extends MTESingularityMachineGui<MTECru
                     .marginBottom(2)
                     .fullWidth())
             .child(IKey.dynamic(() -> {
-                // 蒸汽消耗词条：基准按当前致密态（致密 240 L/s / 普通 24000 L/s）× 当前倍率（矿石模式/时运/维度槽/过滤加成）
-                double mult = steamMultSyncer.getValue();
-                long basePerSecond = denseSync.getValue() ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
-                    : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
-                long perSecond = Math.round(basePerSecond * mult);
+                long perSecond = CrustAggregatorScale.steamPerSecond(denseSync.getValue(), steamMultSyncer.getValue());
                 return EnumChatFormatting.YELLOW + StatCollector.translateToLocal(keyPrefix + "steam_cost")
                     + " "
                     + EnumChatFormatting.WHITE

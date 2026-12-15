@@ -79,7 +79,7 @@ public final class OrdinarySteamMaterials {
         return rank(frameChoices(), block, meta);
     }
 
-    private static Integer rank(List<Pair<Block, Integer>> choices, Block block, int meta) {
+    public static Integer rank(List<Pair<Block, Integer>> choices, Block block, int meta) {
         if (block == null) return null;
         for (int index = 0; index < choices.size(); index++) {
             Pair<Block, Integer> choice = choices.get(index);

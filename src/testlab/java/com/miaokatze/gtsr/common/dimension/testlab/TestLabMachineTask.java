@@ -762,23 +762,14 @@ final class TestLabMachineTask implements TestLabTask {
             setup += " resource=real_GT_underground_deposit_in_lab_chunk;";
         }
         if (machineId == MetaTileEntityID.SINGULARITY_CRUST_STEAM_BORER) {
-            ItemStack dimension = dimensionItem();
-            MTECrustMatterAggregator aggregator = (MTECrustMatterAggregator) multi;
-            if (dimension != null && MTECrustMatterAggregator.isDimensionDisplayItem(dimension)) {
-                aggregator.getPluginSlotInventory()
-                    .setInventorySlotContents(0, dimension);
-                setup += " resource=real_Overworld_dimension_display_item;";
-            } else {
-                if (dimension != null)
-                    diagnosedProblem = "native_dimension_display_gate_rejected_registered_item class="
-                        + dimension.getItem()
-                            .getClass()
-                            .getName();
-                aggregator.mCurrentDimId = 0;
-                setup += " lab_native_dimension_gate=REJECTED; environment=instance_Overworld_pool_fixture; dimension_item="
-                    + (dimension == null ? "optional_plugin_unavailable" : "native_gate_rejected")
-                    + ";";
+            ItemStack dimension = gtneioreplugin.plugin.item.ItemDimensionDisplay.getItem("Ow");
+            if (!MTECrustMatterAggregator.isDimensionDisplayItem(dimension)) {
+                throw new IllegalStateException("Missing required Overworld dimension display item");
             }
+            MTECrustMatterAggregator aggregator = (MTECrustMatterAggregator) multi;
+            aggregator.getPluginSlotInventory()
+                .setInventorySlotContents(0, dimension.copy());
+            setup += " resource=real_Overworld_dimension_display_item;";
             aggregator.forceRefreshPool();
         }
     }
@@ -1080,18 +1071,6 @@ final class TestLabMachineTask implements TestLabTask {
                     return mte.getStackForm(1);
             } catch (NoSuchMethodException ignored) {}
         throw new IllegalStateException("No registered LV furnace for kinetic array");
-    }
-
-    private static ItemStack dimensionItem() throws Exception {
-        for (String name : new String[] { "gtneioreplugin.plugin.item.ItemDimensionDisplay",
-            "pers.gwyog.gtneioreplugin.plugin.item.ItemDimensionDisplay" }) try {
-                Class<?> display = Class.forName(name);
-                for (String method : new String[] { "getItem", "getDimensionStack" }) try {
-                    return (ItemStack) display.getMethod(method, String.class)
-                        .invoke(null, "Ow");
-                } catch (NoSuchMethodException ignored) {}
-            } catch (ClassNotFoundException ignored) {}
-        return null;
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

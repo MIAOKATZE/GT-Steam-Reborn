@@ -14,6 +14,7 @@ import net.minecraft.network.PacketBuffer;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.api.gui.OreEntryInfo;
+import com.miaokatze.gtsr.common.machine.CrustAggregatorScale;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
@@ -23,40 +24,7 @@ import gregtech.api.util.GTUtility;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
-/**
- * 聚合器终端数据（terminal-native-ui N32，PLAN §4.3-C）。
- * <p>
- * 快照组装：8 标量 supplier 移植旧 MUI2 聚合器配置 GUI（git 基线 b4fabb2：
- * {@code common/gui/} 下同名配置界面源码 :185-195）的 syncValue lambda 语义
- * （oreMode=mOreMode、fortune=mFortuneLevel、steamMult=getSteamMultiplier、
- * denseState=getActiveDense、directionalMode=getDirectionalMode、uuMult=getUUMultiplier、
- * weightIncrease=getWeightIncreasePercent、dimIncrease=getDimensionIncreasePercent）；
- * oreList 数据源 = {@code aggregator.getOreEntries()}（旧 GenericListSyncHandler supplier 同源）。
- * <p>
- * 协议（PLAN §4.3-C，字段序冻结）：8 标量（oreMode varint / fortune varint /
- * steamMult double 原值 / denseState bool / directionalMode bool / uuMult double /
- * weightIncrease double / dimIncrease double）+ oreList {@code [count varint] × 条目}；
- * 条目字段序 = 旧 OreEntryInfo read/write（旧源 :754-760）严格一致序
- * （矿石 → weight → 维度数量 → 各维度缩写 UTF8 → filtered → aimed），
- * 其中矿石由整 ItemStack 换为 uniqueId UTF + meta varint（新轨线上表示，
- * 与动作包 payload 同形；显示名/图标由客户端按 uniqueId 解析）。
- * <p>
- * 动作执行：actionCode 语义 = 旧 AggregatorActionSyncHandler 码冻结（1 CYCLE_ORE_MODE /
- * 2 CYCLE_FORTUNE / 3 TOGGLE_FILTER / 4 REFRESH_POOL / 5 TOGGLE_DIRECTIONAL /
- * 6 TOGGLE_DIRECTIONAL_ORE / 7 CLEAR_CONFIG），服务端最终调用与旧 readOnServer 逐行同参
- * （PLAN §7.3 表；player 从包会话传入）：
- * <ul>
- * <li>1/2/4/7 无参 → cycleOreMode / cycleFortuneLevel / forceRefreshPool /
- * clearCurrentModeConfig（同名机器方法）；</li>
- * <li>3/6 携带 uniqueId UTF + meta（旧编码格式 :806-812 逐字保留：writeUTF8String +
- * writeInt）→ 服务端解析后 setOreFiltered/setOreAimed 取反切换；</li>
- * <li>5 无参 → 取机器附近 16 格最近玩家做 chat 反馈后 toggleDirectionalMode(player)
- * （机器方法未对玩家判空，旧轨仅在找到玩家时调用，同款守卫）。</li>
- * </ul>
- * 复核：距离 + TE 存活由 TerminalNet.handleAction 统一复核后才分发本类；
- * uniqueId 解析失败（空名/无冒号/未注册）一律静默返回（与旧 readOnServer 同款防御）。
- * oreList 上限 {@value #MAX_ORE_ENTRIES} 条，超限截断 + 服务端 warn（PLAN §4.2）。
- */
+/** 服务端生成矿池与本批倍率快照，客户端按同一顺序读取。 */
 public final class AggregatorTerminalData {
 
     /** oreList 条目上限（PLAN §4.2：oreList 512，超限截断 + 服务端 warn） */
@@ -83,7 +51,7 @@ public final class AggregatorTerminalData {
     // ==================== 服务端快照组装 ====================
 
     /**
-     * 组装聚合器快照 payload：8 标量 + {@code [count varint] × OreEntry 编码}。
+     * 组装聚合器快照 payload：9 标量 + {@code [count varint] × OreEntry 编码}。
      * 标量 supplier = 旧 syncValue lambda 同名机器 getter（见类注释）。
      */
     public static byte[] assembleSnapshot(MTECrustMatterAggregator aggregator) {
@@ -105,7 +73,8 @@ public final class AggregatorTerminalData {
         pb.writeBoolean(aggregator.getDirectionalMode());
         pb.writeDouble(aggregator.getUUMultiplier());
         pb.writeDouble(aggregator.getWeightIncreasePercent());
-        pb.writeDouble(aggregator.getDimensionIncreasePercent());
+        pb.writeVarIntToBuffer(aggregator.pluginCount());
+        pb.writeVarIntToBuffer(aggregator.getProductionTier());
         pb.writeVarIntToBuffer(count);
         for (int i = 0; i < count; i++) {
             writeOreEntry(pb, entries.get(i));
@@ -241,7 +210,7 @@ public final class AggregatorTerminalData {
     }
 
     /**
-     * 解码完整快照 payload（客户端缓存用）：8 标量 + oreList；
+     * 解码完整快照 payload（客户端缓存用）：9 标量 + oreList；
      * 截断/越界返回 null（调用方丢弃整包，防撕裂）。
      */
     public static Snapshot readSnapshot(byte[] payload) {
@@ -258,7 +227,9 @@ public final class AggregatorTerminalData {
             boolean directionalMode = pb.readBoolean();
             double uuMult = pb.readDouble();
             double weightIncrease = pb.readDouble();
-            double dimIncrease = pb.readDouble();
+            int modules = pb.readVarIntFromBuffer();
+            int tier = pb.readVarIntFromBuffer();
+            if (modules < 0 || modules > 25 || tier < 1 || tier > 5) return null;
             int count = pb.readVarIntFromBuffer();
             if (count < 0 || count > MAX_ORE_ENTRIES) {
                 return null;
@@ -278,14 +249,15 @@ public final class AggregatorTerminalData {
                 directionalMode,
                 uuMult,
                 weightIncrease,
-                dimIncrease,
+                modules,
+                tier,
                 ores);
         } catch (RuntimeException e) {
             return null; // 越界/截断：整包退化丢弃
         }
     }
 
-    /** 快照不可变载体（8 标量 + 矿石列表；字段语义与旧 syncValue 一一对应） */
+    /** 快照不可变载体（9 标量 + 矿石列表；字段语义与旧 syncValue 一一对应） */
     public static final class Snapshot {
 
         /** 矿石模式（0 原矿 / 1 粗矿 / 2 粉碎矿；= 旧 mOreMode） */
@@ -304,11 +276,13 @@ public final class AggregatorTerminalData {
         public final double weightIncrease;
         /** 维度消耗增加%（刷新按钮右侧 +X%；= 旧 getDimensionIncreasePercent） */
         public final double dimIncrease;
+        public final int tier;
+        public final int moduleCost;
         /** 矿石列表（≤{@value #MAX_ORE_ENTRIES} 条；服务端组装序） */
         public final List<OreEntry> ores;
 
         Snapshot(int oreMode, int fortune, double steamMult, boolean denseState, boolean directionalMode, double uuMult,
-            double weightIncrease, double dimIncrease, List<OreEntry> ores) {
+            double weightIncrease, int modules, int tier, List<OreEntry> ores) {
             this.oreMode = oreMode;
             this.fortune = fortune;
             this.steamMult = steamMult;
@@ -316,7 +290,9 @@ public final class AggregatorTerminalData {
             this.directionalMode = directionalMode;
             this.uuMult = uuMult;
             this.weightIncrease = weightIncrease;
-            this.dimIncrease = dimIncrease;
+            this.tier = tier;
+            this.moduleCost = CrustAggregatorScale.cost(modules);
+            this.dimIncrease = CrustAggregatorScale.increase(moduleCost);
             this.ores = ores;
         }
 
@@ -326,10 +302,11 @@ public final class AggregatorTerminalData {
             int fortuneIndex = Math.max(0, Math.min(6, (fortune - 3) / 2));
             double modeAndFortune = 1.0d + MTECrustMatterAggregator.ORE_MODE_STEAM_BONUS[oreIndex]
                 + MTECrustMatterAggregator.FORTUNE_STEAM_BONUS[fortuneIndex];
-            double plugins = 1.0d + dimIncrease / 100.0d;
             double selection = steamMult == 0.0d ? 0.0d : 1.0d + weightIncrease / 100.0d;
-            return String.format(Locale.ROOT, "%.2f × %.0f × %.2f", modeAndFortune, plugins, selection)
-                + (directionalMode ? " × " + MTECrustMatterAggregator.DIRECTIONAL_STEAM_FACTOR : "");
+            return String.format(Locale.ROOT, "%.2f × %.0f × %.2f", modeAndFortune, (double) moduleCost, selection)
+                + (directionalMode ? " × " + MTECrustMatterAggregator.DIRECTIONAL_STEAM_FACTOR : "")
+                + " × "
+                + CrustAggregatorScale.factor(tier);
         }
     }
 

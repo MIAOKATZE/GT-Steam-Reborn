@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.miaokatze.gtsr.client.terminal.AggregatorClientCache;
 import com.miaokatze.gtsr.common.gui.terminal.ContainerAggregatorConfig;
+import com.miaokatze.gtsr.common.machine.CrustAggregatorScale;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData.OreEntry;
@@ -1168,7 +1169,7 @@ public class GuiAggregatorConfigScreen extends GuiContainer {
     private static void buildSteamCostLines(List<StyledLine> out, double steamMult, boolean dense) {
         long basePerSecond = dense ? MTECrustMatterAggregator.DENSE_STEAM_PER_SECOND
             : MTECrustMatterAggregator.NORMAL_STEAM_PER_SECOND;
-        long perSecond = Math.round(basePerSecond * steamMult);
+        long perSecond = CrustAggregatorScale.steamPerSecond(dense, steamMult);
         out.add(
             new StyledLine(
                 EnumChatFormatting.BOLD + StatCollector.translateToLocal("gtsr.aggregator_config.steam_cost")

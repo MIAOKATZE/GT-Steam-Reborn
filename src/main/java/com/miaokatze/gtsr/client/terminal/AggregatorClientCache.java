@@ -22,8 +22,8 @@ import io.netty.buffer.Unpooled;
  * <li><b>锚点匹配</b>：快照携带 pos+dim，GUI 只渲染锚点与自身一致的快照（防跨机错位）；</li>
  * <li><b>整体替换防撕裂</b>：解码成功后以不可变快照一次赋值替换（绘制侧只会读到完整旧/新快照）；</li>
  * </ul>
- * 内容 = 8 标量（oreMode/fortune/steamMult/denseState/directionalMode/uuMult/
- * weightIncrease/dimIncrease）+ oreList（≤512 条），由
+ * 内容 = 9 标量（oreMode/fortune/steamMult/denseState/directionalMode/uuMult/
+ * weightIncrease/pluginCount/tier）+ oreList（≤512 条），由
  * {@link AggregatorTerminalData#readSnapshot} 解码。
  * <p>
  * 线程模型：写入仅在客户端主线程（TerminalClientPacketSink 切线程后调用），

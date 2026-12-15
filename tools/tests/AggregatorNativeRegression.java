@@ -2,24 +2,27 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.apache.commons.lang3.tuple.Pair;
+
 import com.google.common.io.CharSource;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
+import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.loader.MachineLoader;
 
 import bartworks.common.configs.Configuration;
@@ -53,8 +56,8 @@ public final class AggregatorNativeRegression {
     private static final String DENSE_HOT = "densesuperheatedsteam";
     private static final String DENSE_CRITICAL = "densesupercriticalsteam";
     private static final String UU = "ic2uumatter";
-    private static final int[] SLOTS = { 0, 1, 2, 3, 25 };
-    private static final int[] COSTS = { 1, 2, 4, 7, 326 };
+    private static final int[] SLOTS = { 1, 2, 3, 4, 25 };
+    private static final int[] COSTS = { 1, 2, 4, 7, 301 };
 
     private static Method nativeTick;
     private static GTMockWorld world;
@@ -83,10 +86,6 @@ public final class AggregatorNativeRegression {
         overworld = registerDimension("Ow");
         nether = registerDimension("Ne");
         end = registerDimension("ED");
-        Issue37Runtime.set(null, MTECrustMatterAggregator.class, "pluginLoaded", true);
-        Issue37Runtime.set(null, MTECrustMatterAggregator.class, "itemDimDisplayClass", ItemDimensionDisplay.class);
-        Issue37Runtime.set(null, MTECrustMatterAggregator.class, "getDimensionMethod",
-            ItemDimensionDisplay.class.getMethod("getDimension", ItemStack.class));
         FluidRegistry.registerFluid(new Fluid(UU));
         GameRegistry.registerTileEntity(DetachedTile.class, "aggregator_fixture_tile");
         ItemList.Display_Fluid.set(Items.bucket);
@@ -96,25 +95,29 @@ public final class AggregatorNativeRegression {
         System.out.println("RESULT controller-source " + MTECrustMatterAggregator.class.getProtectionDomain()
             .getCodeSource().getLocation());
 
-        boolean legacy = "legacy".equals(System.getProperty("gtsr.aggregator.fixture"));
         List<String> failures = new ArrayList<>();
         for (short id : CONTROLLERS) {
-            if (legacy) {
-                scenario(failures, id + " legacy NBT and baseline pricing", () -> writeLegacy(id));
-                continue;
-            }
+            scenario(failures, id + " tiered material channel", () -> materials(id));
+            scenario(failures, id + " required module and single tick recovery", () -> fallback(id));
             for (int i = 0; i < SLOTS.length; i++) {
                 int slots = SLOTS[i];
                 int cost = COSTS[i];
                 for (String steam : List.of(STEAM, DENSE)) {
                     for (boolean directional : new boolean[] { false, true }) {
                         scenario(failures, id + " " + steam + " slots=" + slots + " directional=" + directional,
-                            () -> exactCycle(id, slots, cost, steam, directional));
+                            () -> exactCycle(id, slots, cost, steam, directional, 1));
                     }
                 }
             }
+            for (int level = 2; level <= 5; level++) {
+                int tier = level;
+                for (boolean directional : new boolean[] { false, true }) {
+                    scenario(failures, id + " tier=" + tier + " directional=" + directional,
+                        () -> exactCycle(id, 4, 7, DENSE, directional, tier));
+                }
+            }
             scenario(failures, id + " busy slot edits and native NBT reload", () -> reloadActive(id));
-            scenario(failures, id + " legacy NBT migration and pending output", () -> migrateLegacy(id));
+            scenario(failures, id + " restored balances and pending output", () -> restoredBalances(id));
             scenario(failures, id + " full bus and paid ore balance", () -> fullBus(id));
             scenario(failures, id + " output admission receipt and reload", () -> outputRace(id));
             scenario(failures, id + " insufficient supply on first and final ticks", () -> refuseBeforeDebit(id));
@@ -140,13 +143,56 @@ public final class AggregatorNativeRegression {
         return stack;
     }
 
-    private static void exactCycle(short id, int slots, int cost, String steam, boolean directional) throws Exception {
+    @SuppressWarnings("unchecked")
+    private static void materials(short id) throws Exception {
+        var factory = MTECrustMatterAggregator.class.getDeclaredMethod("material", List.class);
+        factory.setAccessible(true);
+        var choices = new ArrayList<Pair<net.minecraft.block.Block, Integer>>();
+        for (int i = 0; i <= 5; i++) choices.add(Pair.of(Blocks.wool, i));
+        var first = (IStructureElement<MTECrustMatterAggregator>) factory.invoke(null, choices);
+        var other = (IStructureElement<MTECrustMatterAggregator>) factory.invoke(null, choices);
+        var machine = new Rig(id, null).machine;
+        for (int i = 1; i <= 5; i++) {
+            machine.mTier = -1;
+            world.setBlock(2, 12, 3, Blocks.wool, i, 2);
+            require(first.check(machine, world, 2, 12, 3) && machine.mTier == i, "first component sets grade " + i);
+            machine.onValueUpdate(machine.getUpdateData());
+            require(machine.mTier == i, "grade survives client sync");
+            for (int j = 0; j <= 5; j++) {
+                world.setBlock(2, 12, 3, Blocks.wool, j, 2);
+                require(other.check(machine, world, 2, 12, 3) == (i == j), "reject bronze and mismatched material");
+            }
+        }
+    }
+
+    private static void fallback(short id) throws Exception {
         Rig rig = new Rig(id, null);
+        rig.addFluid(DENSE, 24);
+        require(!rig.machine.checkProcessing().wasSuccessful() && rig.amount(DENSE) == 24, "no free default dimension");
+        rig.machine.mTier = 2;
+        rig.slots(1, overworld);
+        rig.start(100);
+        rig.tick(1);
+        require(rig.amount(DENSE) == 0, "debit only one tick under supply pressure");
+        Rig restored = new Rig(id, rig.save());
+        restored.machine.mTier = 5;
+        restored.addFluid(DENSE, 24);
+        restored.tick(1);
+        require(restored.machine.mProgresstime == 2 && restored.amount(DENSE) == 0
+            && restored.machine.getProductionTier() == 2, "reload preserves unpaid ticks and original material");
+        restored.tick(1);
+        require(restored.machine.mMaxProgresstime == 0, "no free progress after reload");
+    }
+
+    private static void exactCycle(short id, int slots, int cost, String steam, boolean directional, int tier) throws Exception {
+        Rig rig = new Rig(id, null);
+        rig.machine.mTier = tier;
+        int factor = new int[] { 1, 2, 4, 8, 16 }[tier - 1];
         rig.slots(slots, overworld);
         if (directional) rig.aim(Items.coal);
         if (slots == 0) rig.machine.setInventorySlotContents(1, new ItemStack(Items.stick));
-        double uuRate = directional ? 5 * cost : 0;
-        int steamMultiplier = cost * (directional ? 15 : 1);
+        double uuRate = directional ? 5 * cost * factor : 0;
+        int steamMultiplier = factor * cost * (directional ? 15 : 1);
         boolean dense = steam.equals(DENSE);
         int duration = dense ? 100 : 400;
         int perTick = (dense ? 12 : 1200) * steamMultiplier;
@@ -156,46 +202,49 @@ public final class AggregatorNativeRegression {
         if (dense) rig.addFluid("supercriticalsteam", 10_000);
         rig.start(duration);
         require(rig.machine.getActiveDense() == dense, "selected steam kind");
-        require(rig.machine.getDimensionOutputMultiplier() == 1 + slots, "occupied slots determine output multiplier");
+        require(rig.machine.getDimensionOutputMultiplier() == slots * factor, "occupied slots determine output multiplier");
         require(rig.machine.getDimensionIncreasePercent() == (cost - 1) * 100, "dimension cost percent");
         require(rig.machine.getSteamMultiplier() == steamMultiplier && rig.machine.getUUMultiplier() == uuRate,
             "server steam and UU display rates");
         require(rig.machine.getOreEntries().size() == 1, "one mineral entry even with repeated dimension items");
+        var snapshot = AggregatorTerminalData.readSnapshot(AggregatorTerminalData.assembleSnapshot(rig.machine));
+        require(snapshot != null && snapshot.tier == tier && snapshot.moduleCost == cost
+            && snapshot.steamMult == steamMultiplier && snapshot.uuMult == uuRate, "terminal matches server bill");
         long initialSteam = rig.amount(steam);
         require(rig.machine.mProgresstime == 0, "no progress at admission");
         rig.tick(1);
-        require(rig.machine.mProgresstime == 1 && initialSteam - rig.amount(steam) == perTick,
-            "first running tick charged exactly once");
+        require(rig.machine.mProgresstime == 1 && initialSteam - rig.amount(steam) == 20L * perTick,
+            "first running tick prepays one second");
         rig.tick(duration - 2);
-        require(rig.output.count(Items.coal) == 0, "no ore before last payment");
+        require(rig.output.count(Items.coal) == 0, "no ore before final tick");
         long beforeLast = rig.amount(steam);
         rig.tick(1);
-        require(beforeLast - rig.amount(steam) == perTick && initialSteam - rig.amount(steam) == (long) duration * perTick,
+        require(beforeLast == rig.amount(steam) && initialSteam - rig.amount(steam) == (long) duration * perTick,
             "last running tick and full cycle charged exactly");
         require(rig.amount(UU) == 100, "exact UU debit; ordinary mode leaves UU untouched");
         require(!dense || rig.amount("supercriticalsteam") == 10_000, "supplied ordinary steam left untouched");
-        int oreCount = (int) (2.5 * (slots + 1));
+        int oreCount = (int) (2.5 * slots * factor);
         require(rig.output.count(Items.coal) == oreCount && rig.output.deliveries == oreCount, "one native delivery per draw");
-        require(rig.save().getDouble("oreAccumulator") == 2.5 * (slots + 1) - oreCount, "fractional ore balance");
+        require(rig.save().getDouble("oreAccumulator") == 2.5 * slots * factor - oreCount, "fractional ore balance");
     }
 
     private static void reloadActive(short id) throws Exception {
         Rig rig = new Rig(id, null);
-        rig.slots(1, overworld);
+        rig.slots(2, overworld);
         rig.aim(Items.coal, Items.iron_ingot);
         rig.addFluid(DENSE_HOT, 36_000);
         rig.addFluid(UU, 500);
         rig.start(100);
         rig.tick(37);
-        require(rig.amount(DENSE_HOT) == 36_000 - 37 * 360 && rig.amount(UU) == 482, "37 paid ticks before reload");
-        rig.slots(3, nether);
+        require(rig.amount(DENSE_HOT) == 36_000 - 40 * 360 && rig.amount(UU) == 480, "40 paid ticks before reload");
+        rig.slots(4, nether);
         rig.machine.forceRefreshPool();
         rig.addFluid(DENSE_CRITICAL, 126_000);
         require(rig.machine.getDimensionOutputMultiplier() == 2, "forced refresh keeps original active count");
         NBTTagCompound nbt = rig.save();
         NBTTagCompound cycle = nbt.getCompoundTag("aggregationCycle");
-        require(cycle.getInteger("plugins") == 1 && cycle.getInteger("grade") == 1 && cycle.getBoolean("dense")
-            && cycle.getString("dimensions").equals("Ow") && nbt.getDouble("uuRemainder") == 0.5,
+        require(cycle.getInteger("plugins") == 2 && cycle.getInteger("grade") == 1 && cycle.getBoolean("dense")
+            && cycle.getString("dimensions").equals("Ow") && nbt.getDouble("uuRemainder") == 0.0,
             "native NBT snapshot locked pool, dense grade and fractional UU");
         Rig restored = new Rig(id, nbt);
         restored.addFluid(DENSE_HOT, rig.amount(DENSE_HOT));
@@ -207,15 +256,15 @@ public final class AggregatorNativeRegression {
             && ItemDimensionDisplay.getDimension(restored.machine.getPluginSlotInventory().getStackInSlot(1)).equals("Ne"),
             "live controller and plugin slot contents also restored");
         restored.tick(1);
-        require(restored.amount(UU) == 481, "first tick after reload settles the persisted half liter");
+        require(restored.amount(UU) == 480, "reload does not double charge prepaid ticks");
         restored.tick(62);
         require(restored.amount(DENSE_HOT) == 0 && restored.amount(DENSE_CRITICAL) == 126_000,
             "saved batch bills its original grade through the final tick");
         require(restored.amount(UU) == 450 && restored.output.count(Items.coal) == 10
             && restored.output.count(Items.iron_ingot) == 0, "saved pool completes with original ore and UU count");
-        require(restored.machine.getDimensionOutputMultiplier() == 4, "native auto-start picked up three live plugins");
+        require(restored.machine.getDimensionOutputMultiplier() == 4, "native auto-start picked up four live plugins");
         restored.tick(1);
-        require(restored.amount(DENSE_CRITICAL) == 126_000 - 1260, "next cycle bills the newly selected steam grade and count");
+        require(restored.amount(DENSE_CRITICAL) == 126_000 - 20 * 1260, "next cycle bills the newly selected steam grade and count");
         restored.machine.setInventorySlotContents(1, null);
         restored.tick(99);
         require(restored.amount(DENSE_CRITICAL) == 0 && restored.output.count(Items.iron_ingot) == 40
@@ -223,41 +272,28 @@ public final class AggregatorNativeRegression {
         restored.addFluid(DENSE, 72_000);
         restored.start(100);
         require(restored.machine.getDimensionOutputMultiplier() == 3 && restored.machine.getDimensionIncreasePercent() == 300,
-            "2 remaining repeated slots update next cycle without changing pool entries");
+            "3 remaining repeated slots update next cycle without changing pool entries");
         restored.tick(100);
         require(restored.amount(DENSE) == 0 && restored.amount(UU) == 175 && restored.output.count(Items.iron_ingot) == 47,
-            "two remaining plugins take their new full-cycle bill and output");
+            "three remaining plugins take their new full-cycle bill and output");
     }
 
-    private static void writeLegacy(short id) throws Exception {
+    private static void restoredBalances(short id) throws Exception {
         Rig rig = new Rig(id, null);
-        rig.slots(2, overworld);
+        rig.slots(3, overworld);
         rig.aim(Items.coal);
         rig.machine.setOreFiltered(oreId(Items.iron_ingot), true);
-        rig.addFluid(DENSE, 1000);
-        rig.addFluid(UU, 1000);
-        rig.start(100);
-        require(rig.machine.getSteamMultiplier() == 16 && rig.machine.getUUMultiplier() == 5,
-            "historical two-slot directed pricing before the balance change");
-        rig.machine.mProgresstime = 37;
         Issue37Runtime.set(rig.machine, MTECrustMatterAggregator.class, "mOreAccumulator", 5.5D);
         Issue37Runtime.set(rig.machine, MTECrustMatterAggregator.class, "mPendingOreOutput", new ItemStack(Items.iron_ingot, 130));
-        NBTTagCompound original = rig.save();
-        require(original.getInteger("mProgresstime") == 37 && !original.hasKey("aggregationCycle"), "true v2.2.14 active save");
-        CompressedStreamTools.write(original, legacyPath(id).toFile());
-    }
-
-    private static void migrateLegacy(short id) throws Exception {
-        Rig rig = new Rig(id, CompressedStreamTools.read(legacyPath(id).toFile()));
-        require(rig.machine.mProgresstime == 0 && rig.machine.mMaxProgresstime == 0, "legacy incomplete cycle cleared");
+        rig = new Rig(id, rig.save());
         require(rig.machine.getDirectionalMode() && rig.machine.isOreAimed(oreId(Items.coal))
-            && rig.machine.isOreFiltered(oreId(Items.iron_ingot)), "legacy mode and both sets retained");
+            && rig.machine.isOreFiltered(oreId(Items.iron_ingot)), "saved mode and both sets retained");
         require(ItemDimensionDisplay.getDimension(rig.tile.getStackInSlot(1)).equals("Ow")
             && ItemDimensionDisplay.getDimension(rig.machine.getPluginSlotInventory().getStackInSlot(0)).equals("Ow"),
-            "legacy controller slot and plugin inventory retained");
+            "saved controller slot and plugin inventory retained");
         NBTTagCompound checkpoint = rig.save();
         require(checkpoint.getDouble("oreAccumulator") == 5.5
-            && checkpoint.getCompoundTag("pendingOreOutput").getInteger("gtsrCount") == 130, "legacy ore balances are exact");
+            && checkpoint.getCompoundTag("pendingOreOutput").getInteger("gtsrCount") == 130, "saved ore balances are exact");
         rig.output.block();
         rig.addFluid(DENSE, 72_000);
         rig.addFluid(UU, 100);
@@ -274,7 +310,7 @@ public final class AggregatorNativeRegression {
 
     private static void fullBus(short id) throws Exception {
         Rig rig = new Rig(id, null);
-        rig.slots(1, overworld);
+        rig.slots(2, overworld);
         rig.output.block();
         rig.addFluid(DENSE, 2400);
         rig.start(100);
@@ -283,7 +319,7 @@ public final class AggregatorNativeRegression {
         require(rig.output.count(Items.coal) == 0 && nbt.getDouble("oreAccumulator") == 5.0,
             "blocked bus retains the full paid cycle in ore balance");
         Rig restored = new Rig(id, nbt);
-        restored.slots(2, overworld);
+        restored.slots(3, overworld);
         restored.addFluid(DENSE, 4800);
         restored.start(100);
         restored.tick(100);
@@ -293,7 +329,7 @@ public final class AggregatorNativeRegression {
 
     private static void outputRace(short id) throws Exception {
         Rig rig = new Rig(id, null);
-        rig.slots(1, overworld);
+        rig.slots(2, overworld);
         rig.output.refuseCommits = true;
         rig.addFluid(DENSE, 2400);
         rig.start(100);
@@ -310,7 +346,7 @@ public final class AggregatorNativeRegression {
     private static void refuseBeforeDebit(short id) throws Exception {
         for (int paidTicks : new int[] { 0, 99 }) {
             Rig rig = new Rig(id, null);
-            rig.slots(2, overworld);
+            rig.slots(3, overworld);
             rig.addFluid(DENSE, 48L * paidTicks + 47);
             rig.start(100);
             rig.tick(paidTicks);
@@ -321,7 +357,7 @@ public final class AggregatorNativeRegression {
                 "refusal before a complete physical steam debit cannot issue ore");
         }
         Rig direction = new Rig(id, null);
-        direction.slots(2, overworld);
+        direction.slots(3, overworld);
         direction.aim(Items.coal);
         direction.addFluid(DENSE, 72_000);
         direction.addFluid(UU, 99);
@@ -335,19 +371,19 @@ public final class AggregatorNativeRegression {
     private static void refuseReceipt(short id) throws Exception {
         for (String shortage : List.of(DENSE, UU)) {
             Rig rig = new Rig(id, null);
-            rig.slots(2, overworld);
+            rig.slots(3, overworld);
             rig.aim(Items.coal);
             Input steam = rig.addFluid(DENSE, 72_000);
             Input uu = rig.addFluid(UU, 100);
             rig.start(100);
-            rig.tick(99);
+            rig.tick(80);
             if (shortage.equals(UU)) uu.commitLimit = 0;
-            else steam.commitLimit = 719;
+            else steam.commitLimit = 14_399;
             rig.tick(1);
             require(rig.machine.mProgresstime == 0 && rig.machine.mMaxProgresstime == 0
                 && rig.output.count(Items.coal) == 0 && rig.save().getDouble("oreAccumulator") == 0,
                 "a positive stock probe with short actual " + shortage + " receipt cannot complete");
-            require(rig.amount(DENSE) == (shortage.equals(UU) ? 0 : 1) && rig.amount(UU) == 1,
+            require(rig.amount(DENSE) == (shortage.equals(UU) ? 0 : 1) && rig.amount(UU) == 20,
                 "fixture observes the actual debit prefix before refusing " + shortage);
         }
     }
@@ -357,6 +393,7 @@ public final class AggregatorNativeRegression {
         try {
             installPool("Overworld", Items.coal, 25.0F);
             Rig rig = new Rig(id, null);
+            rig.slots(1, overworld);
             rig.aim(Items.coal);
             rig.addFluid(DENSE, 7200);
             rig.addFluid(UU, 10);
@@ -370,7 +407,7 @@ public final class AggregatorNativeRegression {
     }
 
     private static void oversizedBill(short id) throws Exception {
-        long due = 3_756_693_600L;
+        long due = 3_468_603_600L;
         Rig refused = new Rig(id, null);
         refused.slots(25, end);
         refused.aim(Items.diamond);
@@ -389,9 +426,10 @@ public final class AggregatorNativeRegression {
         paid.addFluid(UU, 60_000);
         paid.start(400);
         paid.tick(1);
-        require(first.largestRequest == Integer.MAX_VALUE && second.largestRequest == due - Integer.MAX_VALUE,
-            "native long bill was split into positive int-sized fluid requests");
-        require(paid.amount(STEAM) == 0 && paid.amount(UU) == 60_000 - 52_176 && paid.machine.mProgresstime == 1,
+        require(Math.max(first.largestRequest, second.largestRequest) == Integer.MAX_VALUE
+            && Math.min(first.largestRequest, second.largestRequest) >= due - Integer.MAX_VALUE,
+            "both native stores received positive int-sized requests irrespective of traversal order");
+        require(paid.amount(STEAM) == 0 && paid.amount(UU) == 60_000 - 48_175 && paid.machine.mProgresstime == 1,
             "two native stores satisfy the exact >int steam bill and independent UU bill");
     }
 
@@ -415,16 +453,16 @@ public final class AggregatorNativeRegression {
                     rig.tick(100);
                     int cycleCoal = rig.output.count(Items.coal);
                     int cycleIron = rig.output.count(Items.iron_ingot);
-                    require(cycleCoal + cycleIron == 260, "cycle " + (cycle + 1) + " issued " + cycleCoal + " coal and "
-                        + cycleIron + " iron from 260 paid draws");
+                    require(cycleCoal + cycleIron == 250, "cycle " + (cycle + 1) + " issued " + cycleCoal + " coal and "
+                        + cycleIron + " iron from 250 paid draws");
                     coal += cycleCoal;
                     rig.output.clear();
                 }
                 // Coal shares 30 out of 40 weight across the two dimensions. The wide band avoids
                 // seed dependence and distinguishes one omitted coal entry or repeated Nether weighting.
-                require(coal >= 707 && coal <= 853, "coal should account for about 75% of 1040 draws but received " + coal);
+                require(coal >= 680 && coal <= 820, "coal should account for about 75% of 1000 draws but received " + coal);
                 System.out.println("RESULT draws " + id + " directional=" + rig.machine.getDirectionalMode()
-                    + " coal=" + coal + " iron=" + (1040 - coal));
+                    + " coal=" + coal + " iron=" + (1000 - coal));
             }
 
             Rig filtered = weightedRig(id);
@@ -457,12 +495,8 @@ public final class AggregatorNativeRegression {
     private static void requireSingleOutput(Rig rig, Item eligible, Item excluded) throws Exception {
         rig.start(100);
         rig.tick(100);
-        require(rig.output.count(eligible) == 260 && rig.output.count(excluded) == 0,
+        require(rig.output.count(eligible) == 250 && rig.output.count(excluded) == 0,
             "all paid draws obey ore filters and directional targets in both dimensions");
-    }
-
-    private static Path legacyPath(short id) {
-        return Path.of(System.getProperty("gtsr.aggregator.receiptDir"), "legacy-" + id + ".nbt");
     }
 
     private static GTUtility.ItemId oreId(Item item) {

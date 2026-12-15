@@ -2,7 +2,6 @@
 
 Use the dev (MCP) build of the product and a classpath export from the same platform.
 The optional source argument compiles just the working controller on top of that product.
-The legacy input must be a dev JAR from v2.2.14.
 """
 
 import argparse
@@ -54,7 +53,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--classpath", type=Path, required=True)
     parser.add_argument("--product", type=Path, required=True)
-    parser.add_argument("--legacy", type=Path, required=True)
     parser.add_argument("--core", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--java-home", type=Path)
@@ -70,7 +68,6 @@ def main():
     dependencies = read_classpath(args.classpath)
     native = [args.core.resolve(), ROOT / "build/classes/java/patchedMc", ROOT / "build/resources/patchedMc",
               *dependencies]
-    legacy = args.legacy.resolve()
     product = args.product.resolve()
     gt = next(path for path in dependencies if path.name == GT_NAME)
     sources = [FIXTURES / "Issue37RegistrationRegression.java", FIXTURES / f"{TEST}.java"]
@@ -80,8 +77,6 @@ def main():
         "gtSha256": sha256(gt),
         "product": str(product),
         "productSha256": sha256(product),
-        "legacy": str(legacy),
-        "legacySha256": sha256(legacy),
         "coreSha256": sha256(args.core),
         "boundary": "Native GT runMachine, controller serialization, dimension items, drop tables and physical hatch "
                     "transactions. Detached GTMockWorld, provided registries and assembled hatch lists. No server "
@@ -115,7 +110,6 @@ def main():
         isolated_home = out / label
         isolated_home.mkdir(exist_ok=True)
         return run(label, "java", ["-Xmx768m", "-Dfile.encoding=UTF-8", "-Djava.awt.headless=true",
-                                    f"-Dgtsr.aggregator.fixture={label}", f"-Dgtsr.aggregator.receiptDir={out}",
                                     "-cp", os.pathsep.join(map(str, classpath)), TEST], isolated_home)
 
     def execute():
@@ -127,8 +121,6 @@ def main():
             controller_overlay.append(controller_classes)
             receipt["controllerSha256"] = sha256(controller_classes / f"{CONTROLLER}.class")
         if compile_java("fixture", fixture_classes, [*controller_overlay, product, *native], sources):
-            return 1
-        if probe("legacy", [fixture_classes, legacy, *native]):
             return 1
         return probe("candidate", [fixture_classes, *controller_overlay, product, *native])
 
