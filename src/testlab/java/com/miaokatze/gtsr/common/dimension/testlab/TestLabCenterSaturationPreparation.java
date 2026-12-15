@@ -52,16 +52,8 @@ final class TestLabCenterSaturationPreparation {
             .get("jarSha256");
     }
 
-    private static NBTTagCompound bundle(List<CenterGraph> graphs) {
-        NBTTagCompound snapshot = new NBTTagCompound();
-        NBTTagList chains = new NBTTagList();
-        for (CenterGraph graph : graphs) chains.appendTag(graph.save());
-        snapshot.setTag("Chains", chains);
-        return snapshot;
-    }
-
-    static void write(WorldServer world, List<CenterGraph> graphs, List<ItemStack> ores, SaturationLoad load,
-        boolean multiAmp) throws IOException {
+    static void write(WorldServer world, CenterGraph graph, List<ItemStack> ores, SaturationLoad load, boolean multiAmp)
+        throws IOException {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("Schema", 1);
         tag.setString("PreparationJvm", JVM);
@@ -77,7 +69,7 @@ final class TestLabCenterSaturationPreparation {
         tag.setString(
             "ReceiptRelativePath",
             "gtsr-testlab/center-saturation/" + sha(GTSteamReborn.class) + "/" + runId + "/preparation.nbt");
-        tag.setTag("Graph", bundle(graphs));
+        tag.setTag("Graph", graph.save());
         tag.setBoolean("MultiAmp", multiAmp);
         tag.setInteger("OfferedPerOre", load.oresPerMaterial);
         tag.setInteger("Roots", load.batch.roots);
@@ -108,7 +100,7 @@ final class TestLabCenterSaturationPreparation {
         TestLabProfileSupport.writeAtomicNbt(file(world), tag);
     }
 
-    static NBTTagCompound read(WorldServer world, List<CenterGraph> graphs) throws IOException {
+    static NBTTagCompound read(WorldServer world, CenterGraph graph) throws IOException {
         File file = file(world);
         if (!file.isFile() || file.length() > 4_000_000)
             throw new IOException("Run the explicit saturation.prepare task in a separate JVM first: " + file);
@@ -120,7 +112,8 @@ final class TestLabCenterSaturationPreparation {
             || !sha(GTSteamReborn.class).equals(tag.getString("GtsrSha256"))
             || !sha(LabEvents.class).equals(tag.getString("CoreSha256"))
             || !gtVersion().equals(tag.getString("GtVersion"))
-            || !bundle(graphs).equals(tag.getCompoundTag("Graph")))
+            || !graph.save()
+                .equals(tag.getCompoundTag("Graph")))
             throw new IOException(
                 "Preparation receipt must match this GTSR/Core/GT/graph and come from a different JVM");
         if (!gtVersion().endsWith(".277")) throw new IOException("Saturation acceptance requires GT .277");

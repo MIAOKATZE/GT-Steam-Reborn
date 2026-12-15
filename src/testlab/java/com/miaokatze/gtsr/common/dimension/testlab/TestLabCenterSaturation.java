@@ -88,9 +88,9 @@ final class TestLabCenterSaturation implements TestLabTask {
     private TestLabCenterMeNetwork network;
     private Fluid steamType, speedType, parallelType;
     private MTEMineralIntegrationCenter center;
-    private List<CenterGraph> graphs;
+    private CenterGraph graph;
     private boolean multiAmp;
-    private final Map<String, Object> calibration = new LinkedHashMap<>();
+    private final Map<String, Map<String, Object>> calibration = new LinkedHashMap<>();
     private TestLabCenterTickSamples timing;
     private NBTTagCompound preparation;
     private int expectedParallelLimit;
@@ -150,9 +150,11 @@ final class TestLabCenterSaturation implements TestLabTask {
         var preset = CenterPresets.all()
             .get(0);
         require(preset.id.equals("ore-mpmc") && preset.nodeCount() == 5, "First preset changed");
-        graphs = preset.buildBundle(1L);
+        // This case has always run the primary chain only. The centrifuge handoff would also consume nitric acid.
+        graph = preset.graph(preset.name);
+        require(graph.nodes.size() == 4, "Saturation primary chain changed");
         if (!prepareOnly) {
-            preparation = TestLabCenterSaturationPreparation.read(world, graphs);
+            preparation = TestLabCenterSaturationPreparation.read(world, graph);
             multiAmp = preparation.getBoolean("MultiAmp");
         }
         timing = new TestLabCenterTickSamples(world, observed);
@@ -183,18 +185,19 @@ final class TestLabCenterSaturation implements TestLabTask {
             }
         } else if (phase == 2 && tick - phaseSince >= 120) {
             if (!center.mMachine) return null;
-            require(center.setGraphs(graphs), "Preset rejected by live controller");
+            require(center.setGraphs(Collections.singletonList(graph)), "Preset rejected by live controller");
             if (prepareOnly) {
                 if (ores == null) {
-                    ores = CenterFixtureGeometry.presetFeed(graphs.get(0), VARIETIES, center.getMaxInputVoltage());
+                    ores = CenterFixtureGeometry.presetFeed(graph, VARIETIES, center.getMaxInputVoltage());
                     // Reproduce the previous detached preview with its original queue, steam and voltage settings.
-                    var preset = CenterPresets.get("ore-mpmc");
-                    calibrate(Collections.singletonList(preset.graph(preset.name)), true, "preview");
+                    calibrate(true, "preview");
                 }
-                String key = multiAmp ? "fullMultiAmp" : "fullStandard";
-                SaturationLoad load = calibrate(graphs, false, key);
+                String key = multiAmp ? "primaryMultiAmp" : "primaryStandard";
+                SaturationLoad load = calibrate(false, key);
                 if (load == null) {
-                    if (multiAmp || !Boolean.TRUE.equals(((Map<?, ?>) calibration.get(key)).get("energyBlocked")))
+                    if (multiAmp || !Boolean.TRUE.equals(
+                        calibration.get(key)
+                            .get("energyBlocked")))
                         throw new IllegalStateException("Native preparation failed at 100M roots: " + calibration);
                     // Change only the native amperage after a measured power rejection, keeping all four ports.
                     multiAmp = true;
@@ -204,7 +207,7 @@ final class TestLabCenterSaturation implements TestLabTask {
                     return null;
                 }
                 try {
-                    TestLabCenterSaturationPreparation.write(world, graphs, ores, load, multiAmp);
+                    TestLabCenterSaturationPreparation.write(world, graph, ores, load, multiAmp);
                 } catch (java.io.IOException failure) {
                     throw new IllegalStateException("Cannot write saturation sizing receipt", failure);
                 }
@@ -214,6 +217,7 @@ final class TestLabCenterSaturation implements TestLabTask {
                     TestLabCenterSaturationPreparation.file(world)
                         .getAbsolutePath());
                 receipt.put("calibration", calibration);
+                receipt.put("presetScope", "PRIMARY_CHAIN_ONLY");
                 receipt.put("multiAmp", multiAmp);
                 receipt.put("scope", "PREPARATION_ONLY");
                 receipt.put("performanceScored", false);
@@ -340,11 +344,11 @@ final class TestLabCenterSaturation implements TestLabTask {
             details);
     }
 
-    private SaturationLoad calibrate(List<CenterGraph> bundle, boolean preview, String key) {
+    private SaturationLoad calibrate(boolean preview, String key) {
         Map<String, Object> diagnostic = new LinkedHashMap<>();
         calibration.put(key, diagnostic);
         SaturationLoad result = CenterFixtureGeometry.calibrateSaturation(
-            bundle,
+            graph,
             ores,
             MODULES,
             preview ? center.getMaxInputVoltage() : center.maxEnergyHatchEuPerTick(),
@@ -786,13 +790,9 @@ final class TestLabCenterSaturation implements TestLabTask {
         require(delivered.equals(output), "Ledger delivery differs from physical stock");
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("preset", "ore-mpmc");
-        details.put("presetName", CenterPresets.get("ore-mpmc").name);
-        details.put(
-            "presetNodes",
-            graphs.stream()
-                .mapToInt(chain -> chain.nodes.size())
-                .sum());
-        details.put("presetChains", graphs.size());
+        details.put("presetName", graph.name);
+        details.put("presetNodes", graph.nodes.size());
+        details.put("presetScope", "PRIMARY_CHAIN_ONLY");
         details.put("multiAmp", multiAmp);
         details.put("gtVersion", TestLabCenterSaturationPreparation.gtVersion());
         details.put(

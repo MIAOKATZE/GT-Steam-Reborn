@@ -166,8 +166,8 @@ public final class CenterFixtureGeometry {
     }
 
     /** Preparation JVM only: let the production planner determine capacity before sizing real hatches. */
-    public static SaturationLoad calibrateSaturation(List<CenterGraph> graphs, List<ItemStack> ores,
-        CenterModule[] modules, long voltage, long inputEu, boolean preview, Map<String, Object> diagnostic) {
+    public static SaturationLoad calibrateSaturation(CenterGraph graph, List<ItemStack> ores, CenterModule[] modules,
+        long voltage, long inputEu, boolean preview, Map<String, Object> diagnostic) {
         int[][] grades = new int[CenterModule.values().length][3];
         for (CenterModule module : modules) if (module != null) grades[module.ordinal()][2]++;
         List<FluidStack> supply = new ArrayList<>();
@@ -183,7 +183,7 @@ public final class CenterFixtureGeometry {
             stock[i].stackSize = quantity;
         }
         CenterPlanner.Session plan = new CenterPlanner.Session(
-            graphs,
+            java.util.Collections.singletonList(graph),
             stock,
             supply.toArray(new FluidStack[0]),
             grades,
@@ -205,7 +205,7 @@ public final class CenterFixtureGeometry {
         while (!plan.advance(64, Long.MAX_VALUE)) {
             // Calibration completes before the timed run.
         }
-        diagnostic.put("chains", graphs.size());
+        diagnostic.put("nodes", graph.nodes.size());
         diagnostic.put("maxEUt", inputEu);
         diagnostic.put("voltage", voltage);
         diagnostic.put("executions", plan.executions());
@@ -224,6 +224,10 @@ public final class CenterFixtureGeometry {
         diagnostic.put("planned", plan.batch() != null);
         if (plan.batch() == null) return null;
         diagnostic.put("energy", plan.batch().energy);
+        int ticks = preview ? plan.batch().ticks
+            : MTEMineralIntegrationCenter.steamDuration(plan.batch().ticks, SteamFuel.DENSE_SUPERCRITICAL);
+        diagnostic.put("ticks", ticks);
+        diagnostic.put("requiredPowerEUt", 1L + (plan.batch().energy - 1L) / ticks);
         diagnostic.put("roots", plan.batch().roots);
         diagnostic.put("capacity", plan.batch().capacity);
         if (!preview) {
