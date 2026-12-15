@@ -35,6 +35,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndus
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials;
 import com.miaokatze.gtsr.crossmod.bq.BqQuestInjector;
 import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
+import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
@@ -71,6 +72,7 @@ public final class NativeFluidConsumerContracts {
             cellContracts();
             reactionContracts();
             questContracts();
+            shippedQuestPack();
             presentationContracts();
             System.out.println(
                 "PASS native fluid consumers checks=" + checks()
@@ -179,6 +181,33 @@ public final class NativeFluidConsumerContracts {
                     .cachedRecipe(single)
                     .find() == null,
                 "native GT cached lookup rejects wrong/empty fluid cell");
+        }
+    }
+
+    private static void shippedQuestPack() throws Exception {
+        betterquesting.core.BetterQuesting.logger = org.apache.logging.log4j.LogManager.getLogger("BQ-test");
+        bq_standard.core.BQ_Standard.logger = betterquesting.core.BetterQuesting.logger;
+        // Retrieval is already registered by upgradeContracts.
+        TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskCheckbox.INSTANCE);
+        TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskCrafting.INSTANCE);
+        TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskLocation.INSTANCE);
+        betterquesting.questing.rewards.RewardRegistry.INSTANCE
+            .register(bq_standard.rewards.factory.FactoryRewardItem.INSTANCE);
+        betterquesting.questing.rewards.RewardRegistry.INSTANCE
+            .register(bq_standard.rewards.factory.FactoryRewardChoice.INSTANCE);
+        Method read = BqQuestInjector.class.getDeclaredMethod("readNbtResource", String.class);
+        read.setAccessible(true);
+        try (InputStream stream = NativeFluidConsumerContracts.class
+            .getResourceAsStream("/assets/gtsr/bqquests/index.json")) {
+            JsonObject index = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            QuestPackPreflight.prepareResources(index.getAsJsonArray("questLines"), path -> {
+                try {
+                    return (NBTTagCompound) read.invoke(null, path);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(path, e);
+                }
+            }, 0x4754535200000000L);
         }
     }
 
