@@ -63,7 +63,7 @@ public final class SteamFluidDrillCycleContract {
 
         int[] waterPerCycle = { 2_000, 8_000, 12_000, 18_000, 28_000, 44_000 };
         for (int tier = 1; tier <= waterPerCycle.length; tier++) {
-            equal(waterPerCycle[tier - 1], output(tier, 10_000, 0, false, false), "full water per cycle");
+            equal(waterPerCycle[tier - 1], SteamFluidDrillCycle.output(tier, 10_000, 0, false), "full water per cycle");
         }
 
         equal(1, SteamFluidDrillCycle.restoredWorkPerTick(0, null), "pre-six-tier cycle finishes at one speed");
