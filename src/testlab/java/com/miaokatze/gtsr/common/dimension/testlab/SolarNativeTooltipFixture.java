@@ -39,7 +39,7 @@ public final class SolarNativeTooltipFixture {
     public static final String SCRIPT = "gtsr-native-tooltip-table-v1";
     public static final String CHART_SCRIPT = "gtsr-native-tooltip-charts-v2";
     public static final String CENTER_SCRIPT = "gtsr-center-tooltip-v1";
-    private final boolean chartScript, centerScript, centerRenderCheck;
+    private final boolean chartScript, centerScript, centerRenderCheck, reviewedPreviews;
     private boolean actionPending;
     private final Object[] targetStacks = new Object[4], originalSlots = new Object[4];
     private final List<String> targetEntries = new ArrayList<String>();
@@ -85,6 +85,9 @@ public final class SolarNativeTooltipFixture {
         centerScript = CENTER_SCRIPT.equals(script);
         centerRenderCheck = centerScript && doc.has("renderStructure")
             && doc.get("renderStructure")
+                .getAsBoolean();
+        reviewedPreviews = centerScript && doc.has("reviewedPreviews")
+            && doc.get("reviewedPreviews")
                 .getAsBoolean();
         chartScript = CHART_SCRIPT.equals(script);
         require(SCRIPT.equals(script) || chartScript || centerScript, "Wrong script identity");
@@ -387,6 +390,7 @@ public final class SolarNativeTooltipFixture {
             definition != null && ((Number) call(definition, "getMinimumValue")).intValue() == 1
                 && ((Number) call(definition, "getMaximumValue")).intValue() == 6,
             "NEI named sector bounds");
+        if (reviewedPreviews) verifyReviewedPreviews();
         Object handler = openStructurePreview(meta, targetStacks[0], data);
         Object renderer = field(handler, "renderer");
         Object world = field(renderer, "world");
@@ -447,6 +451,30 @@ public final class SolarNativeTooltipFixture {
             "neiPreview",
             Arrays.asList("main:6", "sector:1..6", "clamped:9→6", "oneBlocks:" + one, "sixBlocks:" + six));
         return true;
+    }
+
+    /** Issue 202: enter the actual NEI construction handler with each new controller. */
+    private void verifyReviewedPreviews() throws Exception {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        receipt.put("reviewedPreviewBlocks", counts);
+        Class<?> revisions = type("com.miaokatze.gtsr.common.api.enums.ControllerRevision");
+        for (String target : Arrays
+            .asList("KineticProcessingArray", "SteamHubArray", "SteamFluidDrill", "CrustSteamBorer", "WaterHubArray")) {
+            Object stack = call(
+                field(type("com.miaokatze.gtsr.common.api.enums.GTSRItemList"), target),
+                "get",
+                1L,
+                new Object[0]);
+            Object id = call(stack, "getItemDamage|func_77960_j");
+            require(Boolean.TRUE.equals(call(revisions, "isNewMeta", id)), "Expected new controller " + target);
+            Object meta = call(type("gregtech.common.blocks.ItemMachines"), "getMetaTileEntity", stack);
+            Object data = call(type("blockrenderer6343.client.utils.ConstructableData"), "getTierData", meta);
+            Object handler = openStructurePreview(meta, stack, data);
+            Object world = field(field(handler, "renderer"), "world");
+            Map<?, ?> blocks = (Map<?, ?>) field(world, "blockMap");
+            require(blocks.size() > 1, "NEI empty structure " + target);
+            counts.put(target, blocks.size());
+        }
     }
 
     private static Object openStructurePreview(Object meta, Object stack, Object data) throws Exception {

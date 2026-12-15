@@ -486,7 +486,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             REVIEWED_DEFINITION = ReviewedStructure.create(
                 ControllerRevision.KINETIC_PROCESSING_ARRAY.designId(),
                 STRUCTURE_DEFINITION,
-                Collections.singletonMap("material:casing", nativeStructure.getElements().get('U')),
+                Collections.singletonMap(
+                    "material:casing",
+                    nativeStructure.getElements()
+                        .get('U')),
                 array -> RebuiltMachineMaterials.materialRank(array.mMaterialTier) - 1);
         }
         return REVIEWED_DEFINITION;

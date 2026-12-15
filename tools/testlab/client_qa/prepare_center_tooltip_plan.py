@@ -15,6 +15,8 @@ def main():
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--render-structure', action='store_true', help='Also compare native and cached BlockRenderer frames')
+    parser.add_argument('--reviewed-previews', action='store_true',
+                        help='Open the five reviewed controller structures in the same NEI client (#202)')
     args = parser.parse_args()
     artifacts = {a['modId']: a['sha256'] for a in host.bundle_artifacts(args.bundle, 'gtsr')}
     if set(artifacts) != {'gtsr', 'miaokatzecore'}:
@@ -40,6 +42,8 @@ def main():
             row['maxTooltipWidth'] = {'QUICK': 220, 'COMMON': 240, 'DETAIL': 260}[tier]
         rows.append(row)
     plan = dict(scriptOnly='gtsr-center-tooltip-v1', language='zh_CN', expectedArtifacts=artifacts, cases=rows)
+    if args.reviewed_previews:
+        plan['reviewedPreviews'] = True
     if args.render_structure:
         plan['renderStructure'] = True
     args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + '\n', encoding='utf8')

@@ -122,9 +122,14 @@ public final class ReviewedTooltipCatalogContract {
                             } else if (id.equals("machine.SteamSingularityEntangler") && c.legends.size() == 3) {
                                 check(
                                     c.x(c.probeIndex) == 200000
-                                        && c.readouts.equals(Arrays.asList("0.125", "0.25", "0.5")),
+                                        && c.readouts.equals(Arrays.asList("0.625", "1.25", "2.5")),
                                     id);
-                            }
+                            } else
+                                if (id.equals("machine.CriticalSingularityCompressor") && c.legends.contains("致密超临界")) {
+                                    check(
+                                        c.x(c.probeIndex) == 5000 && c.readouts.equals(Arrays.asList("2.5", "1.25")),
+                                        id);
+                                }
                             page.block(c);
                             curves++;
                         } else if (Arrays.asList("profiles", "anchor", "binding", "charge", "damage", "ammo")
