@@ -25,6 +25,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.UserListOps;
+import net.minecraft.server.management.UserListOpsEntry;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -43,6 +45,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.IdleReason;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.miaokatzecore.api.testlab.ArtifactIdentity;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -82,6 +85,11 @@ public final class CenterGraphTcpFixture {
     private TestLabCenterPresetLoad workload;
     private int workloadTicks;
     private EntityPlayerMP businessActor;
+    private static final UUID NON_OWNER_UUID = UUID.fromString("00000000-0000-4000-8000-0000000000fe");
+    private int faultAuthStage;
+    private CenterAdmissionFault liveFault1, liveFault2;
+    private boolean grantedTempOp;
+    private final List<Map<String, Object>> faultPacketLog = new ArrayList<>();
 
     static boolean requested() {
         return System.getProperty(PREFIX + "run") != null;
@@ -108,6 +116,10 @@ public final class CenterGraphTcpFixture {
             }
             if (presetLoad) {
                 tickPresetLoad(server, world);
+                return;
+            }
+            if (faultAuthStage > 0) {
+                tickFaultAuth(server, world);
                 return;
             }
             if (center == null) {
@@ -196,16 +208,10 @@ public final class CenterGraphTcpFixture {
                         .save()
                         .equals(edited.save()),
                 "Graph order or edits absent from NBT");
-            Map<String, Object> status = report(runId, "PASS");
-            verifyFaultAndParityChecks(businessActor, status);
-            status.put("actorUuid", actorId.toString());
-            status.put("actorOp", false);
-            status.put("savedGraphOrder", Arrays.asList(SECOND, FIRST));
-            status.put("changes", changes);
-            write(receiptDir, "server-checks.json", status);
-            done = true;
+            beginFaultAuth(world);
         } catch (Exception failure) {
             done = true;
+            restoreFaultAuthState(MinecraftServer.getServer());
             if (workload != null) try {
                 workload.stop(
                     MinecraftServer.getServer()
@@ -359,42 +365,181 @@ public final class CenterGraphTcpFixture {
         return tile;
     }
 
-    private void verifyFaultAndParityChecks(EntityPlayerMP actor, Map<String, Object> status) {
-        require(actor != null && center != null, "Missing actor or center for fault/parity checks");
-        // 1. Fault quarantine summary sanitization (no raw stacktrace or exception leakage).
+    private void beginFaultAuth(WorldServer world) throws ReflectiveOperationException {
+        require(businessActor != null && center != null, "Missing actor or center for live C2S fault-auth checks");
         String sanitized = CenterAdmissionFault.sanitizeSummaryCode(
             "java.lang.IllegalStateException: secret_token\n\tat com.example.Secret.run(Secret.java:42)");
         require(
             sanitized != null && !sanitized.contains("IllegalStateException") && !sanitized.contains("Secret.java"),
             "Sanitized fault summary leaked raw stacktrace: " + sanitized);
-
-        // 2. Non-OP vs owner vs OP fault resolution auth (CLEAR_FAULT / WRITEOFF_FAULT parity).
-        CenterAdmissionFault.FaultGate gate = new CenterAdmissionFault.FaultGate("parity");
-        CenterAdmissionFault fault = CenterAdmissionFault.createActive(
+        liveFault1 = CenterAdmissionFault.createActive(
             CenterAdmissionFault.FaultStage.WINDOW_CLOSE,
-            1L,
-            0L,
+            center.batchSequence(),
+            world.getTotalWorldTime(),
             false,
             Collections.emptyList(),
             sanitized);
-        gate.quarantine(fault);
-        require(gate.hasActiveFault(), "FaultGate failed to enter quarantine");
+        setLiveFault(liveFault1);
+        setCenterOwner(NON_OWNER_UUID, "OtherOwner");
         require(
-            gate.tryResolve(true, "parity", UUID.randomUUID(), true).result
-                == CenterAdmissionFault.FaultResolutionResult.DENIED_STALE_OR_MISMATCH_ID && gate.hasActiveFault(),
-            "FaultGate accepted stale/mismatched fault ID");
-        require(
-            gate.tryResolve(false, "parity", fault.faultId, true).result
-                == CenterAdmissionFault.FaultResolutionResult.DENIED_UNAUTHORIZED && gate.hasActiveFault(),
-            "FaultGate accepted unauthorized unlock");
-        require(center.canEditGraphs(actor), "Owner actor lost graph/fault edit authorization");
-        require(
-            gate.tryResolve(true, "parity", fault.faultId, true).result
-                == CenterAdmissionFault.FaultResolutionResult.WRITTEN_OFF && !gate.hasActiveFault(),
-            "FaultGate rejected exact-ID authorized unlock");
-        center.clearAdmissionFault(actor, null);
+            !businessActor.canCommandSenderUseCommand(2, "gtsrfault"),
+            "Business actor must be non-OP before non-owner fault test");
+        faultPacketLog.clear();
+        writeFaultStep(1, "CLEAR_FAULT", liveFault1.faultId, "status.fault_unauthorized", true, true);
+        faultAuthStage = 1;
+    }
 
-        // 3. IdleReason, HANDOFF, and batch-mode server parity.
+    private void tickFaultAuth(MinecraftServer server, WorldServer world) throws Exception {
+        Path ack = receiptDir.resolve("fault-ack-" + faultAuthStage + ".json");
+        if (!Files.isRegularFile(ack)) return;
+        switch (faultAuthStage) {
+            case 1 -> {
+                require(getLiveFault() == liveFault1, "Non-OP non-owner CLEAR_FAULT packet cleared quarantined fault");
+                recordFaultCheck("non_op_non_owner_clear", "CLEAR_FAULT", "status.fault_unauthorized", true);
+                setCenterOwner(actorId, businessActor.getCommandSenderName());
+                writeFaultStep(2, "CLEAR_FAULT", UUID.randomUUID(), "status.fault_mismatch_id", true, false);
+                faultAuthStage = 2;
+            }
+            case 2 -> {
+                require(getLiveFault() == liveFault1, "Mismatched faultId CLEAR_FAULT packet cleared fault");
+                recordFaultCheck("owner_mismatched_id_clear", "CLEAR_FAULT", "status.fault_mismatch_id", true);
+                writeFaultStep(3, "CLEAR_FAULT", liveFault1.faultId, "status.fault_cleared", false, false);
+                faultAuthStage = 3;
+            }
+            case 3 -> {
+                require(getLiveFault() == null, "Owner exact-ID CLEAR_FAULT packet did not clear fault");
+                recordFaultCheck("owner_exact_id_clear", "CLEAR_FAULT", "status.fault_cleared", false);
+                writeFaultStep(4, "CLEAR_FAULT", liveFault1.faultId, "status.fault_none", false, false);
+                faultAuthStage = 4;
+            }
+            case 4 -> {
+                require(getLiveFault() == null, "Single-use CLEAR_FAULT replay mutated fault state");
+                recordFaultCheck("single_use_replay_clear", "CLEAR_FAULT", "status.fault_none", false);
+                CenterAdmissionFault.FaultEntry debt = new CenterAdmissionFault.FaultEntry(
+                    "ME_BUS",
+                    "tcp-fixture",
+                    "rawOreCopper",
+                    4L,
+                    0L,
+                    0L,
+                    false);
+                liveFault2 = CenterAdmissionFault.createActive(
+                    CenterAdmissionFault.FaultStage.OUTPUT_COMMIT,
+                    center.batchSequence(),
+                    world.getTotalWorldTime(),
+                    true,
+                    Collections.singletonList(debt),
+                    "gtsr.orecenter.fault.output_commit");
+                setLiveFault(liveFault2);
+                setCenterOwner(NON_OWNER_UUID, "OtherOwner");
+                setTempOp(server, true);
+                writeFaultStep(5, "CLEAR_FAULT", liveFault2.faultId, "status.fault_debt_writeoff", true, false);
+                faultAuthStage = 5;
+            }
+            case 5 -> {
+                require(getLiveFault() == liveFault2, "CLEAR_FAULT bypassed unresolved-debt writeoff requirement");
+                recordFaultCheck("op_non_owner_debt_clear_rejected", "CLEAR_FAULT", "status.fault_debt_writeoff", true);
+                writeFaultStep(6, "WRITEOFF_FAULT", liveFault2.faultId, "status.fault_written_off", false, false);
+                faultAuthStage = 6;
+            }
+            case 6 -> {
+                require(getLiveFault() == null, "OP non-owner WRITEOFF_FAULT packet did not resolve debt fault");
+                recordFaultCheck("op_non_owner_writeoff", "WRITEOFF_FAULT", "status.fault_written_off", false);
+                writeFaultStep(7, "WRITEOFF_FAULT", liveFault2.faultId, "status.fault_none", false, false);
+                faultAuthStage = 7;
+            }
+            case 7 -> {
+                require(getLiveFault() == null, "Single-use WRITEOFF_FAULT replay mutated fault state");
+                recordFaultCheck("single_use_replay_writeoff", "WRITEOFF_FAULT", "status.fault_none", false);
+                restoreFaultAuthState(server);
+                Map<String, Object> status = report(runId, "PASS");
+                verifyParityChecks(businessActor, status);
+                status.put("faultAuthVerified", true);
+                status.put("liveFaultPacketChecks", faultPacketLog);
+                status.put("actorUuid", actorId.toString());
+                status.put("actorOp", false);
+                status.put("savedGraphOrder", Arrays.asList(SECOND, FIRST));
+                status.put("changes", changes);
+                write(receiptDir, "server-checks.json", status);
+                faultAuthStage = 0;
+                done = true;
+            }
+            default -> throw new IllegalStateException("Unexpected faultAuthStage " + faultAuthStage);
+        }
+    }
+
+    private void setLiveFault(CenterAdmissionFault fault) throws ReflectiveOperationException {
+        TestLabReflect.set(center, "admissionFault", fault);
+        center.getBaseMetaTileEntity()
+            .markDirty();
+    }
+
+    private CenterAdmissionFault getLiveFault() throws ReflectiveOperationException {
+        return (CenterAdmissionFault) TestLabReflect.field(center, "admissionFault");
+    }
+
+    private void setCenterOwner(UUID ownerUuid, String ownerName) {
+        IGregTechTileEntity te = center.getBaseMetaTileEntity();
+        te.setOwnerUuid(ownerUuid);
+        te.setOwnerName(ownerName);
+        te.markDirty();
+    }
+
+    private void setTempOp(MinecraftServer server, boolean grant) {
+        UserListOps ops = server.getConfigurationManager()
+            .func_152603_m();
+        GameProfile profile = businessActor.getGameProfile();
+        if (grant) {
+            ops.func_152687_a(new UserListOpsEntry(profile, 2));
+            grantedTempOp = true;
+            require(businessActor.canCommandSenderUseCommand(2, "gtsrfault"), "Failed to grant temporary OP2");
+        } else if (grantedTempOp) {
+            ops.func_152684_c(profile);
+            grantedTempOp = false;
+            require(!businessActor.canCommandSenderUseCommand(2, "gtsrfault"), "Failed to revoke temporary OP2");
+        }
+    }
+
+    private void restoreFaultAuthState(MinecraftServer server) {
+        if (server != null && businessActor != null && grantedTempOp) {
+            try {
+                setTempOp(server, false);
+            } catch (RuntimeException ignored) {}
+        }
+        if (center != null && businessActor != null) {
+            try {
+                setCenterOwner(actorId, businessActor.getCommandSenderName());
+                setLiveFault(null);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void writeFaultStep(int step, String action, UUID faultId, String expectStatus, boolean expectFaultActive,
+        boolean verifyBanner) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("step", step);
+        payload.put("action", action);
+        payload.put("faultId", faultId.toString());
+        payload.put("expectStatus", expectStatus);
+        payload.put("expectFaultActive", expectFaultActive);
+        payload.put("verifyBanner", verifyBanner);
+        write(receiptDir, "fault-step-" + step + ".json", payload);
+    }
+
+    private void recordFaultCheck(String name, String action, String expectedStatus, boolean serverQuarantined) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("case", name);
+        row.put("action", action);
+        row.put("expectedStatus", expectedStatus);
+        row.put("serverStillQuarantined", serverQuarantined);
+        faultPacketLog.add(row);
+    }
+
+    private void verifyParityChecks(EntityPlayerMP actor, Map<String, Object> status) {
+        require(actor != null && center != null, "Missing actor or center for parity checks");
+        require(center.canEditGraphs(actor), "Owner actor lost graph/fault edit authorization");
+
+        // IdleReason, HANDOFF, and batch-mode server parity.
         IdleReason idle = center.idleReason();
         require(idle != null && IdleReason.fromName(idle.name()) == idle, "IdleReason enum parity failed: " + idle);
         CenterGraph handoffGraph = new CenterGraph(
@@ -415,7 +560,6 @@ public final class CenterGraphTcpFixture {
         center.setBatchMode(batchBefore);
         require(!batchSupported || batchToggled != batchBefore, "Batch mode toggle did not update server state");
 
-        status.put("faultAuthVerified", true);
         status.put("idleReasonParity", idle.name());
         status.put("handoffParity", CenterGraph.HANDOFF);
         status.put("batchModeParity", batchSupported);

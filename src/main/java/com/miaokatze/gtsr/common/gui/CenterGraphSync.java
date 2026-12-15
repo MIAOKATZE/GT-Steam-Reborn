@@ -32,11 +32,13 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterTickTiming;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** Streamlined linear-chain sync handler with Kahn DAG cycle rejection and preset bundle import. */
 final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
@@ -122,6 +124,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private final PanelSyncManager manager;
     private final EntityPlayer player;
     private final NetHandlerPlayServer connection;
+    private final boolean faultOnly;
     private final AtomicLong generation = new AtomicLong();
     private final AtomicBoolean queued = new AtomicBoolean();
 
@@ -144,9 +147,15 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private String lastCycleError = "";
 
     CenterGraphSync(MTEMineralIntegrationCenter machine, PanelSyncManager manager, EntityPlayer player) {
+        this(machine, manager, player, false);
+    }
+
+    CenterGraphSync(MTEMineralIntegrationCenter machine, PanelSyncManager manager, EntityPlayer player,
+        boolean faultOnly) {
         this.machine = machine;
         this.manager = manager;
         this.player = player;
+        this.faultOnly = faultOnly;
         connection = ServerPacketAuthority.connection(player);
         manager.addOpenListener(ignored -> {
             generation.incrementAndGet();
@@ -223,12 +232,42 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         });
     }
 
+    void resolveFault(boolean writeOff, String faultId) {
+        if (waiting) return;
+        String safeId = faultId == null ? "" : faultId.trim();
+        if (safeId.isEmpty() || safeId.length() > MAX_TEXT) {
+            setStatus("status.fault_invalid_id");
+            return;
+        }
+        waiting = true;
+        cycleError = "";
+        setStatus("status.saving");
+        Action action = writeOff ? Action.WRITEOFF_FAULT : Action.CLEAR_FAULT;
+        sync(EDIT, buffer -> {
+            buffer.writeByte(action.ordinal());
+            buffer.writeLong(snapshot.revision());
+            buffer.writeLong(-1L);
+            buffer.writeInt(0);
+            buffer.writeInt(0);
+            buffer.writeStringToBuffer(safeId);
+        });
+    }
+
+    private void recordPacketSend(int count) {
+        if (count <= 0) return;
+        IGregTechTileEntity te = machine.getBaseMetaTileEntity();
+        if (te != null && !te.isClientSide()) {
+            CenterTickTiming.recordOps(te, 0, 0, 0, 0, count, 0, 0);
+        }
+    }
+
     @Override
     public void detectAndSendChanges(boolean init) {
         if (init || --nextStatePoll <= 0) {
             nextStatePoll = 10;
             sendTerminal(init);
         }
+        if (faultOnly) return;
         long revision = machine.graphRevision();
         boolean writable = machine.canEditGraphs(player);
         if (!init && sentRevision == revision && sentWritable == writable && --nextCapacityPoll > 0) return;
@@ -239,10 +278,11 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private void sendTerminal(boolean init) {
-        NBTTagCompound state = machine.terminalState();
-        long ledgerRevision = machine.terminalLedgerRevision();
+        NBTTagCompound state = faultOnly ? machine.operationStatus() : machine.terminalState();
+        state.setBoolean("CanResolveFault", machine.canResolveFault(player));
+        long ledgerRevision = faultOnly ? sentLedgerRevision : machine.terminalLedgerRevision();
         boolean stateChanged = init || !state.equals(sentTerminal);
-        boolean ledgerChanged = init || ledgerRevision != sentLedgerRevision;
+        boolean ledgerChanged = !faultOnly && (init || ledgerRevision != sentLedgerRevision);
         if (!stateChanged && !ledgerChanged) return;
         NBTTagCompound message = new NBTTagCompound();
         if (stateChanged) message.setTag("State", state);
@@ -251,6 +291,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             byte[] payload = CompressedStreamTools.compress(message);
             if (payload.length > 1_048_576) throw new IOException("Mineral terminal payload exceeds its bound");
             syncToClient(TERMINAL, buffer -> buffer.writeBytes(payload));
+            recordPacketSend(1);
             sentTerminal = state;
             sentLedgerRevision = ledgerRevision;
         } catch (IOException error) {
@@ -280,11 +321,13 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             buffer.writeBoolean(writable);
             buffer.writeByte(payloads.size());
         });
+        recordPacketSend(1);
         for (byte[] payload : payloads) {
             syncToClient(GRAPH, buffer -> {
                 buffer.writeInt(payload.length);
                 buffer.writeBytes(payload);
             });
+            recordPacketSend(1);
         }
     }
 
@@ -368,8 +411,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         try {
             if (action != null && isTerminalAction(action)) {
                 syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(terminalStatus));
+                recordPacketSend(1);
             } else {
                 syncToClient(RESULT, outgoing -> outgoing.writeByte(resultCode));
+                recordPacketSend(1);
             }
         } catch (RuntimeException ignored) {
             // Container or network channel already closed; client GUI is no longer active.
@@ -462,6 +507,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     detectAndSendChanges(false);
                     String receipt = result;
                     syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(receipt));
+                    recordPacketSend(1);
                     receiptSent = true;
                     return;
                 }
@@ -478,6 +524,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     else if (result == RES_CYCLE && !cycleMsg.isEmpty())
                         outgoing.writeStringToBuffer(cycleMsg.length() > 256 ? cycleMsg.substring(0, 256) : cycleMsg);
                 });
+                recordPacketSend(1);
                 receiptSent = true;
             } finally {
                 if (!receiptSent) sendRejectReceipt(action, RES_INVALID, "status.invalid");

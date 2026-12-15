@@ -87,10 +87,13 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
             long work = base * advance;
             long amount = gtsr$steamAccount.required(fuel, work, divisor);
             if (amount > Integer.MAX_VALUE) continue;
-            if (gtsr$steamAccount.pendingCoolant() > 0) {
+            long pendingBefore = gtsr$steamAccount.pendingCoolant();
+            if (pendingBefore > 0) {
                 boolean ready = SteamCoolingSupport.prepareFuelSwitch(cooling, gtsr$steamAccount, fuel, self.mMachine);
-                self.getBaseMetaTileEntity()
-                    .markDirty();
+                if (gtsr$steamAccount.pendingCoolant() != pendingBefore) {
+                    self.getBaseMetaTileEntity()
+                        .markDirty();
+                }
                 if (!ready) {
                     cir.setReturnValue(false);
                     return;
@@ -121,10 +124,13 @@ public abstract class SteamMultiMachineBaseGTNLMixin {
             return;
         }
         if (gtsr$recipeFuel == null) {
-            if (gtsr$steamAccount.pendingCoolant() > 0) {
+            long pendingBefore = gtsr$steamAccount.pendingCoolant();
+            if (pendingBefore > 0) {
                 boolean ready = SteamCoolingSupport.prepareFuelSwitch(cooling, gtsr$steamAccount, null, self.mMachine);
-                self.getBaseMetaTileEntity()
-                    .markDirty();
+                if (gtsr$steamAccount.pendingCoolant() != pendingBefore) {
+                    self.getBaseMetaTileEntity()
+                        .markDirty();
+                }
                 if (!ready) {
                     cir.setReturnValue(false);
                     return;

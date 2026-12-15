@@ -162,8 +162,12 @@ public final class CenterAdmissionFault {
         }
 
         public void quarantine(CenterAdmissionFault fault) {
-            this.activeFault = Objects.requireNonNull(fault, "fault")
-                .copy();
+            Objects.requireNonNull(fault, "fault");
+            if (fault.status != FaultStatus.QUARANTINED_ACTIVE) {
+                this.activeFault = null;
+                return;
+            }
+            this.activeFault = fault.copy();
         }
 
         public ResolutionOutcome tryResolve(boolean authorized, String targetInstanceId, UUID requestedFaultId,
@@ -408,6 +412,9 @@ public final class CenterAdmissionFault {
         long batchSequence = tag.getLong("BatchSequence");
         long createdTick = tag.getLong("CreatedTick");
         FaultStatus status = parseEnum(FaultStatus.class, tag.getString("Status"), FaultStatus.QUARANTINED_ACTIVE);
+        if (status != FaultStatus.QUARANTINED_ACTIVE) {
+            return null;
+        }
         boolean hasUnresolvedDebt = tag.getBoolean("HasUnresolvedDebt");
         String summaryCode = sanitizeSummaryCode(tag.getString("SummaryCode"));
 
@@ -446,13 +453,14 @@ public final class CenterAdmissionFault {
         String reason = tag.hasKey("Reason", 8) ? tag.getString("Reason") : DEFAULT_SUMMARY_CODE;
         long sequence = tag.getLong("Sequence");
         long createdTick = tag.hasKey("CreatedTick", 4) ? tag.getLong("CreatedTick") : 0L;
+        boolean hasItems = tag.hasKey("Items", 9);
         boolean hasActual = tag.hasKey("ActualAtFailure");
         long actualAtFailure = hasActual ? tag.getLong("ActualAtFailure") : 0L;
 
         List<FaultEntry> entries = new ArrayList<>();
         boolean anyDebt = false;
 
-        if (tag.hasKey("Items", 9)) {
+        if (hasItems) {
             NBTTagList items = tag.getTagList("Items", 10);
             for (int i = 0; i < items.tagCount(); i++) {
                 NBTTagCompound itemTag = items.getCompoundTagAt(i);
@@ -476,6 +484,12 @@ public final class CenterAdmissionFault {
                 anyDebt = true;
                 entries.add(new FaultEntry("LEGACY", "legacy_actual", "legacy.unknown", 0L, 0L, 1L, false));
             }
+        }
+
+        if (!hasItems && !hasActual) {
+            // Legacy v1 working_steam / minimal fault tags omit both Items and ActualAtFailure;
+            // conservatively assume unresolved debt so they cannot be cleared without explicit write-off.
+            anyDebt = true;
         }
 
         return new CenterAdmissionFault(

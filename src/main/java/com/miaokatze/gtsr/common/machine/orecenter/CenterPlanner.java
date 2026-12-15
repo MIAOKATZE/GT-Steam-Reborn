@@ -2290,7 +2290,7 @@ public final class CenterPlanner {
             }
             // Phase 1: Zero-RNG preflight and complete runtime validation before any RNG draw.
             CompiledChainPlan.PreflightPlan<ItemId, FluidId> preflight = plan
-                .preflight(entryLot.quantity, availableItems, availableFluids, ignoreFluids);
+                .preflight(entryLot.quantity, availableItems, availableFluids, gain[3] / 100.0, ignoreFluids);
             if (!preflight.ok || preflight.executedRoots <= 0L
                 || preflight.executedRoots > entryLot.quantity
                 || preflight.executedRoots > Integer.MAX_VALUE) {
@@ -2461,7 +2461,7 @@ public final class CenterPlanner {
             for (int i = 0, n = steps.size(); i < n; i++) {
                 CompiledChainPlan.CompiledStep<GTRecipe> step = steps.get(i);
                 long stepTimes = Math.multiplyExact(step.unitInputMultiplier, batches);
-                chainPath += Math.max(0.0, step.stepTimeTicks);
+                chainPath = Math.max(chainPath, Math.max(0.0, step.stepTimeTicks));
                 if (step.moduleOrdinal >= 0 && step.moduleOrdinal < MODULES.length) {
                     CenterModule mod = MODULES[step.moduleOrdinal];
                     weight[step.moduleOrdinal] = 1;
@@ -2582,6 +2582,7 @@ public final class CenterPlanner {
             double effMultiplier = compiledSet != null ? compiledSet.effectiveTimeMultiplier(module)
                 : module.effectiveTimeMultiplier(acceptedCounts[module.ordinal()]);
             double stepTicks = recipe.mDuration * effMultiplier;
+            double cumulativePathTicks = lot.path + stepTicks;
             long stepSteam = Math.round((double) recipe.mDuration * module.steamRate * module.energyMultiplier());
             boolean billsEu = CenterPhase2Logic.shouldBillRecipeEnergy(node.process, module.standbyEU, recipe.mEUt);
             long stepEu = billsEu
@@ -2611,7 +2612,7 @@ public final class CenterPlanner {
                     recipe.mEUt,
                     billsEu,
                     reqTier,
-                    stepTicks,
+                    cumulativePathTicks,
                     stepSteam,
                     stepEu));
         }

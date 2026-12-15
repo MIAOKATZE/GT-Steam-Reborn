@@ -56,7 +56,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputBusME;
  * MC/GT hatch IO adapter for single-tick admission snapshots, recipe-processing-aware windows,
  * and two-phase atomic debit construction.
  */
-final class CenterHatchIO {
+public final class CenterHatchIO {
 
     private static final ItemStack[] EMPTY_ITEMS = new ItemStack[0];
     private static final FluidStack[] EMPTY_FLUIDS = new FluidStack[0];
@@ -87,9 +87,10 @@ final class CenterHatchIO {
 
         if (!hasMeInputBus && dualInputHatches != null && !dualInputHatches.isEmpty()) {
             Set<IDualInputHatch> seenDuals = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<IGregTechTileEntity> seenDualTiles = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0, n = dualInputHatches.size(); i < n; i++) {
                 IDualInputHatch resolved = resolveDualOwner(dualInputHatches.get(i));
-                if (resolved == null || !seenDuals.add(resolved)) continue;
+                if (!markDualOwnerSeen(resolved, seenDuals, seenDualTiles)) continue;
                 Iterator<? extends IDualInputInventory> it = resolved.inventories();
                 while (it != null && it.hasNext()) {
                     IDualInputInventory inv = it.next();
@@ -336,18 +337,6 @@ final class CenterHatchIO {
     }
 
     /**
-     * Legacy convenience wrapper kept for tests: opens the window and returns the opened list.
-     */
-    static List<IRecipeProcessingAwareHatch> startAwareHatchWindow(List<MTEHatchInputBus> inputBusses,
-        List<MTEHatchInput> inputHatches, List<IDualInputHatch> dualInputHatches) {
-        WindowSession session = startAwareHatchWindowSession(inputBusses, inputHatches, dualInputHatches, null);
-        if (!session.openSucceeded) {
-            throw new IllegalStateException("Aware hatch window failed to open at index " + session.failedOpenIndex);
-        }
-        return session.opened;
-    }
-
-    /**
      * Closes the active recipe-processing window in reverse order, separating call results from
      * effective receipts per hatch: {@link CloseStatus#OK}, {@link CloseStatus#REJECTED},
      * {@link CloseStatus#THREW_UNKNOWN}, and {@link CloseStatus#NULL_UNKNOWN}.
@@ -387,14 +376,6 @@ final class CenterHatchIO {
             }
         }
         return new CloseReceipt(entries, allOk, anyRejected, anyUnknown);
-    }
-
-    /**
-     * Closes the active recipe-processing window in reverse order. Returns {@code false} if any hatch
-     * returns null, reports an unsuccessful {@link CheckRecipeResult}, or throws a runtime exception.
-     */
-    static boolean endAwareHatchWindow(List<IRecipeProcessingAwareHatch> active, MTEMineralIntegrationCenter host) {
-        return endAwareHatchWindowWithReceipt(active, host).allOk;
     }
 
     /**
@@ -463,12 +444,15 @@ final class CenterHatchIO {
         }
 
         if (dualInputHatches != null) {
+            Set<IDualInputHatch> seenDualOwners = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<IGregTechTileEntity> seenDualTiles = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<IDualInputInventory> seenDualInventories = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<ItemStack> seenDualItemRefs = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<FluidStack> seenDualFluidRefs = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0, n = dualInputHatches.size(); i < n; i++) {
                 IDualInputHatch resolved = resolveDualOwner(dualInputHatches.get(i));
-                if (!isValidDualHatch(resolved)) continue;
+                if (!isValidDualHatch(resolved) || !markDualOwnerSeen(resolved, seenDualOwners, seenDualTiles))
+                    continue;
                 Iterator<? extends IDualInputInventory> it = resolved.inventories();
                 while (it != null && it.hasNext()) {
                     IDualInputInventory inv = it.next();
@@ -653,6 +637,13 @@ final class CenterHatchIO {
         return resolveDualOwner(dual) != null;
     }
 
+    private static boolean markDualOwnerSeen(IDualInputHatch resolved, Set<IDualInputHatch> seenOwners,
+        Set<IGregTechTileEntity> seenTiles) {
+        if (resolved == null || !seenOwners.add(resolved)) return false;
+        IGregTechTileEntity te = resolved.getBaseMetaTileEntity();
+        return te == null || seenTiles.add(te);
+    }
+
     private static boolean isVirtualCircuitStack(ItemStack stack) {
         if (stack == null) return false;
         boolean isCircuit = ItemList.Circuit_Integrated.hasBeenSet()
@@ -718,11 +709,13 @@ final class CenterHatchIO {
         }
 
         if (duals != null) {
+            Set<IDualInputHatch> seenOwners = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<IGregTechTileEntity> seenTiles = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<IDualInputInventory> seenInvs = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<ItemStack> seenRefs = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0, n = duals.size(); i < n; i++) {
                 IDualInputHatch resolved = resolveDualOwner(duals.get(i));
-                if (!isValidDualHatch(resolved)) continue;
+                if (!isValidDualHatch(resolved) || !markDualOwnerSeen(resolved, seenOwners, seenTiles)) continue;
                 Iterator<? extends IDualInputInventory> it = resolved.inventories();
                 while (it != null && it.hasNext()) {
                     IDualInputInventory inv = it.next();
@@ -801,10 +794,12 @@ final class CenterHatchIO {
         }
 
         if (duals != null) {
+            Set<IDualInputHatch> seenOwners = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<IGregTechTileEntity> seenTiles = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<IDualInputInventory> seenInvs = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0, n = duals.size(); i < n; i++) {
                 IDualInputHatch resolved = resolveDualOwner(duals.get(i));
-                if (!isValidDualHatch(resolved)) continue;
+                if (!isValidDualHatch(resolved) || !markDualOwnerSeen(resolved, seenOwners, seenTiles)) continue;
                 IGregTechTileEntity te = resolved.getBaseMetaTileEntity();
                 Iterator<? extends IDualInputInventory> it = resolved.inventories();
                 while (it != null && it.hasNext()) {
@@ -911,11 +906,14 @@ final class CenterHatchIO {
         }
 
         if (duals != null) {
+            Set<IDualInputHatch> seenOwners = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<IGregTechTileEntity> seenTiles = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<IDualInputInventory> seenInvs = Collections.newSetFromMap(new IdentityHashMap<>());
             Set<FluidStack> seenRefs = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0, n = duals.size(); i < n; i++) {
                 IDualInputHatch resolved = resolveDualOwner(duals.get(i));
-                if (!isValidDualHatch(resolved) || !resolved.supportsFluids()) continue;
+                if (!isValidDualHatch(resolved) || !resolved.supportsFluids()
+                    || !markDualOwnerSeen(resolved, seenOwners, seenTiles)) continue;
                 Iterator<? extends IDualInputInventory> it = resolved.inventories();
                 while (it != null && it.hasNext()) {
                     IDualInputInventory inv = it.next();
@@ -970,7 +968,7 @@ final class CenterHatchIO {
         return -1;
     }
 
-    static CenterSingleTickKernel.RollbackReceipt rollbackOperationsWithReceipt(
+    public static CenterSingleTickKernel.RollbackReceipt rollbackOperationsWithReceipt(
         List<CenterPhase2Logic.DebitOperation> ops, CenterSingleTickKernel.WindowCloseReceipt closeReceipt) {
         if (ops == null || ops.isEmpty()) {
             return closeReceipt != null && closeReceipt.anyUnknown()
@@ -1013,6 +1011,30 @@ final class CenterHatchIO {
             anyUnknown,
             rolledClean ? reversibleOps.size() : 0,
             failedIndex);
+    }
+
+    public static CenterPhase2Logic.DebitOperation createDualItemDebitOperation(IDualInputHatch resolvedOwner,
+        IDualInputInventory inventory, ItemStack liveRef, long requested) {
+        ItemStack expected = liveRef == null ? null : liveRef.copy();
+        return new CenterPhase2Logic.DebitOperation(
+            new InputSnapshot.ItemDebitSlot(new DualItemSlot(resolvedOwner, inventory, liveRef), expected),
+            requested);
+    }
+
+    public static CenterPhase2Logic.DebitOperation createDualFluidDebitOperation(IDualInputHatch resolvedOwner,
+        IDualInputInventory inventory, FluidStack liveRef, long requested) {
+        FluidStack expected = liveRef == null ? null : liveRef.copy();
+        return new CenterPhase2Logic.DebitOperation(
+            new InputSnapshot.FluidDebitSlot(new DualFluidSlot(resolvedOwner, inventory, liveRef), expected),
+            requested);
+    }
+
+    public static CenterPhase2Logic.AtomicDebitOutcome executeAtomicDebits(List<CenterPhase2Logic.DebitOperation> ops) {
+        return InputSnapshot.executeAtomicDebits(ops);
+    }
+
+    public static boolean rollbackOperations(List<CenterPhase2Logic.DebitOperation> ops) {
+        return InputSnapshot.rollbackOperations(ops);
     }
 
     private static boolean isAwareOrDualSlot(CenterPhase2Logic.TransactionalSlot slot) {
@@ -1162,10 +1184,172 @@ final class CenterHatchIO {
         }
 
         /**
-         * Executes atomic debits with grouped post-write reread verification for dual-input pattern slots.
+         * Executes atomic debits with dual-slot aggregation, per-group pre-validation, and grouped post-write reread
+         * verification for dual-input pattern slots on the primary short-take/throw rollback path.
          */
         static CenterPhase2Logic.AtomicDebitOutcome executeAtomicDebits(List<CenterPhase2Logic.DebitOperation> ops) {
-            return CenterPhase2Logic.executeAtomicDebits(ops, InputSnapshot::verifyDualRollback);
+            return CenterPhase2Logic.executeAtomicDebits(
+                ops,
+                InputSnapshot::verifyDualRollback,
+                InputSnapshot::rollbackAppliedWithGrouping);
+        }
+
+        private static long rollbackAppliedWithGrouping(List<CenterPhase2Logic.DebitOperation> ops, long[] applied,
+            long[] restored, boolean[] unknown, boolean[] verifiable, CenterPhase2Logic.DebitFailureStage[] stages,
+            int lastAppliedIndex) {
+            long deficit = 0L;
+            Map<DualItemSlot, Long> dualItemTotals = new IdentityHashMap<>();
+            Map<DualItemSlot, List<Integer>> dualItemIndices = new IdentityHashMap<>();
+            Set<DualItemSlot> dualItemOverflow = Collections.newSetFromMap(new IdentityHashMap<>());
+            Map<DualFluidSlot, Long> dualFluidTotals = new IdentityHashMap<>();
+            Map<DualFluidSlot, List<Integer>> dualFluidIndices = new IdentityHashMap<>();
+            Set<DualFluidSlot> dualFluidOverflow = Collections.newSetFromMap(new IdentityHashMap<>());
+            List<Integer> nonDualIndices = new ArrayList<>();
+
+            for (int j = lastAppliedIndex; j >= 0; j--) {
+                if (applied[j] <= 0L) continue;
+                CenterPhase2Logic.DebitOperation op = ops.get(j);
+                if (op == null) continue;
+                if (op.slot instanceof ItemDebitSlot ids && ids.slot instanceof DualItemSlot dual) {
+                    dualItemIndices.computeIfAbsent(dual, k -> new ArrayList<>())
+                        .add(j);
+                    Long prev = dualItemTotals.get(dual);
+                    try {
+                        long sum = prev == null ? applied[j] : Math.addExact(prev.longValue(), applied[j]);
+                        dualItemTotals.put(dual, sum);
+                    } catch (ArithmeticException overflow) {
+                        dualItemOverflow.add(dual);
+                        dualItemTotals.put(dual, Long.MAX_VALUE);
+                    }
+                } else if (op.slot instanceof FluidDebitSlot fds && fds.slot instanceof DualFluidSlot dual) {
+                    dualFluidIndices.computeIfAbsent(dual, k -> new ArrayList<>())
+                        .add(j);
+                    Long prev = dualFluidTotals.get(dual);
+                    try {
+                        long sum = prev == null ? applied[j] : Math.addExact(prev.longValue(), applied[j]);
+                        dualFluidTotals.put(dual, sum);
+                    } catch (ArithmeticException overflow) {
+                        dualFluidOverflow.add(dual);
+                        dualFluidTotals.put(dual, Long.MAX_VALUE);
+                    }
+                } else {
+                    nonDualIndices.add(j);
+                }
+            }
+
+            Map<IDualInputInventory, List<DualItemSlot>> itemGroups = new IdentityHashMap<>();
+            for (DualItemSlot slot : dualItemTotals.keySet()) {
+                itemGroups.computeIfAbsent(slot.inventory, k -> new ArrayList<>())
+                    .add(slot);
+            }
+            Map<IDualInputInventory, List<DualFluidSlot>> fluidGroups = new IdentityHashMap<>();
+            for (DualFluidSlot slot : dualFluidTotals.keySet()) {
+                fluidGroups.computeIfAbsent(slot.inventory, k -> new ArrayList<>())
+                    .add(slot);
+            }
+
+            for (List<DualItemSlot> slots : itemGroups.values()) {
+                long[] amounts = new long[slots.size()];
+                // Pre-validate entire inventory group before mutating any slot.
+                for (int i = 0; i < slots.size(); i++) {
+                    DualItemSlot s = slots.get(i);
+                    long total = dualItemTotals.get(s)
+                        .longValue();
+                    if (dualItemOverflow.contains(s) || total > Integer.MAX_VALUE || !s.canRestoreInPlace(total)) {
+                        amounts[i] = -1L;
+                        for (int idx : dualItemIndices.get(s)) {
+                            stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_FAILED;
+                            deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                        }
+                    } else {
+                        amounts[i] = total;
+                    }
+                }
+                for (int i = 0; i < slots.size(); i++) {
+                    if (amounts[i] <= 0L) continue;
+                    DualItemSlot s = slots.get(i);
+                    List<Integer> indices = dualItemIndices.get(s);
+                    try {
+                        if (s.applyRestoreInPlace(amounts[i])) {
+                            for (int idx : indices) {
+                                restored[idx] = applied[idx];
+                            }
+                        } else {
+                            for (int idx : indices) {
+                                stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_FAILED;
+                                deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                            }
+                        }
+                    } catch (RuntimeException failure) {
+                        for (int idx : indices) {
+                            stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_THREW;
+                            unknown[idx] = true;
+                            verifiable[idx] = false;
+                            deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                        }
+                    }
+                }
+            }
+
+            for (List<DualFluidSlot> slots : fluidGroups.values()) {
+                long[] amounts = new long[slots.size()];
+                for (int i = 0; i < slots.size(); i++) {
+                    DualFluidSlot s = slots.get(i);
+                    long total = dualFluidTotals.get(s)
+                        .longValue();
+                    if (dualFluidOverflow.contains(s) || total > Integer.MAX_VALUE || !s.canRestoreInPlace(total)) {
+                        amounts[i] = -1L;
+                        for (int idx : dualFluidIndices.get(s)) {
+                            stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_FAILED;
+                            deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                        }
+                    } else {
+                        amounts[i] = total;
+                    }
+                }
+                for (int i = 0; i < slots.size(); i++) {
+                    if (amounts[i] <= 0L) continue;
+                    DualFluidSlot s = slots.get(i);
+                    List<Integer> indices = dualFluidIndices.get(s);
+                    try {
+                        if (s.applyRestoreInPlace(amounts[i])) {
+                            for (int idx : indices) {
+                                restored[idx] = applied[idx];
+                            }
+                        } else {
+                            for (int idx : indices) {
+                                stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_FAILED;
+                                deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                            }
+                        }
+                    } catch (RuntimeException failure) {
+                        for (int idx : indices) {
+                            stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_THREW;
+                            unknown[idx] = true;
+                            verifiable[idx] = false;
+                            deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < nonDualIndices.size(); i++) {
+                int idx = nonDualIndices.get(i);
+                try {
+                    if (ops.get(idx).slot.restore(applied[idx])) {
+                        restored[idx] = applied[idx];
+                    } else {
+                        stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_FAILED;
+                        deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                    }
+                } catch (RuntimeException failure) {
+                    stages[idx] = CenterPhase2Logic.DebitFailureStage.RESTORE_THREW;
+                    unknown[idx] = true;
+                    verifiable[idx] = false;
+                    deficit = CenterPhase2Logic.saturatedAddLong(deficit, applied[idx]);
+                }
+            }
+            return deficit;
         }
 
         /**
@@ -1309,15 +1493,20 @@ final class CenterHatchIO {
         private static boolean verifyDualRollback(List<CenterPhase2Logic.DebitOperation> ops, long[] applied,
             int failedIndex) {
             Map<IDualInputInventory, List<DualItemSlot>> itemGroups = new IdentityHashMap<>();
+            Set<DualItemSlot> seenItems = Collections.newSetFromMap(new IdentityHashMap<>());
             Map<IDualInputInventory, List<DualFluidSlot>> fluidGroups = new IdentityHashMap<>();
+            Set<DualFluidSlot> seenFluids = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0; i <= failedIndex && i < ops.size(); i++) {
                 if (applied[i] <= 0L) continue;
                 CenterPhase2Logic.TransactionalSlot slot = ops.get(i).slot;
-                if (slot instanceof ItemDebitSlot ids && ids.slot instanceof DualItemSlot dual && dual.restoredInTx) {
+                if (slot instanceof ItemDebitSlot ids && ids.slot instanceof DualItemSlot dual
+                    && dual.restoredInTx
+                    && seenItems.add(dual)) {
                     itemGroups.computeIfAbsent(dual.inventory, k -> new ArrayList<>())
                         .add(dual);
                 } else if (slot instanceof FluidDebitSlot fds && fds.slot instanceof DualFluidSlot dual
-                    && dual.restoredInTx) {
+                    && dual.restoredInTx
+                    && seenFluids.add(dual)) {
                         fluidGroups.computeIfAbsent(dual.inventory, k -> new ArrayList<>())
                             .add(dual);
                     }
@@ -1350,7 +1539,9 @@ final class CenterHatchIO {
                         break;
                     }
                 }
-                if (!found || s.liveRef.stackSize != s.expectedPostRestore) {
+                if (!found || s.liveRef.stackSize != s.expectedPostRestore
+                    || s.liveRef.stackSize != s.preDebitAmount
+                    || s.debitedInTxAmount != 0L) {
                     return false;
                 }
             }
@@ -1375,7 +1566,9 @@ final class CenterHatchIO {
                         break;
                     }
                 }
-                if (!found || s.liveRef.amount != s.expectedPostRestore) {
+                if (!found || s.liveRef.amount != s.expectedPostRestore
+                    || s.liveRef.amount != s.preDebitAmount
+                    || s.debitedInTxAmount != 0L) {
                     return false;
                 }
             }
@@ -1394,11 +1587,14 @@ final class CenterHatchIO {
 
             @Override
             public long take(long req) {
+                if (req <= 0L || req > Integer.MAX_VALUE) return 0L;
                 return slot.take((int) req);
             }
 
             @Override
             public boolean restore(long req) {
+                if (req <= 0L) return true;
+                if (req > Integer.MAX_VALUE) return false;
                 return slot.restore(expected, (int) req);
             }
         }
@@ -1621,6 +1817,10 @@ final class CenterHatchIO {
         private final IGregTechTileEntity te;
         private final IMetaTileEntity owner;
         private final ItemStack expectedPrototype;
+        boolean debitedInTx;
+        int preDebitAmount;
+        int expectedPostDebitRemainder;
+        long debitedInTxAmount;
         boolean restoredInTx;
         int expectedPostRestore;
 
@@ -1644,8 +1844,16 @@ final class CenterHatchIO {
         public int take(int count) {
             ItemStack live = get();
             if (live == null || count <= 0) return 0;
-            int taken = Math.min(count, live.stackSize);
-            live.stackSize -= taken;
+            int before = live.stackSize;
+            int taken = Math.min(count, before);
+            if (taken <= 0) return 0;
+            if (!debitedInTx) {
+                this.preDebitAmount = before;
+                this.debitedInTx = true;
+            }
+            live.stackSize = before - taken;
+            this.expectedPostDebitRemainder = live.stackSize;
+            this.debitedInTxAmount += taken;
             if (te != null) te.markDirty();
             return taken;
         }
@@ -1660,8 +1868,10 @@ final class CenterHatchIO {
                 || !ItemStack.areItemStackTagsEqual(liveRef, expectedPrototype))) {
                 return false;
             }
+            if (!debitedInTx || count > debitedInTxAmount) return false;
+            if (liveRef.stackSize != expectedPostDebitRemainder) return false;
             long sum = (long) liveRef.stackSize + count;
-            return sum <= Integer.MAX_VALUE;
+            return sum <= Integer.MAX_VALUE && sum <= preDebitAmount;
         }
 
         boolean applyRestoreInPlace(long count) {
@@ -1669,6 +1879,8 @@ final class CenterHatchIO {
             if (count <= 0L) return true;
             int target = (int) ((long) liveRef.stackSize + count);
             liveRef.stackSize = target;
+            this.expectedPostDebitRemainder = target;
+            this.debitedInTxAmount -= count;
             this.expectedPostRestore = target;
             this.restoredInTx = true;
             if (te != null) te.markDirty();
@@ -1832,6 +2044,10 @@ final class CenterHatchIO {
         private final IGregTechTileEntity te;
         private final IMetaTileEntity owner;
         private final FluidStack expectedPrototype;
+        boolean debitedInTx;
+        int preDebitAmount;
+        int expectedPostDebitRemainder;
+        long debitedInTxAmount;
         boolean restoredInTx;
         int expectedPostRestore;
 
@@ -1862,8 +2078,16 @@ final class CenterHatchIO {
             if (count <= 0L || count > Integer.MAX_VALUE) return 0L;
             FluidStack live = get();
             if (live == null) return 0L;
-            int taken = Math.min((int) count, live.amount);
-            live.amount -= taken;
+            int before = live.amount;
+            int taken = Math.min((int) count, before);
+            if (taken <= 0) return 0L;
+            if (!debitedInTx) {
+                this.preDebitAmount = before;
+                this.debitedInTx = true;
+            }
+            live.amount = before - taken;
+            this.expectedPostDebitRemainder = live.amount;
+            this.debitedInTxAmount += taken;
             if (te != null) te.markDirty();
             return taken;
         }
@@ -1875,8 +2099,10 @@ final class CenterHatchIO {
             if (te != null && te.getMetaTileEntity() != owner) return false;
             if (liveRef.amount < 0) return false;
             if (expectedPrototype != null && !liveRef.isFluidEqual(expectedPrototype)) return false;
+            if (!debitedInTx || count > debitedInTxAmount) return false;
+            if (liveRef.amount != expectedPostDebitRemainder) return false;
             long sum = (long) liveRef.amount + count;
-            return sum <= Integer.MAX_VALUE;
+            return sum <= Integer.MAX_VALUE && sum <= preDebitAmount;
         }
 
         boolean applyRestoreInPlace(long count) {
@@ -1884,6 +2110,8 @@ final class CenterHatchIO {
             if (count <= 0L) return true;
             int target = (int) ((long) liveRef.amount + count);
             liveRef.amount = target;
+            this.expectedPostDebitRemainder = target;
+            this.debitedInTxAmount -= count;
             this.expectedPostRestore = target;
             this.restoredInTx = true;
             if (te != null) te.markDirty();

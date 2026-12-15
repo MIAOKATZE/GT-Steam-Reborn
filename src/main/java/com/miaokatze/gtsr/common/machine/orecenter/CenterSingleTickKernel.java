@@ -335,13 +335,8 @@ public final class CenterSingleTickKernel {
         }
 
         public boolean requiresQuarantine() {
-            if (openSucceeded) {
-                return false;
-            }
-            if (failedOpenIndex < 0) {
-                return true;
-            }
-            return openRollbackReceipt == null || !openRollbackReceipt.clean || openRollbackReceipt.anyUnknown;
+            // Whenever opening hatch k fails, hatch k's own state is unknown even if [k-1..0] closed cleanly.
+            return !openSucceeded;
         }
     }
 
@@ -411,11 +406,8 @@ public final class CenterSingleTickKernel {
                 return TransactionOutcome.QUARANTINED;
             }
             if (!openReceipt.openSucceeded) {
-                if (openReceipt.requiresQuarantine()) {
-                    hooks.quarantineFault(STAGE_WINDOW_OPEN, openReceipt.failedOpenIndex, -1L);
-                    return TransactionOutcome.QUARANTINED;
-                }
-                return TransactionOutcome.FAILED_ROLLED_BACK;
+                hooks.quarantineFault(STAGE_WINDOW_OPEN, openReceipt.failedOpenIndex, -1L);
+                return TransactionOutcome.QUARANTINED;
             }
 
             TransactionOutcome earlyOutcome = null;

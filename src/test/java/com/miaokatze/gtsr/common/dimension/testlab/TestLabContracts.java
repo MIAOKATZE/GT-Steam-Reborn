@@ -307,7 +307,7 @@ public final class TestLabContracts {
                 - pressureHatchCases
                 - supercriticalFixtures.size()
                 - newSteamComponents.size()
-                - nativeResearchCases == (centerEnabled ? 97 : 91),
+                - nativeResearchCases == (centerEnabled ? 101 : 91),
             "existing machine catalog coverage changed: " + tasks.size());
         for (TestLabTask task : tasks) if (task.id()
             .startsWith("recovery.")) {

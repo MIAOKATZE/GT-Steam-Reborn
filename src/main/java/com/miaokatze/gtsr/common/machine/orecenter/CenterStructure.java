@@ -1424,13 +1424,23 @@ public final class CenterStructure {
 
     private void migrateLegacy(IGregTechTileEntity te, CenterClaims claims) {
         Frame frame = new Frame(te);
+        int scannedModules = 0;
         for (int slot = 0; slot < modules.length; slot++) {
             ModuleCheck module = modules[slot];
-            if (module != null && module.receiptLoaded) claims.retireLegacy(frame, slot, module.resource);
+            if (module != null) {
+                scannedModules++;
+                if (module.receiptLoaded) claims.retireLegacy(frame, slot, module.resource);
+            }
+        }
+        if (scannedModules > 0) {
+            CenterTickTiming.recordOps(te, 0, scannedModules, 0, 0, 0, 0, 0);
         }
         long revision = moduleRevision;
         claims.migrateLegacy(frame, this, CriticalStructureMonitor.MAX_INITIAL_CHECKS_PER_TICK);
-        if (revision != moduleRevision) te.markDirty();
+        if (revision != moduleRevision) {
+            CenterTickTiming.recordOps(te, 0, 0, 0, 1, 0, 0, 0);
+            te.markDirty();
+        }
         for (int slot = 0; slot < modules.length; slot++) {
             ModuleCheck module = modules[slot];
             if (module == null || module.virtual || claims.hasLegacy(frame, slot)) continue;
@@ -1439,6 +1449,7 @@ public final class CenterStructure {
             module.virtual = true;
             if (unconvertedModuleCount > 0) unconvertedModuleCount--;
             moduleRevision++;
+            CenterTickTiming.recordOps(te, 0, 0, 0, 1, 0, 0, 0);
             te.markDirty();
         }
         legacyClaimsEmpty = !claims.migrationPending(frame) && unconvertedModuleCount == 0;

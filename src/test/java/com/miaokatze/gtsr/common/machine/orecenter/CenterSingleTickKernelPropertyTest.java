@@ -412,9 +412,10 @@ class CenterSingleTickKernelPropertyTest {
                 break;
 
             case START_WINDOW_FALSE:
-                assertEquals(CenterSingleTickKernel.TransactionOutcome.FAILED_ROLLED_BACK, outcome);
-                assertEquals(0, hooks.publishCommitCalls, "Clean failed window start must not publish commit");
-                assertEquals(0, hooks.quarantineCalls, "Clean failed window start must not quarantine");
+                assertEquals(CenterSingleTickKernel.TransactionOutcome.QUARANTINED, outcome);
+                assertEquals(0, hooks.publishCommitCalls, "Failed window start must not publish commit");
+                assertEquals(1, hooks.quarantineCalls, "Failed window start must quarantine unknown hatch k");
+                assertEquals(CenterSingleTickKernel.STAGE_WINDOW_OPEN, hooks.lastQuarantineReason);
                 assertAllSlotsConserved(slots, initialBalance);
                 break;
 

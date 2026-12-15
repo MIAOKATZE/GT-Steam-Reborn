@@ -308,12 +308,18 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     }
 
     Map<String, Object> finishWindow(List<Map<String, Object>> machines) {
+        return finishWindow(machines, true, true);
+    }
+
+    Map<String, Object> finishWindow(List<Map<String, Object>> machines, boolean requireRunning,
+        boolean requirePlanning) {
         int structure = Stage.STRUCTURE.ordinal(), planning = Stage.PLANNING.ordinal();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("simultaneousCenters", activeCount);
         result.put("elapsedTicks", rows.size());
         result.put("ticksByNumberOfRunningCenters", Arrays.copyOf(runningCounts, activeCount + 1));
-        if (runningCounts[activeCount] == 0) throw new IllegalStateException("No tick with all loaded centers running");
+        if (requireRunning && runningCounts[activeCount] == 0)
+            throw new IllegalStateException("No tick with all loaded centers running");
         result.put("epochMillisStart", epochAtStart);
         result.put("epochMillisEnd", rows.get(rows.size() - 1).epochMillis);
         result.put("loadedLabTilesStartEnd", Arrays.asList(worldTilesAtStart, world.loadedTileEntityList.size()));
@@ -353,7 +359,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("worstControllerTicks", worst(s -> s.stage[Stage.TOTAL.ordinal()]));
         result.put("allControllerTicksOver1ms", overOneMillisecond(rows));
         for (int i = 0; i < activeCount; i++) {
-            if (planningByMachine[i] == 0) throw new IllegalStateException("No planner ticks sampled for center " + i);
+            if (requirePlanning && planningByMachine[i] == 0)
+                throw new IllegalStateException("No planner ticks sampled for center " + i);
             machines.get(i)
                 .put("planningSlices", planningByMachine[i]);
         }

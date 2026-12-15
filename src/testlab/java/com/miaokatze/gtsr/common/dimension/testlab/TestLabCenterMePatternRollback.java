@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,6 +31,7 @@ import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterHatchIO;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPhase2Logic;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
@@ -288,40 +290,16 @@ final class TestLabCenterMePatternRollback implements TestLabTask {
 
         long seqBefore = center.batchSequence();
         // Open real aware window, drain master pattern slot to 0, trigger downstream short-take via real
-        // CenterPhase2Logic.debitAll so in-place rollback restores BEFORE endRecipeProcessing closes the window.
+        // CenterHatchIO dual-slot atomic debit so in-place grouped rollback restores BEFORE endRecipeProcessing.
         if (master instanceof IRecipeProcessingAwareHatch aware) aware.startRecipeProcessing();
         ItemStack liveItem = itemsBefore[0];
         FluidStack liveFluid = fluidsBefore[0];
-        CenterPhase2Logic.AtomicDebitOutcome debitOutcome = CenterPhase2Logic.executeAtomicDebits(
-            Arrays.asList(new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long requested) {
-                    long taken = Math.min(requested, liveItem.stackSize);
-                    liveItem.stackSize -= (int) taken;
-                    return taken;
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    liveItem.stackSize += (int) amount;
-                    return true;
-                }
-            }, ITEM_COUNT), new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long requested) {
-                    long taken = Math.min(requested, liveFluid.amount);
-                    liveFluid.amount -= (int) taken;
-                    return taken;
-                }
-
-                @Override
-                public boolean restore(long amount) {
-                    liveFluid.amount += (int) amount;
-                    return true;
-                }
-            }, FLUID_MB), new CenterPhase2Logic.DebitOperation(new CenterPhase2Logic.TransactionalSlot() {
+        CenterPhase2Logic.DebitOperation itemDebitOp = CenterHatchIO
+            .createDualItemDebitOperation(master, masterInv, liveItem, ITEM_COUNT);
+        CenterPhase2Logic.DebitOperation fluidDebitOp = CenterHatchIO
+            .createDualFluidDebitOperation(master, masterInv, liveFluid, FLUID_MB);
+        CenterPhase2Logic.DebitOperation downstreamShortTake = new CenterPhase2Logic.DebitOperation(
+            new CenterPhase2Logic.TransactionalSlot() {
 
                 @Override
                 public long take(long requested) {
@@ -333,10 +311,16 @@ final class TestLabCenterMePatternRollback implements TestLabTask {
                 public boolean restore(long amount) {
                     return true;
                 }
-            }, 10L)));
+            },
+            10L);
+        CenterPhase2Logic.AtomicDebitOutcome debitOutcome = CenterHatchIO
+            .executeAtomicDebits(Arrays.asList(itemDebitOp, fluidDebitOp, downstreamShortTake));
         require(
             !debitOutcome.committed && debitOutcome.rolledBackCleanly && debitOutcome.failedIndex == 2,
             "Expected clean in-place rollback on downstream short-take: " + debitOutcome);
+        require(
+            !CenterHatchIO.rollbackOperations(Arrays.asList(itemDebitOp, fluidDebitOp)),
+            "Duplicate refund on already-restored dual slots must be rejected");
 
         // Close real aware window AFTER in-place rollback -> PatternSlot.updateSlotItems/Fluids must NOT prune!
         if (master instanceof IRecipeProcessingAwareHatch aware) aware.endRecipeProcessing(center);
@@ -361,32 +345,29 @@ final class TestLabCenterMePatternRollback implements TestLabTask {
     }
 
     private void runInjectedFaultAssertions() {
-        // 1. MAX_INT overflow rollback -> rejected cleanly without wrapping negative.
-        long[] stock = { Integer.MAX_VALUE };
-        CenterPhase2Logic.DebitOperation overflowOp = new CenterPhase2Logic.DebitOperation(
-            new CenterPhase2Logic.TransactionalSlot() {
-
-                @Override
-                public long take(long requested) {
-                    stock[0] -= requested;
-                    return requested;
-                }
-
-                @Override
-                public boolean restore(long requested) {
-                    long restored = stock[0] + requested;
-                    if (restored > Integer.MAX_VALUE) return false;
-                    stock[0] = restored;
-                    return true;
-                }
-            },
-            Integer.MAX_VALUE);
+        // 1. MAX_INT overflow rollback via real CenterHatchIO dual-slot guard -> rejected cleanly without wrapping.
+        ItemStack overflowStack = ore.copy();
+        overflowStack.stackSize = Integer.MAX_VALUE;
+        IDualInputInventory overflowInv = (IDualInputInventory) Proxy.newProxyInstance(
+            IDualInputInventory.class.getClassLoader(),
+            new Class<?>[] { IDualInputInventory.class },
+            (proxy, method, args) -> {
+                String name = method.getName();
+                if ("getItemInputs".equals(name)) return new ItemStack[] { overflowStack };
+                if ("getFluidInputs".equals(name)) return new FluidStack[0];
+                if ("isEmpty".equals(name)) return false;
+                if ("equals".equals(name)) return proxy == args[0];
+                if ("hashCode".equals(name)) return System.identityHashCode(proxy);
+                return null;
+            });
+        CenterPhase2Logic.DebitOperation overflowOp = CenterHatchIO
+            .createDualItemDebitOperation(null, overflowInv, overflowStack, Integer.MAX_VALUE);
         CenterPhase2Logic.DebitOperation extraOp = new CenterPhase2Logic.DebitOperation(
             new CenterPhase2Logic.TransactionalSlot() {
 
                 @Override
                 public long take(long requested) {
-                    stock[0] = 10L; // Simulate concurrent refill so restore(Integer.MAX_VALUE) overflows int
+                    overflowStack.stackSize = 10; // Simulate concurrent refill so restore(Integer.MAX_VALUE) overflows
                     return 0L; // Trigger rollback after first op took MAX_VALUE
                 }
 
@@ -396,10 +377,10 @@ final class TestLabCenterMePatternRollback implements TestLabTask {
                 }
             },
             1L);
-        CenterPhase2Logic.AtomicDebitOutcome overflowOutcome = CenterPhase2Logic
-            .executeAtomicDebits(Arrays.asList(overflowOp, extraOp), (ops, applied, idx) -> true);
+        CenterPhase2Logic.AtomicDebitOutcome overflowOutcome = CenterHatchIO
+            .executeAtomicDebits(Arrays.asList(overflowOp, extraOp));
         require(
-            !overflowOutcome.committed && !overflowOutcome.rolledBackCleanly && stock[0] >= 0,
+            !overflowOutcome.committed && !overflowOutcome.rolledBackCleanly && overflowStack.stackSize == 10,
             "MAX_INT overflow rollback did not quarantine cleanly");
         injectedAssertions.put("maxIntOverflowRollbackRejected", true);
 

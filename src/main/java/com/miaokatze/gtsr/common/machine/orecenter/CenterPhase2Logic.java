@@ -165,6 +165,17 @@ public final class CenterPhase2Logic {
         boolean verifyAfterRollback(List<DebitOperation> operations, long[] applied, int failedIndex);
     }
 
+    /**
+     * Optional custom rollback strategy invoked on short-take or throwing {@code take()} instead of per-slot
+     * reverse restore. Implementations must update {@code restored}, {@code unknown}, {@code verifiable}, and
+     * {@code stages} for every applied index in {@code [0, lastAppliedIndex]} and return the total unrecovered deficit.
+     */
+    public interface RollbackExecutor {
+
+        long rollback(List<DebitOperation> operations, long[] applied, long[] restored, boolean[] unknown,
+            boolean[] verifiable, DebitFailureStage[] stages, int lastAppliedIndex);
+    }
+
     public enum DebitFailureStage {
         NONE,
         SHORT_TAKE,
@@ -284,10 +295,15 @@ public final class CenterPhase2Logic {
      * never aborts compensation of earlier applied slots.
      */
     public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations) {
-        return executeAtomicDebits(operations, null);
+        return executeAtomicDebits(operations, null, null);
     }
 
     public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations, RollbackVerifier verifier) {
+        return executeAtomicDebits(operations, verifier, null);
+    }
+
+    public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations, RollbackVerifier verifier,
+        RollbackExecutor rollbackExecutor) {
         if (operations == null || operations.isEmpty()) return AtomicDebitOutcome.ok();
         int n = operations.size();
         long[] applied = new long[n];
@@ -311,7 +327,15 @@ public final class CenterPhase2Logic {
                 unknown[i] = true;
                 verifiable[i] = false;
                 stages[i] = DebitFailureStage.TAKE_THREW_UNKNOWN;
-                long deficit = rollbackPrefix(operations, applied, restored, unknown, verifiable, stages, i - 1);
+                long deficit = runRollbackExecutorOrPrefix(
+                    rollbackExecutor,
+                    operations,
+                    applied,
+                    restored,
+                    unknown,
+                    verifiable,
+                    stages,
+                    i - 1);
                 if (verifier != null) {
                     try {
                         verifier.verifyAfterRollback(operations, applied, i);
@@ -334,42 +358,78 @@ public final class CenterPhase2Logic {
                 long deficit = 0L;
                 DebitFailureStage primaryStage = DebitFailureStage.SHORT_TAKE;
                 applied[i] = taken;
-                if (taken > 0L) {
-                    try {
-                        if (op.slot.restore(taken)) {
-                            restored[i] = taken;
-                            stages[i] = DebitFailureStage.SHORT_TAKE;
-                        } else {
-                            clean = false;
-                            deficit = saturatedAddLong(deficit, taken);
-                            stages[i] = DebitFailureStage.RESTORE_FAILED;
-                            primaryStage = DebitFailureStage.RESTORE_FAILED;
-                        }
-                    } catch (RuntimeException failure) {
-                        clean = false;
-                        hasUnknown = true;
-                        verifiable[i] = false;
-                        unknown[i] = true;
-                        deficit = saturatedAddLong(deficit, taken);
-                        stages[i] = DebitFailureStage.RESTORE_THREW;
-                        primaryStage = DebitFailureStage.RESTORE_THREW;
-                    }
-                } else if (taken < 0L) {
+                if (taken < 0L) {
                     clean = false;
                     hasUnknown = true;
                     verifiable[i] = false;
                     unknown[i] = true;
                     stages[i] = DebitFailureStage.TAKE_THREW_UNKNOWN;
                     primaryStage = DebitFailureStage.TAKE_THREW_UNKNOWN;
-                } else {
+                    long prefixDeficit = runRollbackExecutorOrPrefix(
+                        rollbackExecutor,
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i - 1);
+                    if (prefixDeficit > 0L) {
+                        deficit = saturatedAddLong(deficit, prefixDeficit);
+                    }
+                } else if (rollbackExecutor != null) {
                     stages[i] = DebitFailureStage.SHORT_TAKE;
+                    long groupedDeficit = runRollbackExecutorOrPrefix(
+                        rollbackExecutor,
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i);
+                    if (groupedDeficit > 0L) {
+                        clean = false;
+                        deficit = saturatedAddLong(deficit, groupedDeficit);
+                    }
+                } else {
+                    if (taken > 0L) {
+                        try {
+                            if (op.slot.restore(taken)) {
+                                restored[i] = taken;
+                                stages[i] = DebitFailureStage.SHORT_TAKE;
+                            } else {
+                                clean = false;
+                                deficit = saturatedAddLong(deficit, taken);
+                                stages[i] = DebitFailureStage.RESTORE_FAILED;
+                                primaryStage = DebitFailureStage.RESTORE_FAILED;
+                            }
+                        } catch (RuntimeException failure) {
+                            clean = false;
+                            hasUnknown = true;
+                            verifiable[i] = false;
+                            unknown[i] = true;
+                            deficit = saturatedAddLong(deficit, taken);
+                            stages[i] = DebitFailureStage.RESTORE_THREW;
+                            primaryStage = DebitFailureStage.RESTORE_THREW;
+                        }
+                    } else {
+                        stages[i] = DebitFailureStage.SHORT_TAKE;
+                    }
+                    long prefixDeficit = rollbackPrefix(
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i - 1);
+                    if (prefixDeficit > 0L) {
+                        clean = false;
+                        deficit = saturatedAddLong(deficit, prefixDeficit);
+                    }
                 }
-                long prefixDeficit = rollbackPrefix(operations, applied, restored, unknown, verifiable, stages, i - 1);
-                if (prefixDeficit > 0L) {
-                    clean = false;
-                    deficit = saturatedAddLong(deficit, prefixDeficit);
-                }
-                for (int j = i - 1; j >= 0; j--) {
+                for (int j = i; j >= 0; j--) {
                     if (unknown[j]) hasUnknown = true;
                     if (stages[j] == DebitFailureStage.RESTORE_THREW) {
                         clean = false;
@@ -408,6 +468,31 @@ public final class CenterPhase2Logic {
             applied[i] = taken;
         }
         return AtomicDebitOutcome.ok(buildRecords(operations, applied, restored, verifiable, unknown, stages, n));
+    }
+
+    private static long runRollbackExecutorOrPrefix(RollbackExecutor rollbackExecutor, List<DebitOperation> operations,
+        long[] applied, long[] restored, boolean[] unknown, boolean[] verifiable, DebitFailureStage[] stages,
+        int lastIndex) {
+        if (lastIndex < 0) return 0L;
+        if (rollbackExecutor == null) {
+            return rollbackPrefix(operations, applied, restored, unknown, verifiable, stages, lastIndex);
+        }
+        try {
+            return Math.max(
+                0L,
+                rollbackExecutor.rollback(operations, applied, restored, unknown, verifiable, stages, lastIndex));
+        } catch (RuntimeException failure) {
+            long deficit = 0L;
+            for (int j = lastIndex; j >= 0; j--) {
+                if (applied[j] > 0L && restored[j] < applied[j]) {
+                    unknown[j] = true;
+                    verifiable[j] = false;
+                    stages[j] = DebitFailureStage.RESTORE_THREW;
+                    deficit = saturatedAddLong(deficit, applied[j] - restored[j]);
+                }
+            }
+            return deficit;
+        }
     }
 
     private static long rollbackPrefix(List<DebitOperation> operations, long[] applied, long[] restored,
@@ -450,7 +535,7 @@ public final class CenterPhase2Logic {
         return records;
     }
 
-    private static long saturatedAddLong(long a, long b) {
+    static long saturatedAddLong(long a, long b) {
         if (a <= 0L) return Math.max(0L, b);
         if (b <= 0L) return a;
         return a > Long.MAX_VALUE - b ? Long.MAX_VALUE : a + b;

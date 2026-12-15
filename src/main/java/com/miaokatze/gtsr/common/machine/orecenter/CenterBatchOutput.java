@@ -49,10 +49,18 @@ final class CenterBatchOutput {
 
         boolean advance(long deadlineNanos) {
             while (cursor < sources.length && System.nanoTime() < deadlineNanos) {
-                ItemStack item = sources[cursor].copy();
-                items[cursor] = item;
-                compressed[cursor] = AEItemStack.create(item);
-                stackLimits[cursor] = item.getMaxStackSize();
+                ItemStack source = sources[cursor];
+                if (source == null) {
+                    items[cursor] = null;
+                    compressed[cursor] = null;
+                    stackLimits[cursor] = 0;
+                } else {
+                    ItemStack item = source.copy();
+                    items[cursor] = item;
+                    IAEItemStack aeStack = AEItemStack.create(item);
+                    compressed[cursor] = aeStack;
+                    stackLimits[cursor] = aeStack != null ? item.getMaxStackSize() : 0;
+                }
                 cursor++;
             }
             return ready();
@@ -64,7 +72,8 @@ final class CenterBatchOutput {
 
         private boolean matches(List<ItemStack> outputs) {
             if (!ready() || outputs.size() != items.length) return false;
-            for (int i = 0; i < items.length; i++) if (!ItemStack.areItemStacksEqual(items[i], outputs.get(i))
+            for (int i = 0; i < items.length; i++) if (items[i] == null || compressed[i] == null
+                || !ItemStack.areItemStacksEqual(items[i], outputs.get(i))
                 || items[i].getMaxStackSize() != stackLimits[i]) return false;
             return true;
         }
@@ -299,7 +308,9 @@ final class CenterBatchOutput {
         int nextBus = 0;
         for (int output = 0; output < outputs.size(); output++) {
             ItemStack item = outputs.get(output);
+            if (item == null) return null;
             IAEItemStack stack = prepared == null ? AEItemStack.create(item) : prepared.compressed[output];
+            if (stack == null) return null;
             resourceKeys[output] = outputKey(item, output);
             long left = stack.getStackSize();
             originalAmounts[output] = left;

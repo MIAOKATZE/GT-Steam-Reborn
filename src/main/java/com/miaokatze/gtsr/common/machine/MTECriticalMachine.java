@@ -1477,13 +1477,22 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         loomValidationPending = true;
         loomStructureValid = false;
         loomGeometryValid = false;
+        previousJournalState = -1;
+        previousCanonicalValidation = false;
         hatchesDirty = true;
         hatchDiscoveryTick = Long.MIN_VALUE;
         hatchDiscoveryOwner = null;
         hatchDiscoveryRevision = Long.MIN_VALUE;
         cachedResourcePorts = null;
         portSnapshot.clear();
+        portProbeScratch.clear();
         meSnapshotTick = Long.MIN_VALUE;
+        meItemsSnapshot = new ItemStack[0];
+        meFluidsSnapshot = new FluidStack[0];
+        lastDisplayResultKind = Integer.MIN_VALUE;
+        lastDisplayResultEu = Long.MIN_VALUE;
+        previewWorld = null;
+        previewSelection = null;
         cachedPartner = null;
     }
 

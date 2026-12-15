@@ -59,6 +59,7 @@ import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
+import appeng.me.GridAccessException;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Materials;
@@ -92,6 +93,7 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.client.GTSoundLoop;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
+import gregtech.common.tileentities.machines.MTEHatchInputME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
 import io.netty.buffer.ByteBuf;
@@ -633,10 +635,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private static boolean isValidDualHatch(IDualInputHatch dual) {
-        if (dual == null) return false;
-        if (dual instanceof MTEHatch hatch) return hatch.isValid();
-        IGregTechTileEntity base = dual.getBaseMetaTileEntity();
-        return base != null && !base.isDead();
+        return CenterHatchIO.resolveDualOwner(dual) != null;
     }
 
     private static boolean hasValidDualPort(List<? extends IDualInputHatch> duals) {
@@ -650,8 +649,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private static boolean hasValidDualFluidPort(List<? extends IDualInputHatch> duals) {
         if (duals == null) return false;
         for (int i = 0, n = duals.size(); i < n; i++) {
-            IDualInputHatch dual = duals.get(i);
-            if (isValidDualHatch(dual) && dual.supportsFluids()) return true;
+            IDualInputHatch resolved = CenterHatchIO.resolveDualOwner(duals.get(i));
+            if (resolved != null && resolved.supportsFluids()) return true;
         }
         return false;
     }
@@ -710,7 +709,34 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         routeCache.clear();
         planEpoch++;
         chainCompiler.invalidateOnEpoch(planEpoch);
+        wakeUpKernel(getBaseMetaTileEntity());
+    }
+
+    private void markDirtyTracked(IGregTechTileEntity te) {
+        if (te == null) return;
+        CenterTickTiming.recordOps(te, 0, 0, 0, 1, 0, 0, 0);
+        te.markDirty();
+    }
+
+    private void wakeUpKernel(IGregTechTileEntity te) {
         kernel.wakeUp();
+        if (te != null) {
+            CenterTickTiming.recordOps(te, 0, 0, 0, 0, 0, 0, 1);
+        }
+    }
+
+    private void issueTileUpdateTracked(IGregTechTileEntity te) {
+        if (te == null) return;
+        CenterTickTiming.recordOps(te, 0, 0, 0, 0, 1, 0, 0);
+        te.issueTileUpdate();
+    }
+
+    public long brokenModuleMask() {
+        return brokenModuleMask;
+    }
+
+    public int brokenModuleCount() {
+        return Long.bitCount(brokenModuleMask);
     }
 
     public static String voltageTierLabel(long eut) {
@@ -1044,8 +1070,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (installedModuleCount > 0) installedModuleCount--;
             rebuildCompiledGraphs();
             invalidatePlanCaches();
-            kernel.wakeUp();
-            te.markDirty();
+            wakeUpKernel(te);
+            markDirtyTracked(te);
             return "Module package queued at the shared output.";
         }
         int type = slot % 6;
@@ -1077,8 +1103,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             installedModuleCount++;
             rebuildCompiledGraphs();
             invalidatePlanCaches();
-            kernel.wakeUp();
-            te.markDirty();
+            wakeUpKernel(te);
+            markDirtyTracked(te);
             return "Installed " + module.key + " " + grade;
         }
         return "No compatible package in the input bus.";
@@ -1132,6 +1158,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (grades[i] > 0 && (sectors & 1 << i / 6) != 0) installed++;
         }
         tag.setInteger("Installed", installed);
+        tag.setInteger("BrokenModules", Long.bitCount(brokenModuleMask));
+        tag.setLong("BrokenModuleMask", brokenModuleMask);
         tag.setInteger("Graphs", graphs.size());
         tag.setInteger("MigrationOverflowCount", migrationOverflowCount);
         tag.setInteger("Elapsed", elapsed);
@@ -1411,15 +1439,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             if (kernel.maintenance()
                 .consumeDirtyOnBoundary() && te != null) {
                 try {
-                    te.markDirty();
+                    markDirtyTracked(te);
                 } catch (RuntimeException failure) {
                     if (admissionFault == null) {
                         quarantineSingleTickFault(
                             te,
                             CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
-                            -1L,
+                            sequence,
                             "gtsr.orecenter.fault.late_mark_dirty",
-                            true,
+                            markDirtyFaultEntries(),
                             false);
                     }
                 }
@@ -1439,8 +1467,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (plannedBatchMode != isBatchModeEnabled()) {
             plannedBatchMode = isBatchModeEnabled();
             planningRootLimit = maxPlanningRoots();
-            kernel.wakeUp();
-            te.markDirty();
+            wakeUpKernel(te);
+            markDirtyTracked(te);
         }
         if (debugBuild != null) {
             setActiveIfChanged(te, false);
@@ -1457,10 +1485,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             }
             if (installedModuleMask != 0L) {
                 long m = installedModuleMask;
+                int scannedModules = 0;
                 while (m != 0L) {
                     int i = Long.numberOfTrailingZeros(m);
                     m &= m - 1L;
                     if (grades[i] == 0) continue;
+                    scannedModules++;
                     CenterModule module = MODULES[modules[i]];
                     if (structure.moduleBroken(i, module, grades[i])) {
                         grades[i] = 0;
@@ -1469,9 +1499,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                         if (installedModuleCount > 0) installedModuleCount--;
                         rebuildCompiledGraphs();
                         invalidatePlanCaches();
-                        kernel.wakeUp();
-                        te.markDirty();
+                        wakeUpKernel(te);
+                        markDirtyTracked(te);
                     }
+                }
+                if (scannedModules > 0) {
+                    CenterTickTiming.recordOps(te, 0, scannedModules, 0, 0, 0, 0, 0);
                 }
             }
         } finally {
@@ -1507,12 +1540,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private CenterMeInputs.ItemSources collectMeItemSources() {
         if (mInputBusses.isEmpty()) return null;
         CenterMeInputs.ItemSources sources = null;
+        int queried = 0;
         for (int i = 0, n = mInputBusses.size(); i < n; i++) {
             MTEHatchInputBus bus = mInputBusses.get(i);
             if (bus != null && bus.getClass() == MTEHatchInputBusME.class) {
                 if (sources == null) sources = new CenterMeInputs.ItemSources();
                 sources.add(bus);
+                queried++;
             }
+        }
+        if (queried > 0) {
+            CenterTickTiming.recordOps(getBaseMetaTileEntity(), queried, 0, 0, 0, 0, 0, 0);
         }
         return sources;
     }
@@ -1520,14 +1558,77 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private CenterMeInputs.FluidSources collectMeFluidSources() {
         if (mInputHatches.isEmpty()) return null;
         CenterMeInputs.FluidSources sources = null;
+        int queried = 0;
         for (int i = 0, n = mInputHatches.size(); i < n; i++) {
             MTEHatchInput hatch = mInputHatches.get(i);
             if (hatch != null && CenterMeInputs.supportsFluid(hatch)) {
                 if (sources == null) sources = new CenterMeInputs.FluidSources();
                 sources.add(hatch);
+                queried++;
             }
         }
+        if (queried > 0) {
+            CenterTickTiming.recordOps(getBaseMetaTileEntity(), queried, 0, 0, 0, 0, 0, 0);
+        }
         return sources;
+    }
+
+    private boolean hasPotentiallyStockedMeInput(IGregTechTileEntity te) {
+        int queried = 0;
+        for (int i = 0, n = mInputBusses.size(); i < n; i++) {
+            MTEHatchInputBus bus = mInputBusses.get(i);
+            if (bus == null || bus.getClass() != MTEHatchInputBusME.class) continue;
+            MTEHatchInputBusME meBus = (MTEHatchInputBusME) bus;
+            if (!meBus.isValid() || !meBus.isAllowedToWork()
+                || !meBus.getProxy()
+                    .isActive())
+                continue;
+            queried++;
+            try {
+                if (meBus.getProxy()
+                    .getStorage()
+                    .getItemInventory()
+                    .getStorageList()
+                    .isEmpty()) continue;
+                for (int s = 0; s < MTEHatchInputBusME.SLOT_COUNT; s++) {
+                    if (meBus.getSlotConfig(s) != null) {
+                        CenterTickTiming.recordOps(te, queried, 0, 0, 0, 0, 0, 0);
+                        return true;
+                    }
+                }
+            } catch (GridAccessException ignored) {
+                // Offline ME bus provides no input.
+            }
+        }
+        for (int i = 0, n = mInputHatches.size(); i < n; i++) {
+            MTEHatchInput hatch = mInputHatches.get(i);
+            if (hatch == null || !CenterMeInputs.supportsFluid(hatch)) continue;
+            MTEHatchInputME meHatch = (MTEHatchInputME) hatch;
+            if (!meHatch.isValid() || !meHatch.isAllowedToWork()
+                || !meHatch.getProxy()
+                    .isActive())
+                continue;
+            queried++;
+            try {
+                if (meHatch.getProxy()
+                    .getStorage()
+                    .getFluidInventory()
+                    .getStorageList()
+                    .isEmpty()) continue;
+                for (int s = 0; s < MTEHatchInputME.SLOT_COUNT; s++) {
+                    if (meHatch.getSlotConfig(s) != null) {
+                        CenterTickTiming.recordOps(te, queried, 0, 0, 0, 0, 0, 0);
+                        return true;
+                    }
+                }
+            } catch (GridAccessException ignored) {
+                // Offline ME fluid hatch provides no input.
+            }
+        }
+        if (queried > 0) {
+            CenterTickTiming.recordOps(te, queried, 0, 0, 0, 0, 0, 0);
+        }
+        return false;
     }
 
     private void tryStartSingleTickBatch(IGregTechTileEntity te, long tick) {
@@ -1540,9 +1641,20 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 .onIdle(tick);
             return;
         }
+        boolean physicalEmpty = CenterHatchIO
+            .canSkipEmptyAdmission(mInputBusses, mInputHatches, mDualInputHatches, null, null);
+        if (physicalEmpty && !hasPotentiallyStockedMeInput(te)) {
+            lastHadAnyInput = false;
+            clearPlannerBlockers();
+            lastIdleReason = IdleReason.NO_INPUTS;
+            planningRootLimit = maxPlanningRoots();
+            kernel.backoff()
+                .onIdle(tick);
+            return;
+        }
         CenterMeInputs.ItemSources meItemSources = collectMeItemSources();
         CenterMeInputs.FluidSources meFluidSources = collectMeFluidSources();
-        if (CenterHatchIO
+        if (physicalEmpty && CenterHatchIO
             .canSkipEmptyAdmission(mInputBusses, mInputHatches, mDualInputHatches, meItemSources, meFluidSources)) {
             lastHadAnyInput = false;
             clearPlannerBlockers();
@@ -1557,16 +1669,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int[][] counts = new int[MODULES.length][3];
         int[] best = new int[MODULES.length];
         int logistics = 0;
+        int scannedModules = 0;
         long m = installedModuleMask;
         while (m != 0L) {
             int i = Long.numberOfTrailingZeros(m);
             m &= m - 1L;
             if (grades[i] <= 0 || (mask & 1 << (i / 6)) == 0) continue;
+            scannedModules++;
             CenterModule module = MODULES[modules[i]];
             if (!module.acceptsGrade(grades[i], tier) || !structure.moduleIntact(te, i, module, grades[i])) continue;
             best[module.ordinal()] = Math.max(best[module.ordinal()], grades[i]);
             counts[module.ordinal()][grades[i] - 1]++;
             if (module == CenterModule.LOGISTICS) logistics += grades[i];
+        }
+        if (scannedModules > 0) {
+            CenterTickTiming.recordOps(te, 0, scannedModules, 0, 0, 0, 0, 0);
         }
         if (logistics == 0) {
             lastOutputBlocked = false;
@@ -1581,6 +1698,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             .run(new CenterSingleTickKernel.TransactionHooks() {
 
                 private CenterHatchIO.WindowSession windowSession;
+                private CenterHatchIO.CloseReceipt lastCloseReceipt;
                 private CenterHatchIO.InputSnapshot snapshot;
                 private CenterPlanner.Batch plannedBatch;
                 private SingleTickCommitResult commitResult;
@@ -1595,14 +1713,13 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     if (windowSession.openSucceeded) {
                         return CenterSingleTickKernel.WindowOpenReceipt.ok(windowSession.opened.size());
                     }
-                    CenterSingleTickKernel.RollbackReceipt openRollback = null;
-                    if (windowSession.openRollbackReceipt != null) {
-                        openRollback = windowSession.openRollbackReceipt.allOk
-                            ? CenterSingleTickKernel.RollbackReceipt
-                                .clean(windowSession.openRollbackReceipt.entries.size())
-                            : CenterSingleTickKernel.RollbackReceipt
-                                .failed(0, windowSession.failedOpenIndex, windowSession.openRollbackReceipt.anyUnknown);
-                    }
+                    int rolledBack = windowSession.openRollbackReceipt != null
+                        && windowSession.openRollbackReceipt.allOk ? windowSession.openRollbackReceipt.entries.size()
+                            : 0;
+                    // Hatch k threw during startRecipeProcessing(); its state is unknown even if [k-1..0] closed
+                    // cleanly.
+                    CenterSingleTickKernel.RollbackReceipt openRollback = CenterSingleTickKernel.RollbackReceipt
+                        .failed(rolledBack, windowSession.failedOpenIndex, true);
                     return CenterSingleTickKernel.WindowOpenReceipt
                         .failed(windowSession.opened.size(), windowSession.failedOpenIndex, openRollback);
                 }
@@ -1610,6 +1727,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 @Override
                 public boolean snapshotAndPlan() {
                     long snapTime = CenterTickTiming.begin();
+                    CenterTickTiming.recordOps(te, 0, 0, 1, 0, 0, 0, 0);
                     try {
                         snapshot = CenterHatchIO.captureSnapshot(
                             mInputBusses,
@@ -1700,6 +1818,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 public CenterSingleTickKernel.WindowCloseReceipt endAwareWindow() {
                     CenterHatchIO.CloseReceipt raw = CenterHatchIO
                         .endAwareHatchWindowWithReceipt(windowSession.opened, MTEMineralIntegrationCenter.this);
+                    lastCloseReceipt = raw;
                     if (measured != 0) CenterTickTiming.planning(te, measured, callStart, System.nanoTime());
                     List<CenterSingleTickKernel.WindowCloseEntry> entries = new ArrayList<>(raw.entries.size());
                     for (int i = 0; i < raw.entries.size(); i++) {
@@ -1725,14 +1844,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 public CenterSingleTickKernel.RollbackReceipt rollbackCommittedDebits(
                     CenterSingleTickKernel.WindowCloseReceipt closeReceipt) {
                     lastOutputBlocked = false;
-                    if (closeReceipt != null && !closeReceipt.anyOk() && !closeReceipt.anyUnknown()) {
-                        boolean clean = CenterHatchIO.InputSnapshot.rollbackOperations(commitResult.operations);
-                        return clean ? CenterSingleTickKernel.RollbackReceipt.clean(commitResult.operations.size())
-                            : CenterSingleTickKernel.RollbackReceipt.failed(0, -1, true);
-                    }
-                    // Never blindly refund OK hatches or unknown hatches.
-                    return CenterSingleTickKernel.RollbackReceipt
-                        .failed(0, -1, closeReceipt != null && closeReceipt.anyUnknown());
+                    List<CenterPhase2Logic.DebitOperation> ops = commitResult == null ? Collections.emptyList()
+                        : commitResult.operations;
+                    return CenterHatchIO.rollbackOperationsWithReceipt(ops, closeReceipt);
                 }
 
                 @Override
@@ -1750,7 +1864,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     kernel.maintenance()
                         .consumeDirtyOnBoundary();
                     try {
-                        te.markDirty();
+                        markDirtyTracked(te);
                     } catch (RuntimeException failure) {
                         return CenterSingleTickKernel.PublishReceipt.lateMarkDirtyFailed();
                     }
@@ -1771,7 +1885,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     boolean hasDebt = !persistenceUnconfirmed;
                     String summaryCode = "gtsr.orecenter.fault." + stage.name()
                         .toLowerCase(java.util.Locale.ROOT);
-                    quarantineSingleTickFault(te, stage, actualAtFailure, summaryCode, persistenceUnconfirmed, hasDebt);
+                    long faultSequence = persistenceUnconfirmed ? sequence : sequence + 1L;
+                    List<CenterAdmissionFault.FaultEntry> entries = buildTransactionFaultEntries(
+                        stage,
+                        failedIndex,
+                        actualAtFailure,
+                        windowSession,
+                        lastCloseReceipt,
+                        plannedBatch);
+                    quarantineSingleTickFault(te, stage, faultSequence, summaryCode, entries, hasDebt);
                 }
             });
         if (txOutcome != CenterSingleTickKernel.TransactionOutcome.COMMITTED
@@ -1784,6 +1906,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private CenterPlanner.Session planSingleTick(IGregTechTileEntity te, List<CenterGraph> liveGraphs,
         CenterHatchIO.InputSnapshot snapshot, int[][] counts, int tier, int mask,
         CenterMeInputs.FluidSources meFluidSources) {
+        CenterTickTiming.recordOps(te, 0, 0, 0, 0, 0, 1, 0);
         CenterGraph.CompiledGraphSet precompiled = compiledGraphs;
         CenterPlanner.Session session = new CenterPlanner.Session(
             liveGraphs,
@@ -1987,31 +2110,182 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         CenterTickTiming.end(te, CenterTickTiming.Stage.COMMIT_PUBLICATION, publicationTime);
     }
 
-    private void quarantineSingleTickFault(IGregTechTileEntity te, CenterAdmissionFault.FaultStage stage, long actual,
-        String summaryCode, boolean persistenceUnconfirmed, boolean hasDebt) {
-        quarantineSingleTickFault(
-            te,
-            stage,
-            actual,
-            summaryCode,
-            Collections.singletonList(
-                new CenterAdmissionFault.FaultEntry(
-                    "CONTROLLER",
-                    stage.name(),
-                    "batch.sequence." + (sequence + 1),
-                    actual > 0L ? actual : 0L,
-                    0L,
-                    actual < 0L && hasDebt ? 1L : 0L,
-                    persistenceUnconfirmed)),
-            hasDebt);
+    private static String itemResourceKey(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) return "item:unknown";
+        return "item:" + stack.getUnlocalizedName() + "@" + stack.getItemDamage();
     }
 
-    private void quarantineSingleTickFault(IGregTechTileEntity te, CenterAdmissionFault.FaultStage stage, long actual,
-        String summaryCode, List<CenterAdmissionFault.FaultEntry> entries, boolean hasDebt) {
+    private static String fluidResourceKey(FluidStack stack) {
+        if (stack == null || stack.getFluid() == null) return "fluid:unknown";
+        return "fluid:" + stack.getFluid()
+            .getName();
+    }
+
+    private static List<CenterAdmissionFault.FaultEntry> markDirtyFaultEntries() {
+        return Collections.singletonList(
+            new CenterAdmissionFault.FaultEntry("CONTROLLER", "tile_entity", "nbt.mark_dirty", 0L, 0L, 0L, true));
+    }
+
+    private static List<CenterAdmissionFault.FaultEntry> buildFluidFaultEntries(List<FluidStack> fluids) {
+        if (fluids == null || fluids.isEmpty()) {
+            return Collections.singletonList(
+                new CenterAdmissionFault.FaultEntry(
+                    "OUTPUT_HATCH",
+                    "output_hatch",
+                    "fluid:unknown",
+                    0L,
+                    0L,
+                    1L,
+                    false));
+        }
+        List<CenterAdmissionFault.FaultEntry> entries = new ArrayList<>(fluids.size());
+        for (int i = 0, n = fluids.size(); i < n; i++) {
+            FluidStack fluid = fluids.get(i);
+            entries.add(
+                new CenterAdmissionFault.FaultEntry(
+                    "OUTPUT_HATCH",
+                    "output_hatch#" + i,
+                    fluidResourceKey(fluid),
+                    0L,
+                    0L,
+                    fluid == null ? 1L : Math.max(1L, fluid.amount),
+                    false));
+        }
+        return entries;
+    }
+
+    private static List<CenterAdmissionFault.FaultEntry> buildTransactionFaultEntries(
+        CenterAdmissionFault.FaultStage stage, int failedIndex, long actualAtFailure,
+        CenterHatchIO.WindowSession windowSession, CenterHatchIO.CloseReceipt closeReceipt,
+        CenterPlanner.Batch plannedBatch) {
+        if (stage == CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY) {
+            return markDirtyFaultEntries();
+        }
+        List<CenterAdmissionFault.FaultEntry> entries = new ArrayList<>();
+        if (stage == CenterAdmissionFault.FaultStage.WINDOW_OPEN) {
+            int hatchIdx = failedIndex >= 0 ? failedIndex : (windowSession != null ? windowSession.failedOpenIndex : 0);
+            entries.add(
+                new CenterAdmissionFault.FaultEntry(
+                    "AWARE_HATCH",
+                    "aware_hatch#" + Math.max(0, hatchIdx),
+                    "window_open:unknown",
+                    0L,
+                    0L,
+                    1L,
+                    false));
+            if (windowSession != null && windowSession.openRollbackReceipt != null
+                && !windowSession.openRollbackReceipt.allOk) {
+                for (CenterHatchIO.CloseEntry ce : windowSession.openRollbackReceipt.entries) {
+                    if (ce.status != CenterHatchIO.CloseStatus.OK) {
+                        entries.add(
+                            new CenterAdmissionFault.FaultEntry(
+                                "AWARE_HATCH",
+                                ce.hatch != null ? ce.hatch.getClass()
+                                    .getSimpleName() : "aware_hatch",
+                                "window_rollback:" + ce.status.name()
+                                    .toLowerCase(java.util.Locale.ROOT),
+                                0L,
+                                0L,
+                                1L,
+                                false));
+                    }
+                }
+            }
+            return entries;
+        }
+        if (stage == CenterAdmissionFault.FaultStage.WINDOW_CLOSE && closeReceipt != null) {
+            for (CenterHatchIO.CloseEntry ce : closeReceipt.entries) {
+                if (ce.status != CenterHatchIO.CloseStatus.OK) {
+                    entries.add(
+                        new CenterAdmissionFault.FaultEntry(
+                            "AWARE_HATCH",
+                            ce.hatch != null ? ce.hatch.getClass()
+                                .getSimpleName() : "aware_hatch",
+                            "window_close:" + ce.status.name()
+                                .toLowerCase(java.util.Locale.ROOT),
+                            0L,
+                            0L,
+                            1L,
+                            false));
+                }
+            }
+        }
+        if (stage == CenterAdmissionFault.FaultStage.OUTPUT_COMMIT && plannedBatch != null) {
+            for (int i = 0, n = plannedBatch.outputs.size(); i < n; i++) {
+                ItemStack out = plannedBatch.outputs.get(i);
+                entries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "OUTPUT_BUS",
+                        "output_bus#" + i,
+                        itemResourceKey(out),
+                        0L,
+                        0L,
+                        out == null ? 1L : Math.max(1L, out.stackSize),
+                        false));
+            }
+            for (int i = 0, n = plannedBatch.outputFluids.size(); i < n; i++) {
+                FluidStack out = plannedBatch.outputFluids.get(i);
+                entries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "OUTPUT_HATCH",
+                        "output_hatch#" + i,
+                        fluidResourceKey(out),
+                        0L,
+                        0L,
+                        out == null ? 1L : Math.max(1L, out.amount),
+                        false));
+            }
+        } else if (plannedBatch != null) {
+            String srcId = failedIndex >= 0 ? "op#" + failedIndex
+                : stage.name()
+                    .toLowerCase(java.util.Locale.ROOT);
+            for (int i = 0, n = plannedBatch.consumed.size(); i < n; i++) {
+                ItemStack in = plannedBatch.consumed.get(i);
+                entries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "INPUT_BUS",
+                        srcId,
+                        itemResourceKey(in),
+                        0L,
+                        0L,
+                        in == null ? 1L : Math.max(1L, in.stackSize),
+                        false));
+            }
+            for (int i = 0, n = plannedBatch.consumedFluids.size(); i < n; i++) {
+                FluidStack in = plannedBatch.consumedFluids.get(i);
+                entries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "INPUT_HATCH",
+                        srcId,
+                        fluidResourceKey(in),
+                        0L,
+                        0L,
+                        in == null ? 1L : Math.max(1L, in.amount),
+                        false));
+            }
+        }
+        if (entries.isEmpty()) {
+            entries.add(
+                new CenterAdmissionFault.FaultEntry(
+                    "INPUT_PORT",
+                    failedIndex >= 0 ? "op#" + failedIndex
+                        : stage.name()
+                            .toLowerCase(java.util.Locale.ROOT),
+                    "resource:unknown",
+                    Math.max(0L, actualAtFailure),
+                    0L,
+                    actualAtFailure < 0L ? 1L : 0L,
+                    false));
+        }
+        return entries;
+    }
+
+    private void quarantineSingleTickFault(IGregTechTileEntity te, CenterAdmissionFault.FaultStage stage,
+        long faultSequence, String summaryCode, List<CenterAdmissionFault.FaultEntry> entries, boolean hasDebt) {
         long tick = te != null ? te.getTimer() : 0L;
         admissionFault = CenterAdmissionFault.createActive(
             stage,
-            sequence + 1,
+            faultSequence,
             tick,
             hasDebt,
             entries,
@@ -2021,7 +2295,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             kernel.maintenance()
                 .consumeDirtyOnBoundary();
             try {
-                te.markDirty();
+                markDirtyTracked(te);
             } catch (RuntimeException ignored) {
                 // Already quarantined; persistence unconfirmed state is preserved in admissionFault.
             }
@@ -2036,7 +2310,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             int tier = structure.tier(te);
             if (textureTier != tier) {
                 textureTier = tier;
-                te.issueTileUpdate();
+                issueTileUpdateTracked(te);
             }
             if (tier != plannedTier || mask != plannedMask) {
                 invalidatePlanCaches();
@@ -2045,11 +2319,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 plannedMask = mask;
                 rebuildCompiledGraphs();
                 towerFireboxSynced = false;
-                kernel.wakeUp();
+                wakeUpKernel(te);
                 checkStructure(true, te);
             } else if (mask != 0 && structure.hatchesNeedBinding(te)) {
                 bindHatches(te);
-                kernel.wakeUp();
+                wakeUpKernel(te);
                 if (mMachine != hasRequiredPorts()) checkStructure(true, te);
             }
         } finally {
@@ -2399,12 +2673,23 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                         }
                     }
                 } catch (RuntimeException failure) {
+                    Fluid steamFluid = STEAMS[steamKind].resolveFluid();
+                    String steamKey = steamFluid != null ? "fluid:" + steamFluid.getName() : "fluid:steam_" + steamKind;
                     quarantineSingleTickFault(
                         te,
                         CenterAdmissionFault.FaultStage.WORKING_PAYMENT,
-                        -1L,
+                        sequence,
                         "gtsr.orecenter.fault.working_steam",
-                        false,
+                        Collections.singletonList(
+                            new CenterAdmissionFault.FaultEntry(
+                                steamTank != null ? "STEAM_HATCH" : "FLUID_INPUT",
+                                steamTank != null ? steamTank.getClass()
+                                    .getSimpleName() : "steam_supply",
+                                steamKey,
+                                0L,
+                                0L,
+                                Math.max(1L, unpaidSteam),
+                                false)),
                         true);
                     return;
                 }
@@ -2419,27 +2704,41 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             int actions = kernel.maintenance()
                 .onWorkTick(hasPendingCoolant, true);
             if ((actions & CenterSingleTickKernel.ACTION_COOLING) != 0) drainCooling(te);
-            if ((actions & CenterSingleTickKernel.ACTION_DIRTY) != 0) {
+            if (admissionFault == null && (actions & CenterSingleTickKernel.ACTION_DIRTY) != 0) {
                 try {
-                    te.markDirty();
+                    markDirtyTracked(te);
                 } catch (RuntimeException failure) {
-                    quarantineSingleTickFault(
-                        te,
-                        CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
-                        -1L,
-                        "gtsr.orecenter.fault.late_mark_dirty",
-                        true,
-                        false);
+                    if (admissionFault == null) {
+                        quarantineSingleTickFault(
+                            te,
+                            CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
+                            sequence,
+                            "gtsr.orecenter.fault.late_mark_dirty",
+                            markDirtyFaultEntries(),
+                            false);
+                    }
                 }
             }
         } catch (RuntimeException failure) {
             if (admissionFault == null) {
+                Fluid steamFluid = STEAMS[steamKind].resolveFluid();
+                String resKey = steamTotal > 0
+                    ? (steamFluid != null ? "fluid:" + steamFluid.getName() : "fluid:steam_" + steamKind)
+                    : "energy:eu";
                 quarantineSingleTickFault(
                     te,
                     CenterAdmissionFault.FaultStage.WORKING_PAYMENT,
-                    -1L,
+                    sequence,
                     "gtsr.orecenter.fault.working_payment",
-                    false,
+                    Collections.singletonList(
+                        new CenterAdmissionFault.FaultEntry(
+                            "CONTROLLER",
+                            "working_payment",
+                            resKey,
+                            0L,
+                            0L,
+                            1L,
+                            false)),
                     true);
             }
         } finally {
@@ -2500,9 +2799,18 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                         quarantineSingleTickFault(
                             te,
                             CenterAdmissionFault.FaultStage.WORKING_PAYMENT,
-                            -1L,
+                            sequence,
                             "gtsr.orecenter.fault.working_steam",
-                            false,
+                            Collections.singletonList(
+                                new CenterAdmissionFault.FaultEntry(
+                                    "STEAM_HATCH",
+                                    fastSteamTank.getClass()
+                                        .getSimpleName(),
+                                    "fluid:" + fluid.getName(),
+                                    0L,
+                                    0L,
+                                    Math.max(1L, needed),
+                                    false)),
                             true);
                         return;
                     }
@@ -2527,9 +2835,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                         quarantineSingleTickFault(
                             te,
                             CenterAdmissionFault.FaultStage.WORKING_PAYMENT,
-                            -1L,
+                            sequence,
                             "gtsr.orecenter.fault.working_steam",
-                            false,
+                            Collections.singletonList(
+                                new CenterAdmissionFault.FaultEntry(
+                                    "FLUID_INPUT",
+                                    "steam_supply",
+                                    "fluid:" + fluid.getName(),
+                                    0L,
+                                    0L,
+                                    Math.max(1L, needed),
+                                    false)),
                             true);
                         return;
                     }
@@ -2552,27 +2868,41 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             int actions = kernel.maintenance()
                 .onWorkTick(hasPendingCoolant, roomAfter);
             if ((actions & CenterSingleTickKernel.ACTION_COOLING) != 0) drainCooling(te);
-            if ((actions & CenterSingleTickKernel.ACTION_DIRTY) != 0) {
+            if (admissionFault == null && (actions & CenterSingleTickKernel.ACTION_DIRTY) != 0) {
                 try {
-                    te.markDirty();
+                    markDirtyTracked(te);
                 } catch (RuntimeException failure) {
-                    quarantineSingleTickFault(
-                        te,
-                        CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
-                        -1L,
-                        "gtsr.orecenter.fault.late_mark_dirty",
-                        true,
-                        false);
+                    if (admissionFault == null) {
+                        quarantineSingleTickFault(
+                            te,
+                            CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
+                            sequence,
+                            "gtsr.orecenter.fault.late_mark_dirty",
+                            markDirtyFaultEntries(),
+                            false);
+                    }
                 }
             }
         } catch (RuntimeException failure) {
             if (admissionFault == null) {
+                Fluid steamFluid = STEAMS[steamKind].resolveFluid();
+                String resKey = steamTotal > 0
+                    ? (steamFluid != null ? "fluid:" + steamFluid.getName() : "fluid:steam_" + steamKind)
+                    : "energy:eu";
                 quarantineSingleTickFault(
                     te,
                     CenterAdmissionFault.FaultStage.WORKING_PAYMENT,
-                    -1L,
+                    sequence,
                     "gtsr.orecenter.fault.working_payment",
-                    false,
+                    Collections.singletonList(
+                        new CenterAdmissionFault.FaultEntry(
+                            "CONTROLLER",
+                            "working_payment",
+                            resKey,
+                            0L,
+                            0L,
+                            1L,
+                            false)),
                     true);
             }
         } finally {
@@ -2607,26 +2937,64 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 }
             }
         } catch (RuntimeException failure) {
+            List<CenterAdmissionFault.FaultEntry> coolingEntries = new ArrayList<>();
+            if (coolingSteam >= 160) {
+                coolingEntries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "COOLING_HATCH",
+                        "cooling_water",
+                        "fluid:water",
+                        0L,
+                        0L,
+                        coolingSteam / 160L,
+                        false));
+            }
+            SteamFuel fuel = steamAccount.fuel();
+            if (fuel != null && steamAccount.pendingCoolant() > 0) {
+                Fluid coolant = fuel.coolant();
+                coolingEntries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "COOLING_HATCH",
+                        "cooling_fluid",
+                        coolant != null ? "fluid:" + coolant.getName() : "fluid:coolant",
+                        0L,
+                        0L,
+                        steamAccount.pendingCoolant(),
+                        false));
+            }
+            if (coolingEntries.isEmpty()) {
+                coolingEntries.add(
+                    new CenterAdmissionFault.FaultEntry(
+                        "COOLING_HATCH",
+                        "cooling_hatch",
+                        "fluid:coolant",
+                        0L,
+                        0L,
+                        1L,
+                        false));
+            }
             quarantineSingleTickFault(
                 te,
                 CenterAdmissionFault.FaultStage.COOLING,
-                -1L,
+                sequence,
                 "gtsr.orecenter.fault.cooling",
-                false,
+                coolingEntries,
                 true);
             return;
         }
         if (dirty && te != null) {
             try {
-                te.markDirty();
+                markDirtyTracked(te);
             } catch (RuntimeException failure) {
-                quarantineSingleTickFault(
-                    te,
-                    CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
-                    -1L,
-                    "gtsr.orecenter.fault.late_mark_dirty",
-                    true,
-                    false);
+                if (admissionFault == null) {
+                    quarantineSingleTickFault(
+                        te,
+                        CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
+                        sequence,
+                        "gtsr.orecenter.fault.late_mark_dirty",
+                        markDirtyFaultEntries(),
+                        false);
+                }
             }
         }
     }
@@ -2743,7 +3111,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 quarantineSingleTickFault(
                     te,
                     stage,
-                    -1L,
+                    sequence,
                     onlyPersistenceUnconfirmed ? "gtsr.orecenter.fault.late_mark_dirty"
                         : "gtsr.orecenter.fault.output_commit",
                     faultEntries,
@@ -2764,24 +3132,36 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     quarantineSingleTickFault(
                         te,
                         CenterAdmissionFault.FaultStage.OUTPUT_COMMIT,
-                        -1L,
+                        sequence,
                         "gtsr.orecenter.fault.output_ledger",
-                        false,
+                        Collections.singletonList(
+                            new CenterAdmissionFault.FaultEntry(
+                                "CONTROLLER",
+                                "ledger",
+                                "output_ledger",
+                                0L,
+                                0L,
+                                0L,
+                                false)),
                         false);
                     return;
                 }
             }
             if (fluidOutput != null) {
+                List<CenterAdmissionFault.FaultEntry> fluidFaultEntries = null;
                 try {
                     fluidOutput.commit();
-                    pendingFluids.clear();
                 } catch (RuntimeException failure) {
+                    fluidFaultEntries = buildFluidFaultEntries(pendingFluids);
+                }
+                pendingFluids.clear();
+                if (fluidFaultEntries != null) {
                     quarantineSingleTickFault(
                         te,
                         CenterAdmissionFault.FaultStage.OUTPUT_COMMIT,
-                        -1L,
+                        sequence,
                         "gtsr.orecenter.fault.output_fluid",
-                        false,
+                        fluidFaultEntries,
                         true);
                 }
             }
@@ -2791,17 +3171,17 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 .resetCoolingTimer();
             kernel.maintenance()
                 .consumeDirtyOnBoundary();
-            if (pendingItems.isEmpty() && pendingFluids.isEmpty() && admissionFault == null) kernel.wakeUp();
+            if (pendingItems.isEmpty() && pendingFluids.isEmpty() && admissionFault == null) wakeUpKernel(te);
             try {
-                te.markDirty();
+                markDirtyTracked(te);
             } catch (RuntimeException failure) {
                 if (admissionFault == null) {
                     quarantineSingleTickFault(
                         te,
                         CenterAdmissionFault.FaultStage.LATE_MARK_DIRTY,
-                        -1L,
+                        sequence,
                         "gtsr.orecenter.fault.late_mark_dirty",
-                        true,
+                        markDirtyFaultEntries(),
                         false);
                 }
             }
@@ -2852,11 +3232,16 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 + chainCompiler.interpreterFallbacks()
                 + " / cached "
                 + chainCompiler.cacheSize(),
-            "Pad " + (selectedSlot + 1) + "/36", "Batch " + sequence + " · " + elapsed + "/" + totalTicks + " t",
+            "Pad " + (selectedSlot + 1)
+                + "/36"
+                + (brokenModuleMask != 0L ? " · Broken modules: " + Long.bitCount(brokenModuleMask) : ""),
+            "Batch " + sequence + " · " + elapsed + "/" + totalTicks + " t",
             "Buffered outputs " + pendingItems.size()
                 + "/"
                 + pendingFluids.size()
-                + (migrationOverflowCount > 0 ? " · Graph overflow: " + migrationOverflowCount : "") };
+                + (migrationOverflowCount > 0
+                    ? StatCollector.translateToLocal("gtsr.orecenter.graph_overflow") + migrationOverflowCount
+                    : "") };
     }
 
     @Override
@@ -2869,6 +3254,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         tag.setLong("gtsrMaxEnergyHatchEut", maxEnergyHatchEuPerTick());
         tag.setLong("gtsrIdleRequiredEut", lastIdleRequiredEut);
         tag.setLong("gtsrIdleAvailableEut", lastIdleAvailableEut);
+        if (brokenModuleMask != 0L) {
+            tag.setInteger("gtsrBrokenModuleCount", Long.bitCount(brokenModuleMask));
+        }
         if (migrationOverflowCount > 0) {
             tag.setInteger("gtsrMigrationOverflowCount", migrationOverflowCount);
         }

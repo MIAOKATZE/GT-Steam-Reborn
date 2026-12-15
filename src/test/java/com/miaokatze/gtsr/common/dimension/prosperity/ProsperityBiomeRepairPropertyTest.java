@@ -25,57 +25,99 @@ class ProsperityBiomeRepairPropertyTest {
      */
     private static final int[] PROSPERITY_IDS = { 183, 194, 195, 197, 198, 200 };
     private static final int WITHERED_ID = 200;
-    private static final int GT_PLUS_PLUS_EVERGLADES_ID = 199;
+    private static final int GT_PLUS_PLUS_EVERGLADES_ID = ProsperityBiomeRepairPolicy.CONFIRMED_CONFLICTING_BIOME_ID;
 
     @Property(tries = 200)
-    void shortFastPathReturnsFalseAndMakesZeroChangesWhenAllCellsAreValidProsperityBiomes(@ForAll long seed,
-        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ) {
+    void shortFastPathReturnsFalseAndMakesZeroChangesWhenNoRepairableConflictExists(@ForAll long seed,
+        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ,
+        @ForAll @IntRange(min = 201, max = 250) int preferredWitheredId) {
         final boolean[] validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        final boolean[] repairableLookup = ProsperityBiomeRepairPolicy
+            .buildRepairableLookup(validLookup, WITHERED_ID, preferredWitheredId);
         final Random rng = new Random(seed);
         final short[] plane = new short[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
         for (int i = 0; i < plane.length; i++) {
-            plane[i] = (short) PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
+            if (rng.nextBoolean()) {
+                plane[i] = (short) PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
+            } else {
+                // Non-conflicting foreign biome (e.g., player-changed biome) must not trigger repair.
+                int candidate = rng.nextInt(65536);
+                while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)
+                    || ProsperityBiomeRepairPolicy.isRepairableConflictId(candidate, repairableLookup)) {
+                    candidate = (candidate + 1) & 0xFFFF;
+                }
+                plane[i] = (short) candidate;
+            }
         }
         final short[] snapshot = Arrays.copyOf(plane, plane.length);
 
-        assertFalse(ProsperityBiomeRepairPolicy.hasForeignBiome(plane, validLookup));
-        final int repaired = ProsperityBiomeRepairPolicy
-            .repairShortPlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, (x, z) -> false, (x, z) -> true);
+        assertFalse(ProsperityBiomeRepairPolicy.hasRepairableConflictBiome(plane, repairableLookup));
+        final int repaired = ProsperityBiomeRepairPolicy.repairShortPlane(
+            plane,
+            chunkX,
+            chunkZ,
+            validLookup,
+            repairableLookup,
+            WITHERED_ID,
+            (x, z) -> false,
+            (x, z) -> true);
 
         assertEquals(0, repaired);
         assertArrayEquals(snapshot, plane);
     }
 
     @Property(tries = 200)
-    void byteFastPathReturnsFalseAndMakesZeroChangesWhenAllCellsAreValidProsperityBiomes(@ForAll long seed,
-        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ) {
+    void byteFastPathReturnsFalseAndMakesZeroChangesWhenNoRepairableConflictExists(@ForAll long seed,
+        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ,
+        @ForAll @IntRange(min = 201, max = 250) int preferredWitheredId) {
         final boolean[] validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        final boolean[] repairableLookup = ProsperityBiomeRepairPolicy
+            .buildRepairableLookup(validLookup, WITHERED_ID, preferredWitheredId);
         final Random rng = new Random(seed);
         final byte[] plane = new byte[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
         for (int i = 0; i < plane.length; i++) {
-            plane[i] = (byte) PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
+            if (rng.nextBoolean()) {
+                plane[i] = (byte) PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
+            } else {
+                int candidate = rng.nextInt(256);
+                while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)
+                    || ProsperityBiomeRepairPolicy.isRepairableConflictId(candidate, repairableLookup)) {
+                    candidate = (candidate + 1) & 0xFF;
+                }
+                plane[i] = (byte) candidate;
+            }
         }
         final byte[] snapshot = Arrays.copyOf(plane, plane.length);
 
-        assertFalse(ProsperityBiomeRepairPolicy.hasForeignBiome(plane, validLookup));
-        final int repaired = ProsperityBiomeRepairPolicy
-            .repairBytePlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, (x, z) -> false, (x, z) -> true);
+        assertFalse(ProsperityBiomeRepairPolicy.hasRepairableConflictBiome(plane, repairableLookup));
+        final int repaired = ProsperityBiomeRepairPolicy.repairBytePlane(
+            plane,
+            chunkX,
+            chunkZ,
+            validLookup,
+            repairableLookup,
+            WITHERED_ID,
+            (x, z) -> false,
+            (x, z) -> true);
 
         assertEquals(0, repaired);
         assertArrayEquals(snapshot, plane);
     }
 
     @Property(tries = 200)
-    void shortPlaneRepairIsIdempotentAndPreservesValidAndSanzuColumns(@ForAll long seed,
-        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ) {
+    void shortPlaneRepairIsIdempotentAndOnlyRepairsConfirmedConflictColumns(@ForAll long seed,
+        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ,
+        @ForAll @IntRange(min = 201, max = 250) int preferredWitheredId) {
         final boolean[] validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        final boolean[] repairableLookup = ProsperityBiomeRepairPolicy
+            .buildRepairableLookup(validLookup, WITHERED_ID, preferredWitheredId);
         final Random rng = new Random(seed);
         final short[] plane = new short[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
         final boolean[] sanzuMask = new boolean[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
         final boolean[] dryRiverMask = new boolean[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
 
         int expectedRepairs = 0;
-        boolean injectedForeign = false;
+        boolean injectedConflict = false;
         for (int lz = 0; lz < 16; lz++) {
             for (int lx = 0; lx < 16; lx++) {
                 final int idx = (lz << 4) | lx;
@@ -83,21 +125,24 @@ class ProsperityBiomeRepairPropertyTest {
                 dryRiverMask[idx] = rng.nextInt(3) == 0;
                 final int roll = rng.nextInt(10);
                 final int id;
-                if (roll < 5) {
+                if (roll < 4) {
                     id = PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
-                } else if (roll < 8) {
+                } else if (roll < 6) {
                     id = GT_PLUS_PLUS_EVERGLADES_ID;
-                    injectedForeign = true;
+                    injectedConflict = true;
+                } else if (roll < 8) {
+                    id = preferredWitheredId;
+                    injectedConflict = true;
                 } else {
                     int candidate = rng.nextInt(65536);
-                    while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)) {
+                    while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)
+                        || ProsperityBiomeRepairPolicy.isRepairableConflictId(candidate, repairableLookup)) {
                         candidate = (candidate + 1) & 0xFFFF;
                     }
                     id = candidate;
-                    injectedForeign = true;
                 }
                 plane[idx] = (short) id;
-                if (!ProsperityBiomeRepairPolicy.isValidProsperityId(id, validLookup) && !sanzuMask[idx]
+                if (ProsperityBiomeRepairPolicy.isRepairableConflictId(id, repairableLookup) && !sanzuMask[idx]
                     && dryRiverMask[idx]) {
                     expectedRepairs++;
                 }
@@ -111,37 +156,47 @@ class ProsperityBiomeRepairPropertyTest {
         final ProsperityBiomeRepairPolicy.ColumnPredicate isDryRiver = (wx,
             wz) -> dryRiverMask[((wz - baseZ) << 4) | (wx - baseX)];
 
-        if (injectedForeign) {
-            assertTrue(ProsperityBiomeRepairPolicy.hasForeignBiome(plane, validLookup));
+        if (injectedConflict) {
+            assertTrue(ProsperityBiomeRepairPolicy.hasRepairableConflictBiome(plane, repairableLookup));
         }
 
         final int pass1 = ProsperityBiomeRepairPolicy
-            .repairShortPlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, isSanzu, isDryRiver);
+            .repairShortPlane(plane, chunkX, chunkZ, validLookup, repairableLookup, WITHERED_ID, isSanzu, isDryRiver);
         assertEquals(expectedRepairs, pass1);
 
         for (int idx = 0; idx < plane.length; idx++) {
             final int origId = before[idx] & 0xFFFF;
             final int afterId = plane[idx] & 0xFFFF;
-            final boolean wasValid = ProsperityBiomeRepairPolicy.isValidProsperityId(origId, validLookup);
-            if (wasValid || sanzuMask[idx] || !dryRiverMask[idx]) {
-                assertEquals(origId, afterId, "valid, sanzu, or non-dry-river column must not change");
+            final boolean isConfirmedConflict = ProsperityBiomeRepairPolicy
+                .isRepairableConflictId(origId, repairableLookup);
+            if (isConfirmedConflict && !sanzuMask[idx] && dryRiverMask[idx]) {
+                assertEquals(
+                    WITHERED_ID,
+                    afterId,
+                    "confirmed conflict (199 or preferred slot) dry-river column must repair to WITHERED_RIVERBED");
             } else {
-                assertEquals(WITHERED_ID, afterId, "foreign dry-river column must repair to WITHERED_RIVERBED");
+                assertEquals(
+                    origId,
+                    afterId,
+                    "valid, non-conflicting foreign, sanzu, or non-dry-river column must not change");
             }
         }
 
         // Pass 2 must be 100% idempotent (zero changes).
         final short[] afterPass1 = Arrays.copyOf(plane, plane.length);
         final int pass2 = ProsperityBiomeRepairPolicy
-            .repairShortPlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, isSanzu, isDryRiver);
+            .repairShortPlane(plane, chunkX, chunkZ, validLookup, repairableLookup, WITHERED_ID, isSanzu, isDryRiver);
         assertEquals(0, pass2);
         assertArrayEquals(afterPass1, plane);
     }
 
     @Property(tries = 200)
-    void bytePlaneRepairIsIdempotentAndPreservesValidAndSanzuColumns(@ForAll long seed,
-        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ) {
+    void bytePlaneRepairIsIdempotentAndOnlyRepairsConfirmedConflictColumns(@ForAll long seed,
+        @ForAll @IntRange(min = -500, max = 500) int chunkX, @ForAll @IntRange(min = -500, max = 500) int chunkZ,
+        @ForAll @IntRange(min = 201, max = 250) int preferredWitheredId) {
         final boolean[] validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        final boolean[] repairableLookup = ProsperityBiomeRepairPolicy
+            .buildRepairableLookup(validLookup, WITHERED_ID, preferredWitheredId);
         final Random rng = new Random(seed);
         final byte[] plane = new byte[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
         final boolean[] sanzuMask = new boolean[ProsperityBiomeRepairPolicy.PLANE_COLUMNS];
@@ -155,19 +210,22 @@ class ProsperityBiomeRepairPropertyTest {
                 dryRiverMask[idx] = rng.nextInt(3) == 0;
                 final int roll = rng.nextInt(10);
                 final int id;
-                if (roll < 5) {
+                if (roll < 4) {
                     id = PROSPERITY_IDS[rng.nextInt(PROSPERITY_IDS.length)];
-                } else if (roll < 8) {
+                } else if (roll < 6) {
                     id = GT_PLUS_PLUS_EVERGLADES_ID;
+                } else if (roll < 8) {
+                    id = preferredWitheredId;
                 } else {
                     int candidate = rng.nextInt(256);
-                    while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)) {
+                    while (ProsperityBiomeRepairPolicy.isValidProsperityId(candidate, validLookup)
+                        || ProsperityBiomeRepairPolicy.isRepairableConflictId(candidate, repairableLookup)) {
                         candidate = (candidate + 1) & 0xFF;
                     }
                     id = candidate;
                 }
                 plane[idx] = (byte) id;
-                if (!ProsperityBiomeRepairPolicy.isValidProsperityId(id, validLookup) && !sanzuMask[idx]
+                if (ProsperityBiomeRepairPolicy.isRepairableConflictId(id, repairableLookup) && !sanzuMask[idx]
                     && dryRiverMask[idx]) {
                     expectedRepairs++;
                 }
@@ -182,25 +240,51 @@ class ProsperityBiomeRepairPropertyTest {
             wz) -> dryRiverMask[((wz - baseZ) << 4) | (wx - baseX)];
 
         final int pass1 = ProsperityBiomeRepairPolicy
-            .repairBytePlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, isSanzu, isDryRiver);
+            .repairBytePlane(plane, chunkX, chunkZ, validLookup, repairableLookup, WITHERED_ID, isSanzu, isDryRiver);
         assertEquals(expectedRepairs, pass1);
 
         for (int idx = 0; idx < plane.length; idx++) {
             final int origId = before[idx] & 0xFF;
             final int afterId = plane[idx] & 0xFF;
-            final boolean wasValid = ProsperityBiomeRepairPolicy.isValidProsperityId(origId, validLookup);
-            if (wasValid || sanzuMask[idx] || !dryRiverMask[idx]) {
-                assertEquals(origId, afterId, "valid, sanzu, or non-dry-river column must not change");
+            final boolean isConfirmedConflict = ProsperityBiomeRepairPolicy
+                .isRepairableConflictId(origId, repairableLookup);
+            if (isConfirmedConflict && !sanzuMask[idx] && dryRiverMask[idx]) {
+                assertEquals(
+                    WITHERED_ID,
+                    afterId,
+                    "confirmed conflict (199 or preferred slot) dry-river column must repair to WITHERED_RIVERBED");
             } else {
-                assertEquals(WITHERED_ID, afterId, "foreign dry-river column must repair to WITHERED_RIVERBED");
+                assertEquals(
+                    origId,
+                    afterId,
+                    "valid, non-conflicting foreign, sanzu, or non-dry-river column must not change");
             }
         }
 
         // Pass 2 must be 100% idempotent (zero changes).
         final byte[] afterPass1 = Arrays.copyOf(plane, plane.length);
         final int pass2 = ProsperityBiomeRepairPolicy
-            .repairBytePlane(plane, chunkX, chunkZ, validLookup, WITHERED_ID, isSanzu, isDryRiver);
+            .repairBytePlane(plane, chunkX, chunkZ, validLookup, repairableLookup, WITHERED_ID, isSanzu, isDryRiver);
         assertEquals(0, pass2);
         assertArrayEquals(afterPass1, plane);
+    }
+
+    @Property(tries = 100)
+    void repairableLookupOnlyIncludes199AndDistinctUnallocatedPreferredSlot(
+        @ForAll @IntRange(min = -1, max = 255) int preferredWitheredId) {
+        final boolean[] validLookup = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        final boolean[] repairableLookup = ProsperityBiomeRepairPolicy
+            .buildRepairableLookup(validLookup, WITHERED_ID, preferredWitheredId);
+
+        assertTrue(ProsperityBiomeRepairPolicy.isRepairableConflictId(GT_PLUS_PLUS_EVERGLADES_ID, repairableLookup));
+        assertFalse(ProsperityBiomeRepairPolicy.isRepairableConflictId(WITHERED_ID, repairableLookup));
+        for (int validId : PROSPERITY_IDS) {
+            assertFalse(ProsperityBiomeRepairPolicy.isRepairableConflictId(validId, repairableLookup));
+        }
+        final boolean expectPreferred = preferredWitheredId >= 0 && preferredWitheredId != WITHERED_ID
+            && !ProsperityBiomeRepairPolicy.isValidProsperityId(preferredWitheredId, validLookup);
+        assertEquals(
+            expectPreferred,
+            ProsperityBiomeRepairPolicy.isRepairableConflictId(preferredWitheredId, repairableLookup));
     }
 }

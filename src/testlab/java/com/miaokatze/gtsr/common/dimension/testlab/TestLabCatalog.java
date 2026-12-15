@@ -85,6 +85,7 @@ public final class TestLabCatalog {
             tasks.add(new TestLabIntegrationCenter(true));
             tasks.add(new TestLabIntegrationCenterMachine());
             tasks.add(new TestLabIntegrationCenterEntityPressure());
+            tasks.addAll(TestLabCenterPerfWorkloads.all());
             tasks.add(new TestLabCenterPresetLoad());
             tasks.add(new TestLabCenterSaturation());
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.PREPARE_ID));

@@ -242,6 +242,13 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             this.isMiner = isMiner;
             this.isActive = true;
         }
+
+        void invalidateCache() {
+            cachedWorker = null;
+            lastLookupTick = 0;
+            nextLookupTick = 0;
+            lastLookupLoaded = false;
+        }
     }
 
     private final ArrayList<BoundDrillNode> mBoundNodes = new ArrayList<>();
@@ -845,7 +852,10 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     @Override
     public void registerCacheNode(int x, int y, int z, int dim, boolean isOutputMode) {
         BoundDrillNode existing = findBoundNode(x, y, z, dim);
-        if (existing == null) {
+        if (existing != null) {
+            existing.invalidateCache();
+            mCostCache.markDirty();
+        } else {
             String type = resolveNodeTypeAt(x, y, z, dim);
             boolean isMiner = "miner".equals(type);
             mBoundNodes.add(new BoundDrillNode(x, y, z, dim, isMiner));
@@ -857,7 +867,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     public void unregisterCacheNode(int x, int y, int z, int dim) {
         BoundDrillNode existing = findBoundNode(x, y, z, dim);
         if (existing != null) {
-            existing.cachedWorker = null;
+            existing.invalidateCache();
             mBoundNodes.remove(existing);
             mCostCache.markDirty();
         }
