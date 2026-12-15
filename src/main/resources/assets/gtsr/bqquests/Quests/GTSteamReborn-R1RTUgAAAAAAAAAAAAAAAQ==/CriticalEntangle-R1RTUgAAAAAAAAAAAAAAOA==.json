@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lHitting 1,000% overlimit, or >100% instability or dimension tear, blows up the machine.§r\n\nWith §3dense steam§r ready, feed the §3Critical Entangled Singularity Stabilizer§r and pipe its output bus straight to a chest. It draws the highest grade first and produces §21 critical singularity§r at 100% heat.\n\nSkip pyrotheum on your first run—it spikes overlimit. Watch all three readings in your Machine Terminal and let steady steam finish the batch.",
+      "desc:8": "§4§lAt 1,000% overlimit, or above 100% instability or dimension tear, the machine explodes.§r\n\nPipe §6dense supercritical steam§r into the §3Critical Entangled Singularity Stabilizer§r and connect the output bus to a chest. At 100% heat you get a §2critical singularity§r. Its only other fuel is non-dense supercritical steam, which makes regular singularities.\n\nDense steam takes priority. Switching density clears heat. Skip pyrotheum on the first run and monitor all three readings with the terminal.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

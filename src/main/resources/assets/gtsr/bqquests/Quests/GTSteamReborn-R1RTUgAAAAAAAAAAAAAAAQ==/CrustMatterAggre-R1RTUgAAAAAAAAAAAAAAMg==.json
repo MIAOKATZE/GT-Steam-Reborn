@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tired of relocating miners? A §3Crust Matter Aggregator§r generates ores by dimension. §6Right-click§r it with a §3Machine Terminal§r, add a §3dimension marker§r, choose Raw, Crushed, or Purified Ore, and use §6Filter§r to drop junk—more dimensions and Fortune draw more steam.\n\nNeed specific ores only? Wait for the batch to finish, right-click with a screwdriver to switch to §6Directional§r, tick your targets in the terminal, and supply §5UU-Matter§r (switching stops the machine and clears active singularity mode).",
+      "desc:8": "Right-click the aggregator with a §3Machine Terminal§r. Fit §5at least one dimension module§r, choose the ore form and §6filter§r out unwanted ores. Duplicate dimensions add draws too.\n\nFor specific ores, finish the batch, use a screwdriver to switch to §6directional mode§r, choose targets and supply §3UU-Matter§r. Switching stops the machine and clears singularity mode.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

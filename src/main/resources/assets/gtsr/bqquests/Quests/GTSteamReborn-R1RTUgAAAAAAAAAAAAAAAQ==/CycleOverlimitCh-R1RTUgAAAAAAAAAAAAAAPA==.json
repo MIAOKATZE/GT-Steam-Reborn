@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lOverloading your dynamos still blows up the turbine.§r\n\nOnce all §5five rings§r are complete, slot in the §3Steam Turbine Cycle Overlimit Chip§r to push superheated or supercritical steam harder—boosting power while recovering §2distilled water§r.\n\nPlumb the water outlet and upgrade dynamos for the new peak output first, then start at low power and step up carefully.",
+      "desc:8": "§4§lExceeding dynamo capacity blows up the turbine.§r\n\nEven the first ring takes all three steam temperatures at either density. Connect the water outlet, size dynamos for peak output and start at low power.\n\nWith §5five rings§r, use §596 standard Fusion Coil Blocks§r in the §3Steam Turbine Cycle Overlimit Chip§r recipe. Check dynamo capacity again before installing it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

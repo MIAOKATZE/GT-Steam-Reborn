@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lDropped singularities explode.§r\nWith steel and steady steam behind you, the progression leaps into singularities and thousand-fold dense steam:\n\n§6§l1. Ordinary singularities§r: Mine a §3Natural Singularity§r in the wild (drops 1–2, detonates in 10–20 s—grab fast!) or build a §3Steam Singularity Entangler§r (output straight into a chest) for steady §2Steam Entangled Singularities§r, saving some for hub chips.\n§6§l2. Dense steam§r: Feed steam and an ordinary singularity to the §3Dense State Steam Manipulator§r (200 s burn, 20% loss) for §2dense steam§r.\n§6§l3. Go critical§r: Pipe dense steam into the §3Critical Entangled Singularity Stabilizer§r to forge critical singularities.",
+      "desc:8": "§4§lDropped singularities explode.§r\n\nPick up wild singularities immediately. For steady supplies, feed non-dense steam to a §3Steam Singularity Entangler§r with a chest on the output. Reserve some for hub chips.\n\nIn a §3Dense State Steam Manipulator§r, one regular singularity lasts §5200 s§r at 20% loss and 1,000:1 compression. Feed the dense steam back to the entangler for §2critical singularities§r. A critical stabilizer needs §6dense supercritical steam§r for the same result.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
