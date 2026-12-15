@@ -9,12 +9,15 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.critical.recipe.CriticalShellCatalog;
 import com.miaokatze.miaokatzecore.api.recipe.RecipeRegistration;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.recipe.RecipeMaps;
@@ -58,6 +61,30 @@ final class TestLabRecipeConflicts implements TestLabTask {
         audit.expectOutput("turbine_overlimit", GTSRItemList.SteamTurbineCycleOverlimitChip.get(1));
         regression("v2_superconducting_contact", 2);
         regression("v2_luminous_rail", 4);
+        turbineRegression();
+    }
+
+    private void turbineRegression() {
+        Item coil = GameRegistry.findItem("gregtech", "gt.blockcasings4");
+        Item parts = GameRegistry.findItem("gregtech", "gt.metaitem.01");
+        ItemStack[] full = { GTOreDictUnificator.get(OrePrefixes.circuit, Materials.UV, 64),
+            new ItemStack(coil, 64, 7), new ItemStack(coil, 32, 7),
+            GTSRItemList.CriticalSteamEntangledSingularity.get(64), new ItemStack(parts, 32, 32677),
+            new ItemStack(parts, 64, 32616) };
+        ItemStack[] shortBill = full.clone();
+        shortBill[2] = new ItemStack(coil, 31, 7);
+        Item compact = GameRegistry.findItem("GoodGenerator", "compactFusionCoil");
+        ItemStack[] old = compact == null ? null
+            : new ItemStack[] { full[0], new ItemStack(compact, 32, 2), full[3], full[4], full[5] };
+        audit.verifyThreshold(
+            "turbine_overlimit",
+            GTSRItemList.SteamTurbineCycleOverlimitChip.get(1),
+            full,
+            shortBill,
+            new FluidStack[] { FluidRegistry.getFluidStack("oganesson", 1000) },
+            131072L,
+            old,
+            new ItemStack(coil, 3, 7));
     }
 
     private void regression(String alias, int circuit) {
@@ -68,7 +95,7 @@ final class TestLabRecipeConflicts implements TestLabTask {
             alias,
             CriticalShellCatalog.shell(alias, 16),
             old,
-            new net.minecraftforge.fluids.FluidStack[] {
+            new FluidStack[] {
                 Materials.SolderingAlloy.getMolten(CriticalShellCatalog.Family.E.solder) },
             GTOreDictUnificator
                 .get(circuit == 2 ? OrePrefixes.wireGt02 : OrePrefixes.wireGt04, Materials.SuperconductorUV, 1));
@@ -78,9 +105,11 @@ final class TestLabRecipeConflicts implements TestLabTask {
         if (!audit.step(8_000_000L, 32)) return null;
         Map<String, Object> data = audit.report();
         data.put("targetLabel", "GTSR");
-        data.put("requiredRegressions", 2);
+        int required = 3;
+        data.put("requiredRegressions", required);
         data.put("requireTargetRecipes", true);
         boolean pass = Boolean.TRUE.equals(data.get("collectionComplete"))
+            && ((java.util.List<?>) data.get("regressions")).size() == required
             && ((Number) data.get("targetChecked")).intValue() > 0
             && ((Number) data.get("targetConflictingProfiles")).intValue() == 0;
         return new TestLabReport.Result(

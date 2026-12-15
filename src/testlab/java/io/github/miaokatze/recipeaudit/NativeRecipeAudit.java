@@ -11,12 +11,16 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
+import gregtech.api.enums.ItemList;
 import gregtech.api.recipe.RecipeMap;
+import gregtech.api.recipe.maps.AssemblerBackend;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTRecipe.GTRecipe_WithAlt;
 
 /**
  * Portable testlab source: only Minecraft/Forge/GT dependencies, no consumer Mod or Core dependency.
@@ -33,7 +37,7 @@ public final class NativeRecipeAudit {
         regressions = new ArrayList<>();
     private final List<String> missing = new ArrayList<>();
     private int cursor, checked, skipped, targetChecked, targetConflicts, conflicts;
-    private int derivedResultMappings;
+    private int derivedResultMappings, printedBookMappings;
 
     public NativeRecipeAudit(RecipeMap<?> map, Predicate<GTRecipe> interest) {
         if (map == null || interest == null) throw new IllegalArgumentException("map and interest are required");
@@ -104,6 +108,42 @@ public final class NativeRecipeAudit {
                 reproduced && current.size() == 1 && current.get(0) == target));
     }
 
+    /** Exercise the native matcher with independent full and short bills, plus the old conflict if installed. */
+    public void verifyThreshold(String key, ItemStack wanted, ItemStack[] full, ItemStack[] shortBill,
+        FluidStack[] fluids, long voltage, ItemStack[] oldInputs, ItemStack competitor) {
+        List<GTRecipe> current = lookup(full, fluids, voltage);
+        List<GTRecipe> shortMatches = lookup(shortBill, fluids, voltage);
+        List<GTRecipe> prior = oldInputs == null ? null : lookup(oldInputs, fluids, voltage);
+        Boolean reproduced = prior == null ? null : prior.stream()
+            .anyMatch(r -> outputs(r, competitor));
+        boolean pass = !Boolean.FALSE.equals(reproduced) && current.size() == 1
+            && sameItems(current.get(0).mOutputs, new ItemStack[] { wanted })
+            && shortMatches.stream()
+                .noneMatch(r -> outputs(r, wanted));
+        regressions.add(
+            row(
+                "id",
+                key,
+                "oldConflictReproduced",
+                reproduced,
+                "oldMatches",
+                prior == null ? null : prior.stream()
+                    .map(this::describe)
+                    .collect(Collectors.toList()),
+                "fixedMatches",
+                current.stream()
+                    .map(this::describe)
+                    .collect(Collectors.toList()),
+                "shortInputs",
+                itemRows(shortBill),
+                "shortMatches",
+                shortMatches.stream()
+                    .map(this::describe)
+                    .collect(Collectors.toList()),
+                "pass",
+                pass));
+    }
+
     /** Returns true when the snapshot has been processed. Call over successive server ticks. */
     public boolean step(long budgetNanos, int maxRecipes) {
         if (budgetNanos <= 0 || maxRecipes <= 0) throw new IllegalArgumentException("positive budgets required");
@@ -136,6 +176,7 @@ public final class NativeRecipeAudit {
         evidence.put("targetConflictingProfiles", targetConflicts);
         evidence.put("conflictingProfiles", conflicts);
         evidence.put("derivedResultMappings", derivedResultMappings);
+        evidence.put("printedBookMappings", printedBookMappings);
         boolean regressionsOK = regressions.stream()
             .allMatch(r -> Boolean.TRUE.equals(((Map<?, ?>) r).get("pass")));
         evidence
@@ -191,7 +232,8 @@ public final class NativeRecipeAudit {
                 .voltage(Math.max(1, target.mEUt))
                 .cachedRecipe(rival)
                 .find();
-            rivals.add(row("recipe", describe(rival), "selectedWhenCached", cached != null && origin(cached) == rival));
+            rivals.add(
+                row("recipe", describe(rival), "selectedWhenCached", cached != null && origin(cached, items) == rival));
         }
         finding.put("competitors", rivals);
         findings.add(finding);
@@ -203,33 +245,65 @@ public final class NativeRecipeAudit {
             .fluids(fluids)
             .voltage(Math.max(1, voltage))
             .findAll()
-            .map(this::origin)
+            .map(result -> origin(result, items))
             .collect(Collectors.toList());
     }
 
-    /**
-     * Some backends return a temporary copy. Accept only a unique, semantically equal base recipe.
-     * Bufferability and a dropped display category are excluded: neither changes input matching or payment.
-     * Unknown subclasses or changed NBT/metadata remain unsupported rather than guessed equivalent.
-     */
-    private GTRecipe origin(GTRecipe result) {
+    private GTRecipe origin(GTRecipe result, ItemStack[] inputs) {
         if (ids.containsKey(result)) return result;
+        ItemStack pages = null;
+        // AssemblerBackend.modifyFoundRecipe copies the first printed pages' NBT to the book.
+        if (map.getBackend()
+            .getClass() == AssemblerBackend.class && writtenBook(result)) {
+            for (ItemStack input : inputs) {
+                if (input != null && ItemList.Paper_Printed_Pages.isStackEqual(input, false, true)) {
+                    pages = input;
+                    break;
+                }
+            }
+        }
+        GTRecipe found = uniqueOrigin(recipes, result, pages);
+        derivedResultMappings++;
+        if (pages != null) printedBookMappings++;
+        return found;
+    }
+
+    static GTRecipe uniqueOrigin(List<GTRecipe> recipes, GTRecipe result, ItemStack pages) {
         GTRecipe found = null;
         for (GTRecipe candidate : recipes) {
-            if (!sameRecipe(candidate, result)) continue;
+            if (!sameRecipe(candidate, result, pages)) continue;
             if (found != null)
                 throw new IllegalStateException("Runtime result has multiple equivalent registered origins");
             found = candidate;
         }
         if (found == null)
             throw new IllegalStateException("Runtime result cannot be mapped to an unchanged registered recipe");
-        derivedResultMappings++;
         return found;
     }
 
-    private static boolean sameRecipe(GTRecipe a, GTRecipe b) {
-        return a.getClass() == GTRecipe.class && b.getClass() == GTRecipe.class
-            && a.mEUt == b.mEUt
+    private static boolean writtenBook(GTRecipe recipe) {
+        return recipe.mOutputs.length == 1 && recipe.mOutputs[0] != null
+            && recipe.mOutputs[0].getItem() == Items.written_book;
+    }
+
+    // Temporary copies may lose their display category. Never infer an unknown subclass's matching rules.
+    private static boolean sameRecipe(GTRecipe a, GTRecipe b, ItemStack pages) {
+        if (a.getClass() != b.getClass()) return false;
+        ItemStack[] expected = a.mOutputs;
+        if (pages != null) {
+            if (b.mCanBeBuffered || !writtenBook(a)
+                || Arrays.stream(a.mInputs)
+                    .noneMatch(pages::isItemEqual)) return false;
+            expected = new ItemStack[] { a.mOutputs[0].copy() };
+            expected[0].setTagCompound(pages.getTagCompound());
+        }
+        if (a.getClass() != GTRecipe.class) {
+            if (pages == null || a.getClass() != GTRecipe_WithAlt.class) return false;
+            GTRecipe_WithAlt left = (GTRecipe_WithAlt) a, right = (GTRecipe_WithAlt) b;
+            if (!Arrays.equals(left.mOreDictIds, right.mOreDictIds)
+                || !sameAlternatives(left.mOreDictAlt, right.mOreDictAlt)) return false;
+        }
+        return a.mEUt == b.mEUt
             && a.mDuration == b.mDuration
             && a.mSpecialValue == b.mSpecialValue
             && a.mEnabled == b.mEnabled
@@ -240,7 +314,7 @@ public final class NativeRecipeAudit {
             && (b.getRecipeCategory() == null || a.getRecipeCategory() == b.getRecipeCategory())
             && Objects.equals(a.mSpecialItems, b.mSpecialItems)
             && sameItems(a.mInputs, b.mInputs)
-            && sameItems(a.mOutputs, b.mOutputs)
+            && sameItems(expected, b.mOutputs)
             && sameFluids(a.mFluidInputs, b.mFluidInputs)
             && sameFluids(a.mFluidOutputs, b.mFluidOutputs)
             && sameAlternativeFluids(a.mAltFluidInputs, b.mAltFluidInputs)
@@ -253,6 +327,13 @@ public final class NativeRecipeAudit {
                     .getEntries(),
                 b.getMetadataStorage()
                     .getEntries());
+    }
+
+    private static boolean sameAlternatives(ItemStack[][] a, ItemStack[][] b) {
+        if (a == b) return true;
+        if (a == null || b == null || a.length != b.length) return false;
+        for (int i = 0; i < a.length; i++) if (!sameItems(a[i], b[i])) return false;
+        return true;
     }
 
     private static boolean sameItems(ItemStack[] a, ItemStack[] b) {
