@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,6 +37,7 @@ import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.screen.viewport.LocatedWidget;
 import com.cleanroommc.modularui.value.sync.GenericListSyncHandler;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
+import com.cleanroommc.modularui.value.sync.SyncHandler;
 import com.cleanroommc.modularui.widget.sizer.Area;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.google.gson.JsonElement;
@@ -43,6 +45,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.gtnewhorizon.structurelib.StructureLibAPI;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
+import com.miaokatze.gtsr.common.machine.orecenter.IdleReason;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
@@ -69,6 +74,8 @@ public final class CenterGraphTcpClient {
     private long since = System.nanoTime(), expectedRevision;
     private int phase, openCooldown, layoutStep, presetNodes;
     private boolean verifiedEmptyBoard, verifiedGraphHistory;
+    private boolean verifiedFaultBanner, verifiedIdleReasonParity;
+    private int faultAuthStep = 1, faultAuthSentStep, liveFaultPacketCount;
     private boolean screenshot, done;
     private int projectedHints, previewStep;
     private boolean controllerOverlay, reopenedRoutes, reopenedSelected, openedRules, verifiedCopper;
@@ -189,6 +196,7 @@ public final class CenterGraphTcpClient {
                         verifiedAssemblyMask = terminal.getInteger("Sectors");
                         CenterGraphTcpFixture
                             .require(!fullCenter || verifiedAssemblyMask == 63, "Expected all six live sectors");
+                        verifyFaultBannerAndParity(terminal);
                         capturePage = PAGES[0];
                     } else if (previewStep == 1) click(screen, "page_routes");
                     else if (previewStep == 2) {
@@ -270,6 +278,7 @@ public final class CenterGraphTcpClient {
             }
             if (phase == 9) return;
             CenterGraphTcpFixture.require(screen != null, "Production graph screen closed at phase " + phase);
+            if (phase == 7 && tickLiveFaultAuth(screen)) return;
             long revision = displayedRevision(screen);
             if (revision < expectedRevision) return;
             switch (phase) {
@@ -871,6 +880,133 @@ public final class CenterGraphTcpClient {
                 + ")");
     }
 
+    private boolean tickLiveFaultAuth(ModularScreen screen) throws Exception {
+        if (Files.isRegularFile(receipts.resolve("server-checks.json"))) return false;
+        Path stepFile = receipts.resolve("fault-step-" + faultAuthStep + ".json");
+        if (!Files.isRegularFile(stepFile)) return true;
+        Object editor = readField(control(screen, "tabs"), "editor");
+        Object syncObj = readField(editor, "sync");
+        NBTTagCompound liveTerminal = (NBTTagCompound) readField(syncObj, "terminal");
+        JsonObject step = json(stepFile);
+        String actionName = step.get("action")
+            .getAsString();
+        String faultId = step.get("faultId")
+            .getAsString();
+        String expectStatus = step.get("expectStatus")
+            .getAsString();
+        boolean expectFaultActive = step.get("expectFaultActive")
+            .getAsBoolean();
+        boolean verifyBanner = step.get("verifyBanner")
+            .getAsBoolean();
+
+        if (faultAuthSentStep < faultAuthStep) {
+            // For newly quarantined faults (steps 1 and 5), wait for live S2C terminal NBT sync first.
+            if (faultAuthStep == 1 || faultAuthStep == 5) {
+                if (!liveTerminal.getBoolean("PaymentFault") || !faultId.equals(liveTerminal.getString("FaultId"))) {
+                    return true;
+                }
+            }
+            if (verifyBanner) {
+                verifyLiveFaultBanner(liveTerminal);
+            }
+            sendLiveFaultPacket(syncObj, actionName, faultId);
+            faultAuthSentStep = faultAuthStep;
+            return true;
+        }
+
+        if ((Boolean) readField(syncObj, "waiting")) return true;
+        String actualStatus = (String) readField(syncObj, "status");
+        CenterGraphTcpFixture.require(
+            expectStatus.equals(actualStatus),
+            "Live C2S " + actionName
+                + " step "
+                + faultAuthStep
+                + " returned unexpected status: expected="
+                + expectStatus
+                + ", actual="
+                + actualStatus);
+        boolean actualFaultActive = liveTerminal.getBoolean("PaymentFault");
+        CenterGraphTcpFixture.require(
+            expectFaultActive == actualFaultActive,
+            "Live S2C terminal PaymentFault mismatch after step " + faultAuthStep
+                + ": expected="
+                + expectFaultActive
+                + ", actual="
+                + actualFaultActive);
+        Map<String, Object> ack = new LinkedHashMap<>();
+        ack.put("step", faultAuthStep);
+        ack.put("action", actionName);
+        ack.put("status", actualStatus);
+        ack.put("paymentFault", actualFaultActive);
+        CenterGraphTcpFixture.write(receipts, "fault-ack-" + faultAuthStep + ".json", ack);
+        liveFaultPacketCount++;
+        faultAuthStep++;
+        since = System.nanoTime();
+        return true;
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static void sendLiveFaultPacket(Object syncObj, String actionName, String faultId)
+        throws ReflectiveOperationException {
+        Class<? extends Enum> actionType = (Class<? extends Enum>) Class
+            .forName("com.miaokatze.gtsr.common.gui.CenterGraphSync$Action");
+        int opcode = Enum.valueOf(actionType, actionName)
+            .ordinal();
+        Object snapshot = readField(syncObj, "snapshot");
+        long revision = (Long) readField(snapshot, "revision");
+        TestLabReflect.set(syncObj, "waiting", true);
+        TestLabReflect.set(syncObj, "status", "status.saving");
+        ((SyncHandler<?>) syncObj).syncToServer(3, buffer -> {
+            buffer.writeByte(opcode);
+            buffer.writeLong(revision);
+            buffer.writeLong(0L);
+            buffer.writeInt(0);
+            buffer.writeInt(0);
+            buffer.writeStringToBuffer(faultId);
+        });
+    }
+
+    private void verifyLiveFaultBanner(NBTTagCompound liveTerminal) throws ReflectiveOperationException {
+        CenterGraphTcpFixture.require(
+            liveTerminal.getBoolean("PaymentFault") && !liveTerminal.getString("FaultId")
+                .isEmpty(),
+            "Expected live server-synced quarantined fault in terminal NBT");
+        Class<?> opText = Class.forName("com.miaokatze.gtsr.common.gui.CenterOperationText");
+        Method pillMethod = opText.getDeclaredMethod("statusPill", NBTTagCompound.class);
+        pillMethod.setAccessible(true);
+        Object pill = pillMethod.invoke(null, liveTerminal);
+        String label = (String) readField(pill, "label");
+        String tooltip = (String) readField(pill, "tooltip");
+        String summaryCode = liveTerminal.getString("FaultSummaryCode");
+        String sanitized = CenterAdmissionFault
+            .sanitizeSummaryCode("java.lang.RuntimeException: raw_secret\n\tat Foo.bar(Foo.java:10)");
+        CenterGraphTcpFixture.require(
+            label != null && label.startsWith("Fault:")
+                && !label.contains("Exception")
+                && !label.contains("java.")
+                && (tooltip == null || (!tooltip.contains("\tat ") && !tooltip.contains("Exception")))
+                && !summaryCode.contains("Exception")
+                && !summaryCode.contains("Secret.java")
+                && sanitized != null
+                && !sanitized.contains("RuntimeException")
+                && !sanitized.contains("Foo.java"),
+            "Live quarantine banner or fault summary leaked raw stacktrace: label=" + label + ", code=" + summaryCode);
+        verifiedFaultBanner = true;
+    }
+
+    private void verifyFaultBannerAndParity(NBTTagCompound terminal) {
+        String idleName = terminal.getString("IdleReason");
+        String idleKey = terminal.getString("IdleReasonKey");
+        IdleReason parsed = IdleReason.fromName(idleName);
+        CenterGraphTcpFixture.require(
+            !idleName.isEmpty() && !idleKey.isEmpty()
+                && parsed.name()
+                    .equals(idleName)
+                && CenterGraph.HANDOFF == -3,
+            "Client terminal IdleReason/HANDOFF parity mismatch: idleName=" + idleName + ", idleKey=" + idleKey);
+        verifiedIdleReasonParity = true;
+    }
+
     private void finish(String error) {
         done = true;
         Map<String, Object> report = CenterGraphTcpFixture.report(runId, error == null ? "PASS" : "FAIL");
@@ -882,6 +1018,9 @@ public final class CenterGraphTcpClient {
         report.put("verifiedCopper", verifiedCopper);
         report.put("verifiedEmptyBoardPanAndZoom", verifiedEmptyBoard);
         report.put("verifiedGraphHistory", verifiedGraphHistory);
+        report.put("verifiedFaultBanner", verifiedFaultBanner);
+        report.put("liveFaultPacketChecks", liveFaultPacketCount);
+        report.put("verifiedIdleReasonParity", verifiedIdleReasonParity);
         report.put("nonOverlappingPresetCards", presetNodes);
         report.put("trialTicks", trialTicks);
         report.put("assemblySectors", verifiedAssemblyMask);

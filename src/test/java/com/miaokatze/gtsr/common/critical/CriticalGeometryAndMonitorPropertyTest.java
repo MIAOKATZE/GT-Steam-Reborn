@@ -306,17 +306,21 @@ class CriticalGeometryAndMonitorPropertyTest {
         long roundsBefore = monitor.getCompletedRounds();
 
         boolean[] fired = { false };
-        boolean valid = monitor.tickSamples(total, 1, total, idx -> {
-            if (!fired[0] && idx == triggerIdx) {
-                fired[0] = true;
-                if (usePauseUnloaded) {
-                    monitor.pauseUnloaded();
-                } else {
-                    monitor.dependencyChanged();
+        boolean valid = true;
+        int guard = 0;
+        while (!fired[0] && guard++ < total) {
+            valid = monitor.tickSamples(total, 1, total, idx -> {
+                if (!fired[0] && idx == triggerIdx) {
+                    fired[0] = true;
+                    if (usePauseUnloaded) {
+                        monitor.pauseUnloaded();
+                    } else {
+                        monitor.dependencyChanged();
+                    }
                 }
-            }
-            return CriticalStructureMonitor.Sample.MATCH;
-        });
+                return CriticalStructureMonitor.Sample.MATCH;
+            });
+        }
 
         assertTrue(fired[0], "Re-entrant callback must have fired");
         assertFalse(valid, "Revision-fenced tick must immediately abort and return false");

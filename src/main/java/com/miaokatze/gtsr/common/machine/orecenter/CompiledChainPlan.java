@@ -28,6 +28,7 @@ public final class CompiledChainPlan<IK, FK, R> {
     }
 
     public enum FallbackReason {
+
         NONE,
         CYCLIC_GRAPH,
         NON_ORDINARY_BACKEND,
@@ -39,7 +40,27 @@ public final class CompiledChainPlan<IK, FK, R> {
         NON_STANDARD_CATALYST,
         SEEKING_ENTRY_DYNAMIC,
         STOCK_CONTENTION,
-        EMPTY_CHAIN
+        EMPTY_CHAIN,
+        ARITHMETIC_OVERFLOW,
+        WORK_LIMIT_EXCEEDED,
+        PROTOTYPE_MISSING;
+
+        /**
+         * Returns {@code true} only for static graph/recipe compilation failures that remain invalid
+         * for the entire epoch/key; returns {@code false} for {@link #NONE} and dynamic runtime
+         * conditions that may recover on the next batch without invalidating the key.
+         */
+        public boolean isStaticUncompilable() {
+            switch (this) {
+                case NONE:
+                case STOCK_CONTENTION:
+                case WORK_LIMIT_EXCEEDED:
+                case PROTOTYPE_MISSING:
+                    return false;
+                default:
+                    return true;
+            }
+        }
     }
 
     public static final class ResourceAmount<K> {
@@ -82,18 +103,28 @@ public final class CompiledChainPlan<IK, FK, R> {
     public static final class ProbabilisticOutput<K> {
 
         public final K key;
-        public final long amount;
+        public final long amountPerTrial;
+        public final long trialsPerRootUnit;
         public final int chanceBasisPoints;
         public final boolean mineralYieldEligible;
         public final boolean bonusSlot;
 
-        public ProbabilisticOutput(K key, long amount, int chanceBasisPoints, boolean mineralYieldEligible,
+        public ProbabilisticOutput(K key, long amountPerTrial, int chanceBasisPoints, boolean mineralYieldEligible,
             boolean bonusSlot) {
+            this(key, amountPerTrial, 1L, chanceBasisPoints, mineralYieldEligible, bonusSlot);
+        }
+
+        public ProbabilisticOutput(K key, long amountPerTrial, long trialsPerRootUnit, int chanceBasisPoints,
+            boolean mineralYieldEligible, boolean bonusSlot) {
             this.key = Objects.requireNonNull(key, "key");
-            if (amount < 0L) {
-                throw new IllegalArgumentException("Negative output amount: " + amount);
+            if (amountPerTrial < 0L) {
+                throw new IllegalArgumentException("Negative output amountPerTrial: " + amountPerTrial);
             }
-            this.amount = amount;
+            if (trialsPerRootUnit <= 0L) {
+                throw new IllegalArgumentException("Non-positive trialsPerRootUnit: " + trialsPerRootUnit);
+            }
+            this.amountPerTrial = amountPerTrial;
+            this.trialsPerRootUnit = trialsPerRootUnit;
             this.chanceBasisPoints = Math.max(0, Math.min(10000, chanceBasisPoints));
             this.mineralYieldEligible = mineralYieldEligible;
             this.bonusSlot = bonusSlot;
@@ -104,7 +135,8 @@ public final class CompiledChainPlan<IK, FK, R> {
             if (this == o) return true;
             if (!(o instanceof ProbabilisticOutput<?>)) return false;
             ProbabilisticOutput<?> that = (ProbabilisticOutput<?>) o;
-            return amount == that.amount && chanceBasisPoints == that.chanceBasisPoints
+            return amountPerTrial == that.amountPerTrial && trialsPerRootUnit == that.trialsPerRootUnit
+                && chanceBasisPoints == that.chanceBasisPoints
                 && mineralYieldEligible == that.mineralYieldEligible
                 && bonusSlot == that.bonusSlot
                 && key.equals(that.key);
@@ -113,7 +145,8 @@ public final class CompiledChainPlan<IK, FK, R> {
         @Override
         public int hashCode() {
             int result = key.hashCode();
-            result = 31 * result + Long.hashCode(amount);
+            result = 31 * result + Long.hashCode(amountPerTrial);
+            result = 31 * result + Long.hashCode(trialsPerRootUnit);
             result = 31 * result + chanceBasisPoints;
             result = 31 * result + (mineralYieldEligible ? 1 : 0);
             result = 31 * result + (bonusSlot ? 1 : 0);
@@ -123,8 +156,10 @@ public final class CompiledChainPlan<IK, FK, R> {
         @Override
         public String toString() {
             return "ProbabilisticOutput{key=" + key
-                + ", amount="
-                + amount
+                + ", amountPerTrial="
+                + amountPerTrial
+                + ", trialsPerRootUnit="
+                + trialsPerRootUnit
                 + ", chanceBasisPoints="
                 + chanceBasisPoints
                 + ", mineralYieldEligible="
@@ -279,6 +314,79 @@ public final class CompiledChainPlan<IK, FK, R> {
         @Override
         public int hashCode() {
             return cachedHashCode;
+        }
+    }
+
+    public static final class PreflightPlan<IK, FK> {
+
+        public final boolean ok;
+        public final FallbackReason fallbackReason;
+        public final long batches;
+        public final long executedRoots;
+        public final Map<IK, Long> consumedItems;
+        public final Map<FK, Long> consumedFluids;
+        public final Map<IK, Long> deterministicOutputs;
+        public final Map<FK, Long> outputFluids;
+        public final double totalPathTicks;
+        public final long workSteam;
+        public final long recipeEnergy;
+        public final long maxRequiredEut;
+        public final int usedModuleMask;
+
+        private PreflightPlan(boolean ok, FallbackReason fallbackReason, long batches, long executedRoots,
+            Map<IK, Long> consumedItems, Map<FK, Long> consumedFluids, Map<IK, Long> deterministicOutputs,
+            Map<FK, Long> outputFluids, double totalPathTicks, long workSteam, long recipeEnergy, long maxRequiredEut,
+            int usedModuleMask) {
+            this.ok = ok;
+            this.fallbackReason = fallbackReason;
+            this.batches = batches;
+            this.executedRoots = executedRoots;
+            this.consumedItems = consumedItems;
+            this.consumedFluids = consumedFluids;
+            this.deterministicOutputs = deterministicOutputs;
+            this.outputFluids = outputFluids;
+            this.totalPathTicks = totalPathTicks;
+            this.workSteam = workSteam;
+            this.recipeEnergy = recipeEnergy;
+            this.maxRequiredEut = maxRequiredEut;
+            this.usedModuleMask = usedModuleMask;
+        }
+
+        public static <IK, FK> PreflightPlan<IK, FK> fallback(FallbackReason reason) {
+            return new PreflightPlan<>(
+                false,
+                reason == null ? FallbackReason.NONE : reason,
+                0L,
+                0L,
+                Collections.emptyMap(),
+                Collections.emptyMap(),
+                Collections.emptyMap(),
+                Collections.emptyMap(),
+                0.0,
+                0L,
+                0L,
+                0L,
+                0);
+        }
+
+        public static <IK, FK> PreflightPlan<IK, FK> ready(long batches, long executedRoots,
+            Map<IK, Long> consumedItems, Map<FK, Long> consumedFluids, Map<IK, Long> deterministicOutputs,
+            Map<FK, Long> outputFluids, double totalPathTicks, long workSteam, long recipeEnergy, long maxRequiredEut,
+            int usedModuleMask) {
+            return new PreflightPlan<>(
+                true,
+                FallbackReason.NONE,
+                batches,
+                executedRoots,
+                unmodifiableMapCopy(consumedItems),
+                unmodifiableMapCopy(consumedFluids),
+                unmodifiableMapCopy(deterministicOutputs),
+                unmodifiableMapCopy(outputFluids),
+                totalPathTicks,
+                workSteam,
+                recipeEnergy,
+                maxRequiredEut,
+                usedModuleMask);
         }
     }
 
@@ -516,45 +624,99 @@ public final class CompiledChainPlan<IK, FK, R> {
     }
 
     /**
-     * Evaluates this compiled net-recipe plan against live stock in O(|inputs| + |outputs|).
+     * Zero-RNG preflight validation against live stock with exact overflow-checked arithmetic.
+     * Callers must validate all runtime constraints on the returned {@link PreflightPlan} before
+     * calling {@link #materialize} so failed preflights never mutate caller RNG state.
      */
-    public EvaluationResult<IK, FK> evaluate(long requestedRoots, Map<IK, Long> availableItems,
-        Map<FK, Long> availableFluids, double mineralYieldBonus, boolean ignoreFluids, Random rng) {
+    public PreflightPlan<IK, FK> preflight(long requestedRoots, Map<IK, Long> availableItems,
+        Map<FK, Long> availableFluids, boolean ignoreFluids) {
+        return preflight(requestedRoots, availableItems, availableFluids, 0.0, ignoreFluids);
+    }
+
+    /**
+     * Zero-RNG preflight validation against live stock with exact overflow-checked arithmetic,
+     * including worst-case {@code mineralYieldBonus} scaling and multi-step auxiliary parity checks.
+     */
+    public PreflightPlan<IK, FK> preflight(long requestedRoots, Map<IK, Long> availableItems,
+        Map<FK, Long> availableFluids, double mineralYieldBonus, boolean ignoreFluids) {
         if (status != CompileStatus.COMPILED) {
-            return EvaluationResult.fallback(fallbackReason);
+            return PreflightPlan.fallback(fallbackReason);
         }
         if (requestedRoots <= 0L || rootUnit <= 0L) {
-            return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+        }
+        if (!Double.isFinite(mineralYieldBonus)) {
+            return PreflightPlan.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
         }
 
-        // Verify all required catalysts are present in live stock.
+        // Verify all required catalysts meet their minimum threshold in live stock.
         for (int i = 0, n = netItemInputs.size(); i < n; i++) {
             ResourceAmount<IK> in = netItemInputs.get(i);
-            if (in.catalyst && getAvailable(availableItems, in.key) <= 0L) {
-                return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+            if (in.catalyst && getAvailable(availableItems, in.key) < Math.max(1L, in.amount)) {
+                return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
             }
         }
         if (!ignoreFluids) {
             for (int i = 0, n = netFluidInputs.size(); i < n; i++) {
                 ResourceAmount<FK> fin = netFluidInputs.get(i);
-                if (fin.catalyst && getAvailable(availableFluids, fin.key) <= 0L) {
-                    return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+                if (fin.catalyst && getAvailable(availableFluids, fin.key) < Math.max(1L, fin.amount)) {
+                    return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
                 }
             }
         }
 
         // Converge affordable batch count against all non-catalyst item/fluid inputs.
+        // For multi-step chains, the greedy per-step interpreter consumes all roots affordable at
+        // step 0 and emits leftover intermediates if a downstream auxiliary input runs short.
+        // Shrinking batches in preflight would diverge from that behavior, so any non-root auxiliary
+        // shortage below root-affordable batches must fall back to STOCK_CONTENTION before RNG.
         long batches = requestedRoots / rootUnit;
         if (batches <= 0L) {
-            return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+        }
+        boolean multiStep = steps.size() > 1;
+        Object rootKey = key != null ? key.rootKey : null;
+        boolean fluidRoot = key != null && key.fluidRoot;
+        if (multiStep && rootKey != null) {
+            if (!fluidRoot) {
+                for (int i = 0, n = netItemInputs.size(); i < n; i++) {
+                    ResourceAmount<IK> in = netItemInputs.get(i);
+                    if (!in.catalyst && in.amount > 0L && rootKey.equals(in.key)) {
+                        long avail = getAvailable(availableItems, in.key);
+                        batches = Math.min(batches, avail / in.amount);
+                        if (batches <= 0L) {
+                            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                        }
+                    }
+                }
+            } else if (!ignoreFluids) {
+                for (int i = 0, n = netFluidInputs.size(); i < n; i++) {
+                    ResourceAmount<FK> fin = netFluidInputs.get(i);
+                    if (!fin.catalyst && fin.amount > 0L && rootKey.equals(fin.key)) {
+                        long avail = getAvailable(availableFluids, fin.key);
+                        batches = Math.min(batches, avail / fin.amount);
+                        if (batches <= 0L) {
+                            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                        }
+                    }
+                }
+            }
         }
         for (int i = 0, n = netItemInputs.size(); i < n; i++) {
             ResourceAmount<IK> in = netItemInputs.get(i);
             if (!in.catalyst && in.amount > 0L) {
                 long avail = getAvailable(availableItems, in.key);
-                batches = Math.min(batches, avail / in.amount);
-                if (batches <= 0L) {
-                    return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+                long affordable = avail / in.amount;
+                boolean isRootItem = !fluidRoot && rootKey != null && rootKey.equals(in.key);
+                if (multiStep && !isRootItem) {
+                    if (affordable < batches) {
+                        return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                    }
+                } else {
+                    batches = Math.min(batches, affordable);
+                    if (batches <= 0L) {
+                        return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                    }
                 }
             }
         }
@@ -563,149 +725,221 @@ public final class CompiledChainPlan<IK, FK, R> {
                 ResourceAmount<FK> fin = netFluidInputs.get(i);
                 if (!fin.catalyst && fin.amount > 0L) {
                     long avail = getAvailable(availableFluids, fin.key);
-                    batches = Math.min(batches, avail / fin.amount);
-                    if (batches <= 0L) {
-                        return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
+                    long affordable = avail / fin.amount;
+                    boolean isRootFluid = fluidRoot && rootKey != null && rootKey.equals(fin.key);
+                    if (multiStep && !isRootFluid) {
+                        if (affordable < batches) {
+                            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                        }
+                    } else {
+                        batches = Math.min(batches, affordable);
+                        if (batches <= 0L) {
+                            return PreflightPlan.fallback(FallbackReason.STOCK_CONTENTION);
+                        }
                     }
                 }
             }
         }
 
-        long executedRoots = saturatedMultiply(batches, rootUnit);
+        try {
+            long executedRoots = Math.multiplyExact(batches, rootUnit);
 
-        Map<IK, Long> consumedItems = new LinkedHashMap<>();
-        for (int i = 0, n = netItemInputs.size(); i < n; i++) {
-            ResourceAmount<IK> in = netItemInputs.get(i);
-            if (!in.catalyst && in.amount > 0L) {
-                addSaturated(consumedItems, in.key, saturatedMultiply(in.amount, batches));
-            }
-        }
-
-        Map<FK, Long> consumedFluids = new LinkedHashMap<>();
-        if (!ignoreFluids) {
-            for (int i = 0, n = netFluidInputs.size(); i < n; i++) {
-                ResourceAmount<FK> fin = netFluidInputs.get(i);
-                if (!fin.catalyst && fin.amount > 0L) {
-                    addSaturated(consumedFluids, fin.key, saturatedMultiply(fin.amount, batches));
+            Map<IK, Long> consumedItems = new LinkedHashMap<>();
+            for (int i = 0, n = netItemInputs.size(); i < n; i++) {
+                ResourceAmount<IK> in = netItemInputs.get(i);
+                if (!in.catalyst && in.amount > 0L) {
+                    addExact(consumedItems, in.key, Math.multiplyExact(in.amount, batches));
                 }
             }
-        }
 
-        Map<IK, Long> outputs = new LinkedHashMap<>();
-        for (int i = 0, n = deterministicItemOutputs.size(); i < n; i++) {
-            ResourceAmount<IK> out = deterministicItemOutputs.get(i);
-            if (out.amount > 0L) {
-                addSaturated(outputs, out.key, saturatedMultiply(out.amount, batches));
-            }
-        }
-
-        Map<IK, Long> bonuses = new LinkedHashMap<>();
-        Random effectiveRng = rng;
-        double effectiveBonus = Math.max(0.0, mineralYieldBonus);
-        for (int i = 0, n = probabilisticItemOutputs.size(); i < n; i++) {
-            ProbabilisticOutput<IK> pout = probabilisticItemOutputs.get(i);
-            if (pout.amount <= 0L || pout.chanceBasisPoints <= 0) {
-                continue;
-            }
-            double chance = pout.chanceBasisPoints / 10000.0;
-            if (effectiveRng == null && (chance < 1.0 || (effectiveBonus > 0.0 && pout.mineralYieldEligible))) {
-                effectiveRng = new Random();
-            }
-            long ordinaryTrials = sampleBinomialLong(effectiveRng, batches, chance);
-            long ordinaryAmount = saturatedMultiply(ordinaryTrials, pout.amount);
-            if (ordinaryAmount > 0L) {
-                addSaturated(outputs, pout.key, ordinaryAmount);
-            }
-            if (effectiveBonus > 0.0 && pout.mineralYieldEligible) {
-                long extraAmount = 0L;
-                if (chance > 0.0 && chance < 1.0) {
-                    long remainingTrials = batches - ordinaryTrials;
-                    if (remainingTrials > 0L) {
-                        double bonusProb = Math.min(1.0 - chance, chance * effectiveBonus) / (1.0 - chance);
-                        long extraTrials = sampleBinomialLong(effectiveRng, remainingTrials, bonusProb);
-                        extraAmount = saturatedMultiply(extraTrials, pout.amount);
-                    }
-                } else if (chance >= 1.0 && ordinaryAmount > 0L) {
-                    long guaranteedMultiplier = (long) Math.floor(effectiveBonus);
-                    double fractionalBonus = effectiveBonus - guaranteedMultiplier;
-                    long guaranteedExtra = saturatedMultiply(ordinaryAmount, guaranteedMultiplier);
-                    long sampledExtra = fractionalBonus > 0.0
-                        ? sampleBinomialLong(effectiveRng, ordinaryAmount, fractionalBonus)
-                        : 0L;
-                    extraAmount = saturatedAdd(guaranteedExtra, sampledExtra);
-                }
-                if (extraAmount > 0L) {
-                    addSaturated(outputs, pout.key, extraAmount);
-                    if (pout.bonusSlot) {
-                        addSaturated(bonuses, pout.key, extraAmount);
+            Map<FK, Long> consumedFluids = new LinkedHashMap<>();
+            if (!ignoreFluids) {
+                for (int i = 0, n = netFluidInputs.size(); i < n; i++) {
+                    ResourceAmount<FK> fin = netFluidInputs.get(i);
+                    if (!fin.catalyst && fin.amount > 0L) {
+                        addExact(consumedFluids, fin.key, Math.multiplyExact(fin.amount, batches));
                     }
                 }
             }
-        }
 
-        Map<FK, Long> outputFluids = new LinkedHashMap<>();
-        for (int i = 0, n = deterministicFluidOutputs.size(); i < n; i++) {
-            ResourceAmount<FK> fout = deterministicFluidOutputs.get(i);
-            if (fout.amount > 0L) {
-                addSaturated(outputFluids, fout.key, saturatedMultiply(fout.amount, batches));
+            Map<IK, Long> deterministicOutputs = new LinkedHashMap<>();
+            for (int i = 0, n = deterministicItemOutputs.size(); i < n; i++) {
+                ResourceAmount<IK> out = deterministicItemOutputs.get(i);
+                if (out.amount > 0L) {
+                    addExact(deterministicOutputs, out.key, Math.multiplyExact(out.amount, batches));
+                }
             }
+
+            // Worst-case probabilistic trial, output-amount, and mineralYieldBonus overflow check without touching RNG.
+            double effectiveBonus = Math.max(0.0, mineralYieldBonus);
+            Map<IK, Long> worstCaseOutputs = new LinkedHashMap<>(deterministicOutputs);
+            Map<IK, Long> worstCaseBonuses = new LinkedHashMap<>();
+            for (int i = 0, n = probabilisticItemOutputs.size(); i < n; i++) {
+                ProbabilisticOutput<IK> pout = probabilisticItemOutputs.get(i);
+                if (pout.amountPerTrial <= 0L || pout.chanceBasisPoints <= 0) {
+                    continue;
+                }
+                long totalTrials = Math.multiplyExact(batches, pout.trialsPerRootUnit);
+                long maxOrdinaryAmount = Math.multiplyExact(totalTrials, pout.amountPerTrial);
+                addExact(worstCaseOutputs, pout.key, maxOrdinaryAmount);
+                if (effectiveBonus > 0.0 && pout.mineralYieldEligible) {
+                    long maxExtraAmount = 0L;
+                    if (pout.chanceBasisPoints < 10000) {
+                        maxExtraAmount = maxOrdinaryAmount;
+                    } else if (maxOrdinaryAmount > 0L) {
+                        double floorVal = Math.floor(effectiveBonus);
+                        if (floorVal >= (double) Long.MAX_VALUE) {
+                            return PreflightPlan.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
+                        }
+                        long guaranteedMultiplier = (long) floorVal;
+                        double fractionalBonus = effectiveBonus - guaranteedMultiplier;
+                        long guaranteedExtra = Math.multiplyExact(maxOrdinaryAmount, guaranteedMultiplier);
+                        long maxSampledExtra = fractionalBonus > 0.0 ? maxOrdinaryAmount : 0L;
+                        maxExtraAmount = Math.addExact(guaranteedExtra, maxSampledExtra);
+                        addExact(worstCaseOutputs, pout.key, maxExtraAmount);
+                    }
+                    if (pout.bonusSlot && maxExtraAmount > 0L) {
+                        addExact(worstCaseBonuses, pout.key, maxExtraAmount);
+                    }
+                }
+            }
+
+            Map<FK, Long> outputFluids = new LinkedHashMap<>();
+            for (int i = 0, n = deterministicFluidOutputs.size(); i < n; i++) {
+                ResourceAmount<FK> fout = deterministicFluidOutputs.get(i);
+                if (fout.amount > 0L) {
+                    addExact(outputFluids, fout.key, Math.multiplyExact(fout.amount, batches));
+                }
+            }
+
+            double totalPathTicks = pathTicksPerRootUnit * batches;
+            if (!Double.isFinite(totalPathTicks)) {
+                return PreflightPlan.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
+            }
+            long workSteam = Math.multiplyExact(workSteamPerRootUnit, batches);
+            long recipeEnergy = Math.multiplyExact(recipeEnergyPerRootUnit, batches);
+
+            return PreflightPlan.ready(
+                batches,
+                executedRoots,
+                consumedItems,
+                consumedFluids,
+                deterministicOutputs,
+                outputFluids,
+                totalPathTicks,
+                workSteam,
+                recipeEnergy,
+                maxRequiredEut,
+                usedModuleMask);
+        } catch (ArithmeticException overflow) {
+            return PreflightPlan.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
         }
-
-        double totalPathTicks = pathTicksPerRootUnit * batches;
-        long workSteam = saturatedMultiply(workSteamPerRootUnit, batches);
-        long recipeEnergy = saturatedMultiply(recipeEnergyPerRootUnit, batches);
-
-        return EvaluationResult.compiled(
-            executedRoots,
-            consumedItems,
-            consumedFluids,
-            outputs,
-            bonuses,
-            outputFluids,
-            totalPathTicks,
-            workSteam,
-            recipeEnergy,
-            maxRequiredEut,
-            usedModuleMask);
     }
 
-    static long sampleBinomialLong(Random rng, long trials, double probability) {
-        if (trials <= 0L || probability <= 0.0) {
-            return 0L;
+    /**
+     * Materializes probabilistic outputs and bonuses for a validated {@link PreflightPlan} using
+     * {@link CenterBinomial#samplePlannerLong} to preserve exact RNG parity with {@link CenterPlanner.Session}.
+     */
+    public EvaluationResult<IK, FK> materialize(PreflightPlan<IK, FK> preflight, double mineralYieldBonus, Random rng) {
+        if (preflight == null) {
+            return EvaluationResult.fallback(FallbackReason.STOCK_CONTENTION);
         }
-        if (probability >= 1.0) {
-            return trials;
+        if (!preflight.ok) {
+            return EvaluationResult.fallback(preflight.fallbackReason);
         }
-        if (trials <= Integer.MAX_VALUE) {
-            return CenterBinomial.sample(rng, (int) trials, probability);
+        if (!Double.isFinite(mineralYieldBonus)) {
+            return EvaluationResult.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
         }
-        long remaining = trials;
-        long sampled = 0L;
-        while (remaining > 0L) {
-            int chunk = (int) Math.min(Integer.MAX_VALUE, remaining);
-            sampled = saturatedAdd(sampled, CenterBinomial.sample(rng, chunk, probability));
-            remaining -= chunk;
+
+        try {
+            Map<IK, Long> outputs = new LinkedHashMap<>(preflight.deterministicOutputs);
+            Map<IK, Long> bonuses = new LinkedHashMap<>();
+            Random effectiveRng = rng;
+            double effectiveBonus = Math.max(0.0, mineralYieldBonus);
+            long batches = preflight.batches;
+
+            for (int i = 0, n = probabilisticItemOutputs.size(); i < n; i++) {
+                ProbabilisticOutput<IK> pout = probabilisticItemOutputs.get(i);
+                if (pout.amountPerTrial <= 0L || pout.chanceBasisPoints <= 0) {
+                    continue;
+                }
+                double chance = pout.chanceBasisPoints / 10000.0;
+                if (effectiveRng == null && (chance < 1.0 || (effectiveBonus > 0.0 && pout.mineralYieldEligible))) {
+                    effectiveRng = new Random();
+                }
+                long totalTrials = Math.multiplyExact(batches, pout.trialsPerRootUnit);
+                long ordinaryTrials = CenterBinomial.samplePlannerLong(effectiveRng, totalTrials, chance);
+                long ordinaryAmount = Math.multiplyExact(ordinaryTrials, pout.amountPerTrial);
+                if (ordinaryAmount > 0L) {
+                    addExact(outputs, pout.key, ordinaryAmount);
+                }
+                if (effectiveBonus > 0.0 && pout.mineralYieldEligible) {
+                    long extraAmount = 0L;
+                    if (chance > 0.0 && chance < 1.0) {
+                        long remainingTrials = totalTrials - ordinaryTrials;
+                        if (remainingTrials > 0L) {
+                            double bonusProb = Math.min(1.0 - chance, chance * effectiveBonus) / (1.0 - chance);
+                            long extraTrials = CenterBinomial
+                                .samplePlannerLong(effectiveRng, remainingTrials, bonusProb);
+                            extraAmount = Math.multiplyExact(extraTrials, pout.amountPerTrial);
+                        }
+                    } else if (chance >= 1.0 && ordinaryAmount > 0L) {
+                        double floorVal = Math.floor(effectiveBonus);
+                        if (floorVal >= (double) Long.MAX_VALUE) {
+                            return EvaluationResult.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
+                        }
+                        long guaranteedMultiplier = (long) floorVal;
+                        double fractionalBonus = effectiveBonus - guaranteedMultiplier;
+                        long guaranteedExtra = Math.multiplyExact(ordinaryAmount, guaranteedMultiplier);
+                        long sampledExtra = fractionalBonus > 0.0
+                            ? CenterBinomial.samplePlannerLong(effectiveRng, ordinaryAmount, fractionalBonus)
+                            : 0L;
+                        extraAmount = Math.addExact(guaranteedExtra, sampledExtra);
+                    }
+                    if (extraAmount > 0L) {
+                        addExact(outputs, pout.key, extraAmount);
+                        if (pout.bonusSlot) {
+                            addExact(bonuses, pout.key, extraAmount);
+                        }
+                    }
+                }
+            }
+
+            return EvaluationResult.compiled(
+                preflight.executedRoots,
+                preflight.consumedItems,
+                preflight.consumedFluids,
+                outputs,
+                bonuses,
+                preflight.outputFluids,
+                preflight.totalPathTicks,
+                preflight.workSteam,
+                preflight.recipeEnergy,
+                preflight.maxRequiredEut,
+                preflight.usedModuleMask);
+        } catch (ArithmeticException overflow) {
+            return EvaluationResult.fallback(FallbackReason.ARITHMETIC_OVERFLOW);
         }
-        return sampled;
     }
 
-    static long saturatedAdd(long a, long b) {
-        if (a <= 0L) return Math.max(0L, b);
-        if (b <= 0L) return a;
-        if (a > Long.MAX_VALUE - b) return Long.MAX_VALUE;
-        return a + b;
+    /**
+     * Evaluates this compiled net-recipe plan against live stock in O(|inputs| + |outputs|).
+     */
+    public EvaluationResult<IK, FK> evaluate(long requestedRoots, Map<IK, Long> availableItems,
+        Map<FK, Long> availableFluids, double mineralYieldBonus, boolean ignoreFluids, Random rng) {
+        PreflightPlan<IK, FK> preflight = preflight(
+            requestedRoots,
+            availableItems,
+            availableFluids,
+            mineralYieldBonus,
+            ignoreFluids);
+        return materialize(preflight, mineralYieldBonus, rng);
     }
 
-    static long saturatedMultiply(long a, long b) {
-        if (a <= 0L || b <= 0L) return 0L;
-        if (a > Long.MAX_VALUE / b) return Long.MAX_VALUE;
-        return a * b;
-    }
-
-    static <K> void addSaturated(Map<K, Long> target, K key, long delta) {
+    static <K> void addExact(Map<K, Long> target, K key, long delta) {
         if (delta <= 0L) return;
         Long existing = target.get(key);
-        long next = existing == null ? delta : saturatedAdd(existing.longValue(), delta);
+        long next = existing == null ? delta : Math.addExact(existing.longValue(), delta);
         target.put(key, next);
     }
 

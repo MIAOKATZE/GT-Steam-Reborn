@@ -68,6 +68,7 @@ public final class CenterParallelBalanceContracts {
         tickRemainderBoundaries();
         CenterPlannerCacheContracts.run(fixtureItem);
         CenterLongQuantityContracts.run(fixtureItem);
+        CenterCompiledChainSessionContracts.run();
         System.out.println("PASS center parallel balance: " + checks() + " checks(); game_started=false");
     }
 

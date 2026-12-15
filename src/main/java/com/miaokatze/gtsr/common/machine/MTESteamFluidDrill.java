@@ -580,8 +580,12 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             return CheckRecipeResultRegistry.NO_RECIPE;
         }
         ICoolingHatchHolder cooling = (ICoolingHatchHolder) this;
-        if (candidate == fuelAccount.fuel() && !SteamCoolingSupport.flushFuelCooling(cooling, fuelAccount)) {
-            return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
+        if (fuelAccount.pendingCoolant() > 0) {
+            boolean ready = SteamCoolingSupport.prepareFuelSwitch(cooling, fuelAccount, candidate, mMachine);
+            markDirty();
+            if (!ready) {
+                return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
+            }
         }
         int mode = receiptFuel != null ? receiptMode : continuingBatch ? batchModeIndex : mOutputMode;
         int tier = receiptFuel != null ? receiptTier : continuingBatch ? batchTier : mSetTier;

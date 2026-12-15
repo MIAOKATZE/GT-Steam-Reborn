@@ -24,6 +24,9 @@ REQUIRED_LEGAL_FILES = (
 )
 
 README_CORE_VER_RE = re.compile(r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*\|\s*|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)")
+AGENTS_MAX_BYTES = 1500
+MTE_ID_REL = "src/main/java/com/miaokatze/gtsr/common/api/enums/MetaTileEntityID.java"
+MTE_ENUM_CONST_RE = re.compile(r"\b([A-Z][A-Z0-9_]*)\s*\(\s*(-?\d+)\s*\)\s*[,;]")
 
 # Java and Gradle both use C-style comments, quoted strings and triple-quoted blocks.
 NON_CODE_RE = re.compile(
@@ -153,7 +156,118 @@ def verify_gtsr_repo(repo: Path) -> list[GtsrFinding]:
             if m_cli:
                 findings.append(GtsrFinding("api.client_import", fp.relative_to(repo).as_posix(), f"Public api class references client/GL: {m_cli.group(1)}"))
 
+    agents_file = repo / "AGENTS.md"
+    if agents_file.is_file():
+        agents_size = len(agents_file.read_bytes())
+        if agents_size > AGENTS_MAX_BYTES:
+            findings.append(
+                GtsrFinding(
+                    "agents.oversize",
+                    "AGENTS.md",
+                    f"AGENTS.md is {agents_size} bytes (must be <= {AGENTS_MAX_BYTES} bytes)",
+                )
+            )
+
+    _verify_meta_tile_entity_ids(repo, findings)
+
     return findings
+
+
+def _verify_meta_tile_entity_ids(repo: Path, findings: list[GtsrFinding]) -> None:
+    mte_file = repo / MTE_ID_REL
+    if not mte_file.is_file():
+        return
+    src = mte_file.read_text(encoding="utf-8", errors="replace")
+    code = NON_CODE_RE.sub(" ", src)
+    entries = [(name, int(val)) for name, val in MTE_ENUM_CONST_RE.findall(code)]
+    by_name = {name: val for name, val in entries}
+    seen_ids: dict[int, str] = {}
+
+    if not re.search(r"\bRETIRED_MINERAL_CENTER_RELATIVE\s*=\s*272\b", code) or not re.search(
+        r"\brelative\s*==\s*RETIRED_MINERAL_CENTER_RELATIVE\b", code
+    ):
+        findings.append(
+            GtsrFinding(
+                "mte_id.missing_272_reservation",
+                MTE_ID_REL,
+                "MetaTileEntityID must reserve relative ID 272 via RETIRED_MINERAL_CENTER_RELATIVE guard",
+            )
+        )
+
+    if (
+        not re.search(r"\bRETIRED_CLUSTER_MIN_RELATIVE\s*=\s*351\b", code)
+        or not re.search(r"\bRETIRED_CLUSTER_MAX_RELATIVE\s*=\s*364\b", code)
+        or not re.search(
+            r"\brelative\s*>=\s*RETIRED_CLUSTER_MIN_RELATIVE\s*&&\s*relative\s*<=\s*RETIRED_CLUSTER_MAX_RELATIVE\b",
+            code,
+        )
+    ):
+        findings.append(
+            GtsrFinding(
+                "mte_id.missing_cluster_tombstone",
+                MTE_ID_REL,
+                "MetaTileEntityID must permanently retire/disable relative IDs 351..364",
+            )
+        )
+
+    if not re.search(r"\bMAX_ALLOWED_RELATIVE_EXCLUSIVE\s*=\s*365\b", code) or not re.search(
+        r"\brelative\s*>=\s*MAX_ALLOWED_RELATIVE_EXCLUSIVE\b", code
+    ):
+        findings.append(
+            GtsrFinding(
+                "mte_id.missing_365_boundary",
+                MTE_ID_REL,
+                "MetaTileEntityID must block relative IDs >= 365 via MAX_ALLOWED_RELATIVE_EXCLUSIVE guard",
+            )
+        )
+
+    for name, rel in entries:
+        if rel in seen_ids:
+            findings.append(
+                GtsrFinding(
+                    "mte_id.duplicate_id",
+                    MTE_ID_REL,
+                    f"MetaTileEntityID {name} reuses relative ID {rel} already assigned to {seen_ids[rel]}",
+                )
+            )
+        else:
+            seen_ids[rel] = name
+
+        if rel == 272:
+            findings.append(
+                GtsrFinding(
+                    "mte_id.occupied_272",
+                    MTE_ID_REL,
+                    f"MetaTileEntityID {name} occupies reserved legacy mineral center relative ID 272",
+                )
+            )
+        elif 351 <= rel <= 364:
+            findings.append(
+                GtsrFinding(
+                    "mte_id.occupied_tombstone",
+                    MTE_ID_REL,
+                    f"MetaTileEntityID {name} occupies permanently retired tombstone ID {rel} (351..364)",
+                )
+            )
+        elif rel >= 365 or rel < 0:
+            findings.append(
+                GtsrFinding(
+                    "mte_id.occupied_gt5u_boundary",
+                    MTE_ID_REL,
+                    f"MetaTileEntityID {name} occupies out-of-bounds relative ID {rel} (>= 365)",
+                )
+            )
+
+        if name.endswith("_NEW"):
+            old_name = name[: -len("_NEW")]
+            if old_name not in by_name:
+                findings.append(
+                    GtsrFinding(
+                        "mte_id.missing_old_tombstone",
+                        MTE_ID_REL,
+                        f"MetaTileEntityID {name} is missing its >= v2.1.0 [OLD] tombstone counterpart {old_name}",
+                    )
+                )
 
 
 def _find_codegt_tools(repo: Path) -> Path | None:

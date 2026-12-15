@@ -70,7 +70,8 @@ public final class SteamFuelAccount {
     }
 
     public void takeCoolant(int amount) {
-        pendingCoolant -= amount;
+        if (amount <= 0) return;
+        pendingCoolant = Math.max(0L, pendingCoolant - amount);
     }
 
     public void importLegacyCooling(long steam, long superheated) {

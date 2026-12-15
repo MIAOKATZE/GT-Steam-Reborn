@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.miaokatze.gtsr.common.machine.orecenter;
 
-import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.construct;
-import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.invoke;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.method;
-import static com.miaokatze.gtsr.common.machine.orecenter.CenterContractHelpers.nested;
 import static com.miaokatze.gtsr.common.machine.orecenter.CenterRecoveryContracts.*;
 
 import java.lang.reflect.Method;
@@ -19,7 +16,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 
 /** Real production save/load, single-tick progress/status invariants, and fluid snapshot/rollback contracts. */
@@ -105,8 +101,10 @@ final class CenterSnapshotFixture {
             "idle state is not saved as a paid batch or imaginary product");
         machine.loadNBTData(unpaid);
         check(
-            get(machine, "planning") == null && machine.mMaxProgresstime == 0 && machine.mProgresstime == 0,
-            "reloading idle state keeps progress zeroed with no transient planning");
+            machine.mMaxProgresstime == 0 && machine.mProgresstime == 0
+                && !machine.operationStatus()
+                    .getBoolean("Active"),
+            "reloading idle state keeps progress zeroed and inactive");
         result.put(
             "snapshotAndSingleTickProgress",
             "independent module arrays; same-instance restore; single-tick progress/IdleReason invariants; "
@@ -189,15 +187,7 @@ final class CenterSnapshotFixture {
     }
 
     private static void linearFluidReservation() throws Exception {
-        Class<?> slot = nested(MTEMineralIntegrationCenter.class, "FluidSlot");
-        Method reserve = method(
-            MTEMineralIntegrationCenter.class,
-            "reserveFrom",
-            List.class,
-            FluidStack.class,
-            Map.class,
-            int.class);
-        List<Object> slots = new ArrayList<>();
+        List<MTEHatchInput> hatches = new ArrayList<>();
         List<CountingInput> tanks = new ArrayList<>();
         for (int i = 0; i < 32; i++) {
             CountingInput tank = new CountingInput();
@@ -206,12 +196,14 @@ final class CenterSnapshotFixture {
             tank.setBaseMetaTileEntity(tile);
             tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
             tanks.add(tank);
-            slots.add(construct(slot, new Class<?>[] { MTEHatch.class }, tank));
+            hatches.add(tank);
         }
-        Map<Object, Integer> debits = new IdentityHashMap<>();
+        List<CenterHatchIO.FluidSupplySlot> slots = CenterHatchIO
+            .readFluidSupply(hatches, Collections.emptyList(), null);
+        Map<CenterHatchIO.FluidSupplySlot, Integer> debits = new IdentityHashMap<>();
         int cursor = 0;
         for (int i = 0; i < 32; i++) {
-            cursor = (Integer) reserve.invoke(null, slots, new FluidStack(FluidRegistry.WATER, 1000), debits, cursor);
+            cursor = CenterHatchIO.reserveFluidFrom(slots, new FluidStack(FluidRegistry.WATER, 1000), debits, cursor);
             check(cursor >= 0, "split same-fluid requirements reserve all actual stock");
         }
         check(
@@ -228,7 +220,7 @@ final class CenterSnapshotFixture {
         tagged.tag = new NBTTagCompound();
         tagged.tag.setString("variant", "different");
         check(
-            (Integer) reserve.invoke(null, slots, tagged, debits, 0) == -1,
+            CenterHatchIO.reserveFluidFrom(slots, tagged, debits, 0) == -1,
             "reservation still rejects different fluid tags");
         check(
             tanks.stream()
@@ -260,21 +252,27 @@ final class CenterSnapshotFixture {
         tile.setWorldObj(world);
         tank.setBaseMetaTileEntity(tile);
         tank.mFluid = new FluidStack(FluidRegistry.WATER, 1000);
-        ((List<MTEHatchInput>) get(machine, "mInputHatches")).add(tank);
-        List<?> first = (List<?>) invoke(machine, "fluidSlots", new Class<?>[0]);
-        check(
-            first == invoke(machine, "fluidSlots", new Class<?>[0]),
-            "stable fluid ports reuse wrappers without snapshotting fluid quantities");
-        Object slot = first.get(0);
-        Method read = method(slot.getClass(), "get");
+        List<MTEHatchInput> hatches = (List<MTEHatchInput>) get(machine, "mInputHatches");
+        hatches.add(tank);
+        List<CenterHatchIO.FluidSupplySlot> first = CenterHatchIO
+            .readFluidSupply(hatches, Collections.emptyList(), null);
+        check(first.size() == 1, "valid fluid hatch produces a live fluid supply view");
+        CenterHatchIO.FluidSupplySlot slot = first.get(0);
         tank.mFluid = new FluidStack(FluidRegistry.WATER, 123);
-        check(((FluidStack) read.invoke(slot)).amount == 123, "cached wrapper reads current native stock after refill");
+        check(slot.get().amount == 123, "fluid supply wrapper reads current native stock after refill");
         tank.setBaseMetaTileEntity(null);
-        check(read.invoke(slot) == null, "cached wrapper cannot expose fluid from an invalid native hatch");
+        check(slot.get() == null, "fluid supply wrapper cannot expose fluid from an invalid native hatch");
+        check(
+            CenterHatchIO.readFluidSupply(hatches, Collections.emptyList(), null)
+                .isEmpty(),
+            "readFluidSupply skips invalid native hatches");
         tank.setBaseMetaTileEntity(tile);
         NBTTagCompound saved = new NBTTagCompound();
         machine.saveNBTData(saved);
         machine.loadNBTData(saved);
-        check(get(machine, "inputFluidSlots") == null, "NBT restore drops all live port wrappers");
+        check(
+            CenterHatchIO.readFluidSupply(hatches, Collections.emptyList(), null)
+                .size() == 1,
+            "NBT restore leaves live fluid supply resolution intact");
     }
 }

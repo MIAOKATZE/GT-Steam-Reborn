@@ -361,11 +361,15 @@ public final class GTSRHatchFluidAccess {
 
     private static MTEHatchCraftingInputME nativeOwner(IDualInputHatch dual) {
         if (dual != null && dual.getClass() == MTEHatchCraftingInputME.class) {
-            return (MTEHatchCraftingInputME) dual;
+            MTEHatchCraftingInputME master = (MTEHatchCraftingInputME) dual;
+            return master.isValid() ? master : null;
         }
         if (dual != null && dual.getClass() == MTEHatchCraftingInputSlave.class) {
-            MTEHatchCraftingInputME master = ((MTEHatchCraftingInputSlave) dual).getMaster();
-            return master != null && master.getClass() == MTEHatchCraftingInputME.class ? master : null;
+            MTEHatchCraftingInputSlave slave = (MTEHatchCraftingInputSlave) dual;
+            if (!slave.isValid()) return null;
+            MTEHatchCraftingInputME master = slave.getMaster();
+            return master != null && master.getClass() == MTEHatchCraftingInputME.class && master.isValid() ? master
+                : null;
         }
         return null;
     }
@@ -412,32 +416,39 @@ public final class GTSRHatchFluidAccess {
     private static long accessDuals(List<? extends IDualInputHatch> duals, FluidStack want, long amount,
         boolean consume, IntConsumer paid) {
         if (duals == null || duals.isEmpty() || want == null || amount <= 0) return 0;
+        Set<MTEHatchCraftingInputME> owners = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<IDualInputInventory> inventories = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<FluidStack> stacks = Collections.newSetFromMap(new IdentityHashMap<>());
         long remaining = amount;
         for (IDualInputHatch dual : duals) {
             MTEHatchCraftingInputME owner = nativeOwner(dual);
-            if (owner == null) continue;
+            if (owner == null || !owners.add(owner)) continue;
             boolean changed = false;
-            for (Iterator<? extends IDualInputInventory> it = dual.inventories(); it.hasNext();) {
-                IDualInputInventory inventory = it.next();
-                if (!(inventory instanceof MTEHatchCraftingInputME.PatternSlot<?>) || !inventories.add(inventory))
-                    continue;
-                for (FluidStack stack : inventory.getFluidInputs()) {
-                    if (stack == null || !stacks.add(stack) || stack.amount <= 0 || !stack.isFluidEqual(want)) continue;
-                    int take = (int) Math.min(remaining, stack.amount);
-                    if (consume) {
-                        stack.amount -= take;
-                        changed |= take > 0;
-                        if (take > 0 && paid != null) paid.accept(take);
+            try {
+                for (Iterator<? extends IDualInputInventory> it = owner.inventories(); it.hasNext();) {
+                    IDualInputInventory inventory = it.next();
+                    if (!(inventory instanceof MTEHatchCraftingInputME.PatternSlot<?>) || !inventories.add(inventory))
+                        continue;
+                    for (FluidStack stack : inventory.getFluidInputs()) {
+                        if (stack == null || !stacks.add(stack) || stack.amount <= 0 || !stack.isFluidEqual(want))
+                            continue;
+                        int take = (int) Math.min(remaining, stack.amount);
+                        if (consume) {
+                            stack.amount -= take;
+                            changed |= take > 0;
+                            if (take > 0 && paid != null) paid.accept(take);
+                        }
+                        remaining -= take;
+                        if (remaining <= 0) break;
                     }
-                    remaining -= take;
                     if (remaining <= 0) break;
                 }
-                if (remaining <= 0) break;
+            } finally {
+                if (changed) {
+                    gregtech.api.interfaces.tileentity.IGregTechTileEntity base = owner.getBaseMetaTileEntity();
+                    if (base != null) base.markDirty();
+                }
             }
-            if (changed) owner.getBaseMetaTileEntity()
-                .markDirty();
             if (remaining <= 0) break;
         }
         return amount - remaining;
@@ -447,13 +458,18 @@ public final class GTSRHatchFluidAccess {
     public static List<FluidStack> getDualFluidIdentities(List<? extends IDualInputHatch> duals) {
         if (duals == null || duals.isEmpty()) return Collections.emptyList();
         List<FluidStack> fluids = new ArrayList<>();
+        Set<MTEHatchCraftingInputME> owners = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<IDualInputInventory> inventories = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<FluidStack> stacks = Collections.newSetFromMap(new IdentityHashMap<>());
         for (IDualInputHatch dual : duals) {
-            if (nativeOwner(dual) == null) continue;
-            for (Iterator<? extends IDualInputInventory> it = dual.inventories(); it.hasNext();) {
+            MTEHatchCraftingInputME owner = nativeOwner(dual);
+            if (owner == null || !owners.add(owner)) continue;
+            for (Iterator<? extends IDualInputInventory> it = owner.inventories(); it.hasNext();) {
                 IDualInputInventory inventory = it.next();
-                if (!(inventory instanceof MTEHatchCraftingInputME.PatternSlot<?>)) continue;
+                if (!(inventory instanceof MTEHatchCraftingInputME.PatternSlot<?>) || !inventories.add(inventory))
+                    continue;
                 for (FluidStack fluid : inventory.getFluidInputs()) {
-                    if (fluid == null || fluid.amount <= 0) continue;
+                    if (fluid == null || !stacks.add(fluid) || fluid.amount <= 0) continue;
                     boolean duplicate = false;
                     for (FluidStack known : fluids) if (known.isFluidEqual(fluid)) {
                         duplicate = true;

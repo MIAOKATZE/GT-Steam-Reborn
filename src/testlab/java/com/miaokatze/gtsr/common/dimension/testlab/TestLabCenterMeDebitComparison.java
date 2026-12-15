@@ -5,11 +5,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -18,6 +14,7 @@ import java.util.Map;
 
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtsr.common.machine.orecenter.CenterMeInputs;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 
 import gregtech.api.util.GTUtility.ItemId;
@@ -33,32 +30,21 @@ final class TestLabCenterMeDebitComparison {
     private final List<ItemStack> ores;
     private final TestLabCenterMeNetwork network;
     private final int amount;
-    private final Method itemSlots;
     private final Field nativeSlots = field(MTEHatchInputBusME.class, "slots");
     private final Field processing = field(MTEHatchInputBusME.class, "processingRecipe");
     private final Field activity = field(MTEHatchInputBusME.class, "cachedActivity");
-    private final MethodHandle get, take;
     private final List<Map<String, Object>> samples = new ArrayList<>();
     private final Map<String, Object> reserveCleanup = new LinkedHashMap<>();
     private int invocation;
     private boolean failed;
 
     TestLabCenterMeDebitComparison(MTEMineralIntegrationCenter center, List<MTEHatchInputBusME> buses,
-        List<ItemStack> ores, TestLabCenterMeNetwork network, int amount) throws ReflectiveOperationException {
+        List<ItemStack> ores, TestLabCenterMeNetwork network, int amount) {
         this.center = center;
         this.buses = new ArrayList<>(buses);
         this.ores = new ArrayList<>(ores);
         this.network = network;
         this.amount = amount;
-        Class<?> owner = MTEMineralIntegrationCenter.class;
-        Class<?> me = Class.forName(owner.getName() + "$MeSlot");
-        itemSlots = method(owner, "itemSlots");
-        get = MethodHandles.lookup()
-            .unreflect(method(me, "get"))
-            .asType(MethodType.methodType(ItemStack.class, Object.class));
-        take = MethodHandles.lookup()
-            .unreflect(method(me, "take", int.class))
-            .asType(MethodType.methodType(int.class, Object.class, int.class));
     }
 
     /** One complete native payment window stays inside this one main-thread callback. */
@@ -247,7 +233,7 @@ final class TestLabCenterMeDebitComparison {
         }
     }
 
-    private void production(Map<String, Object> row) throws Throwable {
+    private void production(Map<String, Object> row) {
         long oracleAt = System.nanoTime();
         Map<ItemId, ItemStack> expected = new LinkedHashMap<>();
         for (ItemStack ore : ores) require(
@@ -255,33 +241,39 @@ final class TestLabCenterMeDebitComparison {
             "Expected comparison bill contains a duplicate complete ore identity");
         row.put("expectedIdentityOraclePreparationNanosExcluded", System.nanoTime() - oracleAt);
         long at = System.nanoTime();
-        List<Object> slots = new ArrayList<>();
-        for (Object slot : (List<?>) itemSlots.invoke(center)) if (slot.getClass()
-            .getSimpleName()
-            .equals("MeSlot")) slots.add(slot);
+        CenterMeInputs.ItemSources sources = new CenterMeInputs.ItemSources();
+        for (int i = 0, n = buses.size(); i < n; i++) {
+            sources.add(buses.get(i));
+        }
+        List<CenterMeInputs.ItemSource> slots = sources.result;
         require(slots.size() == 256, "Production endpoint discovery did not retain all 256 ME identities");
         row.put("endpointPreparationNanos", System.nanoTime() - at);
         at = System.nanoTime();
-        for (Object slot : slots) {
-            ItemStack live = (ItemStack) get.invokeExact(slot);
+        for (int i = 0, n = slots.size(); i < n; i++) {
+            CenterMeInputs.ItemSource slot = slots.get(i);
+            ItemStack live = slot.get();
             ItemStack ore = live == null ? null : expected.remove(ItemId.create(live));
             require(
                 live != null && ore != null
                     && live.stackSize == 2L * amount
                     && live.isItemEqual(ore)
                     && ItemStack.areItemStackTagsEqual(live, ore),
-                "Production MeSlot simulation differs from the two-batch stock");
+                "Production ItemSource simulation differs from the two-batch stock");
         }
-        require(expected.isEmpty(), "Production MeSlot simulation omitted an expected complete ore identity");
+        require(expected.isEmpty(), "Production ItemSource simulation omitted an expected complete ore identity");
         row.put("simulationValidationNanos", System.nanoTime() - at);
         row.put("simulationValidationIncludesDiagnosticIdentityLookup", true);
         at = System.nanoTime();
-        for (Object slot : slots)
-            require((int) take.invokeExact(slot, amount) == amount, "Production MeSlot item payment was partial");
+        for (int i = 0, n = slots.size(); i < n; i++) {
+            require(
+                slots.get(i)
+                    .take(amount, center) == amount,
+                "Production ItemSource item payment was partial");
+        }
         row.put("actualDebitNanos", System.nanoTime() - at);
-        row.put("reflectiveItemSlotsDiscoveryCalls", 1);
-        row.put("methodHandleSimulationCalls", slots.size());
-        row.put("methodHandleDebitCalls", slots.size());
+        row.put("directEndpointDiscoveryCalls", buses.size());
+        row.put("directSimulationCalls", slots.size());
+        row.put("directDebitCalls", slots.size());
     }
 
     private Map<String, Object> report() {
@@ -380,9 +372,5 @@ final class TestLabCenterMeDebitComparison {
 
     private static Field field(Class<?> owner, String name) {
         return TestLabReflect.findFieldUnchecked(owner, name);
-    }
-
-    private static Method method(Class<?> owner, String name, Class<?>... parameters) throws NoSuchMethodException {
-        return TestLabReflect.method(owner, name, parameters);
     }
 }

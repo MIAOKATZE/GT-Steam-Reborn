@@ -287,6 +287,82 @@ class RestartDriverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'paused-display'):
                 verify()
 
+    def test_center_fault_saved_checkpoint_requires_quarantined_fault_and_sequence(self):
+        import uuid as _uuid
+        fault_uuid = _uuid.UUID('12345678-1234-5678-9abc-def012345678')
+        most = (fault_uuid.int >> 64) & 0xffffffffffffffff
+        least = fault_uuid.int & 0xffffffffffffffff
+        most_signed = most - (1 << 64) if most >= (1 << 63) else most
+        least_signed = least - (1 << 64) if least >= (1 << 63) else least
+        journal = dict(
+            stage='SAVED',
+            case='center_fault',
+            allowed=1,
+            sequence=9,
+            faultId=str(fault_uuid),
+            state=dict(
+                CenterSequence=9,
+                CenterAdmissionFault=dict(
+                    SchemaVersion=2,
+                    Status='QUARANTINED_ACTIVE',
+                    FaultIdMost=most_signed,
+                    FaultIdLeast=least_signed,
+                ),
+            ),
+        )
+        with patch.object(driver, 'journal_header', return_value=journal):
+            proof = driver.verify_saved_checkpoint('unused', 'center_fault')
+            self.assertTrue(proof['faultCheckpoint'])
+            self.assertEqual(proof['faultId'], str(fault_uuid))
+            journal['state']['CenterAdmissionFault']['FaultIdLeast'] = 0
+            with self.assertRaisesRegex(ValueError, 'UUID'):
+                driver.verify_saved_checkpoint('unused', 'center_fault')
+            journal['state']['CenterAdmissionFault']['FaultIdLeast'] = least_signed
+            journal['state']['CenterSequence'] = 10
+            with self.assertRaisesRegex(ValueError, 'sequence'):
+                driver.verify_saved_checkpoint('unused', 'center_fault')
+
+    def test_center_fault_native_restart_requires_uuid_zero_retries_and_auth_unlock(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, receipt = self.receipt(temp, 'PASS')
+            case = 'recovery.resume.center_fault'
+            path = Path(receipt['nativeReport']['path'])
+            native = json.loads(path.read_text())
+            native.update(requested=case, plannedTasks=[case])
+            native['results'][0]['id'] = case
+            checks = native['results'][0]['details']
+            checks.update(
+                recoveryProofMode='DEFERRED_NATIVE_CHUNK',
+                recoveryFrozenTicks=60,
+                realStructureChunkWithheldTicks=60,
+                externalTicketDidNotPreloadDelayedChunk=True,
+                faultId='12345678-1234-5678-9abc-def012345678',
+                faultQuarantinedAfterRestart=True,
+                faultExactUuidPreserved=True,
+                faultZeroAutoRetries=True,
+                faultZeroRepeatDebits=True,
+                faultSequenceUnchanged=True,
+                faultUnauthorizedRejected=True,
+                faultStaleIdRejected=True,
+                faultExactIdUnlockSucceededOnce=True,
+            )
+            receipt['case'] = case
+
+            def verify():
+                raw = json.dumps(native).encode()
+                path.write_bytes(raw)
+                receipt['nativeReport']['sha256'] = hashlib.sha256(raw).hexdigest()
+                return driver.verify_native(receipt, case, 'PASS')
+
+            verify()
+            checks['faultZeroAutoRetries'] = False
+            with self.assertRaisesRegex(ValueError, 'faultZeroAutoRetries'):
+                verify()
+            checks['faultZeroAutoRetries'] = True
+            checks['faultExactIdUnlockSucceededOnce'] = False
+            with self.assertRaisesRegex(ValueError, 'faultExactIdUnlockSucceededOnce'):
+                verify()
+
 
 if __name__ == '__main__':
     unittest.main()

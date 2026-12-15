@@ -23,9 +23,11 @@ import net.jqwik.api.constraints.DoubleRange;
 import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.LongRange;
 
+import org.junit.jupiter.api.Test;
+
 /**
- * Pure-Java jqwik golden-oracle, dynamic-boundary fallback, and bounded-cache property tests
- * for {@link CompiledChainPlan} and {@link ChainCompiler} (Step 1 / v2.2.36).
+ * Pure-Java jqwik golden-oracle, boundary, overflow, catalyst, RNG-tail, and bounded-cache
+ * tests for {@link CenterBinomial}, {@link CompiledChainPlan}, and {@link ChainCompiler}.
  * Zero MC/GT {@code <clinit>} dependency.
  */
 class CenterCompiledChainGoldenPropertyTest {
@@ -33,9 +35,9 @@ class CenterCompiledChainGoldenPropertyTest {
     private static final double TICK_EPSILON = 1e-9;
 
     @Property(tries = 200)
-    void compiledChainEvaluationMatchesReferenceInterpreterBitForBit(@ForAll @IntRange(min = 1, max = 6) int stepCount,
+    void compiledChainEvaluationMatchesStepSimulatorAndRngTail(@ForAll @IntRange(min = 1, max = 6) int stepCount,
         @ForAll boolean forwardHandoffDag, @ForAll @IntRange(min = 1, max = 4) int rootUnit,
-        @ForAll @IntRange(min = 1, max = 32) int requestedBatches,
+        @ForAll @IntRange(min = 1, max = 64) int requestedBatches,
         @ForAll @DoubleRange(min = 0.0, max = 0.5) double mineralYieldBonus, @ForAll long seed) {
 
         Random gen = new Random(seed ^ 0x9E3779B97F4A7C15L);
@@ -47,11 +49,10 @@ class CenterCompiledChainGoldenPropertyTest {
         String rootKey = "item:root_ore";
         availableItems.put(rootKey, requestedRoots * 4L + gen.nextInt(16) + 1L);
 
-        // Track deterministic intermediate production per rootUnit so forward HANDOFF DAG edges are well-typed.
         long[] producedMidPerUnit = new long[stepCount];
 
         for (int i = 0; i < stepCount; i++) {
-            long unitInputMultiplier = 1L + gen.nextInt(3);
+            long unitInputMultiplier = new long[] { 1L, 2L, 3L, 5L }[gen.nextInt(4)];
             List<CompiledChainPlan.ResourceAmount<String>> itemInputs = new ArrayList<>();
             List<CompiledChainPlan.ResourceAmount<String>> fluidInputs = new ArrayList<>();
             List<CompiledChainPlan.ProbabilisticOutput<String>> itemOutputs = new ArrayList<>();
@@ -60,12 +61,10 @@ class CenterCompiledChainGoldenPropertyTest {
             if (i == 0) {
                 itemInputs.add(new CompiledChainPlan.ResourceAmount<>(rootKey, 1L, false));
             } else {
-                // Linear chain links to i-1; forward HANDOFF DAG may link to any earlier step with available output.
                 int upstream = forwardHandoffDag ? gen.nextInt(i) : (i - 1);
                 String upstreamKey = "item:mid_" + upstream;
                 long consumePerExec = 1L;
                 itemInputs.add(new CompiledChainPlan.ResourceAmount<>(upstreamKey, consumePerExec, false));
-                // Ensure sufficient external fallback stock if DAG fan-out consumes more than upstream produced.
                 long needed = consumePerExec * unitInputMultiplier;
                 if (needed > producedMidPerUnit[upstream]) {
                     addLong(
@@ -78,7 +77,6 @@ class CenterCompiledChainGoldenPropertyTest {
                 }
             }
 
-            // Optional external auxiliary item (distinct from intermediates).
             if (gen.nextBoolean()) {
                 String auxItem = "item:aux_" + i;
                 long perExec = 1L + gen.nextInt(4);
@@ -86,14 +84,13 @@ class CenterCompiledChainGoldenPropertyTest {
                 addLong(availableItems, auxItem, perExec * unitInputMultiplier * requestedBatches + gen.nextInt(16));
             }
 
-            // Optional non-consumed catalyst item.
             if (gen.nextBoolean()) {
                 String catItem = "item:cat_" + i;
-                itemInputs.add(new CompiledChainPlan.ResourceAmount<>(catItem, 0L, true));
-                availableItems.put(catItem, 1L);
+                long catThreshold = gen.nextBoolean() ? 0L : (1L + gen.nextInt(3));
+                itemInputs.add(new CompiledChainPlan.ResourceAmount<>(catItem, catThreshold, true));
+                availableItems.put(catItem, Math.max(1L, catThreshold));
             }
 
-            // Optional external auxiliary fluid.
             if (gen.nextBoolean()) {
                 String auxFluid = "fluid:aux_" + i;
                 long perExec = 25L * (1 + gen.nextInt(8));
@@ -101,14 +98,13 @@ class CenterCompiledChainGoldenPropertyTest {
                 addLong(availableFluids, auxFluid, perExec * unitInputMultiplier * requestedBatches + 500L);
             }
 
-            // Optional non-consumed catalyst fluid.
             if (gen.nextBoolean()) {
                 String catFluid = "fluid:cat_" + i;
-                fluidInputs.add(new CompiledChainPlan.ResourceAmount<>(catFluid, 0L, true));
-                availableFluids.put(catFluid, 100L);
+                long catThreshold = gen.nextBoolean() ? 0L : 50L;
+                fluidInputs.add(new CompiledChainPlan.ResourceAmount<>(catFluid, catThreshold, true));
+                availableFluids.put(catFluid, Math.max(1L, catThreshold) + 50L);
             }
 
-            // Primary deterministic output: intermediate for downstream steps, or final output on the last step.
             if (i < stepCount - 1) {
                 String midOut = "item:mid_" + i;
                 long perExecOut = 1L + gen.nextInt(3);
@@ -120,8 +116,10 @@ class CenterCompiledChainGoldenPropertyTest {
                 itemOutputs.add(new CompiledChainPlan.ProbabilisticOutput<>(finalOut, amount, 10_000, false, false));
             }
 
-            // Probabilistic byproduct (0..10000 bp) with optional mineralYield eligibility.
-            int byproductChanceBp = gen.nextInt(10_001);
+            // Include edge chances (0, 1, 5000, 10000) as well as random interior chances.
+            int[] edgeChances = { 0, 1, 5000, 10_000 };
+            int byproductChanceBp = gen.nextInt(3) == 0 ? edgeChances[gen.nextInt(edgeChances.length)]
+                : gen.nextInt(10_001);
             boolean mineralEligible = gen.nextBoolean();
             String byproductKey = "item:byproduct_" + i;
             itemOutputs.add(
@@ -132,7 +130,6 @@ class CenterCompiledChainGoldenPropertyTest {
                     mineralEligible,
                     true));
 
-            // Optional deterministic fluid output (disjoint from boostFluidKeys and fluid inputs).
             if (gen.nextBoolean()) {
                 fluidOutputs
                     .add(new CompiledChainPlan.ResourceAmount<>("fluid:out_" + i, 50L * (1 + gen.nextInt(4)), false));
@@ -195,15 +192,18 @@ class CenterCompiledChainGoldenPropertyTest {
         assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
         assertEquals(CompiledChainPlan.FallbackReason.NONE, plan.fallbackReason());
 
+        Random actualRng = new Random(seed);
+        Random expectedRng = new Random(seed);
+
         CompiledChainPlan.EvaluationResult<String, String> actual = plan.evaluate(
             requestedRoots,
             new LinkedHashMap<>(availableItems),
             new LinkedHashMap<>(availableFluids),
             mineralYieldBonus,
             false,
-            new Random(seed));
+            actualRng);
 
-        ReferenceOutcome expected = referenceInterpret(
+        SimOutcome expected = simulateStepByStep(
             steps,
             rootUnit,
             requestedRoots,
@@ -211,21 +211,493 @@ class CenterCompiledChainGoldenPropertyTest {
             availableFluids,
             mineralYieldBonus,
             false,
-            new Random(seed));
+            expectedRng);
 
-        assertTrue(actual.usedCompiledPlan);
-        assertEquals(CompiledChainPlan.FallbackReason.NONE, actual.fallbackReason);
-        assertEquals(expected.executedRoots, actual.executedRoots, "executedRoots mismatch");
-        assertEquals(expected.consumedItems, actual.consumedItems, "consumedItems mismatch");
-        assertEquals(expected.consumedFluids, actual.consumedFluids, "consumedFluids mismatch");
-        assertEquals(expected.outputs, actual.outputs, "outputs mismatch");
-        assertEquals(expected.bonuses, actual.bonuses, "bonuses mismatch");
-        assertEquals(expected.outputFluids, actual.outputFluids, "outputFluids mismatch");
-        assertEquals(expected.totalPathTicks, actual.totalPathTicks, TICK_EPSILON, "totalPathTicks mismatch");
-        assertEquals(expected.workSteam, actual.workSteam, "workSteam mismatch");
-        assertEquals(expected.recipeEnergy, actual.recipeEnergy, "recipeEnergy mismatch");
-        assertEquals(expected.maxRequiredEut, actual.maxRequiredEut, "maxRequiredEut mismatch");
-        assertEquals(expected.usedModuleMask, actual.usedModuleMask, "usedModuleMask mismatch");
+        assertOutcomeEquals(expected, actual, "property");
+        assertRngTailMatches(expectedRng, actualRng, "property");
+    }
+
+    @Test
+    void binomialAndMultiplierBoundariesMatchStepSimulatorAndRngTail() {
+        int[] batchCounts = { 63, 64, 65, 4095, 4096, 4097 };
+        long[] multipliers = { 1L, 2L, 3L, 5L };
+        int[] chanceBps = { 0, 1, 5000, 10_000 };
+        double[] bonuses = { 0.0, 0.2, 1.35 };
+
+        long seedBase = 0x517CC1B727220A95L;
+        int caseId = 0;
+        for (int batches : batchCounts) {
+            for (long mult : multipliers) {
+                for (int bp : chanceBps) {
+                    for (double bonus : bonuses) {
+                        long seed = seedBase + (++caseId) * 31L;
+                        List<ChainCompiler.StepInput<String, String, String>> steps = new ArrayList<>(2);
+                        // Step 0: 1 root -> mult mid + 100% mineral-eligible slot BEFORE probabilistic slot
+                        List<CompiledChainPlan.ProbabilisticOutput<String>> step0Outs = new ArrayList<>();
+                        step0Outs
+                            .add(new CompiledChainPlan.ProbabilisticOutput<>("item:mid", mult, 10_000, false, false));
+                        step0Outs.add(new CompiledChainPlan.ProbabilisticOutput<>("item:s0_prob", 2L, bp, true, true));
+                        steps.add(
+                            new ChainCompiler.StepInput<>(
+                                0,
+                                1L,
+                                0,
+                                0,
+                                "recipe:s0",
+                                true,
+                                true,
+                                false,
+                                false,
+                                false,
+                                false,
+                                false,
+                                1L,
+                                Collections
+                                    .singletonList(new CompiledChainPlan.ResourceAmount<>("item:root", 1L, false)),
+                                Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+                                step0Outs,
+                                Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+                                20,
+                                32L,
+                                true,
+                                32L,
+                                20.0,
+                                100L,
+                                32L));
+
+                        // Step 1: mult executions per root unit, each with probabilistic output
+                        List<CompiledChainPlan.ProbabilisticOutput<String>> step1Outs = new ArrayList<>();
+                        step1Outs
+                            .add(new CompiledChainPlan.ProbabilisticOutput<>("item:final", 1L, 10_000, false, false));
+                        step1Outs.add(new CompiledChainPlan.ProbabilisticOutput<>("item:s1_prob", 3L, bp, true, true));
+                        steps.add(
+                            new ChainCompiler.StepInput<>(
+                                1,
+                                1L,
+                                1,
+                                1,
+                                "recipe:s1",
+                                true,
+                                true,
+                                false,
+                                false,
+                                false,
+                                false,
+                                false,
+                                mult,
+                                Collections
+                                    .singletonList(new CompiledChainPlan.ResourceAmount<>("item:mid", 1L, false)),
+                                Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+                                step1Outs,
+                                Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+                                20,
+                                32L,
+                                true,
+                                32L,
+                                15.0,
+                                80L,
+                                32L));
+
+                        ChainCompiler<String, String, String> compiler = new ChainCompiler<>(8);
+                        CompiledChainPlan.PlanCacheKey<String> key = new CompiledChainPlan.PlanCacheKey<>(
+                            1L,
+                            caseId,
+                            2,
+                            1800,
+                            128L,
+                            false,
+                            false,
+                            false,
+                            "item:root",
+                            0,
+                            0,
+                            0L);
+                        CompiledChainPlan<String, String, String> plan = compiler
+                            .compileAndCache(key, true, 1L, steps, Collections.<String>emptySet());
+                        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
+
+                        Map<String, Long> items = Collections.singletonMap("item:root", (long) batches);
+                        Random actualRng = new Random(seed);
+                        Random expectedRng = new Random(seed);
+
+                        CompiledChainPlan.EvaluationResult<String, String> actual = plan
+                            .evaluate(batches, items, Collections.<String, Long>emptyMap(), bonus, false, actualRng);
+                        SimOutcome expected = simulateStepByStep(
+                            steps,
+                            1L,
+                            batches,
+                            items,
+                            Collections.<String, Long>emptyMap(),
+                            bonus,
+                            false,
+                            expectedRng);
+
+                        String label = "batches=" + batches + ",mult=" + mult + ",bp=" + bp + ",bonus=" + bonus;
+                        assertOutcomeEquals(expected, actual, label);
+                        assertRngTailMatches(expectedRng, actualRng, label);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void zeroAmountVsNAmountCatalystThresholdsAndConflicts() {
+        // 1. 0-amount catalyst requires >= 1; N-amount catalyst requires >= N.
+        List<CompiledChainPlan.ResourceAmount<String>> itemInputs = new ArrayList<>();
+        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:root", 1L, false));
+        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:cat_zero", 0L, true));
+        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:cat_five", 5L, true));
+
+        List<CompiledChainPlan.ResourceAmount<String>> fluidInputs = new ArrayList<>();
+        fluidInputs.add(new CompiledChainPlan.ResourceAmount<>("fluid:cat_zero", 0L, true));
+        fluidInputs.add(new CompiledChainPlan.ResourceAmount<>("fluid:cat_hundred", 100L, true));
+
+        ChainCompiler.StepInput<String, String, String> step = new ChainCompiler.StepInput<>(
+            0,
+            1L,
+            0,
+            0,
+            "recipe:cat_threshold",
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            1L,
+            itemInputs,
+            fluidInputs,
+            Collections
+                .singletonList(new CompiledChainPlan.ProbabilisticOutput<>("item:out", 1L, 10_000, false, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            20,
+            32L,
+            true,
+            32L,
+            20.0,
+            100L,
+            32L);
+
+        ChainCompiler<String, String, String> compiler = new ChainCompiler<>(8);
+        CompiledChainPlan.PlanCacheKey<String> key = new CompiledChainPlan.PlanCacheKey<>(
+            1L,
+            101L,
+            1,
+            900,
+            128L,
+            false,
+            false,
+            false,
+            "item:root",
+            0,
+            0,
+            0L);
+        CompiledChainPlan<String, String, String> plan = compiler
+            .compileAndCache(key, true, 1L, Collections.singletonList(step), Collections.<String>emptySet());
+        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
+
+        // 0-amount catalyst with 0 stock -> STOCK_CONTENTION
+        Map<String, Long> items = new LinkedHashMap<>();
+        items.put("item:root", 10L);
+        items.put("item:cat_zero", 0L);
+        items.put("item:cat_five", 5L);
+        Map<String, Long> fluids = new LinkedHashMap<>();
+        fluids.put("fluid:cat_zero", 1L);
+        fluids.put("fluid:cat_hundred", 100L);
+        CompiledChainPlan.PreflightPlan<String, String> p0 = plan.preflight(10L, items, fluids, false);
+        assertFalse(p0.ok);
+        assertEquals(CompiledChainPlan.FallbackReason.STOCK_CONTENTION, p0.fallbackReason);
+
+        // N-amount item catalyst with N-1 stock -> STOCK_CONTENTION
+        items.put("item:cat_zero", 1L);
+        items.put("item:cat_five", 4L);
+        CompiledChainPlan.PreflightPlan<String, String> p1 = plan.preflight(10L, items, fluids, false);
+        assertFalse(p1.ok);
+        assertEquals(CompiledChainPlan.FallbackReason.STOCK_CONTENTION, p1.fallbackReason);
+
+        // N-amount fluid catalyst with N-1 stock -> STOCK_CONTENTION
+        items.put("item:cat_five", 5L);
+        fluids.put("fluid:cat_hundred", 99L);
+        CompiledChainPlan.PreflightPlan<String, String> p2 = plan.preflight(10L, items, fluids, false);
+        assertFalse(p2.ok);
+        assertEquals(CompiledChainPlan.FallbackReason.STOCK_CONTENTION, p2.fallbackReason);
+
+        // Exact thresholds (1, 5, 1, 100) -> succeeds without consuming catalysts
+        fluids.put("fluid:cat_hundred", 100L);
+        CompiledChainPlan.PreflightPlan<String, String> p3 = plan.preflight(10L, items, fluids, false);
+        assertTrue(p3.ok);
+        assertEquals(10L, p3.executedRoots);
+        assertFalse(p3.consumedItems.containsKey("item:cat_zero"));
+        assertFalse(p3.consumedItems.containsKey("item:cat_five"));
+        assertFalse(p3.consumedFluids.containsKey("fluid:cat_zero"));
+        assertFalse(p3.consumedFluids.containsKey("fluid:cat_hundred"));
+
+        // 2. Catalyst + consumable ambiguity must be rejected with INTERMEDIATE_AUX_CONFLICT.
+        List<CompiledChainPlan.ResourceAmount<String>> ambiguousInputs = new ArrayList<>();
+        ambiguousInputs.add(new CompiledChainPlan.ResourceAmount<>("item:root", 1L, false));
+        ambiguousInputs.add(new CompiledChainPlan.ResourceAmount<>("item:dual", 1L, true));
+        ambiguousInputs.add(new CompiledChainPlan.ResourceAmount<>("item:dual", 1L, false));
+        ChainCompiler.StepInput<String, String, String> ambiguousStep = new ChainCompiler.StepInput<>(
+            0,
+            1L,
+            0,
+            0,
+            "recipe:dual_cat",
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            1L,
+            ambiguousInputs,
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            Collections
+                .singletonList(new CompiledChainPlan.ProbabilisticOutput<>("item:out", 1L, 10_000, false, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            20,
+            32L,
+            true,
+            32L,
+            20.0,
+            100L,
+            32L);
+        CompiledChainPlan.PlanCacheKey<String> ambKey = new CompiledChainPlan.PlanCacheKey<>(
+            1L,
+            102L,
+            1,
+            900,
+            128L,
+            false,
+            false,
+            false,
+            "item:root",
+            0,
+            0,
+            1L);
+        CompiledChainPlan<String, String, String> ambPlan = compiler.compileAndCache(
+            ambKey,
+            true,
+            1L,
+            Collections.singletonList(ambiguousStep),
+            Collections.<String>emptySet());
+        assertEquals(CompiledChainPlan.CompileStatus.INTERPRETER_ONLY, ambPlan.status());
+        assertEquals(CompiledChainPlan.FallbackReason.INTERMEDIATE_AUX_CONFLICT, ambPlan.fallbackReason());
+        assertTrue(
+            ambPlan.fallbackReason()
+                .isStaticUncompilable());
+    }
+
+    @Test
+    void arithmeticOverflowAtCompileAndPreflightNeverMutatesRng() {
+        ChainCompiler<String, String, String> compiler = new ChainCompiler<>(8);
+        CompiledChainPlan.PlanCacheKey<String> compileOverflowKey = new CompiledChainPlan.PlanCacheKey<>(
+            1L,
+            201L,
+            1,
+            900,
+            128L,
+            false,
+            false,
+            false,
+            "item:root",
+            0,
+            0,
+            0L);
+        // Compile-time overflow: unitInputMultiplier * amount > Long.MAX_VALUE
+        ChainCompiler.StepInput<String, String, String> overflowStep = new ChainCompiler.StepInput<>(
+            0,
+            1L,
+            0,
+            0,
+            "recipe:overflow_compile",
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            Long.MAX_VALUE / 2L,
+            Collections.singletonList(new CompiledChainPlan.ResourceAmount<>("item:root", 4L, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            Collections
+                .singletonList(new CompiledChainPlan.ProbabilisticOutput<>("item:out", 1L, 10_000, false, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            20,
+            32L,
+            true,
+            32L,
+            20.0,
+            100L,
+            32L);
+        CompiledChainPlan<String, String, String> compileOverflow = compiler.compileAndCache(
+            compileOverflowKey,
+            true,
+            1L,
+            Collections.singletonList(overflowStep),
+            Collections.<String>emptySet());
+        assertEquals(CompiledChainPlan.CompileStatus.INTERPRETER_ONLY, compileOverflow.status());
+        assertEquals(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW, compileOverflow.fallbackReason());
+        assertEquals(1L, compiler.fallbackCount(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW));
+
+        // Runtime preflight overflow: compiles cleanly for 1 rootUnit, overflows at large requestedRoots.
+        CompiledChainPlan.PlanCacheKey<String> runtimeOverflowKey = new CompiledChainPlan.PlanCacheKey<>(
+            1L,
+            202L,
+            1,
+            900,
+            128L,
+            false,
+            false,
+            false,
+            "item:root",
+            0,
+            0,
+            1L);
+        ChainCompiler.StepInput<String, String, String> hugeOutStep = new ChainCompiler.StepInput<>(
+            0,
+            1L,
+            0,
+            0,
+            "recipe:overflow_runtime",
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            1L,
+            Collections.singletonList(new CompiledChainPlan.ResourceAmount<>("item:root", 1L, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            Collections.singletonList(
+                new CompiledChainPlan.ProbabilisticOutput<>("item:prob_huge", Long.MAX_VALUE / 4L, 5000, false, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            20,
+            32L,
+            true,
+            32L,
+            20.0,
+            100L,
+            32L);
+        CompiledChainPlan<String, String, String> plan = compiler.compileAndCache(
+            runtimeOverflowKey,
+            true,
+            1L,
+            Collections.singletonList(hugeOutStep),
+            Collections.<String>emptySet());
+        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
+
+        Random rng = new Random(12345L);
+        Random untouched = new Random(12345L);
+        CompiledChainPlan.EvaluationResult<String, String> res = plan.evaluate(
+            10L,
+            Collections.singletonMap("item:root", 10L),
+            Collections.<String, Long>emptyMap(),
+            0.0,
+            false,
+            rng);
+        assertFalse(res.usedCompiledPlan);
+        assertEquals(CompiledChainPlan.FallbackReason.ARITHMETIC_OVERFLOW, res.fallbackReason);
+        assertRngTailMatches(untouched, rng, "preflight overflow must not consume RNG");
+    }
+
+    @Test
+    void stockContentionTwoOneTwoRecoversImmediatelyWithoutNegativeCaching() {
+        ChainCompiler<String, String, String> compiler = new ChainCompiler<>(8);
+        CompiledChainPlan.PlanCacheKey<String> key = new CompiledChainPlan.PlanCacheKey<>(
+            1L,
+            303L,
+            1,
+            900,
+            128L,
+            false,
+            false,
+            false,
+            "item:root",
+            0,
+            0,
+            0L);
+        ChainCompiler.StepInput<String, String, String> step = new ChainCompiler.StepInput<>(
+            0,
+            1L,
+            0,
+            0,
+            "recipe:stock_212",
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            1L,
+            Collections.singletonList(new CompiledChainPlan.ResourceAmount<>("item:root", 2L, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            Collections.singletonList(new CompiledChainPlan.ProbabilisticOutput<>("item:out", 1L, 5000, false, false)),
+            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
+            20,
+            32L,
+            true,
+            32L,
+            20.0,
+            100L,
+            32L);
+        CompiledChainPlan<String, String, String> plan = compiler
+            .compileAndCache(key, true, 2L, Collections.singletonList(step), Collections.<String>emptySet());
+        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
+
+        // Batch 1: stock = 2 -> succeeds
+        CompiledChainPlan<String, String, String> hit1 = compiler.getIfValid(key, 1L, 303L, s -> true);
+        assertNotNull(hit1);
+        CompiledChainPlan.EvaluationResult<String, String> r1 = hit1.evaluate(
+            2L,
+            Collections.singletonMap("item:root", 2L),
+            Collections.<String, Long>emptyMap(),
+            0.0,
+            false,
+            new Random(1L));
+        assertTrue(r1.usedCompiledPlan);
+        assertEquals(2L, r1.executedRoots);
+        compiler.recordApplied();
+
+        // Batch 2: stock = 1 -> STOCK_CONTENTION, RNG untouched, plan NOT evicted or negative-cached
+        CompiledChainPlan<String, String, String> hit2 = compiler.getIfValid(key, 1L, 303L, s -> true);
+        assertNotNull(hit2);
+        Random rng2 = new Random(2L);
+        Random untouched2 = new Random(2L);
+        CompiledChainPlan.PreflightPlan<String, String> pre2 = hit2
+            .preflight(2L, Collections.singletonMap("item:root", 1L), Collections.<String, Long>emptyMap(), false);
+        assertFalse(pre2.ok);
+        assertEquals(CompiledChainPlan.FallbackReason.STOCK_CONTENTION, pre2.fallbackReason);
+        assertFalse(pre2.fallbackReason.isStaticUncompilable());
+        compiler.recordFallback(pre2.fallbackReason);
+        assertRngTailMatches(untouched2, rng2, "contended preflight must not touch RNG");
+
+        // Batch 3: stock = 2 -> immediate recovery on cached compiled plan
+        CompiledChainPlan<String, String, String> hit3 = compiler.getIfValid(key, 1L, 303L, s -> true);
+        assertNotNull(hit3);
+        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, hit3.status());
+        CompiledChainPlan.EvaluationResult<String, String> r3 = hit3.evaluate(
+            2L,
+            Collections.singletonMap("item:root", 2L),
+            Collections.<String, Long>emptyMap(),
+            0.0,
+            false,
+            new Random(3L));
+        assertTrue(r3.usedCompiledPlan);
+        assertEquals(2L, r3.executedRoots);
+        compiler.recordApplied();
+
+        assertEquals(3L, compiler.cacheLookups());
+        assertEquals(3L, compiler.cacheHits());
+        assertEquals(2L, compiler.appliedPlans());
+        assertEquals(0L, compiler.negativeCacheHits());
+        assertEquals(1L, compiler.fallbackCount(CompiledChainPlan.FallbackReason.STOCK_CONTENTION));
     }
 
     @Property(tries = 200)
@@ -389,6 +861,14 @@ class CenterCompiledChainGoldenPropertyTest {
         assertEquals(expectedReason, plan.fallbackReason(), "FallbackReason mismatch for mode " + violationMode);
         assertEquals(expectedReason, compiler.lastFallbackReason());
         assertEquals(1L, compiler.interpreterFallbacks());
+        assertEquals(1L, compiler.fallbackCount(expectedReason));
+
+        // Static uncompilable reason is negative-cached and increments negativeCacheHits on subsequent lookup.
+        CompiledChainPlan<String, String, String> cached = compiler
+            .getIfValid(key, 1L, 100L + violationMode, s -> true);
+        assertNotNull(cached);
+        assertEquals(CompiledChainPlan.CompileStatus.INTERPRETER_ONLY, cached.status());
+        assertEquals(1L, compiler.negativeCacheHits());
     }
 
     @Property(tries = 200)
@@ -418,13 +898,11 @@ class CenterCompiledChainGoldenPropertyTest {
             .compileAndCache(originalKey, true, 1L, steps, Collections.<String>emptySet());
         assertEquals(CompiledChainPlan.CompileStatus.COMPILED, compiled.status());
 
-        // Exact key + epoch + fingerprint hits the cache.
         CompiledChainPlan<String, String, String> hit = compiler
             .getIfValid(originalKey, epoch, fingerprint, step -> true);
         assertNotNull(hit);
         assertEquals(1L, compiler.compiledHits());
 
-        // Mutating any single cache-key dimension (or fingerprint) must never hit the stale plan.
         long lookupEpoch = epoch;
         long lookupFingerprint = fingerprint;
         CompiledChainPlan.PlanCacheKey<String> mutatedKey;
@@ -527,12 +1005,10 @@ class CenterCompiledChainGoldenPropertyTest {
             compiler.getIfValid(mutatedKey, lookupEpoch, lookupFingerprint, step -> true),
             "Mutated key must never hit stale plan");
 
-        // Also verify fingerprint mismatch on originalKey evicts immediately.
         compiler.compileAndCache(originalKey, true, 1L, steps, Collections.<String>emptySet());
         assertNull(compiler.getIfValid(originalKey, epoch, fingerprint ^ 0x55L, step -> true));
         assertEquals(0, compiler.cacheSize());
 
-        // Re-populate and verify O(1) invalidateOnEpoch clears the cache immediately.
         compiler.compileAndCache(originalKey, true, 1L, steps, Collections.<String>emptySet());
         assertEquals(1, compiler.cacheSize());
         compiler.invalidateOnEpoch(epoch + 1L);
@@ -614,127 +1090,42 @@ class CenterCompiledChainGoldenPropertyTest {
         assertEquals((long) (totalInserted - maxEntries), compiler.evictions());
     }
 
-    @Property(tries = 200)
-    void missingCatalystContendsAndPartialAuxStockConvergesWithoutConsumingCatalysts(
-        @ForAll @IntRange(min = 2, max = 40) int requestedRoots, @ForAll @IntRange(min = 1, max = 5) int auxPerRoot,
-        @ForAll @IntRange(min = 1, max = 39) int rawAffordableRoots, @ForAll boolean missingItemCatalyst,
-        @ForAll boolean missingFluidCatalyst, @ForAll long seed) {
+    // -------------------------------------------------------------------------
+    // Independent Step-by-Step Simulator & Helpers
+    // -------------------------------------------------------------------------
 
-        int affordableRoots = Math.max(1, Math.min(requestedRoots - 1, rawAffordableRoots));
-        List<CompiledChainPlan.ResourceAmount<String>> itemInputs = new ArrayList<>();
-        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:root", 1L, false));
-        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:aux", auxPerRoot, false));
-        itemInputs.add(new CompiledChainPlan.ResourceAmount<>("item:catalyst", 0L, true));
-
-        List<CompiledChainPlan.ResourceAmount<String>> fluidInputs = new ArrayList<>();
-        fluidInputs.add(new CompiledChainPlan.ResourceAmount<>("fluid:aux", 100L, false));
-        fluidInputs.add(new CompiledChainPlan.ResourceAmount<>("fluid:catalyst", 0L, true));
-
-        ChainCompiler.StepInput<String, String, String> step = new ChainCompiler.StepInput<>(
-            0,
-            1L,
-            0,
-            0,
-            "recipe:cat_test",
-            true,
-            true,
-            false,
-            false,
-            false,
-            false,
-            false,
-            1L,
-            itemInputs,
-            fluidInputs,
-            Collections
-                .singletonList(new CompiledChainPlan.ProbabilisticOutput<>("item:out", 1L, 10_000, false, false)),
-            Collections.<CompiledChainPlan.ResourceAmount<String>>emptyList(),
-            20,
-            32L,
-            true,
-            32L,
-            20.0,
-            100L,
-            64L);
-
-        ChainCompiler<String, String, String> compiler = new ChainCompiler<>(8);
-        CompiledChainPlan.PlanCacheKey<String> key = new CompiledChainPlan.PlanCacheKey<>(
-            1L,
-            777L,
-            1,
-            900,
-            128L,
-            false,
-            false,
-            false,
-            "item:root",
-            0,
-            0,
-            0L);
-        CompiledChainPlan<String, String, String> plan = compiler
-            .compileAndCache(key, true, 1L, Collections.singletonList(step), Collections.<String>emptySet());
-        assertEquals(CompiledChainPlan.CompileStatus.COMPILED, plan.status());
-
-        // Case 1: Missing catalyst must contend and execute 0 roots.
-        if (missingItemCatalyst || missingFluidCatalyst) {
-            Map<String, Long> items = new LinkedHashMap<>();
-            items.put("item:root", (long) requestedRoots);
-            items.put("item:aux", (long) requestedRoots * auxPerRoot);
-            if (!missingItemCatalyst) {
-                items.put("item:catalyst", 1L);
-            }
-            Map<String, Long> fluids = new LinkedHashMap<>();
-            fluids.put("fluid:aux", (long) requestedRoots * 100L);
-            if (!missingFluidCatalyst) {
-                fluids.put("fluid:catalyst", 100L);
-            }
-
-            CompiledChainPlan.EvaluationResult<String, String> missingResult = plan
-                .evaluate(requestedRoots, items, fluids, 0.0, false, new Random(seed));
-            assertFalse(missingResult.usedCompiledPlan, "Missing catalyst must not use compiled plan");
-            assertEquals(CompiledChainPlan.FallbackReason.STOCK_CONTENTION, missingResult.fallbackReason);
-            assertEquals(0L, missingResult.executedRoots);
-        }
-
-        // Case 2: Catalysts present, aux item stock limits execution to affordableRoots < requestedRoots.
-        Map<String, Long> partialItems = new LinkedHashMap<>();
-        partialItems.put("item:root", (long) requestedRoots);
-        long availableAux = (long) affordableRoots * auxPerRoot;
-        partialItems.put("item:aux", availableAux);
-        partialItems.put("item:catalyst", 1L);
-
-        Map<String, Long> fullFluids = new LinkedHashMap<>();
-        fullFluids.put("fluid:aux", (long) requestedRoots * 100L);
-        fullFluids.put("fluid:catalyst", 100L);
-
-        CompiledChainPlan.EvaluationResult<String, String> partialResult = plan
-            .evaluate(requestedRoots, partialItems, fullFluids, 0.0, false, new Random(seed));
-
-        assertTrue(partialResult.usedCompiledPlan);
-        assertEquals(CompiledChainPlan.FallbackReason.NONE, partialResult.fallbackReason);
-        assertEquals((long) affordableRoots, partialResult.executedRoots);
-
-        for (Map.Entry<String, Long> e : partialResult.consumedItems.entrySet()) {
-            long avail = partialItems.getOrDefault(e.getKey(), 0L);
-            assertTrue(e.getValue() <= avail, "Consumed item " + e.getKey() + " must not exceed available stock");
-        }
-        for (Map.Entry<String, Long> e : partialResult.consumedFluids.entrySet()) {
-            long avail = fullFluids.getOrDefault(e.getKey(), 0L);
-            assertTrue(e.getValue() <= avail, "Consumed fluid " + e.getKey() + " must not exceed available stock");
-        }
-        assertEquals(
-            0L,
-            partialResult.consumedItems.getOrDefault("item:catalyst", 0L)
-                .longValue());
-        assertEquals(
-            0L,
-            partialResult.consumedFluids.getOrDefault("fluid:catalyst", 0L)
-                .longValue());
+    private static void assertOutcomeEquals(SimOutcome expected,
+        CompiledChainPlan.EvaluationResult<String, String> actual, String context) {
+        assertTrue(actual.usedCompiledPlan, context + ": expected compiled plan");
+        assertEquals(CompiledChainPlan.FallbackReason.NONE, actual.fallbackReason, context);
+        assertEquals(expected.executedRoots, actual.executedRoots, context + ": executedRoots mismatch");
+        assertEquals(expected.consumedItems, actual.consumedItems, context + ": consumedItems mismatch");
+        assertEquals(expected.consumedFluids, actual.consumedFluids, context + ": consumedFluids mismatch");
+        assertEquals(expected.outputs, actual.outputs, context + ": outputs mismatch");
+        assertEquals(expected.bonuses, actual.bonuses, context + ": bonuses mismatch");
+        assertEquals(expected.outputFluids, actual.outputFluids, context + ": outputFluids mismatch");
+        assertEquals(expected.totalPathTicks, actual.totalPathTicks, TICK_EPSILON, context + ": totalPathTicks");
+        assertEquals(expected.workSteam, actual.workSteam, context + ": workSteam mismatch");
+        assertEquals(expected.recipeEnergy, actual.recipeEnergy, context + ": recipeEnergy mismatch");
+        assertEquals(expected.maxRequiredEut, actual.maxRequiredEut, context + ": maxRequiredEut mismatch");
+        assertEquals(expected.usedModuleMask, actual.usedModuleMask, context + ": usedModuleMask mismatch");
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers & Pure-Java Reference Node-by-Node Interpreter
-    // -------------------------------------------------------------------------
+    private static void assertRngTailMatches(Random expected, Random actual, String context) {
+        assertEquals(expected.nextLong(), actual.nextLong(), context + ": RNG tail nextLong mismatch");
+        assertEquals(
+            Double.doubleToRawLongBits(expected.nextGaussian()),
+            Double.doubleToRawLongBits(actual.nextGaussian()),
+            context + ": RNG tail nextGaussian(1) mismatch");
+        assertEquals(
+            Double.doubleToRawLongBits(expected.nextDouble()),
+            Double.doubleToRawLongBits(actual.nextDouble()),
+            context + ": RNG tail nextDouble mismatch");
+        assertEquals(
+            Double.doubleToRawLongBits(expected.nextGaussian()),
+            Double.doubleToRawLongBits(actual.nextGaussian()),
+            context + ": RNG tail nextGaussian(2) mismatch");
+    }
 
     private static ChainCompiler.StepInput<String, String, String> validLinearStep(int idx, String inKey,
         String outKey) {
@@ -799,105 +1190,142 @@ class CenterCompiledChainGoldenPropertyTest {
     private static void addLong(Map<String, Long> map, String key, long delta) {
         if (delta <= 0L) return;
         Long prev = map.get(key);
-        map.put(key, prev == null ? delta : prev + delta);
+        map.put(key, prev == null ? delta : Math.addExact(prev, delta));
     }
 
     /**
-     * Independent node-by-node reference interpreter matching step-wise execution, internal intermediate handoff,
-     * binomial sampling via {@link CenterBinomial#sample}, and resource/energy/steam accumulation.
+     * Independent step-by-step live-inventory simulator: binary-searches the maximum affordable
+     * batch count via direct step-by-step dry runs, then executes each step in order against live
+     * external and intermediate stocks while drawing RNG in exact step/slot order.
      */
-    private static ReferenceOutcome referenceInterpret(List<ChainCompiler.StepInput<String, String, String>> steps,
+    private static SimOutcome simulateStepByStep(List<ChainCompiler.StepInput<String, String, String>> steps,
         long rootUnit, long requestedRoots, Map<String, Long> availableItems, Map<String, Long> availableFluids,
         double mineralYieldBonus, boolean ignoreFluids, Random rng) {
 
-        long maxBatches = requestedRoots / rootUnit;
-        if (maxBatches <= 0L) {
-            return ReferenceOutcome.contended();
+        long hi = requestedRoots / rootUnit;
+        if (hi <= 0L) {
+            return SimOutcome.contended();
         }
+        long lo = 0L;
+        while (lo < hi) {
+            long mid = (lo + hi + 1L) >>> 1;
+            if (canExecuteBatches(steps, mid, availableItems, availableFluids, ignoreFluids)) {
+                lo = mid;
+            } else {
+                hi = mid - 1L;
+            }
+        }
+        if (lo <= 0L) {
+            return SimOutcome.contended();
+        }
+        long batches = lo;
 
-        // Simulate one unit batch node-by-node to compute exact external requirements and catalyst checks.
-        Map<String, Long> carriedItems = new LinkedHashMap<>();
-        Map<String, Long> carriedFluids = new LinkedHashMap<>();
-        Map<String, Long> unitExternalItems = new LinkedHashMap<>();
-        Map<String, Long> unitExternalFluids = new LinkedHashMap<>();
-        List<CompiledChainPlan.ProbabilisticOutput<String>> probabilisticOutputs = new ArrayList<>();
+        Map<String, Long> externalItems = new LinkedHashMap<>(availableItems);
+        Map<String, Long> externalFluids = new LinkedHashMap<>(availableFluids);
+        Map<String, Long> internalItems = new LinkedHashMap<>();
+        Map<String, Long> internalFluids = new LinkedHashMap<>();
+        Map<String, Long> consumedItems = new LinkedHashMap<>();
+        Map<String, Long> consumedFluids = new LinkedHashMap<>();
+        Map<String, Long> probOutputs = new LinkedHashMap<>();
+        Map<String, Long> bonuses = new LinkedHashMap<>();
 
-        double pathTicksPerUnit = 0.0;
-        long workSteamPerUnit = 0L;
-        long recipeEnergyPerUnit = 0L;
+        double totalPathTicks = 0.0;
+        long workSteam = 0L;
+        long recipeEnergy = 0L;
         long maxRequiredEut = 0L;
         int usedModuleMask = 0;
+        double effectiveBonus = Math.max(0.0, mineralYieldBonus);
 
         for (ChainCompiler.StepInput<String, String, String> step : steps) {
-            long mult = step.unitInputMultiplier;
+            long stepExecs = Math.multiplyExact(batches, step.unitInputMultiplier);
 
             for (CompiledChainPlan.ResourceAmount<String> in : step.itemInputs) {
-                if (in.catalyst) {
-                    if (availableItems.getOrDefault(in.key, 0L) <= 0L) {
-                        return ReferenceOutcome.contended();
-                    }
-                } else if (in.amount > 0L) {
-                    long req = in.amount * mult;
-                    long fromPrev = Math.min(carriedItems.getOrDefault(in.key, 0L), req);
-                    if (fromPrev > 0L) {
-                        long rem = carriedItems.get(in.key) - fromPrev;
-                        if (rem == 0L) carriedItems.remove(in.key);
-                        else carriedItems.put(in.key, rem);
-                    }
-                    long external = req - fromPrev;
-                    if (external > 0L) {
-                        addLong(unitExternalItems, in.key, external);
-                    }
+                if (in.catalyst || in.amount <= 0L) continue;
+                long need = Math.multiplyExact(in.amount, stepExecs);
+                long fromInternal = Math.min(internalItems.getOrDefault(in.key, 0L), need);
+                if (fromInternal > 0L) {
+                    long rem = internalItems.get(in.key) - fromInternal;
+                    if (rem == 0L) internalItems.remove(in.key);
+                    else internalItems.put(in.key, rem);
+                }
+                long fromExternal = need - fromInternal;
+                if (fromExternal > 0L) {
+                    externalItems.put(in.key, externalItems.getOrDefault(in.key, 0L) - fromExternal);
+                    addLong(consumedItems, in.key, fromExternal);
                 }
             }
 
             if (!ignoreFluids) {
                 for (CompiledChainPlan.ResourceAmount<String> fin : step.fluidInputs) {
-                    if (fin.catalyst) {
-                        if (availableFluids.getOrDefault(fin.key, 0L) <= 0L) {
-                            return ReferenceOutcome.contended();
-                        }
-                    } else if (fin.amount > 0L) {
-                        long req = fin.amount * mult;
-                        long fromPrev = Math.min(carriedFluids.getOrDefault(fin.key, 0L), req);
-                        if (fromPrev > 0L) {
-                            long rem = carriedFluids.get(fin.key) - fromPrev;
-                            if (rem == 0L) carriedFluids.remove(fin.key);
-                            else carriedFluids.put(fin.key, rem);
-                        }
-                        long external = req - fromPrev;
-                        if (external > 0L) {
-                            addLong(unitExternalFluids, fin.key, external);
-                        }
+                    if (fin.catalyst || fin.amount <= 0L) continue;
+                    long need = Math.multiplyExact(fin.amount, stepExecs);
+                    long fromInternal = Math.min(internalFluids.getOrDefault(fin.key, 0L), need);
+                    if (fromInternal > 0L) {
+                        long rem = internalFluids.get(fin.key) - fromInternal;
+                        if (rem == 0L) internalFluids.remove(fin.key);
+                        else internalFluids.put(fin.key, rem);
+                    }
+                    long fromExternal = need - fromInternal;
+                    if (fromExternal > 0L) {
+                        externalFluids.put(fin.key, externalFluids.getOrDefault(fin.key, 0L) - fromExternal);
+                        addLong(consumedFluids, fin.key, fromExternal);
                     }
                 }
             }
 
             for (CompiledChainPlan.ProbabilisticOutput<String> out : step.itemOutputs) {
-                if (out.amount <= 0L || out.chanceBasisPoints <= 0) continue;
+                if (out.amountPerTrial <= 0L || out.chanceBasisPoints <= 0) continue;
                 if (out.chanceBasisPoints >= 10_000 && !out.mineralYieldEligible && !out.bonusSlot) {
-                    addLong(carriedItems, out.key, out.amount * mult);
+                    long qty = Math
+                        .multiplyExact(Math.multiplyExact(out.amountPerTrial, out.trialsPerRootUnit), stepExecs);
+                    addLong(internalItems, out.key, qty);
                 } else {
-                    probabilisticOutputs.add(
-                        new CompiledChainPlan.ProbabilisticOutput<>(
-                            out.key,
-                            out.amount * mult,
-                            out.chanceBasisPoints,
-                            out.mineralYieldEligible,
-                            out.bonusSlot));
+                    long totalTrials = Math.multiplyExact(stepExecs, out.trialsPerRootUnit);
+                    double chance = out.chanceBasisPoints / 10000.0;
+                    long ordinaryTrials = CenterBinomial.samplePlannerLong(rng, totalTrials, chance);
+                    long ordinaryAmount = Math.multiplyExact(ordinaryTrials, out.amountPerTrial);
+                    if (ordinaryAmount > 0L) {
+                        addLong(probOutputs, out.key, ordinaryAmount);
+                    }
+                    if (effectiveBonus > 0.0 && out.mineralYieldEligible) {
+                        long extraAmount = 0L;
+                        if (chance > 0.0 && chance < 1.0) {
+                            long remainingTrials = totalTrials - ordinaryTrials;
+                            if (remainingTrials > 0L) {
+                                double bonusProb = Math.min(1.0 - chance, chance * effectiveBonus) / (1.0 - chance);
+                                long extraTrials = CenterBinomial.samplePlannerLong(rng, remainingTrials, bonusProb);
+                                extraAmount = Math.multiplyExact(extraTrials, out.amountPerTrial);
+                            }
+                        } else if (chance >= 1.0 && ordinaryAmount > 0L) {
+                            long guaranteedMult = (long) Math.floor(effectiveBonus);
+                            double fractional = effectiveBonus - guaranteedMult;
+                            long guaranteedExtra = Math.multiplyExact(ordinaryAmount, guaranteedMult);
+                            long sampledExtra = fractional > 0.0
+                                ? CenterBinomial.samplePlannerLong(rng, ordinaryAmount, fractional)
+                                : 0L;
+                            extraAmount = Math.addExact(guaranteedExtra, sampledExtra);
+                        }
+                        if (extraAmount > 0L) {
+                            addLong(probOutputs, out.key, extraAmount);
+                            if (out.bonusSlot) {
+                                addLong(bonuses, out.key, extraAmount);
+                            }
+                        }
+                    }
                 }
             }
 
             for (CompiledChainPlan.ResourceAmount<String> fout : step.fluidOutputs) {
                 if (fout.amount > 0L) {
-                    addLong(carriedFluids, fout.key, fout.amount * mult);
+                    addLong(internalFluids, fout.key, Math.multiplyExact(fout.amount, stepExecs));
                 }
             }
 
-            pathTicksPerUnit += Math.max(0.0, step.stepTimeTicks) * mult;
-            workSteamPerUnit += Math.max(0L, step.stepSteamPerExec) * mult;
+            totalPathTicks += Math.max(0.0, step.stepTimeTicks) * stepExecs;
+            workSteam = Math.addExact(workSteam, Math.multiplyExact(Math.max(0L, step.stepSteamPerExec), stepExecs));
             if (step.billsEnergy) {
-                recipeEnergyPerUnit += Math.max(0L, step.stepEnergyPerExec) * mult;
+                recipeEnergy = Math
+                    .addExact(recipeEnergy, Math.multiplyExact(Math.max(0L, step.stepEnergyPerExec), stepExecs));
             }
             if (step.requiredEnergyTierEut > maxRequiredEut) {
                 maxRequiredEut = step.requiredEnergyTierEut;
@@ -907,95 +1335,75 @@ class CenterCompiledChainGoldenPropertyTest {
             }
         }
 
-        // Converge affordable batches against external stock.
-        long batches = maxBatches;
-        for (Map.Entry<String, Long> e : unitExternalItems.entrySet()) {
-            long avail = availableItems.getOrDefault(e.getKey(), 0L);
-            batches = Math.min(batches, avail / e.getValue());
-        }
-        if (!ignoreFluids) {
-            for (Map.Entry<String, Long> e : unitExternalFluids.entrySet()) {
-                long avail = availableFluids.getOrDefault(e.getKey(), 0L);
-                batches = Math.min(batches, avail / e.getValue());
-            }
-        }
-        if (batches <= 0L) {
-            return ReferenceOutcome.contended();
+        Map<String, Long> finalOutputs = new LinkedHashMap<>(internalItems);
+        for (Map.Entry<String, Long> e : probOutputs.entrySet()) {
+            addLong(finalOutputs, e.getKey(), e.getValue());
         }
 
-        Map<String, Long> consumedItems = new LinkedHashMap<>();
-        for (Map.Entry<String, Long> e : unitExternalItems.entrySet()) {
-            consumedItems.put(e.getKey(), e.getValue() * batches);
-        }
-        Map<String, Long> consumedFluids = new LinkedHashMap<>();
-        if (!ignoreFluids) {
-            for (Map.Entry<String, Long> e : unitExternalFluids.entrySet()) {
-                consumedFluids.put(e.getKey(), e.getValue() * batches);
-            }
-        }
-
-        Map<String, Long> outputs = new LinkedHashMap<>();
-        for (Map.Entry<String, Long> e : carriedItems.entrySet()) {
-            addLong(outputs, e.getKey(), e.getValue() * batches);
-        }
-
-        Map<String, Long> bonuses = new LinkedHashMap<>();
-        double effectiveBonus = Math.max(0.0, mineralYieldBonus);
-        for (CompiledChainPlan.ProbabilisticOutput<String> pout : probabilisticOutputs) {
-            double chance = pout.chanceBasisPoints / 10000.0;
-            int trials = Math.toIntExact(batches);
-            long ordinaryTrials = (chance >= 1.0) ? trials : CenterBinomial.sample(rng, trials, chance);
-            long ordinaryAmount = ordinaryTrials * pout.amount;
-            if (ordinaryAmount > 0L) {
-                addLong(outputs, pout.key, ordinaryAmount);
-            }
-            if (effectiveBonus > 0.0 && pout.mineralYieldEligible) {
-                long extraAmount = 0L;
-                if (chance > 0.0 && chance < 1.0) {
-                    long remaining = batches - ordinaryTrials;
-                    if (remaining > 0L) {
-                        double bonusProb = Math.min(1.0 - chance, chance * effectiveBonus) / (1.0 - chance);
-                        long extraTrials = CenterBinomial.sample(rng, Math.toIntExact(remaining), bonusProb);
-                        extraAmount = extraTrials * pout.amount;
-                    }
-                } else if (chance >= 1.0 && ordinaryAmount > 0L) {
-                    long guaranteedMultiplier = (long) Math.floor(effectiveBonus);
-                    double fractionalBonus = effectiveBonus - guaranteedMultiplier;
-                    long guaranteedExtra = ordinaryAmount * guaranteedMultiplier;
-                    long sampledExtra = fractionalBonus > 0.0
-                        ? CenterBinomial.sample(rng, Math.toIntExact(ordinaryAmount), fractionalBonus)
-                        : 0L;
-                    extraAmount = guaranteedExtra + sampledExtra;
-                }
-                if (extraAmount > 0L) {
-                    addLong(outputs, pout.key, extraAmount);
-                    if (pout.bonusSlot) {
-                        addLong(bonuses, pout.key, extraAmount);
-                    }
-                }
-            }
-        }
-
-        Map<String, Long> outputFluids = new LinkedHashMap<>();
-        for (Map.Entry<String, Long> e : carriedFluids.entrySet()) {
-            addLong(outputFluids, e.getKey(), e.getValue() * batches);
-        }
-
-        return new ReferenceOutcome(
-            batches * rootUnit,
+        return new SimOutcome(
+            Math.multiplyExact(batches, rootUnit),
             consumedItems,
             consumedFluids,
-            outputs,
+            finalOutputs,
             bonuses,
-            outputFluids,
-            pathTicksPerUnit * batches,
-            workSteamPerUnit * batches,
-            recipeEnergyPerUnit * batches,
+            internalFluids,
+            totalPathTicks,
+            workSteam,
+            recipeEnergy,
             maxRequiredEut,
             usedModuleMask);
     }
 
-    private static final class ReferenceOutcome {
+    private static boolean canExecuteBatches(List<ChainCompiler.StepInput<String, String, String>> steps, long batches,
+        Map<String, Long> availableItems, Map<String, Long> availableFluids, boolean ignoreFluids) {
+        Map<String, Long> stockItems = new LinkedHashMap<>(availableItems);
+        Map<String, Long> stockFluids = new LinkedHashMap<>(availableFluids);
+        try {
+            for (ChainCompiler.StepInput<String, String, String> step : steps) {
+                long stepExecs = Math.multiplyExact(batches, step.unitInputMultiplier);
+                for (CompiledChainPlan.ResourceAmount<String> in : step.itemInputs) {
+                    if (in.catalyst) {
+                        if (stockItems.getOrDefault(in.key, 0L) < Math.max(1L, in.amount)) return false;
+                    } else if (in.amount > 0L) {
+                        long need = Math.multiplyExact(in.amount, stepExecs);
+                        long have = stockItems.getOrDefault(in.key, 0L);
+                        if (have < need) return false;
+                        stockItems.put(in.key, have - need);
+                    }
+                }
+                if (!ignoreFluids) {
+                    for (CompiledChainPlan.ResourceAmount<String> fin : step.fluidInputs) {
+                        if (fin.catalyst) {
+                            if (stockFluids.getOrDefault(fin.key, 0L) < Math.max(1L, fin.amount)) return false;
+                        } else if (fin.amount > 0L) {
+                            long need = Math.multiplyExact(fin.amount, stepExecs);
+                            long have = stockFluids.getOrDefault(fin.key, 0L);
+                            if (have < need) return false;
+                            stockFluids.put(fin.key, have - need);
+                        }
+                    }
+                }
+                for (CompiledChainPlan.ProbabilisticOutput<String> out : step.itemOutputs) {
+                    if (out.amountPerTrial <= 0L || out.chanceBasisPoints <= 0) continue;
+                    if (out.chanceBasisPoints >= 10_000 && !out.mineralYieldEligible && !out.bonusSlot) {
+                        long qty = Math
+                            .multiplyExact(Math.multiplyExact(out.amountPerTrial, out.trialsPerRootUnit), stepExecs);
+                        addLong(stockItems, out.key, qty);
+                    }
+                }
+                for (CompiledChainPlan.ResourceAmount<String> fout : step.fluidOutputs) {
+                    if (fout.amount > 0L) {
+                        addLong(stockFluids, fout.key, Math.multiplyExact(fout.amount, stepExecs));
+                    }
+                }
+            }
+            return true;
+        } catch (ArithmeticException overflow) {
+            return false;
+        }
+    }
+
+    private static final class SimOutcome {
 
         final long executedRoots;
         final Map<String, Long> consumedItems;
@@ -1009,7 +1417,7 @@ class CenterCompiledChainGoldenPropertyTest {
         final long maxRequiredEut;
         final int usedModuleMask;
 
-        ReferenceOutcome(long executedRoots, Map<String, Long> consumedItems, Map<String, Long> consumedFluids,
+        SimOutcome(long executedRoots, Map<String, Long> consumedItems, Map<String, Long> consumedFluids,
             Map<String, Long> outputs, Map<String, Long> bonuses, Map<String, Long> outputFluids, double totalPathTicks,
             long workSteam, long recipeEnergy, long maxRequiredEut, int usedModuleMask) {
             this.executedRoots = executedRoots;
@@ -1025,8 +1433,8 @@ class CenterCompiledChainGoldenPropertyTest {
             this.usedModuleMask = usedModuleMask;
         }
 
-        static ReferenceOutcome contended() {
-            return new ReferenceOutcome(
+        static SimOutcome contended() {
+            return new SimOutcome(
                 0L,
                 Collections.<String, Long>emptyMap(),
                 Collections.<String, Long>emptyMap(),

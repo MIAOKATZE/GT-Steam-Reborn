@@ -72,6 +72,7 @@ public final class CenterStructure {
     private static final int[] SERVICE_PORT_X = { 3, -3, 5, -5, 7, -7, -6 };
     private static final String SERVICE_TOWER = "tower-service-";
     static final int TOWER_TIERS = 6;
+    static final int SLOW_PORT_POLL_TICKS = 100;
     private static final Map<String, Shape> SHAPES = new HashMap<>();
     private static final int MAX_FOOTPRINT_CACHE = 128;
     final WeakReference<CenterStructure> scanQueueReference = new WeakReference<>(this);
@@ -195,13 +196,18 @@ public final class CenterStructure {
 
     private static final class SavedFormation {
 
-        final ForgeDirection facing;
-        final int dimension, x, y, z, tier, sectors;
-        final boolean service;
-        final long modules;
+        ForgeDirection facing;
+        int dimension, x, y, z, tier, sectors;
+        boolean service;
+        long modules;
 
         SavedFormation(ForgeDirection facing, int dimension, int x, int y, int z, int tier, boolean service,
             int sectors, long modules) {
+            set(facing, dimension, x, y, z, tier, service, sectors, modules);
+        }
+
+        void set(ForgeDirection facing, int dimension, int x, int y, int z, int tier, boolean service, int sectors,
+            long modules) {
             this.facing = facing;
             this.dimension = dimension;
             this.x = x;
@@ -242,22 +248,36 @@ public final class CenterStructure {
     }
 
     Geometry geometry(IGregTechTileEntity te) {
-        Frame frame = new Frame(te);
         int tier = tier(te), mask = sectorMask(te);
-        if (geometry != null && geometryIdentity.matches(frame)
+        if (geometry != null && geometryIdentity != null
+            && geometryIdentity.matches(te)
             && geometryIdentity.tier == tier
             && geometryIdentity.sectors == mask
             && geometryIdentity.service == serviceFront) return geometry;
-        geometryIdentity = new SavedFormation(
-            frame.facing,
-            frame.world.provider.dimensionId,
-            frame.x,
-            frame.y,
-            frame.z,
-            tier,
-            serviceFront,
-            mask,
-            0);
+        Frame frame = cachedPortFrame(te);
+        if (geometryIdentity == null) {
+            geometryIdentity = new SavedFormation(
+                frame.facing,
+                frame.world.provider.dimensionId,
+                frame.x,
+                frame.y,
+                frame.z,
+                tier,
+                serviceFront,
+                mask,
+                0);
+        } else {
+            geometryIdentity.set(
+                frame.facing,
+                frame.world.provider.dimensionId,
+                frame.x,
+                frame.y,
+                frame.z,
+                tier,
+                serviceFront,
+                mask,
+                0);
+        }
         if (tier < 0 || mask == 0) return geometry = new Geometry(frame.x + 0.5f, frame.y + 0.5f, frame.z + 0.5f, 0);
         int minX = 0, maxX = 0, minY = 0, maxY = 0, minZ = 0, maxZ = 0;
         for (Shape piece : formedPieces(tier, mask, serviceFront)) {
@@ -336,8 +356,20 @@ public final class CenterStructure {
             && identity.service == serviceFront;
     }
 
-    private SavedFormation evidenceIdentity(IGregTechTileEntity te, int sectors) {
-        return new SavedFormation(
+    private SavedFormation updateIdentity(SavedFormation target, IGregTechTileEntity te, int sectors) {
+        if (target == null) {
+            return new SavedFormation(
+                te.getFrontFacing(),
+                te.getWorld().provider.dimensionId,
+                te.getXCoord(),
+                te.getYCoord(),
+                te.getZCoord(),
+                towerTier,
+                serviceFront,
+                sectors,
+                0);
+        }
+        target.set(
             te.getFrontFacing(),
             te.getWorld().provider.dimensionId,
             te.getXCoord(),
@@ -347,6 +379,7 @@ public final class CenterStructure {
             serviceFront,
             sectors,
             0);
+        return target;
     }
 
     private void invalidateReadiness() {
@@ -361,7 +394,7 @@ public final class CenterStructure {
 
     private boolean probePorts(IGregTechTileEntity te, boolean checkIdentity) {
         long revision = readinessRevision;
-        boolean available = knownPortsReady(new Frame(te), checkIdentity);
+        boolean available = knownPortsReady(cachedPortFrame(te), checkIdentity);
         if (revision != readinessRevision) return false;
         publishPortEvidence(te, available, revision);
         return available;
@@ -372,14 +405,14 @@ public final class CenterStructure {
             && evidenceMatches(te, footprintEvidenceWorld, footprintEvidenceIdentity)
             && footprintEvidenceIdentity.sectors == expectedSectors) return footprintAvailable;
         long revision = readinessRevision;
-        Frame frame = new Frame(te);
+        Frame frame = cachedPortFrame(te);
         boolean available = footprintLoaded(towerShape(towerTier, serviceFront), frame, 0, 0, 0);
         for (int i = 0; i < sectors.length && available; i++)
             if ((expectedSectors & 1 << i) != 0) available = footprintLoaded(shape("sector-" + i), frame, 0, 0, 0);
         if (revision != readinessRevision) return false;
         footprintAvailable = available;
         footprintEvidenceWorld = te.getWorld();
-        footprintEvidenceIdentity = evidenceIdentity(te, expectedSectors);
+        footprintEvidenceIdentity = updateIdentity(footprintEvidenceIdentity, te, expectedSectors);
         footprintEvidenceRevision = revision;
         return available;
     }
@@ -496,14 +529,14 @@ public final class CenterStructure {
             if ((required & 1 << i) != 0 && !sectors[i].isFastSweep()) sectors[i].requestFastSweep();
     }
 
-    /** Spread the existing 20-tick identity fallback over known ports, without renewing partial evidence. */
+    /** Spread the slow identity fallback over known ports, without renewing partial evidence. */
     boolean hatchesNeedBinding(IGregTechTileEntity te) {
         if (hatchesDirty || te == null) return true;
         long now = te.getWorld()
             .getTotalWorldTime();
         if (now == portIdentityTick) return false;
-        long elapsed = portIdentityTick == Long.MIN_VALUE || now < portIdentityTick ? 20
-            : Math.min(20, now - portIdentityTick);
+        long elapsed = portIdentityTick == Long.MIN_VALUE || now < portIdentityTick ? SLOW_PORT_POLL_TICKS
+            : Math.min(SLOW_PORT_POLL_TICKS, now - portIdentityTick);
         portIdentityTick = now;
         if (polledPorts.length == 0) return hatchesDirty;
         Frame frame = null;
@@ -513,8 +546,8 @@ public final class CenterStructure {
                 portPollRevision = readinessRevision;
                 portPollAvailable = true;
             }
-            int advance = (int) Math.min(elapsed, 20 - portPollPhase);
-            int end = (int) ((long) polledPorts.length * (portPollPhase + advance) / 20);
+            int advance = (int) Math.min(elapsed, SLOW_PORT_POLL_TICKS - portPollPhase);
+            int end = (int) ((long) polledPorts.length * (portPollPhase + advance) / SLOW_PORT_POLL_TICKS);
             if (end > portPollCursor) {
                 if (frame == null) {
                     frame = cachedPortFrame(te);
@@ -536,7 +569,7 @@ public final class CenterStructure {
             }
             elapsed -= advance;
             portPollPhase += advance;
-            if (portPollPhase == 20) {
+            if (portPollPhase == SLOW_PORT_POLL_TICKS) {
                 if (portPollRevision == readinessRevision) publishPortEvidence(te, portPollAvailable, portPollRevision);
                 portPollPhase = portPollCursor = 0;
             }
@@ -559,7 +592,7 @@ public final class CenterStructure {
     private void publishPortEvidence(IGregTechTileEntity te, boolean available, long revision) {
         portsAvailable = available;
         portEvidenceWorld = te.getWorld();
-        portEvidenceIdentity = evidenceIdentity(te, 0);
+        portEvidenceIdentity = updateIdentity(portEvidenceIdentity, te, 0);
         portEvidenceRevision = revision;
     }
 
@@ -740,7 +773,7 @@ public final class CenterStructure {
         int previousSectors = formedSectors;
         try {
             migrateLegacy(te, claims);
-            scanStructure(te, new Frame(te), claims);
+            scanStructure(te, cachedPortFrame(te), claims);
             boolean completedProof = completed != completedScans();
             if (completedProof) lastProofTick = world.getTotalWorldTime();
             if (completedProof || previousSectors != formedSectors) invalidateReadiness();
@@ -765,16 +798,21 @@ public final class CenterStructure {
         geometryDirty = false;
         if (witnessIdentity == null || !witnessIdentity.matches(frame)) {
             failures.clear();
-            witnessIdentity = new SavedFormation(
-                frame.facing,
-                frame.world.provider.dimensionId,
-                frame.x,
-                frame.y,
-                frame.z,
-                -1,
-                false,
-                0,
-                0);
+            if (witnessIdentity == null) {
+                witnessIdentity = new SavedFormation(
+                    frame.facing,
+                    frame.world.provider.dimensionId,
+                    frame.x,
+                    frame.y,
+                    frame.z,
+                    -1,
+                    false,
+                    0,
+                    0);
+            } else {
+                witnessIdentity
+                    .set(frame.facing, frame.world.provider.dimensionId, frame.x, frame.y, frame.z, -1, false, 0, 0);
+            }
         }
         if (attachClaims || te.getFrontFacing() != facing) claims.track(frame, this);
         if (attachClaims) {
@@ -783,6 +821,7 @@ public final class CenterStructure {
         if (te.getFrontFacing() != facing) {
             removeTowerFireboxes(te);
             failures.clear();
+            hatchesDirty = true;
             facing = te.getFrontFacing();
             towerTier = -1;
             tower.reset();
@@ -926,17 +965,26 @@ public final class CenterStructure {
                 formedSectors |= 1 << i;
             }
         }
-        savedFormation = waitingSectors == 0 && waitingModules == 0 ? null
-            : new SavedFormation(
-                saved.facing,
-                saved.dimension,
-                saved.x,
-                saved.y,
-                saved.z,
-                saved.tier,
-                saved.service,
-                waitingSectors,
-                waitingModules);
+        if (waitingSectors == 0 && waitingModules == 0) {
+            savedFormation = null;
+        } else if (saved.sectors != waitingSectors || saved.modules != waitingModules) {
+            if (saved != lastFormation) {
+                saved.sectors = waitingSectors;
+                saved.modules = waitingModules;
+                savedFormation = saved;
+            } else {
+                savedFormation = new SavedFormation(
+                    saved.facing,
+                    saved.dimension,
+                    saved.x,
+                    saved.y,
+                    saved.z,
+                    saved.tier,
+                    saved.service,
+                    waitingSectors,
+                    waitingModules);
+            }
+        }
     }
 
     private void bindPortIdentity(Frame frame) {
@@ -947,16 +995,29 @@ public final class CenterStructure {
         knownPorts.clear();
         portIndexReady = portIndexUnknown = false;
         portIndexCursor = 0;
-        portIdentity = new SavedFormation(
-            frame.facing,
-            frame.world.provider.dimensionId,
-            frame.x,
-            frame.y,
-            frame.z,
-            towerTier,
-            serviceFront,
-            0,
-            0);
+        if (portIdentity == null || portIdentity == savedFormation || portIdentity == lastFormation) {
+            portIdentity = new SavedFormation(
+                frame.facing,
+                frame.world.provider.dimensionId,
+                frame.x,
+                frame.y,
+                frame.z,
+                towerTier,
+                serviceFront,
+                0,
+                0);
+        } else {
+            portIdentity.set(
+                frame.facing,
+                frame.world.provider.dimensionId,
+                frame.x,
+                frame.y,
+                frame.z,
+                towerTier,
+                serviceFront,
+                0,
+                0);
+        }
     }
 
     /** Old saves discover port blocks once, in bounded slices, without adding another monitor slice to that tick. */
@@ -1363,13 +1424,23 @@ public final class CenterStructure {
 
     private void migrateLegacy(IGregTechTileEntity te, CenterClaims claims) {
         Frame frame = new Frame(te);
+        int scannedModules = 0;
         for (int slot = 0; slot < modules.length; slot++) {
             ModuleCheck module = modules[slot];
-            if (module != null && module.receiptLoaded) claims.retireLegacy(frame, slot, module.resource);
+            if (module != null) {
+                scannedModules++;
+                if (module.receiptLoaded) claims.retireLegacy(frame, slot, module.resource);
+            }
+        }
+        if (scannedModules > 0) {
+            CenterTickTiming.recordOps(te, 0, scannedModules, 0, 0, 0, 0, 0);
         }
         long revision = moduleRevision;
         claims.migrateLegacy(frame, this, CriticalStructureMonitor.MAX_INITIAL_CHECKS_PER_TICK);
-        if (revision != moduleRevision) te.markDirty();
+        if (revision != moduleRevision) {
+            CenterTickTiming.recordOps(te, 0, 0, 0, 1, 0, 0, 0);
+            te.markDirty();
+        }
         for (int slot = 0; slot < modules.length; slot++) {
             ModuleCheck module = modules[slot];
             if (module == null || module.virtual || claims.hasLegacy(frame, slot)) continue;
@@ -1378,6 +1449,7 @@ public final class CenterStructure {
             module.virtual = true;
             if (unconvertedModuleCount > 0) unconvertedModuleCount--;
             moduleRevision++;
+            CenterTickTiming.recordOps(te, 0, 0, 0, 1, 0, 0, 0);
             te.markDirty();
         }
         legacyClaimsEmpty = !claims.migrationPending(frame) && unconvertedModuleCount == 0;

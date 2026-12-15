@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -25,16 +26,19 @@ import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.SyncHandler;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault.FaultResolutionResult;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraphPreview;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterTickTiming;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** Streamlined linear-chain sync handler with Kahn DAG cycle rejection and preset bundle import. */
 final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
@@ -65,7 +69,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         REDO,
         ASSEMBLY,
         RESET_LEDGER,
-        QUEUE
+        QUEUE,
+        CLEAR_FAULT,
+        WRITEOFF_FAULT
     }
 
     private static final Action[] ACTIONS = Action.values();
@@ -116,8 +122,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private final Deque<Change> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
     private final MTEMineralIntegrationCenter machine;
     private final PanelSyncManager manager;
-    private final EntityPlayer player;
-    private final NetHandlerPlayServer connection;
+    private EntityPlayer player;
+    private NetHandlerPlayServer connection;
+    private final boolean faultOnly;
     private final AtomicLong generation = new AtomicLong();
     private final AtomicBoolean queued = new AtomicBoolean();
 
@@ -140,15 +147,37 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private String lastCycleError = "";
 
     CenterGraphSync(MTEMineralIntegrationCenter machine, PanelSyncManager manager, EntityPlayer player) {
+        this(machine, manager, player, false);
+    }
+
+    CenterGraphSync(MTEMineralIntegrationCenter machine, PanelSyncManager manager, EntityPlayer player,
+        boolean faultOnly) {
         this.machine = machine;
         this.manager = manager;
         this.player = player;
-        connection = ServerPacketAuthority.connection(player);
-        manager.addOpenListener(ignored -> {
+        this.faultOnly = faultOnly;
+        this.connection = player != null ? ServerPacketAuthority.connection(player) : null;
+        manager.addOpenListener(openedPlayer -> {
+            if (openedPlayer != null) {
+                this.player = openedPlayer;
+                this.connection = ServerPacketAuthority.connection(openedPlayer);
+            }
             generation.incrementAndGet();
             undo.clear();
             redo.clear();
         });
+    }
+
+    private EntityPlayer resolvedPlayer() {
+        if (player != null) return player;
+        if (manager.getContainer() != null) {
+            EntityPlayer bound = manager.getPlayer();
+            if (bound != null) {
+                player = bound;
+                connection = ServerPacketAuthority.connection(bound);
+            }
+        }
+        return player;
     }
 
     Snapshot snapshot() {
@@ -219,14 +248,45 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         });
     }
 
+    void resolveFault(boolean writeOff, String faultId) {
+        if (waiting) return;
+        String safeId = faultId == null ? "" : faultId.trim();
+        if (safeId.isEmpty() || safeId.length() > MAX_TEXT) {
+            setStatus("status.fault_invalid_id");
+            return;
+        }
+        waiting = true;
+        cycleError = "";
+        setStatus("status.saving");
+        Action action = writeOff ? Action.WRITEOFF_FAULT : Action.CLEAR_FAULT;
+        sync(EDIT, buffer -> {
+            buffer.writeByte(action.ordinal());
+            buffer.writeLong(snapshot.revision());
+            buffer.writeLong(-1L);
+            buffer.writeInt(0);
+            buffer.writeInt(0);
+            buffer.writeStringToBuffer(safeId);
+        });
+    }
+
+    private void recordPacketSend(int count) {
+        if (count <= 0) return;
+        IGregTechTileEntity te = machine.getBaseMetaTileEntity();
+        if (te != null && !te.isClientSide()) {
+            CenterTickTiming.recordOps(te, 0, 0, 0, 0, count, 0, 0);
+        }
+    }
+
     @Override
     public void detectAndSendChanges(boolean init) {
+        EntityPlayer p = resolvedPlayer();
         if (init || --nextStatePoll <= 0) {
             nextStatePoll = 10;
             sendTerminal(init);
         }
+        if (faultOnly || p == null) return;
         long revision = machine.graphRevision();
-        boolean writable = machine.canEditGraphs(player);
+        boolean writable = machine.canEditGraphs(p);
         if (!init && sentRevision == revision && sentWritable == writable && --nextCapacityPoll > 0) return;
         int capacity = machine.graphCapacity();
         nextCapacityPoll = 10;
@@ -235,10 +295,12 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private void sendTerminal(boolean init) {
-        NBTTagCompound state = machine.terminalState();
-        long ledgerRevision = machine.terminalLedgerRevision();
+        EntityPlayer p = resolvedPlayer();
+        NBTTagCompound state = faultOnly ? machine.operationStatus() : machine.terminalState();
+        state.setBoolean("CanResolveFault", p != null && machine.canResolveFault(p));
+        long ledgerRevision = faultOnly ? sentLedgerRevision : machine.terminalLedgerRevision();
         boolean stateChanged = init || !state.equals(sentTerminal);
-        boolean ledgerChanged = init || ledgerRevision != sentLedgerRevision;
+        boolean ledgerChanged = !faultOnly && (init || ledgerRevision != sentLedgerRevision);
         if (!stateChanged && !ledgerChanged) return;
         NBTTagCompound message = new NBTTagCompound();
         if (stateChanged) message.setTag("State", state);
@@ -247,6 +309,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             byte[] payload = CompressedStreamTools.compress(message);
             if (payload.length > 1_048_576) throw new IOException("Mineral terminal payload exceeds its bound");
             syncToClient(TERMINAL, buffer -> buffer.writeBytes(payload));
+            recordPacketSend(1);
             sentTerminal = state;
             sentLedgerRevision = ledgerRevision;
         } catch (IOException error) {
@@ -276,11 +339,13 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             buffer.writeBoolean(writable);
             buffer.writeByte(payloads.size());
         });
+        recordPacketSend(1);
         for (byte[] payload : payloads) {
             syncToClient(GRAPH, buffer -> {
                 buffer.writeInt(payload.length);
                 buffer.writeBytes(payload);
             });
+            recordPacketSend(1);
         }
     }
 
@@ -352,7 +417,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private static boolean isTerminalAction(Action action) {
-        return action == Action.ASSEMBLY || action == Action.RESET_LEDGER || action == Action.QUEUE;
+        return action == Action.ASSEMBLY || action == Action.RESET_LEDGER
+            || action == Action.QUEUE
+            || action == Action.CLEAR_FAULT
+            || action == Action.WRITEOFF_FAULT;
     }
 
     private void sendRejectReceipt(Action action, int resultCode, String terminalStatus) {
@@ -361,8 +429,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         try {
             if (action != null && isTerminalAction(action)) {
                 syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(terminalStatus));
+                recordPacketSend(1);
             } else {
                 syncToClient(RESULT, outgoing -> outgoing.writeByte(resultCode));
+                recordPacketSend(1);
             }
         } catch (RuntimeException ignored) {
             // Container or network channel already closed; client GUI is no longer active.
@@ -391,8 +461,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         }
         ModularContainer container = manager.getContainer();
         long openedAt = generation.get();
-        if (player == null || container == null
-            || player.openContainer != container
+        EntityPlayer current = resolvedPlayer();
+        if (current == null || container == null
+            || current.openContainer != container
             || !manager.getModularSyncManager()
                 .isOpen()) {
             sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
@@ -405,20 +476,47 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         Mui2ServerActions.enqueue(() -> {
             boolean receiptSent = false;
             try {
-                if (!ServerPacketAuthority.isCurrentPlayer(player, connection) || openedAt != generation.get()
+                EntityPlayer p = resolvedPlayer();
+                if (p == null || !ServerPacketAuthority.isCurrentPlayer(p, connection)
+                    || openedAt != generation.get()
                     || !manager.getModularSyncManager()
                         .isOpen()
-                    || manager.getPlayer() != player
+                    || manager.getPlayer() != p
                     || manager.getContainer() != container
-                    || player.openContainer != container
-                    || !container.canInteractWith(player)) {
+                    || p.openContainer != container
+                    || !container.canInteractWith(p)) {
                     sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
                     receiptSent = true;
                     return;
                 }
                 if (isTerminalAction(action)) {
                     String result = "status.read_only";
-                    if (machine.canEditGraphs(player)) {
+                    if (action == Action.CLEAR_FAULT || action == Action.WRITEOFF_FAULT) {
+                        if (!machine.canResolveFault(p)) {
+                            result = "status.fault_unauthorized";
+                        } else {
+                            UUID faultId = null;
+                            try {
+                                faultId = UUID.fromString(text.trim());
+                            } catch (IllegalArgumentException ignored) {}
+                            if (faultId == null) {
+                                result = "status.fault_invalid_id";
+                            } else {
+                                FaultResolutionResult resolution = action == Action.CLEAR_FAULT
+                                    ? machine.clearAdmissionFault(p, faultId)
+                                    : machine.writeOffAdmissionFault(p, faultId);
+                                result = switch (resolution) {
+                                    case CLEARED -> "status.fault_cleared";
+                                    case WRITTEN_OFF -> "status.fault_written_off";
+                                    case DENIED_UNAUTHORIZED -> "status.fault_unauthorized";
+                                    case DENIED_WRONG_INSTANCE -> "status.fault_wrong_instance";
+                                    case DENIED_STALE_OR_MISMATCH_ID -> "status.fault_mismatch_id";
+                                    case DENIED_NO_ACTIVE_FAULT -> "status.fault_none";
+                                    case DENIED_DEBT_REQUIRES_WRITEOFF -> "status.fault_debt_writeoff";
+                                };
+                            }
+                        }
+                    } else if (machine.canEditGraphs(player)) {
                         if (action == Action.ASSEMBLY && text.isEmpty())
                             result = machine.applyModuleEdit(player, a, b >> 2, b & 3);
                         else if (action == Action.RESET_LEDGER && machine.resetTerminalLedger(player))
@@ -430,6 +528,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     detectAndSendChanges(false);
                     String receipt = result;
                     syncToClient(TERMINAL_RESULT, outgoing -> outgoing.writeStringToBuffer(receipt));
+                    recordPacketSend(1);
                     receiptSent = true;
                     return;
                 }
@@ -446,6 +545,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                     else if (result == RES_CYCLE && !cycleMsg.isEmpty())
                         outgoing.writeStringToBuffer(cycleMsg.length() > 256 ? cycleMsg.substring(0, 256) : cycleMsg);
                 });
+                recordPacketSend(1);
                 receiptSent = true;
             } finally {
                 if (!receiptSent) sendRejectReceipt(action, RES_INVALID, "status.invalid");

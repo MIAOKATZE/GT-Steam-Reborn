@@ -14,13 +14,19 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.mojang.authlib.GameProfile;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
@@ -281,70 +287,140 @@ final class CenterAdmissionStagingFixture {
 
     private static void faultIsolationAndReloadRetainsFault() throws Exception {
         try (Fixture f = new Fixture()) {
-            // Quarantine sets admissionFault, deactivates controller, and surfaces PaymentFault in operationStatus.
+            IGregTechTileEntity te = f.machine.getBaseMetaTileEntity();
+            ((BaseMetaTileEntity) te).mTickTimer = 10L;
+            te.setOwnerName("owner");
+            te.setOwnerUuid(UUID.randomUUID());
+            f.world.tiles.put(key(te.getXCoord(), te.getYCoord(), te.getZCoord()), (TileEntity) te);
+
+            // Quarantine sets structured CenterAdmissionFault, deactivates controller, and surfaces fault status.
             invoke(
                 f.machine,
                 "quarantineSingleTickFault",
-                new Class<?>[] { IGregTechTileEntity.class, String.class, long.class },
-                f.machine.getBaseMetaTileEntity(),
-                "rollback_failed",
-                2L);
-            NBTTagCompound quarantined = (NBTTagCompound) get(f.machine, "admissionFault");
+                new Class<?>[] { IGregTechTileEntity.class, CenterAdmissionFault.FaultStage.class, long.class,
+                    String.class, List.class, boolean.class },
+                te,
+                CenterAdmissionFault.FaultStage.DEBIT_ROLLBACK,
+                2L,
+                "gtsr.orecenter.fault.rollback_failed",
+                Collections.emptyList(),
+                true);
+            CenterAdmissionFault quarantined = (CenterAdmissionFault) get(f.machine, "admissionFault");
             check(
-                quarantined != null && "rollback_failed".equals(quarantined.getString("Reason"))
-                    && quarantined.getLong("ActualAtFailure") == 2L
-                    && !f.machine.getBaseMetaTileEntity()
-                        .isActive(),
-                "quarantineSingleTickFault isolates failure into admissionFault and deactivates controller");
+                quarantined != null && quarantined.stage == CenterAdmissionFault.FaultStage.DEBIT_ROLLBACK
+                    && quarantined.hasUnresolvedDebt
+                    && !te.isActive(),
+                "quarantineSingleTickFault isolates failure into CenterAdmissionFault and deactivates controller");
             NBTTagCompound faultStatus = f.machine.operationStatus();
             check(
-                faultStatus.getBoolean("PaymentFault") && !faultStatus.getBoolean("Active"),
-                "operationStatus exposes PaymentFault when admissionFault is active");
-            f.machine.clearAdmissionFault();
+                faultStatus.getBoolean("PaymentFault") && !faultStatus.getBoolean("Active")
+                    && "DEBIT_ROLLBACK".equals(faultStatus.getString("FaultStage"))
+                    && quarantined.faultId.toString()
+                        .equals(faultStatus.getString("FaultId"))
+                    && faultStatus.getBoolean("FaultHasDebt"),
+                "operationStatus exposes structured FaultStage, FaultId, and FaultHasDebt when admissionFault is active");
+
+            EntityPlayer unauthorized = testPlayer(
+                f.world,
+                "intruder",
+                UUID.randomUUID(),
+                false,
+                te.getXCoord() + 0.5,
+                te.getYCoord() + 0.5,
+                te.getZCoord() + 0.5);
+            EntityPlayer op = testPlayer(
+                f.world,
+                "operator",
+                UUID.randomUUID(),
+                true,
+                te.getXCoord() + 0.5,
+                te.getYCoord() + 0.5,
+                te.getZCoord() + 0.5);
             check(
-                get(f.machine, "admissionFault") == null && !f.machine.operationStatus()
-                    .getBoolean("PaymentFault"),
-                "clearAdmissionFault clears quarantined payment fault");
+                f.machine.clearAdmissionFault(unauthorized, quarantined.faultId)
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_UNAUTHORIZED,
+                "unauthorized player cannot clear admissionFault");
+            check(
+                f.machine.writeOffAdmissionFault(op, UUID.randomUUID())
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_STALE_OR_MISMATCH_ID,
+                "mismatched faultId is rejected");
+            check(
+                f.machine.clearAdmissionFault(op, quarantined.faultId)
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_DEBT_REQUIRES_WRITEOFF,
+                "unresolved debt rejects plain clearAdmissionFault and requires writeOffAdmissionFault");
+            check(
+                f.machine.writeOffAdmissionFault(op, quarantined.faultId)
+                    == CenterAdmissionFault.FaultResolutionResult.WRITTEN_OFF
+                    && get(f.machine, "admissionFault") == null
+                    && !f.machine.operationStatus()
+                        .getBoolean("PaymentFault"),
+                "writeOffAdmissionFault clears quarantined debt fault with matching faultId");
+            check(
+                f.machine.writeOffAdmissionFault(op, quarantined.faultId)
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_NO_ACTIVE_FAULT,
+                "fault resolution is single-use and rejects replay");
+
+            // Non-debt fault can be cleared via clearAdmissionFault.
+            invoke(
+                f.machine,
+                "quarantineSingleTickFault",
+                new Class<?>[] { IGregTechTileEntity.class, CenterAdmissionFault.FaultStage.class, long.class,
+                    String.class, List.class, boolean.class },
+                te,
+                CenterAdmissionFault.FaultStage.WINDOW_CLOSE,
+                0L,
+                "gtsr.orecenter.fault.window_close",
+                Collections.emptyList(),
+                false);
+            CenterAdmissionFault noDebt = (CenterAdmissionFault) get(f.machine, "admissionFault");
+            check(
+                noDebt != null && !noDebt.hasUnresolvedDebt
+                    && f.machine.clearAdmissionFault(op, noDebt.faultId)
+                        == CenterAdmissionFault.FaultResolutionResult.CLEARED
+                    && get(f.machine, "admissionFault") == null,
+                "clearAdmissionFault clears quarantined non-debt fault");
 
             // Reload clears transient state with no partial-commit residue.
             NBTTagCompound saved = new NBTTagCompound();
             f.machine.saveNBTData(saved);
             f.machine.loadNBTData(saved);
             check(
-                get(f.machine, "planning") == null && get(f.machine, "paidOutput") == null
-                    && f.machine.mOutputItems == null,
-                "same-controller reload leaves no transient planning or unpaid output residue");
+                get(f.machine, "paidOutput") == null && f.machine.mOutputItems == null,
+                "same-controller reload leaves no transient unpaid output residue");
             MTEMineralIntegrationCenter loaded = center(f.world);
             loaded.loadNBTData(saved);
             check(
-                get(loaded, "planning") == null && get(loaded, "paidOutput") == null && loaded.mOutputItems == null,
+                get(loaded, "paidOutput") == null && loaded.mOutputItems == null,
                 "fresh-controller reload cannot restore or publish an unpaid bill");
             f.unchanged("reloading idle controller cannot debit fixture sources");
 
-            // Persistent partial-payment fault survives save/load, does not alias caller NBT, and blocks tickBatch.
-            NBTTagCompound fault = new NBTTagCompound();
-            fault.setString("Reason", "item");
-            fault.setInteger("ActualAtFailure", 2);
-            fault.setLong("Sequence", 7);
+            // Legacy v1 partial-payment fault migrates on load, survives save/load, does not alias caller NBT, and
+            // blocks tickBatch.
+            NBTTagCompound legacyFault = new NBTTagCompound();
+            legacyFault.setString("Reason", "item");
+            legacyFault.setInteger("ActualAtFailure", 2);
+            legacyFault.setLong("Sequence", 7);
             NBTTagList receipts = new NBTTagList();
             NBTTagCompound receipt = tagged(3, "ore").writeToNBT(new NBTTagCompound());
             receipt.setInteger("Requested", 3);
             receipt.setInteger("Paid", 2);
             receipts.appendTag(receipt);
-            fault.setTag("Items", receipts);
-            set(loaded, "admissionFault", fault);
+            legacyFault.setTag("Items", receipts);
             NBTTagCompound withFault = new NBTTagCompound();
             loaded.saveNBTData(withFault);
-            check(
-                withFault.getCompoundTag("CenterAdmissionFault")
-                    .equals(fault),
-                "partial-payment fault saves its exact observed quantities and identities");
+            withFault.setTag("CenterAdmissionFault", legacyFault.copy());
+
             MTEMineralIntegrationCenter recovered = center(f.world);
             recovered.loadNBTData(withFault);
-            check(fault.equals(get(recovered, "admissionFault")), "partial-payment fault survives reload unchanged");
+            CenterAdmissionFault migrated = (CenterAdmissionFault) get(recovered, "admissionFault");
+            check(
+                migrated != null && migrated.stage == CenterAdmissionFault.FaultStage.LEGACY
+                    && migrated.faultId != null
+                    && migrated.hasUnresolvedDebt,
+                "legacy v1 admission fault migrates into structured CenterAdmissionFault on load");
             withFault.getCompoundTag("CenterAdmissionFault")
                 .setString("Reason", "caller-mutated");
-            check(fault.equals(get(recovered, "admissionFault")), "loaded fault does not alias caller-owned NBT");
+            check(migrated.equals(get(recovered, "admissionFault")), "loaded fault does not alias caller-owned NBT");
             invoke(
                 recovered,
                 "tickBatch",
@@ -352,14 +428,57 @@ final class CenterAdmissionStagingFixture {
                 recovered.getBaseMetaTileEntity(),
                 1L);
             check(
-                fault.equals(get(recovered, "admissionFault")) && recovered.mOutputItems == null,
+                migrated.equals(get(recovered, "admissionFault")) && recovered.mOutputItems == null,
                 "natural batch entry preserves the fault and cannot publish unpaid outputs");
             NBTTagCompound resaved = new NBTTagCompound();
             recovered.saveNBTData(resaved);
-            check(
-                fault.equals(resaved.getCompoundTag("CenterAdmissionFault")),
-                "a fault remains serializable after automatic batch entry");
+            CenterAdmissionFault reloaded = CenterAdmissionFault
+                .fromNBT(resaved.getCompoundTag("CenterAdmissionFault"));
+            check(migrated.equals(reloaded), "migrated fault remains cleanly serializable after automatic batch entry");
             f.unchanged("a restored payment fault cannot replay physical debits");
+        }
+    }
+
+    private static EntityPlayer testPlayer(SparseWorld world, String name, UUID id, boolean op, double x, double y,
+        double z) throws Exception {
+        TestPlayer player = (TestPlayer) unsafe.allocateInstance(TestPlayer.class);
+        player.profile = new GameProfile(id, name);
+        player.op = op;
+        player.worldObj = world;
+        player.posX = x;
+        player.posY = y;
+        player.posZ = z;
+        return player;
+    }
+
+    private static final class TestPlayer extends com.miaokatze.gtsr.BaseFixturePlayer {
+
+        GameProfile profile;
+        boolean op;
+
+        @Override
+        public GameProfile getGameProfile() {
+            return profile;
+        }
+
+        @Override
+        public UUID getUniqueID() {
+            return profile.getId();
+        }
+
+        @Override
+        public String getCommandSenderName() {
+            return profile.getName();
+        }
+
+        @Override
+        public boolean canCommandSenderUseCommand(int permissionLevel, String commandName) {
+            return op;
+        }
+
+        @Override
+        public ChunkCoordinates getPlayerCoordinates() {
+            return new ChunkCoordinates((int) posX, (int) posY, (int) posZ);
         }
     }
 

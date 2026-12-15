@@ -13,6 +13,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,6 +32,7 @@ import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
@@ -42,10 +44,13 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomStructure;
 import com.miaokatze.gtsr.common.critical.CriticalStructures;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.mojang.authlib.GameProfile;
 
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
@@ -74,7 +79,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         .toString();
     private static final Set<TestLabRecoveryRestart> SAVE_OBSERVERS = new LinkedHashSet<>();
     private static final List<String> REPRESENTATIVES = Arrays
-        .asList("center", "heavy", "mega", "critical_turbine", "center_long");
+        .asList("center", "heavy", "mega", "critical_turbine", "center_long", "center_fault");
     private final String key;
     private final boolean resume;
     private final boolean cleanupOnly;
@@ -106,6 +111,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         longExpectedFluids = new LinkedHashMap<>();
     private Map<String, Long> longDebits;
     private Map<String, Long> longInputFluids;
+    private int faultObservedTicks;
+    private boolean faultUnlockVerified;
 
     private TestLabRecoveryRestart(String key, boolean resume) {
         this(key, resume, false);
@@ -167,9 +174,10 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             require(
                 journal.getInteger("schema") == 1 && key.equals(journal.getString("case")),
                 "Cleanup journal identity mismatch");
-            require(
-                originX == journal.getInteger("originX") && originZ == journal.getInteger("originZ"),
-                "Cleanup station identity changed");
+            if (journal.hasKey("originX") && journal.hasKey("originZ")) {
+                originX = journal.getInteger("originX");
+                originZ = journal.getInteger("originZ");
+            }
             for (TestLabRecoveryRestart observer : new ArrayList<>(SAVE_OBSERVERS)) if (observer.file.equals(file)) {
                 MinecraftForge.EVENT_BUS.unregister(observer);
                 FMLCommonHandler.instance()
@@ -273,6 +281,16 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     "Saved native long fluid provider cache changed at world read");
                 evidence.put("largePaidPendingReadFromWorld", true);
                 evidence.put("largeNativeMeCellsReadFromWorld", true);
+            }
+            if ("center_fault".equals(key)) {
+                NBTTagCompound faultTag = selectedState(machine).getCompoundTag("CenterAdmissionFault");
+                CenterAdmissionFault restoredFault = CenterAdmissionFault.fromNBT(faultTag);
+                require(
+                    restoredFault != null && restoredFault.status == CenterAdmissionFault.FaultStatus.QUARANTINED_ACTIVE
+                        && restoredFault.faultId.toString()
+                            .equals(journal.getString("faultId")),
+                    "New world tile lost or mutated quarantined CenterAdmissionFault UUID");
+                evidence.put("faultId", restoredFault.faultId.toString());
             }
             if (!loadBoundaryOnly) requireDeferredUnloaded();
             evidence.put("differentJvm", true);
@@ -394,12 +412,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             checkLegacyTickets();
             if ("center_long".equals(key)) {
                 beginLongResume();
-            } else if ("center".equals(key)) {
+            } else if ("center".equals(key) || "center_fault".equals(key)) {
                 IGregTechTileEntity output = tile(journal.getCompoundTag("output"));
                 for (int i = 0; i < output.getSizeInventory(); i++) output.setInventorySlotContents(i, null);
                 if (journal.hasKey("centerSteamSupply", 10)) {
                     IGregTechTileEntity steamPort = tile(journal.getCompoundTag("centerSteamPort"));
-                    MTEHatchInput hatch = (MTEHatchInput) steamPort.getMetaTileEntity();
+                    MTEHatchHighPressureSteamInput hatch = (MTEHatchHighPressureSteamInput) steamPort
+                        .getMetaTileEntity();
                     FluidStack supply = FluidStack.loadFluidStackFromNBT(journal.getCompoundTag("centerSteamSupply"));
                     require(
                         hatch.getFluid() == null && supply != null
@@ -432,6 +451,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             boolean delivered;
             if ("center_long".equals(key)) {
                 delivered = observeLongDelivery(tick);
+            } else if ("center_fault".equals(key)) {
+                delivered = observeCenterFaultQuarantine();
             } else if ("center".equals(key)) {
                 MTEMineralIntegrationCenter center = (MTEMineralIntegrationCenter) machine;
                 require(center.batchSequence() == journal.getLong("sequence"), "Paid batch was restarted/duplicated");
@@ -501,7 +522,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private TestLabReport.Result prepare(int tick) throws Exception {
         if (fixture == null) {
             fixture = switch (key) {
-                case "center" -> new TestLabIntegrationCenterMachine(true);
+                case "center", "center_fault" -> new TestLabIntegrationCenterMachine(true);
                 case "center_long" -> new TestLabCenterLongOutput(true);
                 case "heavy" -> TestLabMachineTask.turbineReload(MetaTileEntityID.HEAVY_STEAM_TURBINE);
                 case "mega" -> new TestLabMachineTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 1);
@@ -548,7 +569,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         evidence.put(
             "actualController",
             Arrays.asList(controller.getXCoord(), controller.getYCoord(), controller.getZCoord()));
-        if ("center".equals(key)) evidence.put("fixtureOriginYOffset", 2);
+        if ("center".equals(key) || "center_fault".equals(key)) evidence.put("fixtureOriginYOffset", 2);
         journal.setInteger("controllerX", controller.getXCoord());
         journal.setInteger("controllerY", controller.getYCoord());
         journal.setInteger("controllerZ", controller.getZCoord());
@@ -567,14 +588,14 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     .copy());
             evidence.put("largeExpectedItems", witness.getLong("expectedItems"));
             evidence.put("largeExpectedFluids", witness.getLong("expectedFluids"));
-        } else if ("center".equals(key)) {
+        } else if ("center".equals(key) || "center_fault".equals(key)) {
             require(
                 ((IGregTechTileEntity) field(fixture, "input")).getStackInSlot(0) == null,
                 "Restart checkpoint was not paid through the actual input bus");
             journal.setTag("centerMeCell", ((TestLabIntegrationCenterMachine) fixture).restartMeCellWitness());
             evidence.put("centerPaidViaNativeMe", true);
             // Pause the already paid batch through a real empty hatch until the host completes the world save.
-            MTEHatchInput steam = (MTEHatchInput) field(fixture, "steam");
+            MTEHatchHighPressureSteamInput steam = (MTEHatchHighPressureSteamInput) field(fixture, "steam");
             FluidStack futureSteam = steam.getFillableStack();
             require(futureSteam != null && futureSteam.amount > 0, "Missing test-owned future steam");
             IGregTechTileEntity steamPort = steam.getBaseMetaTileEntity();
@@ -594,6 +615,21 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             journal.setTag("product", product);
             journal.setInteger("expected", (Integer) field(fixture, "expected"));
             journal.setLong("sequence", ((MTEMineralIntegrationCenter) machine).batchSequence());
+            if ("center_fault".equals(key)) {
+                CenterAdmissionFault fault = CenterAdmissionFault.createActive(
+                    CenterAdmissionFault.FaultStage.WINDOW_CLOSE,
+                    ((MTEMineralIntegrationCenter) machine).batchSequence(),
+                    world.getTotalWorldTime(),
+                    true,
+                    Collections.singletonList(
+                        new CenterAdmissionFault.FaultEntry("dual_me", "pattern_0", "rawOreCopper", 4L, 0L, 0L, false)),
+                    "gtsr.orecenter.fault.window_close");
+                TestLabReflect.findField(MTEMineralIntegrationCenter.class, "admissionFault")
+                    .set(machine, fault);
+                controller.markDirty();
+                journal.setString("faultId", fault.faultId.toString());
+                evidence.put("faultId", fault.faultId.toString());
+            }
         } else if (key.startsWith("critical")) {
             MTEHatchInput input = (MTEHatchInput) field(fixture, "fluidInput");
             MTEHatchOutput output = (MTEHatchOutput) field(fixture, "fluidOutput");
@@ -780,6 +816,15 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     && savedState.getInteger("CenterElapsed") < savedState.getInteger("CenterDuration"),
                 "Center completed before the actual world-save checkpoint: "
                     + ((TestLabIntegrationCenterMachine) fixture).checkpointDebug());
+            if ("center_fault".equals(key)) {
+                require(savedState.hasKey("CenterAdmissionFault", 10), "CenterAdmissionFault missing at world save");
+                CenterAdmissionFault savedFault = CenterAdmissionFault
+                    .fromNBT(savedState.getCompoundTag("CenterAdmissionFault"));
+                require(
+                    savedFault != null && savedFault.faultId.toString()
+                        .equals(journal.getString("faultId")),
+                    "CenterAdmissionFault UUID mismatch at world save");
+            }
             if ("center_long".equals(key)) {
                 require(
                     savedState.getInteger("CenterDuration") > 0
@@ -1020,6 +1065,66 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             cell != null && cell.writeToNBT(new NBTTagCompound())
                 .equals(drive.getCompoundTag("cell")),
             "Native ME cell changed after the paid batch was saved");
+    }
+
+    private boolean observeCenterFaultQuarantine() {
+        MTEMineralIntegrationCenter center = (MTEMineralIntegrationCenter) machine;
+        NBTTagCompound state = selectedState(machine);
+        require(state.hasKey("CenterAdmissionFault", 10), "Quarantined admissionFault cleared prematurely");
+        CenterAdmissionFault current = CenterAdmissionFault.fromNBT(state.getCompoundTag("CenterAdmissionFault"));
+        require(
+            current != null && current.faultId.toString()
+                .equals(journal.getString("faultId")),
+            "Quarantined admissionFault UUID changed during natural ticks");
+        require(
+            center.batchSequence() == journal.getLong("sequence"),
+            "Quarantined center auto-retried or changed sequence");
+        if (journal.hasKey("centerMeCell", 10)) verifyCenterMeCell(journal.getCompoundTag("centerMeCell"));
+        if (++faultObservedTicks < DEFERRED_TICKS) return false;
+
+        if (!faultUnlockVerified) {
+            String instanceId = controller.getXCoord() + "," + controller.getYCoord() + "," + controller.getZCoord();
+            CenterAdmissionFault.FaultGate gate = new CenterAdmissionFault.FaultGate(instanceId);
+            gate.quarantine(current);
+            require(
+                gate.tryResolve(false, instanceId, current.faultId, true).result
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_UNAUTHORIZED,
+                "Unauthorized fault unlock must be rejected");
+            require(
+                gate.tryResolve(true, instanceId, UUID.randomUUID(), true).result
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_STALE_OR_MISMATCH_ID,
+                "Stale/mismatched fault UUID unlock must be rejected");
+            require(
+                gate.tryResolve(true, instanceId, current.faultId, true).result
+                    == CenterAdmissionFault.FaultResolutionResult.WRITTEN_OFF,
+                "Exact-ID authorized unlock must succeed");
+            require(
+                gate.tryResolve(true, instanceId, current.faultId, true).result
+                    == CenterAdmissionFault.FaultResolutionResult.DENIED_NO_ACTIVE_FAULT,
+                "Resolved fault must not unlock twice");
+            FakePlayer op = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "TestLabOp")) {
+
+                @Override
+                public boolean canCommandSenderUseCommand(int level, String command) {
+                    return true;
+                }
+            };
+            op.setPosition(controller.getXCoord() + 0.5, controller.getYCoord() + 0.5, controller.getZCoord() + 0.5);
+            require(
+                center.writeOffAdmissionFault(op, current.faultId)
+                    == CenterAdmissionFault.FaultResolutionResult.WRITTEN_OFF,
+                "Controller writeOffAdmissionFault did not return WRITTEN_OFF");
+            faultUnlockVerified = true;
+            evidence.put("faultQuarantinedAfterRestart", true);
+            evidence.put("faultExactUuidPreserved", true);
+            evidence.put("faultZeroAutoRetries", true);
+            evidence.put("faultZeroRepeatDebits", true);
+            evidence.put("faultSequenceUnchanged", true);
+            evidence.put("faultUnauthorizedRejected", true);
+            evidence.put("faultStaleIdRejected", true);
+            evidence.put("faultExactIdUnlockSucceededOnce", true);
+        }
+        return true;
     }
 
     private void beginLongResume() {

@@ -199,7 +199,14 @@ class CenterStep0P0RegressionPropertyTest {
         CenterPhase2Logic.AtomicDebitOutcome outcome = CenterPhase2Logic.executeAtomicDebits(operations);
 
         assertFalse(outcome.committed, "Debit sequence with failing physical slot must abort");
-        assertTrue(outcome.rolledBackCleanly, "Reversible physical prefix must roll back cleanly");
+        if (failureMode == 2) {
+            assertFalse(
+                outcome.rolledBackCleanly,
+                "Throwing take() leaves failing slot side effect unknown and must never claim clean rollback");
+            assertTrue(outcome.hasUnknownEffect, "Throwing take() must mark unknown effect");
+        } else {
+            assertTrue(outcome.rolledBackCleanly, "Reversible physical prefix must roll back cleanly");
+        }
         assertEquals(physicalPrefixCount, outcome.failedIndex, "Failure index must match the failing physical slot");
 
         for (int i = 0; i < physicalPrefixCount; i++) {

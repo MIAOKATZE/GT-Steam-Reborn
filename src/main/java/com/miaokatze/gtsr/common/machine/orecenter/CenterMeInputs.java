@@ -43,7 +43,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.MTEHatchInputME;
 
 /** Center stocking views. Native recipe windows are confined to the synchronous payment call. */
-final class CenterMeInputs {
+public final class CenterMeInputs {
 
     private CenterMeInputs() {}
 
@@ -59,12 +59,12 @@ final class CenterMeInputs {
         }
     }
 
-    static final class ItemSources {
+    public static final class ItemSources {
 
-        final List<ItemSource> result = new ArrayList<>();
+        public final List<ItemSource> result = new ArrayList<>();
         private final Map<Object, Map<ItemId, ItemSource>> networks = new IdentityHashMap<>();
 
-        void add(MTEHatchInputBus candidate) {
+        public void add(MTEHatchInputBus candidate) {
             if (candidate == null || candidate.getClass() != MTEHatchInputBusME.class) return;
             MTEHatchInputBusME bus = (MTEHatchInputBusME) candidate;
             if (!bus.isValid() || !bus.isAllowedToWork()
@@ -158,7 +158,7 @@ final class CenterMeInputs {
         }
     }
 
-    static final class ItemSource {
+    public static final class ItemSource {
 
         final MTEHatchInputBusME bus;
         final int index;
@@ -197,7 +197,12 @@ final class CenterMeInputs {
             return storage != null && storage.getItemInventory() == network ? grid : null;
         }
 
-        ItemStack get() {
+        boolean hasAnyStock() {
+            IAEItemStack available = simulate(1);
+            return available != null && available.getStackSize() > 0L;
+        }
+
+        public ItemStack get() {
             if (canUseNativeSlot()) {
                 ItemStack stock = nativeStock();
                 return stock == null ? null : stock.copy();
@@ -248,7 +253,7 @@ final class CenterMeInputs {
             }
         }
 
-        int take(int amount, MTEMultiBlockBase host) {
+        public int take(int amount, MTEMultiBlockBase host) {
             if (amount <= 0 || !canUseNativeSlot()) return takeDirect(amount);
             // The public result cannot report which of several shadow deductions reached ME. With one filter,
             // the only raw write in the window is the one whose amount the native bus checks before returning.
@@ -348,6 +353,12 @@ final class CenterMeInputs {
             } catch (GridAccessException unavailable) {
                 return false;
             }
+        }
+
+        boolean hasAnyStock() {
+            if (!valid()) return false;
+            if (longSource != null) return longSource.available() > 0L;
+            return drain(1, false) > 0;
         }
 
         long amount(long cap) {

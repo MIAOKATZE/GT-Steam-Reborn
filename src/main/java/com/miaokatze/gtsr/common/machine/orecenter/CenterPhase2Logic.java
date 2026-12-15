@@ -159,6 +159,54 @@ public final class CenterPhase2Logic {
         boolean restore(long amount);
     }
 
+    /** Optional hook invoked after reverse compensation to perform grouped post-write verification. */
+    public interface RollbackVerifier {
+
+        boolean verifyAfterRollback(List<DebitOperation> operations, long[] applied, int failedIndex);
+    }
+
+    /**
+     * Optional custom rollback strategy invoked on short-take or throwing {@code take()} instead of per-slot
+     * reverse restore. Implementations must update {@code restored}, {@code unknown}, {@code verifiable}, and
+     * {@code stages} for every applied index in {@code [0, lastAppliedIndex]} and return the total unrecovered deficit.
+     */
+    public interface RollbackExecutor {
+
+        long rollback(List<DebitOperation> operations, long[] applied, long[] restored, boolean[] unknown,
+            boolean[] verifiable, DebitFailureStage[] stages, int lastAppliedIndex);
+    }
+
+    public enum DebitFailureStage {
+        NONE,
+        SHORT_TAKE,
+        TAKE_THREW_UNKNOWN,
+        RESTORE_FAILED,
+        RESTORE_THREW,
+        POST_VERIFY_FAILED
+    }
+
+    public static final class DebitStepRecord {
+
+        public final int index;
+        public final long requested;
+        public final long taken;
+        public final long restored;
+        public final boolean verifiable;
+        public final boolean unknownEffect;
+        public final DebitFailureStage stage;
+
+        public DebitStepRecord(int index, long requested, long taken, long restored, boolean verifiable,
+            boolean unknownEffect, DebitFailureStage stage) {
+            this.index = index;
+            this.requested = requested;
+            this.taken = taken;
+            this.restored = restored;
+            this.verifiable = verifiable;
+            this.unknownEffect = unknownEffect;
+            this.stage = stage == null ? DebitFailureStage.NONE : stage;
+        }
+    }
+
     public static final class DebitOperation {
 
         public final TransactionalSlot slot;
@@ -178,32 +226,95 @@ public final class CenterPhase2Logic {
         public final boolean rolledBackCleanly;
         public final int failedIndex;
         public final long actualAtFailure;
+        public final DebitFailureStage failureStage;
+        public final boolean hasUnknownEffect;
+        public final long unrecoveredDeficit;
+        public final List<DebitStepRecord> stepRecords;
 
-        private AtomicDebitOutcome(boolean committed, boolean rolledBackCleanly, int failedIndex,
-            long actualAtFailure) {
+        private AtomicDebitOutcome(boolean committed, boolean rolledBackCleanly, int failedIndex, long actualAtFailure,
+            DebitFailureStage failureStage, boolean hasUnknownEffect, long unrecoveredDeficit,
+            List<DebitStepRecord> stepRecords) {
             this.committed = committed;
             this.rolledBackCleanly = rolledBackCleanly;
             this.failedIndex = failedIndex;
             this.actualAtFailure = actualAtFailure;
+            this.failureStage = failureStage == null ? DebitFailureStage.NONE : failureStage;
+            this.hasUnknownEffect = hasUnknownEffect;
+            this.unrecoveredDeficit = Math.max(0L, unrecoveredDeficit);
+            this.stepRecords = stepRecords == null ? Collections.emptyList()
+                : Collections.unmodifiableList(stepRecords);
         }
 
         public static AtomicDebitOutcome ok() {
-            return new AtomicDebitOutcome(true, true, -1, 0L);
+            return new AtomicDebitOutcome(
+                true,
+                true,
+                -1,
+                0L,
+                DebitFailureStage.NONE,
+                false,
+                0L,
+                Collections.emptyList());
+        }
+
+        public static AtomicDebitOutcome ok(List<DebitStepRecord> records) {
+            return new AtomicDebitOutcome(true, true, -1, 0L, DebitFailureStage.NONE, false, 0L, records);
         }
 
         public static AtomicDebitOutcome aborted(boolean rolledBackCleanly, int failedIndex, long actualAtFailure) {
-            return new AtomicDebitOutcome(false, rolledBackCleanly, failedIndex, actualAtFailure);
+            return new AtomicDebitOutcome(
+                false,
+                rolledBackCleanly,
+                failedIndex,
+                actualAtFailure,
+                rolledBackCleanly ? DebitFailureStage.SHORT_TAKE : DebitFailureStage.RESTORE_FAILED,
+                !rolledBackCleanly && actualAtFailure < 0L,
+                0L,
+                Collections.emptyList());
+        }
+
+        public static AtomicDebitOutcome aborted(boolean rolledBackCleanly, int failedIndex, long actualAtFailure,
+            DebitFailureStage failureStage, boolean hasUnknownEffect, long unrecoveredDeficit,
+            List<DebitStepRecord> records) {
+            return new AtomicDebitOutcome(
+                false,
+                rolledBackCleanly && !hasUnknownEffect,
+                failedIndex,
+                actualAtFailure,
+                failureStage,
+                hasUnknownEffect,
+                unrecoveredDeficit,
+                records);
         }
     }
 
     /**
      * Executes a list of debit operations atomically. If any operation returns {@code taken != requested} or throws,
      * rolls back all previously applied debits (plus any partial debit on the failing slot) in reverse order.
+     * A throwing {@code take()} is always treated as unknown effect (never clean); a throwing {@code restore()}
+     * never aborts compensation of earlier applied slots.
      */
     public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations) {
+        return executeAtomicDebits(operations, null, null);
+    }
+
+    public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations, RollbackVerifier verifier) {
+        return executeAtomicDebits(operations, verifier, null);
+    }
+
+    public static AtomicDebitOutcome executeAtomicDebits(List<DebitOperation> operations, RollbackVerifier verifier,
+        RollbackExecutor rollbackExecutor) {
         if (operations == null || operations.isEmpty()) return AtomicDebitOutcome.ok();
         int n = operations.size();
         long[] applied = new long[n];
+        long[] restored = new long[n];
+        boolean[] unknown = new boolean[n];
+        boolean[] verifiable = new boolean[n];
+        DebitFailureStage[] stages = new DebitFailureStage[n];
+        for (int i = 0; i < n; i++) {
+            verifiable[i] = true;
+            stages[i] = DebitFailureStage.NONE;
+        }
         for (int i = 0; i < n; i++) {
             DebitOperation op = operations.get(i);
             if (op.requested == 0L) continue;
@@ -211,36 +322,223 @@ public final class CenterPhase2Logic {
             try {
                 taken = op.slot.take(op.requested);
             } catch (RuntimeException failure) {
-                boolean clean = rollbackPrefix(operations, applied, i - 1);
-                return AtomicDebitOutcome.aborted(clean, i, -1L);
+                // take() may have partially or fully debited before throwing: never report clean.
+                applied[i] = -1L;
+                unknown[i] = true;
+                verifiable[i] = false;
+                stages[i] = DebitFailureStage.TAKE_THREW_UNKNOWN;
+                long deficit = runRollbackExecutorOrPrefix(
+                    rollbackExecutor,
+                    operations,
+                    applied,
+                    restored,
+                    unknown,
+                    verifiable,
+                    stages,
+                    i - 1);
+                if (verifier != null) {
+                    try {
+                        verifier.verifyAfterRollback(operations, applied, i);
+                    } catch (RuntimeException ignored) {
+                        // Already quarantined due to TAKE_THREW_UNKNOWN.
+                    }
+                }
+                return AtomicDebitOutcome.aborted(
+                    false,
+                    i,
+                    -1L,
+                    DebitFailureStage.TAKE_THREW_UNKNOWN,
+                    true,
+                    deficit,
+                    buildRecords(operations, applied, restored, verifiable, unknown, stages, i + 1));
             }
             if (taken != op.requested) {
                 boolean clean = true;
-                if (taken > 0L) {
-                    clean = op.slot.restore(taken);
-                } else if (taken < 0L) {
+                boolean hasUnknown = false;
+                long deficit = 0L;
+                DebitFailureStage primaryStage = DebitFailureStage.SHORT_TAKE;
+                applied[i] = taken;
+                if (taken < 0L) {
                     clean = false;
+                    hasUnknown = true;
+                    verifiable[i] = false;
+                    unknown[i] = true;
+                    stages[i] = DebitFailureStage.TAKE_THREW_UNKNOWN;
+                    primaryStage = DebitFailureStage.TAKE_THREW_UNKNOWN;
+                    long prefixDeficit = runRollbackExecutorOrPrefix(
+                        rollbackExecutor,
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i - 1);
+                    if (prefixDeficit > 0L) {
+                        deficit = saturatedAddLong(deficit, prefixDeficit);
+                    }
+                } else if (rollbackExecutor != null) {
+                    stages[i] = DebitFailureStage.SHORT_TAKE;
+                    long groupedDeficit = runRollbackExecutorOrPrefix(
+                        rollbackExecutor,
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i);
+                    if (groupedDeficit > 0L) {
+                        clean = false;
+                        deficit = saturatedAddLong(deficit, groupedDeficit);
+                    }
+                } else {
+                    if (taken > 0L) {
+                        try {
+                            if (op.slot.restore(taken)) {
+                                restored[i] = taken;
+                                stages[i] = DebitFailureStage.SHORT_TAKE;
+                            } else {
+                                clean = false;
+                                deficit = saturatedAddLong(deficit, taken);
+                                stages[i] = DebitFailureStage.RESTORE_FAILED;
+                                primaryStage = DebitFailureStage.RESTORE_FAILED;
+                            }
+                        } catch (RuntimeException failure) {
+                            clean = false;
+                            hasUnknown = true;
+                            verifiable[i] = false;
+                            unknown[i] = true;
+                            deficit = saturatedAddLong(deficit, taken);
+                            stages[i] = DebitFailureStage.RESTORE_THREW;
+                            primaryStage = DebitFailureStage.RESTORE_THREW;
+                        }
+                    } else {
+                        stages[i] = DebitFailureStage.SHORT_TAKE;
+                    }
+                    long prefixDeficit = rollbackPrefix(
+                        operations,
+                        applied,
+                        restored,
+                        unknown,
+                        verifiable,
+                        stages,
+                        i - 1);
+                    if (prefixDeficit > 0L) {
+                        clean = false;
+                        deficit = saturatedAddLong(deficit, prefixDeficit);
+                    }
                 }
-                clean &= rollbackPrefix(operations, applied, i - 1);
-                return AtomicDebitOutcome.aborted(clean, i, taken);
+                for (int j = i; j >= 0; j--) {
+                    if (unknown[j]) hasUnknown = true;
+                    if (stages[j] == DebitFailureStage.RESTORE_THREW) {
+                        clean = false;
+                        if (primaryStage == DebitFailureStage.SHORT_TAKE)
+                            primaryStage = DebitFailureStage.RESTORE_THREW;
+                    } else if (stages[j] == DebitFailureStage.RESTORE_FAILED) {
+                        clean = false;
+                        if (primaryStage == DebitFailureStage.SHORT_TAKE)
+                            primaryStage = DebitFailureStage.RESTORE_FAILED;
+                    }
+                }
+                if (verifier != null) {
+                    boolean verified;
+                    try {
+                        verified = verifier.verifyAfterRollback(operations, applied, i);
+                    } catch (RuntimeException failure) {
+                        verified = false;
+                        hasUnknown = true;
+                    }
+                    if (!verified) {
+                        clean = false;
+                        if (primaryStage == DebitFailureStage.SHORT_TAKE) {
+                            primaryStage = DebitFailureStage.POST_VERIFY_FAILED;
+                        }
+                    }
+                }
+                return AtomicDebitOutcome.aborted(
+                    clean && !hasUnknown,
+                    i,
+                    taken,
+                    primaryStage,
+                    hasUnknown,
+                    deficit,
+                    buildRecords(operations, applied, restored, verifiable, unknown, stages, i + 1));
             }
             applied[i] = taken;
         }
-        return AtomicDebitOutcome.ok();
+        return AtomicDebitOutcome.ok(buildRecords(operations, applied, restored, verifiable, unknown, stages, n));
     }
 
-    private static boolean rollbackPrefix(List<DebitOperation> operations, long[] applied, int lastIndex) {
-        boolean clean = true;
+    private static long runRollbackExecutorOrPrefix(RollbackExecutor rollbackExecutor, List<DebitOperation> operations,
+        long[] applied, long[] restored, boolean[] unknown, boolean[] verifiable, DebitFailureStage[] stages,
+        int lastIndex) {
+        if (lastIndex < 0) return 0L;
+        if (rollbackExecutor == null) {
+            return rollbackPrefix(operations, applied, restored, unknown, verifiable, stages, lastIndex);
+        }
+        try {
+            return Math.max(
+                0L,
+                rollbackExecutor.rollback(operations, applied, restored, unknown, verifiable, stages, lastIndex));
+        } catch (RuntimeException failure) {
+            long deficit = 0L;
+            for (int j = lastIndex; j >= 0; j--) {
+                if (applied[j] > 0L && restored[j] < applied[j]) {
+                    unknown[j] = true;
+                    verifiable[j] = false;
+                    stages[j] = DebitFailureStage.RESTORE_THREW;
+                    deficit = saturatedAddLong(deficit, applied[j] - restored[j]);
+                }
+            }
+            return deficit;
+        }
+    }
+
+    private static long rollbackPrefix(List<DebitOperation> operations, long[] applied, long[] restored,
+        boolean[] unknown, boolean[] verifiable, DebitFailureStage[] stages, int lastIndex) {
+        long deficit = 0L;
         for (int j = lastIndex; j >= 0; j--) {
             if (applied[j] > 0L) {
                 try {
-                    if (!operations.get(j).slot.restore(applied[j])) clean = false;
+                    if (operations.get(j).slot.restore(applied[j])) {
+                        restored[j] = applied[j];
+                    } else {
+                        stages[j] = DebitFailureStage.RESTORE_FAILED;
+                        deficit = saturatedAddLong(deficit, applied[j]);
+                    }
                 } catch (RuntimeException failure) {
-                    clean = false;
+                    stages[j] = DebitFailureStage.RESTORE_THREW;
+                    unknown[j] = true;
+                    verifiable[j] = false;
+                    deficit = saturatedAddLong(deficit, applied[j]);
                 }
             }
         }
-        return clean;
+        return deficit;
+    }
+
+    private static List<DebitStepRecord> buildRecords(List<DebitOperation> operations, long[] applied, long[] restored,
+        boolean[] verifiable, boolean[] unknown, DebitFailureStage[] stages, int count) {
+        List<DebitStepRecord> records = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            records.add(
+                new DebitStepRecord(
+                    i,
+                    operations.get(i).requested,
+                    applied[i],
+                    restored[i],
+                    verifiable[i],
+                    unknown[i],
+                    stages[i]));
+        }
+        return records;
+    }
+
+    static long saturatedAddLong(long a, long b) {
+        if (a <= 0L) return Math.max(0L, b);
+        if (b <= 0L) return a;
+        return a > Long.MAX_VALUE - b ? Long.MAX_VALUE : a + b;
     }
 
     // -------------------------------------------------------------------------

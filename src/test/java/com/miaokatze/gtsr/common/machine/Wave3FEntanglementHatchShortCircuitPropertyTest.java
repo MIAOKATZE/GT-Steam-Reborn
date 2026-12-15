@@ -296,4 +296,46 @@ class Wave3FEntanglementHatchShortCircuitPropertyTest {
             }
         }
     }
+
+    @Property(tries = 200)
+    void outputPushGateResetOnResumeAttemptsImmediatelyAndBoundsWaitTo20t(
+        @ForAll @IntRange(min = 1, max = 128_000) int fluidAmount,
+        @ForAll @IntRange(min = 0, max = 5) int facingOrdinal,
+        @ForAll @IntRange(min = 1, max = 10) int idleCyclesBeforeOff,
+        @ForAll @IntRange(min = 1, max = 45) int resumeTicks, @ForAll boolean neighborAcceptsAfterBackoff) {
+        OutputPushGate gate = new OutputPushGate();
+        assertTrue(gate.shouldAttempt(fluidAmount, facingOrdinal), "Initial tick must attempt immediately");
+        for (int i = 0; i < idleCyclesBeforeOff; i++) {
+            gate.recordIdle();
+            while (!gate.shouldAttempt(fluidAmount, facingOrdinal)) {
+                // Spin through idle backoff before OFF transition.
+            }
+        }
+        gate.recordIdle();
+        assertTrue(gate.currentCooldown() > 0, "Gate must be in idle backoff before OFF -> ON reset");
+
+        // OFF -> ON transition resets the gate: first resume tick must attempt immediately (1-tick resume).
+        gate.reset();
+        assertEquals(OutputPushGate.ACTIVE_INTERVAL, gate.currentInterval());
+        assertEquals(0, gate.currentCooldown());
+        assertTrue(gate.shouldAttempt(fluidAmount, facingOrdinal), "Reset on OFF -> ON must wake on tick 1 of resume");
+
+        // Subsequent ticks without reset remain bounded by MAX_IDLE_INTERVAL (<= 20 ticks worst-case wait).
+        gate.recordIdle();
+        int wait = 0;
+        for (int t = 0; t < resumeTicks; t++) {
+            if (gate.shouldAttempt(fluidAmount, facingOrdinal)) {
+                assertTrue(wait <= OutputPushGate.MAX_IDLE_INTERVAL, "Worst-case wait must stay <= 20 ticks");
+                wait = 0;
+                if (neighborAcceptsAfterBackoff) {
+                    gate.recordFlow(fluidAmount);
+                } else {
+                    gate.recordIdle();
+                }
+            } else {
+                wait++;
+                assertTrue(wait < OutputPushGate.MAX_IDLE_INTERVAL, "Cooldown wait must stay < 20 ticks");
+            }
+        }
+    }
 }

@@ -49,10 +49,18 @@ final class CenterBatchOutput {
 
         boolean advance(long deadlineNanos) {
             while (cursor < sources.length && System.nanoTime() < deadlineNanos) {
-                ItemStack item = sources[cursor].copy();
-                items[cursor] = item;
-                compressed[cursor] = AEItemStack.create(item);
-                stackLimits[cursor] = item.getMaxStackSize();
+                ItemStack source = sources[cursor];
+                if (source == null) {
+                    items[cursor] = null;
+                    compressed[cursor] = null;
+                    stackLimits[cursor] = 0;
+                } else {
+                    ItemStack item = source.copy();
+                    items[cursor] = item;
+                    IAEItemStack aeStack = AEItemStack.create(item);
+                    compressed[cursor] = aeStack;
+                    stackLimits[cursor] = aeStack != null ? item.getMaxStackSize() : 0;
+                }
                 cursor++;
             }
             return ready();
@@ -64,26 +72,46 @@ final class CenterBatchOutput {
 
         private boolean matches(List<ItemStack> outputs) {
             if (!ready() || outputs.size() != items.length) return false;
-            for (int i = 0; i < items.length; i++) if (!ItemStack.areItemStacksEqual(items[i], outputs.get(i))
+            for (int i = 0; i < items.length; i++) if (items[i] == null || compressed[i] == null
+                || !ItemStack.areItemStacksEqual(items[i], outputs.get(i))
                 || items[i].getMaxStackSize() != stackLimits[i]) return false;
             return true;
         }
+    }
+
+    interface BatchOutputCommitter {
+
+        CenterOutputAccounting.OutputCommitReceipt commit();
     }
 
     private static final class Fill {
 
         final MTEHatchOutputBus bus;
         final ItemStack[] inventory, staged;
+        final int[] productIndices;
+        final long[] slotCounts;
+        int size;
 
         Fill(MTEHatchOutputBus bus, ItemStack[] inventory) {
             this.bus = bus;
             this.inventory = inventory;
             this.staged = new ItemStack[inventory.length];
+            this.productIndices = new int[inventory.length];
+            this.slotCounts = new long[inventory.length];
         }
 
-        void commit() {
+        boolean commitWithReceipt(CenterOutputAccounting.Tracker tracker) {
             System.arraycopy(staged, 0, inventory, 0, staged.length);
-            bus.markDirty();
+            for (int i = 0; i < size; i++) {
+                tracker.markConfirmed(productIndices[i], slotCounts[i]);
+            }
+            try {
+                bus.markDirty();
+                return true;
+            } catch (RuntimeException failure) {
+                tracker.markPersistenceUnconfirmed();
+                return false;
+            }
         }
     }
 
@@ -92,17 +120,36 @@ final class CenterBatchOutput {
         final MTEHatchOutputBusCompressed bus;
         final AEInventory inventory;
         final IAEItemStack[] staged;
+        final int[] productIndices;
+        final long[] slotCounts;
         int size;
 
         CompressedFill(MTEHatchOutputBusCompressed bus) {
             this.bus = bus;
             this.inventory = bus.getAEInventory();
-            this.staged = new IAEItemStack[inventory.getSlots()];
+            int slots = inventory.getSlots();
+            this.staged = new IAEItemStack[slots];
+            this.productIndices = new int[slots];
+            this.slotCounts = new long[slots];
         }
 
-        void commit() {
-            for (int slot = 0; slot < size; slot++) inventory.setStackInSlot(slot, staged[slot]);
-            bus.markDirty();
+        boolean commitWithReceipt(CenterOutputAccounting.Tracker tracker) {
+            for (int slot = 0; slot < size; slot++) {
+                try {
+                    inventory.setStackInSlot(slot, staged[slot]);
+                    tracker.markConfirmed(productIndices[slot], slotCounts[slot]);
+                } catch (RuntimeException failure) {
+                    tracker.markAttemptedUnknown(productIndices[slot], slotCounts[slot]);
+                    return false;
+                }
+            }
+            try {
+                bus.markDirty();
+                return true;
+            } catch (RuntimeException failure) {
+                tracker.markPersistenceUnconfirmed();
+                return false;
+            }
         }
     }
 
@@ -177,10 +224,20 @@ final class CenterBatchOutput {
     }
 
     static Runnable emptyBusses(List<IOutputBus> busses, List<ItemStack> outputs, Prepared prepared) {
+        BatchOutputCommitter committer = emptyBussesWithReceipt(busses, outputs, prepared);
+        return committer == null ? null : committer::commit;
+    }
+
+    static BatchOutputCommitter emptyBussesWithReceipt(List<IOutputBus> busses, List<ItemStack> outputs) {
+        return emptyBussesWithReceipt(busses, outputs, null);
+    }
+
+    static BatchOutputCommitter emptyBussesWithReceipt(List<IOutputBus> busses, List<ItemStack> outputs,
+        Prepared prepared) {
         if (busses.isEmpty()) return null;
         if (busses.get(0)
             .getClass() == MTEHatchOutputBusCompressed.class)
-            return emptyCompressedBusses(
+            return emptyCompressedBussesWithReceipt(
                 busses,
                 outputs,
                 prepared != null && prepared.matches(outputs) ? prepared : null);
@@ -190,10 +247,15 @@ final class CenterBatchOutput {
             if (bus.isLocked()) return null;
             for (ItemStack item : bus.getRealInventory()) if (item != null) return null;
         }
+        String[] resourceKeys = new String[outputs.size()];
+        long[] originalAmounts = new long[outputs.size()];
         List<Fill> fills = new ArrayList<>();
         Fill fill = null;
         int nextBus = 0, slot = 0;
-        for (ItemStack item : outputs) {
+        for (int outputIndex = 0; outputIndex < outputs.size(); outputIndex++) {
+            ItemStack item = outputs.get(outputIndex);
+            resourceKeys[outputIndex] = outputKey(item, outputIndex);
+            originalAmounts[outputIndex] = item.stackSize;
             int left = item.stackSize;
             while (left > 0) {
                 if (fill == null || slot == fill.staged.length) {
@@ -208,14 +270,27 @@ final class CenterBatchOutput {
                 int limit = Math.min(fill.bus.getInventoryStackLimit(), fill.bus.getStackSizeLimit(-1, item));
                 if (limit <= 0) return null;
                 int count = Math.min(left, limit);
-                fill.staged[slot++] = GTUtility.copyAmountUnsafe(count, item);
+                fill.staged[slot] = GTUtility.copyAmountUnsafe(count, item);
+                fill.productIndices[slot] = outputIndex;
+                fill.slotCounts[slot] = count;
+                slot++;
+                fill.size = slot;
                 left -= count;
             }
         }
-        return () -> fills.forEach(Fill::commit);
+        return () -> {
+            CenterOutputAccounting.Tracker tracker = new CenterOutputAccounting.Tracker(resourceKeys, originalAmounts);
+            for (Fill stagedFill : fills) {
+                if (!stagedFill.commitWithReceipt(tracker)) {
+                    break;
+                }
+            }
+            return tracker.build();
+        };
     }
 
-    private static Runnable emptyCompressedBusses(List<IOutputBus> busses, List<ItemStack> outputs, Prepared prepared) {
+    private static BatchOutputCommitter emptyCompressedBussesWithReceipt(List<IOutputBus> busses,
+        List<ItemStack> outputs, Prepared prepared) {
         // Check all candidates now, even those a small batch may not use. Never reuse an earlier empty/lock check.
         for (IOutputBus output : busses) {
             if (output.getClass() != MTEHatchOutputBusCompressed.class) return null;
@@ -226,13 +301,19 @@ final class CenterBatchOutput {
                 if (inventory.getAEStackInSlot(slot) != null) return null;
             }
         }
+        String[] resourceKeys = new String[outputs.size()];
+        long[] originalAmounts = new long[outputs.size()];
         List<CompressedFill> fills = new ArrayList<>(busses.size());
         CompressedFill fill = null;
         int nextBus = 0;
         for (int output = 0; output < outputs.size(); output++) {
             ItemStack item = outputs.get(output);
+            if (item == null) return null;
             IAEItemStack stack = prepared == null ? AEItemStack.create(item) : prepared.compressed[output];
+            if (stack == null) return null;
+            resourceKeys[output] = outputKey(item, output);
             long left = stack.getStackSize();
+            originalAmounts[output] = left;
             while (left > 0) {
                 if (fill == null || fill.size == fill.staged.length) {
                     if (nextBus == busses.size()) return null;
@@ -246,12 +327,34 @@ final class CenterBatchOutput {
                     : prepared.stackLimits[output] * fill.bus.getStackLimitOverride();
                 if (limit <= 0) return null;
                 long count = Math.min(left, limit);
-                fill.staged[fill.size++] = count == stack.getStackSize() ? stack
+                int slotIndex = fill.size++;
+                fill.staged[slotIndex] = count == stack.getStackSize() ? stack
                     : stack.copy()
                         .setStackSize(count);
+                fill.productIndices[slotIndex] = output;
+                fill.slotCounts[slotIndex] = count;
                 left -= count;
             }
         }
-        return () -> { for (CompressedFill stagedFill : fills) if (stagedFill.size > 0) stagedFill.commit(); };
+        return () -> {
+            CenterOutputAccounting.Tracker tracker = new CenterOutputAccounting.Tracker(resourceKeys, originalAmounts);
+            for (CompressedFill stagedFill : fills) {
+                if (stagedFill.size > 0 && !stagedFill.commitWithReceipt(tracker)) {
+                    break;
+                }
+            }
+            return tracker.build();
+        };
+    }
+
+    private static String outputKey(ItemStack item, int index) {
+        if (item == null || item.getItem() == null) {
+            return "output#" + index;
+        }
+        String unlocalized = item.getUnlocalizedName();
+        if (unlocalized == null || unlocalized.isEmpty()) {
+            return "output#" + index;
+        }
+        return unlocalized + "@" + item.getItemDamage();
     }
 }

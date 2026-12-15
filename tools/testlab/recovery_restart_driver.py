@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / 'tools/testlab'))
 import host
-KEYS = ('center', 'heavy', 'mega', 'critical_turbine', 'center_long')
+KEYS = ('center', 'heavy', 'mega', 'critical_turbine', 'center_long', 'center_fault')
 MAX_JOURNAL_BYTES = 64 * 1024 * 1024
 
 
@@ -195,6 +195,21 @@ def verify_saved_checkpoint(path, case):
             proof.update(largePaidItemFluidCheckpoint=True, outstandingPaidFluids=fluid_quantity,
                          principalFluid=fluid, nativeItemChunks=len(pending),
                          nativeFluidChunks=len(state.get('CenterFluidOutputs', [])))
+    elif case == 'center_fault':
+        fault = state.get('CenterAdmissionFault')
+        fault_id_str = journal.get('faultId', '')
+        if not isinstance(fault, dict) or not fault_id_str:
+            raise ValueError('Final center_fault save has no quarantined CenterAdmissionFault')
+        if fault.get('SchemaVersion', 0) < 2 or fault.get('Status') != 'QUARANTINED_ACTIVE':
+            raise ValueError('Final center_fault save is not an active v2+ quarantined fault')
+        parsed_uuid = uuid.UUID(fault_id_str)
+        actual_most = fault.get('FaultIdMost', 0) & 0xffffffffffffffff
+        actual_least = fault.get('FaultIdLeast', 0) & 0xffffffffffffffff
+        if ((actual_most << 64) | actual_least) != parsed_uuid.int:
+            raise ValueError('Final center_fault save UUID does not match journal faultId')
+        if state.get('CenterSequence') != journal.get('sequence'):
+            raise ValueError('Final center_fault save changed batch sequence')
+        proof.update(faultCheckpoint=True, faultId=fault_id_str, sequence=journal.get('sequence'))
     elif case == 'critical_turbine':
         paid = state.get('criticalPaidJournal', {}).get('criticalEnergyRuntime', {})
         if paid.get('funded') != 1 or not 0 < paid.get('progress', 0) <= 400:
@@ -299,6 +314,14 @@ def verify_native(receipt, case, expected):
                 wanted = checks.get('largeExpected' + suffix)
                 if not wanted or wanted != checks.get('largeActual' + suffix):
                     raise ValueError('Large center restart lost a complete native output identity: ' + suffix)
+        if case == 'recovery.resume.center_fault':
+            if not checks.get('faultId'):
+                raise ValueError('Center fault restart proof missing faultId')
+            for name in ('faultQuarantinedAfterRestart', 'faultExactUuidPreserved', 'faultZeroAutoRetries',
+                         'faultZeroRepeatDebits', 'faultSequenceUnchanged', 'faultUnauthorizedRejected',
+                         'faultStaleIdRejected', 'faultExactIdUnlockSucceededOnce'):
+                if checks.get(name) is not True:
+                    raise ValueError('Center fault restart proof missing ' + name)
     verify_host_cleanup(receipt)
     return native, entry
 

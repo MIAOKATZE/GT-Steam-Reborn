@@ -61,28 +61,31 @@ final class CenterPortPollingFixture {
         tiles.tracking = true;
         for (String position : tiles.keySet()) tiles.last.put(position, world.now);
         // A negative verdict may only be renewed positively after every port has passed the new round.
+        int period = CenterStructure.SLOW_PORT_POLL_TICKS;
         set(structure, "portsAvailable", false);
         Object proof = get(structure, "portEvidenceIdentity");
-        for (int tick = 1; tick <= 100; tick++) {
+        for (int tick = 1; tick <= period * 5; tick++) {
             world.now++;
             int reads = world.tileReads;
             check(!structure.hatchesNeedBinding(te), "stable sliced ports do not request rebinding");
             int slicedReads = world.tileReads - reads;
-            check(slicedReads <= (count + 19) / 20, "one tick reads at most its balanced known-port slice");
+            check(slicedReads <= (count + period - 1) / period, "one tick reads at most its balanced known-port slice");
             check(
                 !structure.hatchesNeedBinding(te) && world.tileReads == reads + slicedReads,
                 "repeated same-tick binding requests never duplicate a slice");
-            if (tick < 20) {
+            if (tick < period) {
                 check(
                     get(structure, "portEvidenceIdentity") == proof && !structure.isNewBatchReady(te),
                     "an incomplete identity round cannot mint positive readiness evidence");
             } else check(structure.isNewBatchReady(te), "complete unchanged round renews native readiness");
         }
         for (String position : tiles.keySet()) {
-            check(tiles.visits.getOrDefault(position, 0) == 5, "each known port is checked exactly once per 20 ticks");
-            check(world.now - tiles.last.get(position) < 20, "tail of each port schedule remains bounded");
+            check(
+                tiles.visits.getOrDefault(position, 0) == 5,
+                "each known port is checked exactly once per slow poll period");
+            check(world.now - tiles.last.get(position) < period, "tail of each port schedule remains bounded");
         }
-        result.put("slicedPortMaxChecksPerTick" + count, (count + 19) / 20);
+        result.put("slicedPortMaxChecksPerTick" + count, (count + period - 1) / period);
 
         tiles.tracking = false;
         String lastSlice = tiles.last.entrySet()
@@ -93,12 +96,12 @@ final class CenterPortPollingFixture {
             .getKey();
         BaseMetaTileEntity changed = (BaseMetaTileEntity) tiles.get(lastSlice);
         changed.isDead = true;
-        for (int tick = 1; tick <= 20; tick++) {
+        for (int tick = 1; tick <= period; tick++) {
             world.now++;
             boolean binding = structure.hatchesNeedBinding(te);
             check(
-                binding == (tick == 20),
-                "a just-checked port's silent validity change is found within exactly 20 ticks");
+                binding == (tick == period),
+                "a just-checked port's silent validity change is found within exactly one slow poll period");
         }
         check(!structure.isNewBatchReady(te), "discovered silent identity change immediately blocks a fresh debit");
         changed.isDead = false;
@@ -106,12 +109,12 @@ final class CenterPortPollingFixture {
         structure.collectHatches(te, (hatch, texture) -> {});
         check(structure.isNewBatchReady(te), "rebinding after silent change requires a fresh complete proof");
 
-        // A missed caller interval still retains the previous fallback's <=20-tick catch-up behavior.
+        // A missed caller interval still retains the slow fallback's catch-up behavior.
         changed.isDead = true;
-        world.now += 20;
+        world.now += period;
         check(
             structure.hatchesNeedBinding(te) && !structure.isNewBatchReady(te),
-            "a 20-tick caller gap checks all due identities and immediately revokes changed meta validity");
+            "a full slow-poll caller gap checks all due identities and immediately revokes changed meta validity");
         changed.isDead = false;
         structure.dependencyChanged(
             (int) com.miaokatze.gtsr.common.critical.CriticalStructureAlignment
@@ -150,8 +153,8 @@ final class CenterPortPollingFixture {
                 String key = (String) position;
                 Long previous = last.put(key, world.now);
                 check(
-                    previous == null || world.now - previous <= 20,
-                    "each native port identity completes its next check within 20 ticks");
+                    previous == null || world.now - previous <= CenterStructure.SLOW_PORT_POLL_TICKS,
+                    "each native port identity completes its next check within one slow poll period");
                 visits.merge(key, 1, Integer::sum);
             }
             return super.get(position);

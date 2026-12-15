@@ -55,6 +55,14 @@ public final class CenterQueueMigrationContracts {
             "former center slot is no longer registered by GTSR");
         check(
             Arrays.stream(MetaTileEntityID.values())
+                .allMatch(entry -> entry.relativeId() >= 0 && entry.relativeId() < 365),
+            "all GTSR MTE relative IDs remain strictly below 365 (< 15065 GT5U boundary)");
+        check(
+            Arrays.stream(MetaTileEntityID.values())
+                .noneMatch(entry -> entry.relativeId() == 272),
+            "reserved migration relative ID 272 is never reused");
+        check(
+            Arrays.stream(MetaTileEntityID.values())
                 .noneMatch(
                     entry -> entry.ID >= MetaTileEntityID.RETIRED_CLUSTER_MIN_DEFAULT_ID
                         && entry.ID <= MetaTileEntityID.RETIRED_CLUSTER_MAX_DEFAULT_ID),

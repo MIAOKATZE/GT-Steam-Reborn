@@ -59,6 +59,36 @@ public final class SteamCoolingSupport {
                     && (fuel == SteamFuel.SUPERHEATED || h instanceof MTEHighPressureFluidCoolingHatch));
     }
 
+    /**
+     * Unified fuel-switch cooling guard: always attempts a single flush when {@code pendingCoolant > 0},
+     * regardless of whether {@code nextFuel == account.fuel()}. Only permits proceeding with non-zero
+     * {@code pendingCoolant} when the structure is formed AND confirmed to have zero bound compatible
+     * cooling hatches (no invalid/unloaded compatible entries, not mid-rescan). Incompatible hatches
+     * that cannot receive {@code account.fuel()}'s coolant do not deadlock fuel switching. Otherwise
+     * preserves {@code pendingCoolant} and returns {@code false}.
+     */
+    public static boolean prepareFuelSwitch(ICoolingHatchHolder holder, SteamFuelAccount account, SteamFuel nextFuel,
+        boolean structureFormed) {
+        if (account == null || account.pendingCoolant() <= 0 || account.fuel() == null) return true;
+        if (holder == null) return false;
+        flushFuelCooling(holder, account);
+        if (account.pendingCoolant() <= 0) return true;
+        if (!structureFormed) return false;
+        java.util.List<? extends ICoolingHatch> coolingHatches = holder.gtsr$getCoolingHatches();
+        java.util.List<? extends IPressureSteamCoolingHatch> pressureHatches = holder.gtsr$getPressureHatches();
+        if (coolingHatches == null || pressureHatches == null) return false;
+        SteamFuel fuel = account.fuel();
+        if (fuel.condenses() && !coolingHatches.isEmpty()) {
+            return false;
+        }
+        for (IPressureSteamCoolingHatch hatch : pressureHatches) {
+            if (hatch == null || fuel == SteamFuel.SUPERHEATED || hatch instanceof MTEHighPressureFluidCoolingHatch) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Flushes a single typed cooling balance; detached ports leave existing obligations in place. */
     public static boolean flushFuelCooling(ICoolingHatchHolder holder, SteamFuelAccount account) {
         if (account.pendingCoolant() == 0 || account.fuel() == null) return true;
@@ -73,13 +103,20 @@ public final class SteamCoolingSupport {
                 if (account.pendingCoolant() == 0) return true;
             }
         }
-        Fluid coolant = fuel.coolant();
+        Fluid coolant = null;
+        boolean coolantResolved = false;
         for (IPressureSteamCoolingHatch hatch : holder.gtsr$getPressureHatches()) {
             if (hatch == null || !hatch.isValid()) continue;
             int offered = (int) Math.min(Integer.MAX_VALUE, account.pendingCoolant());
-            if (hatch instanceof MTEHighPressureFluidCoolingHatch high && coolant != null) {
-                hasReceiver = true;
-                account.takeCoolant(high.acceptCoolingFluid(new FluidStack(coolant, offered), true));
+            if (hatch instanceof MTEHighPressureFluidCoolingHatch high) {
+                if (!coolantResolved) {
+                    coolant = fuel.coolant();
+                    coolantResolved = true;
+                }
+                if (coolant != null) {
+                    hasReceiver = true;
+                    account.takeCoolant(high.acceptCoolingFluid(new FluidStack(coolant, offered), true));
+                }
             } else if (fuel == SteamFuel.SUPERHEATED) {
                 hasReceiver = true;
                 account.takeCoolant(hatch.pushCoolingSteam(offered));

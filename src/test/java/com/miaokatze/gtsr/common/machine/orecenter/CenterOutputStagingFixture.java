@@ -136,10 +136,37 @@ final class CenterOutputStagingFixture {
                 .getAEStackInSlot(0)
                 .getStackSize() == 2,
             "mutating native storage cannot mutate the reusable private product template");
+        clear(bus);
+
+        // Verify emptyBussesWithReceipt and OutputCommitReceipt conservation invariant.
+        List<ItemStack> receiptOutputs = Collections.singletonList(tagged(129, "receipt"));
+        var receiptPrepared = new CenterBatchOutput.Prepared(receiptOutputs);
+        check(receiptPrepared.advance(Long.MAX_VALUE), "receipt output preparation completes");
+        CenterBatchOutput.BatchOutputCommitter receiptCommitter = CenterBatchOutput
+            .emptyBussesWithReceipt(busses, receiptOutputs, receiptPrepared);
+        check(receiptCommitter != null, "emptyBussesWithReceipt builds committer for valid empty bus");
+        CenterOutputAccounting.OutputCommitReceipt receipt = receiptCommitter.commit();
+        check(
+            receipt != null && !receipt.hasFault()
+                && !receipt.persistenceUnconfirmed
+                && receipt.totalOriginal() == 129L
+                && receipt.totalConfirmed() == 129L
+                && receipt.totalUnattempted() == 0L
+                && receipt.totalAttemptedUnknown() == 0L
+                && receipt.entries.size() == 1,
+            "emptyBussesWithReceipt returns exact confirmed OutputCommitReceipt");
+        CenterOutputAccounting.Entry entry = receipt.entries.get(0);
+        check(
+            entry.confirmedAmount + entry.unattemptedAmount + entry.attemptedUnknownAmount == entry.originalAmount,
+            "OutputCommitReceipt entry satisfies confirmed + unattempted + attemptedUnknown == originalAmount");
+        check(
+            CenterBatchOutput.emptyBussesWithReceipt(busses, receiptOutputs, receiptPrepared) == null,
+            "emptyBussesWithReceipt rejects non-empty committed bus on retry");
+        clear(bus);
 
         result.put(
             "preparedOutputProducts",
-            "deadline resume, live lock/stock/limit gates, abandoned transaction discard, NBT/count invalidation, native AE notifications and private product copies");
+            "deadline resume, live lock/stock/limit gates, abandoned transaction discard, NBT/count invalidation, native AE notifications, private product copies, and OutputCommitReceipt accounting");
         CenterClaims.unload(world);
     }
 

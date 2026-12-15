@@ -52,6 +52,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycle;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicy;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes;
@@ -121,6 +122,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     }
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
+    private final HeavySteamTurbineCycle.ReloadGuard reloadGuard = new HeavySteamTurbineCycle.ReloadGuard();
+    private boolean workedThisTick;
     public int mGlassTier = -1;
 
     public static final int MAX_EXTRA_STACKS = 4;
@@ -975,6 +978,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             mEfficiencyIncrease = 0;
         }
 
+        workedThisTick = true;
         return CheckRecipeResultRegistry.GENERATING;
     }
 
@@ -1013,14 +1017,27 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
+        workedThisTick = false;
         int savedEfficiency = mEfficiency;
         long savedBasePower = mFullBaseEUt;
+        if (aBaseMetaTileEntity.isServerSide()
+            && reloadGuard.shouldRecheckStructure(mMachine, aBaseMetaTileEntity.isAllowedToWork(), aTick)) {
+            checkStructure(true, aBaseMetaTileEntity);
+        }
         super.onPostTick(aBaseMetaTileEntity, aTick);
-        if (aBaseMetaTileEntity.isServerSide() && GtsrStructureRecovery.isRecovering(this)) {
+        boolean recoveringStructure = aBaseMetaTileEntity.isServerSide() && GtsrStructureRecovery.isRecovering(this);
+        if (aBaseMetaTileEntity.isServerSide() && !mMachine && reloadGuard.isGuarding()) {
+            aBaseMetaTileEntity.setActive(false);
+        }
+        if (aBaseMetaTileEntity.isServerSide()
+            && (recoveringStructure || reloadGuard.shouldFreezeCounters(workedThisTick))) {
             // Keep warm-up and the power ramp while GT waits for a real fuel receipt.
             // A fresh fuel debit or an explicit stop revokes recovery before this restoration.
             mEfficiency = Math.max(mEfficiency, savedEfficiency);
             mFullBaseEUt = Math.max(mFullBaseEUt, savedBasePower);
+        }
+        if (aBaseMetaTileEntity.isServerSide()) {
+            reloadGuard.onTickEnd(aBaseMetaTileEntity.isAllowedToWork(), workedThisTick, recoveringStructure);
         }
         machineVisualState.observe(
             this,
@@ -1359,11 +1376,17 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         mPowerParameter = aNBT.hasKey("mPowerParameter") ? aNBT.getInteger("mPowerParameter") : 10;
         mSteamType = SteamType.values()[Math
             .max(0, Math.min(aNBT.getInteger("mSteamType"), SteamType.values().length - 1))];
+        reloadGuard.onLoad(mEfficiency);
     }
 
     @Override
     public void stopMachine(@Nonnull ShutDownReason reason) {
-        if (GtsrStructureRecovery.isRecovering(this) && reason == ShutDownReasonRegistry.STRUCTURE_INCOMPLETE) return;
+        boolean structureIncomplete = reason == ShutDownReasonRegistry.STRUCTURE_INCOMPLETE;
+        if (structureIncomplete
+            && (GtsrStructureRecovery.isRecovering(this) || reloadGuard.shouldSuppressStructureStop(true))) {
+            return;
+        }
+        reloadGuard.finish();
         super.stopMachine(reason);
     }
 

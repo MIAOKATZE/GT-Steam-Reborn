@@ -159,9 +159,10 @@ final class CenterTerminalPages {
                     () -> tr(
                         "assembly.readout",
                         tr(
-                            state().getBoolean("Active") ? "assembly.running"
-                                : state().getBoolean("CheckingFormation") ? "assembly.rechecking"
-                                    : state().getBoolean("Formed") ? "assembly.idle" : "assembly.unformed"),
+                            state().getBoolean("PaymentFault") ? "assembly.fault"
+                                : state().getBoolean("Active") ? "assembly.running"
+                                    : state().getBoolean("CheckingFormation") ? "assembly.rechecking"
+                                        : state().getBoolean("Formed") ? "assembly.idle" : "assembly.unformed"),
                         Integer.bitCount(mask()),
                         installed(),
                         sync.snapshot()

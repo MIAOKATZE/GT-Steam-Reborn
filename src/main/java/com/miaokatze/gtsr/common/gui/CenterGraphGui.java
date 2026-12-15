@@ -47,6 +47,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
+import com.cleanroommc.modularui.widget.sizer.Unit;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
@@ -54,6 +55,7 @@ import com.miaokatze.gtsr.client.gui.CenterTerminalClient;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
+import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph.Node;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
@@ -103,6 +105,7 @@ public final class CenterGraphGui {
         CenterTerminalPages pages = new CenterTerminalPages(
             sync,
             id -> editor.graphId == id ? editor.selectedSample : null);
+        FaultBanner faultBanner = new FaultBanner(sync, panel);
         int[] selectedPage = { 0 };
         ParentWidget<?> header = new ParentWidget<>().name("center_terminal_header")
             .background(TerminalUiStyle.CHIP_NORMAL)
@@ -128,6 +131,7 @@ public final class CenterGraphGui {
             header.child(button("page_" + ids[i], () -> tr("page." + ids[index]), () -> {
                 selectedPage[0] = index;
                 pages.disarm();
+                faultBanner.disarm();
                 panel.scheduleResize();
             }).pos(89 + i * 48, 0)
                 .size(47, 20)
@@ -143,6 +147,7 @@ public final class CenterGraphGui {
         header.child(button("header_presets", () -> tr("preset.open"), () -> {
             selectedPage[0] = 1;
             pages.disarm();
+            faultBanner.disarm();
             panel.scheduleResize();
             editor.openPresets.run();
         }).right(29)
@@ -197,6 +202,11 @@ public final class CenterGraphGui {
                         .top(3)
                         .size(26, 13));
         panel.child(header);
+        panel.child(
+            faultBanner.left(4)
+                .right(4)
+                .top(24)
+                .height(20));
         List<ParentWidget<?>> bodies = Arrays
             .asList(pages.assembly(), editor.content(), pages.statistics(), pages.calculation());
         for (int i = 0; i < bodies.size(); i++) {
@@ -205,7 +215,10 @@ public final class CenterGraphGui {
                 bodies.get(i)
                     .left(4)
                     .right(4)
-                    .top(24)
+                    .top(
+                        () -> sync.terminal()
+                            .getBoolean("PaymentFault") ? 46 : 24,
+                        Unit.Measure.PIXEL)
                     .bottom(15)
                     .setEnabledIf(w -> selectedPage[0] == index));
         }
@@ -273,6 +286,169 @@ public final class CenterGraphGui {
             textColor = pill.textColor;
             text.draw(context, 2, 0, Math.max(1, w - 4), h, null);
             markTooltipDirty();
+        }
+    }
+
+    /** Active quarantined fault banner with two-click confirmation for CLEAR_FAULT and WRITEOFF_FAULT. */
+    private static final class FaultBanner extends ParentWidget<FaultBanner> {
+
+        private final CenterGraphSync sync;
+        private final ModularPanel panel;
+        private boolean lastActive;
+        private String armedFaultId = "";
+        private int armedAction;
+
+        FaultBanner(CenterGraphSync sync, ModularPanel panel) {
+            this.sync = sync;
+            this.panel = panel;
+            name("center_fault_banner").setEnabledIf(w -> {
+                NBTTagCompound state = sync.terminal();
+                boolean active = state.getBoolean("PaymentFault");
+                if (!active || !state.getString("FaultId")
+                    .equals(armedFaultId)) {
+                    disarm();
+                }
+                if (active != lastActive) {
+                    lastActive = active;
+                    panel.scheduleResize();
+                }
+                return active;
+            })
+                .background((IDrawable) (ctx, x, y, w, h, t) -> {
+                    GuiDraw.drawRect(x, y, w, h, CenterOperationText.StatusPill.RED_BORDER);
+                    GuiDraw.drawRect(
+                        x + 1,
+                        y + 1,
+                        Math.max(0, w - 2),
+                        Math.max(0, h - 2),
+                        CenterOperationText.StatusPill.RED_BG);
+                });
+            child(CriticalGuiStyle.label(() -> {
+                NBTTagCompound state = sync.terminal();
+                String debt = state.getBoolean("FaultHasDebt") ? " " + tr("fault.debt_badge") : "";
+                return tr("fault.banner", faultSummary(state), faultShortId(state)) + debt;
+            }, () -> CenterOperationText.StatusPill.RED_TEXT, Alignment.CenterLeft)
+                .left(4)
+                .right(178)
+                .top(0)
+                .height(20)
+                .tooltipBuilder(t -> populateFaultTooltip(t, sync.terminal())));
+            child(
+                button(
+                    "fault_clear",
+                    () -> armedAction == 1 ? tr("fault.clear.confirm") : tr("fault.clear"),
+                    this::onClearClicked).right(92)
+                        .top(3)
+                        .size(84, 14)
+                        .tooltipBuilder(t -> {
+                            NBTTagCompound state = sync.terminal();
+                            t.add(tr("fault.clear.tooltip"));
+                            if (state.getBoolean("FaultHasDebt")) t.add(tr("fault.clear.debt_blocked"));
+                            if (!state.getBoolean("CanResolveFault")) t.add(tr("fault.unauthorized_hint"));
+                            populateFaultTooltip(t, state);
+                        }));
+            child(
+                button(
+                    "fault_writeoff",
+                    () -> armedAction == 2 ? tr("fault.writeoff.confirm") : tr("fault.writeoff"),
+                    this::onWriteOffClicked).right(4)
+                        .top(3)
+                        .size(86, 14)
+                        .tooltipBuilder(t -> {
+                            NBTTagCompound state = sync.terminal();
+                            t.add(tr("fault.writeoff.tooltip"));
+                            if (!state.getBoolean("CanResolveFault")) t.add(tr("fault.unauthorized_hint"));
+                            populateFaultTooltip(t, state);
+                        }));
+        }
+
+        void disarm() {
+            armedAction = 0;
+            armedFaultId = "";
+        }
+
+        private void onClearClicked() {
+            NBTTagCompound state = sync.terminal();
+            if (!state.getBoolean("PaymentFault")) return;
+            if (!state.getBoolean("CanResolveFault")) {
+                sync.setStatus("status.fault_unauthorized");
+                disarm();
+                return;
+            }
+            if (state.getBoolean("FaultHasDebt")) {
+                sync.setStatus("status.fault_debt_writeoff");
+                disarm();
+                return;
+            }
+            String faultId = state.getString("FaultId");
+            if (armedAction == 1 && faultId.equals(armedFaultId)) {
+                disarm();
+                sync.resolveFault(false, faultId);
+            } else {
+                armedAction = 1;
+                armedFaultId = faultId;
+            }
+        }
+
+        private void onWriteOffClicked() {
+            NBTTagCompound state = sync.terminal();
+            if (!state.getBoolean("PaymentFault")) return;
+            if (!state.getBoolean("CanResolveFault")) {
+                sync.setStatus("status.fault_unauthorized");
+                disarm();
+                return;
+            }
+            String faultId = state.getString("FaultId");
+            if (armedAction == 2 && faultId.equals(armedFaultId)) {
+                disarm();
+                sync.resolveFault(true, faultId);
+            } else {
+                armedAction = 2;
+                armedFaultId = faultId;
+            }
+        }
+
+        @Override
+        public void onUpdate() {
+            super.onUpdate();
+            NBTTagCompound state = sync.terminal();
+            boolean active = state.getBoolean("PaymentFault");
+            if (!active || !state.getString("FaultId")
+                .equals(armedFaultId)) {
+                disarm();
+            }
+            if (active != lastActive) {
+                lastActive = active;
+                panel.scheduleResize();
+            }
+        }
+    }
+
+    static String faultSummary(NBTTagCompound state) {
+        if (state == null) return StatCollector.translateToLocal(CenterAdmissionFault.DEFAULT_SUMMARY_CODE);
+        String code = state.hasKey("FaultSummaryCode") ? state.getString("FaultSummaryCode")
+            : CenterAdmissionFault.DEFAULT_SUMMARY_CODE;
+        if (code == null || code.isEmpty()) code = CenterAdmissionFault.DEFAULT_SUMMARY_CODE;
+        return StatCollector.canTranslate(code) ? StatCollector.translateToLocal(code) : code;
+    }
+
+    static String faultShortId(NBTTagCompound state) {
+        if (state == null || !state.hasKey("FaultId")) return "—";
+        String id = state.getString("FaultId");
+        return id.length() >= 8 ? id.substring(0, 8) : id.isEmpty() ? "—" : id;
+    }
+
+    static void populateFaultTooltip(com.cleanroommc.modularui.screen.RichTooltip tooltip, NBTTagCompound state) {
+        if (state == null || !state.getBoolean("PaymentFault")) return;
+        tooltip.add(faultSummary(state));
+        String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
+        tooltip.add(tr("fault.tooltip.stage", stage));
+        String faultId = state.hasKey("FaultId") ? state.getString("FaultId") : "";
+        if (!faultId.isEmpty()) tooltip.add(tr("fault.tooltip.id", faultId));
+        tooltip.add(tr("fault.tooltip.batch", state.getLong("FaultBatchSequence"), state.getLong("FaultCreatedTick")));
+        tooltip.add(tr(state.getBoolean("FaultHasDebt") ? "fault.tooltip.debt_present" : "fault.tooltip.debt_clean"));
+        if (!state.getBoolean("CanResolveFault")) {
+            tooltip.add(tr("fault.unauthorized_hint"));
         }
     }
 

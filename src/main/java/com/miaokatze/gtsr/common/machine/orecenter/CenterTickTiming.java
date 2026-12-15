@@ -14,6 +14,7 @@ public final class CenterTickTiming {
         PLANNING,
         COMMIT,
         OUTPUT,
+        MAINTENANCE,
         TOTAL,
         PAYMENT_PREPARATION,
         COMMIT_VALIDATION,
@@ -51,6 +52,9 @@ public final class CenterTickTiming {
         default void planningWork(IGregTechTileEntity tile, long queries, long hits, long routeHits, int routeChecks,
             int stockEntries, Yield yielded) {}
 
+        default void tickOps(IGregTechTileEntity tile, int meQueries, int moduleScans, int snapshotCalls,
+            int markDirtyCalls, int packetSends, int planningCalls, int wakeups) {}
+
         default void planningCall(IGregTechTileEntity tile, long start, long callStart, long callEnd, long end) {
             record(tile, Stage.PLANNING, end - start);
             record(tile, Stage.PLANNING_BEFORE_CALL, callStart - start);
@@ -87,6 +91,22 @@ public final class CenterTickTiming {
         if (start == 0) return;
         Observer current = observer;
         if (current != null) current.planningCall(tile, start, callStart, callEnd, System.nanoTime());
+    }
+
+    public static void recordOps(IGregTechTileEntity tile, int meQueries, int moduleScans, int snapshotCalls,
+        int markDirtyCalls, int packetSends, int planningCalls, int wakeups) {
+        Observer current = observer;
+        if (current != null) {
+            current.tickOps(
+                tile,
+                meQueries,
+                moduleScans,
+                snapshotCalls,
+                markDirtyCalls,
+                packetSends,
+                planningCalls,
+                wakeups);
+        }
     }
 
     static void graph(IGregTechTileEntity tile, long start, CenterPlanner.Session session, long queries, long hits,

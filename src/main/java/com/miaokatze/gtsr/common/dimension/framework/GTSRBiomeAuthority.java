@@ -510,6 +510,12 @@ public final class GTSRBiomeAuthority {
         return entry == null ? GTSRBiomeBase.NO_SLOT : entry.actualId;
     }
 
+    /** 名册成员的首选/配置槽位 id（未记录返回 {@link GTSRBiomeBase#NO_SLOT}）。 */
+    public int preferredIdOf(BiomeId key) {
+        final Entry entry = this.byKey.get(key);
+        return entry == null ? GTSRBiomeBase.NO_SLOT : entry.preferredId;
+    }
+
     public BiomeGenBase biomeOf(BiomeId key) {
         final Entry entry = this.byKey.get(key);
         return entry == null ? null : entry.biome;

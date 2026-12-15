@@ -38,20 +38,27 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     private final IGregTechTileEntity[] observed;
     // Server-thread CPU distinguishes computation from wall-time stalls; this is an observation, not controller CPU.
     private final ThreadMXBean threadCpu = ManagementFactory.getThreadMXBean();
+    private final com.sun.management.ThreadMXBean sunThreadMx = threadCpu instanceof com.sun.management.ThreadMXBean sun
+        ? sun
+        : null;
     private final TestLabCenterPlanningSnapshot planningSnapshot = new TestLabCenterPlanningSnapshot();
     private final int[] planningBefore = planningSnapshot.buffer();
     private final List<Sample> rows = new ArrayList<>();
     private final long[] stage = new long[STAGES.length], stageMax = new long[STAGES.length];
     private final int[] calls = new int[STAGES.length];
+    private final long[] primaryStage = new long[STAGES.length], secondaryStage = new long[STAGES.length];
+    private final int[] primaryCalls = new int[STAGES.length], secondaryCalls = new int[STAGES.length];
     private final long[] planningCallBoundaries = new long[4];
     private final long[] planningByMachine;
     private final long[] nestedCommit;
     private final int[] runningCounts;
     private int activeCount, target, worldTilesAtStart, worldChunksAtStart;
     private long serverStart, worldStart, worldElapsed, epochAtStart;
-    private long serverCpuStart = -1;
+    private long serverCpuStart = -1, serverAllocStart = -1;
     private long nativeQueries, reusedQueries, routeHits, routeChecks, stockEntries;
     private long deadlineYields, workLimitYields, deferredYields;
+    private long opMeQueries, opModuleScans, opSnapshotCalls, opMarkDirtyCalls, opPacketSends, opPlanningCalls,
+        opWakeups;
     private boolean registered, missingWorldTick;
 
     TestLabCenterTickSamples(WorldServer world, IGregTechTileEntity[] observed) {
@@ -118,13 +125,19 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             Arrays.fill(stage, 0);
             Arrays.fill(stageMax, 0);
             Arrays.fill(calls, 0);
+            Arrays.fill(primaryStage, 0);
+            Arrays.fill(secondaryStage, 0);
+            Arrays.fill(primaryCalls, 0);
+            Arrays.fill(secondaryCalls, 0);
             Arrays.fill(nestedCommit, 0);
             planningCallBoundaries[0] = 0;
             nativeQueries = reusedQueries = routeHits = routeChecks = stockEntries = 0;
             deadlineYields = workLimitYields = deferredYields = 0;
+            opMeQueries = opModuleScans = opSnapshotCalls = opMarkDirtyCalls = opPacketSends = opPlanningCalls = opWakeups = 0;
             worldStart = worldElapsed = 0;
             planningSnapshot.read(activeCount == 1 ? observed[0] : null, planningBefore);
             serverCpuStart = currentThreadCpu();
+            serverAllocStart = currentThreadAllocatedBytes();
             serverStart = System.nanoTime();
         } else if (serverStart != 0 && rows.size() < target) {
             long serverEnd = System.nanoTime();
@@ -133,6 +146,8 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             long serverElapsed = serverEnd - serverStart;
             long cpuEnd = currentThreadCpu();
             long cpuElapsed = serverCpuStart < 0 || cpuEnd < serverCpuStart ? -1 : cpuEnd - serverCpuStart;
+            long allocEnd = currentThreadAllocatedBytes();
+            long allocElapsed = serverAllocStart < 0 || allocEnd < serverAllocStart ? -1 : allocEnd - serverAllocStart;
             if (worldElapsed == 0) {
                 missingWorldTick = true;
                 serverStart = 0;
@@ -154,6 +169,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                 new Sample(
                     serverElapsed,
                     cpuElapsed,
+                    allocElapsed,
                     worldElapsed,
                     epochMillisEnd,
                     clockReadNanos,
@@ -163,6 +179,10 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                     stage.clone(),
                     stageMax.clone(),
                     calls.clone(),
+                    primaryStage.clone(),
+                    secondaryStage.clone(),
+                    primaryCalls.clone(),
+                    secondaryCalls.clone(),
                     before,
                     after,
                     callOffsets,
@@ -173,7 +193,14 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
                     stockEntries,
                     deadlineYields,
                     workLimitYields,
-                    deferredYields));
+                    deferredYields,
+                    opMeQueries,
+                    opModuleScans,
+                    opSnapshotCalls,
+                    opMarkDirtyCalls,
+                    opPacketSends,
+                    opPlanningCalls,
+                    opWakeups));
             int running = 0;
             for (int i = 0; i < activeCount; i++) if (observed[i].isActive()) running++;
             runningCounts[running]++;
@@ -185,6 +212,20 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         return threadCpu.isCurrentThreadCpuTimeSupported() && threadCpu.isThreadCpuTimeEnabled()
             ? threadCpu.getCurrentThreadCpuTime()
             : -1;
+    }
+
+    private long currentThreadAllocatedBytes() {
+        if (sunThreadMx == null) return -1L;
+        try {
+            if (!sunThreadMx.isThreadAllocatedMemorySupported() || !sunThreadMx.isThreadAllocatedMemoryEnabled()) {
+                return -1L;
+            }
+            return sunThreadMx.getThreadAllocatedBytes(
+                Thread.currentThread()
+                    .getId());
+        } catch (UnsupportedOperationException unavailable) {
+            return -1L;
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -208,6 +249,29 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             stage[index] += nanos;
             stageMax[index] = Math.max(stageMax[index], nanos);
             calls[index]++;
+            if (i == 0) {
+                primaryStage[index] += nanos;
+                primaryCalls[index]++;
+            } else {
+                secondaryStage[index] += nanos;
+                secondaryCalls[index]++;
+            }
+            return;
+        }
+    }
+
+    @Override
+    public void tickOps(IGregTechTileEntity tile, int meQueries, int moduleScans, int snapshotCalls, int markDirtyCalls,
+        int packetSends, int planningCalls, int wakeups) {
+        if (serverStart == 0 || worldStart == 0 || worldElapsed != 0) return;
+        for (int i = 0; i < activeCount; i++) if (tile == observed[i]) {
+            opMeQueries += meQueries;
+            opModuleScans += moduleScans;
+            opSnapshotCalls += snapshotCalls;
+            opMarkDirtyCalls += markDirtyCalls;
+            opPacketSends += packetSends;
+            opPlanningCalls += planningCalls;
+            opWakeups += wakeups;
             return;
         }
     }
@@ -244,12 +308,18 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
     }
 
     Map<String, Object> finishWindow(List<Map<String, Object>> machines) {
+        return finishWindow(machines, true, true);
+    }
+
+    Map<String, Object> finishWindow(List<Map<String, Object>> machines, boolean requireRunning,
+        boolean requirePlanning) {
         int structure = Stage.STRUCTURE.ordinal(), planning = Stage.PLANNING.ordinal();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("simultaneousCenters", activeCount);
         result.put("elapsedTicks", rows.size());
         result.put("ticksByNumberOfRunningCenters", Arrays.copyOf(runningCounts, activeCount + 1));
-        if (runningCounts[activeCount] == 0) throw new IllegalStateException("No tick with all loaded centers running");
+        if (requireRunning && runningCounts[activeCount] == 0)
+            throw new IllegalStateException("No tick with all loaded centers running");
         result.put("epochMillisStart", epochAtStart);
         result.put("epochMillisEnd", rows.get(rows.size() - 1).epochMillis);
         result.put("loadedLabTilesStartEnd", Arrays.asList(worldTilesAtStart, world.loadedTileEntityList.size()));
@@ -289,10 +359,18 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("worstControllerTicks", worst(s -> s.stage[Stage.TOTAL.ordinal()]));
         result.put("allControllerTicksOver1ms", overOneMillisecond(rows));
         for (int i = 0; i < activeCount; i++) {
-            if (planningByMachine[i] == 0) throw new IllegalStateException("No planner ticks sampled for center " + i);
+            if (requirePlanning && planningByMachine[i] == 0)
+                throw new IllegalStateException("No planner ticks sampled for center " + i);
             machines.get(i)
                 .put("planningSlices", planningByMachine[i]);
         }
+        result.put("tickOps", tickOpsTotals(rows));
+        result.put("primaryMachine", machineTimingSummary(rows, true, planningByMachine[0]));
+        long secondarySlices = 0;
+        for (int i = 1; i < activeCount; i++) secondarySlices += planningByMachine[i];
+        Map<String, Object> secondarySummary = machineTimingSummary(rows, false, secondarySlices);
+        secondarySummary.put("machineCount", Math.max(0, activeCount - 1));
+        result.put("secondaryMachines", secondarySummary);
         result.put("machines", machines);
         GTSteamReborn.LOG.info(
             "Ore center entity timing window closed centers={} samples={} epochMillis={}",
@@ -376,7 +454,67 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             selected.stream()
                 .mapToLong(s -> s.stockEntries)
                 .sum());
+        result.put("tickOps", tickOpsTotals(selected));
         return result;
+    }
+
+    private static Map<String, Long> tickOpsTotals(List<Sample> selected) {
+        Map<String, Long> ops = new LinkedHashMap<>();
+        ops.put(
+            "meQueries",
+            selected.stream()
+                .mapToLong(s -> s.opMeQueries)
+                .sum());
+        ops.put(
+            "moduleScans",
+            selected.stream()
+                .mapToLong(s -> s.opModuleScans)
+                .sum());
+        ops.put(
+            "snapshotCalls",
+            selected.stream()
+                .mapToLong(s -> s.opSnapshotCalls)
+                .sum());
+        ops.put(
+            "markDirtyCalls",
+            selected.stream()
+                .mapToLong(s -> s.opMarkDirtyCalls)
+                .sum());
+        ops.put(
+            "packetSends",
+            selected.stream()
+                .mapToLong(s -> s.opPacketSends)
+                .sum());
+        ops.put(
+            "planningCalls",
+            selected.stream()
+                .mapToLong(s -> s.opPlanningCalls)
+                .sum());
+        ops.put(
+            "wakeups",
+            selected.stream()
+                .mapToLong(s -> s.opWakeups)
+                .sum());
+        return ops;
+    }
+
+    private Map<String, Object> machineTimingSummary(List<Sample> selected, boolean primary, long planningSlices) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("planningSlices", planningSlices);
+        for (Stage part : STAGES) {
+            int index = part.ordinal();
+            String key = part.name()
+                .toLowerCase(Locale.ROOT);
+            summary.put(
+                key + "NanosPerTick",
+                distribution(selected, s -> primary ? s.primaryStage[index] : s.secondaryStage[index], Long.MAX_VALUE));
+            summary.put(
+                key + "Calls",
+                selected.stream()
+                    .mapToLong(s -> primary ? s.primaryCalls[index] : s.secondaryCalls[index])
+                    .sum());
+        }
+        return summary;
     }
 
     private static List<Map<String, Object>> overOneMillisecond(List<Sample> selected) {
@@ -410,6 +548,12 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
         result.put("serverCpuObservedPositiveDeltaGcd", quantum);
         if (unavailable == 0)
             result.put("serverCpuNanosPerTick", distribution(selected, s -> s.serverCpuNanos, Long.MAX_VALUE));
+        long allocUnavailable = selected.stream()
+            .filter(s -> s.serverAllocBytes < 0)
+            .count();
+        result.put("serverAllocBytesUnavailableSamples", allocUnavailable);
+        if (allocUnavailable == 0)
+            result.put("serverAllocBytesPerTick", distribution(selected, s -> s.serverAllocBytes, Long.MAX_VALUE));
     }
 
     private Map<String, Object> distribution(ToLongFunction<Sample> measure, long budget) {
@@ -455,21 +599,27 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
 
     private static final class Sample {
 
-        final long serverNanos, serverCpuNanos, worldNanos, epochMillis, clockReadNanos, worldTick;
+        final long serverNanos, serverCpuNanos, serverAllocBytes, worldNanos, epochMillis, clockReadNanos, worldTick;
         final int serverTick;
-        final long[] stage, stageMax;
-        final int[] calls;
+        final long[] stage, stageMax, primaryStage, secondaryStage;
+        final int[] calls, primaryCalls, secondaryCalls;
         final int[] planningBefore, planningAfter;
         final long[] planningCallOffsets;
         final long nativeQueries, reusedQueries, routeHits, routeChecks, stockEntries;
         final long deadlineYields, workLimitYields, deferredYields;
+        final long opMeQueries, opModuleScans, opSnapshotCalls, opMarkDirtyCalls, opPacketSends, opPlanningCalls,
+            opWakeups;
 
-        Sample(long serverNanos, long serverCpuNanos, long worldNanos, long epochMillis, long clockReadNanos,
-            long worldTick, int serverTick, long[] stage, long[] stageMax, int[] calls, int[] planningBefore,
+        Sample(long serverNanos, long serverCpuNanos, long serverAllocBytes, long worldNanos, long epochMillis,
+            long clockReadNanos, long worldTick, int serverTick, long[] stage, long[] stageMax, int[] calls,
+            long[] primaryStage, long[] secondaryStage, int[] primaryCalls, int[] secondaryCalls, int[] planningBefore,
             int[] planningAfter, long[] planningCallOffsets, long nativeQueries, long reusedQueries, long routeHits,
-            long routeChecks, long stockEntries, long deadlineYields, long workLimitYields, long deferredYields) {
+            long routeChecks, long stockEntries, long deadlineYields, long workLimitYields, long deferredYields,
+            long opMeQueries, long opModuleScans, long opSnapshotCalls, long opMarkDirtyCalls, long opPacketSends,
+            long opPlanningCalls, long opWakeups) {
             this.serverNanos = serverNanos;
             this.serverCpuNanos = serverCpuNanos;
+            this.serverAllocBytes = serverAllocBytes;
             this.worldNanos = worldNanos;
             this.epochMillis = epochMillis;
             this.clockReadNanos = clockReadNanos;
@@ -478,6 +628,10 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.stage = stage;
             this.stageMax = stageMax;
             this.calls = calls;
+            this.primaryStage = primaryStage;
+            this.secondaryStage = secondaryStage;
+            this.primaryCalls = primaryCalls;
+            this.secondaryCalls = secondaryCalls;
             this.planningBefore = planningBefore;
             this.planningAfter = planningAfter;
             this.planningCallOffsets = planningCallOffsets;
@@ -489,6 +643,13 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             this.deadlineYields = deadlineYields;
             this.workLimitYields = workLimitYields;
             this.deferredYields = deferredYields;
+            this.opMeQueries = opMeQueries;
+            this.opModuleScans = opModuleScans;
+            this.opSnapshotCalls = opSnapshotCalls;
+            this.opMarkDirtyCalls = opMarkDirtyCalls;
+            this.opPacketSends = opPacketSends;
+            this.opPlanningCalls = opPlanningCalls;
+            this.opWakeups = opWakeups;
         }
 
         Map<String, Object> fields() {
@@ -499,6 +660,7 @@ public final class TestLabCenterTickSamples implements CenterTickTiming.Observer
             detail.put("serverTick", serverTick);
             detail.put("serverNanos", serverNanos);
             detail.put("serverCpuNanos", serverCpuNanos);
+            detail.put("serverAllocBytes", serverAllocBytes);
             detail.put("labWorldNanos", worldNanos);
             detail.put("nativeRecipeQueries", nativeQueries);
             detail.put("reusedRecipeQueries", reusedQueries);

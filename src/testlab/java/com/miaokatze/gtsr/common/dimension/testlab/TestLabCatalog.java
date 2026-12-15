@@ -85,6 +85,7 @@ public final class TestLabCatalog {
             tasks.add(new TestLabIntegrationCenter(true));
             tasks.add(new TestLabIntegrationCenterMachine());
             tasks.add(new TestLabIntegrationCenterEntityPressure());
+            tasks.addAll(TestLabCenterPerfWorkloads.all());
             tasks.add(new TestLabCenterPresetLoad());
             tasks.add(new TestLabCenterSaturation());
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.PREPARE_ID));
@@ -95,6 +96,7 @@ public final class TestLabCatalog {
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.COLD_ID));
             tasks.add(new TestLabCenterLongOutput());
+            tasks.add(new TestLabCenterMePatternRollback());
         }
         tasks.add(TestLabStructureContractTask.steamComponents());
         return Collections.unmodifiableList(tasks);

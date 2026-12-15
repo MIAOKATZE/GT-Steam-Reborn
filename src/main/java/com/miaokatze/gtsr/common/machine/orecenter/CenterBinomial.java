@@ -5,7 +5,30 @@ import java.util.Random;
 /** Binomial sampling without an iteration for each successful item in a large lot. */
 final class CenterBinomial {
 
+    static final int BASE_WORK = 4096;
+
     private CenterBinomial() {}
+
+    static int samplePlanner(Random random, int n, double p) {
+        if (n > BASE_WORK && n * Math.min(p, 1.0 - p) >= 32.0) return sample(random, n, p);
+        if (p <= 0.0 || n <= 0) return 0;
+        if (p >= 1.0) return n;
+        if (p > 0.5) return n - samplePlanner(random, n, 1.0 - p);
+        return geometric(random, n, p);
+    }
+
+    static long samplePlannerLong(Random random, long n, double p) {
+        if (n <= 0L || p <= 0.0) return 0L;
+        if (p >= 1.0) return n;
+        if (n <= Integer.MAX_VALUE) return samplePlanner(random, (int) n, p);
+        long sampled = 0L;
+        while (n > 0L) {
+            int part = (int) Math.min(Integer.MAX_VALUE, n);
+            sampled = Math.addExact(sampled, samplePlanner(random, part, p));
+            n -= part;
+        }
+        return sampled;
+    }
 
     static int sample(Random random, int trials, double probability) {
         if (trials == 0 || probability <= 0) return 0;
