@@ -74,7 +74,7 @@ final class TestLabCenterPerfWorkloads implements TestLabTask {
         }
     }
 
-    private static final int ORE_COUNT = 8, STEAM_TARGET = 4096;
+    private static final int ORE_COUNT = 8, STEAM_TARGET = 512000;
     private static final int HEIGHT_STEP = 64, FIXTURE_CHUNK_SPAN = 208;
     private static final int[] BURST_TICKS = { 20, 120, 220, 320 };
 
@@ -449,11 +449,11 @@ final class TestLabCenterPerfWorkloads implements TestLabTask {
         void fillSteam() {
             int missing = STEAM_TARGET - remainingSteam();
             if (missing <= 0) return;
-            FluidStack dense = FluidRegistry.getFluidStack(SteamGrade.DENSE_STEAM.getFluidName(), missing);
+            FluidStack fuel = FluidRegistry.getFluidStack(SteamGrade.STEAM.getFluidName(), missing);
             require(
-                dense != null && steam.fill(ForgeDirection.UNKNOWN, dense, true) == dense.amount,
-                "Native input hatch rejected dense steam");
-            supplied += dense.amount;
+                fuel != null && steam.fill(ForgeDirection.UNKNOWN, fuel, true) == fuel.amount,
+                "High pressure steam hatch rejected steam");
+            supplied += fuel.amount;
         }
 
         void feedOre() {
