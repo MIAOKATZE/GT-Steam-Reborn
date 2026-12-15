@@ -110,13 +110,16 @@ public final class NativeRecipeAudit {
 
     /** Exercise the native matcher with independent full and short bills, plus the old conflict if installed. */
     public void verifyThreshold(String key, ItemStack wanted, ItemStack[] full, ItemStack[] shortBill,
-        FluidStack[] fluids, long voltage, ItemStack[] oldInputs, ItemStack competitor) {
+        FluidStack[] fluids, long voltage, long conflictVoltage, ItemStack[] oldInputs, ItemStack competitor) {
         List<GTRecipe> current = lookup(full, fluids, voltage);
         List<GTRecipe> shortMatches = lookup(shortBill, fluids, voltage);
-        List<GTRecipe> prior = oldInputs == null ? null : lookup(oldInputs, fluids, voltage);
-        Boolean reproduced = prior == null ? null : prior.stream()
-            .anyMatch(r -> outputs(r, competitor));
+        List<GTRecipe> prior = oldInputs == null ? null : lookup(oldInputs, fluids, conflictVoltage);
+        List<GTRecipe> upgraded = lookup(full, fluids, conflictVoltage);
+        Boolean reproduced = prior == null ? null
+            : prior.stream()
+                .anyMatch(r -> sameItems(r.mOutputs, new ItemStack[] { competitor }));
         boolean pass = !Boolean.FALSE.equals(reproduced) && current.size() == 1
+            && current.equals(upgraded)
             && sameItems(current.get(0).mOutputs, new ItemStack[] { wanted })
             && shortMatches.stream()
                 .noneMatch(r -> outputs(r, wanted));
@@ -127,11 +130,18 @@ public final class NativeRecipeAudit {
                 "oldConflictReproduced",
                 reproduced,
                 "oldMatches",
-                prior == null ? null : prior.stream()
-                    .map(this::describe)
-                    .collect(Collectors.toList()),
+                prior == null ? null
+                    : prior.stream()
+                        .map(this::describe)
+                        .collect(Collectors.toList()),
                 "fixedMatches",
                 current.stream()
+                    .map(this::describe)
+                    .collect(Collectors.toList()),
+                "conflictVoltage",
+                conflictVoltage,
+                "upgradedMatches",
+                upgraded.stream()
                     .map(this::describe)
                     .collect(Collectors.toList()),
                 "shortInputs",
@@ -293,7 +303,8 @@ public final class NativeRecipeAudit {
         if (pages != null) {
             if (b.mCanBeBuffered || !writtenBook(a)
                 || Arrays.stream(a.mInputs)
-                    .noneMatch(pages::isItemEqual)) return false;
+                    .noneMatch(pages::isItemEqual))
+                return false;
             expected = new ItemStack[] { a.mOutputs[0].copy() };
             expected[0].setTagCompound(pages.getTagCompound());
         }
@@ -303,8 +314,7 @@ public final class NativeRecipeAudit {
             if (!Arrays.equals(left.mOreDictIds, right.mOreDictIds)
                 || !sameAlternatives(left.mOreDictAlt, right.mOreDictAlt)) return false;
         }
-        return a.mEUt == b.mEUt
-            && a.mDuration == b.mDuration
+        return a.mEUt == b.mEUt && a.mDuration == b.mDuration
             && a.mSpecialValue == b.mSpecialValue
             && a.mEnabled == b.mEnabled
             && a.mFakeRecipe == b.mFakeRecipe

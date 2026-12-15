@@ -20,6 +20,7 @@ import com.miaokatze.miaokatzecore.api.recipe.RecipeRegistration;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.TierEU;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
@@ -67,10 +68,9 @@ final class TestLabRecipeConflicts implements TestLabTask {
     private void turbineRegression() {
         Item coil = GameRegistry.findItem("gregtech", "gt.blockcasings4");
         Item parts = GameRegistry.findItem("gregtech", "gt.metaitem.01");
-        ItemStack[] full = { GTOreDictUnificator.get(OrePrefixes.circuit, Materials.UV, 64),
-            new ItemStack(coil, 64, 7), new ItemStack(coil, 32, 7),
-            GTSRItemList.CriticalSteamEntangledSingularity.get(64), new ItemStack(parts, 32, 32677),
-            new ItemStack(parts, 64, 32616) };
+        ItemStack[] full = { GTOreDictUnificator.get(OrePrefixes.circuit, Materials.UV, 64), new ItemStack(coil, 64, 7),
+            new ItemStack(coil, 32, 7), GTSRItemList.CriticalSteamEntangledSingularity.get(64),
+            new ItemStack(parts, 32, 32677), new ItemStack(parts, 64, 32616) };
         ItemStack[] shortBill = full.clone();
         shortBill[2] = new ItemStack(coil, 31, 7);
         Item compact = GameRegistry.findItem("GoodGenerator", "compactFusionCoil");
@@ -83,6 +83,7 @@ final class TestLabRecipeConflicts implements TestLabTask {
             shortBill,
             new FluidStack[] { FluidRegistry.getFluidStack("oganesson", 1000) },
             131072L,
+            TierEU.UHV,
             old,
             new ItemStack(coil, 3, 7));
     }
@@ -95,8 +96,7 @@ final class TestLabRecipeConflicts implements TestLabTask {
             alias,
             CriticalShellCatalog.shell(alias, 16),
             old,
-            new FluidStack[] {
-                Materials.SolderingAlloy.getMolten(CriticalShellCatalog.Family.E.solder) },
+            new FluidStack[] { Materials.SolderingAlloy.getMolten(CriticalShellCatalog.Family.E.solder) },
             GTOreDictUnificator
                 .get(circuit == 2 ? OrePrefixes.wireGt02 : OrePrefixes.wireGt04, Materials.SuperconductorUV, 1));
     }
