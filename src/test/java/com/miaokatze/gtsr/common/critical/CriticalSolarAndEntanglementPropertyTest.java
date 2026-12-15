@@ -236,9 +236,9 @@ class CriticalSolarAndEntanglementPropertyTest {
             assertTrue(decayed < overlimit, "Positive overlimit must strictly decay");
         }
 
-        long[] amounts = { g0, g1, g2 };
+        long[] amounts = { g0, g1, g2, 0, 0, 0, 0, 0, 0 };
         int expectedGrade = g2 > 0 ? 2 : (g1 > 0 ? 1 : (g0 > 0 ? 0 : -1));
-        assertEquals(expectedGrade, EntanglementMath.grade(amounts));
+        assertEquals(expectedGrade, EntanglementMath.grade(false, amounts));
     }
 
     @Property(tries = 200)
@@ -249,11 +249,22 @@ class CriticalSolarAndEntanglementPropertyTest {
         @ForAll @DoubleRange(min = 0.0, max = 150.0) double tear,
         @ForAll @LongRange(min = 0L, max = 100_000L) long fuel0,
         @ForAll @LongRange(min = 0L, max = 100_000L) long pyro) {
-        long[] requested = { fuel0, 0L, 0L, pyro, 0L, 0L };
+        long[] requested = { fuel0, 0L, 0L, pyro, 0L, 0L, 0, 0, 0 };
 
         // Disallowed or unformed machine must not consume fluids and must cool down.
-        EntanglementMath.Forecast idle = EntanglementMath
-            .predict(critical, false, true, cycling, outputSpace, heat, overlimit, instability, tear, requested);
+        EntanglementMath.Forecast idle = EntanglementMath.predict(
+            critical,
+            false,
+            true,
+            cycling,
+            outputSpace,
+            outputSpace,
+            critical,
+            heat,
+            overlimit,
+            instability,
+            tear,
+            requested);
         assertEquals(-1, idle.grade);
         assertEquals(0.0, idle.heatGain, 0.0);
         assertFalse(idle.output);
@@ -264,8 +275,19 @@ class CriticalSolarAndEntanglementPropertyTest {
         assertEquals(EntanglementMath.decayOverlimit(overlimit), idle.overlimit, 1e-9);
 
         // Non-critical mode always zeros tear and never triggers solidify or tearExplosion.
-        EntanglementMath.Forecast nonCrit = EntanglementMath
-            .predict(false, true, true, cycling, outputSpace, heat, overlimit, instability, tear, requested);
+        EntanglementMath.Forecast nonCrit = EntanglementMath.predict(
+            false,
+            true,
+            true,
+            cycling,
+            outputSpace,
+            outputSpace,
+            critical,
+            heat,
+            overlimit,
+            instability,
+            tear,
+            requested);
         assertEquals(0.0, nonCrit.tear, 0.0);
         assertFalse(nonCrit.solidify);
         assertFalse(nonCrit.tearExplosion);
@@ -282,9 +304,20 @@ class CriticalSolarAndEntanglementPropertyTest {
         @ForAll @LongRange(min = 0L, max = 100_000L) long r1, @ForAll @LongRange(min = 0L, max = 100_000L) long r2,
         @ForAll @LongRange(min = 0L, max = 10_000L) long r3, @ForAll @LongRange(min = 0L, max = 10_000L) long r4,
         @ForAll @LongRange(min = 0L, max = 10_000L) long r5) {
-        long[] requested = { r0, r1, r2, r3, r4, r5 };
-        EntanglementMath.Forecast f = EntanglementMath
-            .predict(critical, formed, allowed, cycling, outputSpace, heat, overlimit, instability, tear, requested);
+        long[] requested = { r0, r1, r2, r3, r4, r5, 0, 0, 0 };
+        EntanglementMath.Forecast f = EntanglementMath.predict(
+            critical,
+            formed,
+            allowed,
+            cycling,
+            outputSpace,
+            outputSpace,
+            critical,
+            heat,
+            overlimit,
+            instability,
+            tear,
+            requested);
 
         // Failure flags are strictly mutually exclusive.
         int failures = (f.overlimitExplosion ? 1 : 0) + (f.collapse ? 1 : 0) + (f.tearExplosion ? 1 : 0);
@@ -303,5 +336,46 @@ class CriticalSolarAndEntanglementPropertyTest {
             assertTrue(formed && allowed && outputSpace && f.grade >= 0);
             assertEquals(0.0, f.heat, 0.0, "Triggered output must reset heat to 0");
         }
+    }
+
+    @Property(tries = 200)
+    void equalSteamVolumeRespectsDensityAndNeverCarriesHeatBetweenProducts(@ForAll boolean critical,
+        @ForAll @LongRange(min = 1, max = 9000000000000000L) long litres,
+        @ForAll @DoubleRange(min = 1, max = 20) double boost) {
+        int regular = critical ? 8 : 2;
+        int dense = critical ? 2 : 8;
+        double normal = EntanglementMath.heatGain(critical, regular, litres * 1000, boost);
+        double compressed = EntanglementMath.heatGain(critical, dense, litres, boost);
+        assertEquals(normal * (critical ? 0.5 : 0.05), compressed, 1e-10);
+        assertTrue(Double.isFinite(EntanglementMath.heatGain(critical, dense, Long.MAX_VALUE, boost)));
+        long[] inputs = new long[9];
+        inputs[regular] = litres * 1000;
+        inputs[dense] = litres;
+        assertEquals(dense, EntanglementMath.grade(critical, inputs));
+        for (boolean fromDense : new boolean[] { false, true }) {
+            if (fromDense) inputs[dense] = 0;
+            var next = EntanglementMath
+                .predict(critical, true, true, true, true, true, fromDense, 99.99, 0, 0, 0, inputs);
+            assertTrue(next.reset);
+            assertFalse(next.output);
+            assertEquals(next.heatGain, next.heat, 1e-10);
+            assertEquals(fromDense ? regular : dense, next.grade);
+        }
+    }
+
+    @Property(tries = 100)
+    void denseComesFirstEvenAgainstHotterSteam(@ForAll @LongRange(min = 1) long paid) {
+        long[] inputs = { paid, paid, paid, 0, 0, 0, 1, 0, 0 };
+        assertEquals(6, EntanglementMath.grade(false, inputs));
+        inputs[2] = 0;
+        assertEquals(-1, EntanglementMath.grade(true, inputs));
+        inputs[8] = paid;
+        assertEquals(8, EntanglementMath.grade(true, inputs));
+        var blocked = EntanglementMath.predict(true, true, true, true, false, true, false, 100, 0, 0, 0, inputs);
+        assertFalse(blocked.output);
+        assertFalse(blocked.reset);
+        assertTrue(blocked.heat >= 100);
+        assertEquals(2.5, EntanglementMath.heatGain(true, 8, 5000, 1), 1e-10);
+        assertEquals(1.25, EntanglementMath.heatGain(false, 1, 200000, 1), 1e-10);
     }
 }

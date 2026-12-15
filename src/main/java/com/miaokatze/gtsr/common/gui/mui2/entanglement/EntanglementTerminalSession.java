@@ -142,7 +142,7 @@ public final class EntanglementTerminalSession extends SyncHandler<EntanglementT
     public long[] requested() {
         EntanglementSnapshot current = snapshot();
         Map<String, Long> changes = parsed();
-        return current == null ? new long[6]
+        return current == null ? new long[EntanglementInputs.KINDS]
             : current.requested(changes == null ? Collections.emptyMap() : changes, changes != null && defaults);
     }
 
@@ -150,7 +150,7 @@ public final class EntanglementTerminalSession extends SyncHandler<EntanglementT
         EntanglementSnapshot.Row row = row(slot);
         EntanglementMath.Forecast forecast = forecast();
         if (row == null || forecast == null || !snapshot.formed || !snapshot.allowed) return 0;
-        if (row.kind < 3 && row.kind != forecast.grade) return 0;
+        if (EntanglementMath.steam(row.kind) && row.kind != forecast.grade) return 0;
         Map<String, Long> changes = parsed();
         long limit = changes == null ? row.limit : changes.getOrDefault(row.key(), defaults ? -1L : row.limit);
         return row.requested(limit);

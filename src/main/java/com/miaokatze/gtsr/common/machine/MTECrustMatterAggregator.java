@@ -365,9 +365,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                         .casingIndex(casingIndex)
                         .hint(1)
                         .build(),
-                    onElementPass(
-                        t -> t.mCasingCount++,
-                        material(OrdinarySteamMaterials.casingChoices()))))
+                    onElementPass(t -> t.mCasingCount++, material(OrdinarySteamMaterials.casingChoices()))))
             .addElement('B', material(OrdinarySteamMaterials.gearChoices()))
             .addElement('C', material(OrdinarySteamMaterials.pipeChoices()))
             .addElement('D', material(OrdinarySteamMaterials.frameChoices()))
@@ -1249,7 +1247,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             || uuAmount > 0 && GTSRHatchFluidAccess.probeFluidAmountAcross(inputs, uu, uuAmount) < uuAmount)
             return Payment.SHORTAGE;
         if (GTSRHatchFluidAccess.depleteFluidAcross(inputs, steam, steamAmount) != steamAmount
-            || uuAmount > 0 && GTSRHatchFluidAccess.depleteFluidAcross(inputs, uu, uuAmount) != uuAmount) return Payment.FAILED;
+            || uuAmount > 0 && GTSRHatchFluidAccess.depleteFluidAcross(inputs, uu, uuAmount) != uuAmount)
+            return Payment.FAILED;
         mUuTwentieths = uuTwentieths % 20.0d;
         return Payment.PAID;
     }
@@ -1315,10 +1314,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     public double getSteamMultiplier() {
         if (mDirectionalMode) return DIRECTIONAL_STEAM_FACTOR * getUUMultiplier();
-        return CrustAggregatorScale.scale(
-            oreModeCost() * (1.0d + getFilterCostIncrease() / 100.0d),
-            pluginCount(),
-            getProductionTier());
+        return CrustAggregatorScale
+            .scale(oreModeCost() * (1.0d + getFilterCostIncrease() / 100.0d), pluginCount(), getProductionTier());
     }
 
     @Override
@@ -1525,8 +1522,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             NBTTagCompound cycle = aNBT.getCompoundTag("aggregationCycle");
             int grade = cycle.getInteger("grade");
             int plugins = cycle.getInteger("plugins");
-            if (!cycle.hasKey("grade", 3)
-                || grade < 0
+            if (!cycle.hasKey("grade", 3) || grade < 0
                 || grade >= GRADE_COEF.length
                 || plugins < 1
                 || plugins > 1 + mPluginSlots.length) {

@@ -26,13 +26,13 @@ import gregtech.common.tileentities.machines.MTEHatchInputME;
 /** Per-position, per-fluid limits. Probing never calls drain(false), including on GT594 ME hatches. */
 public final class EntanglementInputs {
 
-    public static final int KINDS = 6;
+    public static final int KINDS = 9;
     private static final int MAX_LIMITS = 8192;
     private static final String[] NORMAL = { "steam", "ic2superheatedsteam", "supercriticalsteam", "pyrotheum",
-        "cryotheum", "ic2uumatter" };
+        "cryotheum", "ic2uumatter", "densesteam", "densesuperheatedsteam", "densesupercriticalsteam" };
     private static final String[] DENSE = { "densesteam", "densesuperheatedsteam", "densesupercriticalsteam",
-        "pyrotheum", "cryotheum", "ic2uumatter" };
-    private static final Pattern LIMIT_KEY_PATTERN = Pattern.compile("-?\\d{1,10},-?\\d{1,10},-?\\d{1,10},[0-5]");
+        "pyrotheum", "cryotheum", "ic2uumatter", "steam", "ic2superheatedsteam", "supercriticalsteam" };
+    private static final Pattern LIMIT_KEY_PATTERN = Pattern.compile("-?\\d{1,10},-?\\d{1,10},-?\\d{1,10},[0-8]");
     private static final Comparator<Input> INPUT_ORDER = Comparator.comparingInt((Input input) -> input.x)
         .thenComparingInt(input -> input.y)
         .thenComparingInt(input -> input.z)
@@ -118,7 +118,7 @@ public final class EntanglementInputs {
     }
 
     private static FluidStack cachedProbe(boolean critical, int kind) {
-        if (kind < 0 || kind >= (critical ? KINDS : KINDS - 1)) return null;
+        if (!EntanglementMath.supported(critical, kind)) return null;
         FluidStack[] cache = critical ? DENSE_PROBES : NORMAL_PROBES;
         FluidStack probe = cache[kind];
         if (probe != null) return probe;
@@ -151,7 +151,7 @@ public final class EntanglementInputs {
 
     public List<Input> collect(List<MTEHatch> hatches, boolean critical) {
         if (hatches == null || hatches.isEmpty()) return Collections.emptyList();
-        int kindCount = critical ? KINDS : KINDS - 1;
+        int kindCount = KINDS;
         boolean anyProbe = false;
         for (int kind = 0; kind < kindCount; kind++) {
             FluidStack probe = cachedProbe(critical, kind);

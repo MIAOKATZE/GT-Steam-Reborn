@@ -258,22 +258,26 @@
           },
           {
             "type": "line",
-            "text": "Insert dimension plugins to choose ore pools. Leave all slots empty to mine here."
+            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
           },
           {
             "type": "line",
-            "text": "Each plugin adds one share of ore draws, even for a repeat dimension. Changes start next batch."
+            "text": "1/2/3/4 modules give ×1/2/3/4 draws and cost ×1/2/4/7 steam and targeted UU."
           },
           {
             "type": "line",
-            "text": "With 0, 1, 2 or 3 plugins, steam costs ×1, ×2, ×4 or ×7 the no-plugin rate."
+            "text": "Match the material of the casings, pipes, gearboxes and frames."
+          },
+          {
+            "type": "line",
+            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws and costs ×1/2/4/8/16."
           },
           {
             "type": "table",
             "columns": [
               "Steam",
               "Cycle (s)",
-              "Base steam (L/s)"
+              "Steel, one module (L/s)"
             ],
             "rows": [
               [
@@ -290,7 +294,7 @@
           },
           {
             "type": "heat",
-            "title": "Ore draws without plugins",
+            "title": "Draws with steel and one module",
             "rowTitle": "Steam grade",
             "columnTitle": "Singularity",
             "rows": [
@@ -366,18 +370,22 @@
           },
           {
             "type": "line",
-            "text": "Insert dimension plugins to choose ore pools. Leave all slots empty to mine here."
+            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
           },
           {
             "type": "line",
-            "text": "Each plugin adds one share of ore draws, even for a repeat dimension. Changes start next batch."
+            "text": "Match the material of the casings, pipes, gearboxes and frames."
+          },
+          {
+            "type": "line",
+            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws and costs ×1/2/4/8/16."
           },
           {
             "type": "table",
             "columns": [
               "Steam",
               "Cycle (s)",
-              "Base steam (L/s)"
+              "Steel, one module (L/s)"
             ],
             "rows": [
               [
@@ -394,7 +402,7 @@
           },
           {
             "type": "heat",
-            "title": "Ore draws without plugins",
+            "title": "Draws with steel and one module",
             "rowTitle": "Steam grade",
             "columnTitle": "Singularity",
             "rows": [
@@ -464,43 +472,43 @@
           },
           {
             "type": "table",
-            "title": "Compared with the same settings and no plugins",
+            "title": "Module count, draws and cost",
             "columns": [
-              "Plugins n",
+              "Modules n",
               "Ore draws",
               "Steam and directional UU"
             ],
             "rows": [
               [
-                "0",
+                "1",
                 "×1",
                 "×1"
               ],
               [
-                "1",
+                "2",
                 "×2",
                 "×2"
               ],
               [
-                "2",
+                "3",
                 "×3",
                 "×4"
               ],
               [
-                "3",
+                "4",
                 "×4",
                 "×7"
               ],
               [
                 "25",
-                "×26",
-                "×326"
+                "×25",
+                "×301"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "Ore draws ×(1 + n). Steam and directional UU ×(1 + n(n + 1) ÷ 2)."
+            "text": "For n modules, draws ×n and steam and targeted UU ×[1 + n(n − 1)/2]. Apply material last."
           },
           {
             "type": "table",
@@ -554,7 +562,19 @@
           },
           {
             "type": "line",
-            "text": "Each dimension plugin adds one share of ore draws and raises the steam cost."
+            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
+          },
+          {
+            "type": "line",
+            "text": "1/2/3/4 modules give ×1/2/3/4 draws and cost ×1/2/4/7 steam and targeted UU."
+          },
+          {
+            "type": "line",
+            "text": "Match the material of the casings, pipes, gearboxes and frames."
+          },
+          {
+            "type": "line",
+            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws and costs ×1/2/4/8/16."
           },
           {
             "type": "line",

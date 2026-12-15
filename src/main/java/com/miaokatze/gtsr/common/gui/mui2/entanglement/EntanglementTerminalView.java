@@ -100,7 +100,7 @@ final class EntanglementTerminalView extends ResponsiveTerminalPanel implements 
     }
 
     private static boolean running(EntanglementSnapshot snapshot) {
-        return snapshot.cycling || EntanglementMath.grade(snapshot.amounts) >= 0;
+        return snapshot.cycling || EntanglementMath.grade(snapshot.critical, snapshot.amounts) >= 0;
     }
 
     @Override
@@ -171,7 +171,7 @@ final class EntanglementTerminalView extends ResponsiveTerminalPanel implements 
         if (preview == null) return tr("syncing");
         if (preview.grade < 0) return tr("awaiting_steam");
         return format(
-            isFallbackTakeover() ? "takeover" : "active_steam",
+            preview.reset ? "steam_reset" : isFallbackTakeover() ? "takeover" : "active_steam",
             fluidForKind(preview.grade),
             GtsrNumFormat.grouped(session.requested()[preview.grade]) + " mB/s");
     }
@@ -195,22 +195,13 @@ final class EntanglementTerminalView extends ResponsiveTerminalPanel implements 
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null || forecast.grade < 0) return Collections.emptyList();
         int grade = forecast.grade;
-        long[] amounts = session.requested();
-        return Collections
-            .singletonList(new MiaoFunctionChart.Series(fluidForKind(grade), "%/s", curveAccent, curveAccent, flow -> {
-                amounts[grade] = Math.round(flow);
-                return EntanglementMath.predict(
-                    snapshot.critical,
-                    snapshot.formed,
-                    snapshot.allowed,
-                    snapshot.cycling,
-                    snapshot.outputSpace,
-                    snapshot.heat,
-                    snapshot.overlimit,
-                    snapshot.instability,
-                    snapshot.tear,
-                    amounts).heatGain;
-            }));
+        return Collections.singletonList(
+            new MiaoFunctionChart.Series(
+                fluidForKind(grade),
+                "%/s",
+                curveAccent,
+                curveAccent,
+                flow -> EntanglementMath.heatGain(snapshot.critical, grade, Math.round(flow), forecast.multiplier)));
     }
 
     @Override
@@ -335,7 +326,8 @@ final class EntanglementTerminalView extends ResponsiveTerminalPanel implements 
     }
 
     private String fluidForKind(int kind) {
-        return tr((kind < 3 && critical() ? "dense_" : "fluid_") + kind);
+        return tr(
+            (EntanglementMath.dense(critical(), kind) ? "dense_" : "fluid_") + EntanglementMath.temperature(kind));
     }
 
     @Override

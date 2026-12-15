@@ -273,7 +273,8 @@ public final class EntanglementTerminalPanel {
     private static int fluidColor(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
         return row == null ? MUTED
-            : new int[] { 0xffc5deee, 0xffffc98c, 0xffff9d9d, 0xffffa53d, 0xff75d5ee, 0xffcf9eff }[row.kind];
+            : new int[] { 0xffc5deee, 0xffffc98c, 0xffff9d9d, 0xffffa53d, 0xff75d5ee, 0xffcf9eff }[EntanglementMath
+                .temperature(row.kind)];
     }
 
     private static double nextValue(EntanglementMath.Forecast forecast, int index) {
@@ -305,7 +306,8 @@ public final class EntanglementTerminalPanel {
         if (snapshot == null) return MUTED;
         if (!snapshot.formed) return GtsrGuiPalette.STATE_OFFLINE;
         if (!snapshot.allowed) return MUTED;
-        return snapshot.cycling || EntanglementMath.grade(snapshot.amounts) >= 0 ? GtsrGuiPalette.STATE_ONLINE
+        return snapshot.cycling || EntanglementMath.grade(snapshot.critical, snapshot.amounts) >= 0
+            ? GtsrGuiPalette.STATE_ONLINE
             : GtsrGuiPalette.STATE_IDLE;
     }
 
@@ -319,7 +321,7 @@ public final class EntanglementTerminalPanel {
             || forecast.tearExplosion
             || forecast.chill
             || forecast.solidify) return GtsrGuiPalette.STATE_OFFLINE;
-        return snapshot.formed && snapshot.allowed && snapshot.outputSpace && forecast.grade >= 0
+        return snapshot.formed && snapshot.allowed && forecast.outputSpace && forecast.grade >= 0
             ? GtsrGuiPalette.STATE_ONLINE
             : GtsrGuiPalette.STATE_IDLE;
     }
@@ -334,7 +336,7 @@ public final class EntanglementTerminalPanel {
 
     private static String fluidRule(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
-        return row == null ? "" : tr(row.kind < 3 ? "rule_1" : row.kind == 5 ? "rule_9" : "rule_5");
+        return row == null ? "" : tr(EntanglementMath.steam(row.kind) ? "rule_1" : row.kind == 5 ? "rule_9" : "rule_5");
     }
 
     static String heatEquation(EntanglementTerminalSession session) {
@@ -342,12 +344,17 @@ public final class EntanglementTerminalPanel {
         EntanglementMath.Forecast forecast = session.forecast();
         if (snapshot == null || forecast == null) return tr("syncing");
         long[] requested = session.requested();
-        int grade = EntanglementMath.grade(requested);
+        int grade = EntanglementMath.grade(snapshot.critical, requested);
         long amount = grade < 0 ? 0 : requested[grade];
-        double coefficient = grade < 0 ? 0 : new double[] { 0.5d, 1, 2 }[grade];
-        double saturation = amount / (amount + (snapshot.critical ? 5000.0d : 200000.0d));
-        String equation = "§e0.500% §7× §b" + number(
-            coefficient) + " §7× §f" + number(saturation) + " §7× §6" + number(1 + snapshot.overlimit / 100);
+        double coefficient = EntanglementMath.coefficient(grade);
+        double saturation = amount / (amount + (double) EntanglementMath.halfPoint(snapshot.critical, grade));
+        String equation = "§e2.5% §7× §d" + number(EntanglementMath.efficiency(snapshot.critical, grade))
+            + " §7× §b"
+            + number(coefficient)
+            + " §7× §f"
+            + number(saturation)
+            + " §7× §6"
+            + number(1 + snapshot.overlimit / 100);
         if (snapshot.critical) equation += " §7× §d" + number(1 + snapshot.tear / 100);
         if (!snapshot.formed || !snapshot.allowed) equation += " §7× §c0";
         return equation + " §7= " + (forecast.heatGain > 0 ? "§a" : "§7") + "§l+" + number(forecast.heatGain) + "%/s";
@@ -357,8 +364,8 @@ public final class EntanglementTerminalPanel {
         EntanglementSnapshot snapshot = session.snapshot();
         if (snapshot == null) return tr("syncing");
         long[] requested = session.requested();
-        int grade = EntanglementMath.grade(requested);
-        long amount = grade < 0 ? 0 : requested[grade], half = snapshot.critical ? 5000 : 200000;
+        int grade = EntanglementMath.grade(snapshot.critical, requested);
+        long amount = grade < 0 ? 0 : requested[grade], half = EntanglementMath.halfPoint(snapshot.critical, grade);
         return tr("formula_saturation") + " = "
             + GtsrNumFormat.grouped(amount)
             + " / ("
@@ -411,7 +418,10 @@ public final class EntanglementTerminalPanel {
     static String fluidName(EntanglementTerminalSession session, int slot) {
         EntanglementSnapshot.Row row = session.row(slot);
         EntanglementSnapshot snapshot = session.snapshot();
-        return row == null ? "" : tr((row.kind < 3 && snapshot.critical ? "dense_" : "fluid_") + row.kind);
+        return row == null ? ""
+            : tr(
+                (EntanglementMath.dense(snapshot.critical, row.kind) ? "dense_" : "fluid_")
+                    + EntanglementMath.temperature(row.kind));
     }
 
     static String position(EntanglementTerminalSession session, int slot) {
@@ -426,7 +436,7 @@ public final class EntanglementTerminalPanel {
         if (row == null || forecast == null || snapshot == null || session.planned(slot) == 0) return "—";
         long[] requested = session.requested();
         // Effects are per-fluid totals, as documented by the column tooltip; draft preview uses the same totals.
-        if (row.kind < 3) return tr("heat") + " §l+" + number(forecast.heatGain) + "%";
+        if (EntanglementMath.steam(row.kind)) return tr("heat") + " §l+" + number(forecast.heatGain) + "%";
         double delta = row.kind == 3 ? EntanglementMath.pyrotheum(requested[3])
             : row.kind == 4 ? EntanglementMath.cryotheum(requested[4]) : 0.001d * requested[5];
         return tr(row.kind == 3 ? "overlimit" : row.kind == 4 ? "instability" : "tear")
@@ -441,7 +451,9 @@ public final class EntanglementTerminalPanel {
             : tr(
                 !snapshot.formed ? "unformed"
                     : !snapshot.allowed ? "stopped"
-                        : snapshot.cycling || EntanglementMath.grade(snapshot.amounts) >= 0 ? "running" : "idle");
+                        : snapshot.cycling || EntanglementMath.grade(snapshot.critical, snapshot.amounts) >= 0
+                            ? "running"
+                            : "idle");
     }
 
     static String warning(EntanglementTerminalSession session) {
@@ -453,7 +465,7 @@ public final class EntanglementTerminalPanel {
         if (forecast.overlimitExplosion || forecast.collapse || forecast.tearExplosion) return tr("warn_explosion");
         if (forecast.chill) return tr("warn_chill");
         if (forecast.solidify) return tr("warn_solidify");
-        if (!snapshot.outputSpace) return tr("warn_output");
+        if (!forecast.outputSpace) return tr("warn_output");
         if (!snapshot.formed || !snapshot.allowed) return tr("warn_stopped");
         if (forecast.grade < 0) return tr("warn_idle");
         return tr("warn_safe");

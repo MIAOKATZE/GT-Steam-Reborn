@@ -30,6 +30,7 @@ import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
@@ -40,6 +41,7 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementInputs;
 import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementMath;
 import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementSnapshot;
+import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import cpw.mods.fml.relauncher.Side;
@@ -133,18 +135,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
 
     protected abstract int getRequiredTier();
 
-    protected abstract double getHeatMax();
-
-    protected abstract long getHeatHalfPoint();
-
     protected abstract boolean includeDenseSteam();
-
-    /** 致密态专属蒸汽探测：默认 false（普通+致密都探测）；临界纠缠奇点稳定装置覆写为 true（仅致密态变体）。 */
-    protected boolean isDenseSteamOnly() {
-        return false;
-    }
-
-    protected abstract ItemStack getAggregationOutput();
 
     protected String getTooltipKeyPrefix() {
         return "gtsr.tooltip.entangler.";
@@ -174,7 +165,6 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         return getSingularityTicksForGui();
     }
 
-    // 是否在 GUI 终端隐藏等级行（地壳物质聚合器无等级概念，默认显示）。
     public boolean isHideTierInGui() {
         return false;
     }
@@ -362,44 +352,53 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         return false;
     }
 
+    private int lastSteamKind = -1;
+
+    protected final String steamColor(String idle) {
+        return switch (lastSteamKind) {
+            case 0 -> "white";
+            case 1 -> "orange";
+            case 2 -> "yellow";
+            case 6 -> "cyan";
+            case 7 -> "blue";
+            case 8 -> "magenta";
+            default -> idle;
+        };
+    }
+
+    private boolean denseHeat() {
+        return lastSteamKind < 0 ? hasTearMechanics() : lastSteamKind >= 6;
+    }
+
     protected final CheckRecipeResult processAggregationCycle() {
-        int grade = findHighestGrade(includeDenseSteam());
-        if (grade < 0) return CheckRecipeResultRegistry.NO_RECIPE;
-        long amount;
-        if (hasOverlimitMechanics()) {
-            amount = inputControl().drain(entanglementInputRows(), grade);
-        } else {
-            amount = drainGradePaid(grade, includeDenseSteam());
-        }
-        if (amount <= 0) return CheckRecipeResultRegistry.NO_RECIPE;
-        double base = getHeatMax() * amount / (amount + getHeatHalfPoint());
-        // T4 热量乘数钩子：默认 1.0（聚合器/致密机不受影响）；SSE=(1+超限/100)、CESS=(1+超限/100)(1+撕裂/100)
-        mHeat += GRADE_COEF[grade] * base * getHeatMultiplier();
-        if (mHeat >= 1.0d) {
-            // v1.10.8：输出前探测输出总线余量——原实现直接 addOutputPartial，
-            // 总线满时溢出即 VOID（奇点消失且 mHeat 清零）。
-            if (canOutputSingularity()) {
-                addOutputPartial(getAggregationOutput());
-                mHeat = 0.0d;
-            }
-        }
+        boolean critical = hasTearMechanics();
+        List<EntanglementInputs.Input> inputs = entanglementInputRows();
+        int kind = selectedSteam(inputs);
+        if (kind < 0) return CheckRecipeResultRegistry.NO_RECIPE;
+        long paid = inputControl().drain(inputs, kind);
+        if (paid <= 0) return CheckRecipeResultRegistry.NO_RECIPE;
+        boolean dense = EntanglementMath.dense(critical, kind);
+        if (denseHeat() != dense) mHeat = 0;
+        lastSteamKind = EntanglementMath.temperature(kind) + (dense ? 6 : 0);
+        mHeat += EntanglementMath.heatGain(critical, kind, paid, getHeatMultiplier()) / 100;
+        if (mHeat >= 1 && outputSingularity(dense, false)) mHeat = 0;
         startCycle();
         return CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
-    /**
-     * 探测输出总线是否有空槽或可堆叠同物品槽（防止奇点输出溢出 VOID）。
-     */
-    protected final boolean canOutputSingularity() {
-        ItemStack output = getAggregationOutput();
-        if (output == null) return false;
-        for (MTEHatchOutputBus bus : mOutputBusses) {
-            if (bus == null) continue;
-            for (int i = 0; i < bus.getSizeInventory(); i++) {
-                ItemStack stack = bus.getStackInSlot(i);
-                if (stack == null) return true;
-                if (stack.isItemEqual(output) && stack.stackSize < stack.getMaxStackSize()) return true;
-            }
+    private int selectedSteam(List<EntanglementInputs.Input> inputs) {
+        long[] amounts = new long[EntanglementInputs.KINDS];
+        for (EntanglementInputs.Input input : inputs)
+            amounts[input.kind] = EntanglementInputs.add(amounts[input.kind], input.requested());
+        return EntanglementMath.grade(hasTearMechanics(), amounts);
+    }
+
+    private boolean outputSingularity(boolean dense, boolean simulate) {
+        ItemStack output = (dense ? GTSRItemList.CriticalSteamEntangledSingularity
+            : GTSRItemList.SteamEntangledSingularity).get(1);
+        if (GTUtility.isStackInvalid(output)) return false;
+        for (MTEHatchOutputBus bus : GTUtility.validMTEList(mOutputBusses)) {
+            if (GTSROutputBusCompat.storePartial(bus, output.copy(), simulate)) return true;
         }
         return false;
     }
@@ -438,23 +437,16 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     }
 
     protected final int findHighestGrade(boolean includeDense) {
-        if (hasOverlimitMechanics()) {
-            long[] amounts = new long[EntanglementInputs.KINDS];
-            for (EntanglementInputs.Input input : entanglementInputRows())
-                amounts[input.kind] = EntanglementInputs.add(amounts[input.kind], input.requested());
-            return EntanglementMath.grade(amounts);
-        }
-        // v1.10.5 拆分后 1 级机（蒸汽奇点纠缠装置）设计上识别全部普通等级（蒸汽/过热/超临界），
-        // 致密变体由 includeDense 参数控制；全等级识别与 tooltip 描述一致。
+        if (hasOverlimitMechanics()) return selectedSteam(entanglementInputRows());
         for (int grade = 2; grade >= 0; grade--) {
-            if (probeGrade(grade, includeDense, isDenseSteamOnly())) return grade;
+            if (probeGrade(grade, includeDense, false)) return grade;
         }
         return -1;
     }
 
     protected final long sumGrade(int grade, boolean includeDense) {
         long amount = 0;
-        for (FluidStack request : gradeProbeStacks(grade, includeDense, isDenseSteamOnly())) {
+        for (FluidStack request : gradeProbeStacks(grade, includeDense, false)) {
             if (request == null) continue;
             for (MTEHatch hatch : getSteamInputHatches()) {
                 FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
@@ -475,7 +467,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     /** Real paid quantity, not a tank snapshot or an ME recipe-window reservation. */
     protected final long drainGradePaid(int grade, boolean includeDense) {
         long paid = 0;
-        for (FluidStack request : gradeProbeStacks(grade, includeDense, isDenseSteamOnly())) {
+        for (FluidStack request : gradeProbeStacks(grade, includeDense, false)) {
             if (request == null) continue;
             for (MTEHatch hatch : GTUtility.validMTEList(getSteamInputHatches())) {
                 // Keep the existing per-hatch bound. The access layer uses powered ME extraction
@@ -637,7 +629,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     protected final long drainAllOfFluid(@Nullable FluidStack probe) {
         if (probe == null) return 0;
         if (hasOverlimitMechanics()) {
-            for (int kind = 3; kind < EntanglementInputs.KINDS; kind++) {
+            for (int kind = 3; kind <= 5; kind++) {
                 FluidStack supported = EntanglementInputs.fluid(hasTearMechanics(), kind);
                 if (supported != null && supported.isFluidEqual(probe))
                     return inputControl().drain(entanglementInputRows(), kind);
@@ -686,7 +678,9 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
             mMachine,
             getBaseMetaTileEntity().isAllowedToWork(),
             mMaxProgresstime > 0,
-            canOutputSingularity(),
+            outputSingularity(false, true),
+            outputSingularity(true, true),
+            denseHeat(),
             mHeat * 100,
             mOverlimit,
             mInstability,
@@ -706,8 +700,9 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         for (MTEHatch hatch : getSteamInputHatches()) {
             IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
             if (base == null) continue;
-            for (int kind = 0; kind < (hasTearMechanics() ? 6 : 5); kind++)
-                valid.add(EntanglementInputs.key(base.getXCoord(), base.getYCoord(), base.getZCoord(), kind));
+            for (int kind = 0; kind < EntanglementInputs.KINDS; kind++)
+                if (EntanglementMath.supported(hasTearMechanics(), kind))
+                    valid.add(EntanglementInputs.key(base.getXCoord(), base.getYCoord(), base.getZCoord(), kind));
         }
         if (!valid.containsAll(changes.keySet()) || !inputControl().apply(changes, expectedRevision, reset))
             return false;
@@ -1082,6 +1077,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         super.saveNBTData(aNBT);
         aNBT.setInteger("mTier", mTier);
         aNBT.setDouble("mHeat", mHeat);
+        if (lastSteamKind >= 0) aNBT.setByte("steamKind", (byte) lastSteamKind);
         // T4 超限三值（百分比口径）持久化
         aNBT.setDouble("mOverlimit", mOverlimit);
         aNBT.setDouble("mInstability", mInstability);
@@ -1094,6 +1090,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         super.loadNBTData(aNBT);
         mTier = aNBT.getInteger("mTier");
         mHeat = aNBT.getDouble("mHeat");
+        lastSteamKind = aNBT.hasKey("steamKind") ? aNBT.getByte("steamKind") : -1;
         // getDouble 缺省 0 → 旧档兼容：老存档机器加载三值 0 正常运行
         mOverlimit = aNBT.getDouble("mOverlimit");
         mInstability = aNBT.getDouble("mInstability");

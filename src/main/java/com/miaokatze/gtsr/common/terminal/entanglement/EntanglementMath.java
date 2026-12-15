@@ -20,20 +20,67 @@ public final class EntanglementMath {
         return Math.max(0, value - (value < 0.01d ? 0.01d : value / 2000.0d));
     }
 
-    public static int grade(long[] amounts) {
-        for (int grade = 2; grade >= 0; grade--) if (amounts[grade] > 0) return grade;
+    // Slots 0..2 keep the original per-hatch limits. Slots 6..8 are the other density.
+    public static boolean steam(int kind) {
+        return kind >= 0 && kind <= 2 || kind >= 6 && kind <= 8;
+    }
+
+    public static int temperature(int kind) {
+        return kind >= 6 ? kind - 6 : kind;
+    }
+
+    public static boolean dense(boolean critical, int kind) {
+        return steam(kind) && (critical == (kind < 3));
+    }
+
+    public static boolean supported(boolean critical, int kind) {
+        if (steam(kind)) return !critical || temperature(kind) == 2;
+        return kind == 3 || kind == 4 || critical && kind == 5;
+    }
+
+    public static int grade(boolean critical, long[] amounts) {
+        for (int phase = 0; phase < 2; phase++) {
+            int offset = critical == (phase == 0) ? 0 : 6;
+            for (int t = 2; t >= (critical ? 2 : 0); t--) {
+                int kind = offset + t;
+                if (amounts[kind] > 0) return kind;
+            }
+        }
         return -1;
+    }
+
+    public static double coefficient(int kind) {
+        return steam(kind) ? (1 << temperature(kind)) * 0.5d : 0;
+    }
+
+    public static double efficiency(boolean critical, int kind) {
+        return dense(critical, kind) ? (critical ? 0.5d : 0.05d) : 1;
+    }
+
+    public static long halfPoint(boolean critical, int kind) {
+        // Express K in the same litres as the hatch. No long multiplication on a large debit.
+        return (critical ? 5000L : 200000L) / (dense(critical, kind) ? 1000 : 1);
+    }
+
+    public static double heatGain(boolean critical, int kind, long paid, double multiplier) {
+        if (!steam(kind) || !supported(critical, kind) || paid <= 0) return 0;
+        return 2.5d * coefficient(kind)
+            * efficiency(critical, kind)
+            * multiplier
+            * paid
+            / (paid + (double) halfPoint(critical, kind));
     }
 
     public static final class Forecast {
 
         public double heat, overlimit, instability, tear, heatGain, multiplier;
-        public boolean chill, solidify, overlimitExplosion, collapse, tearExplosion, output;
+        public boolean chill, solidify, overlimitExplosion, collapse, tearExplosion, output, outputSpace, reset;
         public int grade = -1;
     }
 
     public static Forecast predict(boolean critical, boolean formed, boolean allowed, boolean cycling,
-        boolean outputSpace, double heat, double overlimit, double instability, double tear, long[] requested) {
+        boolean outputSpace, boolean denseOutputSpace, boolean denseHeat, double heat, double overlimit,
+        double instability, double tear, long[] requested) {
         Forecast result = new Forecast();
         result.heat = heat;
         result.overlimit = overlimit;
@@ -41,15 +88,16 @@ public final class EntanglementMath {
         result.tear = critical ? tear : 0;
         result.multiplier = (1 + overlimit / 100) * (critical ? 1 + tear / 100 : 1);
         boolean fluids = formed && allowed;
-        result.grade = fluids ? grade(requested) : -1;
+        result.grade = fluids ? grade(critical, requested) : -1;
+        boolean dense = result.grade < 0 ? denseHeat : dense(critical, result.grade);
+        result.outputSpace = dense ? denseOutputSpace : outputSpace;
+        result.reset = dense != denseHeat;
+        if (result.reset) result.heat = 0;
         if (result.grade >= 0) {
             long amount = requested[result.grade];
-            result.heatGain = 0.5d * new double[] { 0.5d, 1, 2 }[result.grade]
-                * amount
-                / (amount + (critical ? 5000.0d : 200000.0d))
-                * result.multiplier;
+            result.heatGain = heatGain(critical, result.grade, amount, result.multiplier);
             result.heat += result.heatGain;
-            if (result.heat >= 100 && outputSpace) {
+            if (result.heat >= 100 && result.outputSpace) {
                 result.output = true;
                 result.heat = 0;
             }

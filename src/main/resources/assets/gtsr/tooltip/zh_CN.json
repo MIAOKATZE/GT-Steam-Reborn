@@ -1947,19 +1947,43 @@
           },
           {
             "type": "line",
-            "text": "§b把三种蒸汽聚成 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]；无需电力。"
+            "text": "§b蒸汽、过热、超临界及其致密态均可§r。先取致密，同类优先高品位。"
           },
           {
             "type": "line",
-            "text": "每秒只取§b最高品级§r的蒸汽，默认全取，可设上限。热量满 §e100%§r产出一颗。"
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
+          },
+          {
+            "type": "line",
+            "text": "每秒实取 x L，增幅 = 超限倍率。"
+          },
+          {
+            "type": "line",
+            "text": "§a非致密§r  2.5% × 品位 × x/(x+200000) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "§d致密§r  0.125% × 品位 × x/(x+200) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "1 L 致密汽获得同品位 1000 L 非致密汽的 §e5%§r 热量。"
+          },
+          {
+            "type": "line",
+            "text": "蒸汽、过热、超临界的品位系数依次为 §e0.5、1、2§r。"
           },
           {
             "type": "curve",
-            "title": "§a供汽收益（超限为0%）",
-            "xLabel": "实取蒸汽（L/s）",
+            "title": "§a非致密升温（超限为 0%）",
+            "xLabel": "非致密蒸汽（L/s）",
             "yLabel": "增热（百分点/秒）",
             "xMax": 1000000,
-            "yMax": 1,
+            "yMax": 5,
             "xTicks": [
               0,
               200000,
@@ -1970,10 +1994,11 @@
             ],
             "yTicks": [
               0,
-              0.25,
-              0.5,
-              0.75,
-              1
+              1,
+              2,
+              3,
+              4,
+              5
             ],
             "series": [
               {
@@ -1981,21 +2006,21 @@
                 "color": "#9cbbbc",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 0.25
+                "limit": 1.25
               },
               {
                 "name": " [fluid:ic2superheatedsteam|过热蒸汽]",
                 "color": "#61c9cc",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 0.5
+                "limit": 2.5
               },
               {
                 "name": " [fluid:supercriticalsteam|超临界蒸汽]",
                 "color": "#ffbf60",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 1
+                "limit": 5
               }
             ],
             "probe": 200000
@@ -2062,19 +2087,43 @@
           },
           {
             "type": "line",
-            "text": "§b把三种蒸汽聚成 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]；无需电力。"
+            "text": "§b蒸汽、过热、超临界及其致密态均可§r。先取致密，同类优先高品位。"
           },
           {
             "type": "line",
-            "text": "每秒只取§b最高品级§r的蒸汽，默认全取，可设上限。热量满 §e100%§r产出一颗。"
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
+          },
+          {
+            "type": "line",
+            "text": "每秒实取 x L，增幅 = 超限倍率。"
+          },
+          {
+            "type": "line",
+            "text": "§a非致密§r  2.5% × 品位 × x/(x+200000) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "§d致密§r  0.125% × 品位 × x/(x+200) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "1 L 致密汽获得同品位 1000 L 非致密汽的 §e5%§r 热量。"
+          },
+          {
+            "type": "line",
+            "text": "蒸汽、过热、超临界的品位系数依次为 §e0.5、1、2§r。"
           },
           {
             "type": "curve",
-            "title": "§a供汽收益（超限为0%）",
-            "xLabel": "实取蒸汽（L/s）",
+            "title": "§a非致密升温（超限为 0%）",
+            "xLabel": "非致密蒸汽（L/s）",
             "yLabel": "增热（百分点/秒）",
             "xMax": 1000000,
-            "yMax": 1,
+            "yMax": 5,
             "xTicks": [
               0,
               200000,
@@ -2085,10 +2134,11 @@
             ],
             "yTicks": [
               0,
-              0.25,
-              0.5,
-              0.75,
-              1
+              1,
+              2,
+              3,
+              4,
+              5
             ],
             "series": [
               {
@@ -2096,21 +2146,21 @@
                 "color": "#9cbbbc",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 0.25
+                "limit": 1.25
               },
               {
                 "name": " [fluid:ic2superheatedsteam|过热蒸汽]",
                 "color": "#61c9cc",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 0.5
+                "limit": 2.5
               },
               {
                 "name": " [fluid:supercriticalsteam|超临界蒸汽]",
                 "color": "#ffbf60",
                 "model": "saturation",
                 "half": 200000,
-                "limit": 1
+                "limit": 5
               }
             ],
             "probe": 200000
@@ -2215,7 +2265,15 @@
           },
           {
             "type": "line",
-            "text": "§b三种蒸汽→ [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]；最高品级优先，100%热量产1颗。"
+            "text": "§b蒸汽、过热、超临界及其致密态均可§r。先取致密，同类优先高品位。"
+          },
+          {
+            "type": "line",
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
           },
           {
             "type": "line",
@@ -2254,19 +2312,39 @@
           },
           {
             "type": "line",
-            "text": "§b把三种致密蒸汽聚成 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]；无需电力。"
+            "text": "§b只收超临界蒸汽及其致密态§r。先取致密，同类优先高品位。"
           },
           {
             "type": "line",
-            "text": "每秒只取§b最高品级§r的蒸汽，默认全取，可设上限。热量满 §e100%§r产出一颗。"
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
+          },
+          {
+            "type": "line",
+            "text": "每秒实取 x L，增幅 = 超限倍率 × 撕裂倍率。"
+          },
+          {
+            "type": "line",
+            "text": "§a非致密§r  5% × x/(x+5000) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "§d致密§r  2.5% × x/(x+5) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "1 L 致密汽获得同品位 1000 L 非致密汽的 §e50%§r 热量。"
           },
           {
             "type": "curve",
             "title": "§a供汽收益（超限、撕裂均为0%）",
-            "xLabel": "实取 [fluid:densesteam|致密蒸汽]（L/s）",
+            "xLabel": "等效超临界蒸汽（L/s）",
             "yLabel": "增热（百分点/秒）",
             "xMax": 25000,
-            "yMax": 1,
+            "yMax": 5,
             "xTicks": [
               0,
               5000,
@@ -2277,32 +2355,26 @@
             ],
             "yTicks": [
               0,
-              0.25,
-              0.5,
-              0.75,
-              1
+              1,
+              2,
+              3,
+              4,
+              5
             ],
             "series": [
               {
-                "name": " [fluid:densesteam|致密蒸汽]",
-                "color": "#9cbbbc",
-                "model": "saturation",
-                "half": 5000,
-                "limit": 0.25
-              },
-              {
-                "name": " [fluid:densesuperheatedsteam|致密过热蒸汽]",
-                "color": "#61c9cc",
-                "model": "saturation",
-                "half": 5000,
-                "limit": 0.5
-              },
-              {
-                "name": " [fluid:densesupercriticalsteam|致密超临界蒸汽]",
+                "name": "超临界",
                 "color": "#ffbf60",
                 "model": "saturation",
                 "half": 5000,
-                "limit": 1
+                "limit": 5
+              },
+              {
+                "name": "致密超临界",
+                "color": "#c48dff",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 2.5
               }
             ],
             "probe": 5000
@@ -2370,7 +2442,7 @@
           },
           {
             "type": "line",
-            "text": "§7 [fluid:densesteam|致密蒸汽] 不返冷却流体；GUI与红石仓可读超限、失稳和撕裂。"
+            "text": "§7蒸汽不返冷却流体；GUI与红石仓可读超限、失稳和撕裂。"
           },
           {
             "type": "line",
@@ -2385,19 +2457,39 @@
           },
           {
             "type": "line",
-            "text": "§b把三种致密蒸汽聚成 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]；无需电力。"
+            "text": "§b只收超临界蒸汽及其致密态§r。先取致密，同类优先高品位。"
           },
           {
             "type": "line",
-            "text": "每秒只取§b最高品级§r的蒸汽，默认全取，可设上限。热量满 §e100%§r产出一颗。"
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
+          },
+          {
+            "type": "line",
+            "text": "每秒实取 x L，增幅 = 超限倍率 × 撕裂倍率。"
+          },
+          {
+            "type": "line",
+            "text": "§a非致密§r  5% × x/(x+5000) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "§d致密§r  2.5% × x/(x+5) × 增幅"
+          },
+          {
+            "type": "line",
+            "text": "1 L 致密汽获得同品位 1000 L 非致密汽的 §e50%§r 热量。"
           },
           {
             "type": "curve",
             "title": "§a供汽收益（超限、撕裂均为0%）",
-            "xLabel": "实取 [fluid:densesteam|致密蒸汽]（L/s）",
+            "xLabel": "等效超临界蒸汽（L/s）",
             "yLabel": "增热（百分点/秒）",
             "xMax": 25000,
-            "yMax": 1,
+            "yMax": 5,
             "xTicks": [
               0,
               5000,
@@ -2408,32 +2500,26 @@
             ],
             "yTicks": [
               0,
-              0.25,
-              0.5,
-              0.75,
-              1
+              1,
+              2,
+              3,
+              4,
+              5
             ],
             "series": [
               {
-                "name": " [fluid:densesteam|致密蒸汽]",
-                "color": "#9cbbbc",
-                "model": "saturation",
-                "half": 5000,
-                "limit": 0.25
-              },
-              {
-                "name": " [fluid:densesuperheatedsteam|致密过热蒸汽]",
-                "color": "#61c9cc",
-                "model": "saturation",
-                "half": 5000,
-                "limit": 0.5
-              },
-              {
-                "name": " [fluid:densesupercriticalsteam|致密超临界蒸汽]",
+                "name": "超临界",
                 "color": "#ffbf60",
                 "model": "saturation",
                 "half": 5000,
-                "limit": 1
+                "limit": 5
+              },
+              {
+                "name": "致密超临界",
+                "color": "#c48dff",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 2.5
               }
             ],
             "probe": 5000
@@ -2550,7 +2636,15 @@
           },
           {
             "type": "line",
-            "text": "§b三种致密蒸汽→ [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]；最高品级优先，100%热量产1颗。"
+            "text": "§b只收超临界蒸汽及其致密态§r。先取致密，同类优先高品位。"
+          },
+          {
+            "type": "line",
+            "text": "非致密产 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点]，致密产 [item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点]。"
+          },
+          {
+            "type": "line",
+            "text": "热量满 §e100%§r 产一颗。§c切换密度会清空热量。§r"
           },
           {
             "type": "line",
@@ -3877,22 +3971,26 @@
           },
           {
             "type": "line",
-            "text": "装入维度插件选择矿池。全空时开采当前维度。"
+            "text": "至少装一个维度模块，重复维度也计数。换模块从下一批生效。"
           },
           {
             "type": "line",
-            "text": "每个插件多抽一份矿，重复维度也计数。插件变动从下一批生效。"
+            "text": "装 1／2／3／4 个模块，抽矿 ×1／2／3／4，耗汽和定向 UU ×1／2／4／7。"
           },
           {
             "type": "line",
-            "text": "装 0／1／2／3 个插件时，耗汽为各自零插件的 ×1／×2／×4／×7。"
+            "text": "外壳、管道、齿轮箱和框架须用同一种材质。"
+          },
+          {
+            "type": "line",
+            "text": "钢、铝、不锈钢、钛、钨钢依次将抽数与用量乘 1、2、4、8、16。"
           },
           {
             "type": "table",
             "columns": [
               "蒸汽状态",
               "周期（秒）",
-              "基准耗汽（L/s）"
+              "钢制单模块基准（L/s）"
             ],
             "rows": [
               [
@@ -3909,7 +4007,7 @@
           },
           {
             "type": "heat",
-            "title": "零插件时的抽矿次数",
+            "title": "钢制结构装一个模块时的抽矿次数",
             "rowTitle": "蒸汽等级",
             "columnTitle": "奇点模式",
             "rows": [
@@ -3985,18 +4083,22 @@
           },
           {
             "type": "line",
-            "text": "装入维度插件选择矿池。全空时开采当前维度。"
+            "text": "至少装一个维度模块，重复维度也计数。换模块从下一批生效。"
           },
           {
             "type": "line",
-            "text": "每个插件多抽一份矿，重复维度也计数。插件变动从下一批生效。"
+            "text": "外壳、管道、齿轮箱和框架须用同一种材质。"
+          },
+          {
+            "type": "line",
+            "text": "钢、铝、不锈钢、钛、钨钢依次将抽数与用量乘 1、2、4、8、16。"
           },
           {
             "type": "table",
             "columns": [
               "蒸汽状态",
               "周期（秒）",
-              "基准耗汽（L/s）"
+              "钢制单模块基准（L/s）"
             ],
             "rows": [
               [
@@ -4013,7 +4115,7 @@
           },
           {
             "type": "heat",
-            "title": "零插件时的抽矿次数",
+            "title": "钢制结构装一个模块时的抽矿次数",
             "rowTitle": "蒸汽等级",
             "columnTitle": "奇点模式",
             "rows": [
@@ -4083,43 +4185,43 @@
           },
           {
             "type": "table",
-            "title": "与同一设置下零插件比较",
+            "title": "模块数与抽矿、用量的关系",
             "columns": [
-              "插件数 n",
+              "模块数 n",
               "抽矿倍率",
               "蒸汽与定向 UU 倍率"
             ],
             "rows": [
               [
-                "0",
+                "1",
                 "×1",
                 "×1"
               ],
               [
-                "1",
+                "2",
                 "×2",
                 "×2"
               ],
               [
-                "2",
+                "3",
                 "×3",
                 "×4"
               ],
               [
-                "3",
+                "4",
                 "×4",
                 "×7"
               ],
               [
                 "25",
-                "×26",
-                "×326"
+                "×25",
+                "×301"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "抽矿倍率＝1＋n。蒸汽与定向 UU 倍率＝1＋n(n＋1)÷2。"
+            "text": "装 n 个模块，抽矿 ×n，耗汽和定向 UU ×[1＋n(n−1)÷2]。最后乘材质倍率。"
           },
           {
             "type": "table",
@@ -4173,7 +4275,19 @@
           },
           {
             "type": "line",
-            "text": "维度插件选择矿池，全空时开采当前维度。每个插件多抽一份矿，也会多耗汽。"
+            "text": "至少装一个维度模块，重复维度也计数。换模块从下一批生效。"
+          },
+          {
+            "type": "line",
+            "text": "装 1／2／3／4 个模块，抽矿 ×1／2／3／4，耗汽和定向 UU ×1／2／4／7。"
+          },
+          {
+            "type": "line",
+            "text": "外壳、管道、齿轮箱和框架须用同一种材质。"
+          },
+          {
+            "type": "line",
+            "text": "钢、铝、不锈钢、钛、钨钢依次将抽数与用量乘 1、2、4、8、16。"
           },
           {
             "type": "line",
@@ -6100,7 +6214,7 @@
           },
           {
             "type": "line",
-            "text": "§7由§b临界纠缠奇点稳定装置§7合成。§r"
+            "text": "§7两台纠缠装置使用§b致密蒸汽§7时均可产出。§r"
           },
           {
             "type": "line",
@@ -6562,7 +6676,7 @@
           },
           {
             "type": "line",
-            "text": "§7由§b蒸汽奇点纠缠装置§7合成；也可挖掉自然奇点或搜寻箱子取得。§r"
+            "text": "§7两台纠缠装置使用§b非致密蒸汽§7时均可产出。也可挖掉自然奇点或搜寻箱子取得。§r"
           },
           {
             "type": "warning",

@@ -118,7 +118,7 @@ public class MachineConservationRegression {
   static final String[] NORMAL_FLUID_NAMES={"steam","ic2superheatedsteam","supercriticalsteam"},DENSE_FLUID_NAMES={"densesteam","densesuperheatedsteam","densesupercriticalsteam"};
   static final double[] GRADE_COEF={.5,1,2};
   List<MTEHatch> hatches=new ArrayList<>();int grade=1;int mSingularityMode=2,mAccumGrade=-1,cycles;double mAccum;
-  List<MTEHatch> getSteamInputHatches(){return hatches;} boolean isDenseSteamOnly(){return false;}
+  List<MTEHatch> getSteamInputHatches(){return hatches;}
   int findHighestGrade(boolean b){return grade;} boolean probeGrade(int g,boolean b,boolean dense){return g==grade;}
   void startCycle(){cycles++;} boolean enterSingularityModeIfPossible(){return true;} int fillOutput(FluidStack s){return 0;}
 ''',methods('base/MTESingularityMachineBase',['private FluidStack[] gradeProbeStacks','protected final long sumGrade','protected final void drainGrade','protected final long drainGradePaid']),r'''

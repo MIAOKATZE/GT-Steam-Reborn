@@ -146,7 +146,9 @@ public record SingularityVisual(SingularityType type, Form form, Pattern pattern
         });
         float[] rgb = tile.getColorRGB();
         Color nativeDye = new Color(rgb[0], rgb[1], rgb[2]);
-        Color tint = saved == null ? nativeDye : color(core.getString("tint"), nativeDye);
+        boolean steam = tile.getManagedSeat() == SingularityPreset.ENTANGLER_CORONA
+            || tile.getManagedSeat() == SingularityPreset.COMPRESSOR_LOCK;
+        Color tint = saved == null || steam ? nativeDye : color(core.getString("tint"), nativeDye);
         Color accent = color(core.getString("accent"), nativeDye);
         float glow = (float) (tile.getFxRadius() * .2);
         float compactRadius = Math.min(.6264F, Math.min(.45F * glow, .45F * (.31F + .129F * glow)));

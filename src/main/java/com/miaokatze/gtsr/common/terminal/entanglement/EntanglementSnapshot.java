@@ -17,7 +17,7 @@ public final class EntanglementSnapshot {
 
     public static final int PAGE_SIZE = 6;
     public static final int MAX_BYTES = 2048;
-    public boolean critical, formed, allowed, cycling, outputSpace;
+    public boolean critical, formed, allowed, cycling, outputSpace, denseOutputSpace, denseHeat;
     public double heat, overlimit, instability, tear;
     public int revision, page, totalRows;
     public final long[] amounts = new long[EntanglementInputs.KINDS];
@@ -39,14 +39,16 @@ public final class EntanglementSnapshot {
     }
 
     public static EntanglementSnapshot assemble(boolean critical, boolean formed, boolean allowed, boolean cycling,
-        boolean outputSpace, double heat, double overlimit, double instability, double tear, int revision, int page,
-        List<EntanglementInputs.Input> inputs) {
+        boolean outputSpace, boolean denseOutputSpace, boolean denseHeat, double heat, double overlimit,
+        double instability, double tear, int revision, int page, List<EntanglementInputs.Input> inputs) {
         EntanglementSnapshot snapshot = new EntanglementSnapshot();
         snapshot.critical = critical;
         snapshot.formed = formed;
         snapshot.allowed = allowed;
         snapshot.cycling = cycling;
         snapshot.outputSpace = outputSpace;
+        snapshot.denseOutputSpace = denseOutputSpace;
+        snapshot.denseHeat = denseHeat;
         snapshot.heat = heat;
         snapshot.overlimit = overlimit;
         snapshot.instability = instability;
@@ -103,6 +105,8 @@ public final class EntanglementSnapshot {
             allowed,
             cycling,
             outputSpace,
+            denseOutputSpace,
+            denseHeat,
             heat,
             overlimit,
             instability,
@@ -119,6 +123,8 @@ public final class EntanglementSnapshot {
             out.writeBoolean(allowed);
             out.writeBoolean(cycling);
             out.writeBoolean(outputSpace);
+            out.writeBoolean(denseOutputSpace);
+            out.writeBoolean(denseHeat);
             out.writeDouble(heat);
             out.writeDouble(overlimit);
             out.writeDouble(instability);
@@ -152,6 +158,8 @@ public final class EntanglementSnapshot {
         snapshot.allowed = in.readBoolean();
         snapshot.cycling = in.readBoolean();
         snapshot.outputSpace = in.readBoolean();
+        snapshot.denseOutputSpace = in.readBoolean();
+        snapshot.denseHeat = in.readBoolean();
         snapshot.heat = in.readDouble();
         snapshot.overlimit = in.readDouble();
         snapshot.instability = in.readDouble();
@@ -182,7 +190,7 @@ public final class EntanglementSnapshot {
             row.kind = in.readUnsignedByte();
             row.stored = in.readLong();
             row.limit = in.readLong();
-            if (row.kind >= (snapshot.critical ? 6 : 5) || row.stored < 0 || row.limit < -1)
+            if (!EntanglementMath.supported(snapshot.critical, row.kind) || row.stored < 0 || row.limit < -1)
                 throw new IOException("Invalid input row");
             snapshot.rows.add(row);
         }

@@ -31,7 +31,6 @@ import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRSingularityDimSolidifyEvent;
@@ -313,23 +312,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     }
 
     @Override
-    protected double getHeatMax() {
-        return 0.005d;
-    }
-
-    @Override
-    protected long getHeatHalfPoint() {
-        return 5000L;
-    }
-
-    @Override
     protected boolean includeDenseSteam() {
-        return false;
-    }
-
-    // v1.10.59 仅接受致密态变体
-    @Override
-    protected boolean isDenseSteamOnly() {
         return true;
     }
 
@@ -343,11 +326,6 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     @Override
     public RecipeMap<?> getRecipeMap() {
         return GTSRRecipeMaps.criticalSingularityCompressorRecipes;
-    }
-
-    @Override
-    protected ItemStack getAggregationOutput() {
-        return GTSRItemList.CriticalSteamEntangledSingularity.get(1);
     }
 
     // 奇点模式预留出口：输入总线可放置但非必需，后续接入奇点模式时恢复强制并接通消费逻辑
@@ -696,7 +674,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
             : getExtendedFacing().getWorldOffset(new Vec3Impl(0, 0, 11));
         // T6 状态化颜色（v1.1 §2.6）：撕裂积累条件成立 → purple，解除 → gray；
         // 颜色随 spec 变化由基类自愈分支（参数比对不符即 setParams 重应用）自动落到机内奇点
-        String color = isTearAccumulating() ? "purple" : "gray";
+        String color = isTearAccumulating() ? "purple" : steamColor("gray");
         return new EntanglementSpec(off.get0(), off.get1(), off.get2(), 9.0D, 0.0D, 0.0D, -1, -1, color, 40.0D, visual);
     }
 

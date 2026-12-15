@@ -3,6 +3,7 @@ import java.util.*;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.*;
 import com.miaokatze.gtsr.common.machine.MTESteamSingularityEntangler;
+import com.miaokatze.gtsr.common.machine.MTECriticalSingularityCompressor;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.*;
 
@@ -56,6 +57,12 @@ class Issue60Runtime {
             }
         }
     }
+    static class Critical extends MTECriticalSingularityCompressor {
+        List<MTEHatch> inputs;
+        Critical() { super("fixture"); }
+        protected List<MTEHatch> getSteamInputHatches() { return inputs; }
+        void cycle() { processAggregationCycle(); }
+    }
     static Machine machine() throws Exception {
         Machine machine=(Machine)unsafe.allocateInstance(Machine.class);
         machine.inputs=new ArrayList<>();
@@ -88,7 +95,7 @@ class Issue60Runtime {
         machine.feed("pyrotheum",Integer.MAX_VALUE,Integer.MAX_VALUE); machine.step();
         require(machine.mOverlimit>4.9d,"multiple large input hatches cannot overflow consumption sum");
         inputLimits();
-        System.out.println("RESULT overlimit PASS checks="+checks+"; actual SSE pipeline, explosion hook suppressed, no game lifecycle");
+        System.out.println("RESULT overlimit PASS checks="+checks+"; actual SSE and CESS pipelines, explosion hook suppressed, no game lifecycle");
     }
 
     static void inputLimits() throws Exception {
@@ -124,14 +131,35 @@ class Issue60Runtime {
         require(machine.applyEntanglementLimits(Map.of("0,0,0,0",1000L),0),"steam cap applied");
         machine.cycle();
         require(((Tank)machine.inputs.get(0)).fluid.amount==9000,"production cycle honors steam cap");
-        require(Math.abs(machine.mHeat-.005*.5*1000/201000)<1e-12,"production heat follows actual steam debit");
+        require(Math.abs(machine.mHeat-.025*.5*1000/201000)<1e-12,"production heat follows actual steam debit");
+        machine=machine();machine.feed("supercriticalsteam",200000);
+        Tank regular=(Tank)machine.inputs.get(0);
+        machine.feed("densesteam",200);machine.inputs.add(regular);
+        machine.mHeat=.98;machine.cycle();
+        require(regular.fluid.amount==200000 && ((Tank)machine.inputs.get(0)).fluid.amount==0,"dense beats hotter steam");
+        require(Math.abs(machine.mHeat-.025*.5*.05*.5)<1e-12,"actual switch to dense starts from zero");
+        machine.cycle();
+        require(Math.abs(machine.mHeat-.025)<1e-12,"return to regular discards dense progress");
+        machine.feed("steam",200000);machine.cycle();
+        require(Math.abs(machine.mHeat-.03125)<1e-12,"same density keeps progress on grade change");
+        Critical critical=(Critical)unsafe.allocateInstance(Critical.class);
+        for(String name:List.of("steam","ic2superheatedsteam","densesteam","densesuperheatedsteam")){
+            machine.feed(name,5000);critical.inputs=machine.inputs;critical.cycle();
+            require(((Tank)critical.inputs.get(0)).fluid.amount==5000 && critical.mHeat==0,"CESS rejects "+name);
+        }
+        machine.feed("supercriticalsteam",5000);regular=(Tank)machine.inputs.get(0);
+        machine.feed("densesupercriticalsteam",5);machine.inputs.add(regular);
+        critical.inputs=machine.inputs;critical.cycle();
+        require(regular.fluid.amount==5000 && Math.abs(critical.mHeat-.0125)<1e-12,"CESS dense first at 5 L");
+        critical.cycle();
+        require(regular.fluid.amount==0 && Math.abs(critical.mHeat-.025)<1e-12,"CESS regular at 5000 L resets heat");
         machine=machine();machine.feed("ic2superheatedsteam",1000);Tank higher=(Tank)machine.inputs.get(0);
         machine.feed("steam",1000);machine.inputs.add(higher);
         // Distinct kinds at the same position are independently limited, including a multi-fluid hatch.
         require(machine.applyEntanglementLimits(Map.of("0,0,0,1",0L),0),"high grade can be disabled");
         machine.cycle();
         require(higher.fluid.amount==1000&&((Tank)machine.inputs.get(0)).fluid.amount==0,"highest enabled grade fallback reaches actual cycle");
-        var snapshot=com.miaokatze.gtsr.common.terminal.entanglement.EntanglementSnapshot.assemble(false,true,true,true,true,42.6,240,35,99,0,0,machine.entanglementInputRows());
+        var snapshot=com.miaokatze.gtsr.common.terminal.entanglement.EntanglementSnapshot.assemble(false,true,true,true,true,true,false,42.6,240,35,99,0,0,machine.entanglementInputRows());
         byte[] encoded=snapshot.encode();
         var decoded=com.miaokatze.gtsr.common.terminal.entanglement.EntanglementSnapshot.decode(encoded);
         require(Arrays.equals(encoded,decoded.encode())&&decoded.tear==0,"bounded snapshot roundtrip; SSE tear is always absent");

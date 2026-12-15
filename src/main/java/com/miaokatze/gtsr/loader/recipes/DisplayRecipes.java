@@ -18,6 +18,8 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.GeothermalByproducts;
+import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementInputs;
+import com.miaokatze.gtsr.common.terminal.entanglement.EntanglementMath;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
@@ -122,51 +124,29 @@ public final class DisplayRecipes {
         log("Gear steam compressor display recipes done.");
     }
 
-    // 蒸汽奇点纠缠装置展示配方：3 条（蒸汽/过热蒸汽/超临界蒸汽 → 蒸汽纠缠奇点）。
-    // 仅用于 NEI 展示，实际产出由机器 checkProcessing() 计算；流体不写量。
     public static void registerSteamSingularityEntanglerDisplayRecipes() {
-        ItemStack output = GTSRItemList.SteamEntangledSingularity.get(1);
-        if (output == null) {
-            warn("Skipped SteamSingularityEntangler display recipes - output is null");
-            return;
-        }
-        for (String fluidName : new String[] { "steam", "ic2superheatedsteam", "supercriticalsteam" }) {
-            FluidStack input = FluidRegistry.getFluidStack(fluidName, 1);
-            if (input == null) {
-                warn("Skipped SSE display recipe for fluid " + fluidName + " - fluid missing");
-                continue;
-            }
-            GTValues.RA.stdBuilder()
-                .fluidInputs(input)
-                .itemOutputs(output)
-                .duration(20)
-                .eut(0)
-                .addTo(steamSingularityEntanglerRecipes);
-        }
-        log("Steam singularity entangler display recipes done.");
+        registerEntanglement(false);
     }
 
-    // 临界纠缠奇点稳定装置展示配方：3 条（致密态蒸汽/过热/超临界 → 临界蒸汽纠缠奇点）。
     public static void registerCriticalSingularityCompressorDisplayRecipes() {
-        ItemStack output = GTSRItemList.CriticalSteamEntangledSingularity.get(1);
-        if (output == null) {
-            warn("Skipped CriticalSingularityCompressor display recipes - output is null");
-            return;
-        }
-        for (String fluidName : new String[] { "densesteam", "densesuperheatedsteam", "densesupercriticalsteam" }) {
-            FluidStack input = FluidRegistry.getFluidStack(fluidName, 1);
-            if (input == null) {
-                warn("Skipped CSC display recipe for fluid " + fluidName + " - fluid missing");
-                continue;
-            }
+        registerEntanglement(true);
+    }
+
+    private static void registerEntanglement(boolean critical) {
+        for (int kind = 0; kind < EntanglementInputs.KINDS; kind++) {
+            if (!EntanglementMath.steam(kind)) continue;
+            FluidStack input = EntanglementInputs.fluid(critical, kind);
+            if (input == null) continue;
+            ItemStack output = (EntanglementMath.dense(critical, kind) ? GTSRItemList.CriticalSteamEntangledSingularity
+                : GTSRItemList.SteamEntangledSingularity).get(1);
+            if (output == null) continue;
             GTValues.RA.stdBuilder()
                 .fluidInputs(input)
                 .itemOutputs(output)
                 .duration(20)
                 .eut(0)
-                .addTo(criticalSingularityCompressorRecipes);
+                .addTo(critical ? criticalSingularityCompressorRecipes : steamSingularityEntanglerRecipes);
         }
-        log("Critical singularity compressor display recipes done.");
     }
 
     // 致密态操纵装置展示配方：6 条（3 压缩 + 3 解压）。

@@ -35,7 +35,6 @@ import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.event.GTSRSingularityOverlimitEvent;
@@ -181,18 +180,8 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     }
 
     @Override
-    protected double getHeatMax() {
-        return 0.005d;
-    }
-
-    @Override
-    protected long getHeatHalfPoint() {
-        return 200000L;
-    }
-
-    @Override
     protected boolean includeDenseSteam() {
-        return false;
+        return true;
     }
 
     // v1.10.59 单级机器不显示等级
@@ -205,11 +194,6 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     @Override
     public RecipeMap<?> getRecipeMap() {
         return GTSRRecipeMaps.steamSingularityEntanglerRecipes;
-    }
-
-    @Override
-    protected ItemStack getAggregationOutput() {
-        return GTSRItemList.SteamEntangledSingularity.get(1);
     }
 
     @Nullable
@@ -690,7 +674,7 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
             0.0D,
             -1,
             -1,
-            "white",
+            steamColor("white"),
             40.0D,
             visual);
     }

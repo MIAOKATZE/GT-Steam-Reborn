@@ -618,6 +618,7 @@ final class EntanglementLayout {
     }
 
     private static int fluidColor(int kind) {
+        if (kind >= 6) kind -= 6;
         if (kind == 0) return 0xFFD9E6F2; // Steam / Dense Steam
         if (kind == 1) return 0xFFF5A623; // Superheated Steam
         if (kind == 2) return 0xFFFF6E3A; // Supercritical Steam

@@ -209,16 +209,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     }
 
     @Override
-    protected double getHeatMax() {
-        return 0.0d;
-    }
-
-    @Override
-    protected long getHeatHalfPoint() {
-        return 1L;
-    }
-
-    @Override
     protected boolean includeDenseSteam() {
         return false;
     }
@@ -227,11 +217,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     @Override
     public RecipeMap<?> getRecipeMap() {
         return GTSRRecipeMaps.denseStateManipulatorRecipes;
-    }
-
-    @Override
-    protected ItemStack getAggregationOutput() {
-        return null;
     }
 
     @Override
