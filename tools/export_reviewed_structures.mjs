@@ -297,6 +297,31 @@ function encode(part, rules, indices) {
     return { name: part.name, size, offset, runs, examples, witnesses: part.witnesses };
 }
 
+// The workbench uses one selector for three solar builds. Their native shell is bronze/steel/steel,
+// while the collector metal has three grades. Keep the original GT setters and water mask.
+function bindSolarArray({ rules, glass }) {
+    const roles = new Map([
+        ['gregtech:gt.blockcasings:10', 'fixed:A'],
+        ['gregtech:gt.blockcasings2:2', 'native:B'],
+        ['gregtech:gt.blockcasings2:12', 'native:C'],
+        ['gregtech:gt.blockframes:300', 'native:D'],
+        ['minecraft:water:0', 'native:E'],
+        ['minecraft:gold_block:0', 'native:H'],
+    ]);
+    for (const rule of rules) {
+        if (rule.role !== 'material') continue;
+        const key = `${rule.block.registry}:${rule.block.meta}`;
+        assert(roles.has(key), `Unknown solar material ${key}`);
+        rule.role = roles.get(key);
+        delete rule.selection;
+        roles.delete(key);
+    }
+    assert(!roles.size, 'Missing solar materials');
+    assert(glass.grades.length === 3 && JSON.stringify(glass.grades[1]) === JSON.stringify(glass.grades[2]),
+        'The two steel solar arrays must share a glass grade');
+    glass.grades.pop();
+}
+
 if (!check) mkdirSync(output, { recursive: true });
 for (const name of designs) {
     const source = sources.get(name);
@@ -334,6 +359,7 @@ for (const name of designs) {
         dynamicChannel: dynamic?.id ?? '', minLength: dynamic?.options.at(0).value ?? 1,
         maxLength: dynamic?.options.at(-1).value ?? 1, glass: defaultGlass(doc), rules, pieces: geometry,
     };
+    if (name === 'large-solar-overpressure-array-dev') bindSolarArray(metadata);
     const bytes = gzipSync(JSON.stringify(metadata), { level: 9 });
     const file = new URL(`${name}.json.gz`, output);
     if (check) assert(readFileSync(file).equals(bytes), `${name}: frozen resource differs from reproduced geometry`);

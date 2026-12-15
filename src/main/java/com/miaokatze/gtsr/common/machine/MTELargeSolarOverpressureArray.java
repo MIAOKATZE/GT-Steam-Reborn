@@ -547,7 +547,8 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY.designId(),
                 STRUCTURE_DEFINITION,
                 Collections.emptyMap(),
-                t -> t.tierCasing);
+                t -> t.tierCasing,
+                t -> t.tierGlass = t.tierCasing);
         }
         return REVIEWED_DEFINITION;
     }
