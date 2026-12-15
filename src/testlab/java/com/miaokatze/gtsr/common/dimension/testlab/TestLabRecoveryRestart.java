@@ -625,7 +625,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                         new CenterAdmissionFault.FaultEntry("dual_me", "pattern_0", "rawOreCopper", 4L, 0L, 0L, false)),
                     "gtsr.orecenter.fault.window_close");
                 TestLabReflect.findField(MTEMineralIntegrationCenter.class, "admissionFault")
-                    .set(machine, CenterAdmissionFault.toNBT(fault));
+                    .set(machine, fault);
                 controller.markDirty();
                 journal.setString("faultId", fault.faultId.toString());
                 evidence.put("faultId", fault.faultId.toString());
