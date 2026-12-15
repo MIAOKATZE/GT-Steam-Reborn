@@ -821,10 +821,10 @@ public final class SolarNativeTooltipFixture {
                 verifyCenterDescription(text, tier, layouts);
             } else if (target.equals("SpeedPackII")) {
                 require(
-                    text.contains("速度增幅") && text.contains("液量不足") && layouts.size() == 1,
+                    text.contains("速度增幅点数") && text.contains("首轮供液不足") && layouts.size() == 1,
                     "Actual speed module tooltip");
             } else require(
-                text.contains("用于制造") && text.contains("升级还需") && layouts.isEmpty(),
+                text.contains("用于制造") && text.contains("箱壳") && text.contains("另需同种") && layouts.isEmpty(),
                 "Actual crate shell tooltip");
             caseVerified = true;
         } else if (shift) {

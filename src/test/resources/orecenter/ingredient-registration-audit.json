@@ -8,7 +8,7 @@
   "sourceSha256": {
     "src/main/java/com/miaokatze/gtsr/main/CommonProxy.java": "bf5afe666f1d176b23ad6779bbe9d8a67792a463654d2766d2fce5f4cc2a4707",
     "src/main/java/com/miaokatze/gtsr/loader/ItemLoader.java": "ea0d0a3a254e34be81ee6318740e0eab2c9ee7558a601bc2235bbe45f578b4aa",
-    "src/main/java/com/miaokatze/gtsr/loader/MachineLoader.java": "ed815ca93a6efd0ee363e7c6e4cb5cf8b4efadc34edd97ac342d2ad8182362d3",
+    "src/main/java/com/miaokatze/gtsr/loader/MachineLoader.java": "992f249d61a2a952664d3f2dd347e2d861c38bd1bf2ac3d65a8c6881197253eb",
     "src/main/java/com/miaokatze/gtsr/loader/GTSRRecipeLoader.java": "e15dcd32789c7d120ef19211404acbd8ac41529dce22f641f5f65c417f234b69",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/GTSRItemList.java": "7c6d2a3d426b06637e87de0b2758f7edeabc793ca2ea5e8671fb797d5ce4d02a",
     "src/main/java/com/miaokatze/gtsr/common/api/enums/ControllerRevision.java": "ee02424bf1b7ad50044f74a9eeecc264ae37094a01f3a8c74194505de8ced293",
