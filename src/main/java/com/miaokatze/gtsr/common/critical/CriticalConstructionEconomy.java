@@ -571,7 +571,7 @@ public final class CriticalConstructionEconomy {
                     case 1:
                         return pair(
                             Materials.SodiumPotassium.getFluid(250),
-                            Materials.Grade8PurifiedWater.getFluid(125));
+                            Materials.Grade7PurifiedWater.getFluid(125));
                     case 2:
                         return pair(Materials.Radon.getPlasma(9), Materials.Argon.getGas(125));
                     case 3:
@@ -613,7 +613,7 @@ public final class CriticalConstructionEconomy {
                     case 2:
                         return pair(Materials.Radon.getPlasma(9), Materials.Nitrogen.getGas(250));
                     case 3:
-                        return pair(Materials.Platinum.getMolten(144), Materials.Grade8PurifiedWater.getFluid(1000));
+                        return pair(Materials.Platinum.getMolten(144), Materials.Grade7PurifiedWater.getFluid(1000));
                     case 4:
                         return pair(
                             Materials.SulfuricAcid.getFluid(1000),
@@ -632,7 +632,7 @@ public final class CriticalConstructionEconomy {
                     case 2:
                         return pair(Materials.Silver.getPlasma(36), Materials.Argon.getGas(500));
                     case 3:
-                        return pair(Materials.Naquadria.getMolten(144), Materials.Grade8PurifiedWater.getFluid(1000));
+                        return pair(Materials.Naquadria.getMolten(144), Materials.Grade7PurifiedWater.getFluid(1000));
                     case 4:
                         return pair(Materials.Helium.getGas(2000), Materials.Radon.getPlasma(144));
                     default:
