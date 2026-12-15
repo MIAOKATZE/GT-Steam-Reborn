@@ -765,7 +765,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     public long getVoltage() {
         // 客户端 GUI 构建期（DoubleSyncValue 构造即求值词条）可能带着未同步/越界的 mCasingTier
-        // 未同步的等级使用 LV 预览；高于 UV 的旧存档不产生电压，不能降档运行。
+        // 未同步的等级使用 LV 预览；高于 UHV 的旧存档不产生电压，不能降档运行。
         if (mCasingTier > MegaSteamTurbinePolicy.MAX_CASING_TIER) return 0;
         int tier = mCasingTier > 0 ? mCasingTier : 1;
         return GTValues.V[tier];

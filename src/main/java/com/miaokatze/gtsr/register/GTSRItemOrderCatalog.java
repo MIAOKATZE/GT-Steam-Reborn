@@ -153,9 +153,7 @@ public final class GTSRItemOrderCatalog {
             }
             if (!definition.name.equals(material.mName)) continue;
             if ("dust".equals(definition.phase)) {
-                appendIndustrialDust(result, definition.id, OrePrefixes.dustTiny);
-                appendIndustrialDust(result, definition.id, OrePrefixes.dustSmall);
-                appendIndustrialDust(result, definition.id, OrePrefixes.dust);
+                appendIndustrialDust(result, definition.id);
             } else {
                 appendFluidForms(result, "gas".equals(definition.phase) ? material.getGas(1) : material.getFluid(1));
             }
@@ -179,10 +177,10 @@ public final class GTSRItemOrderCatalog {
         return ItemList.Cell_Universal_Fluid.hasBeenSet() && stack.getItem() == ItemList.Cell_Universal_Fluid.getItem();
     }
 
-    private static void appendIndustrialDust(List<ItemStack> items, String id, OrePrefixes prefix) {
+    private static void appendIndustrialDust(List<ItemStack> items, String id) {
         ItemStack stack;
         try {
-            stack = ProsperityIndustrialDusts.get(id, prefix, 1);
+            stack = ProsperityIndustrialDusts.get(id, 1);
         } catch (IllegalArgumentException notRegisteredYet) {
             return;
         }
@@ -195,19 +193,16 @@ public final class GTSRItemOrderCatalog {
         String id = ProsperityIndustrialDusts.ledgerId(stack.getItem());
         if (id == null) return false;
         ItemData data = GTOreDictUnificator.getItemData(stack);
-        if (data == null || data.mMaterial == null
-            || (data.mPrefix != OrePrefixes.dust && data.mPrefix != OrePrefixes.dustSmall
-                && data.mPrefix != OrePrefixes.dustTiny))
-            return false;
+        if (data == null || data.mMaterial == null || data.mPrefix != OrePrefixes.dust) return false;
         Materials material;
         try {
             material = ProsperityIndustrialMaterials.get(id);
         } catch (IllegalStateException notRegisteredYet) {
             return false;
         }
-        ItemStack owned = ProsperityIndustrialDusts.get(id, data.mPrefix, 1);
+        ItemStack owned = ProsperityIndustrialDusts.get(id, 1);
         ItemStack unified = GTOreDictUnificator.get(data.mPrefix, material, 1L);
-        String name = ProsperityIndustrialDusts.registryName(id, data.mPrefix);
+        String name = ProsperityIndustrialDusts.registryName(id);
         return owned != null && owned.isItemEqual(stack)
             && data.mMaterial.mMaterial == material
             && data.mMaterial.mAmount == data.mPrefix.getMaterialAmount()

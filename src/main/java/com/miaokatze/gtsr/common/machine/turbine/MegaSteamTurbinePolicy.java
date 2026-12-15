@@ -8,7 +8,7 @@ import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 /** Authoritative additive tuning, shared by runtime and the cumulative tooltip examples. */
 public final class MegaSteamTurbinePolicy {
 
-    public static final int MAX_CASING_TIER = 8; // UV; higher casings are rejected, never downgraded.
+    public static final int MAX_CASING_TIER = 9; // UHV; higher casings are rejected, never downgraded.
 
     private MegaSteamTurbinePolicy() {}
 

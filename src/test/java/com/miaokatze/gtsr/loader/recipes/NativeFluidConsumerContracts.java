@@ -402,44 +402,42 @@ public final class NativeFluidConsumerContracts {
             if (GTSRItemOrderCatalog.isOwnedIndustrialDust(stack)) dusts++;
         }
         check(cells == 64 && displays == 64, "all 64 native NBT variants and real GT displays are available");
-        check(dusts == 126 && generated.size() == 254, "exact 126 Forge dust items plus 64 cells and 64 displays");
+        check(dusts == 40 && generated.size() == 168, "exact 40 Forge dust items plus 64 cells and 64 displays");
         List<ItemStack> ordered = GTSRItemOrderCatalog.rawItems();
         Set<String> dustNames = new HashSet<>();
         for (IndustrialRecipeLedger.MaterialDefinition definition : IndustrialRecipeLedger.get().materials) {
             if (!"dust".equals(definition.phase)) continue;
             Materials material = ProsperityIndustrialMaterials.get(definition.id);
-            for (OrePrefixes form : new OrePrefixes[] { OrePrefixes.dustTiny, OrePrefixes.dustSmall,
-                OrePrefixes.dust }) {
-                ItemStack owned = ProsperityIndustrialDusts.get(definition.id, form, 1);
-                String name = ProsperityIndustrialDusts.registryName(definition.id, form);
-                ItemData data = GTOreDictUnificator.getItemData(owned);
-                check(
-                    name.startsWith("gtsr:") && dustNames.add(name)
-                        && name.equals(Item.itemRegistry.getNameForObject(owned.getItem()))
-                        && Item.itemRegistry.getObject(name) == owned.getItem()
-                        && owned.getItemDamage() == 0,
-                    "unique stable Forge dust registry name and reverse lookup");
-                check(
-                    data != null && data.mPrefix == form
-                        && data.mMaterial != null
-                        && data.mMaterial.mMaterial == material
-                        && data.mMaterial.mAmount == form.getMaterialAmount(),
-                    "native GT ItemData retains exact powder form, amount and facade");
-                check(
-                    GTSRItemOrderCatalog.isOwnedIndustrialDust(owned) && GTSRItemOrderCatalog.isDimensionItem(owned)
-                        && generated.stream()
-                            .anyMatch(owned::isItemEqual)
-                        && ordered.stream()
-                            .anyMatch(owned::isItemEqual),
-                    "all true registered powders reach both presentation catalogs");
-                ItemStack invalidMeta = new ItemStack(owned.getItem(), 1, 1);
-                check(
-                    !GTSRItemOrderCatalog.isOwnedIndustrialDust(invalidMeta)
-                        && !GTSRItemOrderCatalog.isDimensionItem(invalidMeta),
-                    "unregistered dust metadata is excluded");
-            }
+            OrePrefixes form = OrePrefixes.dust;
+            ItemStack owned = ProsperityIndustrialDusts.get(definition.id, 1);
+            String name = ProsperityIndustrialDusts.registryName(definition.id);
+            ItemData data = GTOreDictUnificator.getItemData(owned);
+            check(
+                name.startsWith("gtsr:") && dustNames.add(name)
+                    && name.equals(Item.itemRegistry.getNameForObject(owned.getItem()))
+                    && Item.itemRegistry.getObject(name) == owned.getItem()
+                    && owned.getItemDamage() == 0,
+                "unique stable Forge dust registry name and reverse lookup");
+            check(
+                data != null && data.mPrefix == form
+                    && data.mMaterial != null
+                    && data.mMaterial.mMaterial == material
+                    && data.mMaterial.mAmount == form.getMaterialAmount(),
+                "native GT ItemData retains exact powder form, amount and facade");
+            check(
+                GTSRItemOrderCatalog.isOwnedIndustrialDust(owned) && GTSRItemOrderCatalog.isDimensionItem(owned)
+                    && generated.stream()
+                        .anyMatch(owned::isItemEqual)
+                    && ordered.stream()
+                        .anyMatch(owned::isItemEqual),
+                "all true registered powders reach both presentation catalogs");
+            ItemStack invalidMeta = new ItemStack(owned.getItem(), 1, 1);
+            check(
+                !GTSRItemOrderCatalog.isOwnedIndustrialDust(invalidMeta)
+                    && !GTSRItemOrderCatalog.isDimensionItem(invalidMeta),
+                "unregistered dust metadata is excluded");
         }
-        check(dustNames.size() == 126, "all 42 powder definitions have three independently registered names");
+        check(dustNames.size() == 40, "one registered name per full dust");
         for (ItemStack stack : GTSRItemOrderCatalog.rawItems()) check(
             stack.getItem() != ItemList.Cell_Universal_Fluid.getItem(),
             "Core catalog never claims shared IC2 cell Item/Damage");
@@ -457,7 +455,7 @@ public final class NativeFluidConsumerContracts {
         GTSRTooltipCatalog.initialize();
         for (ItemStack stack : generated)
             check(GTSRTooltipCatalog.descriptionKeys(stack) != null, "catalog form receives content-specific tooltip");
-        ItemStack owned = ProsperityIndustrialDusts.get("planned:prosperity_dust", OrePrefixes.dust, 1);
+        ItemStack owned = ProsperityIndustrialDusts.get("planned:prosperity_dust", 1);
         check(
             GTSRTooltipCatalog.descriptionKeys(new ItemStack(owned.getItem(), 1, 1)) == null,
             "tooltip does not claim unregistered metadata of a true GTSR dust item");

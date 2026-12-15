@@ -20,6 +20,7 @@ public final class MegaSteamTurbinePolicyContract {
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 6, 4, 3, 1) == 28900, "LuV entangled cumulative cap");
         require(MegaSteamTurbinePolicy.efficiencyLimit(15000, 6, 4, 3, 2) == 33900, "LuV critical cumulative cap");
         require(MegaSteamTurbinePolicy.efficiencyLimit(30000, 8, 4, 3, 2) == 49900, "UV dense critical maximum");
+        require(MegaSteamTurbinePolicy.efficiencyLimit(30000, 9, 4, 3, 2) == 50400, "UHV dense critical maximum");
         int[] loads = { 10, 8, 6, 4, 2 }, savings = { 20, 15, 10, 5, 0 };
         for (int i = 0; i < loads.length; i++)
             require(MegaSteamTurbinePolicy.savingsPercent(loads[i], 0, 1, 0) == savings[i], "load savings " + loads[i]);
@@ -34,9 +35,9 @@ public final class MegaSteamTurbinePolicyContract {
         require(MegaSteamTurbinePolicy.powerMultiplier(1) == 2, "entangled power");
         require(MegaSteamTurbinePolicy.powerMultiplier(2) == 5, "critical power");
         for (int tier = -1; tier <= 14; tier++)
-            require(MegaSteamTurbinePolicy.supportsCasing(tier) == (tier >= 1 && tier <= 8), "casing boundary " + tier);
+            require(MegaSteamTurbinePolicy.supportsCasing(tier) == (tier >= 1 && tier <= 9), "casing boundary " + tier);
         System.out.println(
-            "PASS mega production policy: cumulative caps/savings, load settings, singularities, LV–UV boundary");
+            "PASS mega production policy: cumulative caps/savings, load settings, singularities, LV–UHV boundary");
     }
 
 }

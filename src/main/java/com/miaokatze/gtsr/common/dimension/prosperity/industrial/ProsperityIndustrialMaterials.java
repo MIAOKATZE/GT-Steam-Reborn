@@ -91,14 +91,10 @@ public final class ProsperityIndustrialMaterials implements IMaterialHandler {
             if ("dust".equals(definition.phase)) {
                 if (material.mMetaItemSubID != -1) throw new IllegalStateException(
                     "Industrial dust unexpectedly owns a GT numeric ID: " + definition.id);
-                for (OrePrefixes form : new OrePrefixes[] { OrePrefixes.dust, OrePrefixes.dustSmall,
-                    OrePrefixes.dustTiny }) {
-                    ItemStack stack = GTOreDictUnificator.get(form, material, 1L);
-                    ItemStack owned = ProsperityIndustrialDusts.get(definition.id, form, 1);
-                    if (stack == null || stack.getItem() != owned.getItem() || stack.getItemDamage() != 0)
-                        throw new IllegalStateException(
-                            "Missing Forge-owned dust form: " + definition.id + " / " + form);
-                }
+                ItemStack stack = GTOreDictUnificator.get(OrePrefixes.dust, material, 1L);
+                ItemStack owned = ProsperityIndustrialDusts.get(definition.id, 1);
+                if (stack == null || stack.getItem() != owned.getItem() || stack.getItemDamage() != 0)
+                    throw new IllegalStateException("Missing Forge-owned dust: " + definition.id);
                 dust++;
             } else {
                 FluidStack stack = "gas".equals(definition.phase) ? material.getGas(1000) : material.getFluid(1000);

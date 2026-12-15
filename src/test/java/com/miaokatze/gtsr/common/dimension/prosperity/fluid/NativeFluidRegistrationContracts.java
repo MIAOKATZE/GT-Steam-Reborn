@@ -63,7 +63,6 @@ public final class NativeFluidRegistrationContracts {
 
     private static boolean registered;
     private static final List<Materials> FLUID_FACADES = new ArrayList<>();
-    private static final OrePrefixes[] FORMS = { OrePrefixes.dust, OrePrefixes.dustSmall, OrePrefixes.dustTiny };
 
     private NativeFluidRegistrationContracts() {}
 
@@ -89,7 +88,7 @@ public final class NativeFluidRegistrationContracts {
         GTSRProsperityAirMaterials.logRegistrationProbe();
         System.out.println("PASS NativeFluidRegistrationContracts checks=" + checks());
         System.out.println(
-            "BOUNDARY: real Forge126 items, GT277 ores/64 fluids, FML ItemData, IC2 cells and Postea dispatch; no world or client render claim");
+            "BOUNDARY: 40 Forge dust items, GT277 ores/64 fluids, FML ItemData, IC2 cells and Postea dispatch; no world or client render claim");
     }
 
     /** Shared consumer bootstrap uses the same official Forge registry and actual production callbacks. */
@@ -151,42 +150,41 @@ public final class NativeFluidRegistrationContracts {
                 "public facade identity without numeric GT slot: " + definition.id);
             if ("dust".equals(definition.phase)) {
                 check(!material.hasDustItems() && !material.hasCell(), "GT automatic item generation disabled");
-                for (OrePrefixes form : FORMS) {
-                    ItemStack stack = ProsperityIndustrialDusts.get(definition.id, form, 2);
-                    ItemStack canonical = GTOreDictUnificator.get(form, material, 1);
-                    ItemData association = GTOreDictUnificator.getItemData(stack);
-                    String name = ProsperityIndustrialDusts.registryName(definition.id, form);
-                    check(
-                        owned.add(stack.getItem()) && stack.getItemDamage() == 0 && stack.stackSize == 2,
-                        "distinct Forge item identity for each dust form: " + name);
-                    check(
-                        name.equals(Item.itemRegistry.getNameForObject(stack.getItem()))
-                            && GameRegistry.findItem("gtsr", name.substring("gtsr:".length())) == stack.getItem(),
-                        "real official Forge registry identity: " + name);
-                    check(
-                        itemData.containsKey("\u0002" + name)
-                            && itemData.get("\u0002" + name) == Item.getIdFromItem(stack.getItem()),
-                        "native FML ItemData owns persisted numeric item mapping: " + name);
-                    check(
-                        canonical != null && canonical.getItem() == stack.getItem()
-                            && canonical.getItemDamage() == 0
-                            && association != null
-                            && association.mPrefix == form
-                            && association.mMaterial.mMaterial == material,
-                        "official GT canonical ore association: " + name);
-                    check(
-                        definition.id.equals(ProsperityIndustrialDusts.ledgerId(stack))
-                            && definition.id.equals(ProsperityIndustrialDusts.ledgerId(stack.getItem())),
-                        "constant-time owned dust lookup");
-                    NBTTagCompound nbt = new NBTTagCompound();
-                    stack.writeToNBT(nbt);
-                    ItemStack reread = ItemStack.loadItemStackFromNBT(nbt);
-                    check(
-                        reread != null && reread.getItem() == stack.getItem()
-                            && reread.getItemDamage() == 0
-                            && reread.stackSize == 2,
-                        "native ItemStack persistence roundtrip: " + name);
-                }
+                OrePrefixes form = OrePrefixes.dust;
+                ItemStack stack = ProsperityIndustrialDusts.get(definition.id, 2);
+                ItemStack canonical = GTOreDictUnificator.get(form, material, 1);
+                ItemData association = GTOreDictUnificator.getItemData(stack);
+                String name = ProsperityIndustrialDusts.registryName(definition.id);
+                check(
+                    owned.add(stack.getItem()) && stack.getItemDamage() == 0 && stack.stackSize == 2,
+                    "distinct Forge item identity for each dust form: " + name);
+                check(
+                    name.equals(Item.itemRegistry.getNameForObject(stack.getItem()))
+                        && GameRegistry.findItem("gtsr", name.substring("gtsr:".length())) == stack.getItem(),
+                    "real official Forge registry identity: " + name);
+                check(
+                    itemData.containsKey("\u0002" + name)
+                        && itemData.get("\u0002" + name) == Item.getIdFromItem(stack.getItem()),
+                    "native FML ItemData owns persisted numeric item mapping: " + name);
+                check(
+                    canonical != null && canonical.getItem() == stack.getItem()
+                        && canonical.getItemDamage() == 0
+                        && association != null
+                        && association.mPrefix == form
+                        && association.mMaterial.mMaterial == material,
+                    "official GT canonical ore association: " + name);
+                check(
+                    definition.id.equals(ProsperityIndustrialDusts.ledgerId(stack))
+                        && definition.id.equals(ProsperityIndustrialDusts.ledgerId(stack.getItem())),
+                    "constant-time owned dust lookup");
+                NBTTagCompound nbt = new NBTTagCompound();
+                stack.writeToNBT(nbt);
+                ItemStack reread = ItemStack.loadItemStackFromNBT(nbt);
+                check(
+                    reread != null && reread.getItem() == stack.getItem()
+                        && reread.getItemDamage() == 0
+                        && reread.stackSize == 2,
+                    "native ItemStack persistence roundtrip: " + name);
                 dust++;
             } else checkFluid(
                 material,
@@ -212,8 +210,8 @@ public final class NativeFluidRegistrationContracts {
             "abyssal_obsession".equals(GTSRProsperityAirMaterials.AbyssalObsession.mName),
             "abyssal stable liquid identity");
         check(
-            dust == 42 && owned.size() == 126 && names.size() == 64,
-            "exact126 official dust items and64 native fluid identities");
+            dust == 40 && owned.size() == 40 && names.size() == 64,
+            "exactly 40 official dust items and 64 native fluid identities");
         for (Materials generated : GregTechAPI.sGeneratedMaterials)
             check(!facades.contains(generated), "GTSR never occupies any native GT material slot");
         registered = true;
@@ -306,17 +304,14 @@ public final class NativeFluidRegistrationContracts {
             worldRegistry.put("\u0002gregtech:gt.metaitem.01", historicalItemId);
             IDRegistry.registerWorldSpecificIDs(worldRegistry);
             TransformerRegistry.onIdMappingsChanged();
-            OrePrefixes[] prefixes = { OrePrefixes.dustTiny, OrePrefixes.dustSmall, OrePrefixes.dust };
-            for (int prefix = 0; prefix < prefixes.length; prefix++) {
-                NBTTagCompound stack = historicalStack(historicalItemId, prefix * 1000 + free.get(0));
-                ItemStack expected = ProsperityIndustrialDusts.get(dust.id, prefixes[prefix], 1);
-                TransformerRegistry.transformItem(stack);
-                check(
-                    IDExtenderCompat.getItemStackID(stack) == Item.getIdFromItem(expected.getItem())
-                        && stack.getShort("Damage") == 0,
-                    "production Postea rule selects actual owned dust form");
-                checkMigrationPayload(stack);
-            }
+            NBTTagCompound oldDust = historicalStack(historicalItemId, 2000 + free.get(0));
+            ItemStack fullDust = ProsperityIndustrialDusts.get(dust.id, 1);
+            TransformerRegistry.transformItem(oldDust);
+            check(
+                IDExtenderCompat.getItemStackID(oldDust) == Item.getIdFromItem(fullDust.getItem())
+                    && oldDust.getShort("Damage") == 0,
+                "full dust retains the original GT prefix offset");
+            checkMigrationPayload(oldDust);
             FluidStack[] contents = { ProsperityIndustrialMaterials.get(liquid.id)
                 .getFluid(1000), GTSRProsperityAirMaterials.WastesSigh.getGas(1000) };
             for (int index = 0; index < contents.length; index++) {

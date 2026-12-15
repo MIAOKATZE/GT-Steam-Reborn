@@ -36,7 +36,6 @@ import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
-import gregtech.api.enums.OrePrefixes;
 import gregtech.api.objects.ItemData;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTUtility;
@@ -96,8 +95,7 @@ public final class GTSRTooltipCatalog {
                 ItemData data = GTOreDictUnificator.getItemData(stack);
                 if (data == null || data.mMaterial == null) continue;
                 key = materialPurpose(data.mMaterial.mMaterial);
-                form = data.mPrefix == OrePrefixes.dustTiny ? "dust_tiny"
-                    : data.mPrefix == OrePrefixes.dustSmall ? "dust_small" : "dust";
+                form = "dust";
             }
             GENERATED.computeIfAbsent(stack.getItem(), item -> new HashMap<>())
                 .put(stack.getItemDamage(), new Generated(fluid, key, form));

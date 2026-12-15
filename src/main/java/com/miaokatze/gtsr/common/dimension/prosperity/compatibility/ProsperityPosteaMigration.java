@@ -28,7 +28,6 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
-import gregtech.api.enums.OrePrefixes;
 
 /**
  * Optional historical v1/v2 cfg -> official Postea replacements, never material registration or world admission.
@@ -41,7 +40,6 @@ public final class ProsperityPosteaMigration {
     static final String ORIGINAL = "gregtech:gt.metaitem.01";
     private static final String[] AIR = { "wastesigh", "thickgrease", "metalgrit", "umbralmire", "sanzu_residual_steam",
         "withered_breath" };
-    private static final OrePrefixes[] DUSTS = { OrePrefixes.dustTiny, OrePrefixes.dustSmall, OrePrefixes.dust };
     private static boolean registered;
 
     private ProsperityPosteaMigration() {}
@@ -80,9 +78,7 @@ public final class ProsperityPosteaMigration {
                     continue;
                 }
                 if ("dust".equals(entry.phase)) {
-                    // MetaGeneratedItem01 constructor: tiny=0, small=1, dust=2; cell=30.
-                    for (int prefix = 0; prefix < DUSTS.length; prefix++) replacements
-                        .put(prefix * 1000 + old, ProsperityIndustrialDusts.get(entry.id, DUSTS[prefix], 1));
+                    replacements.put(2000 + old, ProsperityIndustrialDusts.get(entry.id, 1));
                 } else replacements.put(30000 + old, cell(ProsperityIndustrialMaterials.get(entry.id)));
             }
             Materials[] gases = { GTSRProsperityAirMaterials.WastesSigh, GTSRProsperityAirMaterials.ThickGrease,

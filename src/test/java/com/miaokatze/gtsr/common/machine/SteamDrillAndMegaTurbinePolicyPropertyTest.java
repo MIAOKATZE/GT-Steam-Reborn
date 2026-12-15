@@ -270,9 +270,9 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
                 }
             }
         }
-        assertEquals(3_600, checked);
-        assertEquals(36, legacyMismatches);
-        assertEquals(16L, largestDrift);
+        assertEquals(4_050, checked);
+        assertEquals(51, legacyMismatches);
+        assertEquals(64L, largestDrift);
     }
 
     private static long legacySteamBill(SteamType type, float discounted, boolean chip) {

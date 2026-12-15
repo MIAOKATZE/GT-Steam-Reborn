@@ -24,12 +24,10 @@ import gregtech.api.util.GTUtility;
 
 /**
  * Official Forge item identities and GT ore associations, without GT numeric material slots.
- * Each ledger dust owns three distinct, stable gtsr registry names at item damage zero.
  */
 public final class ProsperityIndustrialDusts {
 
-    private static final OrePrefixes[] FORMS = { OrePrefixes.dust, OrePrefixes.dustSmall, OrePrefixes.dustTiny };
-    private static final Map<String, Map<OrePrefixes, DustItem>> ITEMS = new LinkedHashMap<>();
+    private static final Map<String, DustItem> ITEMS = new LinkedHashMap<>();
     private static boolean bound;
 
     private ProsperityIndustrialDusts() {}
@@ -40,18 +38,14 @@ public final class ProsperityIndustrialDusts {
         IndustrialMaterialColors.verifyCoverage(IndustrialRecipeLedger.get());
         for (IndustrialRecipeLedger.MaterialDefinition definition : IndustrialRecipeLedger.get().materials) {
             if (!"dust".equals(definition.phase)) continue;
-            Map<OrePrefixes, DustItem> forms = new LinkedHashMap<>();
-            for (OrePrefixes form : FORMS) {
-                String name = registryName(definition.id, form);
-                String path = name.substring(GTSteamReborn.MODID.length() + 1);
-                DustItem item = new DustItem(definition, form, path);
-                GameRegistry.registerItem(item, path);
-                if (GameRegistry.findItem(GTSteamReborn.MODID, path) != item)
-                    throw new IllegalStateException("Industrial dust registered outside GTSR: " + name);
-                forms.put(form, item);
-                CreativeTabManager.addItemToTab(new ItemStack(item, 1, 0));
-            }
-            ITEMS.put(definition.id, forms);
+            String name = registryName(definition.id);
+            String path = name.substring(GTSteamReborn.MODID.length() + 1);
+            DustItem item = new DustItem(definition, path);
+            GameRegistry.registerItem(item, path);
+            if (GameRegistry.findItem(GTSteamReborn.MODID, path) != item)
+                throw new IllegalStateException("Industrial dust registered outside GTSR: " + name);
+            ITEMS.put(definition.id, item);
+            CreativeTabManager.addItemToTab(new ItemStack(item, 1, 0));
         }
     }
 
@@ -60,46 +54,33 @@ public final class ProsperityIndustrialDusts {
         if (bound) return;
         if (ITEMS.isEmpty())
             throw new IllegalStateException("Register Forge industrial dust items during GTSR preInit");
-        for (Map.Entry<String, Map<OrePrefixes, DustItem>> entry : ITEMS.entrySet()) {
-            Materials material = ProsperityIndustrialMaterials.get(entry.getKey());
+        for (DustItem item : ITEMS.values()) {
+            Materials material = ProsperityIndustrialMaterials.get(item.definition.id);
             if (material.mMetaItemSubID != -1) throw new IllegalStateException(
                 "Industrial facade unexpectedly owns a GT numeric ID: " + material.mName);
-            for (Map.Entry<OrePrefixes, DustItem> form : entry.getValue()
-                .entrySet()) {
-                form.getValue().material = material;
-                GTOreDictUnificator.set(form.getKey(), material, new ItemStack(form.getValue(), 1, 0));
-            }
+            item.material = material;
+            GTOreDictUnificator.set(OrePrefixes.dust, material, new ItemStack(item, 1, 0));
         }
         bound = true;
     }
 
-    public static ItemStack get(String ledgerId, OrePrefixes form, int count) {
+    public static ItemStack get(String ledgerId, int count) {
         if (count <= 0) throw new IllegalArgumentException("Dust count must be positive");
-        Map<OrePrefixes, DustItem> forms = ITEMS.get(ledgerId);
-        DustItem item = forms == null ? null : forms.get(form);
-        if (item == null)
-            throw new IllegalArgumentException("Unregistered industrial dust form: " + ledgerId + " / " + form);
+        DustItem item = ITEMS.get(ledgerId);
+        if (item == null) throw new IllegalArgumentException("Unregistered industrial dust: " + ledgerId);
         return GTUtility.copyAmountUnsafe(count, new ItemStack(item, 1, 0));
     }
 
-    /** Full registry identity; only the normal Forge numeric item map is responsible for persistence. */
-    public static String registryName(String ledgerId, OrePrefixes form) {
+    public static String registryName(String ledgerId) {
         if (ledgerId == null || !ledgerId.matches("planned:[a-z0-9_]+"))
             throw new IllegalArgumentException("Invalid industrial ledger identity: " + ledgerId);
-        String suffix;
-        if (form == OrePrefixes.dust) suffix = "dust";
-        else if (form == OrePrefixes.dustSmall) suffix = "dust_small";
-        else if (form == OrePrefixes.dustTiny) suffix = "dust_tiny";
-        else throw new IllegalArgumentException("Not an industrial dust form: " + form);
-        return GTSteamReborn.MODID + ":industrial_" + suffix + "_" + ledgerId.substring("planned:".length());
+        return GTSteamReborn.MODID + ":industrial_dust_" + ledgerId.substring("planned:".length());
     }
 
-    /** Constant-time ownership lookup; callers can separately reject nonzero item damage. */
     public static String ledgerId(Item item) {
         if (!(item instanceof DustItem)) return null;
-        DustItem dust = (DustItem) item;
-        Map<OrePrefixes, DustItem> forms = ITEMS.get(dust.definition.id);
-        return forms != null && forms.get(dust.form) == item ? dust.definition.id : null;
+        String id = ((DustItem) item).definition.id;
+        return ITEMS.get(id) == item ? id : null;
     }
 
     public static String ledgerId(ItemStack stack) {
@@ -109,22 +90,20 @@ public final class ProsperityIndustrialDusts {
     private static final class DustItem extends Item {
 
         private final IndustrialRecipeLedger.MaterialDefinition definition;
-        private final OrePrefixes form;
         private final int color;
         private Materials material;
 
-        private DustItem(IndustrialRecipeLedger.MaterialDefinition definition, OrePrefixes form, String path) {
+        private DustItem(IndustrialRecipeLedger.MaterialDefinition definition, String path) {
             this.definition = definition;
-            this.form = form;
             color = IndustrialMaterialColors.getARGB(definition.id) & 0xffffff;
             setUnlocalizedName(GTSteamReborn.MODID + "." + path);
             setCreativeTab(CreativeTabManager.CREATIVE_TAB);
-            setMaxStackSize(form.getDefaultStackSize());
+            setMaxStackSize(OrePrefixes.dust.getDefaultStackSize());
         }
 
         @Override
         public String getItemStackDisplayName(ItemStack stack) {
-            return material == null ? definition.en : form.getLocalizedNameForItem(material);
+            return material == null ? definition.en : OrePrefixes.dust.getLocalizedNameForItem(material);
         }
 
         @Override
@@ -141,7 +120,7 @@ public final class ProsperityIndustrialDusts {
 
         @SideOnly(Side.CLIENT)
         private IIconContainer icon() {
-            return TextureSet.SET_DULL.mTextures[form.getTextureIndex()];
+            return TextureSet.SET_DULL.mTextures[OrePrefixes.dust.getTextureIndex()];
         }
 
         @Override

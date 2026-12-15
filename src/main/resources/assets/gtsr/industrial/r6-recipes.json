@@ -579,14 +579,6 @@
       "introducedVersion": 91
     },
     {
-      "id": "planned:grit_antimony_cake",
-      "name": "gtsr_industrial_grit_antimony_cake",
-      "en": "Metalgrit Antimony-trace Cake",
-      "zh": "风沙锑微量滤饼",
-      "phase": "dust",
-      "introducedVersion": 91
-    },
-    {
       "id": "planned:grit_gallium_molybdenum_cake",
       "name": "gtsr_industrial_grit_gallium_molybdenum_cake",
       "en": "Metalgrit Gallium-molybdenum Cake",
@@ -655,14 +647,6 @@
       "name": "gtsr_industrial_washed_grit_indium_cake",
       "en": "Acid-washed Grit Indium Cake",
       "zh": "酸洗风沙铟滤饼",
-      "phase": "dust",
-      "introducedVersion": 93
-    },
-    {
-      "id": "planned:mixed_grit_indium_cake",
-      "name": "gtsr_industrial_mixed_grit_indium_cake",
-      "en": "Mixed Grit Indium Cake",
-      "zh": "搅拌风沙铟滤饼",
       "phase": "dust",
       "introducedVersion": 93
     },

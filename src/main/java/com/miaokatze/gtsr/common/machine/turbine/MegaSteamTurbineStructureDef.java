@@ -81,7 +81,7 @@ public final class MegaSteamTurbineStructureDef {
         return MachineVisualDefinition.get("mega_steam_turbine_" + extraStacks);
     }
 
-    /** Restrict actual matching and the projection/survival choices to LV through UV. */
+    /** Restrict actual matching and the projection/survival choices to LV through UHV. */
     public static Integer casingTier(Block block, int meta) {
         Integer tier = RebuiltMachineMaterials.voltageTier(block, meta);
         return tier != null && MegaSteamTurbinePolicy.supportsCasing(tier) ? tier : null;
