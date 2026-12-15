@@ -304,7 +304,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                 ControllerRevision.WATER_HUB_ARRAY.designId(),
                 STRUCTURE_DEFINITION,
                 Collections.emptyMap(),
-                hub -> hub.mCasingTier);
+                MTEWaterHubArray::reviewedMaterialGrade);
         }
         return REVIEWED_DEFINITION;
     }

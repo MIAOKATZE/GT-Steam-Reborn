@@ -16,6 +16,7 @@ import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -397,8 +398,11 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
         if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.CRUST_STEAM_BORER.designId(), STRUCTURE_DEFINITION);
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.CRUST_STEAM_BORER.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                borer -> borer.mSetTier);
         }
         return REVIEWED_DEFINITION;
     }

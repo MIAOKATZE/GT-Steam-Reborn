@@ -194,6 +194,11 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
             IStructureElement<T> glass = new ReviewGlass<>(geometry.glass, observedGrade);
             return onGlassPass == null ? glass : StructureUtility.onElementPass(onGlassPass, glass);
         }
+        if (role.equals("material") && rule.selection != null) {
+            // A construction channel can own its own native setter (e.g. KPA voltage is independent of metal).
+            IStructureElement<T> channel = overrides.get("material:" + normalizeChannel(rule.selection.channel));
+            if (channel != null) return channel;
+        }
         if (role.equals("decoration") || role.equals("material")) {
             return override == null ? literal(rule, observedGrade) : override;
         }
@@ -231,10 +236,12 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
         Objects.requireNonNull(observedGrade, geometry.id + " requires its formed material grade");
         List<IStructureElement<T>> choices = new ArrayList<>();
         for (BlockState block : selection.choices) choices.add(block.element());
-        return StructureUtility.defer(machine -> {
-            int grade = observedGrade.applyAsInt(machine);
+        // StructureLib's single BiFunction forwards getBlocksToPlace too. Only check() passes no trigger.
+        return StructureUtility.defer((machine, trigger) -> {
+            int grade = trigger == null ? observedGrade.applyAsInt(machine)
+                : triggerGrade(trigger, selection.channel, choices.size());
             return grade >= 1 && grade <= choices.size() ? choices.get(grade - 1) : StructureUtility.error();
-        }, (machine, trigger) -> choices.get(triggerGrade(trigger, selection.channel, choices.size()) - 1));
+        });
     }
 
     public static Summary summary(String design) {

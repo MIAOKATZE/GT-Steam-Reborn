@@ -1594,6 +1594,17 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return survivalBuildPiece(piece, trigger, offsets.a(), offsets.b(), offsets.c(), budget, env, false, true);
     }
 
+    protected final int reviewedMaterialGrade() {
+        HubMaterial material = HubMaterial.fromChannel(mCasingTier);
+        return material == null ? -1 : material.constructionLevel();
+    }
+
+    /** These parts are checked as tier-dependent decorations instead of native symbols on reviewed hubs. */
+    protected void recordReviewedMaterial() {
+        mPipeTier = mCasingTier;
+        mFrameTier = mCasingTier;
+    }
+
     private boolean checkReviewedStructure(ReviewedStructure<?> reviewed, List<StructureError> errors) {
         ReviewedStructure.Detection detected = reviewed.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
         if (detected.length() == 0 && detected.unloaded()) {
@@ -1605,6 +1616,7 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         Offsets offsets = reviewed.offsets(piece);
         if (!checkPiece(piece, offsets.a(), offsets.b(), offsets.c(), errors)) return false;
         if (!require(detected.length() > 0, errors)) return false;
+        recordReviewedMaterial();
         mStackCount = detected.length();
         return true;
     }

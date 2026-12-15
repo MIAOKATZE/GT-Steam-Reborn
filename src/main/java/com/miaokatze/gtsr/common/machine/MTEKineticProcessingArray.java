@@ -22,6 +22,7 @@ import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLO
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -481,8 +482,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
         if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.KINETIC_PROCESSING_ARRAY.designId(), STRUCTURE_DEFINITION);
+            StructureDefinition<MTEKineticProcessingArray> nativeStructure = (StructureDefinition<MTEKineticProcessingArray>) STRUCTURE_DEFINITION;
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.KINETIC_PROCESSING_ARRAY.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.singletonMap("material:casing", nativeStructure.getElements().get('U')),
+                array -> RebuiltMachineMaterials.materialRank(array.mMaterialTier) - 1);
         }
         return REVIEWED_DEFINITION;
     }

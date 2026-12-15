@@ -15,6 +15,7 @@ import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -317,8 +318,11 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
         if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.STEAM_FLUID_DRILL.designId(), STRUCTURE_DEFINITION);
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.STEAM_FLUID_DRILL.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                drill -> drill.mSetTier);
         }
         return REVIEWED_DEFINITION;
     }

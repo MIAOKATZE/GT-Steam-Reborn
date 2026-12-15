@@ -326,8 +326,11 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     public IStructureDefinition<MTESteamHubArray> getStructureDefinition() {
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
         if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.STEAM_HUB_ARRAY.designId(), STRUCTURE_DEFINITION);
+            REVIEWED_DEFINITION = ReviewedStructure.create(
+                ControllerRevision.STEAM_HUB_ARRAY.designId(),
+                STRUCTURE_DEFINITION,
+                Collections.emptyMap(),
+                MTESteamHubArray::reviewedMaterialGrade);
         }
         return REVIEWED_DEFINITION;
     }
@@ -396,6 +399,12 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     protected boolean checkCapPiece(List<StructureError> errors) {
         return checkPiece(STRUCTURE_PIECE_CAP, HORIZONTAL_OFF_SET, -1, DEPTH_OFF_SET, errors);
+    }
+
+    @Override
+    protected void recordReviewedMaterial() {
+        super.recordReviewedMaterial();
+        mGearTier = mCasingTier;
     }
 
     @Override
