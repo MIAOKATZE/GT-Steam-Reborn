@@ -1,10 +1,11 @@
 """Run the detached turbine restart assertions, without invoking Gradle.
 
-Uses real GT265, StructureLib 1.4.47, Core 0.2.5, Minecraft NBT and native fuel drain.
+Uses the exported GT, StructureLib and Core dependencies, Minecraft NBT and native fuel drain.
 Structure results, energy insertion, pollution, FML side and observer networking are
 isolated boundaries. This is not a full-world, AE-grid or client integration test.
 
 Run from the repository root:
+    gradlew exportContractClasspath
     python tools/tests/turbine_restart/run.py
     python tools/tests/turbine_restart/run.py --classpath-file <exported-classpath.txt>
 The default is the existing task03 compile-classpath export; it must already exist.
@@ -21,10 +22,6 @@ FIXTURE = Path(__file__).resolve().parent
 OUT = ROOT / "build/turbine-restart-contract-tracked"
 CACHE = Path.home() / ".gradle/caches/modules-2/files-2.1"
 JAVA = Path.home() / ".gradle/jdks/azul_systems__inc_-17-amd64-windows.2/bin"
-
-
-def cached(group, name, version):
-    return next((CACHE / group / name / version).glob("*/*-dev.jar"))
 
 
 def run(executable, name, args):
@@ -52,20 +49,11 @@ def main():
     )
     args = parser.parse_args()
     exported = args.classpath_file.read_text(encoding="utf-8-sig").strip()
-    # Pin the exercised runtime dependencies and omit the unneeded compiler plugin.
-    dependencies = [
-        entry for entry in exported.split(";")
-        if not any(name in entry for name in (
-            "GT5-Unofficial", "StructureLib", "miaokatzecore", "jabel-javac-plugin",
-        ))
-    ]
+    dependencies = [entry for entry in exported.split(";") if "jabel-javac-plugin" not in entry]
     classpath = ";".join(map(str, [
         OUT / "classes", ROOT / "build/classes/java/main",
         ROOT / "build/classes/java/patchedMc", ROOT / "build/resources/patchedMc",
         ROOT / "src/main/resources",
-        cached("com.github.GTNewHorizons", "GT5-Unofficial", "5.09.54.265"),
-        cached("com.github.GTNewHorizons", "StructureLib", "1.4.47"),
-        cached("com.miaokatze.miaokatzecore", "miaokatzecore", "0.2.5"),
         # GT's Java-17 multi-release classes need this runtime shim, absent from compileClasspath.
         next((CACHE / "xyz.wagyourtail.jvmdowngrader/jvmdowngrader-java-api/1.3.5")
              .glob("*/*-downgraded-8.jar")),

@@ -36,12 +36,18 @@ class TurbineRestartRuntime {
         throw new NoSuchFieldException(name);
     }
     static void set(Object o,String name,Object value)throws Exception{field(o.getClass(),name).set(o,value);}
+    static int remaining(Object o)throws Exception{
+        return ((com.miaokatze.gtsr.common.machine.turbine.HeavySteamTurbineCycle.ReloadGuard)field(o.getClass(),"reloadGuard").get(o)).remainingTicks();
+    }
     static int number(Object o,String name)throws Exception{return field(o.getClass(),name).getInt(o);}
     static <T extends gregtech.api.metatileentity.implementations.MTEMultiBlockBase> T machine(Class<T> type)throws Exception {
         T m=(T)unsafe.allocateInstance(type);
         for(Class<?> c=type;c!=null;c=c.getSuperclass()) for(Field f:c.getDeclaredFields()) {
             if(Modifier.isStatic(f.getModifiers()))continue;f.setAccessible(true);
             if(f.getType()==ArrayList.class||f.getType()==List.class)f.set(m,new ArrayList<>());
+            if(f.getName().equals("steamAccount")||f.getName().equals("reloadGuard"))
+                f.set(m,f.getType().getDeclaredConstructor().newInstance());
+            if(f.getName().equals("mReusableAvailableTypes"))f.set(m,EnumSet.noneOf(com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType.class));
             if(f.getType()==Set.class)f.set(m,new HashSet<>());
         }
         set(m,"mInventory",new net.minecraft.item.ItemStack[3]);
@@ -92,7 +98,12 @@ class TurbineRestartRuntime {
         check(number(restored,"turbineEfficiency")==125&&number(restored,"idleTicks")==19,"actual Heavy NBT round trip preserves heat and idle fraction");
         restored.mStartUpCheck=1;restored.onPostTick(restored.getBaseMetaTileEntity(),2);
         check(number(restored,"turbineEfficiency")==125&&restored.mStartUpCheck==0,"zero startup check tick still freezes heat");
-        restored.mMachine=true;restored.onPostTick(restored.getBaseMetaTileEntity(),3);
+        restored.mMachine=true;
+        int grace=remaining(restored);
+        check(grace>0 && grace<=200,"reload grants a bounded cooldown pause");
+        for(int tick=3;tick<3+grace;tick++)restored.onPostTick(restored.getBaseMetaTileEntity(),tick);
+        check(remaining(restored)==0&&number(restored,"idleTicks")==19,"idle fraction held until grace expires");
+        restored.onPostTick(restored.getBaseMetaTileEntity(),3+grace);
         check(number(restored,"turbineEfficiency")==115&&number(restored,"idleTicks")==0,"first operable idle tick resumes normal cooldown exactly");
         var mega=machine(MegaProbe.class);
         var mn=new net.minecraft.nbt.NBTTagCompound();mn.setInteger("mEfficiency",25000);mn.setInteger("mMaxProgresstime",1);mn.setInteger("mEfficiencyIncrease",1);mn.setInteger("mCasingTier",6);mn.setInteger("mMaterialTier",3);mn.setInteger("mSteamType",1);mn.setInteger("mSingularityMode",1);mn.setInteger("mSingularityModeTicks",4000);
@@ -112,14 +123,16 @@ class TurbineRestartRuntime {
         check(mega.outputs==paidOutputs,"recovery preserves heat without producing more unpaid energy");
         mega.onPostTick(mega.getBaseMetaTileEntity(),201);
         check(mega.mEfficiency==24000,"Mega original native idle decay resumes immediately after expiry");
-        mega.mEfficiency=25000;mega.stopMachine(gregtech.api.util.shutdown.ShutDownReasonRegistry.STRUCTURE_INCOMPLETE);
+        mega.stopMachine(gregtech.api.util.shutdown.ShutDownReasonRegistry.STRUCTURE_INCOMPLETE);
+        check(mega.mEfficiency==0,"structure loss after expiry stops the machine");
+        mega.loadNBTData(mn);mega.stopMachine(gregtech.api.util.shutdown.ShutDownReasonRegistry.STRUCTURE_INCOMPLETE);
         check(mega.mEfficiency==25000,"Mega retains its existing structure-incomplete protection");
         mega.stopMachine(gregtech.api.util.shutdown.ShutDownReasonRegistry.NONE);
         check(mega.mEfficiency==0,"Mega real player stop still clears GT efficiency");
         var paid=machine(MegaProbe.class);paid.loadNBTData(mn);paid.mStartUpCheck=0;paid.mMachine=true;
         paid.onPostTick(paid.getBaseMetaTileEntity(),1);
         paid.mPowerParameter=2;paid.mSingularityMode=0;
-        net.minecraftforge.fluids.FluidRegistry.registerFluid(new net.minecraftforge.fluids.Fluid("supercriticalsteam"));
+        net.minecraftforge.fluids.FluidRegistry.registerFluid(new net.minecraftforge.fluids.Fluid("ic2superheatedsteam"));
         var source=(com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput)unsafe.allocateInstance(com.miaokatze.gtsr.common.machine.base.MTEHatchPressureSteamInput.class);
         set(source,"watchers",new ArrayList<>());set(source,"mInventory",new net.minecraft.item.ItemStack[3]);set(source,"mFluidCapacity",512000);
         final boolean[] modified={false};
@@ -135,32 +148,34 @@ class TurbineRestartRuntime {
         });
         source.setBaseMetaTileEntity(sourceTile);
         check(paid.addToMachineList(sourceTile,0),"production pressure-hatch registration accepts the source");
-        check(source.fill(new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.getFluid("supercriticalsteam"),500_000),true)==500_000,"real pressure-hatch fill marks the tank modified within its native capacity");
+        check(source.fill(new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.getFluid("ic2superheatedsteam"),500_000),true)==500_000,"real pressure-hatch fill marks the tank modified within its native capacity");
         var stock=source.getFluid();
         source.onPostTick(sourceTile,1);
         paid.onPostTick(paid.getBaseMetaTileEntity(),2);
         check(stock.amount<500_000,"native hatch change push triggers real controller payment after temporary no fuel");
-        check(number(paid,"mLoadRecoveryTicks")==0,"only scheduled paid success immediately consumes the one-time load recovery");
-        System.out.println("PAYMENT actualNativeDrain="+(500_000-stock.amount)+" recovery="+number(paid,"mLoadRecoveryTicks"));
+        check(remaining(paid)==0,"only scheduled paid success immediately consumes the one-time load recovery");
+        System.out.println("PAYMENT actualNativeDrain="+(500_000-stock.amount)+" recovery="+remaining(paid));
         stock.amount=0;
         paid.onPostTick(paid.getBaseMetaTileEntity(),3);
-        System.out.println("PAID RECHECK eff="+paid.mEfficiency+" recovery="+number(paid,"mLoadRecoveryTicks")+" max="+paid.mMaxProgresstime+" stock="+source.getFluidAmount());
+        System.out.println("PAID RECHECK eff="+paid.mEfficiency+" recovery="+remaining(paid)+" max="+paid.mMaxProgresstime+" stock="+source.getFluidAmount());
         check(paid.mEfficiency<25000,"subsequent no fuel after paid recovery uses original 500 decay");
         int afterPaid=paid.mEfficiency;paid.onPostTick(paid.getBaseMetaTileEntity(),4);
         check(paid.mEfficiency==afterPaid-1000,"subsequent native idle decay is unchanged after paid recovery");
         var stopped=machine(MegaProbe.class);stopped.loadNBTData(mn);stopped.mStartUpCheck=0;stopped.mMachine=true;
         stopped.stopMachine(gregtech.api.util.shutdown.ShutDownReasonRegistry.NONE);
         stopped.onPostTick(stopped.getBaseMetaTileEntity(),1);
-        check(stopped.mEfficiency==0&&number(stopped,"mLoadRecoveryTicks")==0,"explicit player stop during recovery cannot resurrect heat");
+        check(stopped.mEfficiency==0&&remaining(stopped)==0,"explicit player stop during recovery cannot resurrect heat");
         var disabled=machine(MegaProbe.class);disabled.loadNBTData(mn);disabled.mStartUpCheck=0;disabled.mMachine=true;disabled.mMaxProgresstime=0;
         switches.get(disabled.getBaseMetaTileEntity())[1]=false;disabled.onPostTick(disabled.getBaseMetaTileEntity(),1);
-        check(disabled.mEfficiency==24000&&number(disabled,"mLoadRecoveryTicks")==0,"disabled controller immediately cancels recovery and keeps normal cooling");
+        check(remaining(disabled)==0&&disabled.mEfficiency==25000,"disabled controller releases the guard at tick end");
+        disabled.onPostTick(disabled.getBaseMetaTileEntity(),2);
+        check(disabled.mEfficiency==24000,"normal cooldown resumes after the guard is released");
         var cold=machine(MegaProbe.class);var coldN=(net.minecraft.nbt.NBTTagCompound)mn.copy();coldN.setInteger("mEfficiency",0);coldN.setInteger("mMaxProgresstime",0);
         cold.loadNBTData(coldN);cold.mStartUpCheck=0;cold.mMachine=true;cold.onPostTick(cold.getBaseMetaTileEntity(),1);
-        check(cold.mEfficiency==0&&number(cold,"mLoadRecoveryTicks")==0,"zero-efficiency legacy saves gain no free heat or recovery");
-        var broken=machine(MegaProbe.class);broken.loadNBTData(mn);broken.mStartUpCheck=0;
+        check(cold.mEfficiency==0&&remaining(cold)==0,"zero-efficiency legacy saves gain no free heat or recovery");
+        var broken=machine(UnformedProbe.class);broken.loadNBTData(mn);broken.mStartUpCheck=0;
         broken.onPostTick(broken.getBaseMetaTileEntity(),1);
-        check(broken.mEfficiency==25000&&broken.outputs==0&&broken.mMaxProgresstime==0,"unvalidated structure pauses production and never uses recovery to bypass GT validation");
+        check(broken.mEfficiency==25000&&!broken.mMachine&&broken.outputs==0&&broken.mProgresstime==0&&broken.mMaxProgresstime==1,"unvalidated structure pauses production and never uses recovery to bypass GT validation");
         var kpa=machine(KpaProbe.class);var kn=new net.minecraft.nbt.NBTTagCompound();kn.setInteger("mEfficiency",10000);kn.setInteger("mEUt",-128);kn.setInteger("mMaterialTier",2);kn.setLong("boostModeUntil",24000);
         kpa.loadNBTData(kn);for(int tick=1;tick<=100;tick++)kpa.onPostTick(kpa.getBaseMetaTileEntity(),tick);
         check(kpa.mEfficiency==10000,"KPA startup retains standard GT efficiency");
@@ -168,42 +183,51 @@ class TurbineRestartRuntime {
         check(ks.getInteger("mEfficiency")==10000&&ks.getLong("boostModeUntil")==24000,"KPA actual NBT retains efficiency and existing boost deadline");
         kpa.mStartUpCheck=0;kpa.mMachine=true;kpa.onPostTick(kpa.getBaseMetaTileEntity(),101);
         check(kpa.mEfficiency==9000,"KPA resumes its existing standard idle decay after startup");
-        var obsolete=machine(MegaProbe.class);obsolete.loadNBTData(mn);obsolete.mCasingTier=9;
-        check(obsolete.getVoltage()==0,"UHV legacy casing is rejected rather than clamped to UV");
-        check(!obsolete.onRunningTick(null)&&obsolete.outputs==0,"old UHV save cannot emit a pre-validation tick");
+        var obsolete=machine(MegaProbe.class);obsolete.loadNBTData(mn);obsolete.mCasingTier=10;
+        check(obsolete.getVoltage()==0,"UEV casing is rejected above UHV");
+        check(!obsolete.onRunningTick(null)&&obsolete.outputs==0,"old UEV save cannot emit a pre-validation tick");
         check(!obsolete.checkProcessing().wasSuccessful()&&obsolete.mFullBaseEUt==0,"unsupported casing cannot settle fuel or retain output");
         obsolete.mCasingTier=8;
-        check(obsolete.getVoltage()==gregtech.api.enums.GTValues.V[8],"UV remains the highest actual voltage");
+        check(obsolete.getVoltage()==gregtech.api.enums.GTValues.V[8],"UV voltage remains unchanged");
+        obsolete.mCasingTier=9;
+        check(obsolete.getVoltage()==gregtech.api.enums.GTValues.V[9],"UHV is the highest supported voltage");
+        obsolete.mFullBaseEUt=obsolete.getVoltage()*4L*10*6*5;
+        obsolete.mEfficiency=50400;
+        check(obsolete.onRunningTick(null)&&obsolete.lastOutput==12_683_575_296L,"UHV full output uses long EU/t");
         obsolete.mCasingTier=6;obsolete.mStackCount=4;obsolete.setMaterialTier(3);obsolete.mSingularityMode=2;obsolete.mPowerParameter=10;
-        check(obsolete.getMaxEfficiencyLimit(com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType.STEAM)==33500,"machine calls final cumulative efficiency policy");
-        check(Math.abs(obsolete.getSteamSavings()-0.43f)<0.000001f,"machine calls final cumulative steam savings policy");
+        check(obsolete.getMaxEfficiencyLimit(com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType.STEAM)==33900,"machine calls final cumulative efficiency policy");
+        check(Math.abs(obsolete.getSteamSavings()-0.44f)<0.000001f,"machine calls final cumulative steam savings policy");
         for(int tier=1;tier<=12;tier++) gregtech.api.util.CasingTier.addCasing(net.minecraft.init.Blocks.stone,tier,tier+1);
         var casingChoices=com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.casingChoices();
-        check(casingChoices.size()==8,"projection and survival construction expose exactly eight supported casing tiers");
+        check(casingChoices.size()==9,"projection and survival construction expose exactly nine supported casing tiers");
         for(int tier=1;tier<=12;tier++) {
             var mapped=com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.casingTier(net.minecraft.init.Blocks.stone,tier);
-            check(tier<=8?Integer.valueOf(tier).equals(mapped):mapped==null,"actual casing matcher accepts LV through UV only: "+tier);
+            check(tier<=9?Integer.valueOf(tier).equals(mapped):mapped==null,"actual casing matcher accepts LV through UHV only: "+tier);
         }
         gregtech.api.util.GlassTier.addCustomGlass(net.minecraft.init.Blocks.stained_glass,0,9,0);
         check(com.miaokatze.gtsr.common.structure.RebuiltMachineGlass.tier(net.minecraft.init.Blocks.stained_glass,0)==9,"UHV glass remains accepted after the casing ceiling changes");
         var trigger=new net.minecraft.item.ItemStack(net.minecraft.init.Items.stick,1);
-        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.setChannelData(trigger,"casing",9);
-        check(!com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.supportsConstruction(trigger),"explicit UHV construction selection is rejected, not downgraded to UV");
+        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.setChannelData(trigger,"casing",10);
+        check(!com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.supportsConstruction(trigger),"explicit UEV construction selection is rejected");
         obsolete.mMachine=false;
         obsolete.construct(trigger,true);
         check(obsolete.survivalConstruct(trigger,100,null)==0,"unsupported survival selection places nothing before touching a world/environment");
-        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.setChannelData(trigger,"casing",8);
-        check(com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.supportsConstruction(trigger),"explicit UV construction selection remains usable");
-        System.out.println("PASS real GT265 startup and NBT checks="+checks);
+        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.setChannelData(trigger,"casing",9);
+        check(com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.supportsConstruction(trigger),"explicit UHV construction selection is available");
+        System.out.println("PASS native GT startup and NBT checks="+checks);
     }
 }
 
 class MegaProbe extends com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray {
-    int outputs;
+    int outputs; long lastOutput;
     MegaProbe(){super("test");}
     @Override public boolean checkStructure(boolean force,gregtech.api.interfaces.tileentity.IGregTechTileEntity tile){mMachine=true;return true;}
-    @Override public boolean addEnergyOutput(long energy){outputs++;return true;}
+    @Override public boolean addEnergyOutput(long energy){outputs++;lastOutput=energy;return true;}
     @Override public boolean polluteEnvironment(int pollution){return true;}
+}
+
+class UnformedProbe extends MegaProbe {
+    @Override public boolean checkStructure(boolean force,gregtech.api.interfaces.tileentity.IGregTechTileEntity tile){mMachine=false;return false;}
 }
 
 class KpaProbe extends com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray {

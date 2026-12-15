@@ -37,6 +37,15 @@ tasks.named<JavaCompile>(assetCompiler.compileJavaTaskName) {
 }
 
 // Forge remains the OBJ parser and face renderer; the compiler needs its mapped classes, not main outputs.
+// Shared by the detached native and tooltip probes. Use the same Core and GT as compileJava.
+tasks.register("exportContractClasspath") {
+    group = "verification"
+    dependsOn("compileJava")
+    val dependencies = sourceSets["main"].compileClasspath
+    val target = layout.buildDirectory.file("task03-compile-classpath.txt")
+    doLast { target.get().asFile.writeText(dependencies.asPath) }
+}
+
 // The Java 8 tool does not use Jabel. Its compiler-plugin service must not auto-load from the game classpath.
 val mappedWeaponClasspath = sourceSets["main"].compileClasspath.filter { !it.name.startsWith("jabel-") }
 val weaponAssetCompiler = sourceSets.create("weaponAssetCompiler") {

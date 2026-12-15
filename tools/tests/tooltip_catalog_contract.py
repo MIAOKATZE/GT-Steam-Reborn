@@ -1,9 +1,12 @@
 """Run the production tooltip catalog/handler against bounded registry seams, without Minecraft or GL.
 
+Run gradlew exportContractClasspath once after changing dependencies or production classes.
 The seams test ownership, adjacent metadata, fluid decoding, NBT preservation and brand rules.
 They do not establish that the real game registered every optional generated form or rendered the UI.
 """
 from pathlib import Path
+import argparse
+import os
 import json
 import re
 import subprocess
@@ -35,7 +38,10 @@ item_names += string_array(weapons, 'w') + string_array(weapons, 'a') + ['Mimic'
 assert len(item_names) == len(set(item_names)) == 70
 
 block_names = re.findall(r'GameRegistry\s*\.registerBlock\([\s\S]*?"([^"]+)"\s*\)', source('loader/BlockLoader.java'))
-assert len(block_names) == 50
+assert len(block_names) == 38
+steam_components = re.findall(r'BlocksGTSR[.](\w+) = registerSteamComponent', source('loader/BlockLoader.java'))
+assert len(steam_components) == 7
+block_names += [name[0].upper() + name[1:] for name in steam_components]
 ruins = source('common/dimension/prosperity/architecture/RuinsArchitecture.java')
 ruins_names = re.findall(r'register\("([^"]+)"', ruins) + string_array(ruins, 'metal') + string_array(ruins, 'stone')
 stairs = re.search(r'for \(String id : new String\[\] \{([^}]+)\}\) \{\s*register\(id \+ "_stairs"', ruins)
@@ -56,7 +62,7 @@ material_document = json.loads((ROOT / 'src/main/resources/assets/gtsr/critical/
 assert len(material_document['definitions']) == 65
 block_names += ['critical_' + name for name in material_document['definitions']]
 block_names += ['SealedChest', 'UnsealedChest', 'RuinMechanism', 'SpacetimeAltarCore', 'critical_render_anchor']
-assert len(block_names) == len(set(block_names)) == 200
+assert len(block_names) == len(set(block_names)) == 195
 inventory = {'independent_items': item_names, 'block_declarations': block_names}
 (OUT / 'declaration-inventory.json').write_text(json.dumps(inventory, ensure_ascii=False, indent=2), encoding='utf-8')
 inventory_rows = ['item\t' + name for name in item_names]
@@ -89,7 +95,7 @@ stubs = {
  public net.minecraftforge.fluids.FluidStack getFluid(int amount){return fluid==null?null:new net.minecraftforge.fluids.FluidStack(fluid);}
  public net.minecraftforge.fluids.FluidStack getGas(int amount){return getFluid(amount);}
 }''',
-    'gregtech.api.enums.OrePrefixes': 'public enum OrePrefixes {dustTiny,dustSmall,dust,cell}',
+    'gregtech.api.enums.OrePrefixes': 'public enum OrePrefixes {dust,cell}',
     'gregtech.api.enums.ItemList': '''public enum ItemList { Display_Fluid,Cell_Universal_Fluid;
  public final net.minecraft.item.Item item=new net.minecraft.item.Item();
  public boolean hasBeenSet(){return true;} public net.minecraft.item.Item getItem(){return item;}
@@ -103,7 +109,7 @@ stubs = {
     'gregtech.api.util.GTOreDictUnificator': '''public class GTOreDictUnificator {
  public static gregtech.api.objects.ItemData getItemData(net.minecraft.item.ItemStack stack){return stack.data;}
 }''',
-    'gregtech.api.util.GTUtility': '''public class GTUtility {
+    'gregtech.api.util.GTUtility': '''public class GTUtility {public static String getColoredTierNameFromTier(byte tier){return "";}
  public static net.minecraftforge.fluids.FluidStack getFluidFromDisplayStack(net.minecraft.item.ItemStack stack){
  return stack.fluid==null?null:new net.minecraftforge.fluids.FluidStack(stack.fluid);}
  public static net.minecraftforge.fluids.FluidStack getFluidForFilledItem(net.minecraft.item.ItemStack stack,boolean check){
@@ -142,18 +148,18 @@ stubs = {
  public boolean interactive; public boolean isInteractive(){return interactive;}
 }''',
     'com.miaokatze.gtsr.common.dimension.prosperity.remaster.FictionPedestalBlock': 'public class FictionPedestalBlock extends RemasterBlock {}',
-    'net.minecraft.util.EnumChatFormatting': '''public enum EnumChatFormatting {GRAY,YELLOW,AQUA,GREEN,WHITE,GOLD,LIGHT_PURPLE,RED;
+    'net.minecraft.util.EnumChatFormatting': '''public enum EnumChatFormatting {BOLD,GRAY,YELLOW,AQUA,GREEN,WHITE,GOLD,LIGHT_PURPLE,RED;
  public static String getTextWithoutFormattingCodes(String value){return value.replaceAll("§[0-9a-fk-or]", "");}
  public String toString(){return "";}
 }''',
-    'net.minecraft.util.StatCollector': 'public class StatCollector {public static String translateToLocal(String key){return key;}}',
+    'net.minecraft.util.StatCollector': 'public class StatCollector {public static String translateToLocalFormatted(String key,Object... args){return key;}public static String translateToLocal(String key){return key;}}',
     'com.miaokatze.gtsr.common.util.GTSRUtils': '''public class GTSRUtils {
  public static String getAddedByLine(){return "§fAdded by: §bGT§a-§6Steam§c-§9Reborn";}
 }''',
     'net.minecraftforge.common.MinecraftForge': '''public class MinecraftForge {
  public static final Bus EVENT_BUS=new Bus(); public static class Bus {public int count; public void register(Object o){count++;}}
 }''',
-    'net.minecraftforge.event.entity.player.ItemTooltipEvent': '''public class ItemTooltipEvent {
+    'net.minecraftforge.event.entity.player.ItemTooltipEvent': '''public class ItemTooltipEvent {public net.minecraft.entity.player.EntityPlayer entityPlayer;
  public net.minecraft.item.ItemStack itemStack; public java.util.List<String> toolTip=new java.util.ArrayList<>();
  public ItemTooltipEvent(net.minecraft.item.ItemStack stack){itemStack=stack;}
 }''',
@@ -164,7 +170,7 @@ stubs = {
 }''',
     'gregtech.api.util.MultiblockTooltipBuilder': '''public class MultiblockTooltipBuilder {
  public final java.util.List<String> infos=new java.util.ArrayList<>();
- public MultiblockTooltipBuilder addInfo(String value){infos.add(value);return this;}
+ public MultiblockTooltipBuilder addInfo(String value){infos.add(net.minecraft.util.EnumChatFormatting.getTextWithoutFormattingCodes(value));return this;}
  public MultiblockTooltipBuilder addMachineType(String value){return this;}
  public MultiblockTooltipBuilder toolTipFinisher(String... value){return this;}
  public MultiblockTooltipBuilder addSeparator(){return this;}
@@ -178,6 +184,22 @@ stubs = {
  public MultiblockTooltipBuilder addEnergyHatch(String value){return this;}
 }''',
 }
+stubs.update({
+ 'gregtech.api.enums.GTValues': """public class GTValues {
+ public static final long[] V = new long[16];
+ static { V[VoltageIndex.MAX]=Integer.MAX_VALUE; }
+ }""",
+ 'com.miaokatze.gtsr.common.api.enums.ControllerRevision': """public class ControllerRevision {public static String originalName(String name){return name;}
+ public static ControllerRevision byMeta(int meta){return null;}
+ public GTSRItemList activeItem(){return null;} public int oldId(){return -1;}
+ }""",
+ 'gregtech.common.blocks.ItemMachines': """public class ItemMachines {
+ public static gregtech.api.interfaces.metatileentity.IMetaTileEntity getMetaTileEntity(net.minecraft.item.ItemStack s){return null;}
+ }""",
+ 'com.miaokatze.gtsr.client.tooltip.GTSRReviewedPages': """public class GTSRReviewedPages {
+ static boolean apply(Object stack,Object player,Object lines,Object meta){return false;}
+ }""",
+})
 # Forge exposes public fields on this identifier, rather than record accessors.
 stubs['cpw.mods.fml.common.registry.GameRegistry'] = '''public class GameRegistry {
  private static final java.util.Map<net.minecraft.item.Item,UniqueIdentifier> IDS=new java.util.IdentityHashMap<>();
@@ -214,14 +236,14 @@ public final class TooltipContract {
   GameRegistry.bind(shared,"gregtech","meta");GameRegistry.bind(machine,"gregtech","machines");
   GTSRItemList.Machine.item=machine;GTSRItemList.Machine.meta=42;
   List<ItemStack> generated=GTSRItemOrderCatalog.ITEMS;
-  // 42 dust definitions x three forms; 64 fluid/gas definitions x cell and display.
+  // 40 full dusts; 64 fluid/gas definitions x cell and display.
   int meta=100;
   String[] airFields={"WastesSigh","ThickGrease","MetalGrit","UmbralMire","SanzuResidualSteam","WitheredBreath","AbyssalObsession"};
-  for(int index=0;index<106;index++){
+  for(int index=0;index<104;index++){
    Materials material=new Materials();material.fluid=new Fluid(index+1);
-   if(index>=99) com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials.class.getField(airFields[index-99]).set(null,material);
-   if(index<42){for(OrePrefixes prefix:new OrePrefixes[]{OrePrefixes.dustTiny,OrePrefixes.dustSmall,OrePrefixes.dust}){
-    ItemStack stack=new ItemStack(shared,meta++);stack.data=new ItemData(material,prefix);generated.add(stack);}}
+   if(index>=97) com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials.class.getField(airFields[index-97]).set(null,material);
+   if(index<40){
+    ItemStack stack=new ItemStack(shared,meta++);stack.data=new ItemData(material,OrePrefixes.dust);generated.add(stack);}
    else {
     ItemStack cell=new ItemStack(ItemList.Cell_Universal_Fluid.getItem(),0);cell.fluid=material.fluid;generated.add(cell);
     ItemStack display=new ItemStack(ItemList.Display_Fluid.getItem(),material.fluid.getID());display.fluid=material.fluid;generated.add(display);
@@ -231,11 +253,11 @@ public final class TooltipContract {
   for(ItemStack stack:generated) check(GTSRTooltipCatalog.descriptionKeys(stack)!=null,"generated form coverage");
   String[] routes={"wastes","grease","grit","mire","sanzu","withered"};
   for(int i=0;i<routes.length;i++) for(int kind=0;kind<2;kind++){
-   java.util.List<String> lines=GTSRTooltipCatalog.descriptionKeys(generated.get(240+2*i+kind));
+   java.util.List<String> lines=GTSRTooltipCatalog.descriptionKeys(generated.get(154+2*i+kind));
    check(lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".source") && lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".use"),"cell and display identify route "+routes[i]);
   }
-  for(int index=252;index<254;index++)check(GTSRTooltipCatalog.descriptionKeys(generated.get(index)).contains("gtsr.tooltip.catalog.abyssal_material"),"abyssal purpose");
-  check(generated.size()==254,"106 material fixture count");
+  for(int index=166;index<168;index++)check(GTSRTooltipCatalog.descriptionKeys(generated.get(index)).contains("gtsr.tooltip.catalog.abyssal_material"),"abyssal purpose");
+  check(generated.size()==168,"104 material fixture count");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(shared,99))==null,"adjacent GT meta rejected");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(machine,41))==null,"adjacent machine meta rejected");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(machine,42))!=null,"exact machine included");
@@ -267,7 +289,7 @@ public final class TooltipContract {
    check(declaration.toolTip.contains(GTSRUtils.getAddedByLine()),"actual declaration brand: "+fields[1]);
    for(String key:GTSRTooltipCatalog.descriptionKeys(stack)) check(java.nio.file.Files.readString(java.nio.file.Path.of(args[1])).contains(key+"="),"translated declaration use");
   }
-  check(items==70&&blocks==200,"real static declaration inventory");
+  check(items==70&&blocks==195,"real static declaration inventory");
   for(int variant=0;variant<4;variant++){
    ItemStack base=own("RunawaySingularity");base.item.block=new net.minecraft.block.Block();
    ItemTooltipEvent node=new ItemTooltipEvent(new ItemStack(base.item,variant));
@@ -297,22 +319,22 @@ public final class TooltipContract {
   check(external.toolTip.equals(List.of(plain)),"foreign tooltip fully untouched");
   for(var kind:com.miaokatze.gtsr.common.critical.CriticalMachineKind.values()){
    var info=com.miaokatze.gtsr.common.critical.CriticalTooltips.create(kind).infos;
-   check(info.contains("gtsr.critical.tooltip.native.foundation.title")==kind.isReleased(),"manufacturing follows release scope");
+   check(info.contains("gtsr.critical.tooltip.native.construction")==kind.isReleased(),"manufacturing follows release scope");
    check(info.contains("gtsr.critical.tooltip.unobtainable")==!kind.isReleased(),"only frozen kinds state no recipe");
-   check(info.contains("gtsr.critical.tooltip.native.turbine.rise")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.TURBINE),"trend restricted to turbine");
+   check(info.contains("gtsr.critical.tooltip.native.turbine.warmup")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.TURBINE),"trend restricted to turbine");
    check(info.contains("gtsr.critical.tooltip.native.sun.ignition")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.SUN),"stellar ignition scope");
-   check(info.contains("gtsr.critical.tooltip.native.battery.windows")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY),"chemical window scope");
+   check(info.contains("gtsr.critical.tooltip.native.battery.quality")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY),"chemical quality scope");
   }
   var loom=com.miaokatze.gtsr.common.critical.CriticalTooltips.create(null).infos;
-  check(loom.contains("gtsr.critical.tooltip.native.foundation.title")&&!loom.contains("gtsr.critical.tooltip.unobtainable"),"loom has real crafting instructions");
+  check(loom.contains("gtsr.critical.tooltip.native.loom.manage")&&!loom.contains("gtsr.critical.tooltip.unobtainable"),"loom has real crafting instructions");
   System.out.println("PASS "+assertions+" assertions; production catalog/handler with registry seams (no game/UI)");
  }
 }
 ''', encoding='utf-8')
 
 ledger = json.loads((ROOT / 'src/main/resources/assets/gtsr/industrial/r6-recipes.json').read_text(encoding='utf-8'))
-assert len(ledger['materials']) == 99
-assert sum(m['phase'] == 'dust' for m in ledger['materials']) == 42
+assert len(ledger['materials']) == 97
+assert sum(m['phase'] == 'dust' for m in ledger['materials']) == 40
 assert sum(m['phase'] == 'fluid' for m in ledger['materials']) == 47
 assert sum(m['phase'] == 'gas' for m in ledger['materials']) == 10
 
@@ -339,10 +361,19 @@ sources = sorted(JAVA.rglob('*.java')) + [SOURCE / (name + '.java')
                                          for name in ('GTSRTooltipCatalog', 'GTSRTooltipHandler')]
 sources += [ROOT / 'src/main/java/com/miaokatze/gtsr/common/critical' / (name + '.java')
             for name in ('CriticalTooltips', 'CriticalMachineKind')]
-subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(CLASSES), *map(str, sources)], cwd=ROOT, check=True)
-result = subprocess.run(['java', '-cp', str(CLASSES), 'com.miaokatze.gtsr.client.tooltip.TooltipContract',
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--classpath-file', type=Path, default=ROOT / 'build/task03-compile-classpath.txt')
+exported = parser.parse_args().classpath_file.read_text(encoding='utf-8-sig').strip()
+dependencies = [path for path in exported.split(os.pathsep) if 'jabel-javac-plugin' not in path]
+cp = os.pathsep.join([str(ROOT / 'build/classes/java/main'), *dependencies])
+args = OUT / 'catalog.args'
+args.write_text(
+    chr(10).join('"' + str(value).replace(chr(92), '/') + '"'
+                 for value in ['-proc:none', '-cp', cp, '-d', CLASSES, *sources]), encoding='utf-8')
+subprocess.run(['javac', '-encoding', 'UTF-8', '@' + str(args)], cwd=ROOT, check=True)
+result = subprocess.run(['java', '-cp', str(CLASSES) + os.pathsep + cp, 'com.miaokatze.gtsr.client.tooltip.TooltipContract',
                          str(inventory_file), str(ROOT / 'src/main/resources/assets/gtsr/lang/en_US.lang')],
-                        cwd=ROOT, check=True, capture_output=True, text=True)
-summary = result.stdout + f'PASS 70 independent item / 200 block declarations; 99 industrial + 7 native material declarations; {len(languages[0])} bilingual keys\n'
+                        cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE)
+summary = result.stdout + f'PASS 70 independent item / 195 block declarations; 97 industrial + 7 native material declarations; {len(languages[0])} bilingual keys\n'
 (OUT / 'result.txt').write_text(summary, encoding='utf-8')
 print(summary, end='')
