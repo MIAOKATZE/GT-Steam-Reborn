@@ -100,7 +100,9 @@ public final class ControllerTooltips {
             GTSRStructureChannels channel = GTSRStructureChannels.forChannel(def.getChannel());
             if (channel != null) channels.add(channel);
         }
-        if (revision == ControllerRevision.KINETIC_PROCESSING_ARRAY) {
+        if (revision == ControllerRevision.SINGULARITY_CRUST_STEAM_BORER) {
+            channels.add(GTSRStructureChannels.MATERIAL);
+        } else if (revision == ControllerRevision.KINETIC_PROCESSING_ARRAY) {
             channels.add(GTSRStructureChannels.CASING);
             channels.add(GTSRStructureChannels.MATERIAL);
             channels.add(GTSRStructureChannels.GLASS);

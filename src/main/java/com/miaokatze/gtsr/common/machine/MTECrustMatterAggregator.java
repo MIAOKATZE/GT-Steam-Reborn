@@ -47,6 +47,7 @@ import org.apache.commons.lang3.tuple.Pair;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
+import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
@@ -64,6 +65,7 @@ import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigFactory;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
@@ -323,11 +325,14 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             "D   D  D   D         D   D", "                          ", "                          ",
             "                          ", "D   D  D   D         D   D" } };
 
+    private static final IChannelDefinition MATERIAL = IChannelDefinition
+        .bounded(GTSRStructureChannels.MATERIAL.get(), 1, 5);
+
     private static IStructureElement<MTECrustMatterAggregator> material(List<Pair<Block, Integer>> choices) {
         // The ordinary steam table starts with bronze. All four elements share the same tier and build channel.
-        List<Pair<Block, Integer>> tiers = choices.subList(1, 6);
+        List<Pair<Block, Integer>> tiers = choices.subList(1, MATERIAL.getMaximumValue() + 1);
         return withChannel(
-            "casing",
+            MATERIAL.getChannel(),
             ofBlocksTiered(
                 (block, meta) -> OrdinarySteamMaterials.rank(tiers, block, meta),
                 tiers,
@@ -339,6 +344,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     private static IStructureDefinition<MTECrustMatterAggregator> createStructureDefinition() {
         int casingIndex = OrdinarySteamMaterials.casingTexture(2);
         return StructureDefinition.<MTECrustMatterAggregator>builder()
+            .addChannel(MATERIAL)
             .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
             // A = 仓室优先，同级机械外壳回退；可选流体/物品输入，输出总线必需。
             .addElement(
@@ -1624,6 +1630,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 .addStructureInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"))
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.crust_ports"))
                 .addStructureHint("gtsr.tooltip.shared.no_maintenance")
+                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
+                .addStructureHint("gtsr.structurelib.channel.material.usage")
                 .addStructureHint(keyPrefix + "hint_dimension");
         }
         return tt.toolTipFinisher();
@@ -1682,6 +1690,18 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             info.add(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.gui.building"));
             return info.toArray(new String[0]);
         }
+        int tier = getProductionTier();
+        info.add(
+            EnumChatFormatting.YELLOW + StatCollector.translateToLocal(guiKeyPrefix + "tier")
+                + EnumChatFormatting.GOLD
+                + tier
+                + " ×"
+                + CrustAggregatorScale.factor(tier)
+                + EnumChatFormatting.RESET);
+        info.add(
+            EnumChatFormatting.YELLOW
+                + StatCollector.translateToLocalFormatted(guiKeyPrefix + "ore_draws", getDimensionOutputMultiplier())
+                + EnumChatFormatting.RESET);
         String modeKey = mSingularityMode == 2 ? guiKeyPrefix + "mode.critical"
             : mSingularityMode == 1 ? guiKeyPrefix + "mode.steam" : guiKeyPrefix + "mode.off";
         info.add(
@@ -1698,8 +1718,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 + EnumChatFormatting.RESET);
         info.add(
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal(guiKeyPrefix + "dimension")
-                + EnumChatFormatting.GREEN
-                + getDimensionDisplayName()
+                + (pluginCount() > 0 ? EnumChatFormatting.GREEN + getDimensionDisplayName()
+                    : EnumChatFormatting.RED + StatCollector.translateToLocal(guiKeyPrefix + "no_dimension"))
                 + EnumChatFormatting.RESET);
         return info.toArray(new String[0]);
     }

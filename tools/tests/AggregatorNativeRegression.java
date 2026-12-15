@@ -19,7 +19,9 @@ import net.minecraftforge.fluids.FluidStack;
 import org.apache.commons.lang3.tuple.Pair;
 
 import com.google.common.io.CharSource;
+import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
@@ -151,6 +153,17 @@ public final class AggregatorNativeRegression {
         for (int i = 0; i <= 5; i++) choices.add(Pair.of(Blocks.wool, i));
         var first = (IStructureElement<MTECrustMatterAggregator>) factory.invoke(null, choices);
         var other = (IStructureElement<MTECrustMatterAggregator>) factory.invoke(null, choices);
+        var channel = MTECrustMatterAggregator.class.getDeclaredField("MATERIAL");
+        channel.setAccessible(true);
+        var definition = StructureDefinition.<MTECrustMatterAggregator>builder()
+            .addChannel((IChannelDefinition) channel.get(null))
+            .addShape("main", new String[][] { { "~AB" } })
+            .addElement('A', first)
+            .addElement('B', other)
+            .build();
+        require(definition.getExplicitChannelDefinitions().stream().anyMatch(c -> "material".equals(c.getChannel())
+            && c.getMinimumValue() == 1 && c.getMaximumValue() == 5),
+            "projector uses the steel-first material channel");
         var machine = new Rig(id, null).machine;
         for (int i = 1; i <= 5; i++) {
             machine.mTier = -1;
