@@ -103,7 +103,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 4;
+    private static final int DEFINITION_REVISION = 5;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */

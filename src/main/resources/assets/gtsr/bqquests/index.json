@@ -203,6 +203,10 @@
           "questFile": "assets/gtsr/bqquests/Quests/GTSteamReborn-R1RTUgAAAAAAAAAAAAAAAQ==/CrustMatterAggre-R1RTUgAAAAAAAAAAAAAAMg==.json"
         },
         {
+          "entryFile": "assets/gtsr/bqquests/QuestLines/GTSteamReborn-R1RTUgAAAAAAAAAAAAAAAQ==/InstallCrushing-R1RTUgAAAAAAAAAAAAAAMw==.json",
+          "questFile": "assets/gtsr/bqquests/Quests/GTSteamReborn-R1RTUgAAAAAAAAAAAAAAAQ==/InstallCrushing-R1RTUgAAAAAAAAAAAAAAMw==.json"
+        },
+        {
           "entryFile": "assets/gtsr/bqquests/QuestLines/GTSteamReborn-R1RTUgAAAAAAAAAAAAAAAQ==/AmmoniaPlantandN-R1RTUgAAAAAAAAAAAAAANA==.json",
           "questFile": "assets/gtsr/bqquests/Quests/GTSteamReborn-R1RTUgAAAAAAAAAAAAAAAQ==/AmmoniaPlantandN-R1RTUgAAAAAAAAAAAAAANA==.json"
         },
