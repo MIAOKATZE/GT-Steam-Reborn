@@ -43,7 +43,7 @@ public final class CenterMachineGui extends MTEMultiBlockBaseGui<MTEMineralInteg
             .copyImmutable()
             .build();
         manager.syncValue(OPERATION, status);
-        CenterGraphSync faultSync = new CenterGraphSync(machine, manager, manager.getPlayer(), true);
+        CenterGraphSync faultSync = new CenterGraphSync(machine, manager, null, true);
         manager.syncValue(FAULT_SYNC, faultSync.allowC2S());
     }
 

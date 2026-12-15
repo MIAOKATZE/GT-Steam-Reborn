@@ -122,8 +122,8 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private final Deque<Change> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
     private final MTEMineralIntegrationCenter machine;
     private final PanelSyncManager manager;
-    private final EntityPlayer player;
-    private final NetHandlerPlayServer connection;
+    private EntityPlayer player;
+    private NetHandlerPlayServer connection;
     private final boolean faultOnly;
     private final AtomicLong generation = new AtomicLong();
     private final AtomicBoolean queued = new AtomicBoolean();
@@ -156,12 +156,28 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         this.manager = manager;
         this.player = player;
         this.faultOnly = faultOnly;
-        connection = ServerPacketAuthority.connection(player);
-        manager.addOpenListener(ignored -> {
+        this.connection = player != null ? ServerPacketAuthority.connection(player) : null;
+        manager.addOpenListener(openedPlayer -> {
+            if (openedPlayer != null) {
+                this.player = openedPlayer;
+                this.connection = ServerPacketAuthority.connection(openedPlayer);
+            }
             generation.incrementAndGet();
             undo.clear();
             redo.clear();
         });
+    }
+
+    private EntityPlayer resolvedPlayer() {
+        if (player != null) return player;
+        if (manager.getContainer() != null) {
+            EntityPlayer bound = manager.getPlayer();
+            if (bound != null) {
+                player = bound;
+                connection = ServerPacketAuthority.connection(bound);
+            }
+        }
+        return player;
     }
 
     Snapshot snapshot() {
@@ -263,13 +279,14 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
 
     @Override
     public void detectAndSendChanges(boolean init) {
+        EntityPlayer p = resolvedPlayer();
         if (init || --nextStatePoll <= 0) {
             nextStatePoll = 10;
             sendTerminal(init);
         }
-        if (faultOnly) return;
+        if (faultOnly || p == null) return;
         long revision = machine.graphRevision();
-        boolean writable = machine.canEditGraphs(player);
+        boolean writable = machine.canEditGraphs(p);
         if (!init && sentRevision == revision && sentWritable == writable && --nextCapacityPoll > 0) return;
         int capacity = machine.graphCapacity();
         nextCapacityPoll = 10;
@@ -278,8 +295,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private void sendTerminal(boolean init) {
+        EntityPlayer p = resolvedPlayer();
         NBTTagCompound state = faultOnly ? machine.operationStatus() : machine.terminalState();
-        state.setBoolean("CanResolveFault", machine.canResolveFault(player));
+        state.setBoolean("CanResolveFault", p != null && machine.canResolveFault(p));
         long ledgerRevision = faultOnly ? sentLedgerRevision : machine.terminalLedgerRevision();
         boolean stateChanged = init || !state.equals(sentTerminal);
         boolean ledgerChanged = !faultOnly && (init || ledgerRevision != sentLedgerRevision);
@@ -443,8 +461,9 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         }
         ModularContainer container = manager.getContainer();
         long openedAt = generation.get();
-        if (player == null || container == null
-            || player.openContainer != container
+        EntityPlayer current = resolvedPlayer();
+        if (current == null || container == null
+            || current.openContainer != container
             || !manager.getModularSyncManager()
                 .isOpen()) {
             sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
@@ -457,13 +476,15 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         Mui2ServerActions.enqueue(() -> {
             boolean receiptSent = false;
             try {
-                if (!ServerPacketAuthority.isCurrentPlayer(player, connection) || openedAt != generation.get()
+                EntityPlayer p = resolvedPlayer();
+                if (p == null || !ServerPacketAuthority.isCurrentPlayer(p, connection)
+                    || openedAt != generation.get()
                     || !manager.getModularSyncManager()
                         .isOpen()
-                    || manager.getPlayer() != player
+                    || manager.getPlayer() != p
                     || manager.getContainer() != container
-                    || player.openContainer != container
-                    || !container.canInteractWith(player)) {
+                    || p.openContainer != container
+                    || !container.canInteractWith(p)) {
                     sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
                     receiptSent = true;
                     return;
@@ -471,7 +492,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                 if (isTerminalAction(action)) {
                     String result = "status.read_only";
                     if (action == Action.CLEAR_FAULT || action == Action.WRITEOFF_FAULT) {
-                        if (!machine.canResolveFault(player)) {
+                        if (!machine.canResolveFault(p)) {
                             result = "status.fault_unauthorized";
                         } else {
                             UUID faultId = null;
@@ -482,8 +503,8 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
                                 result = "status.fault_invalid_id";
                             } else {
                                 FaultResolutionResult resolution = action == Action.CLEAR_FAULT
-                                    ? machine.clearAdmissionFault(player, faultId)
-                                    : machine.writeOffAdmissionFault(player, faultId);
+                                    ? machine.clearAdmissionFault(p, faultId)
+                                    : machine.writeOffAdmissionFault(p, faultId);
                                 result = switch (resolution) {
                                     case CLEARED -> "status.fault_cleared";
                                     case WRITTEN_OFF -> "status.fault_written_off";

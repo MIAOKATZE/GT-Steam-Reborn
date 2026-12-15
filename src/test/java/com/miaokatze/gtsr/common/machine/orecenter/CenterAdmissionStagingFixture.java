@@ -298,12 +298,12 @@ final class CenterAdmissionStagingFixture {
                 f.machine,
                 "quarantineSingleTickFault",
                 new Class<?>[] { IGregTechTileEntity.class, CenterAdmissionFault.FaultStage.class, long.class,
-                    String.class, boolean.class, boolean.class },
+                    String.class, List.class, boolean.class },
                 te,
                 CenterAdmissionFault.FaultStage.DEBIT_ROLLBACK,
                 2L,
                 "gtsr.orecenter.fault.rollback_failed",
-                false,
+                Collections.emptyList(),
                 true);
             CenterAdmissionFault quarantined = (CenterAdmissionFault) get(f.machine, "admissionFault");
             check(
@@ -365,12 +365,12 @@ final class CenterAdmissionStagingFixture {
                 f.machine,
                 "quarantineSingleTickFault",
                 new Class<?>[] { IGregTechTileEntity.class, CenterAdmissionFault.FaultStage.class, long.class,
-                    String.class, boolean.class, boolean.class },
+                    String.class, List.class, boolean.class },
                 te,
                 CenterAdmissionFault.FaultStage.WINDOW_CLOSE,
                 0L,
                 "gtsr.orecenter.fault.window_close",
-                false,
+                Collections.emptyList(),
                 false);
             CenterAdmissionFault noDebt = (CenterAdmissionFault) get(f.machine, "admissionFault");
             check(

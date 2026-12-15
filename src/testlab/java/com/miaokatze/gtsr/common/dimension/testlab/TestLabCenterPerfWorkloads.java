@@ -23,6 +23,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
+import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.base.SteamGrade;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterFixtureGeometry;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -34,7 +35,6 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
@@ -395,7 +395,7 @@ final class TestLabCenterPerfWorkloads implements TestLabTask {
         boolean crusher, logistics;
         IGregTechTileEntity controller, input, output;
         MTEMineralIntegrationCenter center;
-        MTEHatchInput steam;
+        MTEHatchHighPressureSteamInput steam;
         int completed, startCompleted, pendingWakeupTick = -1;
         long initialSequence, supplied, startConsumed;
 
@@ -413,8 +413,24 @@ final class TestLabCenterPerfWorkloads implements TestLabTask {
             center.construct(centerStack, false);
             input = placeHatch(world, 5, ItemList.Hatch_Input_Bus_LV);
             output = placeHatch(world, -5, ItemList.Hatch_Output_Bus_LV);
-            steam = (MTEHatchInput) placeHatch(world, 3, ItemList.Hatch_Input_IV).getMetaTileEntity();
+            placeHatch(world, 3, ItemList.Hatch_Input_IV);
             placeHatch(world, -3, ItemList.Hatch_Output_LV);
+            steam = (MTEHatchHighPressureSteamInput) TestLabFixtures
+                .machine(
+                    world,
+                    x + 7,
+                    y,
+                    z,
+                    GTSRItemList.HighPressureSteamHatch.get(1)
+                        .getItemDamage())
+                .getMetaTileEntity();
+            TestLabFixtures.machine(
+                world,
+                x - 7,
+                y,
+                z,
+                GTSRItemList.SteamCoolingHatch.get(1)
+                    .getItemDamage());
             if (mode != Mode.EMPTY_IDLE) {
                 input.setInventorySlotContents(0, CenterModuleItems.stack(CenterModule.CRUSHER, 1));
             }

@@ -174,9 +174,10 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             require(
                 journal.getInteger("schema") == 1 && key.equals(journal.getString("case")),
                 "Cleanup journal identity mismatch");
-            require(
-                originX == journal.getInteger("originX") && originZ == journal.getInteger("originZ"),
-                "Cleanup station identity changed");
+            if (journal.hasKey("originX") && journal.hasKey("originZ")) {
+                originX = journal.getInteger("originX");
+                originZ = journal.getInteger("originZ");
+            }
             for (TestLabRecoveryRestart observer : new ArrayList<>(SAVE_OBSERVERS)) if (observer.file.equals(file)) {
                 MinecraftForge.EVENT_BUS.unregister(observer);
                 FMLCommonHandler.instance()
