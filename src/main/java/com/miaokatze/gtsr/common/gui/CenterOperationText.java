@@ -46,8 +46,8 @@ final class CenterOperationText {
     static StatusPill statusPill(NBTTagCompound state) {
         if (state == null || state.hasNoTags()) {
             return new StatusPill(
-                "Loading",
-                "Synchronizing machine state...",
+                local("pill.loading"),
+                local("pill.sync"),
                 StatusPill.AMBER_BG,
                 StatusPill.AMBER_BORDER,
                 StatusPill.AMBER_TEXT);
@@ -55,11 +55,16 @@ final class CenterOperationText {
         int sectors = Integer.bitCount(state.getInteger("Sectors"));
         if (state.getInteger("PortLimit") > 0 && state.getInteger("Ports") > state.getInteger("PortLimit")) {
             String msg = local("native.port_limit", state.getInteger("Ports"), state.getInteger("PortLimit"));
-            return new StatusPill("Port Limit", msg, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT);
+            return new StatusPill(
+                local("pill.ports"),
+                msg,
+                StatusPill.RED_BG,
+                StatusPill.RED_BORDER,
+                StatusPill.RED_TEXT);
         }
         if (state.getBoolean("CheckingFormation")) {
             return new StatusPill(
-                "Checking",
+                local("pill.check"),
                 local("native.rechecking"),
                 StatusPill.AMBER_BG,
                 StatusPill.AMBER_BORDER,
@@ -67,7 +72,12 @@ final class CenterOperationText {
         }
         if (!state.getBoolean("Formed")) {
             String msg = local(sectors == 0 ? "native.unformed" : "native.ports");
-            return new StatusPill("Unformed", msg, StatusPill.RED_BG, StatusPill.RED_BORDER, StatusPill.RED_TEXT);
+            return new StatusPill(
+                local("pill.unformed"),
+                msg,
+                StatusPill.RED_BG,
+                StatusPill.RED_BORDER,
+                StatusPill.RED_TEXT);
         }
         if (state.getBoolean("PaymentFault")) {
             String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
@@ -75,8 +85,8 @@ final class CenterOperationText {
             String prefix = faultId.length() >= 8 ? faultId.substring(0, 8) : faultId;
             String detail = prefix.isEmpty() ? stage : stage + " #" + prefix;
             return new StatusPill(
-                "Fault: " + stage,
-                "Quarantined fault (" + detail + ")",
+                local("pill.fault", stage),
+                local("pill.quarantined", detail),
                 StatusPill.RED_BG,
                 StatusPill.RED_BORDER,
                 StatusPill.RED_TEXT);
@@ -91,10 +101,11 @@ final class CenterOperationText {
         }
         if (state.getBoolean("Active")) {
             String detail = state.getInteger("Duration") > 0
-                ? "Running (" + state.getInteger("Elapsed") + "/" + state.getInteger("Duration") + " t)"
-                : "Running";
+                ? local(
+                    "pill.running") + " (" + state.getInteger("Elapsed") + "/" + state.getInteger("Duration") + " t)"
+                : local("pill.running");
             return new StatusPill(
-                "Running",
+                local("pill.running"),
                 detail,
                 StatusPill.GREEN_BG,
                 StatusPill.GREEN_BORDER,
@@ -102,23 +113,23 @@ final class CenterOperationText {
         }
         if (state.getInteger("Installed") <= 0) {
             return new StatusPill(
-                "No Modules",
-                "Install processing modules on the Assembly page.",
+                local("pill.no_modules"),
+                local("pill.install"),
                 StatusPill.AMBER_BG,
                 StatusPill.AMBER_BORDER,
                 StatusPill.AMBER_TEXT);
         }
         if (state.getInteger("Graphs") <= 0) {
             return new StatusPill(
-                "No Chains",
-                "Add or import a processing chain on the Routes page.",
+                local("pill.no_chains"),
+                local("pill.add"),
                 StatusPill.AMBER_BG,
                 StatusPill.AMBER_BORDER,
                 StatusPill.AMBER_TEXT);
         }
         return new StatusPill(
-            "Idle",
-            "Formed and waiting for matching inputs.",
+            local("pill.idle"),
+            local("pill.wait"),
             StatusPill.AMBER_BG,
             StatusPill.AMBER_BORDER,
             StatusPill.AMBER_TEXT);
@@ -154,7 +165,7 @@ final class CenterOperationText {
                 part.substring(1)
                     .toLowerCase(Locale.ROOT));
         }
-        return sb.length() == 0 ? "Idle" : sb.toString();
+        return sb.length() == 0 ? local("pill.idle") : sb.toString();
     }
 
     private static String tryLocal(String suffix) {

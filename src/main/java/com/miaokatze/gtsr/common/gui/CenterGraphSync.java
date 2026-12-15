@@ -560,15 +560,23 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         List<CenterGraph> graphs = new ArrayList<>(machine.graphSnapshot());
         try {
             if (action == Action.PRESET_BUNDLE) {
-                var preset = CenterPresets.get(text);
+                String[] fields = text.split("\n", 4);
+                var preset = CenterPresets.get(fields[0]);
+                if (fields.length != 1 && fields.length != preset.chainCount() + 1) return RES_INVALID;
                 if (graphs.size() + preset.chainCount() > machine.graphCapacity()) return RES_CAPACITY;
                 long baseId = 1L;
                 for (CenterGraph existing : graphs) if (existing.id >= baseId) baseId = existing.id + 1L;
                 List<CenterGraph> bundle = preset.buildBundle(baseId);
-                for (CenterGraph item : bundle) {
-                    String uniqueName = item.name;
+                for (int c = 0; c < bundle.size(); c++) {
+                    CenterGraph item = bundle.get(c);
+                    String baseName = fields.length == 1 ? item.name : fields[c + 1].trim();
+                    if (baseName.isEmpty() || baseName.length() > 32
+                        || baseName.chars()
+                            .anyMatch(Character::isISOControl))
+                        return RES_INVALID;
+                    String uniqueName = baseName;
                     for (int suffix = 2; nameTaken(graphs, uniqueName); suffix++) {
-                        uniqueName = trimName(item.name, " " + suffix);
+                        uniqueName = trimName(baseName, " " + suffix);
                     }
                     graphs.add(
                         uniqueName.equals(item.name) ? item

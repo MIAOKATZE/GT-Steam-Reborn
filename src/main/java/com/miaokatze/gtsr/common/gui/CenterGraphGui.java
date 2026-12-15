@@ -28,6 +28,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
@@ -90,18 +91,14 @@ public final class CenterGraphGui {
         CenterGraphSync sync = new CenterGraphSync(machine, manager, data.getPlayer());
         manager.syncValue("ore_center.graph", sync.allowC2S());
         Editor editor = new Editor(sync);
-        var presets = manager.syncedPanel("ore_center.generator", true, (child, handler) -> {
-            ModularPanel dialog = editor.presetPanel(handler::closePanel);
-            if (child.isClient()) {
-                var viewport = V9MachineUi.viewport();
-                dialog.size(
-                    Math.min(387, viewport.getScaledWidth() - 12),
-                    Math.min(224, viewport.getScaledHeight() - 12));
-                V9MachineUi.skin(dialog, V9MachineUi.industrial());
-            }
+        // The dialog only edits the player's local selection. Applying it uses the main graph sync.
+        editor.presets = IPanelHandler.simple(panel, (owner, player) -> {
+            ModularPanel dialog = editor.presetPanel(editor.presets::closePanel);
+            var viewport = V9MachineUi.viewport();
+            dialog.size(Math.min(387, viewport.getScaledWidth() - 12), Math.min(224, viewport.getScaledHeight() - 12));
+            V9MachineUi.skin(dialog, V9MachineUi.industrial());
             return dialog;
-        });
-        editor.openPresets = presets::openPanel;
+        }, true);
         CenterTerminalPages pages = new CenterTerminalPages(
             sync,
             id -> editor.graphId == id ? editor.selectedSample : null);
@@ -149,7 +146,7 @@ public final class CenterGraphGui {
             pages.disarm();
             faultBanner.disarm();
             panel.scheduleResize();
-            editor.openPresets.run();
+            editor.presets.openPanel();
         }).right(29)
             .top(3)
             .size(66, 13));
@@ -520,11 +517,11 @@ public final class CenterGraphGui {
         private final int[] unlocked = new int[CenterModule.values().length];
         private CenterGraph graph;
         private CenterGraph renderedStepsGraph;
-        private int renderedStepsSelected = -1;
         private ItemStack selectedSample;
         private boolean showSources, showRules, previewFluids, sourceFluids, confirmDelete;
         private int sourceTarget = SOURCE_TARGET_RULE;
-        private Runnable openPresets;
+        private IPanelHandler presets;
+        private String presetSummary;
         private Preset preset = CenterPresets.all()
             .get(0);
 
@@ -650,7 +647,7 @@ public final class CenterGraphGui {
                 .background(
                     new DynamicDrawable(() -> showSources ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.BUTTON)));
             toolbar.child(
-                button("generator_presets", () -> tr("preset.open"), () -> openPresets.run()).pos(311, 1)
+                button("generator_presets", () -> tr("preset.open"), () -> presets.openPanel()).pos(311, 1)
                     .size(48, 14));
             toolbar.child(
                 button("undo", () -> tr("terminal.undo"), () -> edit(CenterGraphSync.Action.UNDO, 0, 0, "")).right(84)
@@ -690,7 +687,7 @@ public final class CenterGraphGui {
             cycleBanner.child(
                 CriticalGuiStyle
                     .label(
-                        () -> "DAG Cycle Rejected: " + sync.cycleError(),
+                        () -> tr("editor.cycle") + " " + sync.cycleError(),
                         () -> CenterOperationText.StatusPill.RED_TEXT,
                         Alignment.CenterLeft)
                     .left(4)
@@ -743,8 +740,7 @@ public final class CenterGraphGui {
                     .label(
                         () -> graph == null ? tr("empty")
                             : (graph.name.isEmpty() ? tr("graph") + " " + graph.id : graph.name) + " · "
-                                + graph.nodes.size()
-                                + " steps",
+                                + tr("step.count", graph.nodes.size()),
                         () -> CriticalGuiStyle.TEXT_TITLE,
                         Alignment.CenterLeft)
                     .left(4)
@@ -754,7 +750,7 @@ public final class CenterGraphGui {
             chainCard.child(
                 CriticalGuiStyle
                     .label(
-                        () -> graph != null && graph.runnable() ? tr("terminal.connected") : "Idle / Empty",
+                        () -> graph != null && graph.runnable() ? tr("terminal.connected") : tr("assembly.idle"),
                         () -> graph != null && graph.runnable() ? 0xFF9BC6AB : 0xFFE0A94B,
                         Alignment.CenterRight)
                     .right(4)
@@ -776,11 +772,7 @@ public final class CenterGraphGui {
                 .setEnabledIf(w -> !showSources && !showRules);
             inspector.child(label(() -> tr("terminal.properties"), 4, 3, 148, 12).setEnabledIf(w -> node() == null));
             inspector.child(
-                CriticalGuiStyle
-                    .label(
-                        () -> "Click a process on the left to add a step, or click a step to configure.",
-                        () -> CriticalGuiStyle.TEXT_MUTED,
-                        Alignment.CenterLeft)
+                CriticalGuiStyle.label(() -> tr("editor.hint"), () -> CriticalGuiStyle.TEXT_MUTED, Alignment.CenterLeft)
                     .left(4)
                     .right(4)
                     .top(18)
@@ -804,21 +796,25 @@ public final class CenterGraphGui {
                     .top(0)
                     .height(12));
             handoffBox.child(
-                button("handoff_bus", () -> "Bus", () -> edit(CenterGraphSync.Action.HANDOFF, nodeIndex, -1, ""))
-                    .pos(1, 14)
-                    .size(34, 13)
-                    .background(
-                        new DynamicDrawable(
-                            () -> node() != null && node().next == CenterGraph.BUS ? TerminalUiStyle.CHIP_ACTIVE
-                                : TerminalUiStyle.BUTTON)));
+                button(
+                    "handoff_bus",
+                    () -> tr("editor.bus"),
+                    () -> edit(CenterGraphSync.Action.HANDOFF, nodeIndex, -1, "")).pos(1, 14)
+                        .size(34, 13)
+                        .background(
+                            new DynamicDrawable(
+                                () -> node() != null && node().next == CenterGraph.BUS ? TerminalUiStyle.CHIP_ACTIVE
+                                    : TerminalUiStyle.BUTTON)));
             handoffBox.child(
-                button("handoff_auto", () -> "Auto", () -> edit(CenterGraphSync.Action.HANDOFF, nodeIndex, 0, ""))
-                    .pos(37, 14)
-                    .size(38, 13)
-                    .background(
-                        new DynamicDrawable(
-                            () -> node() != null && node().isRuleMatchHandoff() ? TerminalUiStyle.CHIP_ACTIVE
-                                : TerminalUiStyle.BUTTON)));
+                button(
+                    "handoff_auto",
+                    () -> tr("editor.auto"),
+                    () -> edit(CenterGraphSync.Action.HANDOFF, nodeIndex, 0, "")).pos(37, 14)
+                        .size(38, 13)
+                        .background(
+                            new DynamicDrawable(
+                                () -> node() != null && node().isRuleMatchHandoff() ? TerminalUiStyle.CHIP_ACTIVE
+                                    : TerminalUiStyle.BUTTON)));
             handoffBox.child(
                 button("handoff_chain", this::nextHandoffLabel, this::cycleHandoffTarget).left(77)
                     .right(1)
@@ -831,8 +827,8 @@ public final class CenterGraphGui {
             nodeDetails.child(handoffBox);
 
             // Item Aux Whitelist editor
-            nodeDetails.child(label(() -> "Item Aux Whitelist", 4, 48, 102, 12));
-            nodeDetails.child(button("pick_item_aux", () -> "+ Pick", () -> {
+            nodeDetails.child(label(() -> tr("aux.item"), 4, 48, 102, 12));
+            nodeDetails.child(button("pick_item_aux", () -> tr("aux.pick"), () -> {
                 sourceTarget = SOURCE_TARGET_ITEM_AUX;
                 sourceFluids = false;
                 showSources = true;
@@ -845,7 +841,7 @@ public final class CenterGraphGui {
                     .right(4)
                     .top(61)
                     .height(13)
-                    .tooltipBuilder(t -> t.add("Semicolon-separated mod:item@meta keys. Empty = allow all.")));
+                    .tooltipBuilder(t -> t.add(tr("aux.item_help"))));
             nodeDetails.child(
                 new AuxList(this, false).left(4)
                     .right(4)
@@ -853,8 +849,8 @@ public final class CenterGraphGui {
                     .height(58));
 
             // Fluid Aux Whitelist editor
-            nodeDetails.child(label(() -> "Fluid Aux Whitelist", 4, 138, 102, 12));
-            nodeDetails.child(button("pick_fluid_aux", () -> "+ Pick", () -> {
+            nodeDetails.child(label(() -> tr("aux.fluid"), 4, 138, 102, 12));
+            nodeDetails.child(button("pick_fluid_aux", () -> tr("aux.pick"), () -> {
                 sourceTarget = SOURCE_TARGET_FLUID_AUX;
                 sourceFluids = true;
                 showSources = true;
@@ -867,7 +863,7 @@ public final class CenterGraphGui {
                     .right(4)
                     .top(151)
                     .height(13)
-                    .tooltipBuilder(t -> t.add("Semicolon-separated fluid registry names. Empty = allow all.")));
+                    .tooltipBuilder(t -> t.add(tr("aux.fluid_help"))));
             nodeDetails.child(
                 new AuxList(this, true).left(4)
                     .right(4)
@@ -885,14 +881,14 @@ public final class CenterGraphGui {
                 .setEnabledIf(w -> showRules && !showSources);
             entries.child(label(() -> tr("rules"), 4, 3, 76, 12));
             entries.child(
-                button("preview_items", () -> "Items", () -> previewFluids = false).right(44)
+                button("preview_items", () -> tr("aux.items"), () -> previewFluids = false).right(44)
                     .top(2)
                     .size(36, 12)
                     .background(
                         new DynamicDrawable(
                             () -> !previewFluids ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.BUTTON)));
             entries.child(
-                button("preview_fluids", () -> "Fluids", () -> previewFluids = true).right(4)
+                button("preview_fluids", () -> tr("aux.fluids"), () -> previewFluids = true).right(4)
                     .top(2)
                     .size(38, 12)
                     .background(
@@ -921,14 +917,14 @@ public final class CenterGraphGui {
                 .setEnabledIf(w -> showSources);
             sourcePanel.child(label(this::sourceHeader, 4, 3, 72, 12));
             sourcePanel.child(
-                button("src_items", () -> "Items", () -> sourceFluids = false).right(44)
+                button("src_items", () -> tr("aux.items"), () -> sourceFluids = false).right(44)
                     .top(2)
                     .size(36, 12)
                     .background(
                         new DynamicDrawable(
                             () -> !sourceFluids ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.BUTTON)));
             sourcePanel.child(
-                button("src_fluids", () -> "Fluids", () -> sourceFluids = true).right(4)
+                button("src_fluids", () -> tr("aux.fluids"), () -> sourceFluids = true).right(4)
                     .top(2)
                     .size(38, 12)
                     .background(
@@ -939,7 +935,7 @@ public final class CenterGraphGui {
                     .right(4)
                     .top(17)
                     .height(13)
-                    .tooltipBuilder(t -> t.add("Search NEI / Fluids")));
+                    .tooltipBuilder(t -> t.add(tr("aux.search"))));
             sourcePanel.child(
                 new SourceItems(this).left(4)
                     .right(4)
@@ -957,17 +953,16 @@ public final class CenterGraphGui {
         }
 
         private void syncStepRows() {
-            if (renderedStepsGraph == graph && renderedStepsSelected == nodeIndex) return;
+            if (renderedStepsGraph == graph && !stepList.getChildren()
+                .isEmpty()) return;
             renderedStepsGraph = graph;
-            renderedStepsSelected = nodeIndex;
-            stepList.getChildren()
-                .clear();
+            // Let MUI2 detach the old resize nodes. Selecting a different row only changes its skin.
+            stepList.removeAll();
             if (graph == null || graph.nodes.isEmpty()) {
                 stepList.child(
                     CriticalGuiStyle
                         .label(
-                            () -> graph == null ? tr("empty")
-                                : "No steps yet — click a process on the left to add step #1.",
+                            () -> graph == null ? tr("empty") : tr("editor.first"),
                             () -> CriticalGuiStyle.TEXT_MUTED,
                             Alignment.CENTER)
                         .fullWidth()
@@ -983,16 +978,18 @@ public final class CenterGraphGui {
         }
 
         private ParentWidget<?> buildStepRow(int idx, Node step, boolean isTail) {
-            boolean selected = idx == nodeIndex;
             ParentWidget<?> row = new ParentWidget<>().name("center_step_row_" + idx)
                 .fullWidth()
                 .height(24)
                 .marginBottom(2)
-                .background(selected ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.CHIP_NORMAL);
+                .background(
+                    new DynamicDrawable(
+                        () -> idx == nodeIndex ? TerminalUiStyle.CHIP_ACTIVE : TerminalUiStyle.CHIP_NORMAL));
 
             // Step info & selection area (Tooltip Site #4: fixed widget-local coordinate check)
             row.child(
-                new StepLabel(this, idx, step, isTail).left(2)
+                new StepLabel(this, idx, step, isTail).name("center_step_label_" + idx)
+                    .left(2)
                     .right(step.process.supportsCircuit() ? 132 : 84)
                     .top(1)
                     .height(22));
@@ -1061,6 +1058,7 @@ public final class CenterGraphGui {
         }
 
         private ModularPanel presetPanel(Runnable close) {
+            presetSummary = null;
             var panel = new ModularPanel("gtsr_center_presets").size(387, 224)
                 .background(TerminalUiStyle.CLUSTER_PANEL);
             panel.child(label(() -> tr("preset.title"), 5, 3, 195, 16));
@@ -1080,14 +1078,15 @@ public final class CenterGraphGui {
             for (Preset item : CenterPresets.all()) {
                 if (!item.group.equals(group)) {
                     group = item.group;
-                    String label = item.group.toUpperCase(Locale.ROOT);
+                    String label = "preset.group." + item.group;
                     menu.child(
-                        CriticalGuiStyle.label(() -> label, () -> 0xFFE3BA74, Alignment.CenterLeft)
+                        CriticalGuiStyle.label(() -> tr(label), () -> 0xFFE3BA74, Alignment.CenterLeft)
                             .fullWidth()
                             .height(12));
                 }
-                menu.child(button("preset_" + item.id, () -> item.name, () -> {
+                menu.child(button("preset_" + item.id, () -> tr("preset." + item.id + ".title"), () -> {
                     preset = item;
+                    presetSummary = null;
                     panel.scheduleResize();
                 }).fullWidth()
                     .height(16)
@@ -1102,13 +1101,13 @@ public final class CenterGraphGui {
                 .top(23)
                 .bottom(4);
             detail.child(
-                CenterTerminalPages.label(() -> preset.name)
+                CenterTerminalPages.label(() -> tr("preset." + preset.id + ".title"))
                     .left(4)
                     .right(4)
                     .top(3)
                     .height(14));
             detail.child(
-                IKey.dynamic(() -> preset.description)
+                IKey.dynamic(() -> tr("preset." + preset.id + ".desc"))
                     .color(0xFFC9D3D1)
                     .asWidget()
                     .left(4)
@@ -1118,7 +1117,7 @@ public final class CenterGraphGui {
             detail.child(
                 CriticalGuiStyle
                     .label(
-                        () -> preset.chainCount() + " chain(s) · " + preset.nodeCount() + " step(s)",
+                        () -> tr("preset.count", preset.chainCount(), preset.nodeCount()),
                         () -> 0xFF9BC6AB,
                         Alignment.CenterLeft)
                     .left(4)
@@ -1126,7 +1125,7 @@ public final class CenterGraphGui {
                     .top(55)
                     .height(13));
             detail.child(
-                IKey.dynamic(() -> presetBundleSummary(preset))
+                IKey.dynamic(this::presetBundleSummary)
                     .color(0xFFD9E6E2)
                     .asWidget()
                     .left(4)
@@ -1140,7 +1139,11 @@ public final class CenterGraphGui {
                     sync.setStatus("status.capacity");
                     return;
                 }
-                edit(CenterGraphSync.Action.PRESET_BUNDLE, 0, 0, preset.id);
+                // Editable graph names follow the importing player. The server owns every recipe and link.
+                StringBuilder request = new StringBuilder(preset.id);
+                for (int c = 0; c < preset.chainCount(); c++) request.append('\n')
+                    .append(tr("preset." + preset.id + ".chain." + c));
+                edit(CenterGraphSync.Action.PRESET_BUNDLE, 0, 0, request.toString());
                 close.run();
             }).left(4)
                 .right(4)
@@ -1149,21 +1152,26 @@ public final class CenterGraphGui {
             return panel.child(detail);
         }
 
-        private static String presetBundleSummary(Preset item) {
+        private String presetBundleSummary() {
+            if (presetSummary != null) return presetSummary;
+            Preset item = preset;
             List<CenterGraph> bundle = item.buildBundle(1L);
             StringBuilder sb = new StringBuilder();
             for (int c = 0; c < bundle.size(); c++) {
                 CenterGraph g = bundle.get(c);
                 if (c > 0) sb.append('\n');
-                sb.append(g.name)
+                sb.append(tr("preset." + item.id + ".chain." + c))
                     .append(": ");
                 for (int i = 0; i < g.nodes.size(); i++) {
-                    if (i > 0) sb.append(" -> ");
+                    if (i > 0) sb.append(" → ");
                     sb.append(processName(g.nodes.get(i).process));
                 }
-                if (g.hasHandoff()) sb.append(" -> [Handoff]");
+                if (g.hasHandoff()) sb.append(" → [")
+                    .append(tr("preset.handoff"))
+                    .append("]");
             }
-            return sb.toString();
+            presetSummary = sb.toString();
+            return presetSummary;
         }
 
         private void commitName() {
@@ -1303,8 +1311,8 @@ public final class CenterGraphGui {
         }
 
         private String tailPillLabel(Node step) {
-            if (step.next == CenterGraph.BUS) return "→ Bus";
-            if (step.isRuleMatchHandoff()) return "→ Auto";
+            if (step.next == CenterGraph.BUS) return "→ " + tr("editor.bus");
+            if (step.isRuleMatchHandoff()) return "→ " + tr("editor.auto");
             return "→ #" + step.handoffGraphId;
         }
 
@@ -1314,14 +1322,14 @@ public final class CenterGraphGui {
         }
 
         private String tailTargetSummary(Node step) {
-            if (step.next == CenterGraph.BUS) return "Output: Shared Bus";
-            if (step.isRuleMatchHandoff()) return "Handoff: Auto Rule Match";
+            if (step.next == CenterGraph.BUS) return tr("editor.bus_target");
+            if (step.isRuleMatchHandoff()) return tr("editor.auto_target");
             for (CenterGraph g : snapshot.graphs()) {
                 if (g.id == step.handoffGraphId) {
-                    return "Handoff → " + (g.name.isEmpty() ? "#" + g.id : g.name);
+                    return tr("editor.send", g.name.isEmpty() ? "#" + g.id : g.name);
                 }
             }
-            return "Handoff → Chain #" + step.handoffGraphId;
+            return tr("editor.send", tr("graph") + " #" + step.handoffGraphId);
         }
 
         private String nextHandoffLabel() {
@@ -1332,7 +1340,7 @@ public final class CenterGraphGui {
                 }
                 return "#" + current.handoffGraphId;
             }
-            return "Chain ▸";
+            return tr("editor.chain");
         }
 
         private boolean processReady(CenterProcess process) {
@@ -1406,7 +1414,6 @@ public final class CenterGraphGui {
             }
             nodeIndex = graph == null || graph.nodes.isEmpty() ? 0 : Math.min(nodeIndex, graph.nodes.size() - 1);
             readSelectedStep(switchedGraph);
-            renderedStepsGraph = null;
         }
 
         private void selectGraph(long id) {
@@ -1422,7 +1429,6 @@ public final class CenterGraphGui {
             itemAuxInput.clearPendingCommit();
             fluidAuxInput.clearPendingCommit();
             readSelectedStep(true);
-            renderedStepsSelected = -1;
         }
 
         private Node node() {
@@ -1456,17 +1462,17 @@ public final class CenterGraphGui {
 
         private String sourceHeader() {
             return switch (sourceTarget) {
-                case SOURCE_TARGET_ITEM_AUX -> "Pick Item Aux";
-                case SOURCE_TARGET_FLUID_AUX -> "Pick Fluid Aux";
+                case SOURCE_TARGET_ITEM_AUX -> tr("aux.item_pick");
+                case SOURCE_TARGET_FLUID_AUX -> tr("aux.fluid_pick");
                 default -> tr("source.pack");
             };
         }
 
         private String sourceFooter() {
             return switch (sourceTarget) {
-                case SOURCE_TARGET_ITEM_AUX -> "Click item to add to Item Aux";
-                case SOURCE_TARGET_FLUID_AUX -> "Click fluid to add to Fluid Aux";
-                default -> "Click item/fluid to add entry rule";
+                case SOURCE_TARGET_ITEM_AUX -> tr("aux.item_add");
+                case SOURCE_TARGET_FLUID_AUX -> tr("aux.fluid_add");
+                default -> tr("aux.entry_add");
             };
         }
     }
@@ -1492,13 +1498,17 @@ public final class CenterGraphGui {
                 if (lx < 0 || ly < 0) return;
                 t.add("#" + (stepIndex + 1) + " " + processName(step.process));
                 if (!editor.processReady(step.process)) t.add(tr("terminal.module_required"));
-                if (step.process.supportsCircuit()) t.add("Circuit: " + step.circuit);
+                if (step.process.supportsCircuit()) t.add(tr("editor.circuit", step.circuit));
                 if (step.hasItemAuxWhitelist()) t.add(
-                    "Item Aux: " + step.itemAuxWhitelist()
-                        .size());
+                    tr(
+                        "aux.item_count",
+                        step.itemAuxWhitelist()
+                            .size()));
                 if (step.hasFluidAuxWhitelist()) t.add(
-                    "Fluid Aux: " + step.fluidAuxWhitelist()
-                        .size());
+                    tr(
+                        "aux.fluid_count",
+                        step.fluidAuxWhitelist()
+                            .size()));
                 if (isTail) t.add(editor.tailTargetSummary(step));
             });
         }
@@ -1543,7 +1553,7 @@ public final class CenterGraphGui {
                 int idx = CenterTerminalLayout.hitRow(ly, 0, 13, first, entries.size(), getArea().height);
                 if (idx >= 0) {
                     t.add(entries.get(idx));
-                    t.add("Click to remove");
+                    t.add(tr("aux.remove"));
                 }
             });
         }
@@ -1561,7 +1571,7 @@ public final class CenterGraphGui {
             int visible = Math.max(1, h / 13);
             first = Math.min(first, Math.max(0, entries.size() - visible));
             if (entries.isEmpty()) {
-                caption = fluidMode ? "All fluids allowed" : "All items allowed";
+                caption = fluidMode ? tr("aux.fluid_all") : tr("aux.item_all");
                 text.draw(context, 2, 0, w - 4, 13, null);
                 return;
             }
@@ -1620,7 +1630,7 @@ public final class CenterGraphGui {
                     CenterProcess process = rows.get(index);
                     t.add(processName(process));
                     if (!editor.processReady(process)) t.add(tr("terminal.module_required"));
-                    else t.add("Click to append to chain");
+                    else t.add(tr("editor.append"));
                 }
             });
         }

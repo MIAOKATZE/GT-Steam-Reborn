@@ -99,7 +99,7 @@ public class MachineLoader {
                 new MTEMineralIntegrationCenter(
                     MetaTileEntityID.ORE_INTEGRATION_CENTER.ID,
                     "gtsr.ore_integration_center",
-                    "Mineral & Line-Link Integration Center"));
+                    "Integrated Process Center"));
         }
         GTSRItemList.CriticalLoom
             .set(new MTECriticalMachine(MetaTileEntityID.CRITICAL_LOOM.ID, "gtsr.critical.loom", "Mimetic Loom", null));

@@ -57,6 +57,28 @@ public final class TestLabContracts {
     private static void centerPresets() throws IOException {
         var groups = CenterPresets.all();
         require(groups.size() == 8, "code-defined preset bundle count changed: " + groups.size());
+        for (String locale : java.util.Arrays.asList("zh_CN", "en_US")) {
+            java.util.Properties labels = new java.util.Properties();
+            try (var stream = TestLabContracts.class.getResourceAsStream("/assets/gtsr/lang/" + locale + ".lang")) {
+                labels.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            }
+            String prefix = "gtsr.ore_center.graph.preset.";
+            for (var preset : groups) {
+                require(labels.containsKey(prefix + "group." + preset.group), locale + " preset group " + preset.group);
+                String key = prefix + preset.id + ".";
+                require(labels.containsKey(key + "title") && labels.containsKey(key + "desc"), locale + " " + key);
+                java.util.Set<String> names = new java.util.HashSet<>();
+                for (int c = 0; c < preset.chainCount(); c++) {
+                    String name = labels.getProperty(key + "chain." + c, "");
+                    require(
+                        !name.isEmpty() && name.length() <= 32
+                            && names.add(name)
+                            && name.chars()
+                                .noneMatch(Character::isISOControl),
+                        locale + " invalid chain name " + key + c);
+                }
+            }
+        }
         int ready = 0;
         for (var group : groups) if (group.importable()) {
             var bundle = group.buildBundle(1L);
