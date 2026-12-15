@@ -42,6 +42,7 @@ import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Sample;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor.Status;
+import com.miaokatze.gtsr.common.critical.CriticalStructures;
 import com.miaokatze.gtsr.common.machine.base.TieredCasingSupport;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
@@ -2053,6 +2054,7 @@ public final class CenterStructure {
     private static boolean canConstruct(Frame frame, Shape shape) {
         CenterNativeStructure.Piece piece = shape.nativePiece();
         boolean[] safe = { true };
+        boolean preview = CriticalStructures.isPreviewWorld(frame.world);
         CenterNativeStructure.INSTANCE.iterate(
             piece.name,
             frame.world,
@@ -2076,6 +2078,8 @@ public final class CenterStructure {
                 @Override
                 public boolean blockNotLoaded(IStructureElement<MTEMineralIntegrationCenter> element, World world,
                     int x, int y, int z, int a, int b, int c) {
+                    // BlockRenderer reports an empty preview cell as absent even in a loaded chunk.
+                    if (preview) return visit(element, world, x, y, z, a, b, c);
                     safe[0] = false;
                     return false;
                 }
