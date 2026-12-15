@@ -10,6 +10,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.critical.recipe.CriticalShellCatalog;
 import com.miaokatze.miaokatzecore.api.recipe.RecipeRegistration;
@@ -54,6 +55,7 @@ final class TestLabRecipeConflicts implements TestLabTask {
         audit = new NativeRecipeAudit(RecipeMaps.assemblerRecipes, TestLabRecipeConflicts::gtsr);
         for (String alias : CriticalShellCatalog.identities()
             .keySet()) audit.expectOutput(alias, CriticalShellCatalog.shell(alias, 16));
+        audit.expectOutput("turbine_overlimit", GTSRItemList.SteamTurbineCycleOverlimitChip.get(1));
         regression("v2_superconducting_contact", 2);
         regression("v2_luminous_rail", 4);
     }

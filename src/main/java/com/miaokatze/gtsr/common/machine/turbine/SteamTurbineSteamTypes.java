@@ -62,11 +62,12 @@ public final class SteamTurbineSteamTypes {
 
         /** Keep the unchipped float operation order. Output boosts must never round the input bill. */
         public long steamDemand(long nominalPower, float savings) {
-            if (this == NONE) return 0;
-            return (long) (nominalPower * Math.max(0, 1 - savings) * steamEffFactor / euPerL);
+            if (this == NONE || nominalPower <= 0 || savings >= 1) return 0;
+            // At LV a dense fuel may cost less than a litre. All active ticks require a real debit.
+            return Math.max(1L, (long) (nominalPower * (1 - savings) * steamEffFactor / euPerL));
         }
 
-        public boolean requiresHighTier() {
+        public boolean isHighGrade() {
             return this == DENSE_STEAM || this == DENSE_SH_STEAM || this == SC_STEAM || this == DENSE_SC_STEAM;
         }
     }

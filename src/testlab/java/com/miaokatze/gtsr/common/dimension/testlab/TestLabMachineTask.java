@@ -454,6 +454,7 @@ final class TestLabMachineTask implements TestLabTask {
                 || targetId == MetaTileEntityID.PRESSURE_STEAM_HATCH
                 || targetId == MetaTileEntityID.PRESSURE_STEAM_COOLING_HATCH) fuel = fluid("ic2superheatedsteam");
             if (targetId == MetaTileEntityID.HIGH_PRESSURE_STEAM_HATCH) fuel = fluid("densesteam");
+            if (targetId == MetaTileEntityID.OVERPRESSURE_TURBINE_INPUT_HATCH) fuel = fluid("densesupercriticalsteam");
             if (targetId == MetaTileEntityID.HIGH_PRESSURE_FLUID_COOLING_HATCH) {
                 SteamFuel kind = highPressureCoolingFuel();
                 fuel = new FluidStack(

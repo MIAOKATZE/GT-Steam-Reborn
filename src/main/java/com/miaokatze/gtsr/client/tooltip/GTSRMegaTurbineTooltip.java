@@ -38,7 +38,7 @@ public final class GTSRMegaTurbineTooltip {
 
     private static final String PREFIX = "gtsr.tooltip.mega_native.";
     private static final String CHART_ID = "gtsr.mega.upgrades";
-    static final int EXAMPLE_CASING = 6; // LuV, at which all six steam families are usable.
+    static final int EXAMPLE_CASING = 6; // LuV example for the chart.
     static final SteamType[] FUELS = { SteamType.STEAM, SteamType.SH_STEAM, SteamType.SC_STEAM, SteamType.DENSE_STEAM,
         SteamType.DENSE_SH_STEAM, SteamType.DENSE_SC_STEAM };
     private static final String[] STEP_KEYS = { "base", "rings", "tungsten", "entangled", "critical", "chip" };
@@ -184,12 +184,7 @@ public final class GTSRMegaTurbineTooltip {
 
     static List<Stage> stages(SteamType fuel) {
         List<Stage> result = new ArrayList<>();
-        MaterialEffect baseMaterial = MATERIALS.stream()
-            .filter(
-                material -> fuel.fuel()
-                    .isAllowed(RebuiltMachineMaterials.materialRank(material.tier)))
-            .findFirst()
-            .orElseThrow(IllegalStateException::new);
+        MaterialEffect baseMaterial = MATERIALS.get(0);
         MaterialEffect tungsten = MATERIALS.get(MATERIALS.size() - 1);
         for (int step = 0; step < STEP_KEYS.length; step++) {
             int rings = step >= 1 ? 4 : 0;

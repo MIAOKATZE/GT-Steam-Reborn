@@ -252,7 +252,6 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
         for (int tier = 1; tier <= MegaSteamTurbinePolicy.MAX_CASING_TIER; tier++) {
             long voltage = 8L << (2 * tier);
             for (int material : materials) {
-                int rank = RebuiltMachineMaterials.materialRank(material);
                 for (int power = 2; power <= 10; power += 2) {
                     for (int mode = 0; mode <= 2; mode++) {
                         // Four extra rings activate the chip and give six power groups.
@@ -260,9 +259,6 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
                         float savings = MegaSteamTurbinePolicy.savingsPercent(power, 4, material, mode) / 100.0f;
                         float discounted = nominal * Math.max(0, 1 - savings);
                         for (SteamType type : SteamTurbineSteamTypes.PRIORITY) {
-                            if (type.requiresHighTier() && tier < 6) continue;
-                            if (!type.fuel()
-                                .isAllowed(rank)) continue;
                             long withoutChip = legacySteamBill(type, discounted, false);
                             long withChip = legacySteamBill(type, discounted, true);
                             assertEquals(withoutChip, type.steamDemand(nominal, savings));
@@ -274,8 +270,8 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
                 }
             }
         }
-        assertEquals(1_650, checked);
-        assertEquals(32, legacyMismatches);
+        assertEquals(3_600, checked);
+        assertEquals(36, legacyMismatches);
         assertEquals(16L, largestDrift);
     }
 
@@ -293,6 +289,8 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
             : (long) (nominal * (1 - savings)
                 / type.fuel()
                     .density());
-        assertEquals(expected, type.steamDemand(nominal, savings));
+        assertEquals(
+            type == SteamType.NONE || nominal == 0 || savingsPercent == 100 ? 0 : Math.max(1L, expected),
+            type.steamDemand(nominal, savings));
     }
 }

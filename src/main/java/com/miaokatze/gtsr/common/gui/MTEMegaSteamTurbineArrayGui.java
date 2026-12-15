@@ -83,9 +83,8 @@ public class MTEMegaSteamTurbineArrayGui extends MTEMultiBlockBaseGui<MTEEnhance
         widget.child(IKey.dynamic(() -> {
             SteamType steamType = SteamType.values()[mSteamTypeOrdinalSync.getValue()];
             return EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.gui.steam_type")
-                + (steamType.requiresHighTier() ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.YELLOW)
-                + StatCollector.translateToLocal(steamType.nameKey)
-                + (steamType.requiresHighTier() ? EnumChatFormatting.WHITE + " (Tier 6+)" : "");
+                + (steamType.isHighGrade() ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.YELLOW)
+                + StatCollector.translateToLocal(steamType.nameKey);
         })
             .asWidget()
             .marginBottom(2)

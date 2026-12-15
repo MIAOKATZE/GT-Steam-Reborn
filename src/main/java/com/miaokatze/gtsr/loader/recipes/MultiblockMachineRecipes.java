@@ -295,13 +295,12 @@ public final class MultiblockMachineRecipes {
             warn("Skipped ReinforcedHubSingularityChip recipe - output is null");
         }
 
-        // --- 蒸汽轮机循环超限芯片（GTUDK 模板：7 项物料，IV 级 12000t/131072EU/t）---
+        // 压缩线圈在组装机中可被单料拆解。直接使用 32 × 3 块聚变线圈，分两格放入。
         ItemStack turbineChipOut = get(GTSRItemList.SteamTurbineCycleOverlimitChip, 1);
         if (!hasNull(turbineChipOut)) {
-            // 注意：不用 filterNulls —— 任一物料缺失（如 GoodGenerator 未安装）应整体跳过，而不是降配注册
-            ItemStack[] inputs = { get(OrePrefixes.circuit, Materials.UV, 64), // 模板 gt.metaitem.01:22070（UV
-                                                                               // 电路）→ 任意 UV 电路（OreDict）
-                new ItemStack(GameRegistry.findItem("GoodGenerator", "compactFusionCoil"), 32, 2),
+            ItemStack[] inputs = { get(OrePrefixes.circuit, Materials.UV, 64),
+                new ItemStack(GameRegistry.findItem("gregtech", "gt.blockcasings4"), 64, 7),
+                new ItemStack(GameRegistry.findItem("gregtech", "gt.blockcasings4"), 32, 7),
                 GTSRItemList.CriticalSteamEntangledSingularity.get(64),
                 new ItemStack(GameRegistry.findItem("gregtech", "gt.metaitem.01"), 32, 32677), // 力场发生器 VIII（GT5U lang
                                                                                                // 已确认）

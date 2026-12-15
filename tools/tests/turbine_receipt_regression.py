@@ -53,7 +53,7 @@ def probe_source(controller):
     fuel_fields = fuel[fuel.index('private final String registryName;'):fuel.index('public static SteamFuel of(')]
     material_constants = re.findall(r'public static final int \w+\s*=\s*\d+;', materials)
     domain = '\n'.join([
-        fuel_enum, fuel_fields, method(fuel, 'public boolean isAllowed('),
+        fuel_enum, fuel_fields, method(fuel, 'public int density('),
         'static SteamFuel of(FluidStack stack) { return stack.type.fuel(); } }',
         method(steam, 'enum SteamType {'),
         'class SteamTurbineSteamTypes {',
@@ -93,6 +93,17 @@ public class TurbineReceiptRegression {
   static TurbineFixture machine(){return new TurbineFixture();}
   public static void main(String[] args){
     check(machine().calcSteamConsumption(SteamType.STEAM)==1000,"fixture must charge exactly 1000 L");
+    for(SteamType type:SteamTurbineSteamTypes.PRIORITY){
+      TurbineFixture lv=machine();
+      lv.mCasingTier=1;lv.mPowerParameter=2;lv.mStackCount=0;lv.voltage=32;
+      int litres=(int)lv.calcSteamConsumption(type);
+      check(litres==(type.fuel().density()==1000?1:512),"LV steel nonzero "+type);
+      lv.visible.add(new FluidStack(type,litres));
+      lv.mInputHatches.add(new FluidStack(type,litres));
+      check(lv.checkProcessing()==CheckRecipeResultRegistry.GENERATING && lv.cooling==litres
+          && lv.mInputHatches.get(0).amount==0,"LV receipt "+type);
+      check(lv.checkProcessing()==CheckRecipeResultRegistry.NO_FUEL_FOUND && lv.cooling==litres,"LV no double spend "+type);
+    }
     TurbineFixture ghost=machine(); ghost.visible.add(new FluidStack(SteamType.STEAM,1000));
     ghost.mFullBaseEUt=900; ghost.mEUt=900; ghost.mMaxProgresstime=1;
     check(ghost.checkProcessing()==CheckRecipeResultRegistry.NO_FUEL_FOUND,"unpaid visible ME stock must not generate");
@@ -175,7 +186,10 @@ class TurbineFixture {
   List<MTEOverpressureTurbineInputHatch> mOverpressureInputs=new ArrayList<>();
   int mEUt,mTheoreticalEUt,mSteamConsumption,mMaxProgresstime,mEfficiencyIncrease,mEfficiency=10000,excessWater;
   int mCasingTier=6,mPowerParameter=10,mMaterialTier=RebuiltMachineMaterials.STEEL,mStackCount=3,mSingularityMode;
+  boolean workedThisTick;
   long mFullBaseEUt,cooling,voltage=5;
+  final EnumSet<SteamType> mReusableAvailableTypes=EnumSet.noneOf(SteamType.class);
+  final Set<GTUtility.FluidId> mReusableSeenFluids=new HashSet<>();
   SteamType mSteamType=SteamType.NONE,lastCoolingFuel=SteamType.NONE;
   List<FluidStack> getStoredFluids(){return new ArrayList<>(visible);}
   long getVoltage(){return voltage;}

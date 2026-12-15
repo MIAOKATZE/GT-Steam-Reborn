@@ -89,10 +89,8 @@ def generate():
     ])
     base = expression(mega, r"long base = (.*?);")
     output = expression(method(mega, "onRunningTick"), r"addEnergyOutput\((.*?)\);")
-    high_tier = expression(mega, r"boolean canUseHighTier = (.*?);")
     snippets["Mega.baseEUt"] = base
     snippets["Mega.outputEUt"] = output
-    snippets["Mega.canUseHighTier"] = high_tier
     kpa_methods = "\n".join(take(kpa, "KPA", n) for n in [
         "setMaterialTier", "getEUtDiscount", "getDurationModifier", "getMaxRecipeVoltage", "getSteamConsumptionRate",
         "getActualEnergyUsage", "steamCostForEUt",
@@ -120,7 +118,7 @@ public class ReportProbe {{
    long voltage=getVoltage(); int groupCount=getPowerGroupCount(), powerMult=getSingularityPowerMult();
    long mFullBaseEUt={base}; int mEfficiency=getMaxEfficiencyLimit(type);
    long output={output};
-   System.out.println("M,"+mCasingTier+","+mMaterialTier+","+mStackCount+","+(type.ordinal()-1)+","+mPowerParameter+","+mSingularityMode+","+(chip?1:0)+","+mEfficiency+","+getSteamSavings()+","+mFullBaseEUt+","+output+","+calcSteamConsumption(type)+","+isCycleOverlimitActive()+","+getEffectiveSteamEffFactor(type)+","+(!type.requiresHighTier() || ({high_tier}))+","+getGroupCount()+","+getPowerGroupCount());
+   System.out.println("M,"+mCasingTier+","+mMaterialTier+","+mStackCount+","+(type.ordinal()-1)+","+mPowerParameter+","+mSingularityMode+","+(chip?1:0)+","+mEfficiency+","+getSteamSavings()+","+mFullBaseEUt+","+output+","+calcSteamConsumption(type)+","+isCycleOverlimitActive()+","+getEffectiveSteamEffFactor(type)+","+true+","+getGroupCount()+","+getPowerGroupCount());
   }}
  }}
  static class KPA {{

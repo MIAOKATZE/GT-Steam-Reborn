@@ -169,7 +169,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     protected final List<RenderOverlay.OverlayTicket> overlayTickets = new ArrayList<>();
     private boolean mOverlimitChipCacheInitialized = false;
     private boolean mCachedHasOverlimitChip = false;
-    private int mCachedMaterialRank = 0;
     private final EnumSet<SteamType> mReusableAvailableTypes = EnumSet.noneOf(SteamType.class);
     private final Set<GTUtility.FluidId> mReusableSeenFluids = new HashSet<>();
 
@@ -369,21 +368,18 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     }
 
     /**
-     * 蒸汽类型行：高阶类型紫色标注 + (Tier 6+) 后缀。
+     * 蒸汽类型行：高阶类型紫色标注。
      */
     private void addSteamTypeRow(DynamicPositionedColumn screenElements) {
-        screenElements
-            .widget(
-                TextWidget
-                    .dynamicString(
-                        () -> EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.gui.steam_type")
-                            + (mSteamType.requiresHighTier() ? EnumChatFormatting.LIGHT_PURPLE
-                                : EnumChatFormatting.YELLOW)
-                            + StatCollector.translateToLocal(mSteamType.nameKey)
-                            + (mSteamType.requiresHighTier() ? EnumChatFormatting.GRAY + " (Tier 6+)" : ""))
-                    .setTextAlignment(Alignment.CenterLeft)
-                    .setDefaultColor(COLOR_TEXT_WHITE.get())
-                    .setEnabled(w -> mMachine));
+        screenElements.widget(
+            TextWidget
+                .dynamicString(
+                    () -> EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.gui.steam_type")
+                        + (mSteamType.isHighGrade() ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.YELLOW)
+                        + StatCollector.translateToLocal(mSteamType.nameKey))
+                .setTextAlignment(Alignment.CenterLeft)
+                .setDefaultColor(COLOR_TEXT_WHITE.get())
+                .setEnabled(w -> mMachine));
     }
 
     /**
@@ -557,7 +553,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         mMaterialTier = tier;
         mPipeTier = tier;
         mGearTier = tier;
-        mCachedMaterialRank = RebuiltMachineMaterials.materialRank(tier);
     }
 
     @Override
@@ -724,7 +719,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             return;
         }
 
-        mCachedMaterialRank = RebuiltMachineMaterials.materialRank(mMaterialTier);
         mOverlimitChipCacheInitialized = false;
         updateAllHatchTextures();
     }
@@ -873,20 +867,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             }
         }
 
-        boolean canUseHighTier = mCasingTier >= 6;
-        if (!canUseHighTier) {
-            availableTypes.remove(SteamType.DENSE_STEAM);
-            availableTypes.remove(SteamType.DENSE_SH_STEAM);
-            availableTypes.remove(SteamType.SC_STEAM);
-            availableTypes.remove(SteamType.DENSE_SC_STEAM);
-        }
-
-        int materialRank = mCachedMaterialRank > 0 ? mCachedMaterialRank
-            : RebuiltMachineMaterials.materialRank(mMaterialTier);
-        availableTypes.removeIf(
-            type -> !type.fuel()
-                .isAllowed(materialRank));
-
         SteamType selectedType = SteamType.NONE;
         long baseEUt = 0;
         long generatedEUt = 0;
@@ -900,6 +880,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             long base = (long) (nominal * getEffectiveSteamEffFactor(type));
             long eu = (long) (base * efficiency);
             long consumption = type.steamDemand(nominal, savings);
+            if (consumption <= 0) continue;
             // v1.10.61：门控 long 化——UIV/UMV 级（V[11]=33.6M、V[12]=134M）+ 3 组/临界模式时
             // 蒸汽消耗 > int max，int 求和溢出为负导致永久假 NO_FUEL（见 getTotalSteamAmount）
             long probeTarget = (mFullBaseEUt == base && consumption <= Long.MAX_VALUE / 20L) ? consumption * 20L
@@ -1304,7 +1285,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             : StatCollector.translateToLocal("gtsr.gui.steam_type.normal");
         info.add(
             EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.gui.steam_type")
-                + (mSteamType.requiresHighTier() ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.YELLOW)
+                + (mSteamType.isHighGrade() ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.YELLOW)
                 + steamType);
 
         info.add(
@@ -1553,7 +1534,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.desc"))
             .addInfo(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.desc2"))
             .addInfo(EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.desc3"))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.desc4"))
+            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.desc4"))
             .addSeparator()
             .addInfo(
                 EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.tier_system"))

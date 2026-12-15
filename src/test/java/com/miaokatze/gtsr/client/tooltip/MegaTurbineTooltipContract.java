@@ -20,28 +20,25 @@ public final class MegaTurbineTooltipContract {
     public static void main(String[] args) {
         long[][] expected = { { 2293760, 8454144, 9397862, 22727884, 66650112, 66650112 },
             { 5898240, 20840448, 22727884, 53320089, 152961024, 229441536 },
-            { 7523532, 25716326, 26660044, 61184409, 172621824, 431554560 },
-            { 3040870, 10695475, 11363942, 26660044, 76480512, 76480512 },
-            { 7392460, 25323110, 26660044, 61184409, 172621824, 258932736 },
-            { 8834252, 29648486, 30592204, 69048729, 192282624, 480706560 } };
-        int[][] savings = { { 20, 28, 34, 39, 44, 44 }, { 20, 28, 34, 39, 44, 44 }, { 23, 31, 34, 39, 44, 44 },
-            { 22, 30, 34, 39, 44, 44 }, { 22, 30, 34, 39, 44, 44 }, { 23, 31, 34, 39, 44, 44 } };
-        int[] startingMaterials = { RebuiltMachineMaterials.STEEL, RebuiltMachineMaterials.STEEL,
-            RebuiltMachineMaterials.TITANIUM, RebuiltMachineMaterials.STAINLESS_STEEL,
-            RebuiltMachineMaterials.STAINLESS_STEEL, RebuiltMachineMaterials.TITANIUM };
+            { 7208960, 24772608, 26660044, 61184409, 172621824, 431554560 },
+            { 2949120, 10420224, 11363942, 26660044, 76480512, 76480512 },
+            { 7208960, 24772608, 26660044, 61184409, 172621824, 258932736 },
+            { 8519680, 28704768, 30592204, 69048729, 192282624, 480706560 } };
+        int[] savings = { 20, 28, 34, 39, 44, 44 };
         for (int fuel = 0; fuel < expected.length; fuel++) {
             List<GTSRMegaTurbineTooltip.Stage> stages = GTSRMegaTurbineTooltip
                 .stages(GTSRMegaTurbineTooltip.FUELS[fuel]);
             require(
                 stages.get(0)
-                    .materialTier() == startingMaterials[fuel],
-                "fuel-specific base material");
+                    .materialTier() == RebuiltMachineMaterials.STEEL,
+                "all six types start on steel");
             for (int i = 0; i < stages.size(); i++) {
                 require(stages.get(i).total == expected[fuel][i], "reviewed exact EU/t, fuel=" + fuel + ", stage=" + i);
-                require(stages.get(i).saving == savings[fuel][i], "singularity replaces rather than stacks savings");
+                require(stages.get(i).saving == savings[i], "singularity replaces rather than stacks savings");
                 require(
                     stages.get(i)
-                        .materialTier() == (i < 2 ? startingMaterials[fuel] : RebuiltMachineMaterials.TUNGSTEN_STEEL),
+                        .materialTier()
+                        == (i < 2 ? RebuiltMachineMaterials.STEEL : RebuiltMachineMaterials.TUNGSTEN_STEEL),
                     "only the third upgrade step changes material");
             }
             for (boolean detail : new boolean[] { false, true }) {
@@ -67,9 +64,7 @@ public final class MegaTurbineTooltipContract {
                         "cyan baseline and common gain segment");
                     List<String> row = chart.table.rows()
                         .get(i);
-                    require(
-                        plain(row.get(2)).equals(savings[fuel][i] + "%"),
-                        "savings visible next to efficiency and power");
+                    require(plain(row.get(2)).equals(savings[i] + "%"), "savings visible next to efficiency and power");
                     require(
                         row.get(3)
                             .contains("A LuV") == detail,
@@ -114,7 +109,7 @@ public final class MegaTurbineTooltipContract {
                 "fuel formula inputs in table");
         }
         System.out.println(
-            "PASS mega tooltip: fuel gates and rates, five material effects, six cumulative stages, shared scale and widths");
+            "PASS mega tooltip: six fuels on steel, five material effects, six cumulative stages, shared scale and widths");
     }
 
     private static String plain(String text) {
