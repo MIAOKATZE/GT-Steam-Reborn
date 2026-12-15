@@ -40,9 +40,8 @@ public final class GTNLCompatibilityConfig {
         File gameDirectory = (File) FMLInjectionData.data()[6];
         File configurationDirectory = new File(gameDirectory, "config");
         File current = new File(configurationDirectory, "gtsr/gtsr.cfg");
-        File legacy = new File(configurationDirectory, "gtsr.cfg");
-        if (!current.exists() && !legacy.exists()) return new Configuration();
-        Configuration configuration = new Configuration(!current.exists() && legacy.exists() ? legacy : current);
+        if (!current.exists()) return new Configuration();
+        Configuration configuration = new Configuration(current);
         configuration.load();
         return configuration;
     }

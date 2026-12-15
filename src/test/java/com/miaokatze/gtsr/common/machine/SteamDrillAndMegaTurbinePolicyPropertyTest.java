@@ -69,36 +69,11 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
         assertEquals(expectedSuperheated, cycle.superheated());
 
         if (expectedUncertain) {
-            assertEquals(0, cycle.select(1, 100_000, 100_000), "Uncertain cycle must never select fuel");
             assertFalse(
                 cycle.attemptPayment(1, heated, limit, () -> {}),
                 "Uncertain cycle must reject payment attempts");
             assertThrows(IllegalArgumentException.class, () -> cycle.paid(1, heated));
             assertThrows(IllegalStateException.class, () -> cycle.spend(1));
-        }
-    }
-
-    @Property(tries = 200)
-    void drillSelectPreservesPrepaidIdentityAndPrefersSuperheated(@ForAll @IntRange(min = 0, max = 4000) int prepaid,
-        @ForAll boolean prepaidHeated, @ForAll @IntRange(min = 1, max = 6000) int required,
-        @ForAll @IntRange(min = 0, max = 6000) int ordinaryAvail,
-        @ForAll @IntRange(min = 0, max = 6000) int heatedAvail) {
-        SteamFluidDrillCycle cycle = new SteamFluidDrillCycle();
-        cycle.restore(prepaid, prepaidHeated);
-        assertFalse(cycle.isUncertain());
-
-        int selected = cycle.select(required, ordinaryAvail, heatedAvail);
-        if (prepaid > 0) {
-            if (prepaidHeated) {
-                int expected = (prepaid + heatedAvail >= required) ? 2 : 0;
-                assertEquals(expected, selected, "Prepaid superheated cycle must only use superheated steam");
-            } else {
-                int expected = (prepaid + ordinaryAvail >= required) ? 1 : 0;
-                assertEquals(expected, selected, "Prepaid ordinary cycle must only use ordinary steam");
-            }
-        } else {
-            int expected = heatedAvail >= required ? 2 : (ordinaryAvail >= required ? 1 : 0);
-            assertEquals(expected, selected, "Unpaid cycle must prefer superheated over ordinary");
         }
     }
 
@@ -162,44 +137,41 @@ class SteamDrillAndMegaTurbinePolicyPropertyTest {
     }
 
     @Property(tries = 200)
-    void drillOutputMonotonicityAndHeatedDoubling(@ForAll @IntRange(min = 1, max = 6) int tierA,
+    void drillOutputMonotonicityAndClamping(@ForAll @IntRange(min = 1, max = 6) int tierA,
         @ForAll @IntRange(min = 1, max = 6) int tierB, @ForAll @IntRange(min = -500, max = 12_000) int effA,
         @ForAll @IntRange(min = -500, max = 12_000) int effB, @ForAll @IntRange(min = 0, max = 3) int mode,
         @ForAll boolean nether) {
-        int outCold = SteamFluidDrillCycle.output(tierA, effA, mode, nether, false);
-        int outHot = SteamFluidDrillCycle.output(tierA, effA, mode, nether, true);
+        int outCold = SteamFluidDrillCycle.output(tierA, effA, mode, nether);
         assertTrue(outCold >= 0);
-        assertEquals(outCold * 2, outHot, "Heated output must be exactly 2x ordinary output");
 
         if (effA <= 0) {
-            assertEquals(SteamFluidDrillCycle.output(tierA, 0, mode, nether, false), outCold);
+            assertEquals(SteamFluidDrillCycle.output(tierA, 0, mode, nether), outCold);
         }
         if (effA >= 10_000) {
-            assertEquals(SteamFluidDrillCycle.output(tierA, 10_000, mode, nether, false), outCold);
+            assertEquals(SteamFluidDrillCycle.output(tierA, 10_000, mode, nether), outCold);
         }
 
         if (effA <= effB) {
-            assertTrue(outCold <= SteamFluidDrillCycle.output(tierA, effB, mode, nether, false));
+            assertTrue(outCold <= SteamFluidDrillCycle.output(tierA, effB, mode, nether));
         }
         if (tierA <= tierB) {
-            assertTrue(outCold <= SteamFluidDrillCycle.output(tierB, effA, mode, nether, false));
+            assertTrue(outCold <= SteamFluidDrillCycle.output(tierB, effA, mode, nether));
         }
 
-        int m0 = SteamFluidDrillCycle.output(tierA, effA, 0, nether, false);
-        int m1 = SteamFluidDrillCycle.output(tierA, effA, 1, nether, false);
-        int m2 = SteamFluidDrillCycle.output(tierA, effA, 2, nether, false);
-        int m3 = SteamFluidDrillCycle.output(tierA, effA, 3, nether, false);
+        int m0 = SteamFluidDrillCycle.output(tierA, effA, 0, nether);
+        int m1 = SteamFluidDrillCycle.output(tierA, effA, 1, nether);
+        int m2 = SteamFluidDrillCycle.output(tierA, effA, 2, nether);
+        int m3 = SteamFluidDrillCycle.output(tierA, effA, 3, nether);
         assertTrue(m0 >= m1 && m1 >= m2 && m2 >= m3);
         assertTrue(
-            SteamFluidDrillCycle.output(tierA, effA, 3, true, false)
-                >= SteamFluidDrillCycle.output(tierA, effA, 3, false, false));
+            SteamFluidDrillCycle.output(tierA, effA, 3, true) >= SteamFluidDrillCycle.output(tierA, effA, 3, false));
 
         assertEquals(
-            SteamFluidDrillCycle.output(2, effA, mode, nether, false),
-            SteamFluidDrillCycle.output(0, effA, mode, nether, false));
+            SteamFluidDrillCycle.output(2, effA, mode, nether),
+            SteamFluidDrillCycle.output(0, effA, mode, nether));
         assertEquals(
-            SteamFluidDrillCycle.output(2, effA, mode, nether, false),
-            SteamFluidDrillCycle.output(7, effA, mode, nether, false));
+            SteamFluidDrillCycle.output(2, effA, mode, nether),
+            SteamFluidDrillCycle.output(7, effA, mode, nether));
     }
 
     // ==================== MegaSteamTurbinePolicy Properties ====================

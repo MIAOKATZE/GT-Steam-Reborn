@@ -45,7 +45,6 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
  * 光效半径：fxRadius（默认 10，钳制 [0.5,128]）仅影响视觉（光片/辉光），与吸收/牵引半径 range 独立。
  * 三分类：type = NATURAL（自然生成，机器管理逻辑零触碰）/ STABLE（机器生成托管，受自愈/停机回收/onRemoval 管辖）/
  * RUNAWAY（命令生成或脱管失控，机器管理逻辑零触碰，独立存活至 duration 自毁）；
- * 旧档无 type 键按 attribute 派生：-4 nature → NATURAL，其余一律 → STABLE。
  * 无 NBT 默认参数：(10 0 0 600 null white 10)——NBT 丢失时回退为惰性有限时长奇点，绝不摧毁周边机器。
  */
 public class TileRunawaySingularity extends TileEntity {
@@ -63,17 +62,6 @@ public class TileRunawaySingularity extends TileEntity {
         RUNAWAY
     }
 
-    /**
-     * 旧档兼容派生：attribute=-4（nature）→ NATURAL，其余一律 → STABLE。
-     * 禁止字面缺省 NATURAL——旧档稳定奇点（如 SSE spec attr=-1）会被误判成可挖会炸的自然奇点。
-     */
-    private static SingularityType deriveTypeFromAttribute(int attributeId) {
-        return attributeId == ATTRIBUTE_NATURE ? SingularityType.NATURAL : SingularityType.STABLE;
-    }
-
-    /**
-     * type 字符串解析：非法名返回 null（回退 attribute 派生）
-     */
     private static SingularityType parseType(String name) {
         for (SingularityType t : SingularityType.values()) {
             if (t.name()
@@ -81,7 +69,7 @@ public class TileRunawaySingularity extends TileEntity {
                 return t;
             }
         }
-        return null;
+        return SingularityType.STABLE;
     }
 
     private static final int SCAN_INTERVAL = 4; // 吸收扫描间隔 tick
@@ -146,7 +134,7 @@ public class TileRunawaySingularity extends TileEntity {
     private double fxRadius = 10.0D; // 光效半径，NBT 缺省默认 10；仅影响视觉（光片/辉光），与 range 独立
     private boolean destroyBlocks = true; // 自然生成奇点是否吸收破坏方块（absorbScan 方块吸收），NBT 缺省默认 true（向后兼容）；仅服务端逻辑字段
     private int elapsedTicks = 0; // 服务端与客户端各自递增
-    private SingularityType type = SingularityType.STABLE; // 三分类；字段缺省 STABLE，旧档加载时按 attribute 派生覆盖
+    private SingularityType type = SingularityType.STABLE;
     private long[] absorbTargets = SingularityScanOrder.EMPTY;
     private NBTTagCompound visualTag;
     private SingularityVisual cachedVisual;
@@ -186,14 +174,7 @@ public class TileRunawaySingularity extends TileEntity {
             this.destroyBlocks = data.getBoolean("destroyBlocks"); // 缺省保持 true（旧 NBT 无键 → 向后兼容）
         }
         this.elapsedTicks = data.getInteger("elapsed"); // 无键保持 0
-        if (data.hasKey("type")) {
-            // 新档：显式 type 键（第 10 键，枚举名字符串）；非法名回退 attribute 派生
-            SingularityType parsed = parseType(data.getString("type"));
-            this.type = parsed != null ? parsed : deriveTypeFromAttribute(this.attributeId);
-        } else {
-            // 旧档兼容：无 type 键按 attribute 派生——-4 nature → NATURAL，其余（含 SSE 稳定奇点 -1）一律 → STABLE
-            this.type = deriveTypeFromAttribute(this.attributeId);
-        }
+        this.type = parseType(data.getString("type"));
         visualTag = data.hasKey("visual", 10) ? SingularityVisual.normalize(data.getCompoundTag("visual")) : null;
         cachedVisual = null;
         NBTTagCompound owner = tag.getCompoundTag("gtsrSingularityOwner");

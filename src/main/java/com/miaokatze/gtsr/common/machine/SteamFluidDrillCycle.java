@@ -69,16 +69,6 @@ public final class SteamFluidDrillCycle {
         }
     }
 
-    /** 0 = unavailable, 1 = ordinary, 2 = superheated. Never complete a prepaid cycle with another fuel. */
-    public int select(int required, int ordinaryAvailable, int heatedAvailable) {
-        if (uncertain) return 0;
-        if (prepaid > 0)
-            return prepaid + (superheated ? heatedAvailable : ordinaryAvailable) >= required ? (superheated ? 2 : 1)
-                : 0;
-        if (heatedAvailable >= required) return 2;
-        return ordinaryAvailable >= required ? 1 : 0;
-    }
-
     public void paid(int amount, boolean heated) {
         if (uncertain || amount < 0 || prepaid > 0 && heated != superheated)
             throw new IllegalArgumentException("Drill payment must retain its steam identity");
@@ -104,13 +94,12 @@ public final class SteamFluidDrillCycle {
         return workPerTick(fuel);
     }
 
-    public static int output(int tier, int efficiency, int mode, boolean nether, boolean heated) {
+    public static int output(int tier, int efficiency, int mode, boolean nether) {
         int maximum = WATER_CAPACITY[tier >= 1 && tier <= 6 ? tier - 1 : 1];
         int output = (int) (200 + Math.max(0, Math.min(10_000, efficiency)) / 10_000F * (maximum - 200));
         if (mode == 1) output = (int) (output * .20);
         else if (mode == 2) output = (int) (output * .10);
         else if (mode == 3) output = (int) (output * (nether ? .05 : .005));
-        // Only the legacy prepaid cycle retains the original superheated output bonus.
-        return output * (heated ? 2 : 1);
+        return output;
     }
 }

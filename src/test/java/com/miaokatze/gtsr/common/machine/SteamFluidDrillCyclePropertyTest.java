@@ -30,15 +30,11 @@ class SteamFluidDrillCyclePropertyTest {
         assertEquals(expectedRequest, cycle.unresolvedRequest());
         assertEquals(expectedUncertain, cycle.isUncertain());
         assertEquals(heated && (expectedPrepaid > 0 || expectedUncertain), cycle.superheated());
-        if (expectedUncertain) {
-            assertEquals(0, cycle.select(1, limit, limit));
-        }
     }
 
     @Property(tries = 200)
     void prepaidCycleNeverSwitchesFuelIdentityAndConservesBalance(@ForAll @IntRange(min = 10, max = 2000) int required,
-        @ForAll @IntRange(min = 1, max = 1000) int partial, @ForAll boolean heated,
-        @ForAll @IntRange(min = 0, max = 3000) int otherAvailable) {
+        @ForAll @IntRange(min = 1, max = 1000) int partial, @ForAll boolean heated) {
         int prepaid = Math.min(partial, required - 1);
         SteamFluidDrillCycle cycle = new SteamFluidDrillCycle();
         cycle.paid(prepaid, heated);
@@ -46,13 +42,6 @@ class SteamFluidDrillCyclePropertyTest {
         assertEquals(heated, cycle.superheated());
 
         int needed = required - prepaid;
-        int ordinaryStock = heated ? otherAvailable : needed - 1;
-        int heatedStock = heated ? needed - 1 : otherAvailable;
-        assertEquals(0, cycle.select(required, ordinaryStock, heatedStock));
-
-        int selected = cycle.select(required, heated ? 0 : needed, heated ? needed : 0);
-        assertEquals(heated ? 2 : 1, selected);
-
         assertThrows(IllegalArgumentException.class, () -> cycle.paid(1, !heated));
 
         cycle.paid(needed, heated);
@@ -74,21 +63,19 @@ class SteamFluidDrillCyclePropertyTest {
         assertFalse(ok);
         assertTrue(cycle.isUncertain());
         assertEquals(requested, cycle.unresolvedRequest());
-        assertEquals(0, cycle.select(1, 4_000, 4_000));
         assertFalse(cycle.attemptPayment(1, heated, 4_000, () -> {}));
     }
 
     @Property(tries = 200)
-    void outputMonotonicInEfficiencyAndRespectsLegacyHeatedBonus(@ForAll @IntRange(min = 1, max = 6) int tier,
+    void outputMonotonicInEfficiency(@ForAll @IntRange(min = 1, max = 6) int tier,
         @ForAll @IntRange(min = -500, max = 10500) int effA, @ForAll @IntRange(min = -500, max = 10500) int effB,
         @ForAll @IntRange(min = 0, max = 3) int mode, @ForAll boolean nether) {
         int lo = Math.min(effA, effB);
         int hi = Math.max(effA, effB);
-        int outLo = SteamFluidDrillCycle.output(tier, lo, mode, nether, false);
-        int outHi = SteamFluidDrillCycle.output(tier, hi, mode, nether, false);
+        int outLo = SteamFluidDrillCycle.output(tier, lo, mode, nether);
+        int outHi = SteamFluidDrillCycle.output(tier, hi, mode, nether);
         assertTrue(outLo >= 0);
         assertTrue(outHi >= outLo);
-        assertEquals(outHi * 2, SteamFluidDrillCycle.output(tier, hi, mode, nether, true));
     }
 
     @Property(tries = 200)

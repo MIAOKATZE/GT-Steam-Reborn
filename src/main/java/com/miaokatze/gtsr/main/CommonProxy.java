@@ -4,8 +4,6 @@
 package com.miaokatze.gtsr.main;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 
 import net.minecraftforge.common.MinecraftForge;
 
@@ -103,18 +101,7 @@ public class CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         com.miaokatze.gtsr.bootstrap.GTNHCompatibilityBootstrap.initialize();
         com.miaokatze.gtsr.common.critical.CriticalChunkTicketManager.register();
-        // 配置文件迁移到 config/gtsr/gtsr.cfg：新路径不存在且旧路径 (config/gtsr.cfg) 存在时复制一次（标准复制，不覆盖已存在目标），旧文件保留原位
-        File newConfigFile = new File(event.getModConfigurationDirectory(), "gtsr/gtsr.cfg");
-        File oldConfigFile = event.getSuggestedConfigurationFile();
-        if (!newConfigFile.exists() && oldConfigFile.exists()) {
-            new File(event.getModConfigurationDirectory(), "gtsr").mkdirs();
-            try {
-                Files.copy(oldConfigFile.toPath(), newConfigFile.toPath());
-            } catch (IOException e) {
-                GTSteamReborn.LOG.warn("旧配置文件 (config/gtsr.cfg) 迁移到新路径 (config/gtsr/gtsr.cfg) 失败，将使用默认配置重新生成: ", e);
-            }
-        }
-        Config.synchronizeConfiguration(newConfigFile);
+        Config.synchronizeConfiguration(new File(event.getModConfigurationDirectory(), "gtsr/gtsr.cfg"));
         lab = LabLifecycle.preInit(Config.testLabEnabled);
         // dim1 S3：繁荣四空气材料 handler 必须在 GTSR 自身首次触碰 gregtech Materials 类之前登记
         // （此处为 CommonProxy.preInit 最早处）。Materials.add 仅登记；GT 于自身 preInit 的

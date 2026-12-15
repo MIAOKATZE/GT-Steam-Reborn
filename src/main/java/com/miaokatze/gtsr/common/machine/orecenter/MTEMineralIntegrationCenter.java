@@ -3444,7 +3444,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         elapsed = Math.max(0, Math.min(totalTicks, tag.getInteger("CenterElapsed")));
         steamKind = Math.floorMod(tag.getInteger("CenterSteamKind"), STEAMS.length);
         steamTotal = Math.max(0, tag.getLong("CenterSteam"));
-        coolingSteam = Math.max(0, tag.getLong("CenterCoolingSteam"));
+        // Coolant carried by an active settlement belongs to its persisted steam account.
+        coolingSteam = tag.hasKey("CenterSteamAccount", 10) ? Math.max(0, tag.getLong("CenterCoolingSteam")) : 0;
         workingSteamCredit = Math.max(0, Math.min(Integer.MAX_VALUE, tag.getLong("CenterWorkingSteamCredit")));
         baseWorkTicks = Math.max(0, Math.min(24000, tag.getInteger("CenterBaseWorkTicks")));
         workingEnergyCredit = Math.max(0, tag.getLong("CenterWorkingEnergyCredit"));

@@ -91,7 +91,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     private final SteamFuelAccount steamAccount = new SteamFuelAccount();
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private final HeavySteamTurbineCycle.ReloadGuard reloadGuard = new HeavySteamTurbineCycle.ReloadGuard();
-    private int energyCredit, paidSteam, excessWater, pendingWater;
+    private int energyCredit, paidSteam, pendingWater;
     private int pendingSteam, turbineEfficiency, workingTicks, idleTicks, fullFlowTicks;
     private int actualOutput, actualSteam, effectiveEfficiency;
     private boolean superheated, workedThisTick, fullFlowThisTick;
@@ -549,23 +549,15 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     }
 
     private void recordSteam(SteamFuel fuel, int paid) {
-        SteamFuel previous = steamAccount.fuel();
         if (steamAccount.credit(fuel, paid, fuel.density())) {
-            if (previous == null) steamAccount.importLegacyCooling(
-                (long) pendingWater * HeavySteamTurbineCycle.STEAM_PER_WATER + excessWater,
-                pendingSteam);
             pendingWater = 0;
             pendingSteam = 0;
-            excessWater = 0;
         }
         dirtyPending = true;
     }
 
     private boolean flushCoolant(SteamFuel fuel) {
-        SteamFuel previous = steamAccount.fuel();
-        if (previous == null && (pendingWater > 0 || pendingSteam > 0 || excessWater > 0)) {
-            previous = superheated ? SteamFuel.SUPERHEATED : SteamFuel.STEAM;
-        }
+        SteamFuel previous = currentFuel();
         if (fuel != null && previous != null && previous != fuel) return true;
         if (pendingWater == 0 && pendingSteam == 0 && steamAccount.pendingCoolant() == 0) return true;
         int waterBefore = pendingWater;
@@ -867,7 +859,6 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         nbt.setInteger("energyCredit", energyCredit);
         nbt.setTag("steamFuelAccount", steamAccount.save());
         nbt.setInteger("paidSteam", paidSteam);
-        nbt.setInteger("excessWater", excessWater);
         nbt.setInteger("pendingWater", pendingWater);
         nbt.setInteger("materialTier", mMaterialTier);
         nbt.setInteger("pendingSteam", pendingSteam);
@@ -885,7 +876,6 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         energyCredit = nbt.getInteger("energyCredit");
         steamAccount.load(nbt.getCompoundTag("steamFuelAccount"));
         paidSteam = nbt.getInteger("paidSteam");
-        excessWater = nbt.getInteger("excessWater");
         pendingWater = nbt.getInteger("pendingWater");
         mMaterialTier = nbt.getInteger("materialTier");
         pendingSteam = nbt.getInteger("pendingSteam");

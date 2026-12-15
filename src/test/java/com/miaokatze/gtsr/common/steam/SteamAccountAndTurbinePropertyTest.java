@@ -383,7 +383,9 @@ class SteamAccountAndTurbinePropertyTest {
     void maximumSteamAndCarriedWaterProduceAnExactRepresentableReturn() {
         SteamFuelAccount account = new SteamFuelAccount();
         account.credit(SteamFuel.STEAM, Long.MAX_VALUE, 1);
-        account.importLegacyCooling(1, 0);
+        NBTTagCompound persisted = account.save();
+        persisted.setInteger("water", 1);
+        account.load(persisted);
         assertEquals(57646075230342348L, account.predictedCoolant(SteamFuel.STEAM, Long.MAX_VALUE, 1));
         assertTrue(account.spend(SteamFuel.STEAM, Long.MAX_VALUE, 1));
         NBTTagCompound after = account.save();

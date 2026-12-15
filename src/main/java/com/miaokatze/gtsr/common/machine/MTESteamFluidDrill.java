@@ -27,7 +27,6 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
@@ -390,8 +389,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         updateAllHatchTextures();
     }
 
-    private static final int HIGH_STEAM_PER_SECOND = 4_000;
-
     private int getSteamPerSecond() {
         return steamPerCycle(mSetTier, mOutputMode);
     }
@@ -399,10 +396,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     private static int steamPerCycle(int tier, int mode) {
         int materialRate = BASE_STEAM_PER_CYCLE[OrdinarySteamMaterials.index(tier)];
         return mode >= 2 ? 4 * materialRate : materialRate;
-    }
-
-    private int getEfficiencyIncrease() {
-        return EFFICIENCY_GAIN[OrdinarySteamMaterials.index(mSetTier)];
     }
 
     @Override
@@ -414,21 +407,16 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         if (getBaseMetaTileEntity() != null && getBaseMetaTileEntity().isClientSide()) return syncedOutput;
         if (mMaxProgresstime > 0 && cycleOutput > 0) return cycleOutput * cycleWorkPerTick;
         if (receiptFuel != null) return receiptOutput * receiptWorkPerTick;
-        if (steamPayment.prepaid() > 0) return outputForSteam(steamPayment.superheated());
         if (batchCyclesLeft > 0) {
-            return outputForSteam(batchTier, batchModeIndex, false) * SteamFluidDrillCycle.workPerTick(batchFuel);
+            return outputForSteam(batchTier, batchModeIndex) * SteamFluidDrillCycle.workPerTick(batchFuel);
         }
-        return outputForSteam(false) * SteamFluidDrillCycle.workPerTick(selectCycleFuel());
+        return outputForSteam(mSetTier, mOutputMode) * SteamFluidDrillCycle.workPerTick(selectCycleFuel());
     }
 
-    private int outputForSteam(boolean heated) {
-        return outputForSteam(mSetTier, mOutputMode, heated);
-    }
-
-    private int outputForSteam(int tier, int mode, boolean heated) {
+    private int outputForSteam(int tier, int mode) {
         boolean nether = getBaseMetaTileEntity() != null && getBaseMetaTileEntity().getWorld() != null
             && getBaseMetaTileEntity().getWorld().provider.dimensionId == -1;
-        return SteamFluidDrillCycle.output(tier, mEfficiency, mode, nether, heated);
+        return SteamFluidDrillCycle.output(tier, mEfficiency, mode, nether);
     }
 
     public boolean isDisplayedSuperheated() {
@@ -471,17 +459,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         return reusableSteamSources;
     }
 
-    private int availableSteam(boolean heated) {
-        FluidStack request = heated ? FluidRegistry.getFluidStack("ic2superheatedsteam", getSteamPerSecond())
-            : Materials.Steam.getGas(getSteamPerSecond());
-        return GTSRHatchFluidAccess.probeWorkingFluid(steamSources(), mDualInputHatches, request);
-    }
-
-    private int selectSteam() {
-        if (steamPayment.isUncertain()) return 0;
-        return steamPayment.select(getSteamPerSecond(), availableSteam(false), availableSteam(true));
-    }
-
     private SteamFuel selectCycleFuel() {
         if (steamPayment.isUncertain()) return null;
         int cost = getSteamPerSecond();
@@ -500,10 +477,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         return required == 0
             || GTSRHatchFluidAccess.probeWorkingFluid(sources, mDualInputHatches, new FluidStack(fluid, required))
                 >= required;
-    }
-
-    private FluidStack[] getOutputFluid(int amount) {
-        return getOutputFluid(amount, mOutputMode);
     }
 
     private FluidStack[] getOutputFluid(int amount, int mode) {
@@ -563,7 +536,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                 return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
             }
         }
-        if (receiptFuel == null && steamPayment.prepaid() > 0) return finishLegacyDrillPayment();
         if (receiptFuel == null && batchCyclesLeft > 0
             && (batchTier != mSetTier
                 || !canStartCycle(batchFuel, batchTier, steamPerCycle(batchTier, batchModeIndex), steamSources()))) {
@@ -589,7 +561,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         }
         int mode = receiptFuel != null ? receiptMode : continuingBatch ? batchModeIndex : mOutputMode;
         int tier = receiptFuel != null ? receiptTier : continuingBatch ? batchTier : mSetTier;
-        int waterOutput = receiptFuel == null ? outputForSteam(tier, mode, false) : receiptOutput;
+        int waterOutput = receiptFuel == null ? outputForSteam(tier, mode) : receiptOutput;
         FluidStack[] output = getOutputFluid(waterOutput, mode);
         if (outputBlocked(output)) {
             if (receiptFuel == null) batchCyclesLeft = 0;
@@ -690,66 +662,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             .setFluidOutputs(output)
             .build()
             .isFluidFull();
-    }
-
-    /** A withdrawal started by a pre-upgrade save retains its original steam identity and output rule. */
-    private CheckRecipeResult finishLegacyDrillPayment() {
-        if (steamPayment.isUncertain()) return uncertainPaymentResult();
-        int fuel = selectSteam();
-        if (fuel == 0) {
-            mEfficiency = 0;
-            return CheckRecipeResultRegistry.NO_RECIPE;
-        }
-        boolean isSuperheated = fuel == 2;
-        int waterOutput = outputForSteam(isSuperheated);
-        FluidStack[] output = getOutputFluid(waterOutput);
-
-        if (outputBlocked(output)) {
-            mOutputFluids = null;
-            mMaxProgresstime = 0;
-            return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
-        }
-
-        boolean stateChanged = false;
-        int remaining = Math.max(0, getSteamPerSecond() - steamPayment.prepaid());
-        if (remaining > 0) {
-            FluidStack request = isSuperheated ? FluidRegistry.getFluidStack("ic2superheatedsteam", remaining)
-                : Materials.Steam.getGas(remaining);
-            // Record each actual receipt immediately; a short network withdrawal cannot disappear or produce a batch.
-            final boolean[] paymentMutated = { false };
-            boolean confirmed = steamPayment.attemptPayment(remaining, isSuperheated, () -> {
-                paymentMutated[0] = true;
-                GTSRHatchFluidAccess.payWorkingFluid(
-                    steamSources(),
-                    mDualInputHatches,
-                    request,
-                    paid -> { steamPayment.paid(paid, isSuperheated); });
-            });
-            stateChanged = paymentMutated[0];
-            if (!confirmed) {
-                if (stateChanged) markDirty();
-                return uncertainPaymentResult();
-            }
-        }
-        if (steamPayment.prepaid() < getSteamPerSecond()) {
-            mOutputFluids = null;
-            mMaxProgresstime = 0;
-            mEfficiency = 0;
-            if (stateChanged) markDirty();
-            return CheckRecipeResultRegistry.NO_RECIPE;
-        }
-        steamPayment.spend(getSteamPerSecond());
-        cycleOutput = waterOutput;
-        cycleFuel = null;
-        cycleWorkPerTick = 1;
-        cycleSuperheated = isSuperheated;
-        mMaxProgresstime = SteamFluidDrillCycle.TICKS;
-        mEfficiencyIncrease = getEfficiencyIncrease();
-        SteamCoolingSupport.pushCoolingProducts((ICoolingHatchHolder) this, getSteamPerSecond(), isSuperheated);
-        mOutputFluids = output;
-        markDirty();
-        updateSlots();
-        return CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
     private CheckRecipeResult uncertainPaymentResult() {
@@ -927,18 +839,20 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
         receiptMode = aNBT.getInteger("gtsrDrillReceiptMode");
         receiptTier = aNBT.getInteger("gtsrDrillReceiptTier");
         receiptEfficiency = aNBT.getInteger("gtsrDrillReceiptEfficiency");
-        boolean invalidReceipt = receiptFuel != null && (receiptPrice <= 0 || receiptPrice > MAX_PHYSICAL_PAYMENT
-            || receiptOutput <= 0
-            || receiptMode < 0
-            || receiptMode > 3
-            || !receiptFuel.isAllowed(receiptTier)
-            || receiptEfficiency <= 0);
+        int prepaid = aNBT.getInteger("gtsrDrillPaidSteam");
+        boolean invalidReceipt = receiptFuel == null ? prepaid > 0
+            : (receiptPrice <= 0 || receiptPrice > MAX_PHYSICAL_PAYMENT
+                || receiptOutput <= 0
+                || receiptMode < 0
+                || receiptMode > 3
+                || !receiptFuel.isAllowed(receiptTier)
+                || receiptEfficiency <= 0);
         steamPayment.restore(
-            aNBT.getInteger("gtsrDrillPaidSteam"),
+            prepaid,
             aNBT.getBoolean("gtsrDrillPaidSuperheated"),
             aNBT.getBoolean("gtsrDrillPaymentUncertain") || invalidReceipt,
             aNBT.getInteger("gtsrDrillUnresolvedRequest"),
-            receiptFuel == null ? HIGH_STEAM_PER_SECOND : MAX_PHYSICAL_PAYMENT);
+            MAX_PHYSICAL_PAYMENT);
         cycleOutput = Math.max(0, aNBT.getInteger("gtsrDrillCycleOutput"));
         cycleSuperheated = aNBT.getBoolean("gtsrDrillCycleSuperheated");
         if (cycleOutput == 0 && mMaxProgresstime > 0

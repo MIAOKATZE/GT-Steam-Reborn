@@ -32,16 +32,7 @@ public final class GtnlSelectionContract {
         check(output.resolve("pipeless"), true, false, true, false, true);
         check(output.resolve("both"), true, true, true, true, true);
         check(output.resolve("absent"), false, true, true, false, false);
-        Path legacy = output.resolve("legacy");
-        Files.createDirectories(legacy.resolve("config"));
-        Files.write(legacy.resolve("config/gtsr.cfg"), configuration(true, false).getBytes(StandardCharsets.UTF_8));
-        check(legacy, true, null, null, true, false);
-        Path currentWins = output.resolve("current-wins");
-        Files.createDirectories(currentWins.resolve("config"));
-        Files.write(currentWins.resolve("config/gtsr.cfg"), configuration(true, true).getBytes(StandardCharsets.UTF_8));
-        check(currentWins, true, false, false, false, false);
-        System.out.println(
-            "PASS optional Mixin selection: disk flags, defaults, independent switches, absence and legacy precedence");
+        System.out.println("PASS optional Mixin selection: disk flags, defaults, independent switches and absence");
     }
 
     private static void check(Path game, boolean present, Boolean enhancement, Boolean pipeless,

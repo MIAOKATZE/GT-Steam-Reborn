@@ -492,7 +492,7 @@ final class TestLabHeavySteamTurbineProbe {
             restored.loadNBTData(saved);
             NBTTagCompound roundTrip = new NBTTagCompound();
             restored.saveNBTData(roundTrip);
-            for (String key : new String[] { "energyCredit", "paidSteam", "excessWater", "pendingWater", "pendingSteam",
+            for (String key : new String[] { "energyCredit", "paidSteam", "pendingWater", "pendingSteam",
                 "materialTier", "turbineEfficiency", "workingTicks", "idleTicks", "fullFlowTicks" })
                 require(saved.getInteger(key) == roundTrip.getInteger(key), "NBT changed " + key);
             require(saved.getBoolean("superheated") == roundTrip.getBoolean("superheated"), "NBT changed fuel type");
