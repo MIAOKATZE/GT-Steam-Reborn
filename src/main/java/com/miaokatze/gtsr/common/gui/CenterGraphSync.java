@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.gui;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
@@ -557,38 +558,17 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private int apply(Action action, long revision, long id, int a, int b, String text) {
         if (!machine.canEditGraphs(player)) return RES_READ_ONLY;
         if (machine.graphRevision() != revision) return RES_STALE;
-        List<CenterGraph> graphs = new ArrayList<>(machine.graphSnapshot());
         try {
             if (action == Action.PRESET_BUNDLE) {
                 String[] fields = text.split("\n", 4);
                 var preset = CenterPresets.get(fields[0]);
-                if (fields.length != 1 && fields.length != preset.chainCount() + 1) return RES_INVALID;
-                if (graphs.size() + preset.chainCount() > machine.graphCapacity()) return RES_CAPACITY;
-                long baseId = 1L;
-                for (CenterGraph existing : graphs) if (existing.id >= baseId) baseId = existing.id + 1L;
-                List<CenterGraph> bundle = preset.buildBundle(baseId);
-                for (int c = 0; c < bundle.size(); c++) {
-                    CenterGraph item = bundle.get(c);
-                    String baseName = fields.length == 1 ? item.name : fields[c + 1].trim();
-                    if (baseName.isEmpty() || baseName.length() > 32
-                        || baseName.chars()
-                            .anyMatch(Character::isISOControl))
-                        return RES_INVALID;
-                    String uniqueName = baseName;
-                    for (int suffix = 2; nameTaken(graphs, uniqueName); suffix++) {
-                        uniqueName = trimName(baseName, " " + suffix);
-                    }
-                    graphs.add(
-                        uniqueName.equals(item.name) ? item
-                            : item.reconfigure(
-                                uniqueName,
-                                item.priority,
-                                item.enabled,
-                                item.rules(),
-                                item.nodes,
-                                item.entryRoutes()));
-                }
-            } else if (action == Action.ADD) {
+                String[] names = Arrays.copyOfRange(fields, 1, fields.length);
+                if (machine.importGraphPreset(player, revision, preset, names)) return RES_OK;
+                return machine.graphSnapshot()
+                    .size() + preset.chainCount() > machine.graphCapacity() ? RES_CAPACITY : RES_INVALID;
+            }
+            List<CenterGraph> graphs = new ArrayList<>(machine.graphSnapshot());
+            if (action == Action.ADD) {
                 if (graphs.size() >= machine.graphCapacity()) return RES_CAPACITY;
                 boolean hasFallback = graphs.stream()
                     .anyMatch(g -> g.enabled && g.fallback());
@@ -692,16 +672,6 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private static void remember(Deque<Change> history, Change change) {
         if (history.size() >= MAX_HISTORY) history.removeFirst();
         history.addLast(change);
-    }
-
-    private static boolean nameTaken(List<CenterGraph> graphs, String name) {
-        for (CenterGraph graph : graphs) if (graph.name.equals(name)) return true;
-        return false;
-    }
-
-    private static String trimName(String base, String suffix) {
-        int maxBase = Math.max(1, 32 - suffix.length());
-        return (base.length() > maxBase ? base.substring(0, maxBase) : base) + suffix;
     }
 
     static CenterGraph replace(CenterGraph graph, Action action, int a, int b, String text) {

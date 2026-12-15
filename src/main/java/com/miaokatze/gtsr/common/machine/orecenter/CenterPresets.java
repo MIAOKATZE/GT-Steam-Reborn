@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine.orecenter;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -60,6 +61,33 @@ public final class CenterPresets {
             return Collections.unmodifiableList(builder.apply(baseGraphId));
         }
 
+        List<CenterGraph> appendTo(List<CenterGraph> existing, long nextId, String... names) {
+            if (names.length != 0 && names.length != chainCount)
+                throw new IllegalArgumentException("Preset name count");
+            List<CenterGraph> bundle = buildBundle(nextId);
+            List<CenterGraph> result = new ArrayList<>(existing);
+            for (int i = 0; i < bundle.size(); i++) {
+                CenterGraph item = bundle.get(i);
+                String base = names.length == 0 ? item.name : names[i].trim();
+                if (base.isEmpty() || base.length() > 32
+                    || base.chars()
+                        .anyMatch(Character::isISOControl))
+                    throw new IllegalArgumentException("Invalid preset name");
+                String name = base;
+                for (int suffix = 2; nameTaken(result, name); suffix++) name = trimName(base, " " + suffix);
+                result.add(
+                    name.equals(item.name) ? item
+                        : item.reconfigure(
+                            name,
+                            item.priority,
+                            item.enabled,
+                            item.rules(),
+                            item.nodes,
+                            item.entryRoutes()));
+            }
+            return result;
+        }
+
         /** Builds the primary chain of this preset with the given display name for single-chain preview or import. */
         public CenterGraph graph(String customName) {
             CenterGraph primary = buildBundle(1L).get(0);
@@ -72,6 +100,16 @@ public final class CenterPresets {
                 primary.nodes,
                 primary.entryRoutes());
         }
+    }
+
+    private static boolean nameTaken(List<CenterGraph> graphs, String name) {
+        for (CenterGraph graph : graphs) if (graph.name.equals(name)) return true;
+        return false;
+    }
+
+    private static String trimName(String base, String suffix) {
+        int maxBase = Math.max(1, 32 - suffix.length());
+        return (base.length() > maxBase ? base.substring(0, maxBase) : base) + suffix;
     }
 
     public static List<Preset> all() {

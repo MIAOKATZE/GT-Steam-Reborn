@@ -1373,6 +1373,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         return quick ? "gtsr.wand.debug.build_started" : "gtsr.wand.debug.applied";
     }
 
+    /** Only registered presets may allocate a linked bundle. Ordinary edits must still reference known IDs. */
+    public boolean importGraphPreset(EntityPlayer player, long expectedRevision, CenterPresets.Preset preset,
+        String[] names) {
+        if (!canEditGraphs(player) || expectedRevision != graphRevision
+            || !preset.importable()
+            || graphs.size() + preset.chainCount() > graphCapacity()) return false;
+        return setGraphs(preset.appendTo(graphs, nextGraphId, names));
+    }
+
     public boolean applyGraphEdit(EntityPlayer player, long expectedRevision, List<CenterGraph> edit) {
         if (!canEditGraphs(player) || expectedRevision != graphRevision) return false;
         Set<Long> known = new HashSet<>();

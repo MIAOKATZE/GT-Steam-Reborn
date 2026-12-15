@@ -147,4 +147,30 @@ class CenterSteadyStatePropertyTest {
             nextBaseId += bundle.size() + 1L;
         }
     }
+
+    @Property(tries = 64)
+    void presetImportKeepsLinkedIdsAfterDeletion(@ForAll @IntRange(min = 4, max = 1000000) int next) {
+        var preset = CenterPresets.get("ore-mpmc");
+        var original = preset.appendTo(Collections.emptyList(), 1, "MPMC 主线", "MPMC 离心");
+        var result = preset.appendTo(original, next, "MPMC 主线", "MPMC 离心");
+        assertEquals(2, original.size());
+        assertEquals(4, result.size());
+        assertSame(original.get(0), result.get(0));
+        assertEquals(next, result.get(2).id);
+        assertEquals(next + 1, result.get(3).id);
+        assertEquals("MPMC 主线 2", result.get(2).name);
+        assertEquals("MPMC 离心 2", result.get(3).name);
+        assertEquals(next + 1, result.get(2).nodes.get(3).handoffGraphId);
+        assertTrue(CenterGraph.validateAcyclic(result).valid);
+    }
+
+    @Example
+    void invalidSecondNameCannotAppendHalfAPreset() {
+        var preset = CenterPresets.get("ore-mpmc");
+        List<CenterGraph> graphs = new ArrayList<>();
+        assertThrows(IllegalArgumentException.class, () -> preset.appendTo(graphs, 1, "main", " "));
+        assertThrows(IllegalArgumentException.class, () -> preset.appendTo(graphs, 1, "main"));
+        assertThrows(IllegalArgumentException.class, () -> preset.appendTo(graphs, Integer.MAX_VALUE));
+        assertTrue(graphs.isEmpty());
+    }
 }
