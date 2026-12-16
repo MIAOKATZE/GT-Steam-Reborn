@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "gtVersion": "5.09.54.277",
-  "gtArtifactSha256": "88a0ac96a01e11fa04f738784722ecf27d4c72488973ff41eeb1399a167801e7",
+  "gtVersion": "5.09.54.279",
+  "gtArtifactSha256": "279cfc87499938a7dc375f04c09a26de5ceaf1bf481e5dbbb785c64e2a9125eb",
   "sourceHashFormat": "utf8-lf",
-  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. The 2026-11-30 changes add GT registration for standalone steam casings before the existing callback, a separate steam component crafting group, and a visual observer after the center work tick. Multi-amp energy hatch support changes port acceptance, binding, counting, and the pre-debit energy check. The six-grade steam work adds pressure hatch and hub unit registrations around the existing center registry, extends the center tower grades and port acceptance, and snapshots accelerated budgets after native recipe admission. The revised center settlement fixes duration and physical steam quotes at admission and retains saved settlement modes. The follow-up moves only the 17 grade-III assembly lines to Core 0.2.33 native registration. CommonProxy submits in PostInit after local item and machine registration. GT moves its own container to the end of the active mod list during preInit. Core executes the callback at the end of GT postInit through sAfterGTPostload, after provider postInit and before LoadComplete consumers. GT and GT++ ingredients use the reviewed earlier producers. The item/recipe gate, inputs, research and provider definitions stay the same. The first-tick queue still creates the grade-I/II recipes and shells. The 2026-12-02 recipe update replaces six legacy GT++ grade-III controllers with the factory controllers registered by LoaderMetaTileEntities.registerMultiblockControllers. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope. The 2026-12-06 audit covers the client exhaust proxy, the 24 paired machine registrations and the independent controller conversion group. The 2026-12-13 Wave 3F audit covers MTEMineralIntegrationCenter steady-state hibernation gates (edge-triggered active/firebox sync, installedModuleCount guard, zero-allocation empty-admission pre-check, fast-path steam tank extraction) without changing any registration, item, recipe, or lifecycle order. Ore center ingredients, machine registration and the research recipe callbacks retain their original order. The 2026-12-13 Wave 4 audit retires the legacy Processing Cluster (removing MetaTileEntityID 351-364 with tombstone reservation guard, ClusterRecipes, and cluster machine registrations) while extracting shared SteamGrade/BoosterType/GtsrTranslatableStructureError/TieredCasingSupport into common.machine.base; all Ore Integration Center ingredients, registrations, and 24 other [OLD] items remain untouched. The 2026-12-13 Phase II Lane D update reprices the 21 Mid/Core module recipes (adding CriticalSteamEntangledSingularity via ItemLoader.registerCriticalSteamEntangledSingularity and removing the three unused legacy solid ItemList.Machine_{LV,HV,IV}_Extractor references -> 74 direct enums) and updates the display name in MachineLoader without altering any registration order or registry IDs. The 2026-12-14 Step 0 (v2.2.35) audit covers MTEMineralIntegrationCenter P0 defect fixes (atomic physical-before-ME debit rollback, maxAcceptedSteamSpeedTenths planning/commit parity, exception-safe ejectBatch buffer clearing, and CenterPhase2Logic SSOT) without altering any registration, item, recipe, or lifecycle order. The 2026-12-14 Step 1 (v2.2.36) audit covers MTEMineralIntegrationCenter ChainCompiler/planEpoch fast-path wiring, epoch invalidation on graph/route cache rebuilds, expanded planner diagnostic details (energy voltage tier label, coil heat capacity, missing fluid, chain target), and getInfoData/getWailaBody telemetry without altering any registration, item, recipe, commit/ejectBatch bytecode topology, or lifecycle order. The 2026-12-14 Step 2 (v2.2.37) audit covers MTEMineralIntegrationCenter single-tick atomic startup via CenterSingleTickKernel and CenterHatchIO, exponential backoff with dual-channel wakeUp, 20t batched markDirty/drainCooling with boundary flushes, and Strangler Fig retention of legacy Admission/Slot/FluidSlot/FluidFragments shells and commit/ejectBatch ASM bytecode topology without altering any registration, item, recipe, or lifecycle order. The 2026-12-14 Step 3 (v2.2.38) audit covers MTEMineralIntegrationCenter physical ablation of the legacy 10t state machine and dead shells plus OreIntegrationCenterRecipes tier-1/tier-2 chemical reactor ingredient swap (same audited enums) without altering any registration, item, recipe set, or lifecycle order.",
+  "reviewBasis": "Manual audit of registration producers and normal lifecycle ordering for the exact .277 dependency (2026-11-29). Fingerprints bind the source and provider bytecode used for this review. The controller changes since bc8da5f5 cover the pending output limit, long output capacity checks, and pre-debit native fluid staging. The 2026-11-30 changes add GT registration for standalone steam casings before the existing callback, a separate steam component crafting group, and a visual observer after the center work tick. Multi-amp energy hatch support changes port acceptance, binding, counting, and the pre-debit energy check. The six-grade steam work adds pressure hatch and hub unit registrations around the existing center registry, extends the center tower grades and port acceptance, and snapshots accelerated budgets after native recipe admission. The revised center settlement fixes duration and physical steam quotes at admission and retains saved settlement modes. The follow-up moves only the 17 grade-III assembly lines to Core 0.2.33 native registration. CommonProxy submits in PostInit after local item and machine registration. GT moves its own container to the end of the active mod list during preInit. Core executes the callback at the end of GT postInit through sAfterGTPostload, after provider postInit and before LoadComplete consumers. GT and GT++ ingredients use the reviewed earlier producers. The item/recipe gate, inputs, research and provider definitions stay the same. The first-tick queue still creates the grade-I/II recipes and shells. The 2026-12-02 recipe update replaces six legacy GT++ grade-III controllers with the factory controllers registered by LoaderMetaTileEntities.registerMultiblockControllers. Full mod initialization, transformed runtime classes, and arbitrary configurations are outside the audit scope. The 2026-12-06 audit covers the client exhaust proxy, the 24 paired machine registrations and the independent controller conversion group. The 2026-12-13 Wave 3F audit covers MTEMineralIntegrationCenter steady-state hibernation gates (edge-triggered active/firebox sync, installedModuleCount guard, zero-allocation empty-admission pre-check, fast-path steam tank extraction) without changing any registration, item, recipe, or lifecycle order. Ore center ingredients, machine registration and the research recipe callbacks retain their original order. The 2026-12-13 Wave 4 audit retires the legacy Processing Cluster (removing MetaTileEntityID 351-364 with tombstone reservation guard, ClusterRecipes, and cluster machine registrations) while extracting shared SteamGrade/BoosterType/GtsrTranslatableStructureError/TieredCasingSupport into common.machine.base; all Ore Integration Center ingredients, registrations, and 24 other [OLD] items remain untouched. The 2026-12-13 Phase II Lane D update reprices the 21 Mid/Core module recipes (adding CriticalSteamEntangledSingularity via ItemLoader.registerCriticalSteamEntangledSingularity and removing the three unused legacy solid ItemList.Machine_{LV,HV,IV}_Extractor references -> 74 direct enums) and updates the display name in MachineLoader without altering any registration order or registry IDs. The 2026-12-14 Step 0 (v2.2.35) audit covers MTEMineralIntegrationCenter P0 defect fixes (atomic physical-before-ME debit rollback, maxAcceptedSteamSpeedTenths planning/commit parity, exception-safe ejectBatch buffer clearing, and CenterPhase2Logic SSOT) without altering any registration, item, recipe, or lifecycle order. The 2026-12-14 Step 1 (v2.2.36) audit covers MTEMineralIntegrationCenter ChainCompiler/planEpoch fast-path wiring, epoch invalidation on graph/route cache rebuilds, expanded planner diagnostic details (energy voltage tier label, coil heat capacity, missing fluid, chain target), and getInfoData/getWailaBody telemetry without altering any registration, item, recipe, commit/ejectBatch bytecode topology, or lifecycle order. The 2026-12-14 Step 2 (v2.2.37) audit covers MTEMineralIntegrationCenter single-tick atomic startup via CenterSingleTickKernel and CenterHatchIO, exponential backoff with dual-channel wakeUp, 20t batched markDirty/drainCooling with boundary flushes, and Strangler Fig retention of legacy Admission/Slot/FluidSlot/FluidFragments shells and commit/ejectBatch ASM bytecode topology without altering any registration, item, recipe, or lifecycle order. The 2026-12-14 Step 3 (v2.2.38) audit covers MTEMineralIntegrationCenter physical ablation of the legacy 10t state machine and dead shells plus OreIntegrationCenterRecipes tier-1/tier-2 chemical reactor ingredient swap (same audited enums) without altering any registration, item, recipe set, or lifecycle order. The 2026-12-16 GTNH 2.9.3 audit verifies exact GT5-Unofficial 5.09.54.279 provider bytecode: 29 of 35 provider classes are byte-identical to .277, and the 6 changed classes (GTMod, ItemList, CommonMetaTileEntity, ItemIntegratedCircuit, MetaGeneratedItem01, GTplusplus) preserve all audited enums, producers, and preInit/postInit lifecycle ordering.",
   "noAutomaticRefresh": true,
   "sourceSha256": {
     "src/main/java/com/miaokatze/gtsr/main/CommonProxy.java": "bf5afe666f1d176b23ad6779bbe9d8a67792a463654d2766d2fce5f4cc2a4707",
@@ -20,11 +20,15 @@
   "providerClassSha256": {
     "gregtech/GTMod": [
       "40cfa462027e622e84487b47a36c0e2c1d0d0b8a6bd2bed992b9a4ba1795c83b",
-      "5d1efa51a34000705c85e2f4daa4e35cf4b8a3ccb7958a755a9dc15ed23b502e"
+      "5d1efa51a34000705c85e2f4daa4e35cf4b8a3ccb7958a755a9dc15ed23b502e",
+      "19f4fbed1d904e99677d02096c5834ba642c6d61978aaabea214eb331c41ec27",
+      "5bc541ed0cbad0954d9ae7251a2b82e9807926b0196855a7cd255be1d924ad2e"
     ],
     "gregtech/api/enums/ItemList": [
       "d732d6af47c287789f6136bc24a3fcde86957b600147faed9ff4526447cda086",
-      "7525bac97deb47af5b0456fecb80bb0b1be3370118ed97bca9350a2d571913a2"
+      "7525bac97deb47af5b0456fecb80bb0b1be3370118ed97bca9350a2d571913a2",
+      "e551713ac85977ede1e645b2b1e35033bcb63455a126821d2fa7df8a3dd80232",
+      "8cef386e2ec8e121eb4f7665bcac39a08ac59b6d570963a8940e647b5b7fddca"
     ],
     "gregtech/api/enums/Materials": [
       "f940daf21803ea4ecb3e3fcaa80669f56b71ecbb56ecfb134a43763b1e04f6ff",
@@ -47,7 +51,9 @@
     ],
     "gregtech/api/metatileentity/CommonMetaTileEntity": [
       "85b45464d4c3a2078a0b9be9648b3fd5bdc763e84d3b5f8a0eea94956472f0f5",
-      "f22ce8f8879c777abce1616f1371960aba935f9a2fcd994f5c792eb81c566249"
+      "f22ce8f8879c777abce1616f1371960aba935f9a2fcd994f5c792eb81c566249",
+      "7d41bc8ad7a51b3a2f53b6ed7591f25b1fc36fcdc12e87dd5b618717538623af",
+      "dee1f13a4db594c47cf3208358bee2e5a4023c5352768341c2f4dafb6ea7e20d"
     ],
     "gregtech/api/metatileentity/MetaTileEntity": [
       "c86c1f59f3b2734b63bbd4e00ed20939c508d414a5040309d3d09de08896ffbf",
@@ -75,11 +81,16 @@
     ],
     "gregtech/common/items/ItemIntegratedCircuit": [
       "501d88cf7488b02a83e38871c083d60bcc5134472280497bc7076f93dc08eb56",
-      "a1e3d527809320cc4ec1cea78d81002d2c46063d714e8c95b64f1b28c19f6029"
+      "a1e3d527809320cc4ec1cea78d81002d2c46063d714e8c95b64f1b28c19f6029",
+      "13cecf38c4a46102a8a2c3be36cf525220ed3474175b755d79df9c537d67a12d",
+      "222d37a5b97992cd982284af46f6610043d927934dbfb0d5ac438e45c653d3dd"
     ],
     "gregtech/common/items/MetaGeneratedItem01": [
       "1b2111f4d150b76bf28e0825405acd188f98c44b0885927fc289cb1cb8b385ac",
-      "fba3038d2e3bcbd951762a4c6bc0afb13f6821e68b968b9bc6d3292cccf37d33"
+      "fba3038d2e3bcbd951762a4c6bc0afb13f6821e68b968b9bc6d3292cccf37d33",
+      "84a170889673ffa47d5b46c3897e99cc69341c82f40cce3140e13f4911a31f01",
+      "464e854412a0aaefd4bc0e33056a40f5bdfa466372005f8fb6141ec8ac278a73",
+      "f0e96ba5fd3f49e37ee53c4468db09b19a1201d372355404dc504294557e8fab"
     ],
     "gregtech/common/items/MetaGeneratedItem02": [
       "6b60f8151ed411c58805e3e38e13180a8495cb43dfccbb137e190a98970a75d3",
@@ -98,7 +109,8 @@
       "7ddfbb9f50e47de6c97f50fc26ffa6928edc88d7714075c503bb49d190a1ded9"
     ],
     "gtPlusPlus/GTplusplus": [
-      "af6b5b68fbbe9913996064b7eb9252fa2bde0b2b1fb239911a4d1c3627388a99"
+      "af6b5b68fbbe9913996064b7eb9252fa2bde0b2b1fb239911a4d1c3627388a99",
+      "402a65998dfdeec0c60252d801b634a84109e82ac410ff6832243fb704da7df4"
     ],
     "gtPlusPlus/core/common/CommonProxy": [
       "aa562873e6c6314c82134136957980da82f0ada57e4d0cd093ca09dbf2037441"

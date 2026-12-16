@@ -1,7 +1,7 @@
-"""Dispatch the actual modern Gradle-compiled production GUI bytecode on all three controlled API shapes.
+"""Dispatch the actual modern Gradle-compiled production GUI bytecode on all four controlled API shapes.
 
 These deliberately small fixtures verify JVM linkage and the slot's delegated callbacks, not Minecraft drag/drop.
-Frozen upstream source: GT5-Unofficial tags 5.09.54.265/.275/.277, MTEDigitalTankBaseGui and
+Frozen upstream source: GT5-Unofficial tags 5.09.54.265/.275/.277/.279, MTEDigitalTankBaseGui and
 MTEMachineWithFluidScreenBaseGui. Real dependency compilation is a separate Gradle check.
 """
 from pathlib import Path
@@ -141,7 +141,7 @@ def run():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
     print("Using actual Gradle production GUI classes:", ", ".join(p.name for p in production))
-    for version in ("2.9.0", "2.9.1", "2.9.2"):
+    for version in ("2.9.0", "2.9.1", "2.9.2", "2.9.3"):
         if version == "2.9.0":
             base.write_text(BASE.replace("HOOK", "protected FluidSlot createFluidSlot(ModularPanel p,PanelSyncManager s,IFluidTank t){throw new AssertionError();}").replace("CALL", "createFluidSlot(null,null,null)"), encoding="utf-8")
         else:

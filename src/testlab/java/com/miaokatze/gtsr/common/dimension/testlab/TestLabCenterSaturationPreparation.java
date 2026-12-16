@@ -116,7 +116,7 @@ final class TestLabCenterSaturationPreparation {
                 .equals(tag.getCompoundTag("Graph")))
             throw new IOException(
                 "Preparation receipt must match this GTSR/Core/GT/graph and come from a different JVM");
-        if (!gtVersion().endsWith(".277")) throw new IOException("Saturation acceptance requires GT .277");
+        if (!"5.09.54.279".equals(gtVersion())) throw new IOException("Saturation acceptance requires GT 5.09.54.279");
         return tag;
     }
 }

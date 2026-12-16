@@ -98,6 +98,6 @@ tasks.register('verifyGTNHPlatformLinkage') {
 
 tasks.register('resolveGTNHCompatibilityFixtures') {
     group = 'verification'
-    description = 'Resolve and fingerprint isolated GTNH 2.9.0/2.9.1/2.9.2 fixture graphs (no game launch).'
+    description = 'Resolve and fingerprint isolated GTNH 2.9.0/2.9.1/2.9.2/2.9.3 fixture graphs (no game launch).'
     dependsOn(profiles.values())
 }

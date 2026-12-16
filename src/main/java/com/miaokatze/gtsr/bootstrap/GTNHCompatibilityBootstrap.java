@@ -23,8 +23,9 @@ public final class GTNHCompatibilityBootstrap {
         String version = gregtech == null ? "missing" : gregtech.getVersion();
         String profile = profileFor(version);
         if (profile == null) {
-            GTSteamReborn.LOG
-                .warn("[GTSR] Unverified GregTech environment {}; expected GTNH 2.9.0–2.9.2 (.265/.275/.277)", version);
+            GTSteamReborn.LOG.warn(
+                "[GTSR] Unverified GregTech environment {}; expected GTNH 2.9.0–2.9.3 (.265/.275/.277/.279)",
+                version);
         } else {
             GTSteamReborn.LOG.info("[GTSR] Compatibility profile GTNH {} (GregTech {})", profile, version);
         }
@@ -35,6 +36,7 @@ public final class GTNHCompatibilityBootstrap {
         if ("5.09.54.265".equals(version)) return "2.9.0";
         if ("5.09.54.275".equals(version)) return "2.9.1";
         if ("5.09.54.277".equals(version)) return "2.9.2";
+        if ("5.09.54.279".equals(version)) return "2.9.3";
         return null;
     }
 }

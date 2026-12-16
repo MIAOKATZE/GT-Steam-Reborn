@@ -68,7 +68,7 @@ public final class AggregatorNativeRegression {
     private static ItemStack end;
 
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch(AggregatorNativeRegression.class.getName(), "5.09.54.277");
+        Issue37RegistrationRegression.launch(AggregatorNativeRegression.class.getName(), "5.09.54.279");
     }
 
     public static void run(String version) throws Exception {

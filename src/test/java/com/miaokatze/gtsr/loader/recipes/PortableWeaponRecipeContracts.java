@@ -261,7 +261,7 @@ public final class PortableWeaponRecipeContracts {
         // The published dev jar inlines/removes GT_Version; its Mod annotation retains the actual artifact version.
         String version = GTMod.class.getAnnotation(cpw.mods.fml.common.Mod.class)
             .version();
-        check("5.09.54.277".equals(version), "native GT dependency is .277: " + version);
+        check("5.09.54.279".equals(version), "native GT dependency is .279: " + version);
         System.out.println(
             "SOURCE GT " + GTRecipe.class.getProtectionDomain()
                 .getCodeSource()

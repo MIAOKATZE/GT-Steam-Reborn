@@ -35,9 +35,16 @@ public final class MachineHistoryPanelContract {
         Field singleton = MachineHistoryFactory.class.getDeclaredField("INSTANCE"); singleton.setAccessible(true);
         MachineHistoryFactory factory = (MachineHistoryFactory) singleton.get(null);
         ModularPanel panel = factory.createPanel(data, new PanelSyncManager(new ModularSyncManager(true), true), new UISettings());
+        Field locale = net.minecraft.client.resources.I18n.class.getDeclaredField("i18nLocale");
+        locale.setAccessible(true);
+        locale.set(null, new net.minecraft.client.resources.Locale());
+        java.lang.reflect.Method layout = panel.getClass().getDeclaredMethod("layout", com.miaokatze.miaoui.skin.UiSkin.Context.class, int.class, int.class);
+        layout.setAccessible(true);
+        layout.invoke(panel, new com.miaokatze.miaoui.skin.UiSkin.Context(com.miaokatze.miaoui.skin.V8Skins.of(com.miaokatze.miaoui.skin.BuiltinSkins.INDUSTRIAL)), 400, 240);
         IWidget row = find(panel, "machine_history_row_0");
         if (row == null || row.getChildren().size() != 1 || !(row.getChildren().get(0) instanceof ParentWidget<?> cells)
-            || cells.getChildren().size() != 2)
+            || cells.getChildren().size() < 2
+            || find(cells, "history.name.0") == null || find(cells, "history.info.0") == null)
             throw new AssertionError("History button must retain both name and coordinates as children of its sole content parent");
         System.out.println("PASS MachineHistoryPanelContract real client tree retains both row text lines; no rendering or request dispatch");
     }

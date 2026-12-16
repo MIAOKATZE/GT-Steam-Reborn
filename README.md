@@ -8,14 +8,14 @@
   <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
-  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.2" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.2-orange.svg"></a>
+  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
   <img alt="GTSR latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Steam-Reborn?label=GTSR&amp;color=green">
 </p>
 
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
-| GTNH | 2.9.0–2.9.2 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+；客户端与服务端均需手动安装普通包 / Install the runtime JAR manually on both client and server |
+| GTNH | 2.9.0–2.9.3 |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.5+；客户端与服务端均需手动安装普通包 / Install the runtime JAR manually on both client and server |
 
 从源码构建时，使用依赖声明指定版本的 Core dev 包；该坐标未发布时，用 `-PmiaokatzeCoreRepository=<本地依赖目录>` 指向含该 dev 包与 POM 的 Maven 布局目录。
 
@@ -51,7 +51,7 @@ In the inventory, hover a supported controller and press the configured key (**V
 
 | GTNH         | GTSR 版本范围 / Version range | 下载 / Download |
 | ------------ | -------------- | :--------------: |
-| 2.9.0–2.9.2 正式版 / final | 以对应发行说明为准 / See release notes | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
+| 2.9.0–2.9.3 正式版 / final | 以对应发行说明为准 / See release notes | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.46 | [v2.0.46](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.0.46) |
 
 客户端和服务端均安装运行 JAR 与相应前置，替换旧包。 / Install the runtime JAR and required dependencies on both client and server.

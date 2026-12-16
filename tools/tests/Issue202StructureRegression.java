@@ -26,7 +26,7 @@ import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
 
 public final class Issue202StructureRegression {
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch(Issue202StructureRegression.class.getName(), "5.09.54.277");
+        Issue37RegistrationRegression.launch(Issue202StructureRegression.class.getName(), "5.09.54.279");
     }
 
     public static void run(String version) throws Exception {

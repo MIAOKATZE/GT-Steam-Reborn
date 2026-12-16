@@ -74,8 +74,11 @@ final class TestLabRecipeConflicts implements TestLabTask {
         ItemStack[] shortBill = full.clone();
         shortBill[2] = new ItemStack(coil, 31, 7);
         Item compact = GameRegistry.findItem("GoodGenerator", "compactFusionCoil");
-        ItemStack[] old = compact == null ? null
-            : new ItemStack[] { full[0], new ItemStack(compact, 32, 2), full[3], full[4], full[5] };
+        // GT .279 added selector 1 to compact coil disassembly. Keep the original competing
+        // inventory and exercise it with the selector required by the installed recipe.
+        if (compact == null) throw new IllegalStateException("Missing compact fusion coil");
+        ItemStack[] old = { full[0], new ItemStack(compact, 32, 2), full[3], full[4], full[5],
+            GTUtility.copyAmount(1, GTUtility.getIntegratedCircuit(1)) };
         audit.verifyThreshold(
             "turbine_overlimit",
             GTSRItemList.SteamTurbineCycleOverlimitChip.get(1),

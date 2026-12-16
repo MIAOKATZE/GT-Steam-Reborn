@@ -51,6 +51,23 @@
         "waila": "1.19.36",
         "BetterQuesting": "3.8.94-GTNH"
       }
+    },
+    {
+      "version": "2.9.3",
+      "manifestSha256": "dab0362d995f99834b8a08ab97a5de416cb28e091acab49fd4defc2ac84581a1",
+      "dependencies": {
+        "GT5-Unofficial": "5.09.54.279",
+        "Applied-Energistics-2-Unofficial": "rv3-beta-1104-GTNH",
+        "ModularUI": "1.3.5",
+        "ModularUI2": "2.3.99-1.7.10",
+        "GTNHLib": "0.11.60",
+        "StructureLib": "1.4.47",
+        "NotEnoughItems": "2.8.178-GTNH",
+        "Botania": "1.13.46-GTNH",
+        "Angelica": "2.2.53",
+        "waila": "1.19.37",
+        "BetterQuesting": "3.8.96-GTNH"
+      }
     }
   ]
 }

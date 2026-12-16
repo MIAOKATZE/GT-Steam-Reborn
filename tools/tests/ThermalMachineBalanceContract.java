@@ -82,14 +82,14 @@ public final class ThermalMachineBalanceContract {
     private static int checks;
 
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch(ThermalMachineBalanceContract.class.getName(), "5.09.54.277");
+        Issue37RegistrationRegression.launch(ThermalMachineBalanceContract.class.getName(), "5.09.54.279");
     }
 
     public static void run(String version) throws Exception {
         Issue37Runtime.set(null, FMLRelaunchLog.class, "side", Side.SERVER);
         Launch.classLoader.registerTransformer(ForgeWorldEvents.class.getName());
         var allocator = Issue37Runtime.bootstrap(version);
-        require(version.equals(GTMod.class.getAnnotation(Mod.class).version()), "GT .277 Dev artifact");
+        require(version.equals(GTMod.class.getAnnotation(Mod.class).version()), "GT .279 Dev artifact");
         require(UndergroundOil.DIVIDER == 5_000, "native oil divider");
         System.out.println("SOURCE changed controllers " + MTEAirCompressor.class.getProtectionDomain()
             .getCodeSource().getLocation());

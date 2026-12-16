@@ -41,7 +41,7 @@ def main():
     parser.add_argument("--jar", required=True, type=Path, help="Candidate GTSR dev jar; the sole product CodeSource")
     parser.add_argument("--core-jar", type=Path, default=ROOT.parent / "MIAOKATZE-Core/build/v015/maven/com/miaokatze/miaokatzecore/miaokatzecore/0.1.15/miaokatzecore-0.1.15-dev.jar")
     parser.add_argument("--out", required=True, type=Path, help="Owned verification directory below this repository's build/")
-    parser.add_argument("--gtnh-version", choices=("2.9.0", "2.9.1", "2.9.2"), default="2.9.2")
+    parser.add_argument("--gtnh-version", choices=("2.9.0", "2.9.1", "2.9.2", "2.9.3"), default="2.9.3")
     parser.add_argument("--java-bin", type=Path, default=Path.home() / ".gradle/jdks/azul_systems__inc_-17-amd64-windows.2/bin")
     args = parser.parse_args()
     candidate = args.jar.resolve(strict=True)
@@ -79,6 +79,7 @@ def main():
         dependencies.extend(p.resolve() for p in sorted(cache.glob("*/*/*/*/*.jar"))
             if not any(token in p.relative_to(cache).as_posix().lower() for token in blocked)
             and not p.name.endswith(("-sources.jar", "-javadoc.jar")))
+    dependencies.sort(key=lambda p: (1 if "lwjgl3ify" in p.name.lower() else 0, str(p)))
     minecraft = [ROOT / "build/rfg/recompiled_minecraft-1.7.10.jar", ROOT / "build/rfg/mclauncher-1.7.10.jar"]
     if not minecraft[0].is_file():
         raise FileNotFoundError("A completed development build must provide recompiled_minecraft-1.7.10.jar")
@@ -113,7 +114,9 @@ def main():
     if not emitted or any(not p.name.startswith(("MachineTerminalRemoteContract", "MachineHistoryPanelContract")) for p in emitted):
         raise AssertionError("Jar-only compilation emitted a production overlay")
     result = run("java", "contract", ["-cp", cp, "com.miaokatze.gtsr.common.terminal.MachineTerminalRemoteContract", candidate, core])
-    panel_result = run("java", "history-panel", ["-cp", cp, "com.miaokatze.gtsr.common.terminal.MachineHistoryPanelContract", candidate])
+    lwjgl_natives = next((p.parent for p in (ROOT / "build/tmp/.cache/expanded").rglob("lwjgl64.dll")), None)
+    panel_args = ([f"-Dorg.lwjgl.librarypath={lwjgl_natives}"] if lwjgl_natives else []) + ["-cp", cp, "com.miaokatze.gtsr.common.terminal.MachineHistoryPanelContract", candidate]
+    panel_result = run("java", "history-panel", panel_args)
     if hashes != {"candidate": sha256(candidate), "core": sha256(core),
         "testSources": {str(source.relative_to(ROOT)): sha256(source) for source in sources}}:
         raise RuntimeError("Candidate, Core or test source changed during verification")

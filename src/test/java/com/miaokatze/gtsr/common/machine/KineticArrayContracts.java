@@ -109,7 +109,7 @@ public final class KineticArrayContracts {
         pressureFuelWork();
         constructionMaterialOrder();
         materialSyncAndLegacyNbt();
-        System.out.println("PASS kinetic array: " + checks() + " checks; GT=.277; game_started=false");
+        System.out.println("PASS kinetic array: " + checks() + " checks; GT=.279; game_started=false");
     }
 
     private static void oldBudgetBaseline() throws Exception {

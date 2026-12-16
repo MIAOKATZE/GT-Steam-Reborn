@@ -270,21 +270,21 @@ val centerNativeInventoryContractRuntime = configurations.create("centerNativeIn
     isTransitive = false
 }
 dependencies {
-    add(centerNativeInventoryContractRuntime.name, "com.github.GTNewHorizons:Baubles-Expanded:2.2.24-GTNH:dev")
+    add(centerNativeInventoryContractRuntime.name, "com.github.GTNewHorizons:Baubles-Expanded:2.2.30-GTNH:dev")
     add(weaponEnchantmentContractRuntime.name, "com.github.GTNewHorizons:lwjgl3ify:3.1.0")
     add(neiLegacyGroupingContractRuntime.name, "com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")
     add(neiGroupingContractRuntime.name, "com.github.GTNewHorizons:AppleCore:3.3.13:dev")
     add(neiGroupingContractRuntime.name, "com.github.GTNewHorizons:CodeChickenCore:1.4.24:dev")
-    add(portableRecipeContractRuntime.name, "com.falsepattern:chunkapi-mc1.7.10:0.8.3:dev")
-    add(portableRecipeContractRuntime.name, "com.falsepattern:endlessids-mc1.7.10:1.7.3:dev")
-    add(portableRecipeContractRuntime.name, "com.falsepattern:falsepatternlib-mc1.7.10:1.12.0:dev")
+    add(portableRecipeContractRuntime.name, "com.falsepattern:chunkapi-mc1.7.10:0.8.4:dev")
+    add(portableRecipeContractRuntime.name, "com.falsepattern:endlessids-mc1.7.10:1.7.4:dev")
+    add(portableRecipeContractRuntime.name, "com.falsepattern:falsepatternlib-mc1.7.10:1.12.2:dev")
     // Same Java-17 multi-release shim used by tools/tests/turbine_restart/run.py.
     add(portableRecipeContractRuntime.name, "xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:1.3.5:downgraded-8")
 }
 sourceSets["test"].compileClasspath += neiGroupingContractRuntime
 val verifyPortableWeaponRecipeContracts = tasks.register<JavaExec>("verifyPortableWeaponRecipeContracts") {
     group = "verification"
-    description = "Verify portable recipes and schematic/cache isolation with the native GT .265 backend."
+    description = "Verify portable recipes and schematic/cache isolation with the native GT .279 backend."
     dependsOn(tasks.named("testClasses"))
     classpath = files(layout.buildDirectory.dir("classes/java/patchedMc")) + sourceSets["test"].runtimeClasspath +
         sourceSets["main"].compileClasspath + portableRecipeContractRuntime
@@ -656,3 +656,16 @@ val verifyGTNHBootstrapProfiles = tasks.register<JavaExec>("verifyGTNHBootstrapP
     maxHeapSize = "128m"
 }
 tasks.named("check") { dependsOn(verifyGTNHBootstrapProfiles) }
+
+val verifyEnderIOLiquidConduitCompat = tasks.register<JavaExec>("verifyEnderIOLiquidConduitCompat") {
+    group = "verification"
+    description = "Verify GTSR fluid handlers against EnderIO 2.10.56 liquid conduit connection relaxation."
+    dependsOn(tasks.named("testClasses"))
+    classpath = files(layout.buildDirectory.dir("classes/java/patchedMc")) +
+        sourceSets["test"].runtimeClasspath +
+        sourceSets["main"].compileClasspath +
+        portableRecipeContractRuntime
+    mainClass.set("com.miaokatze.gtsr.common.machine.base.EnderIOLiquidConduitCompatContracts")
+    maxHeapSize = "512m"
+}
+tasks.named("check") { dependsOn(verifyEnderIOLiquidConduitCompat) }

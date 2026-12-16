@@ -1,4 +1,4 @@
-"""Run a detached Crust Matter Aggregator regression on GTNH 2.9.2 / GT .277.
+"""Run a detached Crust Matter Aggregator regression on GTNH 2.9.3 / GT .279.
 
 Use the dev (MCP) build of the product and a classpath export from the same platform.
 The optional source argument compiles just the working controller on top of that product.
@@ -15,18 +15,18 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).resolve().parent
-GT_NAME = "GT5-Unofficial-5.09.54.277-dev.jar"
+GT_NAME = "GT5-Unofficial-5.09.54.279-dev.jar"
 TEST = "AggregatorNativeRegression"
 CONTROLLER = "com/miaokatze/gtsr/common/machine/MTECrustMatterAggregator"
 PINNED_MODS = {
     "GT5-Unofficial-": GT_NAME,
-    "GTNHLib-": "GTNHLib-0.11.58-dev.jar",
+    "GTNHLib-": "GTNHLib-0.11.60-dev.jar",
     "Applied-Energistics-2-Unofficial-": "Applied-Energistics-2-Unofficial-rv3-beta-1104-GTNH-dev.jar",
-    "ModularUI-": "ModularUI-1.3.4-dev.jar",
-    "ModularUI2-": "ModularUI2-2.3.97-1.7.10-dev.jar",
+    "ModularUI-": "ModularUI-1.3.5-dev.jar",
+    "ModularUI2-": "ModularUI2-2.3.99-1.7.10-dev.jar",
     "StructureLib-": "StructureLib-1.4.47-dev.jar",
-    "NotEnoughItems-": "NotEnoughItems-2.8.176-GTNH-dev.jar",
-    "waila-": "waila-1.19.36-dev.jar",
+    "NotEnoughItems-": "NotEnoughItems-2.8.178-GTNH-dev.jar",
+    "waila-": "waila-1.19.37-dev.jar",
 }
 
 

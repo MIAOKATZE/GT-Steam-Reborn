@@ -1,4 +1,4 @@
-"""Run the current CriticalRecoveryContracts against a fresh exported GT277 classpath.
+"""Run the current CriticalRecoveryContracts against a fresh exported GT279 classpath.
 
 This replaces the retired loading contract entry, not the complete historical construction suite.
 No Gradle, Minecraft process, host lease or chunk disk IO is started here.
@@ -23,7 +23,7 @@ def digest(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--classpath-file', type=Path, required=True,
-                        help='Fresh classpath exported from the current build, with GT 5.09.54.277')
+                        help='Fresh classpath exported from the current build, with GT 5.09.54.279')
     parser.add_argument('--jar', type=Path, help='Optional exact candidate jar; otherwise use exported production classes')
     parser.add_argument('--out', type=Path, default=ROOT / 'build/critical-recovery-contract')
     parser.add_argument('--java-home', type=Path, help='JDK bin directory parent; defaults to java/javac on PATH')
@@ -31,8 +31,8 @@ def main():
     exported = options.classpath_file.resolve(strict=True)
     entries = [entry for entry in exported.read_text(encoding='utf-8-sig').strip().split(os.pathsep) if entry]
     gt = [entry for entry in entries if '/GT5-Unofficial/' in entry.replace(chr(92), '/')]
-    if not gt or any('/5.09.54.277/' not in entry.replace(chr(92), '/') for entry in gt):
-        parser.error('Use a fresh exported GT 5.09.54.277 classpath; no historical GT205 cache fallback is supported')
+    if not gt or any('/5.09.54.279/' not in entry.replace(chr(92), '/') for entry in gt):
+        parser.error('Use a fresh exported GT 5.09.54.279 classpath; no historical GT205 cache fallback is supported')
     # Jabel's auto-start javac plugin belongs to Gradle compilation, not this standalone probe.
     entries = [entry for entry in entries if 'jabel-javac-plugin' not in entry]
     out = options.out.resolve()

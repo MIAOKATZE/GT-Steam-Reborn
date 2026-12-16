@@ -88,7 +88,7 @@ public final class NativeFluidRegistrationContracts {
         GTSRProsperityAirMaterials.logRegistrationProbe();
         System.out.println("PASS NativeFluidRegistrationContracts checks=" + checks());
         System.out.println(
-            "BOUNDARY: 40 Forge dust items, GT277 ores/64 fluids, FML ItemData, IC2 cells and Postea dispatch; no world or client render claim");
+            "BOUNDARY: 40 Forge dust items, GT279 ores/64 fluids, FML ItemData, IC2 cells and Postea dispatch; no world or client render claim");
     }
 
     /** Shared consumer bootstrap uses the same official Forge registry and actual production callbacks. */
@@ -103,8 +103,8 @@ public final class NativeFluidRegistrationContracts {
                 .openConnection()).getJarFileURL()
                     .toURI());
         check(
-            sha256(Files.readAllBytes(jar)).equals("88a0ac96a01e11fa04f738784722ecf27d4c72488973ff41eeb1399a167801e7"),
-            "exact GT277 artifact");
+            sha256(Files.readAllBytes(jar)).equals("279cfc87499938a7dc375f04c09a26de5ceaf1bf481e5dbbb785c64e2a9125eb"),
+            "exact GT279 artifact");
         Class<?> tableType = Class.forName("gregtech.api.enums.MaterialsIDMap");
         Constructor<?> constructor = tableType.getDeclaredConstructor();
         constructor.setAccessible(true);

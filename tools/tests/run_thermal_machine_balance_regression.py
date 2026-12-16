@@ -1,4 +1,4 @@
-"""Run detached GTNH 2.9.2 regression checks for three steam machines.
+"""Run detached GTNH 2.9.3 regression checks for three steam machines.
 
 Pass the classpath of a native Gradle contract and a GTSR dev JAR. Use
 --use-jar-classes to test production classes directly from the supplied JAR.
@@ -15,8 +15,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = Path(__file__).resolve().parent
 SOURCE = ROOT / "src/main/java/com/miaokatze/gtsr"
-GT_NAME = "GT5-Unofficial-5.09.54.277-dev.jar"
-GT_SHA256 = "88a0ac96a01e11fa04f738784722ecf27d4c72488973ff41eeb1399a167801e7"
+GT_NAME = "GT5-Unofficial-5.09.54.279-dev.jar"
+GT_SHA256 = "279cfc87499938a7dc375f04c09a26de5ceaf1bf481e5dbbb785c64e2a9125eb"
 PRODUCTION_SOURCES = [
     SOURCE / relative
     for relative in (
@@ -76,7 +76,7 @@ def main():
     receipt = {
         "result": "FAIL",
         "scope": "Detached native GT controller checks, tanks, recipe registry and terminal packet codec.",
-        "gtVersion": "5.09.54.277",
+        "gtVersion": "5.09.54.279",
         "gtSha256": GT_SHA256,
         "baseJar": str(product),
         "baseJarSha256": sha256(product),

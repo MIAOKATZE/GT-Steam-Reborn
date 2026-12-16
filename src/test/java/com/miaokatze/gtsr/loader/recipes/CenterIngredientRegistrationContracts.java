@@ -127,7 +127,7 @@ public final class CenterIngredientRegistrationContracts {
             writeReport();
             System.out.println(
                 "PASS center ingredient reviewed-registration evidence: " + checks
-                    + " checks; exact .277 code fingerprints; fixture state is not registration proof; "
+                    + " checks; exact .279 code fingerprints; fixture state is not registration proof; "
                     + "full_mod_initialization=false; game_started=false");
             return checks;
         } catch (Exception | AssertionError failure) {
@@ -212,10 +212,10 @@ public final class CenterIngredientRegistrationContracts {
                 .getAsInt() == 1,
             "supported reviewed-registration schema");
         check(
-            "5.09.54.277".equals(
+            "5.09.54.279".equals(
                 manifest.get("gtVersion")
                     .getAsString()),
-            "reviewed main platform is exact GT .277");
+            "reviewed main platform is exact GT .279");
         check(
             "utf8-lf".equals(
                 manifest.get("sourceHashFormat")
