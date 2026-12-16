@@ -56,34 +56,15 @@ public final class ProsperityBiomeRepairPolicy {
         return validLookup != null && biomeId >= 0 && biomeId < validLookup.length && validLookup[biomeId];
     }
 
-    /**
-     * Builds a compact lookup table containing ONLY confirmed conflicting foreign biome IDs eligible
-     * for dim 78 dry-riverbed repair: legacy conflict slot {@link #CONFIRMED_CONFLICTING_BIOME_ID} (199)
-     * and, if non-negative, distinct from {@code witheredId}, and not in {@code validLookup}, the
-     * configured/preferred slot for {@code WITHERED_RIVERBED}. All other foreign biome IDs (such as
-     * intentional player biome changes) are excluded and preserved untouched.
-     */
-    public static boolean[] buildRepairableLookup(boolean[] validLookup, int witheredId, int preferredWitheredId) {
-        final boolean include199 = CONFIRMED_CONFLICTING_BIOME_ID != witheredId
-            && !isValidProsperityId(CONFIRMED_CONFLICTING_BIOME_ID, validLookup);
-        final boolean includePreferred = preferredWitheredId >= 0 && preferredWitheredId != witheredId
-            && !isValidProsperityId(preferredWitheredId, validLookup);
-        if (!include199 && !includePreferred) {
-            return new boolean[0];
+    /** Only confirmed collisions and the configured preference are candidates, never another live GTSR slot. */
+    public static boolean[] buildRepairableLookup(boolean[] validLookup, int witheredId, int... candidates) {
+        final boolean[] lookup = new boolean[256];
+        lookup[CONFIRMED_CONFLICTING_BIOME_ID] = true;
+        for (int id : candidates) {
+            if (id >= 0 && id < lookup.length) lookup[id] = true;
         }
-        int maxId = -1;
-        if (include199 && CONFIRMED_CONFLICTING_BIOME_ID > maxId) {
-            maxId = CONFIRMED_CONFLICTING_BIOME_ID;
-        }
-        if (includePreferred && preferredWitheredId > maxId) {
-            maxId = preferredWitheredId;
-        }
-        final boolean[] lookup = new boolean[maxId + 1];
-        if (include199) {
-            lookup[CONFIRMED_CONFLICTING_BIOME_ID] = true;
-        }
-        if (includePreferred) {
-            lookup[preferredWitheredId] = true;
+        for (int id = 0; id < lookup.length; id++) {
+            if (id == witheredId || isValidProsperityId(id, validLookup)) lookup[id] = false;
         }
         return lookup;
     }

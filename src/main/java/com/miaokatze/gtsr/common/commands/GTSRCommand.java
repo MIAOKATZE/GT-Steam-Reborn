@@ -280,7 +280,8 @@ public class GTSRCommand extends CommandBase {
             originChunkX,
             originChunkZ,
             Config.tpdimBiomeSearchMaxRadiusChunks,
-            Config.tpdimBiomeSearchMaxSteps);
+            Config.tpdimBiomeSearchMaxSteps,
+            targetWorld.getSeed());
         final long ms = (System.nanoTime() - t0) / 1_000_000L;
         if (hit.biome == null) {
             sender.addChatMessage(
@@ -302,8 +303,9 @@ public class GTSRCommand extends CommandBase {
         final int bx = hit.chunkX * 16 + 8;
         final int bz = hit.chunkZ * 16 + 8;
         final int ly = columnTopSafeY(targetWorld, dimId, bx, bz) + 1;
-        // 就地复核（判据 2 的传送侧断言）：中心块坐标经 L1 ordinalAt 必须解析回目标群系
-        final GTSRBiomeAuthority.Resolution check = authority.ordinalAt(bx, bz);
+        final boolean verified = target == GTSRBiomeAuthority.BiomeId.WITHERED_RIVERBED
+            ? GTSRVoronoiRiverField.isDryRiverColumn(targetWorld.getSeed(), bx, bz)
+            : authority.ordinalAt(bx, bz).biomeId == target;
         player.mcServer.getConfigurationManager()
             .transferPlayerToDimension(player, dimId, new GTSRDimTeleporter(targetWorld) {
 
@@ -340,7 +342,7 @@ public class GTSRCommand extends CommandBase {
                     + ms
                     + (hit.status == GTSRBiomeAuthority.NearestStatus.STEP_LIMIT ? " [步数上限截断，落点未证全局最近]" : "")
                     + " verify="
-                    + (check.resolved() && check.biomeId == target ? check.biomeId.name() : "MISMATCH")));
+                    + (verified ? target.name() : "MISMATCH")));
     }
 
     /**

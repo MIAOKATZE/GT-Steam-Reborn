@@ -14,6 +14,7 @@ import com.miaokatze.gtsr.common.dimension.framework.BiomePlaneAccess;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
 import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
+import com.miaokatze.gtsr.compat.GalaxySpaceBiomeSlots;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -60,7 +61,8 @@ public final class ProsperityBiomeChunkRepair {
         this.repairableLookup = ProsperityBiomeRepairPolicy.buildRepairableLookup(
             this.validLookup,
             this.witheredId,
-            authority.preferredIdOf(BiomeId.WITHERED_RIVERBED));
+            authority.preferredIdOf(BiomeId.WITHERED_RIVERBED),
+            GalaxySpaceBiomeSlots.SPACE);
     }
 
     @SubscribeEvent

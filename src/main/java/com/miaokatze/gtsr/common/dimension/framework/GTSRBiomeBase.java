@@ -16,6 +16,7 @@ import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.world.biome.BiomeGenBase;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
+import com.miaokatze.gtsr.compat.GalaxySpaceBiomeSlots;
 
 /**
  * 新维度群系抽象基类（dim1 S1 骨架，蓝本 GT5U BiomeEverglades.java:31-61）。
@@ -338,7 +339,9 @@ public abstract class GTSRBiomeBase extends BiomeGenBase {
 
     /** biomeList 槽位空闲校验（配槽前调用；返回 true 才允许 new 该群系）。 */
     public static boolean isBiomeIdFree(int biomeId) {
-        return biomeId >= 0 && biomeId <= idCeiling() && BiomeGenBase.getBiome(biomeId) == null;
+        return biomeId >= 0 && biomeId <= idCeiling()
+            && !GalaxySpaceBiomeSlots.reserved(biomeId)
+            && BiomeGenBase.getBiome(biomeId) == null;
     }
 
     /**
@@ -369,7 +372,7 @@ public abstract class GTSRBiomeBase extends BiomeGenBase {
         final int from = Math.max(0, preferredId);
         final int to = Math.min(maxId, ceiling);
         for (int id = from; id <= to; id++) {
-            if (BiomeGenBase.getBiome(id) == null) {
+            if (isBiomeIdFree(id)) {
                 return id;
             }
             if (onSlotOccupied != null) {
@@ -387,6 +390,7 @@ public abstract class GTSRBiomeBase extends BiomeGenBase {
      * @return 占用者群系名，或 {@code "unknown"}（槽被占但取不到实例 / 越界）
      */
     public static String occupantName(int biomeId) {
+        if (GalaxySpaceBiomeSlots.reserved(biomeId)) return "reserved:GalaxySpace";
         final BiomeGenBase occupant = BiomeGenBase.getBiome(biomeId);
         if (occupant == null) {
             return "unknown";

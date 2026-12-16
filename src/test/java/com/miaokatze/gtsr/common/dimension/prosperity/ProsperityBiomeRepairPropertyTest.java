@@ -269,6 +269,27 @@ class ProsperityBiomeRepairPropertyTest {
         assertArrayEquals(afterPass1, plane);
     }
 
+    @org.junit.jupiter.api.Test
+    void spaceCollisionOnlyRepairsDryColumns() {
+        boolean[] valid = ProsperityBiomeRepairPolicy.buildValidLookup(PROSPERITY_IDS);
+        boolean[] conflicts = ProsperityBiomeRepairPolicy.buildRepairableLookup(valid, WITHERED_ID, 185, 201);
+        short[] plane = new short[256];
+        Arrays.fill(plane, (short) 201);
+        assertEquals(
+            1,
+            ProsperityBiomeRepairPolicy.repairShortPlane(
+                plane,
+                0,
+                0,
+                valid,
+                conflicts,
+                WITHERED_ID,
+                (x, z) -> false,
+                (x, z) -> x == 1 && z == 0));
+        assertEquals(WITHERED_ID, plane[1]);
+        assertEquals(201, plane[0]);
+    }
+
     @Property(tries = 100)
     void repairableLookupOnlyIncludes199AndDistinctUnallocatedPreferredSlot(
         @ForAll @IntRange(min = -1, max = 255) int preferredWitheredId) {

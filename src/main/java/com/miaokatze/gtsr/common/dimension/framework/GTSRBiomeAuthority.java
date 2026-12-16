@@ -18,6 +18,7 @@ import net.minecraft.world.biome.WorldChunkManager;
 
 import com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerChain;
 import com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerRosterFace;
+import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /**
@@ -737,7 +738,7 @@ public final class GTSRBiomeAuthority {
      * 不搜索，直接 {@code NOT_FOUND, steps=0}（降级可见：调用方按"权威未就位"报可读错误，不指野点）。
      */
     public NearestBiomeChunk nearestBiomeChunk(BiomeId target, int originChunkX, int originChunkZ, int maxRadiusChunks,
-        int maxSteps) {
+        int maxSteps, long seed) {
         final Source resolver = this.source;
         if (resolver == null || target == null || maxRadiusChunks < 0) {
             return NearestBiomeChunk.of(null, -1L, 0, 0L, NearestStatus.NOT_FOUND);
@@ -764,8 +765,13 @@ public final class GTSRBiomeAuthority {
                         return NearestBiomeChunk
                             .of(best, best == null ? -1L : bestDistSq, rings, steps, NearestStatus.STEP_LIMIT);
                     }
-                    final Entry hit = this.byInstance.get(resolver.biomeAtChunk(originChunkX + dx, originChunkZ + dz));
-                    if (hit != null && hit.id == target) {
+                    int cx = originChunkX + dx;
+                    int cz = originChunkZ + dz;
+                    // Riverbeds overlay the selector. Match the exact same column the teleporter will use.
+                    boolean matches = target == BiomeId.WITHERED_RIVERBED
+                        ? GTSRVoronoiRiverField.isDryRiverColumn(seed, cx * 16 + 8, cz * 16 + 8)
+                        : this.byInstance.get(resolver.biomeAtChunk(cx, cz)) == this.byKey.get(target);
+                    if (matches) {
                         best = new EntryProbe(originChunkX + dx, originChunkZ + dz, target);
                         bestDistSq = distSq;
                     }
