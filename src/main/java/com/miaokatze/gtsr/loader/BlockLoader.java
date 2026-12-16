@@ -41,6 +41,8 @@ import gregtech.api.GregTechAPI;
 public class BlockLoader {
 
     public static void initBlocks() {
+        com.miaokatze.gtsr.common.isotope.SingularityLeadBox.register();
+        com.miaokatze.gtsr.common.isotope.ReactorCasings.install();
         BlocksGTSR.tungstenSteelGearbox = registerSteamComponent(new BlockTungstenSteelGearbox());
         BlocksGTSR.aluminiumPipeCasing = registerSteamComponent(new BlockSteamComponent(Palette.ALUMINIUM, Shape.PIPE));
         BlocksGTSR.aluminiumGearbox = registerSteamComponent(new BlockSteamComponent(Palette.ALUMINIUM, Shape.GEARBOX));

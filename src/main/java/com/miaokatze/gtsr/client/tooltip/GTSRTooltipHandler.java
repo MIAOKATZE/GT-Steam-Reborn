@@ -11,6 +11,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
+import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips.Conversion;
@@ -20,6 +21,7 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.util.GTUtility;
 import gregtech.api.util.tooltip.TooltipHelper;
 import gregtech.common.blocks.ItemMachines;
 
@@ -47,6 +49,13 @@ public final class GTSRTooltipHandler {
             event.toolTip.removeIf(line -> plain(line).equals(plain(capacity)));
         }
         if (meta != null) return;
+        var stack = event.itemStack;
+        if (stack.getItem() instanceof net.minecraftforge.fluids.IFluidContainerItem) stack = stack.copy();
+        if (IsotopeMaterials.radioactive(GTUtility.getFluidFromContainerOrFluidDisplay(stack))) {
+            String warning = StatCollector.translateToLocal("GTPP.core.GT_Tooltip_Radioactive");
+            if (event.toolTip.stream()
+                .noneMatch(line -> plain(line).equals(plain(warning)))) event.toolTip.add(warning);
+        }
         if (GTSRReviewedPages.appendItem(event.itemStack, event.toolTip)) return;
         List<String> keys = GTSRTooltipCatalog.descriptionKeys(event.itemStack);
         if (keys == null) return;

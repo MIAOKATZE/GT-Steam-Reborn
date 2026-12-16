@@ -551,10 +551,13 @@ public final class CriticalEnergyRuntime {
         List<ItemStack> stock = new ArrayList<>();
         java.util.Collections.addAll(stock, host.criticalPhysicalItemsSnapshot());
         java.util.Collections.addAll(stock, host.criticalMEItemsSnapshot());
+        var stellar = com.miaokatze.gtsr.common.isotope.IsotopeRecipes.stellar();
         boolean irradiation = stock.stream()
             .anyMatch(
                 item -> item != null && item.stackSize > 0
-                    && (same(item, IrradiatedDust.source(true)) || same(item, IrradiatedDust.source(false))));
+                    && (same(item, IrradiatedDust.source(true)) || same(item, IrradiatedDust.source(false))
+                        || stellar.stream()
+                            .anyMatch(r -> item.isItemEqual(r.mInputs[0]))));
         SolarSelection selection = plasmaMode ? selectPlasma(snapshot, factor, irradiation)
             : selectSolar(snapshot, factor, mode, saltMode, irradiation);
         if (selection == null) return failSolarInputs(state, snapshot, plasmaMode, saltMode, irradiation);
@@ -580,14 +583,25 @@ public final class CriticalEnergyRuntime {
         }
         List<ItemStack> materialInputs = new ArrayList<>(), materialOutputs = new ArrayList<>();
         int remaining = CriticalEnergyMath.IRRADIATION_PARALLEL;
-        for (int i = 0; i < 2; i++) {
-            ItemStack input = IrradiatedDust.source(i == 0);
+        for (int i = 0; i < 2 + stellar.size() && remaining > 0; i++) {
+            ItemStack input = i < 2 ? IrradiatedDust.source(i == 0) : stellar.get(i - 2).mInputs[0].copy();
             if (input == null) continue;
+            // A previously boxed isotope carries its own clock. Fund the exact stack, including that NBT.
+            if (i >= 2) {
+                for (ItemStack item : stock) {
+                    if (item != null && item.stackSize > 0 && item.isItemEqual(input)) {
+                        input = item.copy();
+                        break;
+                    }
+                }
+            }
             long available = 0;
             for (ItemStack item : stock) if (same(item, input)) available += item.stackSize;
             int count = (int) Math.min(remaining, available);
             if (count <= 0) continue;
-            ItemStack result = (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1);
+            ItemStack result = i < 2
+                ? (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1)
+                : stellar.get(i - 2).mOutputs[0].copy();
             // GTUtility.copyAmount (used by ItemList.get) clamps counts to 64.
             result.stackSize = count;
             List<ItemStack> candidate = new ArrayList<>(materialOutputs);

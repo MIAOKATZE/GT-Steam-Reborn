@@ -57,6 +57,7 @@ final class TestLabRecipeConflicts implements TestLabTask {
         if (!RecipeRegistration.isComplete())
             throw new IllegalStateException("Core recipe registration is not complete");
         audit = new NativeRecipeAudit(RecipeMaps.assemblerRecipes, TestLabRecipeConflicts::gtsr);
+        com.miaokatze.gtsr.common.isotope.IsotopeRegistryChecks.verify();
         for (String alias : CriticalShellCatalog.identities()
             .keySet()) audit.expectOutput(alias, CriticalShellCatalog.shell(alias, 16));
         audit.expectOutput("turbine_overlimit", GTSRItemList.SteamTurbineCycleOverlimitChip.get(1));

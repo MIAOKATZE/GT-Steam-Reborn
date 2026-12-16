@@ -196,6 +196,9 @@ public final class CriticalMachineRecipes {
                 .orElseThrow(() -> new IllegalStateException("Invalid plasma view: " + plasma.id));
             CriticalRecipeMaps.addPlasmaDisplayRecipe(recipe, plasma);
         }
+        for (GTRecipe reaction : com.miaokatze.gtsr.common.isotope.IsotopeRecipes.stellar()) {
+            CriticalRecipeMaps.addDisplayRecipe(CriticalMachineKind.SOLAR, reaction, "solar_dust", BigInteger.ZERO);
+        }
         for (int i = 0; i < 2; i++) {
             ItemStack source = IrradiatedDust.source(i == 0);
             if (source == null) continue;

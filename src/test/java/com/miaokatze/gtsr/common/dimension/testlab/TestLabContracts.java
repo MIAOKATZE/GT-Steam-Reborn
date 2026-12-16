@@ -407,6 +407,9 @@ public final class TestLabContracts {
             .stream()
             .map(TestLabTask::id)
             .collect(Collectors.toSet());
+        Set<String> isotopeControls = new java.util.HashSet<>(
+            Arrays.asList("ui.singularity_neutron_source", "ui.singularity_fluid_reactor"));
+        require(uiIds.containsAll(isotopeControls), "Missing isotope controller UI probes");
         int reviewedControls = 0;
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
             if (!ControllerRevision.isNewMeta(id.ID)) continue;
@@ -416,8 +419,8 @@ public final class TestLabContracts {
             reviewedControls++;
         }
         require(
-            reviewedControls == 24
-                && uiIds.size() == (centerEnabled ? 105 : 104) + newSteamComponents.size() + reviewedControls,
+            reviewedControls == 24 && uiIds.size()
+                == (centerEnabled ? 105 : 104) + newSteamComponents.size() + reviewedControls + isotopeControls.size(),
             "UI catalog lost or duplicated cases: " + uiIds.size());
         require(
             TestLabUiProbes.tasks()
@@ -441,7 +444,8 @@ public final class TestLabContracts {
             "Ore-center graph TCP must follow the registration switch and require two instances");
         List<TestLabTask> performance = TestLabPerformanceTasks.select("all", null);
         require(
-            performance.size() == (centerEnabled ? 122 : 121) + newSteamComponents.size() + reviewedControls,
+            performance.size()
+                == (centerEnabled ? 122 : 121) + newSteamComponents.size() + reviewedControls + isotopeControls.size(),
             "performance plan changed: " + performance.size());
         for (TestLabTask task : performance) require(
             !task.id()

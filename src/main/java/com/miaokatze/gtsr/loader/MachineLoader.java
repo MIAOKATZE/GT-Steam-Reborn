@@ -94,6 +94,16 @@ public class MachineLoader {
     }
 
     private static void registerAllMachines() {
+        GTSRItemList.SingularityFluidFuelReactor.set(
+            new com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor(
+                MetaTileEntityID.SINGULARITY_FLUID_REACTOR.ID,
+                "gtsr.isotope.reactor",
+                "Singularity-Confined Fluid Fuel Reactor"));
+        GTSRItemList.SingularityNeutronSource.set(
+            new com.miaokatze.gtsr.common.machine.MTEIsotopeSource(
+                MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID,
+                "gtsr.isotope.source",
+                "Singularity-Confined Neutron Source"));
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             GTSRItemList.OreIntegrationCenter.set(
                 new MTEMineralIntegrationCenter(

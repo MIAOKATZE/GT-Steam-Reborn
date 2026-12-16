@@ -96,6 +96,7 @@ public class GTSRRecipeLoader implements Runnable {
         registerGroup("ReinforcedBrickBlastFurnace", MiscRecipes::registerReinforcedBrickBlastFurnaceRecipe);
         registerGroup("ControllerConversions", ControllerConversionRecipes::register);
         registerGroup("ProsperityIndustrial", ProsperityIndustrialRecipes::registerAll);
+        registerGroup("IsotopeIndustry", com.miaokatze.gtsr.common.isotope.IsotopeRecipes::register);
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             registerGroup("OreIntegrationCenter", OreIntegrationCenterRecipes::register);
         }

@@ -44,7 +44,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void renderMachineVisual(com.miaokatze.gtsr.common.machinevisual.MachineVisualHost host, double x, double y,
         double z, float partialTick) {
-        com.miaokatze.gtsr.client.machinevisual.MachineVisualRenderer.render(host, x, y, z, partialTick);
+        if (!(host instanceof com.miaokatze.gtsr.common.machine.MTEIsotopeSource))
+            com.miaokatze.gtsr.client.machinevisual.MachineVisualRenderer.render(host, x, y, z, partialTick);
+        if (host instanceof com.miaokatze.gtsr.common.machine.MTEIsotopeSource
+            || host instanceof com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor)
+            com.miaokatze.gtsr.client.singularity.IsotopeSites.render(host, x, y, z, partialTick);
     }
 
     @Override

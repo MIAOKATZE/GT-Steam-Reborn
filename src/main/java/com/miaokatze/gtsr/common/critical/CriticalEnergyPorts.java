@@ -69,10 +69,14 @@ public final class CriticalEnergyPorts {
     }
 
     public static List<Input> snapshot(MTECriticalMachine host) {
+        return snapshot(host.getCriticalInputHatches(), host.getCriticalDualInputHatches());
+    }
+
+    public static List<Input> snapshot(Iterable<MTEHatchInput> hatches, Iterable<IDualInputHatch> duals) {
         List<Input> inputs = new ArrayList<>();
         Set<MTEHatchInput> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Map<Object, Map<GTUtility.FluidId, Input>> networks = new IdentityHashMap<>();
-        for (MTEHatchInput hatch : host.getCriticalInputHatches()) {
+        for (MTEHatchInput hatch : hatches) {
             if (!hatch.isValid() || !seen.add(hatch)) continue;
             if (hatch instanceof MTEHatchCriticalInputME critical) {
                 for (int slot = 0; slot < MTEHatchInputME.SLOT_COUNT; slot++) {
@@ -111,7 +115,7 @@ public final class CriticalEnergyPorts {
         // GT205 PatternSlot is already physically paid by pushPattern, not a virtual ME preview.
         Set<IDualInputInventory> inventories = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<FluidStack> stacks = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (IDualInputHatch dual : host.getCriticalDualInputHatches()) {
+        for (IDualInputHatch dual : duals) {
             MTEHatchCraftingInputME owner = null;
             if (dual != null && dual.getClass() == MTEHatchCraftingInputME.class)
                 owner = (MTEHatchCraftingInputME) dual;
@@ -362,6 +366,15 @@ public final class CriticalEnergyPorts {
     }
 
     public static OutputPlan outputs(MTECriticalMachine host, List<FluidAmount> fluids, ItemStack[] items) {
+        return outputs(host.getCriticalOutputHatches(), host.getCriticalOutputBusses(), fluids, items);
+    }
+
+    public static OutputPlan fluidOutputs(Iterable<MTEHatchOutput> ports, List<FluidAmount> fluids) {
+        return outputs(ports, Collections.emptyList(), fluids, new ItemStack[0]);
+    }
+
+    private static OutputPlan outputs(Iterable<MTEHatchOutput> ports, Iterable<MTEHatchOutputBus> itemPorts,
+        List<FluidAmount> fluids, ItemStack[] items) {
         OutputPlan plan = new OutputPlan();
         Map<GTUtility.FluidId, FluidAmount> merged = new LinkedHashMap<>();
         for (FluidAmount output : fluids) {
@@ -375,7 +388,7 @@ public final class CriticalEnergyPorts {
         Set<MTEHatchOutput> seenHatches = Collections.newSetFromMap(new IdentityHashMap<>());
         List<IOutputHatchTransaction> transactions = new ArrayList<>();
         List<MTEHatchCriticalOutputME.Batch> meHatches = new ArrayList<>();
-        for (MTEHatchOutput hatch : host.getCriticalOutputHatches()) {
+        for (MTEHatchOutput hatch : ports) {
             if (!hatch.isValid() || !seenHatches.add(hatch)) continue;
             if (hatch instanceof MTEHatchCriticalOutputME me) meHatches.add(me.beginLongOutput());
             else {
@@ -413,7 +426,7 @@ public final class CriticalEnergyPorts {
         Set<MTEHatchOutputBus> seenBusses = Collections.newSetFromMap(new IdentityHashMap<>());
         List<IOutputBusTransaction> buses = new ArrayList<>();
         List<MTEHatchCriticalOutputBusME.Batch> meBuses = new ArrayList<>();
-        for (MTEHatchOutputBus bus : host.getCriticalOutputBusses()) if (bus.isValid() && seenBusses.add(bus)) {
+        for (MTEHatchOutputBus bus : itemPorts) if (bus.isValid() && seenBusses.add(bus)) {
             if (bus instanceof MTEHatchCriticalOutputBusME me) {
                 meBuses.add(me.beginLongOutput());
                 continue;

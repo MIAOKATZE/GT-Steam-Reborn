@@ -110,6 +110,7 @@ public class CommonProxy {
         com.miaokatze.gtsr.loader.RequiredRegistration.run("preInit", "material-handlers", () -> {
             Materials.add(new GTSRProsperityAirMaterials());
             Materials.add(new ProsperityIndustrialMaterials());
+            com.miaokatze.gtsr.common.isotope.IsotopeMaterials.install();
         });
         // GT initializes its official IDs configuration before running this native preload queue.
         GregTechAPI.sAfterGTPreload.add(com.miaokatze.gtsr.common.weapons.WeaponEnchantments::init);
@@ -225,6 +226,8 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void init(FMLInitializationEvent event) {
+        com.miaokatze.gtsr.loader.RequiredRegistration
+            .run("init", "isotope-powders", com.miaokatze.gtsr.common.isotope.IsotopeMaterials::registerPowders);
         RockBreakerCatalysts.registerIndustrialRule();
         com.miaokatze.gtsr.common.machinevisual.MachineVisualNetwork.register();
         com.miaokatze.gtsr.common.critical.CriticalDamageHighlights.register();
@@ -292,6 +295,8 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void postInit(FMLPostInitializationEvent event) {
+        com.miaokatze.gtsr.loader.RequiredRegistration
+            .run("postInit", "isotope-decays", com.miaokatze.gtsr.common.isotope.IsotopeMaterials::registerDecays);
         // Issue #196: Deferred Prosperity biome allocation (postInit runs after all mods' preInit/init,
         // so GT++ ToxicEverglades ID 199 and other hardcoded biome IDs are already claimed).
         if (this.prosperityDef != null) {
@@ -314,6 +319,7 @@ public class CommonProxy {
         CriticalFoundationMaterials.registerFluid();
         RecipeRegistration.registerNativeAssemblyLine("gtsr", GTSRRecipeLoader::registerNativeAssemblyLineRecipes);
         RecipeRegistration.register("gtsr", () -> {
+            com.miaokatze.gtsr.common.isotope.IsotopeMaterials.verify();
             GTSteamReborn.LOG.info("[3/3] 开始注册 GTSR 配方...");
             new GTSRRecipeLoader().run();
             GTSteamReborn.LOG.info("[3/3] GTSR 配方注册完成。");

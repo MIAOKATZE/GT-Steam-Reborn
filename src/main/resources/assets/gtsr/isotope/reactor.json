@@ -1,0 +1,234 @@
+{
+  "assembly": [
+    {
+      "id": "shield",
+      "inputs": [
+        {
+          "key": "gregtech:gt.blockframes",
+          "amount": 4,
+          "meta": 28
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 16,
+          "meta": 17028
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 4,
+          "meta": 22089
+        },
+        {
+          "key": "IC2:itemPartAlloy",
+          "amount": 8,
+          "meta": 0
+        },
+        {
+          "key": "molten.plastic",
+          "amount": 2304,
+          "fluid": true
+        }
+      ],
+      "ticks": 400,
+      "amount": 16,
+      "circuit": 21
+    },
+    {
+      "id": "constraint",
+      "inputs": [
+        {
+          "key": "gregtech:gt.blockframes",
+          "amount": 2,
+          "meta": 28
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 1,
+          "meta": 32672
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 2,
+          "meta": 32682
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 16,
+          "meta": 29303
+        },
+        {
+          "key": "gtsr:SteamEntangledSingularity",
+          "amount": 2,
+          "meta": 0
+        },
+        {
+          "key": "molten.solderingalloy",
+          "amount": 1152,
+          "fluid": true
+        }
+      ],
+      "ticks": 600,
+      "amount": 8,
+      "circuit": 22
+    },
+    {
+      "id": "crown_casting",
+      "inputs": [
+        {
+          "key": "gregtech:gt.blockframes",
+          "amount": 4,
+          "meta": 28
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 16,
+          "meta": 28028
+        },
+        {
+          "key": "gregtech:gt.metaitem.02",
+          "amount": 8,
+          "meta": 22028
+        },
+        {
+          "key": "gregtech:gt.metaitem.02",
+          "amount": 4,
+          "meta": 21306
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 32,
+          "meta": 27306
+        },
+        {
+          "key": "lubricant",
+          "amount": 2000,
+          "fluid": true
+        }
+      ],
+      "ticks": 400,
+      "amount": 16,
+      "circuit": 23
+    },
+    {
+      "id": "controller",
+      "inputs": [
+        {
+          "key": "IC2:blockGenerator",
+          "amount": 1,
+          "meta": 5
+        },
+        {
+          "key": "shield",
+          "amount": 4
+        },
+        {
+          "key": "constraint",
+          "amount": 2
+        },
+        {
+          "key": "crown_casting",
+          "amount": 2
+        },
+        {
+          "key": "ore:circuitData",
+          "amount": 4
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 2,
+          "meta": 32613
+        },
+        {
+          "key": "gregtech:gt.metaitem.01",
+          "amount": 2,
+          "meta": 32673
+        },
+        {
+          "key": "gtsr:SteamEntangledSingularity",
+          "amount": 16,
+          "meta": 0
+        },
+        {
+          "key": "molten.solderingalloy",
+          "amount": 2304,
+          "fluid": true
+        }
+      ],
+      "ticks": 2400,
+      "amount": 1,
+      "circuit": 24
+    }
+  ],
+  "cooling": [
+    {
+      "cold": "liquid helium",
+      "warm": "helium",
+      "bonus": 0,
+      "flow": 100
+    },
+    {
+      "cold": "gtsr_industrial_msr_subcooled_coolant",
+      "warm": "ic2coolant",
+      "bonus": 25,
+      "flow": 80
+    },
+    {
+      "cold": "gtsr_industrial_msr_subcooled_super_coolant",
+      "warm": "supercoolant",
+      "bonus": 50,
+      "flow": 60
+    },
+    {
+      "cold": "gtsr_industrial_msr_subcooled_cryotheum",
+      "warm": "cryotheum",
+      "bonus": 75,
+      "flow": 40
+    },
+    {
+      "cold": "gtsr_industrial_msr_high_pressure_liquid_hydrogen",
+      "warm": "fluid.liquidhydrogen",
+      "bonus": 100,
+      "flow": 20
+    }
+  ],
+  "fuels": [
+    {
+      "id": "gtsr:ev-salt/",
+      "heat": 8400000,
+      "coolant": 100
+    },
+    {
+      "id": "gtsr:ev-salt/u-",
+      "heat": 9000000,
+      "coolant": 200
+    },
+    {
+      "id": "gtsr:ev-salt/pu-",
+      "heat": 36000000,
+      "coolant": 800
+    },
+    {
+      "id": "gtsr:ev-salt/naq-",
+      "heat": 225000000,
+      "coolant": 3200
+    },
+    {
+      "id": "gtsr:ev-salt/enq-",
+      "heat": 900000000,
+      "coolant": 12800
+    },
+    {
+      "id": "gtsr:ev-salt/tib-",
+      "heat": 3600000000,
+      "coolant": 51200
+    }
+  ],
+  "costs": [
+    1,
+    3,
+    5,
+    1000,
+    3000,
+    5000
+  ]
+}

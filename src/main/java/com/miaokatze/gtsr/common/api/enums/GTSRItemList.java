@@ -57,6 +57,8 @@ public enum GTSRItemList implements IItemContainer {
     HighPressureFluidCoolingHatch,
     SteamSingularityEntangler,
     CriticalSingularityCompressor,
+    SingularityNeutronSource,
+    SingularityFluidFuelReactor,
     CriticalLoom,
     CriticalSolar,
     CriticalTurbine,
