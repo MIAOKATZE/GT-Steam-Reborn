@@ -40,6 +40,7 @@
     "GameRegistryMixin",
     "EncounterReachMixin",
     "gtnl.GTNLNativeSteamMachineMixin",
+    "gtnl.GTNLSteamInletMixin",
     "gtnl.SharedSteamSourceMixin",
     "gtnl.SteamMultiMachineBaseGTNLMixin"
   ],

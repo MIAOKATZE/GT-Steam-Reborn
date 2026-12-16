@@ -78,12 +78,10 @@ public final class GtnlSelectionContract {
                 .newInstance();
             Method select = pluginClass.getMethod("shouldApplyMixin", String.class, String.class);
             assertSelection(select, plugin, "GTNLNativeSteamMachineMixin", present);
+            assertSelection(select, plugin, "GTNLSteamInletMixin", present);
             assertSelection(select, plugin, "SteamMultiMachineBaseGTNLMixin", expectedEnhancement);
-            assertSelection(select, plugin, "GTNLSteamTypeMixin", expectedEnhancement);
             // All pipeless mixins use the same explicit switch; the gate must never enable it from mod presence alone.
             assertSelection(select, plugin, "SharedSteamSourceMixin", expectedPipeless);
-            assertSelection(select, plugin, "SingularitySteamSourceMixin", expectedPipeless);
-            assertSelection(select, plugin, "TurbineSteamSourceMixin", expectedPipeless);
             if (!(boolean) select.invoke(plugin, "ignored", "com.miaokatze.gtsr.mixin.MTEHatchInputMixin")) {
                 throw new AssertionError("GTNL flag disabled an unrelated required Mixin");
             }

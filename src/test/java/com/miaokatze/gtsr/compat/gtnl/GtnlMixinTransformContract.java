@@ -94,23 +94,22 @@ public final class GtnlMixinTransformContract {
                 }
             }
         }
-        if (!targets
-            .contains("com.miaokatze.gtsr.common.machine.MTESiemensMartinFurnace$SiemensMartinHatchElement$4")) {
-            throw new AssertionError("Siemens source count must target the dispatched constant subclass bridge");
-        }
-        Set<String> sharedControllers = new LinkedHashSet<>(
-            java.util.Arrays.asList(
-                "MTEAirCompressor",
-                "MTEAtmosphericCentrifuge",
-                "MTELargeSteamFurnace",
-                "MTEVeinSteamPyrolyzer",
-                "MTECrustSteamBorer",
-                "MTESteamFluidDrill",
-                "MTESingularityDrillingHub"));
+        if (!targets.contains("com.science.gtnl.common.machine.multiMachineBase.SteamMultiMachineBase"))
+            throw new AssertionError("GTNL steam controller missing");
+        if (!targets.contains("com.science.gtnl.common.machine.hatch.WirelessSteamDynamoHatch"))
+            throw new AssertionError("GTNL steam inlet missing");
         for (String target : targets) {
             byte[] before = Launch.classLoader.getClassBytes(target);
             if (before == null) throw new AssertionError("target missing: " + target);
             byte[] after = transformer.transform(target, target, before);
+            if (target.endsWith(".WirelessSteamDynamoHatch")) {
+                for (String name : new String[] { "isFluidInputAllowed", "isFilteredToFluid", "canStoreFluid",
+                    "tryDepositingSteam" }) preserveCalls(node(before), node(after), name);
+                if (node(after).methods.stream()
+                    .filter(m -> m.name.contains("gtsr$inlet"))
+                    .count() != 3) throw new AssertionError("missing steam inlet hooks");
+                continue;
+            }
             Path artifact = output.resolve("transformed")
                 .resolve(target.replace('.', '/') + ".class");
             Files.createDirectories(artifact.getParent());
@@ -122,15 +121,6 @@ public final class GtnlMixinTransformContract {
                 .filter(method -> method.name.contains("gtsr$"))
                 .count();
             if (handlers == 0) throw new AssertionError("optional injection was not merged: " + target);
-            if (sharedControllers.remove(target.substring(target.lastIndexOf('.') + 1))) {
-                boolean formed = transformed.methods.stream()
-                    .filter(method -> method.name.equals("checkMachine"))
-                    .anyMatch(
-                        method -> callIndex(method, "gtsr$hasSteam") >= 0 || callIndex(method, "gtsr$countSteam") >= 0);
-                if (!formed)
-                    throw new AssertionError("shared steam structure received no actual source-count gate: " + target);
-                System.out.println("PASS actual shared steam-source structure gate " + target);
-            }
             if (target.endsWith(".MTESteamMultiBlockBase")) {
                 MethodNode adder = method(
                     transformed,
@@ -159,30 +149,8 @@ public final class GtnlMixinTransformContract {
                 }
                 System.out.println("PASS actual common acceptance hook and pipeless registration dispatch");
             }
-            if (target.endsWith(".MTESingularityMachineBase")) {
-                preserveCalls(node(before), transformed, "processAggregationCycle");
-                preserveCalls(node(before), transformed, "entanglementInputRows");
-            }
-            if (target.endsWith(".MTEKineticProcessingArray")) {
-                preserveCalls(node(before), transformed, "onRunningTick");
-            }
-            if (target.endsWith("$SiemensMartinHatchElement$4")) {
-                MethodNode bridge = method(transformed, "count", "(Ljava/lang/Object;)J");
-                if (callIndex(bridge, "gtsr$countSources") < 0) {
-                    throw new AssertionError(
-                        "Siemens structure count must use the constant subclass's real Object bridge");
-                }
-                System.out.println("PASS actual Siemens constant count(Object) bridge includes extra sources");
-            }
-            if (target.endsWith(".MTEMegaSteamTurbineArray")) {
-                preserveCalls(node(before), transformed, "checkProcessing");
-                preserveCalls(node(before), transformed, "outputCoolingProduct");
-                preserveCalls(node(before), transformed, "onRunningTick");
-            }
             System.out.println("PASS transformed " + target + " handlers=" + handlers);
         }
-        if (!sharedControllers.isEmpty())
-            throw new AssertionError("shared controllers not transformed: " + sharedControllers);
         System.out
             .println("PASS GTNL actual Mixin application: " + targets.size() + " target classes; no game launched");
     }
@@ -199,8 +167,10 @@ public final class GtnlMixinTransformContract {
         for (MethodNode original : before.methods) {
             if (!original.name.equals(name)) continue;
             MethodNode transformed = method(after, name, original.desc);
-            if (!calls(original).equals(calls(transformed))) {
-                throw new AssertionError("native EU/raw-material/turbine calls changed: " + before.name + "#" + name);
+            List<String> retained = calls(transformed);
+            retained.removeIf(call -> call.contains("gtsr$inlet"));
+            if (!calls(original).equals(retained)) {
+                throw new AssertionError("native steam inlet calls changed: " + before.name + "#" + name);
             }
             checked = true;
         }

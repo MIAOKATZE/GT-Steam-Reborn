@@ -24,6 +24,9 @@ public final class GTNLMixinSelection {
 
     public static boolean shouldApply(String mixin) {
         if (!PRESENT) return false;
+        if (mixin.endsWith("GTNLSteamInletMixin"))
+            return hasSteamInlet() && resource("com/science/gtnl/common/machine/hatch/FluidIdUtils.class")
+                && resource("com/science/gtnl/utils/enums/SteamTypes.class");
         if (mixin.endsWith("GTNLNativeSteamMachineMixin")) return true;
         boolean enabled = mixin.endsWith("SteamMultiMachineBaseGTNLMixin") ? ENHANCEMENT : PIPELESS;
         if (!enabled) return false;
@@ -47,6 +50,36 @@ public final class GTNLMixinSelection {
     private static boolean resource(String name) {
         return GTNLMixinSelection.class.getClassLoader()
             .getResource(name) != null;
+    }
+
+    private static boolean hasSteamInlet() {
+        try (InputStream bytes = GTNLMixinSelection.class.getClassLoader()
+            .getResourceAsStream("com/science/gtnl/common/machine/hatch/WirelessSteamDynamoHatch.class")) {
+            if (bytes == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            boolean filter = false, input = false, credit = false;
+            for (MethodNode method : node.methods) {
+                for (var instruction : method.instructions.toArray()) {
+                    if (!(instruction instanceof org.spongepowered.asm.lib.tree.MethodInsnNode call)) continue;
+                    if (call.owner.equals("com/science/gtnl/common/machine/hatch/FluidIdUtils")
+                        && call.name.equals("matchesAny")) {
+                        filter |= method.name.equals("isFilteredToFluid")
+                            && call.desc.equals("(Ljava/util/Set;Lnet/minecraftforge/fluids/Fluid;)Z");
+                        input |= method.name.equals("isFluidInputAllowed")
+                            && call.desc.equals("(Ljava/util/Set;Lnet/minecraftforge/fluids/FluidStack;)Z");
+                    }
+                    credit |= (method.name.equals("tryDepositingSteam") || method.name.equals("tryFetchingSteam"))
+                        && call.owner.equals("com/science/gtnl/utils/enums/SteamTypes")
+                        && call.name.equals("fromFluid")
+                        && call.desc
+                            .equals("(Lnet/minecraftforge/fluids/Fluid;)Lcom/science/gtnl/utils/enums/SteamTypes;");
+                }
+            }
+            return filter && input && credit;
+        } catch (IOException | IllegalArgumentException unsupported) {
+            return false;
+        }
     }
 
     private static boolean supported() {

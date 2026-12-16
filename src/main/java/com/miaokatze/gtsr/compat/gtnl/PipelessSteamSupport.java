@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
@@ -15,13 +16,25 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 
-/** Accesses only the paid local tank; network refilling remains the hatch's responsibility. */
+/** GTNL owns steam conversion and accounting. Consumers draw only from the paid local tank. */
 public final class PipelessSteamSupport {
 
     private static volatile boolean hatchClassResolved;
     private static Class<? extends IMetaTileEntity> cachedHatchClass;
 
     private PipelessSteamSupport() {}
+
+    public static Fluid inletFluid(Fluid fluid, Fluid steam) {
+        if (steam == null || fluid == null || fluid == steam) return fluid;
+        return "steam".equals(fluid.getName()) || "ic2steam".equals(fluid.getName()) ? steam : fluid;
+    }
+
+    public static FluidStack inletStack(FluidStack stack, Fluid steam) {
+        if (stack == null || steam == null || (stack.tag != null && !stack.tag.hasNoTags())) return stack;
+        Fluid fluid = stack.getFluid();
+        if (inletFluid(fluid, steam) != steam || (fluid == steam && stack.tag == null)) return stack;
+        return new FluidStack(steam, stack.amount);
+    }
 
     public static List<Class<? extends IMetaTileEntity>> candidates(
         List<? extends Class<? extends IMetaTileEntity>> nativeClasses, boolean steam) {

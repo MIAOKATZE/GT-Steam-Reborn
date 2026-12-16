@@ -105,9 +105,34 @@ public final class GtnlPaymentContract {
             GTNLSteamPayment.pay(fuels, Long.MAX_VALUE, true, boundary) == null,
             "unrepresentable request fails safely");
         equal(0, boundary.realCalls, "overflow cannot issue a negative or truncated real drain");
+        nativeInlet(ordinary, hot);
         nativePipeless(ordinary, hot);
         System.out.println(
             "PASS production GTNL payment: native conversion, sample exploit, simulation, lock and cooling receipts");
+    }
+
+    private static void nativeInlet(Fluid ordinary, Fluid hot) throws Exception {
+        var allocator = com.miaokatze.gtsr.ContractSupport.unsafe();
+        var inlet = Class.forName("com.science.gtnl.common.machine.hatch.WirelessSteamDynamoHatch");
+        var alias = fluid("ic2steam");
+        var supported = new java.util.HashSet<gregtech.api.util.GTUtility.FluidId>();
+        supported.add(gregtech.api.util.GTUtility.FluidId.create(ordinary));
+        supported.add(gregtech.api.util.GTUtility.FluidId.create(hot));
+        for (int tier : new int[] { 0, 1 }) {
+            var hatch = tank(allocator, inlet, ordinary, 0, tier);
+            inlet.getField("mLockedFluids")
+                .set(hatch, supported);
+            var stack = new FluidStack(alias, 1000);
+            require(!hatch.isFluidInputAllowed(stack), "native filter must reproduce alias rejection");
+            require(hatch.isFluidInputAllowed(PipelessSteamSupport.inletStack(stack, ordinary)), "alias rejected");
+            require(PipelessSteamSupport.inletFluid(alias, ordinary) == ordinary, "wrong credit type");
+            require(stack.getFluid() == alias && stack.amount == 1000, "source changed");
+            require(PipelessSteamSupport.inletFluid(hot, ordinary) == hot, "superheated credit changed");
+            stack.tag = new net.minecraft.nbt.NBTTagCompound();
+            stack.tag.setInteger("sample", 1);
+            require(!hatch.isFluidInputAllowed(PipelessSteamSupport.inletStack(stack, ordinary)), "tag lost");
+        }
+        System.out.println("PASS native GTNL inlet filter, both tiers");
     }
 
     private static void nativePipeless(Fluid ordinary, Fluid hot) throws Exception {

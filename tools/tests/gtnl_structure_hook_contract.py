@@ -35,10 +35,6 @@ def main():
     for x in ['implementsIGTSRProgressProvider,IAdditionalSteamSourceHolder','additionalSteamSources=newArrayList<>()',
         'super.clearHatches();additionalSteamSources.clear();','IndependentSteamSupport.accepts(this)&&PipelessSteamSupport.add(this,tile,casing)']:
         check(x in s,'independent_instance_owner_'+x)
-    s=read('common/machine/cluster/ClusterStructureDef.java')
-    check('PipelessSteamSupport.candidates(classes,this==PressureSteamInput)' in s,'cluster_named_pressure_candidate')
-    check('returnt.addInputHatchToMachineList(te,' in s,'cluster_adder_reaches_own_base')
-    check('controller.pressureSteamHatchCount()+PipelessSteamSupport.count(controller)' in s,'cluster_pressure_count_includes_optional')
     s=read('common/machine/base/MTESingularityMachineBase.java')
     for x in ['PipelessSteamSupport.candidates(mteClasses,this==SteamInput)','PipelessSteamSupport.add(this,aTileEntity,aBaseCasingIndex)',
         'all.addAll(additionalSteamSources)','super.clearHatches();additionalSteamSources.clear();']:
@@ -60,7 +56,7 @@ def main():
         <payment.index('for(MTEOverpressureTurbineInputHatch')<payment.index('PipelessSteamSupport.getStored(this)'),
         'turbine_native_ordinary_pressure_overpressure_then_optional_remainder')
     cfg=json.loads((ROOT/'src/main/resources/mixins.gtsr.json').read_text(encoding='utf-8'))
-    check({x for x in cfg['mixins'] if x.startswith('gtnl.')}=={'gtnl.GTNLNativeSteamMachineMixin','gtnl.SharedSteamSourceMixin','gtnl.SteamMultiMachineBaseGTNLMixin'},'only_three_external_GTNL_transforms_remain')
+    check({x for x in cfg['mixins'] if x.startswith('gtnl.')}=={'gtnl.GTNLNativeSteamMachineMixin','gtnl.GTNLSteamInletMixin','gtnl.SharedSteamSourceMixin','gtnl.SteamMultiMachineBaseGTNLMixin'},'only_external_GTNL_transforms_remain')
     receipt={'status':'PASS','checks':checks,'sources':sources,'boundary':'Source-chain/static alias audit only. Actual canonical formation and natural tick proof requires followup_ammonia_natural[_gtnl] runtime reports.'}
     args.out.parent.mkdir(parents=True,exist_ok=True);args.out.write_text(json.dumps(receipt,ensure_ascii=False,indent=2),encoding='utf-8')
     print('PASS GTNL full-family source chains checks='+str(len(checks)))

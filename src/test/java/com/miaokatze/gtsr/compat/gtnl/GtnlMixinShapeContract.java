@@ -83,6 +83,10 @@ public final class GtnlMixinShapeContract {
                         List<MethodNode> methods = matching(targetClass, (String) selector);
                         String label = name + "#" + handler.name + " -> " + target + "#" + selector;
                         if (methods.isEmpty() && optional) continue;
+                        if (methods.isEmpty() && handler.name.equals("gtsr$inletCredit")
+                            && list(selectors).stream()
+                                .anyMatch(other -> !matching(targetClass, (String) other).isEmpty()))
+                            continue;
                         require(!methods.isEmpty(), "target method missing: " + label);
                         for (Object at : list(value(injection, "at"))) {
                             if (at instanceof AnnotationNode point) checkPoint(methods, point, label, optional);
