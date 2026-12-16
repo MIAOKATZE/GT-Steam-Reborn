@@ -16,7 +16,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
@@ -309,31 +308,6 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
     public void readFromStream(ByteBuf buf) {
         super.readFromStream(buf);
         mCustomName = buf.readBoolean() ? ByteBufUtils.readUTF8String(buf) : "";
-    }
-
-    @Override
-    public void addAdditionalTooltipInformation(ItemStack stack, List<String> tooltip) {
-        super.addAdditionalTooltipInformation(stack, tooltip);
-        addWorkerPageInformation(stack, tooltip);
-    }
-
-    /** The authored page may replace these lines; GT keeps its own tank/upgrade details. */
-    public void addWorkerPageInformation(ItemStack stack, List<String> tooltip) {
-        if (stack != null && stack.hasTagCompound()
-            && stack.getTagCompound()
-                .hasKey("gtsr.hubPos")) {
-            NBTTagCompound hubTag = stack.getTagCompound()
-                .getCompoundTag("gtsr.hubPos");
-            int hubX = hubTag.getInteger("x");
-            int hubY = hubTag.getInteger("y");
-            int hubZ = hubTag.getInteger("z");
-            String hubType = hubTag.getString("type");
-            tooltip.add(
-                EnumChatFormatting.GREEN + translateToLocal(
-                    "gtsr.binding.bound_to") + " " + hubType + " @ " + hubX + ", " + hubY + ", " + hubZ);
-        } else {
-            tooltip.add(EnumChatFormatting.YELLOW + translateToLocal("gtsr.tooltip.shared.node_unbound"));
-        }
     }
 
     protected boolean isBound() {
@@ -854,7 +828,7 @@ public abstract class MTERemoteWorkerNode extends MetaTileEntity implements IAdd
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gt.blockmachines." + mName + ".name") };
+        return new String[0];
     }
 
     @Override

@@ -45,7 +45,6 @@ import net.minecraftforge.fluids.FluidStack;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -70,7 +69,6 @@ import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.OreCrushedUtil;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -1574,43 +1572,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        String keyPrefix = getTooltipKeyPrefix();
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal(keyPrefix + "type"))
-            .addInfo(StatCollector.translateToLocal(keyPrefix + "desc"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc2"))
-            .addInfo(EnumChatFormatting.GREEN + StatCollector.translateToLocal(keyPrefix + "desc3"))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal(keyPrefix + "desc4"))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.desc4_2"))
-            .addInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc5"))
-            .addInfo(
-                EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.desc5_2"))
-            .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc8"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.desc8_2"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.desc8_3"))
-            .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc9"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.desc9_2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")
-                    + EnumChatFormatting.WHITE
-                    + " "
-                    + NumberFormatUtil.formatNumber(NORMAL_STEAM_PER_SECOND)
-                    + " L/s ("
-                    + StatCollector.translateToLocal(keyPrefix + "steam_cost_normal")
-                    + ") / "
-                    + NumberFormatUtil.formatNumber(DENSE_STEAM_PER_SECOND)
-                    + " L/s ("
-                    + StatCollector.translateToLocal(keyPrefix + "steam_cost_dense")
-                    + ")")
-            .addInfo(GTSRUtils.getAddedByLine());
+        String keyPrefix = getTooltipKeyPrefix();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)) {
             tt.beginStructureBlock(26, 8, 26, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))

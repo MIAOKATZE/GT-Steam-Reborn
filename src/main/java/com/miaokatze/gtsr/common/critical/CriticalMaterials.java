@@ -10,7 +10,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.client.critical.CriticalMaterialTextures;
 
@@ -203,17 +202,6 @@ public final class CriticalMaterials {
 
         public MaterialItemBlock(Block block) {
             super(block);
-        }
-
-        @Override
-        @SideOnly(Side.CLIENT)
-        @SuppressWarnings("unchecked")
-        public void addInformation(net.minecraft.item.ItemStack stack, net.minecraft.entity.player.EntityPlayer player,
-            java.util.List tooltip, boolean advanced) {
-            super.addInformation(stack, player, tooltip, advanced);
-            if (!(field_150939_a instanceof MaterialBlock material) || !material.materialId.startsWith("v2_")) return;
-            for (String key : CriticalMaterialDefinitions.definition(material.materialId).tooltipKeys)
-                tooltip.add(StatCollector.translateToLocal(key));
         }
     }
 

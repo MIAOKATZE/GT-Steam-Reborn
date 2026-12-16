@@ -777,28 +777,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder()
-            .addMachineType(StatCollector.translateToLocal("gt.blockmachines.gtsr.heavy.steam.turbine.new.name"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.description"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.rating"))
-            .addInfo(
-                StatCollector.translateToLocalFormatted(
-                    "gtsr.tooltip.heavy_turbine.bronze",
-                    HeavySteamTurbineCycle.BRONZE_OUTPUT_EUT))
-            .addInfo(
-                StatCollector.translateToLocalFormatted(
-                    "gtsr.tooltip.heavy_turbine.steel",
-                    HeavySteamTurbineCycle.STEEL_OUTPUT_EUT))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.warmup"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.startup"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.partial"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.pause"))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.generation"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.cooling"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.output"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.rounding"));
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.HEAVY_STEAM_TURBINE)) {
             tt.beginStructureBlock(12, 10, 8, false)
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.heavy_steam_material_levels"))

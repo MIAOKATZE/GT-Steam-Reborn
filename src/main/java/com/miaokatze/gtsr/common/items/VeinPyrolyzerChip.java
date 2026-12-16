@@ -3,19 +3,9 @@
 
 package com.miaokatze.gtsr.common.items;
 
-import java.util.List;
-
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.register.CreativeTabManager;
-
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 
 public class VeinPyrolyzerChip extends Item {
 
@@ -32,13 +22,5 @@ public class VeinPyrolyzerChip extends Item {
 
     public int getRangeBonus() {
         return rangeBonus;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean adv) {
-        list.add(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.chip.vein_pyrolyzer.1"));
-        list.add(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.chip.vein_pyrolyzer.2"));
-        list.add(GTSRUtils.getAddedByLine());
     }
 }

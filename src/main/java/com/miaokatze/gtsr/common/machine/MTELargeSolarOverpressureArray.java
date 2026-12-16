@@ -76,7 +76,6 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -911,73 +910,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        final MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.solar_array.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc2_2"))
-            .addInfo(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.solar_array.booster_label"))
-            .addInfo(
-                EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.solar_array.booster_content"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.solar_array.booster_content_2"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.solar_array.booster_content_3"))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.calcification"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.solar_array.calcification_2"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.calcification_d"))
-            .addInfo(
-                EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.clear_calcification_hint"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.BLUE + "Tier 1 "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.tier_bronze")
-                    + EnumChatFormatting.GOLD
-                    + " 120,000"
-                    + EnumChatFormatting.GRAY
-                    + " L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.base_output")
-                    + EnumChatFormatting.GREEN
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.max_boosted_output")
-                    + ": 480,000 L/s)")
-            .addInfo(
-                EnumChatFormatting.BLUE + "Tier 2 "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.tier_steel")
-                    + EnumChatFormatting.GOLD
-                    + " 180,000"
-                    + EnumChatFormatting.GRAY
-                    + " L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.base_output")
-                    + EnumChatFormatting.GREEN
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.max_boosted_output")
-                    + ": 720,000 L/s)")
-            .addInfo(
-                EnumChatFormatting.BLUE + "Tier 3 "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.tier_nickel")
-                    + EnumChatFormatting.GOLD
-                    + " 240,000"
-                    + EnumChatFormatting.GRAY
-                    + " L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.base_output")
-                    + EnumChatFormatting.GREEN
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.max_boosted_output")
-                    + ": 960,000 L/s)"
-                    + EnumChatFormatting.GREEN
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.superheated_steam")
-                    + ")")
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.overpressure.enable"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.overpressure.effects"))
-            .addInfo(GTSRUtils.getAddedByLine());
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY)) {
             tt.beginStructureBlock(27, 7, 30, false)
                 .addCasingInfoMin(

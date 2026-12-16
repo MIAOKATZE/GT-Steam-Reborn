@@ -48,7 +48,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -1085,38 +1084,6 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.type"))
-            .addInfo(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.desc"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.desc_2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.desc_3"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.carbon_sources"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.desc2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")
-                    + EnumChatFormatting.WHITE
-                    + NumberFormatUtil.formatNumber(SUPERHEATED_STEAM_COST * 20)
-                    + " L/s"
-                    + EnumChatFormatting.GRAY
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.superheated_only")
-                    + ")"
-                    + EnumChatFormatting.RESET)
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.steam_only"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.overheat"))
-            .addInfo(
-                EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.overheat_steam"))
-            .addInfo(
-                EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.overheat_recipe"))
-            .addInfo(
-                EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.recipe_time_reduce"))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.air_cost"))
-            .addInfo(
-                EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.air_preheat"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SIEMENS_MARTIN_FURNACE)) {
             tt.beginStructureBlock(14, 19, 12, false)
                 .addCasingInfoMin(

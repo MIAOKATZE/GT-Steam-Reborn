@@ -11,8 +11,6 @@ import java.util.Map;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.cleanroommc.modularui.factory.PosGuiData;
@@ -22,7 +20,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.api.progress.IGTSRProgressProvider;
 import com.miaokatze.gtsr.common.gui.MTEGTSRRedstoneHatchGui;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
@@ -158,11 +155,7 @@ public class MTEGTSRRedstoneHatch extends MTEHatch {
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocal("gtsr.tooltip.redstone_hatch.desc"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.redstone_hatch.output"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.redstone_hatch.gui"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     @Override

@@ -43,7 +43,6 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
@@ -1435,20 +1434,9 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         String prefix = "gtsr.tooltip." + guiLangPrefix();
         int[] dims = tooltipStructureDims();
-        final MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal(prefix + ".type"))
-            .addInfo(StatCollector.translateToLocal(prefix + ".desc"))
-            .addInfo(StatCollector.translateToLocal(prefix + ".desc2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(prefix + ".desc2_2"))
-            .addInfo(EnumChatFormatting.GRAY + StatCollector.translateToLocal(prefix + ".chip_1"))
-            .addInfo(EnumChatFormatting.GRAY + StatCollector.translateToLocal(prefix + ".chip_2"))
-            .addInfo(
-                EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.screwdriver_overflow"))
-            .addInfo(
-                EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.shared.overflow_input_desc"))
-            .addInfo(GTSRUtils.getAddedByLine());
         ControllerRevision revision = ControllerRevision.byMeta(getBaseMetaTileEntity().getMetaTileID());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, revision)) {
             tt.beginStructureBlock(dims[0], dims[1], dims[2], false)

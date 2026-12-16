@@ -3,17 +3,12 @@
 
 package com.miaokatze.gtsr.common.items;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
-import com.miaokatze.gtsr.common.debug.MachineDebugRegistry;
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
 import cpw.mods.fml.relauncher.Side;
@@ -117,28 +112,5 @@ public class SingularityTuningWand extends Item {
     /** lang 键尾段 → 增量档位标签（+1/+5/…/+1000） */
     public static String deltaLabel(int index) {
         return "+" + (long) DELTA_STEPS[Math.max(0, Math.min(DELTA_STEPS.length - 1, index))];
-    }
-
-    @Override
-    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean adv) {
-        list.add(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.tuning_wand.desc.1"));
-        list.add(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tuning_wand.desc.2"));
-        list.add(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tuning_wand.desc.3"));
-        list.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.tuning_wand.desc.4"));
-        String active = MachineDebugRegistry.activeFamily(stack);
-        list.add(
-            EnumChatFormatting.GREEN + StatCollector.translateToLocalFormatted(
-                "gtsr.wand.debug.active",
-                StatCollector.translateToLocal("gtsr.wand.debug.family." + active)));
-        for (String family : MachineDebugRegistry.families()) {
-            var adapter = MachineDebugRegistry.findFamily(family);
-            var options = adapter.options(null);
-            int[] values = MachineDebugRegistry.readProfile(stack, adapter, null);
-            StringBuilder selection = new StringBuilder(
-                StatCollector.translateToLocal("gtsr.wand.debug.family." + family));
-            for (int i = 0; i < options.length; i++) selection.append(i == 0 ? ": " : " / ")
-                .append(StatCollector.translateToLocal(options[i].values()[values[i]]));
-            list.add(EnumChatFormatting.WHITE + selection.toString());
-        }
     }
 }

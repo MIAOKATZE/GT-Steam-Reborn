@@ -45,7 +45,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bartworks.system.material.Werkstoff;
@@ -680,23 +679,8 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        String keyPrefix = getTooltipKeyPrefix();
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal(keyPrefix + "type"))
-            .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc_2"))
-            .addInfo(StatCollector.translateToLocal(keyPrefix + "desc7"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc2_2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc8"))
-            .addInfo(EnumChatFormatting.GREEN + StatCollector.translateToLocal(keyPrefix + "desc3"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc3_2"))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal(keyPrefix + "desc4"))
-            .addInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc5"));
-        // T6 三值机制说明（用户拍板追加）：在既有描述之后、结构段之前追加，键未配置时零输出
-        addOverlimitTooltipLines(tt, keyPrefix);
-        tt.addSeparator()
-            .addInfo(GTSRUtils.getAddedByLine());
+        String keyPrefix = getTooltipKeyPrefix();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)) {
             tt.beginStructureBlock(27, 21, 27, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))

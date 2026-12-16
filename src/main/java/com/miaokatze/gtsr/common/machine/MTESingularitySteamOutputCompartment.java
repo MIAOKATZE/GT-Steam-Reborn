@@ -3,20 +3,14 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamOutputHatch;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 import com.miaokatze.gtsr.register.TextureManager;
 
@@ -73,15 +67,7 @@ public class MTESingularitySteamOutputCompartment extends MTEPressureSteamOutput
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.steam_output_port"),
-            EnumChatFormatting.AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.fluid_steam"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
-                "gtsr.tooltip.singularity_compartment.port_steam_buffer",
-                String.format("%,d", getFluidCapacityLong())),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     @Override
@@ -115,16 +101,6 @@ public class MTESingularitySteamOutputCompartment extends MTEPressureSteamOutput
     @Override
     public Fluid getDefaultWindowFluid() {
         return FluidRegistry.getFluid("steam");
-    }
-
-    @Override
-    public String getFluidRangeTooltipKey() {
-        return "gtsr.tooltip.singularity_compartment.fluid_steam";
-    }
-
-    @Override
-    public String getBindTargetTooltipKey() {
-        return "gtsr.tooltip.singularity_compartment.bind_target_steam";
     }
 
     @Override
@@ -312,9 +288,4 @@ public class MTESingularitySteamOutputCompartment extends MTEPressureSteamOutput
         return buildCompartmentTextures(kinTextures, sideDirection, facingDirection, colorIndex);
     }
 
-    @Override
-    public void addAdditionalTooltipInformation(ItemStack stack, List<String> tooltip) {
-        super.addAdditionalTooltipInformation(stack, tooltip);
-        addCompartmentTooltip(tooltip);
-    }
 }

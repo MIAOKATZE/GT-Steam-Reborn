@@ -3,11 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
-
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -74,15 +70,6 @@ public class MTEMegaAirInputHatch extends MTEHatchInput {
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gtsr.tooltip.mega_air_input_hatch.desc"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getCapacity())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.fluid_type")
-                + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal("gtsr.tooltip.mega_air_input_hatch.fluid_type"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

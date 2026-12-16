@@ -5,9 +5,7 @@ package com.miaokatze.gtsr.common.machine.base;
 
 import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_PIPE;
-import static net.minecraft.util.StatCollector.translateToLocal;
 
-import java.util.List;
 import java.util.Objects;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -28,7 +26,6 @@ import net.minecraftforge.fluids.IFluidHandler;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEFilteredCacheNodeGui;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.register.TextureManager;
@@ -179,19 +176,6 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
     protected abstract boolean isFluidAllowed(Fluid fluid);
 
     protected abstract int getBaseHubTransferRate();
-
-    /**
-     * 节点 tooltip「流体类型」行的本地化 key（SR-OPT-02：原六变体同构 tooltip 6→1 上提后的变体钩子，
-     * 每个变体只给类型文案 key，公共行模板见 {@link #addAdditionalTooltipInformation}）。
-     */
-    protected abstract String getFluidTypeTooltipLangKey();
-
-    /**
-     * 变体专属 tooltip 行（SR-OPT-02 变体钩子）：插在公共「流体类型/输出速率/容量」三行之后、
-     * 四行通用绑定提示之前。默认空（基础蒸汽节点无额外行）；强化/超压/通用流体节点覆写补
-     * 奇点消耗、绑定要求、绑定目标等行。
-     */
-    protected void addVariantTooltipLines(List<String> tooltip) {}
 
     @Override
     public boolean onRightclick(IGregTechTileEntity aBaseMetaTileEntity, EntityPlayer aPlayer, ForgeDirection side,
@@ -824,76 +808,6 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
         mClientOutputMode = buf.readBoolean();
         mClientHubType = ByteBufUtils.readUTF8String(buf);
         mClientFluidName = ByteBufUtils.readUTF8String(buf);
-    }
-
-    @Override
-    public final void addAdditionalTooltipInformation(ItemStack stack, List<String> tooltip) {
-        super.addAdditionalTooltipInformation(stack, tooltip);
-        addCachePageInformation(stack, tooltip);
-    }
-
-    /** The authored page may replace these lines; GT keeps its own tank/upgrade details. */
-    public void addCachePageInformation(ItemStack stack, List<String> tooltip) {
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.cache_node.base_transfer_rate")
-                + EnumChatFormatting.GREEN
-                + String.format("%,d", getBaseHubTransferRate())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.cache_node.chip_adjust"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.bind_kept_on_drop"));
-        if (stack != null && stack.hasTagCompound()
-            && stack.getTagCompound()
-                .hasKey("gtsr.hubPos")) {
-            NBTTagCompound hubTag = stack.getTagCompound()
-                .getCompoundTag("gtsr.hubPos");
-            int hubX = hubTag.getInteger("x");
-            int hubY = hubTag.getInteger("y");
-            int hubZ = hubTag.getInteger("z");
-            String hubType = hubTag.getString("type");
-            boolean isOutput = hubTag.hasKey("output") && !hubTag.getBoolean("output");
-            String mode = isOutput ? translateToLocal("gtsr.binding.debug_output")
-                : translateToLocal("gtsr.binding.debug_input");
-            tooltip.add(
-                translateToLocal("gtsr.binding.bound_to") + " "
-                    + hubType
-                    + " @ "
-                    + hubX
-                    + ", "
-                    + hubY
-                    + ", "
-                    + hubZ
-                    + " ["
-                    + mode
-                    + "]");
-        }
-        // ===== 节点族公共段（SR-OPT-02：原六变体 addAdditionalTooltipInformation 同构段 6→1 上提）=====
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.fluid_type")
-                + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal(getFluidTypeTooltipLangKey()));
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.output_rate")
-                + EnumChatFormatting.GREEN
-                + String.format("%,d", getBaseHubTransferRate())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"));
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getRealCapacity())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"));
-        // 变体专属行（奇点消耗/绑定要求/绑定目标等），默认空
-        addVariantTooltipLines(tooltip);
-        // 通用绑定提示尾段（六变体一致）
-        tooltip
-            .add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.cache_node_standalone"));
-        tooltip.add(
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.cache_node_hub_transfer"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.bind_hint"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.bind_all_hint"));
-        tooltip.add(GTSRUtils.getAddedByLine());
     }
 
     @Override

@@ -14548,6 +14548,323 @@
           }
         ]
       }
+    },
+    {
+      "id": "machine.CriticalSolar",
+      "owner": {
+        "machine": "CriticalSolar"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+          },
+          {
+            "type": "line",
+            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7每批§e%s秒§7；关闭主电源会§c作废当前批次§7。"
+          },
+          {
+            "type": "line",
+            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f库存与产量 §8· §7库存越多，单批产量越接近上限。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.curve"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f耗材搭配 §8· §7冷却剂和激活剂缺一不可，交叉处是组合倍率。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.heat"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f单批产出示例 §8· §7比较相同库存下三条路线的产量和热值。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.example"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.pulse"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+          },
+          {
+            "type": "line",
+            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7每批§e%s秒§7，不超频；关闭主电源会§c作废当前批次§7。"
+          },
+          {
+            "type": "line",
+            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f库存与产量 §8· §7库存越多，单批产量越接近上限。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.curve"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f耗材搭配 §8· §7冷却剂和激活剂缺一不可，交叉处是组合倍率。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.heat"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f单批产出示例 §8· §7比较相同库存下三条路线的产量和热值。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.example"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.pulse"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+          },
+          {
+            "type": "line",
+            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+          },
+          {
+            "type": "line",
+            "text": "§7运行须同时供给§b冷却剂§7和§d激活剂§7。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7每批§e%s秒§7；关闭主电源会§c作废当前批次§7。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.MegaSteamTurbineArray",
+      "owner": {
+        "machine": "MegaSteamTurbineArray"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§f将蒸汽转化为电力。"
+          },
+          {
+            "type": "line",
+            "text": "§f稳态 EU/t＝4 × 电压 × 功率参数 × (2＋额外环数) × 奇点倍率 × 蒸汽倍率 × 效率。"
+          },
+          {
+            "type": "line",
+            "text": "§7各档机壳和材料都能用六种蒸汽。发电时每刻至少消耗 1 L。"
+          },
+          {
+            "type": "line",
+            "text": "§7蒸汽与致密蒸汽冷凝成蒸馏水。过热和超临界降温一档，致密保持致密。芯片激活时，所有汽种直接冷凝。"
+          },
+          {
+            "type": "warning",
+            "text": "§c动力仓输出功率不足时，轮机会爆炸。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§7以 LuV 满功率为例，六种蒸汽都从钢制机组算起。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.chart"
+          },
+          {
+            "type": "line",
+            "text": "§7持螺丝刀 [right:右击] 控制器循环选择 100%／80%／60%／40%／20% 的功率。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "§f将蒸汽转化为电力。"
+          },
+          {
+            "type": "line",
+            "text": "§f稳态 EU/t＝4 × 电压 × 功率参数 × (2＋额外环数) × 奇点倍率 × 蒸汽倍率 × 效率。"
+          },
+          {
+            "type": "line",
+            "text": "§7耗汽（L/t）＝未乘效率的功率 × (1−节汽率) ÷ 蒸汽热值（EU/L）。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.effects"
+          },
+          {
+            "type": "line",
+            "text": "§7两种奇点模式互斥。加满 4 环后，芯片提高过热与超临界的转换倍率，同汽种耗汽量保持不变。"
+          },
+          {
+            "type": "line",
+            "text": "§7各档机壳和材料都能用六种蒸汽。发电时每刻至少消耗 1 L。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.fuels"
+          },
+          {
+            "type": "line",
+            "text": "§7蒸汽与致密蒸汽冷凝成蒸馏水。过热和超临界降温一档，致密保持致密。芯片激活时，所有汽种直接冷凝。"
+          },
+          {
+            "type": "warning",
+            "text": "§c动力仓输出功率不足时，轮机会爆炸。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§7以 LuV 满功率为例，六种蒸汽都从钢制机组算起。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.chart"
+          },
+          {
+            "type": "line",
+            "text": "§7持螺丝刀 [right:右击] 控制器循环选择 100%／80%／60%／40%／20% 的功率。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§f将蒸汽转化为电力。"
+          },
+          {
+            "type": "line",
+            "text": "§f稳态 EU/t＝4 × 电压 × 功率参数 × (2＋额外环数) × 奇点倍率 × 蒸汽倍率 × 效率。"
+          },
+          {
+            "type": "line",
+            "text": "§7各档机壳和材料都能用六种蒸汽。发电时每刻至少消耗 1 L。"
+          },
+          {
+            "type": "warning",
+            "text": "§c动力仓输出功率不足时，轮机会爆炸。"
+          },
+          {
+            "type": "line",
+            "text": "§7持螺丝刀 [right:右击] 控制器循环选择 100%／80%／60%／40%／20% 的功率。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ]
+      }
     }
   ]
 }

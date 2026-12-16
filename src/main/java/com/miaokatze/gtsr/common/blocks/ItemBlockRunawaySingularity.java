@@ -3,16 +3,12 @@
 
 package com.miaokatze.gtsr.common.blocks;
 
-import java.util.List;
-
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
@@ -84,19 +80,6 @@ public class ItemBlockRunawaySingularity extends ItemBlock {
             return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, metadata);
         int variant = variantIndex(stack);
         return variant != 0 && super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, variant);
-    }
-
-    /**
-     * 分型词条不串：首行为变体专属分型说明，尾行为四变体共用通用说明。
-     */
-    @Override
-    @SideOnly(Side.CLIENT)
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-        if (variantIndex(stack) == 0) return;
-        lines.add(
-            EnumChatFormatting.AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.node." + VARIANT_KEYS[variantIndex(stack)]));
     }
 
     @SideOnly(Side.CLIENT)

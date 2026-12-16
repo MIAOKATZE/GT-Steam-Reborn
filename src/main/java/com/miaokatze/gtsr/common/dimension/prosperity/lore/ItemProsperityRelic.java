@@ -3,13 +3,9 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
@@ -34,10 +30,5 @@ public class ItemProsperityRelic extends Item {
                 NavigatorNetwork.open((net.minecraft.entity.player.EntityPlayerMP) player);
         }
         return stack;
-    }
-
-    @Override
-    public void addInformation(ItemStack stack, EntityPlayer player, List text, boolean advanced) {
-        text.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("lore.relic." + id));
     }
 }

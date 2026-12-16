@@ -1,13 +1,6 @@
-gtsr.tooltip.mega_native.purpose=将蒸汽转化为电力。
-gtsr.tooltip.mega_native.formula=稳态 EU/t＝4 × 电压 × 功率参数 × (2＋额外环数) × 奇点倍率 × 蒸汽倍率 × 效率。
 gtsr.tooltip.mega_native.baseline=LV 钢机组、[fluid:steam|蒸汽]、满档：基础环计 2 组，效率上限 150%，节汽率 20%。
-gtsr.tooltip.mega_native.conditions=两种奇点模式互斥。加满 4 环后，芯片提高过热与超临界的转换倍率，同汽种耗汽量保持不变。
-gtsr.tooltip.mega_native.supply=各档机壳和材料都能用六种蒸汽。发电时每刻至少消耗 1 L。
 gtsr.tooltip.mega_native.rating=机械壳范围 LV–UHV，决定机组电压；动力仓无需同级。
 gtsr.tooltip.mega_native.glass=玻璃必须全部同级且不低于机械壳，允许使用高于 UHV 的玻璃。
-gtsr.tooltip.mega_native.risk=动力仓输出功率不足时，轮机会爆炸。
-gtsr.tooltip.mega_native.sample=以 LuV 满功率为例，六种蒸汽都从钢制机组算起。
-gtsr.tooltip.mega_native.control=持螺丝刀 [right:右击] 控制器循环选择 100%／80%／60%／40%／20% 的功率。
 gtsr.tooltip.mega_native.structure=按住[key:左 Shift] 查看结构。
 gtsr.tooltip.mega_native.column.upgrade=累计升级
 gtsr.tooltip.mega_native.column.efficiency=效率上限
@@ -80,8 +73,6 @@ gtsr.tooltip.mega_native.effect.chip_critical=[item:gtsr:SteamTurbineCycleOverli
 gtsr.tooltip.mega_native.effect.chip_critical.power=蒸汽倍率 = 2.5
 gtsr.tooltip.mega_native.effect.chip_critical.efficiency=—
 gtsr.tooltip.mega_native.effect.chip_critical.savings=—
-gtsr.tooltip.mega_native.fuel_flow=耗汽（L/t）＝未乘效率的功率 × (1−节汽率) ÷ 蒸汽热值（EU/L）。
-gtsr.tooltip.mega_native.cooling=蒸汽与致密蒸汽冷凝成蒸馏水。过热和超临界降温一档，致密保持致密。芯片激活时，所有汽种直接冷凝。
 gtsr.tooltip.mega_native.column.fuel=汽种
 gtsr.tooltip.mega_native.column.fuel_factor=蒸汽倍率
 gtsr.tooltip.mega_native.column.fuel_value=热值（EU/L）

@@ -3,20 +3,14 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.register.TextureManager;
 
 import gregtech.api.interfaces.IIconContainer;
@@ -85,16 +79,6 @@ public class MTESingularityFluidInputCompartment extends MTEWaterHubInputHatch
     @Override
     public Fluid getDefaultWindowFluid() {
         return FluidRegistry.WATER;
-    }
-
-    @Override
-    public String getFluidRangeTooltipKey() {
-        return "gtsr.tooltip.singularity_compartment.fluid_any";
-    }
-
-    @Override
-    public String getBindTargetTooltipKey() {
-        return "gtsr.tooltip.singularity_compartment.bind_target_fluid";
     }
 
     @Override
@@ -193,14 +177,7 @@ public class MTESingularityFluidInputCompartment extends MTEWaterHubInputHatch
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.fluid_input_port"),
-            EnumChatFormatting.AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.port_fluid_type"),
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.port_buffer"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     // ===== GUI：标准流体槽（持枢纽终端右击=速率循环）=====
@@ -272,9 +249,4 @@ public class MTESingularityFluidInputCompartment extends MTEWaterHubInputHatch
         return buildCompartmentTextures(kinTextures, sideDirection, facingDirection, colorIndex);
     }
 
-    @Override
-    public void addAdditionalTooltipInformation(ItemStack stack, List<String> tooltip) {
-        super.addAdditionalTooltipInformation(stack, tooltip);
-        addCompartmentTooltip(tooltip);
-    }
 }

@@ -11,9 +11,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
-import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
-import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips.Conversion;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -21,7 +19,6 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import gregtech.api.interfaces.ISecondaryDescribable;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.util.tooltip.TooltipHelper;
 import gregtech.common.blocks.ItemMachines;
@@ -48,29 +45,14 @@ public final class GTSRTooltipHandler {
                     machine.getBaseMetaTileEntity()
                         .getEUCapacity()));
             event.toolTip.removeIf(line -> plain(line).equals(plain(capacity)));
-            if (machine.getPresetKind() == CriticalMachineKind.SOLAR) {
-                GTSRSolarBoilerTooltip.apply(event.itemStack, event.toolTip);
-                return;
-            }
-        } else if (meta instanceof MTEMegaSteamTurbineArray) {
-            GTSRMegaTurbineTooltip.apply(event.itemStack, event.toolTip);
-            return;
         }
-        if (GTSRReviewedPages.apply(event.itemStack, event.entityPlayer, event.toolTip, meta)) return;
+        if (meta != null) return;
+        if (GTSRReviewedPages.appendItem(event.itemStack, event.toolTip)) return;
         List<String> keys = GTSRTooltipCatalog.descriptionKeys(event.itemStack);
         if (keys == null) return;
         for (String key : keys) {
             String line = StatCollector.translateToLocal(key);
             if (!containsLine(event.toolTip, line)) event.toolTip.add(EnumChatFormatting.GRAY + line);
-        }
-        if (meta != null) {
-            String name = ControllerRevision.originalName(meta.getMetaName());
-            com.miaokatze.miaokatzecore.api.tooltip.MachineTooltipPages.apply(
-                event.itemStack,
-                event.toolTip,
-                "gtsr.compact." + name,
-                "gtsr.steam.singularity.entangler".equals(name) ? "gtsr.tooltip.entangler.desc5" : null);
-            ensureTransitionWarning(event.toolTip, meta);
         }
         normalizeBrand(event.toolTip, GTSRUtils.getAddedByLine());
     }
@@ -80,17 +62,6 @@ public final class GTSRTooltipHandler {
         if (conversion == null) return;
         page.warning(ControllerTooltips.deprecationText());
         page.line(ControllerTooltips.conversionText(conversion));
-    }
-
-    private static void ensureTransitionWarning(List<String> lines, IMetaTileEntity meta) {
-        if (meta instanceof ISecondaryDescribable secondary && secondary.isDisplaySecondaryDescription()) return;
-        Conversion conversion = conversion(meta);
-        if (conversion == null) return;
-        String warning = ControllerTooltips.deprecationText();
-        if (containsLine(lines, warning)) return;
-        int at = Math.min(1, lines.size());
-        lines.add(at, warning);
-        lines.add(at + 1, ControllerTooltips.conversionText(conversion));
     }
 
     private static Conversion conversion(IMetaTileEntity meta) {

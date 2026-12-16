@@ -197,7 +197,7 @@ stubs.update({
  public static gregtech.api.interfaces.metatileentity.IMetaTileEntity getMetaTileEntity(net.minecraft.item.ItemStack s){return null;}
  }""",
  'com.miaokatze.gtsr.client.tooltip.GTSRReviewedPages': """public class GTSRReviewedPages {
- static boolean apply(Object stack,Object player,Object lines,Object meta){return false;}
+ static boolean appendItem(Object stack,Object lines){return false;}
  }""",
 })
 # Forge exposes public fields on this identifier, rather than record accessors.
@@ -317,16 +317,6 @@ public final class TooltipContract {
   check(event.toolTip.contains("gtsr.tooltip.catalog.irradiated_unused"),"irradiated use limit");
   ItemTooltipEvent external=new ItemTooltipEvent(foreignStack);external.toolTip.add(plain);handler.onTooltip(external);
   check(external.toolTip.equals(List.of(plain)),"foreign tooltip fully untouched");
-  for(var kind:com.miaokatze.gtsr.common.critical.CriticalMachineKind.values()){
-   var info=com.miaokatze.gtsr.common.critical.CriticalTooltips.create(kind).infos;
-   check(info.contains("gtsr.critical.tooltip.native.construction")==kind.isReleased(),"manufacturing follows release scope");
-   check(info.contains("gtsr.critical.tooltip.unobtainable")==!kind.isReleased(),"only frozen kinds state no recipe");
-   check(info.contains("gtsr.critical.tooltip.native.turbine.warmup")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.TURBINE),"trend restricted to turbine");
-   check(info.contains("gtsr.critical.tooltip.native.sun.ignition")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.SUN),"stellar ignition scope");
-   check(info.contains("gtsr.critical.tooltip.native.battery.quality")==(kind==com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY),"chemical quality scope");
-  }
-  var loom=com.miaokatze.gtsr.common.critical.CriticalTooltips.create(null).infos;
-  check(loom.contains("gtsr.critical.tooltip.native.loom.manage")&&!loom.contains("gtsr.critical.tooltip.unobtainable"),"loom has real crafting instructions");
   System.out.println("PASS "+assertions+" assertions; production catalog/handler with registry seams (no game/UI)");
  }
 }
@@ -359,8 +349,6 @@ for path in SOURCE.glob('*.java'):
 
 sources = sorted(JAVA.rglob('*.java')) + [SOURCE / (name + '.java')
                                          for name in ('GTSRTooltipCatalog', 'GTSRTooltipHandler')]
-sources += [ROOT / 'src/main/java/com/miaokatze/gtsr/common/critical' / (name + '.java')
-            for name in ('CriticalTooltips', 'CriticalMachineKind')]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--classpath-file', type=Path, default=ROOT / 'build/task03-compile-classpath.txt')
 exported = parser.parse_args().classpath_file.read_text(encoding='utf-8-sig').strip()

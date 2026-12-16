@@ -15,16 +15,16 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0–2.9.3（主测 2.9.3 / primary tested on 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.8（最低）；客户端与服务端均需手动安装普通运行包 / Minimum `1.0.8`; install the runtime JAR manually on both client and server |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.9（最低）；客户端与服务端均需手动安装普通运行包 / Minimum `1.0.9`; install the runtime JAR manually on both client and server |
 | 下载 / Download | [最新发布版 / Latest Release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) — 仅下载 `gtsr-v*.jar` 与 `miaokatzecore-v*.jar`（**不要**下载 `-dev.jar` 或 `-sources.jar`） / Download only `gtsr-v*.jar` and `miaokatzecore-v*.jar` (do **not** use `-dev.jar` or `-sources.jar`) |
 
 GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联合链路与奇点科技：从青铜加工基地与重型蒸汽轮机起步，逐步推进过热、致密与超临界蒸汽设备，前往繁荣维度探索遗址并带回六条流体工业线，最终借助拟态织机分阶段建成临界机器。
 
 GTSR expands GTNH with steam-age industry, cross-dimensional hub logistics, integrated multi-stage processing, and singularity tech. Start with bronze steam machines and the Heavy Steam Turbine, scale into superheated, dense, and supercritical steam, explore the Prosperity dimension for six resource fluid lines, and construct Critical Machines in stages through the Mimetic Loom.
 
-**第一步 / First Steps**：安装 GTSR 与 Core 普通运行包并进入游戏后，可在 BetterQuesting 中跟随内置的 **101 题「GT Steam Reborn」任务线**起步（未装 BQ 时静默停用），或先建造大型焦炉、蒸汽流体钻井、大型蒸汽熔炉与青铜级重型蒸汽轮机。悬停受支持的控制器时，按当前绑定键（默认 **V**）收纳/展开长说明，按 **Alt+V** 切换物品提示动画（文字始终保留）；GregTech 的 Shift 结构页照常可用。
+**第一步 / First Steps**：安装 GTSR 与 Core 普通运行包并进入游戏后，可在 BetterQuesting 中跟随内置的 **101 题「GT Steam Reborn」任务线**起步（未装 BQ 时静默停用），或先建造大型焦炉、蒸汽流体钻井、大型蒸汽熔炉与青铜级重型蒸汽轮机。悬停控制器时，按 **Z** 切换提示档位，按 **V** 切换图表，按住左 Shift 查看结构。
 
-After installing the runtime JARs for GTSR and Core, follow the built-in **101-quest "GT Steam Reborn" questline** in BetterQuesting (silently disabled if BQ is absent), or begin with the Large Coke Oven, Steam Fluid Drill, Large Steam Furnace, and Bronze Heavy Steam Turbine. Hover a supported controller and press **V** (default) to collapse/expand long tooltips, or **Alt+V** to toggle tooltip animations; GregTech's Shift structure page remains available.
+After installing the runtime JARs for GTSR and Core, follow the built-in **101-quest "GT Steam Reborn" questline** in BetterQuesting (silently disabled if BQ is absent), or begin with the Large Coke Oven, Steam Fluid Drill, Large Steam Furnace, and Bronze Heavy Steam Turbine. Hover over a controller. Press **Z** to change the detail level, **V** to cycle chart variants, or hold left Shift for the structure.
 
 ## 从基地到远征 / From Base to Expedition
 
@@ -50,7 +50,7 @@ After installing the runtime JARs for GTSR and Core, follow the built-in **101-q
 
 | GTNH | GTSR 版本范围 / Version range | 前置 Core / Required Core | 下载 / Download |
 | --- | --- | --- | :--: |
-| 2.9.0–2.9.3 正式版 / final（主测 2.9.3） | 见发行说明 / See release notes | 最低 `1.0.8` / Minimum `1.0.8` | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
+| 2.9.0–2.9.3 正式版 / final（主测 2.9.3） | 见发行说明 / See release notes | 最低 `1.0.9` / Minimum `1.0.9` | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.46 | 见该版发行说明 / See release notes | [v2.0.46](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.0.46) |
 
 **安装与选包 / Installation & Asset Selection**：客户端与服务端均放入普通运行包 `gtsr-v*.jar` 和前置 `miaokatzecore-v*.jar`（Release 页面已随附推荐版本），并删除旧版本 JAR。`-dev.jar`（反混淆开发包）与 `-sources.jar`（源码包）仅供模组开发使用，请勿放进游戏 `mods` 目录。
@@ -60,9 +60,9 @@ Install the runtime JARs `gtsr-v*.jar` and `miaokatzecore-v*.jar` (bundled on th
 <details>
 <summary>从源码构建 / Building from Source</summary>
 
-从源码构建时，使用 `dependencies.gradle` 中声明版本的 Core dev 和 testlab-dev 包（默认 `1.0.8`）；若本地同级 `../MIAOKATZE-Core/build/libs` 不存在且远端未发布对应坐标，可用 `-PmiaokatzeCoreRepository=<本地依赖目录>` 指向含这两个包与 POM 的 Maven 布局目录。
+从源码构建时，使用 `dependencies.gradle` 中声明版本的 Core dev 和 testlab-dev 包（默认 `1.0.9`）；若本地同级 `../MIAOKATZE-Core/build/libs` 不存在且远端未发布对应坐标，可用 `-PmiaokatzeCoreRepository=<本地依赖目录>` 指向含这两个包与 POM 的 Maven 布局目录。
 
-When building from source, supply the matching Core dev and testlab-dev JARs (`1.0.8` by default in `dependencies.gradle`), or pass `-PmiaokatzeCoreRepository=<local Maven dir>` containing both JARs and the POM.
+When building from source, supply the matching Core dev and testlab-dev JARs (`1.0.9` by default in `dependencies.gradle`), or pass `-PmiaokatzeCoreRepository=<local Maven dir>` containing both JARs and the POM.
 
 </details>
 

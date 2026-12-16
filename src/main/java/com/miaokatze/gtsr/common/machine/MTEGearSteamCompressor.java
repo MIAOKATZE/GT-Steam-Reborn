@@ -67,7 +67,6 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -784,37 +783,6 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.desc"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.desc2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.bronze_steam_in")
-                    + EnumChatFormatting.WHITE
-                    + " 6,400 L/s")
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.bronze_sh_out")
-                    + EnumChatFormatting.WHITE
-                    + " 1,600 L/s")
-            .addInfo(
-                EnumChatFormatting.BLUE
-                    + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.bronze_water_out")
-                    + EnumChatFormatting.WHITE
-                    + " 30 L/s")
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.steel_steam_in")
-                    + EnumChatFormatting.WHITE
-                    + " 25,600 L/s")
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.steel_sh_out")
-                    + EnumChatFormatting.WHITE
-                    + " 6,400 L/s")
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.steel_water_out")
-                    + EnumChatFormatting.WHITE
-                    + " 120 L/s")
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.GEAR_STEAM_COMPRESSOR)) {
             tt.beginStructureBlock(9, 5, 7, true)
                 .addCasingInfoMin(

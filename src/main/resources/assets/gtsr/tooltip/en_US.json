@@ -2763,6 +2763,323 @@
           }
         ]
       }
+    },
+    {
+      "id": "machine.CriticalSolar",
+      "owner": {
+        "machine": "CriticalSolar"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+          },
+          {
+            "type": "line",
+            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7A batch takes §e%s s§7. Switching off the main power §cvoids the batch§7."
+          },
+          {
+            "type": "line",
+            "text": "§5[One per dimension] §7Main power holds the dimension in §5moonless night§7."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fStock and yield §8· §7More working fluid brings each batch closer to its maximum."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.curve"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fMedia pairs §8· §7Each cell includes the dimension, coolant and exciter multipliers."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.heat"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fOne batch §8· §7Compare yields and heat for the same starting stock."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.example"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.pulse"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+          },
+          {
+            "type": "line",
+            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7A batch takes §e%s s§7 with no overclocking. Switching off the main power §cvoids the batch§7."
+          },
+          {
+            "type": "line",
+            "text": "§5[One per dimension] §7Main power holds the dimension in §5moonless night§7."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fStock and yield §8· §7More working fluid brings each batch closer to its maximum."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.curve"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fMedia pairs §8· §7Each cell includes the dimension, coolant and exciter multipliers."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.heat"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fOne batch §8· §7Compare yields and heat for the same starting stock."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.example"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.pulse"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+          },
+          {
+            "type": "line",
+            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+          },
+          {
+            "type": "line",
+            "text": "§7Supply both a §bcoolant§7 and an §dexciter§7."
+          },
+          {
+            "type": "dynamic",
+            "binding": "solar.warning",
+            "text": "§7A batch takes §e%s s§7. Switching off the main power §cvoids the batch§7."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§5[One per dimension] §7Main power holds the dimension in §5moonless night§7."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "structure",
+            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.MegaSteamTurbineArray",
+      "owner": {
+        "machine": "MegaSteamTurbineArray"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§fConverts steam into electricity."
+          },
+          {
+            "type": "line",
+            "text": "§fSteady EU/t = 4 × voltage × power parameter × (2 + extra rings) × singularity factor × steam factor × efficiency."
+          },
+          {
+            "type": "line",
+            "text": "§7All casing and material tiers accept all six steam types. Minimum draw is 1 L/t while generating."
+          },
+          {
+            "type": "line",
+            "text": "§7Steam and dense steam condense into distilled water. Hotter steam cools one step at the same density. When the chip is active, all steam condenses directly."
+          },
+          {
+            "type": "warning",
+            "text": "§cThe turbine explodes if dynamo capacity is too low."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§7Full power at LuV, starting with steel for all six fuels."
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.chart"
+          },
+          {
+            "type": "line",
+            "text": "§7[right:Right-click] with a screwdriver to cycle through 100%, 80%, 60%, 40% and 20% power."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "§fConverts steam into electricity."
+          },
+          {
+            "type": "line",
+            "text": "§fSteady EU/t = 4 × voltage × power parameter × (2 + extra rings) × singularity factor × steam factor × efficiency."
+          },
+          {
+            "type": "line",
+            "text": "§7Steam draw (L/t) = power before efficiency × (1 − steam savings) ÷ fuel value (EU/L)."
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.effects"
+          },
+          {
+            "type": "line",
+            "text": "§7Only one singularity mode can be active. At four extra rings, the chip raises superheated and supercritical conversion without increasing steam draw for the same fuel."
+          },
+          {
+            "type": "line",
+            "text": "§7All casing and material tiers accept all six steam types. Minimum draw is 1 L/t while generating."
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.fuels"
+          },
+          {
+            "type": "line",
+            "text": "§7Steam and dense steam condense into distilled water. Hotter steam cools one step at the same density. When the chip is active, all steam condenses directly."
+          },
+          {
+            "type": "warning",
+            "text": "§cThe turbine explodes if dynamo capacity is too low."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§7Full power at LuV, starting with steel for all six fuels."
+          },
+          {
+            "type": "dynamic",
+            "binding": "turbine.chart"
+          },
+          {
+            "type": "line",
+            "text": "§7[right:Right-click] with a screwdriver to cycle through 100%, 80%, 60%, 40% and 20% power."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§fConverts steam into electricity."
+          },
+          {
+            "type": "line",
+            "text": "§fSteady EU/t = 4 × voltage × power parameter × (2 + extra rings) × singularity factor × steam factor × efficiency."
+          },
+          {
+            "type": "line",
+            "text": "§7All casing and material tiers accept all six steam types. Minimum draw is 1 L/t while generating."
+          },
+          {
+            "type": "warning",
+            "text": "§cThe turbine explodes if dynamo capacity is too low."
+          },
+          {
+            "type": "line",
+            "text": "§7[right:Right-click] with a screwdriver to cycle through 100%, 80%, 60%, 40% and 20% power."
+          },
+          {
+            "type": "dynamic",
+            "binding": "credit"
+          }
+        ]
+      }
     }
   ]
 }

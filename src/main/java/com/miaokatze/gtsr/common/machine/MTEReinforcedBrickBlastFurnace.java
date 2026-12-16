@@ -40,7 +40,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
@@ -602,26 +601,7 @@ public class MTEReinforcedBrickBlastFurnace extends MTEGTSRMultiBlockBase<MTERei
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.type"))
-            .addInfo(
-                EnumChatFormatting.GOLD
-                    + StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.desc"))
-            .addInfo(
-                EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.desc2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.YELLOW
-                    + StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.mechanism"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.parallel_hint"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.reinforced_brick_blast_furnace.speed_hint"))
-            // GT .265/.275/.277 共用 beginStructureBlock(width, height, length, hollow) 参数序。
-            .beginStructureBlock(3, 5, 3, false)
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder().beginStructureBlock(3, 5, 3, false)
             .addCasingInfoMin(
                 StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
                 MIN_MECHANICAL_CASINGS,
@@ -636,7 +616,7 @@ public class MTEReinforcedBrickBlastFurnace extends MTEGTSRMultiBlockBase<MTERei
             .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebricks"), 20, false)
             .addStructureHint("gtsr.tooltip.shared.no_maintenance")
             .addStructureHint("gtsr.tooltip.reinforced_brick_blast_furnace.hatch_steam")
-            .addInfo(GTSRUtils.getAddedByLine())
+
             .toolTipFinisher();
         return tt;
     }

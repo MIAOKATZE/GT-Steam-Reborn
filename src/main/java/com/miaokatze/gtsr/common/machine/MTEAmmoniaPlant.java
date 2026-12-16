@@ -47,7 +47,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.IndependentAmmoniaInputElement;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
@@ -962,65 +961,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        final MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.type"))
-            .addInfo(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.1")
-                    + EnumChatFormatting.GREEN
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.2")
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.3")
-                    + EnumChatFormatting.RED
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.4")
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.5")
-                    + EnumChatFormatting.RED
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.6")
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc.7"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc_line_2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.desc_line_3"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ammonia.output_ports"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ammonia.output_ports.steam"))
-            .addInfo(StatCollector.translateToLocal("gtsr.ammonia.pending_policy"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.preheat.1")
-                    + EnumChatFormatting.RED
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.preheat.2")
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.preheat.3"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.preheat_line_2"))
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.heat_cost.1")
-                    + EnumChatFormatting.WHITE
-                    + "8,000 L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.steam_unit")
-                    + " + 200 L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.refinery_gas"))
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.heat_cost.2")
-                    + EnumChatFormatting.WHITE
-                    + "12,000 L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.steam_unit")
-                    + " + 200 L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.refinery_gas"))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.catalyst"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.catalyst_line_2"))
-            .addInfo(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.catalyst_detail.1")
-                    + EnumChatFormatting.GOLD
-                    + "64\u2192256"
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.catalyst_detail.2")
-                    + EnumChatFormatting.GOLD
-                    + "64s\u21921s"
-                    + EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.ammonia_plant.catalyst_detail.3"))
-            .addInfo(GTSRUtils.getAddedByLine());
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.AMMONIA_PLANT)) {
             tt.beginStructureBlock(13, 14, 10, false)
                 .addCasingInfoMin(

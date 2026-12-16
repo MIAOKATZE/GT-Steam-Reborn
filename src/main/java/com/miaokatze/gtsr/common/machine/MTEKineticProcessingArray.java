@@ -76,7 +76,6 @@ import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -1768,19 +1767,6 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc"))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.parallel_formula"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc2"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc2_2"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.hint_pipe"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.hint_gear"))
-            .addSeparator()
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc3"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc3_2"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.desc2_3"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.KINETIC_PROCESSING_ARRAY)) {
             tt.beginStructureBlock(8, 9, 9, true)
                 .addController(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.ctrl"))

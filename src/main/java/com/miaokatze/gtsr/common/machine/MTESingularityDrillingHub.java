@@ -65,7 +65,6 @@ import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
@@ -1394,23 +1393,6 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.desc"))
-            .addInfo(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.desc_2"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.desc2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.desc2_2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")
-                    + EnumChatFormatting.WHITE
-                    + " "
-                    + NumberFormatUtil.formatNumber(BASE_STEAM_PER_SECOND)
-                    + " + "
-                    + StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.node_cost_desc"))
-            .addInfo(
-                EnumChatFormatting.RED
-                    + StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.superheated_required"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_DRILLING_HUB)) {
             tt.beginStructureBlock(12, 12, 12, false)
                 .addCasingInfoMin(

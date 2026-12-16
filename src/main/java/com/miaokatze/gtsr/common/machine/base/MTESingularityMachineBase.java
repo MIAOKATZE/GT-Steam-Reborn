@@ -1019,52 +1019,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        String keyPrefix = getTooltipKeyPrefix();
-        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal(keyPrefix + "type"));
-        tt.addInfo(StatCollector.translateToLocal(keyPrefix + "desc"));
-        addSplitTooltipLines(tt, keyPrefix, "desc");
-        tt.addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(keyPrefix + "desc2"));
-        addSplitTooltipLines(tt, keyPrefix, "desc2");
-        tt.addInfo(EnumChatFormatting.GREEN + StatCollector.translateToLocal(keyPrefix + "desc3"));
-        addSplitTooltipLines(tt, keyPrefix, "desc3");
-        tt.addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal(keyPrefix + "desc4"));
-        addSplitTooltipLines(tt, keyPrefix, "desc4");
-        tt.addInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc5"));
-        addSplitTooltipLines(tt, keyPrefix, "desc5");
-        return tt;
-    }
-
-    /**
-     * 在 descN 主行后追加可选拆行（descN_2/descN_3，AQUA 色）。
-     * 拆行键在语言文件中不存在时不输出任何内容，与未配置拆行时的旧行为完全一致。
-     */
-    private void addSplitTooltipLines(MultiblockTooltipBuilder tt, String keyPrefix, String descKey) {
-        for (int i = 2; i <= 3; i++) {
-            String splitKey = keyPrefix + descKey + "_" + i;
-            if (StatCollector.canTranslate(splitKey)) {
-                tt.addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal(splitKey));
-            }
-        }
-    }
-
-    /**
-     * 追加超限模式机制说明行（用户拍板追加，T5/T6 共用）：
-     * overlimit_1..N 逐行（GOLD，GTNH 惯例每行一句、中文简洁），随后 overlimit_explode 爆炸链行（RED）。
-     * 键不存在时不输出任何内容（与 addSplitTooltipLines 同策略），从 1 起连续编号、遇缺即止。
-     */
-    protected void addOverlimitTooltipLines(MultiblockTooltipBuilder tt, String keyPrefix) {
-        for (int i = 1; i <= 8; i++) {
-            String key = keyPrefix + "overlimit_" + i;
-            if (!StatCollector.canTranslate(key)) break;
-            for (String line : gregtech.api.util.GTSplit.splitLocalized(key))
-                tt.addInfo(EnumChatFormatting.GOLD + line);
-        }
-        String explodeKey = keyPrefix + "overlimit_explode";
-        if (StatCollector.canTranslate(explodeKey)) {
-            for (String line : gregtech.api.util.GTSplit.splitLocalized(explodeKey))
-                tt.addInfo(EnumChatFormatting.RED + line);
-        }
+        return new MultiblockTooltipBuilder();
     }
 
     @Override

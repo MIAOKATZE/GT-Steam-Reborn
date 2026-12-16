@@ -4,8 +4,6 @@
 package com.miaokatze.gtsr.common.machine.base;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.util.GTSRUtils;
@@ -87,10 +85,6 @@ public class MTEWaterHubInputHatch extends MTEHatchInput {
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocal("gtsr.tooltip.water_hub_input_hatch.info"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.water_hub_input_hatch.fluid_type"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.water_hub_input_hatch.no_storage"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

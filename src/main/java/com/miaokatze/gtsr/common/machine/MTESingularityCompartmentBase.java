@@ -3,14 +3,12 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import java.util.List;
 import java.util.Objects;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
@@ -168,12 +166,6 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
 
     /** 罐空时流体窗的枢纽类型默认流体：蒸汽枢纽系→蒸汽，流体枢纽系→水。 */
     Fluid getDefaultWindowFluid();
-
-    /** tooltip 流体范围词条键（蒸汽全家族 / 任意流体）。 */
-    String getFluidRangeTooltipKey();
-
-    /** tooltip 绑定目标词条键（蒸汽枢纽阵列 / 蓄水枢纽阵列）。 */
-    String getBindTargetTooltipKey();
 
     /** 绑定枢纽的奇点消耗（蒸汽两仓=1，流体两仓=0）。 */
     int getBindingSingularityCost();
@@ -624,48 +616,4 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
         return textures;
     }
 
-    // ===== tooltip（原 MTESingularityCompartmentBase#addAdditionalTooltipInformation 迁移）=====
-
-    /** 四仓 addAdditionalTooltipInformation 覆写调用（在近亲行之后追加仓语义行）。 */
-    default void addCompartmentTooltip(List<String> tooltip) {
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.mode")
-                + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal(
-                    getLockedOutputMode() ? "gtsr.tooltip.singularity_compartment.direction_receive"
-                        : "gtsr.tooltip.singularity_compartment.direction_send"));
-        tooltip.add(
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.mode_locked"));
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.fluid_type")
-                + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal(getFluidRangeTooltipKey()));
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.output_rate")
-                + EnumChatFormatting.GREEN
-                + String.format("%,d", getBaseHubTransferRate())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"));
-        tooltip.add(
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getFluidCapacityLong())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"));
-        if (getBindingSingularityCost() > 0) {
-            tooltip.add(
-                EnumChatFormatting.RED
-                    + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.bind_cost_one"));
-        } else {
-            tooltip.add(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.singularity_compartment.bind_cost_free"));
-        }
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal(getBindTargetTooltipKey()));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.bind_hint"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.bind_all_hint"));
-        tooltip.add(
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.shared.cache_node_hub_transfer"));
-    }
 }

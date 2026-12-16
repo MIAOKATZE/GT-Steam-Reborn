@@ -7,10 +7,6 @@ import static gregtech.api.enums.Textures.BlockIcons.MACHINE_STEEL_BOTTOM;
 import static gregtech.api.enums.Textures.BlockIcons.MACHINE_STEEL_SIDE;
 import static gregtech.api.enums.Textures.BlockIcons.MACHINE_STEEL_TOP;
 
-import java.util.List;
-
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
@@ -79,16 +75,6 @@ public class MTEReinforcedSteamCacheNode extends MTEFilteredCacheNode {
     @Override
     protected Fluid getFamilyDefaultWindowFluid() {
         return FluidRegistry.getFluid("steam");
-    }
-
-    @Override
-    protected String getFluidTypeTooltipLangKey() {
-        return "gtsr.tooltip.reinforced_steam_cache_node.fluid_type.superheated_steam";
-    }
-
-    @Override
-    protected void addVariantTooltipLines(List<String> tooltip) {
-        tooltip.add(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.singularity_cost"));
     }
 
 }

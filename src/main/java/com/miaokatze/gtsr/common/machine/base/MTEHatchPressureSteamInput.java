@@ -4,8 +4,6 @@
 package com.miaokatze.gtsr.common.machine.base;
 
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -13,7 +11,6 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizons.modularui.common.widget.FluidSlotWidget;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 
 import gregtech.api.GregTechAPI;
@@ -137,17 +134,7 @@ public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal(descriptionKey()),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getCapacity())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.fluid_type")
-                + EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal(steamTypesKey()),
-            EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_machine_only"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     protected String descriptionKey() {

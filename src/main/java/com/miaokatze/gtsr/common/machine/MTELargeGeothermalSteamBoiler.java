@@ -69,7 +69,6 @@ import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
@@ -1026,76 +1025,6 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.desc"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.desc_2"))
-            .addInfo(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.heat"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.water_info"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.calcification"))
-            .addInfo(
-                EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.calcification_2"))
-            .addInfo(
-                EnumChatFormatting.GREEN
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.calcification_d"))
-            .addInfo(
-                EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.clear_calcification_hint"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_info"))
-            .addInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_info_2"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.BLUE + "Tier 1 "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.tier_bronze")
-                    + EnumChatFormatting.GOLD
-                    + " 60,000"
-                    + EnumChatFormatting.GRAY
-                    + " L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.max_output"))
-            .addInfo(
-                EnumChatFormatting.BLUE + "Tier 2 "
-                    + EnumChatFormatting.DARK_PURPLE
-                    + StatCollector.translateToLocal("gtsr.tooltip.solar_array.tier_steel")
-                    + EnumChatFormatting.GOLD
-                    + " 150,000"
-                    + EnumChatFormatting.GRAY
-                    + " L/s "
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.max_output"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.products"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.products_line1"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.products_line2"))
-            .addInfo(
-                EnumChatFormatting.GOLD
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_products"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.chip_products_line"))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.lava_rate"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.lava_rate_bronze"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.lava_rate_steel"))
-            .addInfo(
-                EnumChatFormatting.GRAY
-                    + StatCollector.translateToLocal("gtsr.tooltip.geothermal_boiler.lava_rate_chip"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.overpressure.enable"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.overpressure.effects"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER)) {
             tt.beginStructureBlock(7, 8, 7, false)
                 .addCasingInfoMin(

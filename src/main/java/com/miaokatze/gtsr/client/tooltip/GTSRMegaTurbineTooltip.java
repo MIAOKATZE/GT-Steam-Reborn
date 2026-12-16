@@ -8,14 +8,11 @@ import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IReloadableResourceManager;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
@@ -24,14 +21,11 @@ import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicy;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
 
 import gregtech.api.enums.GTValues;
-import gregtech.api.interfaces.ISecondaryDescribable;
-import gregtech.common.blocks.ItemMachines;
 
 /** Client presentation of the reviewed MegaExample; all example bonuses use the runtime policy. */
 public final class GTSRMegaTurbineTooltip {
@@ -53,34 +47,18 @@ public final class GTSRMegaTurbineTooltip {
 
     private GTSRMegaTurbineTooltip() {}
 
-    public static boolean apply(ItemStack stack, List<String> lines) {
-        var meta = ItemMachines.getMetaTileEntity(stack);
-        if (!(meta instanceof MTEMegaSteamTurbineArray)) return false;
-        if (meta instanceof ISecondaryDescribable secondary && secondary.isDisplaySecondaryDescription()) return false;
+    static void bind(String key, NativeTooltipPage page) {
         Presentation view = presentation();
-        NativeTooltipPage page = NativeTooltipPage.forItem(stack);
-        GTSRTooltipHandler.addTransitionWarning(page, meta);
-        boolean detail = page.tier() == NativeTooltipPage.Tier.DETAIL;
-        boolean quick = page.tier() == NativeTooltipPage.Tier.QUICK;
-        page.line("§f" + view.text("purpose"));
-        page.line("§f" + view.text("formula"));
-        if (detail) {
-            page.line("§7" + view.text("fuel_flow"));
-            page.block(view.effects);
-            page.line("§7" + view.text("conditions"));
+        switch (key) {
+            case "turbine.effects" -> page.block(view.effects);
+            case "turbine.fuels" -> page.block(view.fuelEffects);
+            case "turbine.chart" -> page.chart(
+                CHART_ID,
+                view.fuels,
+                view.charts[page.tier() == NativeTooltipPage.Tier.DETAIL ? 1 : 0][page
+                    .variant(CHART_ID, FUELS.length)]);
+            default -> throw new IllegalArgumentException(key);
         }
-        page.line("§7" + view.text("supply"));
-        if (detail) page.block(view.fuelEffects);
-        if (!quick) page.line("§7" + view.text("cooling"));
-        page.warning("§c" + view.text("risk"));
-        if (!quick) {
-            page.divider();
-            page.line("§7" + view.text("sample"));
-            page.chart(CHART_ID, view.fuels, view.charts[detail ? 1 : 0][page.variant(CHART_ID, FUELS.length)]);
-        }
-        page.input("§7" + view.text("control"));
-        page.line(GTSRUtils.getAddedByLine());
-        return page.apply(stack, lines);
     }
 
     /** Only immutable presentation data is retained; never a hovered stack, NBT or event list. */
@@ -106,7 +84,6 @@ public final class GTSRMegaTurbineTooltip {
         final TooltipTable effects = effects();
         final TooltipTable fuelEffects;
         final List<String> fuels;
-        final Map<String, String> messages = new HashMap<>();
 
         Presentation(String language) {
             this.language = language;
@@ -123,12 +100,6 @@ public final class GTSRMegaTurbineTooltip {
             }
             fuels = Collections.unmodifiableList(labels);
             fuelEffects = fuelEffects(fuels);
-            for (String key : new String[] { "purpose", "formula", "fuel_flow", "conditions", "supply", "cooling",
-                "risk", "sample", "control" }) messages.put(key, GTSRMegaTurbineTooltip.text(key));
-        }
-
-        String text(String key) {
-            return messages.get(key);
         }
     }
 

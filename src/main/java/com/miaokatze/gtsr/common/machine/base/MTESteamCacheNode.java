@@ -75,9 +75,4 @@ public class MTESteamCacheNode extends MTEFilteredCacheNode {
         return FluidRegistry.getFluid("steam");
     }
 
-    @Override
-    protected String getFluidTypeTooltipLangKey() {
-        return "gtsr.tooltip.steam_cache_node.fluid_type.steam";
-    }
-
 }

@@ -3,13 +3,10 @@
 
 package com.miaokatze.gtsr.common.weapons;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -109,25 +106,6 @@ public final class PortableWeapons {
         }
 
         @Override
-        public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-            lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip." + kind.modelKey));
-            if (kind == WeaponKind.SINGULARITY) {
-                lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip.singularity.stats"));
-                lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip.singularity.controls"));
-                return;
-            }
-            lines.add(
-                StatCollector.translateToLocalFormatted(
-                    "gtsr.weapon.tooltip.damage",
-                    WeaponEnchantments.damage(kind, stack),
-                    WeaponEnchantments.penetration(kind, stack)));
-            lines.add(
-                StatCollector.translateToLocal(
-                    kind == WeaponKind.QLZ04 ? "gtsr.weapon.tooltip.magazine" : "gtsr.weapon.tooltip.chain"));
-            lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip.controls"));
-        }
-
-        @Override
         public int getMaxItemUseDuration(ItemStack s) {
             return 72000;
         }
@@ -157,17 +135,6 @@ public final class PortableWeapons {
     public static final class AmmoItem extends Item {
 
         public final WeaponKind kind;
-
-        @Override
-        public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-            lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip.caliber." + kind.modelKey));
-            lines.add(
-                StatCollector.translateToLocalFormatted(
-                    "gtsr.weapon.tooltip.ammo",
-                    WeaponController.remaining(stack),
-                    kind.capacity));
-            if (mimic) lines.add(StatCollector.translateToLocal("gtsr.weapon.tooltip.mimic"));
-        }
 
         public final boolean mimic;
 

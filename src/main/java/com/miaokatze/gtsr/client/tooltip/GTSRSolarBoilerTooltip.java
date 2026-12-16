@@ -19,7 +19,6 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IReloadableResourceManager;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
@@ -27,12 +26,10 @@ import net.minecraftforge.fluids.FluidStack;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
-import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalPlasmaCatalog;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy.Entry;
 import com.miaokatze.gtsr.common.critical.CriticalTooltips;
-import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
@@ -42,7 +39,6 @@ import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Mods;
 import gregtech.api.enums.VoltageIndex;
-import gregtech.common.blocks.ItemMachines;
 import gtPlusPlus.core.material.MaterialMisc;
 import gtnhintergalactic.config.IGConfig;
 
@@ -68,10 +64,7 @@ public final class GTSRSolarBoilerTooltip {
 
     private GTSRSolarBoilerTooltip() {}
 
-    public static boolean apply(ItemStack stack, List<String> lines) {
-        if (!(ItemMachines.getMetaTileEntity(stack) instanceof MTECriticalMachine machine)
-            || machine.getPresetKind() != CriticalMachineKind.SOLAR
-            || machine.isDisplaySecondaryDescription()) return false;
+    static NativeTooltipPage page(NativeTooltipPage page, com.google.gson.JsonObject tiers) {
         if (!watchingResources && Minecraft.getMinecraft()
             .getResourceManager() instanceof IReloadableResourceManager manager) {
             watchingResources = true;
@@ -80,57 +73,44 @@ public final class GTSRSolarBoilerTooltip {
                 BODY_KEYS.clear();
             });
         }
-        if (!StatCollector.canTranslate(PREFIX + "purpose")) return false;
-        NativeTooltipPage page = NativeTooltipPage.forItem(stack);
         boolean brief = page.tier() == NativeTooltipPage.Tier.QUICK;
         boolean detail = page.tier() == NativeTooltipPage.Tier.DETAIL;
-        if (!brief && Mods.GalacticraftCore.isModLoaded()
-            && (!Mods.GTNHIntergalactic.isModLoaded() || IGConfig.dysonSwarm == null
-                || IGConfig.dysonSwarm.powerFactors == null))
-            return false;
         List<GTSRSolarReadings.Dimension> dims = brief ? Collections.emptyList() : dimensions();
         int route = brief ? 0 : page.variant("boiler.stock", CURVES.length);
         int dim = brief ? 0 : page.variant("boiler.dimension", dims.size());
-        try {
-            // A stationary NEI hover is rendered every frame. Rebind the immutable content to this frame's event;
-            // no recipe scans, formatted 6×3 matrices, registry lookups or list of 45 translations on this path.
-            if (cachedPage != null && cachedTier == page.tier()
-                && cachedRoute == route
-                && cachedDimension == dim
-                && cachedDimensions == dims) return cachedPage.apply(stack, lines);
-            page.input(tr("terminal"));
-            page.line(tr("purpose"));
-            if (brief) page.line(tr("mandatory"));
-            page.warning(tr(detail ? "warning.detail" : "warning", CriticalEnergyMath.CYCLE_TICKS / 20));
-            if (brief) page.divider();
-            page.line(tr("unique"));
-            if (!brief) {
-                page.divider();
-                page.line(tr("stock"));
-                curve(page, detail);
-                page.divider();
-                page.line(tr("mixtures"));
-                heatmap(page, dims, detail);
-                page.divider();
-                page.line(tr("example"));
-                example(page, detail);
-                page.divider();
-                pulse(page, detail);
+        if (cachedPage != null && cachedTier == page.tier()
+            && cachedRoute == route
+            && cachedDimension == dim
+            && cachedDimensions == dims
+            && cachedLayout == tiers) return cachedPage;
+        com.miaokatze.miaokatzecore.api.tooltip.component.TooltipCatalog.render(page, tiers, (block, output) -> {
+            String key = block.get("binding")
+                .getAsString();
+            switch (key) {
+                case "solar.warning" -> output.warning(
+                    String.format(
+                        Locale.ROOT,
+                        block.get("text")
+                            .getAsString(),
+                        CriticalEnergyMath.CYCLE_TICKS / 20));
+                case "solar.curve" -> curve(output, detail);
+                case "solar.heat" -> heatmap(output, dims, detail);
+                case "solar.example" -> example(output, detail);
+                case "solar.pulse" -> pulse(output, detail);
+                case "credit" -> output.line(GTSRUtils.getAddedByLine());
+                default -> throw new IllegalArgumentException(key);
             }
-            page.divider();
-            page.structure(tr("construction"));
-            page.line(GTSRUtils.getAddedByLine());
-            cachedPage = page;
-            cachedTier = page.tier();
-            cachedRoute = route;
-            cachedDimension = dim;
-            cachedDimensions = dims;
-            return page.apply(stack, lines);
-        } catch (IllegalArgumentException invalidTextOrChart) {
-            // Replacement is transactional. A resource pack with invalid text retains GT's original builder output.
-            return false;
-        }
+        });
+        cachedPage = page;
+        cachedLayout = tiers;
+        cachedTier = page.tier();
+        cachedRoute = route;
+        cachedDimension = dim;
+        cachedDimensions = dims;
+        return page;
     }
+
+    private static com.google.gson.JsonObject cachedLayout;
 
     private static String tr(String key, Object... values) {
         String text = values.length == 0 ? StatCollector.translateToLocal(PREFIX + key)
@@ -217,7 +197,9 @@ public final class GTSRSolarBoilerTooltip {
     }
 
     private static List<GTSRSolarReadings.Dimension> dimensions() {
-        boolean gc = Mods.GalacticraftCore.isModLoaded();
+        boolean gc = Mods.GalacticraftCore.isModLoaded() && Mods.GTNHIntergalactic.isModLoaded()
+            && IGConfig.dysonSwarm != null
+            && IGConfig.dysonSwarm.powerFactors != null;
         String[] source = gc ? IGConfig.dysonSwarm.powerFactors : null;
         if (configuredDimensions == null || configSource != source) {
             configSource = source;

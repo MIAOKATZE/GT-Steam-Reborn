@@ -70,8 +70,8 @@ public final class SolarNativeTooltipFixture {
     private Map<String, Object> current;
     private JsonObject row;
     private int hoverX, hoverY, selectedPage, totalPages = 1;
-    private boolean caseVerified, captureRequested, togglePending;
-    private int solarMeta, effectStep;
+    private boolean caseVerified, captureRequested;
+    private int solarMeta;
     private Object ops, profile, originalOp;
     private final List<Map<String, Object>> keyChecks = new ArrayList<Map<String, Object>>();
     private long started = System.nanoTime();
@@ -363,13 +363,6 @@ public final class SolarNativeTooltipFixture {
             current = new LinkedHashMap<String, Object>();
             current.put("case", row);
             call(type("com.slprime.chromatictooltips.TooltipHandler"), "nextTooltipPage");
-            return;
-        }
-        if (!chartScript && !centerScript && caseIndex == 0 && effectStep < 2) {
-            effectStep++;
-            prepare(player);
-            row.addProperty("id", effectStep == 1 ? "effects-off" : "effects-restored");
-            togglePending = true;
             return;
         }
         require(caseVerified, "Case did not produce native table/structure proof");
@@ -681,11 +674,6 @@ public final class SolarNativeTooltipFixture {
             if (actionPending && draws >= 2) {
                 chartAction();
                 actionPending = false;
-                draws = 0;
-            }
-            if (togglePending && draws >= 2) {
-                toggleEffect();
-                togglePending = false;
                 draws = 0;
             }
             restoreFrame();
@@ -1151,15 +1139,20 @@ public final class SolarNativeTooltipFixture {
         for (int i = 0; i < keys.capacity(); i++) local.put(i, keys.get(i));
         for (int key : new int[] { 42, 54, 56, 184 }) {
             int scan = ((Number) call(type("org.lwjglx.input.KeyCodes"), "lwjglToSdlScancode", key)).intValue();
-            local.put(scan, (byte) (action.equals("tier") && key == 56 ? 1 : 0));
+            local.put(scan, (byte) 0);
         }
-        int key = action.equals("select") ? 15 : 47;
+        int key = action.equals("select") ? 15 : action.equals("tier") ? 44 : 47;
         java.util.concurrent.ArrayBlockingQueue<Object> events = new java.util.concurrent.ArrayBlockingQueue<Object>(2);
         Object press = Enum.valueOf((Class) type("org.lwjglx.input.Keyboard$KeyState"), "PRESS");
         events.add(
             type("org.lwjglx.input.Keyboard$KeyEvent")
                 .getConstructor(int.class, int.class, int.class, type("org.lwjglx.input.Keyboard$KeyState"), long.class)
-                .newInstance(key, key, action.equals("select") ? 9 : 118, press, System.nanoTime()));
+                .newInstance(
+                    key,
+                    key,
+                    action.equals("select") ? 9 : action.equals("tier") ? 122 : 118,
+                    press,
+                    System.nanoTime()));
         String before = String.valueOf(call(call(pageApi(), "forItem", stack), "tier"));
         Object itemKey = call(type("com.miaokatze.miaokatzecore.api.tooltip.TooltipPages"), "identity", stack);
         Object selectedBefore = call(pageApi(), "selected", itemKey);
@@ -1198,49 +1191,10 @@ public final class SolarNativeTooltipFixture {
                 "Real Tab must change selected chart");
             if (action.equals("tier")) require(
                 !before.equals(String.valueOf(call(call(pageApi(), "forItem", stack), "tier"))),
-                "Real Alt+V must change tier");
+                "Real Z must change tier");
             check.put("tierAfter", String.valueOf(call(call(pageApi(), "forItem", stack), "tier")));
             check.put("input", "Synthetic KeyboardInputEvent.Pre under real native item hover; no OS input");
             keyChecks.add(check);
-        } finally {
-            set(kb, "sdlKeyPressedArray", keys);
-            set(kb, "eventQueue", queue);
-        }
-    }
-
-    private void toggleEffect() throws Exception {
-        Class<?> kb = type("org.lwjglx.input.Keyboard");
-        Object queue = field(kb, "eventQueue");
-        ByteBuffer keys = (ByteBuffer) field(kb, "sdlKeyPressedArray");
-        ByteBuffer local = ByteBuffer.allocateDirect(keys.capacity());
-        for (int i = 0; i < keys.capacity(); i++) local.put(i, keys.get(i));
-        int alt = ((Number) call(type("org.lwjglx.input.KeyCodes"), "lwjglToSdlScancode", 56)).intValue();
-        local.put(alt, (byte) 1);
-        java.util.concurrent.ArrayBlockingQueue<Object> events = new java.util.concurrent.ArrayBlockingQueue<Object>(2);
-        Object press = Enum.valueOf((Class) type("org.lwjglx.input.Keyboard$KeyState"), "PRESS");
-        events.add(
-            type("org.lwjglx.input.Keyboard$KeyEvent")
-                .getConstructor(int.class, int.class, int.class, type("org.lwjglx.input.Keyboard$KeyState"), long.class)
-                .newInstance(47, 47, 118, press, System.nanoTime()));
-        Object api = type("com.miaokatze.miaokatzecore.api.tooltip.TooltipPages"), key = call(api, "identity", stack);
-        boolean before = (Boolean) call(api, "animationEnabled", key);
-        try {
-            set(kb, "sdlKeyPressedArray", local);
-            set(kb, "eventQueue", events);
-            Object event = type("com.cleanroommc.modularui.api.event.KeyboardInputEvent$Pre")
-                .getConstructor(type("net.minecraft.client.gui.GuiScreen"))
-                .newInstance(gui);
-            call(net.minecraftforge.common.MinecraftForge.EVENT_BUS, "post", event);
-            boolean after = (Boolean) call(api, "animationEnabled", key);
-            require(
-                before != after && Boolean.TRUE.equals(call(event, "isCanceled")),
-                "Actual Core Alt+V event must consume and toggle animation");
-            Map<String, Object> result = new LinkedHashMap<String, Object>();
-            result.put("before", before);
-            result.put("after", after);
-            result.put("canceled", true);
-            result.put("input", "synthetic KeyboardInputEvent.Pre under current natural hovered item");
-            keyChecks.add(result);
         } finally {
             set(kb, "sdlKeyPressedArray", keys);
             set(kb, "eventQueue", queue);

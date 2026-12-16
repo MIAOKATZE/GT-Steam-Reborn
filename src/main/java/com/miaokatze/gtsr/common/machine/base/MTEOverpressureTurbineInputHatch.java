@@ -3,12 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 
 import gregtech.api.GregTechAPI;
@@ -92,18 +89,6 @@ public class MTEOverpressureTurbineInputHatch extends MTEHatchInput {
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.overpressure_turbine_input_hatch.info"),
-            EnumChatFormatting.AQUA
-                + StatCollector.translateToLocal("gtsr.tooltip.overpressure_turbine_input_hatch.fluid_type"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", CAPACITY)
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocal("gtsr.tooltip.overpressure_turbine_input_hatch.turbine_only"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

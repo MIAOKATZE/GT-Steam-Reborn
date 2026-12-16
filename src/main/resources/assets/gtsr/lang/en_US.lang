@@ -4263,61 +4263,6 @@ gtsr.critical.ui.runtime.sun.plasma_pending=Pending helium plasma L
 # Default machine notes, checked against actual port and interaction methods
 
 # Native GT critical machine tooltip descriptions
-gtsr.critical.tooltip.native.cycle=Each batch: §e20 s (400 ticks)§7, no overclocking
-gtsr.critical.tooltip.native.construction=This machine must be constructed using the [Mimetic Loom]
-gtsr.critical.tooltip.native.loom.purpose=§bBuilds, repairs and dismantles§7 critical machines
-gtsr.critical.tooltip.native.loom.machines=Builds irradiation boilers, pulse cores, chemical cores and artificial stars
-gtsr.critical.tooltip.native.loom.manage=Right-click the controller with a §eMachine Terminal§7 to select or manage a machine
-gtsr.critical.tooltip.native.loom.ports=Supply building materials through loom §binput buses/hatches§7 and building power through loom §cenergy hatches
-gtsr.critical.tooltip.native.solar.purpose=Uses dimensional irradiation to produce §bsteam§7, §6hot solar salt§7 or §dplasma
-gtsr.critical.tooltip.native.solar.power_off=Turning off main power §cdiscards the current batch§7: spent working fluid, coolant and exciter are not refunded, and no output is produced
-gtsr.critical.tooltip.native.solar.plasma_amount=Plasma: §dP/V ≤ s/(s+1)§7, s=x/H; see NEI for V and H
-gtsr.critical.tooltip.native.solar.heat_steam=Steam equivalent heat: EU fully released through a §e100%-efficient steam turbine
-gtsr.critical.tooltip.native.solar.heat_converted=Plasma and molten salt equivalent heat: EU fully released through a §e100%-efficient steam turbine§7 from steam produced by the §6Extreme Heat Exchanger
-gtsr.critical.tooltip.native.solar.media_fixed=Fixed rates (each batch deducts §e20 seconds§7 of use)
-gtsr.critical.tooltip.native.solar.water=Water: §bdistilled water -> selected steam§7; choose one of water, salt and plasma
-gtsr.critical.tooltip.native.solar.salt=Salt route: §6cold solar salt -> an equal volume of hot solar salt
-gtsr.critical.tooltip.native.solar.private=§eMultiplier m = dimension × coolant × exciter§7; personal dimension: §e0.6
-gtsr.critical.tooltip.native.solar.stock=§ex§7 is total input stock in litres at batch start; hot salt and plasma output cannot exceed x.
-gtsr.critical.tooltip.native.solar.steam_amount=Dense supercritical steam: §by ≤ 24G·m·x/(x+100G) L/batch§7; limited by available water
-gtsr.critical.tooltip.native.solar.salt_amount=Hot solar salt: §6y ≤ 80G·m·x/(x+100G) L/batch
-gtsr.critical.tooltip.native.solar.dimension=Main power on maintains §5moonless eternal night§7; a second boiler cannot operate in the same dimension
-gtsr.critical.tooltip.native.solar.coolant=Requires one of these §bcoolants§7:
-gtsr.critical.tooltip.native.solar.excitation=Also requires one of these §dexciters§7:
-gtsr.critical.tooltip.native.solar.medium=§f%3$s L/s§7 : §d×%2$s§7 : %1$s
-gtsr.critical.tooltip.native.solar.example_water_combination=Example: personal dimension §e0.6§7, cryotheum §b×1.5§7, helium plasma §d×1.5§7; total multiplier §e1.35
-gtsr.critical.tooltip.native.solar.example_water_output=§b500G L distilled-water stock§7: §b27G L dense supercritical steam§7, §b168.75G L§7 water consumed, §667.5T EU§7 equivalent heat
-gtsr.critical.tooltip.native.solar.example_salt_output=Same combination, §6500G L cold solar salt stock§7: §690G L hot solar salt§7; §6225T EU§7 on the Extreme Heat Exchanger supercritical line, §6135T EU§7 on the superheated line
-gtsr.critical.tooltip.native.solar.pulse_maximum=With [Supercritical Steam Pulse Power Core] at maximum §a2000%§7 efficiency: generation = steam equivalent heat §e×20
-gtsr.critical.tooltip.native.solar.pulse_example=This §b500G L distilled-water§7 example: up to §e%1$sT EU/batch§7, §e%2$sT EU/t§7 (§b%3$sA %4$s§r§7)
-gtsr.critical.tooltip.native.turbine.input=Each batch takes §ball six steam types in full§7; mix normal, superheated, supercritical and dense forms
-gtsr.critical.tooltip.native.turbine.output=Generated EU enters the controller owner's team §ewireless network
-gtsr.critical.tooltip.native.turbine.heat=Normal/superheated/supercritical base heat: §60.5/1.5/2.5 EU/L§7; dense counterparts §bx1000
-gtsr.critical.tooltip.native.turbine.example=Example: §a2000%§7 starting efficiency turns §b1,000 L normal steam§7 into §e10,000 EU
-gtsr.critical.tooltip.native.turbine.efficiency=Efficiency §e100–2000%§7; this cycle uses the adjusted efficiency
-gtsr.critical.tooltip.native.turbine.warmup=Above §e110%§7 or below §e90%§7 of the previous heat: gain or lose §e10 efficiency points
-gtsr.critical.tooltip.native.turbine.idle=While idle, lose §e10 efficiency points§7 per §e20 s§7, down to 100%
-gtsr.critical.tooltip.native.turbine.water=Recovers §b1 L distilled water§7 per §b160 L§7 non-dense steam; dense steam counts x1000
-gtsr.critical.tooltip.native.sun.purpose=Runs §dnative GT fusion recipes§7 in fixed-duration batches
-gtsr.critical.tooltip.native.sun.parallel=Up to §e8196 parallels§7, limited by power, inputs and output room
-gtsr.critical.tooltip.native.sun.ignition=Ignition power: §c25,000,000,000 EU/t§7 (§c12A §f§l§nMAX§r§7)
-gtsr.critical.tooltip.native.sun.ignition_time=Ignition takes §e20 s§7 and §b50,000,000 L Helium-3§7 (§b125,000 L/t§7)
-gtsr.critical.tooltip.native.sun.sustain=Hot-state upkeep: §c1,000,000 EU/t§7 + §b100 L/t Helium-3
-gtsr.critical.tooltip.native.sun.pause=Pausing fusion still requires §cupkeep power§7 and §bHelium-3
-gtsr.critical.tooltip.native.sun.extinguish=Insufficient upkeep or an invalid structure §cextinguishes§7 the star; ignition is then required again
-gtsr.critical.tooltip.native.sun.plasma=Ignition and upkeep yield helium plasma at §dhalf§7 the volume of Helium-3 consumed
-gtsr.critical.tooltip.native.sun.discount=Remaining fusion power fraction = §anative recipe seconds / 400§7, clamped to §a0.1%-10%§7: a §a90%-99.9%§7 reduction
-gtsr.critical.tooltip.native.sun.example=Example: native §e20 s, 1,000,000 EU/t§7 at one parallel uses §c50,000 EU/t§7 for fusion, §c1,050,000 EU/t§7 with upkeep
-gtsr.critical.tooltip.native.sun.limits=Supports native voltage ≤§5§nUEV§r§7 and fusion threshold ≤§e20,480,000,000 EU
-gtsr.critical.tooltip.native.sun.switch=Changing recipes while hot requires no new ignition
-gtsr.critical.tooltip.native.battery.purpose=Increases EU yield using fuel §bidentities and volume proportions
-gtsr.critical.tooltip.native.battery.input=Each batch consumes all input fluids; its §b2-9 components must match exact ratios§7 or no batch starts or consumes fluids
-gtsr.critical.tooltip.native.battery.output=Generated EU enters the controller owner's team §ewireless network
-gtsr.critical.tooltip.native.battery.compounds=Place non-consumed §ecircuit 2-9§7 in an input bus to choose component count; §e1024 recipes§7 in NEI
-gtsr.critical.tooltip.native.battery.efficiency=Actual heat multiplier = §a1 + (NEI peak multiplier - 1) x q²§7, up to §ax100
-gtsr.critical.tooltip.native.battery.ratio=Among eligible recipes in the selected circuit group, uses the one with §ahighest EU output
-gtsr.critical.tooltip.native.battery.scaling=No volume cap; §cextra fluids count toward total litres§7 and dilute the required components
-gtsr.critical.tooltip.native.battery.heat=Base heat = §6sum(fuel L x base EU/L)§7; EU output = §6base heat x actual multiplier§7
 gtsr.critical.tooltip.native.structure.region=Reserve §e112x112 blocks, 180 high§r; supports all four horizontal facings, no chunk alignment needed
 gtsr.critical.tooltip.native.structure.base=The main body, surrounding foundation and loom form the complete machine; follow the hologram for materials
 gtsr.critical.nei.simple.stellar.phase_time=Phase: 20 seconds (400 t)
@@ -4421,15 +4366,9 @@ gtsr.critical.view.terrace.permission=Supply update cannot edit at:
 gtsr.critical.view.terrace.move_hatch=Move legacy chamber; inventory and interface retained:
 gtsr.critical.tooltip.native.structure.hatches=Hatches are optional and fit only the positions above; no maintenance hatch is needed. Construction uses the loom; production uses the main machine
 gtsr.critical.nei.simple.build.time.cell=%ss/cell
-gtsr.critical.tooltip.native.turbine.generation=Cycle output = §6steam base heat × adjusted efficiency
-gtsr.critical.tooltip.native.sun.power=Fusion EU/t = §cnative EU/t x parallels x remaining fraction§7; upkeep is additional
-gtsr.critical.tooltip.native.battery.quality=Recipe components must be proportional; dilution factor §eq§7 = §brecipe component L / all input L
-gtsr.critical.tooltip.native.battery.example=Example: circuit §e2§7 with only §bdiesel : light fuel = 2 : 3§7 gives §ax2§7: §61,000 base EU§7 yields §e2,000 EU
-gtsr.critical.tooltip.native.turbine.load=Steam base heat = §6sum of volume × heat per litre
 gtsr.critical.view.part.base=Base
 gtsr.critical.view.part.body=Body
 gtsr.critical.view.part.equipment=Equipment
-gtsr.critical.tooltip.native.solar.plasma=Plasma: §dcold fluid -> equal-volume plasma§7; see NEI for eligible fluids and their corresponding plasmas
 gtsr.critical.ui.solar.route.2=Plasma heating
 gtsr.critical.ui.runtime.solar.plasma=Plasma working fluid
 gtsr.critical.ui.runtime.solar.plasma_litres=Batch working fluid
@@ -4647,37 +4586,6 @@ gtsr.ammonia.payment.uncertain=Payment result requires review; records retained 
 gtsr.ammonia.payment.escrow=Reserved: %s L refinery gas / %s L steam
 potion.gtsr.lifeDisintegration=Life Disintegration
 
-gtsr.compact.gtsr.steam.singularity.entangler=§bInput §8· §fAll six steam types. Dense first. Switching density resets heat.§r|§aOutput §8· §fRegular steam yields normal singularities, dense yields critical ones.§r|§bHeat §8· §f1 L dense gives §e5%§f of the heat of 1000 L regular at the same grade.§r|§cRisk §8· §fOverlimit §c>500%§f or instability §c>100%§f destroys the machine.§r
-gtsr.compact.gtsr.critical.singularity.compressor=§bInput §8· §fSupercritical only, regular or dense. Dense first. Switching density resets heat.§r|§aOutput §8· §fRegular steam yields normal singularities, dense yields critical ones.§r|§bHeat §8· §f1 L dense gives §e50%§f of the heat of 1000 L regular at the same grade.§r|§cRisk §8· §fOverlimit, instability or dimensional tear can destroy the machine§r
-gtsr.compact.gtsr.steam.hub.array=§bCentral steam storage; one grade at a time.|§fA reinforced chip in Tungsten Steel allows all six steam grades.
-gtsr.compact.gtsr.water.hub.array=§bCentral fluid storage; one fluid at a time.|§fSingularity chip capacity ×5; Tungsten Steel reinforced chip ×20.
-gtsr.compact.gtsr.singularity.drilling.hub=§bInput §8· §fSteel tier only; requires superheated steam without a speed bonus§r|§bLoad §8· §fSteam cost increases with active nodes§r|§aOutput §8· §fMined items go to the hub bus; pumped fluids to its hatch§r
-gtsr.compact.gtsr.large.coke.oven=Carbonises wood or coal and collects creosote. Parallel rises from 24 to 320, and heat shortens the cycle.
-gtsr.compact.gtsr.large.steam.furnace=Batch smelting with steam. From bronze to tungsten steel, parallel rises from 24 to 224 and recipe duration falls from 40% to 8%.
-gtsr.compact.gtsr.mega.steam.turbine.array=§aOutput §8· §fTwin axial turbine banks generate EU§r|§bExpansion §8· §f§e1§f base ring group plus up to §e4§f more, §e12§f blocks per group§r|§bGrade §8· §fAll tiers accept all six steam types§r
-gtsr.compact.gtsr.heavy.steam.turbine=Standalone steam generation. At 100% efficiency, rated output rises from 256 to 32,768 EU/t. Full flow is required above 100%.
-gtsr.compact.gtsr.air_compressor=Compresses ambient air with steam. The Nether yields Nether Air, and Prosperity yields biome gases.
-gtsr.compact.gtsr.ammonia.plant=§aOutput §8· §fRefinery gas supplies hydrogen for ammonia; also produces superheated steam§r|§bCatalyst §8· §fNickel §e80§f parallel / §e64§f s; quantum §e256§f parallel / §e1§f s§r|§6Operation §8· §fPreheat the bed; both maintenance resources must be paid§r
-gtsr.compact.gtsr.large.geothermal.steam.boiler=§6Heat §8· §fUnderground lava heats the water supply§r|§bRatio §8· §f§e1§f mB water produces §e160§f L steam§r|§6Maintenance §8· §fDistilled water prevents scaling§r
-gtsr.compact.gtsr.reinforced.brick.blast.furnace=§bFunction §8· §fRuns primitive blast furnace recipes; heat improves throughput§r|§bPerformance §8· §fUp to §e4§f parallel and §e1.5×§f speed§r|§6Heat §8· §f+§e0.01%§f/s while working, −§e1%§f/s while idle§r
-gtsr.compact.gtsr.critical.solar=§6Heat §8· §fDimensional irradiation; steam, hot solar salt and plasma routes are exclusive§r|§bWater §8· §fDistilled water feeds the selected steam route§r|§bBoost §8· §fSupercritical steam pulse core supports up to §e2000%§f efficiency§r
-gtsr.compact.gtsr.critical.turbine=§bInput §8· §fAll §e6§f steam types can mix; each cycle takes the entire input§r|§bEfficiency §8· §f§e100§f–§e2000%§f; base heat §e0.5§f / §e1.5§f / §e2.5§f EU/L by grade§r|§aOutput §8· §fTeam wireless EU; §e1§f L distilled water per §e160§f L non-dense steam equivalent§r
-gtsr.compact.gtsr.critical.sun=§bFunction §8· §fFixed-cycle GT fusion, up to UEV recipes§r|§6Ignition §8· §f§e25,000,000,000§f EU/t for §e20§f s and §e50,000,000§f L helium-§e3§f§r|§6Operation §8· §fUp to §e8196§f parallel; keep supplying power and helium-§e3§f§r
-gtsr.compact.gtsr.critical.battery=§bMode §8· §fCircuits §e2§f–§e9§f select the number of fuel components§r|§bFeed §8· §fMatch component ratios; startup consumes the input fluids§r|§aOutput §8· §fUp to ×§e100§f heat value, EU sent to the team wireless grid§r
-gtsr.compact.gtsr.steam.fluid.drill=Extracts fluids using steam. Full-efficiency water yield is 2,000–44,000 L per cycle. Superheated and dense superheated take 5 ticks. Other fuels take 20 ticks.
-gtsr.compact.gtsr.dense.state.manipulator=§bFluids §8· §fRegular, superheated and supercritical steam plus their dense forms§r|§bRatio §8· §f§e1000§f:§e1§f compression or reverse expansion; singularities last §e200§f s§r|§6Loss §8· §f§e20%§f with a regular singularity; lossless with a critical one§r
-gtsr.compact.gtsr.gear.steam.compressor=§bInput §8· §fRegular steam for mechanical compression§r|§bRatio §8· §f§e4§f units of regular steam make §e1§f unit of superheated steam§r|§aByproduct §8· §fDistilled water from condensation§r
-gtsr.compact.gtsr.atmospheric_centrifuge=Separates Air or Nether Air with steam. The Rare Gas Separation Chip switches recipes from steel onward.
-gtsr.compact.gtsr.crust.steam.borer=Draws one to ten ores per cycle with steam in the Overworld or Nether. Heat shortens the cycle.
-gtsr.compact.gtsr.crust.matter.aggregator=§bDimensions §8· §fFit at least one module. Repeats count.§r|§aDraws §8· §f1/2/3/4 modules give ×1/2/3/4 draws at ×1/2/4/7 cost.§r|§6Material §8· §fSteel to tungstensteel scales draws and costs ×1/2/4/8/16 last.§r
-gtsr.compact.gtsr.vein.steam.pyrolyzer=Uses steam to replenish underground fluids. Range chips expand the work area up to 8×8 chunks.
-gtsr.compact.gtsr.kinetic.processing.array=§bRecipe §8· §fUses the installed GT single-block machine§r|§bVoltage §8· §fLower of the installed machine and the §e9§f standard casings§r|§bSteam §8· §fSteel / titanium / tungstensteel consume §e4§f / §e2§f / §e1§f L of superheated steam per EU§r
-gtsr.compact.gtsr.siemens.martin.furnace=§bFunction §8· §fReforms coal with superheated steam to make reducing gas for steel§r|§6Startup §8· §fRequires §e100%§f heat; losing steam stops processing§r|§bFeed §8· §fCharcoal or charcoal dust replaces coal dust at §e1§f:§e1§f§r
-gtsr.compact.gtsr.large.solar.overpressure.array=§6Heat §8· §fSunlight heats water; gold / nickel / silver are the §e3§f tiers§r|§bExposure §8· §fSky access checked every §e10§f s; full cover stops heating§r|§6Maintenance §8· §fDistilled water avoids scaling; sneak-right-click empty-handed to descale§r
-gtsr.compact.gtsr.singularity.miner.node=§bFunction §8· §fRemote mining; items leave through the bound hub’s output bus§r|§6Binding §8· §f§e1§f Steam Singularity on first binding§r|§6Operation §8· §fBinding enables chunk loading; the hub supplies steam§r
-gtsr.compact.gtsr.singularity.drilling.node=§bFunction §8· §fDrills to bedrock and pumps fluids to the bound hub’s output hatch§r|§6Binding §8· §f§e1§f Steam Singularity on first binding§r|§6Operation §8· §fBinding enables chunk loading; the hub supplies steam§r
-gtsr.compact.gtsr.tcds.dense.steam.generator=§bInput §8· §fFuel gas or oil with air; distilled water supplies the steam§r|§bFeed §8· §fAir = fuel ×§e20§f; water = steam equivalent /§e160§f§r|§aOutput §8· §fDense steam chip converts §e1000§f steam equivalent to §e1§f dense unit§r
-gtsr.compact.gtsr.critical.loom=§bFunction §8· §fBuilds, repairs or dismantles critical machines§r|§bConstruction §8· §fThe target controller sets the type; supply the structural materials§r|§bPorts §8· §fRefer to the GT structure page for the required buses and hatches§r
 gtsr.tooltip.catalog.air.wastes.source=§bSource§7 · Air compressor in the Rusted Steppe (Prosperity).
 gtsr.tooltip.catalog.air.wastes.use=§6Processing§7 · A vacuum freezer condenses it into native acid condensate.
 gtsr.tooltip.catalog.air.grease.source=§bSource§7 · Air compressor in the Gearwork Forest (Prosperity).

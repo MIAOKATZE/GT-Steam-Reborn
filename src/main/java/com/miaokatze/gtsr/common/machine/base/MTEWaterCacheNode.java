@@ -7,10 +7,6 @@ import static gregtech.api.enums.Textures.BlockIcons.MACHINE_BRONZE_BOTTOM;
 import static gregtech.api.enums.Textures.BlockIcons.MACHINE_BRONZE_SIDE;
 import static gregtech.api.enums.Textures.BlockIcons.MACHINE_BRONZE_TOP;
 
-import java.util.List;
-
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
@@ -79,17 +75,6 @@ public class MTEWaterCacheNode extends MTEFilteredCacheNode {
     protected Fluid getFamilyDefaultWindowFluid() {
         // 通用流体族绑定蓄水枢纽阵列：空罐默认窗=水（与蓄水枢纽阵列系奇点仓口径一致）
         return FluidRegistry.WATER;
-    }
-
-    @Override
-    protected String getFluidTypeTooltipLangKey() {
-        return "gtsr.tooltip.water_cache_node.fluid_type.water";
-    }
-
-    @Override
-    protected void addVariantTooltipLines(List<String> tooltip) {
-        tooltip
-            .add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.water_cache_node.bind_target"));
     }
 
 }

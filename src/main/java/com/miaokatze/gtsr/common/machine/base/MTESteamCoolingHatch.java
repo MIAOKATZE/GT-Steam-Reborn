@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -12,7 +10,6 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import com.miaokatze.gtsr.api.compat.ICoolingHatch;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 
 import gregtech.api.GregTechAPI;
@@ -140,19 +137,6 @@ public class MTESteamCoolingHatch extends MTEHatchOutput implements ICoolingHatc
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gtsr.tooltip.steam_cooling_hatch.name"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", CAPACITY)
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.steam_cooling_hatch.desc"),
-            EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.output_rate")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", OUTPUT_PER_TICK * 20)
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"),
-            EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.no_external_input"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

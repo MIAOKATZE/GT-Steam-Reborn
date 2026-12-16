@@ -3,10 +3,6 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import java.util.List;
-
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -82,21 +78,6 @@ public class MTEOverpressureSteamCacheNode extends MTEFilteredCacheNode {
     @Override
     protected Fluid getFamilyDefaultWindowFluid() {
         return FluidRegistry.getFluid("steam");
-    }
-
-    @Override
-    protected String getFluidTypeTooltipLangKey() {
-        return "gtsr.tooltip.overpressure_steam_cache_node.fluid_type";
-    }
-
-    @Override
-    protected void addVariantTooltipLines(List<String> tooltip) {
-        tooltip.add(
-            EnumChatFormatting.RED
-                + StatCollector.translateToLocal("gtsr.tooltip.overpressure_steam_cache_node.singularity_cost"));
-        tooltip.add(
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocal("gtsr.tooltip.overpressure_steam_cache_node.bind_requirement"));
     }
 
 }

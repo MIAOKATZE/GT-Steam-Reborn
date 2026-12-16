@@ -4,13 +4,10 @@
 package com.miaokatze.gtsr.common.machine.base;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
-
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -123,14 +120,6 @@ public class MTEDistilledWaterHatch extends MTEHatchFluidGenerator {
 
     @Override
     public synchronized String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocal("gtsr.tooltip.distilled_water_hatch.desc"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + "10,000,000 "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.distilled_water_hatch.usage.1"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.distilled_water_hatch.usage.2"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

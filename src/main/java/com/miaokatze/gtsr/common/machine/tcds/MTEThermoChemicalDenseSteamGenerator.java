@@ -56,7 +56,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
@@ -1188,72 +1187,6 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        // 核心描述段：3 行 WHITE + 1 行 AQUA 强调（供给驱动燃烧机制；EN>150 字符键按句子边界拆 a/b）
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.tcds.type"))
-            .addInfo(EnumChatFormatting.WHITE + StatCollector.translateToLocal("gtsr.tooltip.tcds.desc_a"))
-            .addInfo(EnumChatFormatting.WHITE + StatCollector.translateToLocal("gtsr.tooltip.tcds.desc_b"))
-            .addInfo(EnumChatFormatting.WHITE + StatCollector.translateToLocal("gtsr.tooltip.tcds.desc_2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tcds.desc_3_a"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tcds.desc_3_b"))
-            .addSeparator()
-            // 关键参数段（LSOA 配色纪律：BLUE/GOLD 标签 + GOLD 数值 + GRAY 单位 + GREEN 括注；数值硬编码，模板走 lang）
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.output_formula")
-                    + EnumChatFormatting.GOLD
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.output_formula_unit")
-                    + EnumChatFormatting.GREEN
-                    + " "
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.output_formula_note"))
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.fuel_consumption")
-                    + EnumChatFormatting.AQUA
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.fuel_consumption_unit"))
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.heat_cap_formula")
-                    + EnumChatFormatting.GOLD
-                    + "200/160/120/80/40/10/5/2/1%"
-                    + EnumChatFormatting.GREEN
-                    + " "
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.flow_note"))
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.efficiency")
-                    + EnumChatFormatting.GOLD
-                    + "100% / ~50% / ~25%"
-                    + EnumChatFormatting.GRAY
-                    + " 500 / 1000 / 5000 L/t"
-                    + EnumChatFormatting.GREEN
-                    + " "
-                    + StatCollector.translateToLocal("gtsr.tooltip.tcds.efficiency_note"))
-            .addInfo(
-                StatCollector
-                    .translateToLocalFormatted("gtsr.tooltip.tcds.air_water_unit", AIR_PER_FUEL, STEAM_PER_WATER))
-            .addInfo(EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.tcds.water_warning"))
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.fuel_threshold")
-                    + EnumChatFormatting.GOLD
-                    + "350"
-                    + EnumChatFormatting.GRAY
-                    + " / "
-                    + EnumChatFormatting.GOLD
-                    + "450"
-                    + EnumChatFormatting.GRAY
-                    + " EU/L")
-            .addInfo(
-                EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.tcds.buffer")
-                    + EnumChatFormatting.GOLD
-                    + "840,000,000"
-                    + EnumChatFormatting.GRAY
-                    + " L")
-            .addInfo(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.heat_a"))
-            .addInfo(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.heat_b"))
-            .addSeparator()
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tcds.dual_fuel_a"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.tcds.dual_fuel_b"))
-            .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.tcds.chip_info"))
-            .addSeparator()
-            // [GT-compat] beta 兼容层（beta1/beta2/beta3）：beta-3 起始参数序为 (w,h,l)，实参按 beta-3 语义排列
-            .addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.tcds.chip_desc"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.TCDS_CONTROLLER)) {
             tt.beginStructureBlock(12, 11, 28, false)
                 .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.ctrl"))

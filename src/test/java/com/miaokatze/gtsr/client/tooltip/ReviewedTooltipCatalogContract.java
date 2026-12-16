@@ -3,10 +3,8 @@ package com.miaokatze.gtsr.client.tooltip;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import com.google.common.collect.ImmutableSet;
@@ -132,6 +130,23 @@ public final class ReviewedTooltipCatalogContract {
                                 }
                             page.block(c);
                             curves++;
+                        } else if ("dynamic".equals(type)) {
+                            check(
+                                Arrays
+                                    .asList(
+                                        "solar.warning",
+                                        "solar.curve",
+                                        "solar.heat",
+                                        "solar.example",
+                                        "solar.pulse",
+                                        "turbine.effects",
+                                        "turbine.fuels",
+                                        "turbine.chart",
+                                        "credit")
+                                    .contains(
+                                        b.get("binding")
+                                            .getAsString()),
+                                id);
                         } else if (Arrays.asList("profiles", "anchor", "binding", "charge", "damage", "ammo")
                             .contains(type)) {
                                 state.add(type);
@@ -147,7 +162,7 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 225 && machines == 73 && routes == 29 && curves == 8 && matrices == 2 && state.size() == 6,
+            ids.size() == 227 && machines == 75 && routes == 30 && curves == 8 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
@@ -156,13 +171,7 @@ public final class ReviewedTooltipCatalogContract {
             "Center registration coverage");
         verifySteamUpdatePages("zh_CN");
         verifySteamUpdatePages("en_US");
-        List<String> vanilla = new ArrayList<>(Arrays.asList("name", "cover", "GTSR info", "fluid amount", "foreign"));
-        check(GTSRReviewedPages.removeOwned(vanilla, Arrays.asList("GTSR info")), "owned block");
-        check(
-            vanilla.equals(Arrays.asList("name", "cover", "fluid amount", "foreign")),
-            "unowned prefix/suffix stripped");
-        vanilla.add("foreign");
-        check(!GTSRReviewedPages.removeOwned(vanilla, Arrays.asList("foreign")), "ambiguous ownership");
+        check(ids.contains("machine.SteamSingularityEntangler"), "Missing component page for entangler");
         var stack = new net.minecraft.item.ItemStack(new net.minecraft.item.Item());
         check(
             GTSRReviewedState.binding(stack, null) == null && !stack.hasTagCompound(),
@@ -187,7 +196,7 @@ public final class ReviewedTooltipCatalogContract {
             check(before.equals(tag), "hover mutated a binding");
         }
         System.out.println(
-            "PASS 225 reviewed registrations, 54 center module metas, bilingual steam pages and owned fallback text");
+            "PASS 227 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
     }
 
     private static void verifySteamUpdatePages(String locale) throws Exception {

@@ -18,7 +18,6 @@ import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
-import gregtech.api.util.GTSplit;
 import gregtech.api.util.GTUtility;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 
@@ -46,7 +45,7 @@ public class MTEHatchCriticalOutputBusME extends MTEHatchOutputBusME {
 
     @Override
     public String[] getDescription() {
-        return GTSplit.splitLocalized("gtsr.critical.me.output_bus.desc");
+        return new String[0];
     }
 
     @Override

@@ -198,11 +198,7 @@ public class MTEHatchCriticalInputBusME extends MTEHatchInputBusME {
 
     @Override
     public String[] getDescription() {
-        String[] original = super.getDescription();
-        String[] extra = gregtech.api.util.GTSplit.splitLocalized("gtsr.critical.me.input.desc");
-        String[] combined = java.util.Arrays.copyOf(original, original.length + extra.length);
-        System.arraycopy(extra, 0, combined, original.length, extra.length);
-        return combined;
+        return new String[0];
     }
 
     @Override

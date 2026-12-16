@@ -31,7 +31,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -60,7 +59,6 @@ import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import com.miaokatze.gtsr.config.Config;
 
@@ -569,33 +567,6 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.type"))
-            .addInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc_2"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.desc_3"))
-            .addInfo(
-                StatCollector.translateToLocalFormatted(
-                    "gtsr.tooltip.air_compressor.cycle_span",
-                    CYCLE_TICKS[0],
-                    NumberFormatUtil.formatNumber(OUTPUT_PER_CYCLE[0]),
-                    CYCLE_TICKS[CYCLE_TICKS.length - 1],
-                    NumberFormatUtil.formatNumber(OUTPUT_PER_CYCLE[OUTPUT_PER_CYCLE.length - 1])))
-            .addSeparator()
-            .addInfo(
-                EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.steam_cost")
-                    + EnumChatFormatting.WHITE
-                    + " 400/1200 L/s"
-                    + EnumChatFormatting.GRAY
-                    + " ("
-                    + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
-                    + "/"
-                    + StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                    + ")")
-            .addInfo(
-                EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.superheated_quadruples"))
-            .addInfo(
-                EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.air_compressor.nether"))
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.AIR_COMPRESSOR)) {
             tt.beginStructureBlock(
                 visualDefinition().size(0),

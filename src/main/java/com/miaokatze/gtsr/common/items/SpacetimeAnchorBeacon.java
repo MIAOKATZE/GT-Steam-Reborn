@@ -3,14 +3,11 @@
 
 package com.miaokatze.gtsr.common.items;
 
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.AnchorIntent;
@@ -19,7 +16,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
-import ic2.api.item.ElectricItem;
 import ic2.api.item.IElectricItem;
 
 public final class SpacetimeAnchorBeacon extends Item implements IElectricItem {
@@ -153,19 +149,5 @@ public final class SpacetimeAnchorBeacon extends Item implements IElectricItem {
             p.stopUsingItem();
             SpacetimeTravel.recall((EntityPlayerMP) p, s);
         }
-    }
-
-    @Override
-    public void addInformation(ItemStack s, EntityPlayer p, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("gtsr.anchor.tooltip.tier"));
-        list.add(StatCollector.translateToLocal("gtsr.anchor.tooltip.navigation"));
-        list.add(StatCollector.translateToLocal("gtsr.anchor.tooltip.mark"));
-        list.add(StatCollector.translateToLocal("gtsr.anchor.tooltip.recall"));
-        list.add(
-            StatCollector.translateToLocalFormatted(
-                "gtsr.anchor.tooltip.energy",
-                (long) ElectricItem.manager.getCharge(s),
-                (long) CAPACITY));
-        list.add(StatCollector.translateToLocal("gtsr.anchor.tooltip.cost"));
     }
 }

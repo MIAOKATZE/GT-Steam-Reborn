@@ -7,8 +7,6 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtsr.common.util.GTSRUtils;
-
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -47,12 +45,7 @@ public final class MTEMaterialHubStorageUnit extends MTESteamStorageUnit {
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal("gtsr.tooltip.hub_storage_unit.dual_hub"),
-            formattedCapacity("gtsr.tooltip.hub_storage_unit.steam_water_hub", material.steamCapacity()),
-            formattedCapacity("gtsr.tooltip.hub_storage_unit.water_hub", material.waterCapacity()),
-            StatCollector
-                .translateToLocalFormatted("gtsr.tooltip.hub_storage_unit.material_only", material.localizedName()),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     private static String formattedCapacity(String label, long capacity) {

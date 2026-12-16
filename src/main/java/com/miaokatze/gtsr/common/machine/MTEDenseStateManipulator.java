@@ -43,7 +43,6 @@ import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bartworks.system.material.Werkstoff;
@@ -449,11 +448,8 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         String keyPrefix = getTooltipKeyPrefix();
-        MultiblockTooltipBuilder tt = super.createTooltip();
-        tt.addInfo(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"));
-        tt.addSeparator()
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.DENSE_STATE_MANIPULATOR)) {
             tt.beginStructureBlock(30, 11, 21, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))

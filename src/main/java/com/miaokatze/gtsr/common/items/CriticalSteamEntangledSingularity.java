@@ -3,18 +3,11 @@
 
 package com.miaokatze.gtsr.common.items;
 
-import java.util.List;
-
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.common.util.CriticalSingularityTexture;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.SingularityDropExplosion;
 
 import cpw.mods.fml.relauncher.Side;
@@ -37,18 +30,6 @@ public class CriticalSteamEntangledSingularity extends Item {
         // 纹理由 CriticalSingularityTexture 在缝合前注入 (TextureMap.setTextureEntry)，
         // 物品不依赖磁盘上的 PNG 文件。
         this.itemIcon = CriticalSingularityTexture.registerIcon(iconRegister);
-    }
-
-    @Override
-    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean adv) {
-        list.add(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.critical_singularity.desc"));
-        list.add(EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.critical_singularity.craft"));
-        list.add(
-            EnumChatFormatting.LIGHT_PURPLE
-                + StatCollector.translateToLocal("gtsr.tooltip.critical_singularity.legend"));
-        list.add(GTSRUtils.getAddedByLine());
-        list.add(
-            EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.steam_entangled_singularity.danger"));
     }
 
     @Override

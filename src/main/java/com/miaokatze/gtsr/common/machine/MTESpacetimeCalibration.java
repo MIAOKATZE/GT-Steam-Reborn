@@ -18,7 +18,6 @@ import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -44,7 +43,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -677,13 +675,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder()
-            .addMachineType(StatCollector.translateToLocal("gtsr.spacetime.type"))
-            .addInfo(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.spacetime.preheat"))
-            .addInfo(EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.spacetime.maintain"))
-            .addInfo(StatCollector.translateToLocal("gtsr.spacetime.safety"))
-            .addSeparator()
-            .addInfo(GTSRUtils.getAddedByLine());
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SPACETIME_CALIBRATION)) {
             tt.beginStructureBlock(43, 46, 9, false)
                 .addController(StatCollector.translateToLocal("gtsr.spacetime.controller"))

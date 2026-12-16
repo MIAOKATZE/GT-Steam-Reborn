@@ -3,12 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.base;
 
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.IPressureSteamCoolingHatch;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.common.util.HatchTextureDefaults;
 
 import gregtech.api.GregTechAPI;
@@ -75,20 +72,7 @@ public class MTEPressureSteamCoolingHatch extends MTESteamCoolingHatch implement
 
     @Override
     public String[] getDescription() {
-        return new String[] { StatCollector.translateToLocal(descriptionKey() + ".name"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.shared.capacity")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getCapacity())
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l"),
-            EnumChatFormatting.GREEN + StatCollector.translateToLocal(descriptionKey() + ".desc"),
-            EnumChatFormatting.GREEN + StatCollector.translateToLocal("gtsr.tooltip.shared.output_rate")
-                + EnumChatFormatting.GOLD
-                + String.format("%,d", getOutputPerTick() * 20)
-                + " "
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.l_s"),
-            EnumChatFormatting.RED + StatCollector.translateToLocal("gtsr.tooltip.shared.no_external_input"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 
     protected String descriptionKey() {

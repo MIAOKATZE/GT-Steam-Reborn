@@ -45,7 +45,6 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRUtils;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
@@ -681,12 +680,8 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
+        MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         String keyPrefix = getTooltipKeyPrefix();
-        MultiblockTooltipBuilder tt = super.createTooltip();
-        // T5 超限/失稳机制说明（用户拍板追加）：在既有描述之后、结构段之前追加，键未配置时零输出
-        addOverlimitTooltipLines(tt, keyPrefix);
-        tt.addSeparator()
-            .addInfo(GTSRUtils.getAddedByLine());
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.STEAM_SINGULARITY_ENTANGLER)) {
             tt.beginStructureBlock(30, 23, 24, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))

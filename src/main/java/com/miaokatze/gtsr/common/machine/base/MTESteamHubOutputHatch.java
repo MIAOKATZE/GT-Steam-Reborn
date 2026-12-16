@@ -161,14 +161,6 @@ public class MTESteamHubOutputHatch extends MTEHatchOutput {
 
     @Override
     public String[] getDescription() {
-        return new String[] {
-            EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocal("gtsr.tooltip.steam_hub_output_hatch.info"),
-            EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtsr.tooltip.steam_hub_output_hatch.fluid_type"),
-            EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.steam_hub_output_hatch.output_rate"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtsr.tooltip.steam_hub_output_hatch.no_storage"),
-            EnumChatFormatting.YELLOW
-                + StatCollector.translateToLocal("gtsr.tooltip.shared.screwdriver_rightclick_overflow"),
-            EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtsr.tooltip.shared.overflow_output_desc"),
-            GTSRUtils.getAddedByLine() };
+        return new String[0];
     }
 }

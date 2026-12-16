@@ -1,4 +1,4 @@
-"""The two authored controllers opt in; other machines retain GT's native description path."""
+"""Verify Core machine dispatch before GT description assembly."""
 from pathlib import Path
 import json
 import re
@@ -11,26 +11,31 @@ for name in ('GTSRMachineTooltips', 'GTSRMachineTooltipProfiles', 'GTSRMachineTo
     assert not (SOURCE / (name + '.java')).exists(), name
 handler = (SOURCE / 'GTSRTooltipHandler.java').read_text(encoding='utf-8')
 assert 'rewrite(' not in handler and 'GuiScreen' not in handler
-assert re.search(r'if \(machine\.getPresetKind\(\) == CriticalMachineKind\.SOLAR\)\s*\{\s*GTSRSolarBoilerTooltip\.apply\(event\.itemStack, event\.toolTip\);\s*return;', handler)
-assert re.search(r'else if \(meta instanceof MTEMegaSteamTurbineArray\)\s*\{\s*GTSRMegaTurbineTooltip\.apply\(event\.itemStack, event\.toolTip\);\s*return;', handler)
-assert handler.index('GTSRMegaTurbineTooltip.apply') < handler.index('MachineTooltipPages.apply')
-languages = []
-for locale in ('zh_CN', 'en_US'):
-    rows = (ROOT / f'src/main/resources/assets/gtsr/lang/{locale}.lang').read_text(encoding='utf-8').splitlines()
-    assert not any(row.startswith('gtsr.tooltip.machine.') for row in rows)
-    native = dict(row.split('=', 1) for row in rows if row.startswith('gtsr.critical.tooltip.native.'))
-    assert native and all(value.strip() and '?' not in value for value in native.values())
-    languages.append(native)
-assert languages[0].keys() == languages[1].keys()
-source = (ROOT / 'src/main/java/com/miaokatze/gtsr/common/critical/CriticalTooltips.java').read_text(encoding='utf-8')
-for machine in ('loom', 'solar', 'turbine', 'sun', 'battery'):
-    assert f'private static void {machine}(' in source
-assert 'beginStructureBlock' in source and 'toolTipFinisher' in source
-# The Builder and both translated sets jointly supply the colours, including the native fallback.
-for native in languages:
-    for name, code in [('AQUA', 'b'), ('GOLD', '6'), ('GREEN', 'a'), ('RED', 'c'), ('LIGHT_PURPLE', 'd')]:
-        assert f'EnumChatFormatting.{name}' in source or any('§' + code in line for line in native.values()), name
-result = {'status': 'PASS', 'nativeKeysPerLanguage': len(languages[0]),
-          'scope': 'Source routing and bilingual native tooltip keys; no game rendering or physical input'}
-(OUT / 'native-tooltip-contract.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-print(json.dumps(result))
+catalog = (SOURCE / 'GTSRReviewedPages.java').read_text(encoding='utf-8')
+for retired in ('MachineTooltipPages.apply(', 'indexOfSubList(', 'removeOwned(', '.addInformation(', '.getDescription('):
+    assert retired not in handler + catalog, retired
+doc = json.loads((ROOT / 'src/main/resources/assets/gtsr/tooltip/zh_CN.json').read_text(encoding='utf-8'))
+loader = (SOURCE.parents[1] / "loader/MachineLoader.java").read_text(encoding="utf-8")
+registered = set(re.findall(r"GTSRItemList\.(\w+)", loader))
+machines = [p["owner"]["machine"] for p in doc["items"] if "machine" in p["owner"]]
+assert registered and registered == set(machines) and len(machines) == len(registered), registered ^ set(machines)
+for page in doc["items"]:
+    tiers = page["tiers"]
+    assert tiers.get("common") and all(tiers.values()), page["id"]
+    assert "detail" not in tiers or "quick" in tiers, page["id"]
+entangler, = [p for p in doc['items'] if p['owner'].get('machine') == 'SteamSingularityEntangler']
+assert all(entangler['tiers'][tier] for tier in ('common', 'detail', 'quick'))
+assert "MachineTooltipPages.register(item," in catalog
+assert "TooltipCatalog.render(" in catalog
+assert len({p["id"] for p in doc["items"]}) == len(doc["items"])
+for name in ("SingularitySteamCompartment", "SingularitySteamOutputCompartment"):
+    page, = [p for p in doc["items"] if p["owner"].get("machine") == name]
+    text = " ".join(b.get("text", "") for b in page["tiers"]["common"])
+    assert text.count("8,000,000") >= 2 and "512,000" not in text, name
+for name in ("MegaSteamTurbineArray", "CriticalSolar", "CriticalSingularityCompressor"):
+    page, = [p for p in doc["items"] if p["owner"].get("machine") == name]
+    assert set(page["tiers"]) == {"common", "detail", "quick"}
+for path in (ROOT / "src/main/java/com/miaokatze/gtsr/common/machine").rglob("*.java"):
+    for body in re.findall(r"MultiblockTooltipBuilder createTooltip\(\) \{(.*?)\n    }",path.read_text(encoding="utf-8"),re.S):
+        assert ".addMachineType(" not in body and ".addInfo(" not in body, path
+print("PASS: explicit machine identities, component-only normal views and distinct structure definitions")

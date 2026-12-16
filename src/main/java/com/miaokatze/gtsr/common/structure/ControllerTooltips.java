@@ -31,11 +31,6 @@ public final class ControllerTooltips {
 
     private ControllerTooltips() {}
 
-    public static void addDeprecation(MultiblockTooltipBuilder tooltip, Conversion conversion) {
-        tooltip.addDeprecatedLine(StatCollector.translateToLocal(PREFIX + "removal"))
-            .addInfo(conversionText(conversion));
-    }
-
     public static String deprecationText() {
         return StatCollector
             .translateToLocalFormatted("GT5U.MBTT.Deprecated", StatCollector.translateToLocal(PREFIX + "removal"));
@@ -48,11 +43,10 @@ public final class ControllerTooltips {
                     .toLowerCase(Locale.ROOT));
     }
 
-    /** Complete the new structure section, or mark the legacy controller before its original section is added. */
+    /** The previous controller retains its original structure section. */
     public static boolean addReviewedStructure(MultiblockTooltipBuilder tooltip, String name,
         ControllerRevision revision) {
         if (!ControllerRevision.isNew(name)) {
-            addDeprecation(tooltip, Conversion.CONTROLLER);
             return false;
         }
 
