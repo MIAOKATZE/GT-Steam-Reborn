@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lAbove 500% overlimit or above 100% instability, the machine explodes and leaves a runaway singularity!§r\n\nConnect an empty chest to the §3Steam Singularity Entangler§r output bus. It takes regular, superheated or supercritical steam. Use only non-dense steam for a regular singularity. You need 100% heat and room for the output.\n\nFor a critical singularity, switch to dense steam. §cChanging density clears stored heat. Finish the current one first.§r",
+      "desc:8": "§4§lOver 500% overlimit or over 100% instability destroys the machine and leaves a rogue singularity.§r\n\nConnect the §3Steam Singularity Entangler§r output bus to a chest. It takes all three steam temperatures at either density. Feed only §6non-dense steam§r for a regular singularity at §5100%§r heat.\n\nFor §2critical singularities§r, switch to dense steam. Finish the current one first. Changing density clears stored heat.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

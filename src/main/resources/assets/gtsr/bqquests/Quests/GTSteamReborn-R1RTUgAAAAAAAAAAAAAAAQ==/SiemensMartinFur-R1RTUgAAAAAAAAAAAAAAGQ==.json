@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lLose steam or air mid-batch and you lose the inputs!§r\n\nThe Siemens-Martin Furnace draws in one-second bursts. Preheating and idling take 6,000 L/s of superheated steam. Preheating needs no air.\n\nRecipes can start at §5100% heat§r. Keep 3,000 L/s of superheated steam and 1,000 L/s of regular air coming. At 200% heat, steam drops to 1,500 L/s. Air stays the same.\n\nNether Air won’t work. Stock up on regular air in the Overworld.",
+      "desc:8": "§4§lLose steam or air mid-batch and every input is destroyed.§r\n\nReady to mass-produce steel? The §3Siemens-Martin Furnace§r delivers—just budget its feeds first: preheating to 100% takes §56,000 L/s of superheated steam§r, and a running batch demands §51,000 L/s of regular air§r.\n\nOnce hot, steam draw eases up to §23,000 L/s§r, and drops to just §21,500 L/s§r at 200% heat.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

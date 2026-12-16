@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Carry the §3Artificial Stellar Confinement Core§r controller. You can leave it cold. Choose a GT fusion recipe rated at most UEV with a startup threshold of §520.48 billion EU§r or less. That threshold is not a second ignition fee.\n\nRead the upkeep costs on the next page first. Supply power and helium-3. Give helium plasma and the main product separate outlets. Right-click with the Machine Terminal, select §6Ignite§r and feed the recipe shown in NEI.",
+      "desc:8": "Endgame pinnacle: the §3Artificial Stellar Confinement Core§r runs GT fusion recipes up to UEV.\n\nConnect power and helium-3, §6right-click§r the controller with a Machine Terminal, and click §6Ignite§r in the top right. Supply fusion inputs per NEI and give the main product and §2helium plasma§r separate outlets.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pick a Fusion Recipe for the Star",
+      "name:8": "Ignite the Artificial Fusion Star",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

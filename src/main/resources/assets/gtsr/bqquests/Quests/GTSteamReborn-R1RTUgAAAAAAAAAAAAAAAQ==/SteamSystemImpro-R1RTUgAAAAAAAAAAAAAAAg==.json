@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Put §3one empty bucket§r in your inventory. Only have a water bucket? Pour it out and wait for detection before refilling it.\n\nThree workshop tricks:\n1. Feed a geothermal boiler distilled water to keep scale down.\n2. Put tanks or chests against the front of input hatches or buses. Toggle auto input with a screwdriver.\n3. Check your supply before switching compatible machines to faster superheated steam.",
+      "desc:8": "Before laying down your first boiler, grab a bucket and learn three habits that save hours across the whole steam line:\n§6§l1. Feed clean water§r: Switch boilers to §3distilled water§r early so you stop scraping scale.\n§6§l2. Auto-pull hatches§r: Put a tank on an input hatch or a chest on a bus, then §6right-click§r with a screwdriver for auto input.\n§6§l3. Speed & alerts§r: Superheated steam speeds up multiblocks, and a §3redstone hatch§r wires status right back to your control room.\n\n§oCheck the side tips below whenever you need them, or head right to pick your first steam source.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

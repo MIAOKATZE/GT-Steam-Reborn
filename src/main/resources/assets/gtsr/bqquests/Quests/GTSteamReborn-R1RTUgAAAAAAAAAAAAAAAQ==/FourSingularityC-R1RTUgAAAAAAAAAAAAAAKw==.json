@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Get §6one of each of the four compartments§r: Singularity Steam, Steam Output, Fluid Input and Fluid Output. They can register separately.\n\nRight-click the matching hub with each one. The two steam variants each cost 1 §3Steam Entangled Singularity§r on the first bind. The fluid pair binds for free. Inputs draw from the hub, outputs send back to it.\n\n§cRight-clicking the same hub again unbinds the compartment.§r",
+      "desc:8": "Skip placing extra cache blocks next to multiblocks: fit §3Singularity Input or Output Hatches§r directly into the shell—inputs pull from a hub, outputs send products back.\n\nPick steam or general fluid variants and §6right-click§r the matching hub to bind. Steam hatches cost §51 Steam Entangled Singularity§r on first bind; general fluid hatches §2bind for free§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Collect All Four Singularity Compartments",
+      "name:8": "Bind Singularity Hatches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

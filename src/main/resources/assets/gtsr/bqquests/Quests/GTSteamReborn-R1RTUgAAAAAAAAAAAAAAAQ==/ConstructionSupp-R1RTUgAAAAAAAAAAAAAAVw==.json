@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "An existing §3Machine Terminal§r counts. To make one, surround a Steam Entangled Singularity with eight steel plates. Keep the terminal in your inventory.\n\nFit an item input bus, fluid input hatch and energy hatch on the marked loom shell. You don’t need every port filled. Supply UHV for foundation work.\n\nRight-click the loom with the terminal. Check the plant type and loaded chunks. Select §6Start construction§r and check what’s missing for the next round.",
+      "desc:8": "With the loom shell built and plant locked, place item, fluid, and §3energy inputs§r at the marked shell ports while leaving the controller and internal rails untouched.\n\nCheck §6Missing materials for the next round§r in your Machine Terminal, supply power and materials, and click §6Start construction§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Check the Loom with a Machine Terminal",
+      "name:8": "Wire the Loom Construction Ports",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

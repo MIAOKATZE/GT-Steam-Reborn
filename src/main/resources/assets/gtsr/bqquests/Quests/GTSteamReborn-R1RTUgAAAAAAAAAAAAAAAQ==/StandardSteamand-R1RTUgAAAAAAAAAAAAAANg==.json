@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Get both a §3Steam Cache Node and a Universal Fluid Cache Node§r. The quest needs the pair, but you can test one line at a time.\n\nNeither basic node charges a first-time binding fee. Each hub still needs its chip. Right-click the Steam Hub Array with the steam node and the Water Hub Array with the fluid node.\n\nFace the node toward the machine inlet. Set flow to §6Hub → Node§r, enable auto output and keep both chunks loaded.",
+      "desc:8": "With a §3Hub Singularity Upgrade Chip§r installed, link your first pair for free: §6right-click§r a Steam Hub Array with a §3basic steam cache§r, or a Water Hub Array with a §3standard fluid cache§r—both §2bind without singularities§r on first use.\n\nPlace each cache facing the machine inlet, select §6Input mode§r in the hub list, enable auto output, and keep both chunks loaded.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

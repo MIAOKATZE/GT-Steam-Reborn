@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Pick up a §3Large Geothermal Steam Boiler§r controller. Each heating cycle burns 1,000 L of lava. Connect lava, water and steam lines before switching on.\n\nFrom steel tier onward, a Geothermal Overheat Chip in the controller switches output to §3superheated steam§r. Prepare its tank and pipes first, and leave a regular steam supply for the old workshop.",
+      "desc:8": "Now that you know how to descale and push overpressure, build the §3geothermal boiler§r, plumb lava, water, and steam, then §6switch it on§r. Each heating cycle burns §51,000 L of lava§r.\n\nFrom steel tier onward, drop a §3Geothermal Overheat Chip§r into the controller slot to output superheated steam—just ready its buffer and downstream pipes first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Get a Geothermal Boiler Controller",
+      "name:8": "Fire Up the Geothermal Boiler",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "No GTNL? Just tick this off. Both options start off in config/gtsr/gtsr.cfg. §6Restart after changing them.§r\n\n§3gtnlEnhancement§r adds cooling hatches to supported GTNL steam multiblocks. With enough fuel, superheated steam gives up to 4× speed and supercritical up to 16×. All three dense grades work too. Keep the selected steam available through the batch.\n\n§3gtnlPipelessSteam§r lets supported GTSR machines draw from a pipeless hatch’s local tank. Each machine still needs its usual steam type and amount.",
+      "desc:8": "Playing alongside GTNL? Enable either toggle in config/gtsr/gtsr.cfg and restart (both start off):\n\n§6§l1. gtnlEnhancement§r: Supported GTNL steam multiblocks gain GTSR §3cooling hatches§r and run on the full GTSR steam ladder—§24× speed§r on §3superheated§r, up to §216× speed§r on §3supercritical§r, plus all three §3dense steam§r grades (highest grade first; watch inlet buffers when upgrading).\n§6§l2. gtnlPipelessSteam§r: Lets GTSR steam consumers—including Gear Compressors, Kinetic Arrays, Open Hearths, and Ammonia Plants—draw directly from GTNL §3pipeless steam hatches§r while keeping each machine's normal steam grade and cost.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

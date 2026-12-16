@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cTurning off main power voids the current batch. Spent inputs are lost.§r\n\nCarry a §3Dimensional Irradiance Coupling Boiler§r controller. Once built, select §6Change heating route§r in the terminal. Turn distilled water into steam, heat cold solar salt, or feed a cooled fluid from NEI to make its plasma. Each route needs coolant and an activator.\n\nLeave room for a full batch. Main power keeps the dimension in moonless night. Only one boiler can run per dimension.",
+      "desc:8": "§4§lTurning off main power voids the active batch—working fluid, coolant, and activator are not refunded.§r\n\nClick §6Change heating route§r in the Machine Terminal: water route takes §3Distilled Water§r for steam, salt route takes cold solar salt for hot salt, both spending working fluid, coolant, and activator. Leave full batch room before starting.\n\nWhile main power is on, §cthis dimension stays in moonless night§r and only one boiler may run here.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Choose a Boiler Heat Route",
+      "name:8": "Fire Up the Irradiance Boiler",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

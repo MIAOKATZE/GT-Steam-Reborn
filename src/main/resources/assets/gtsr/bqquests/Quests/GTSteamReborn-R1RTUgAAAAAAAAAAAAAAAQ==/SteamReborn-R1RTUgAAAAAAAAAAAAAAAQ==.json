@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tired of waiting on single-block bronze machines? Tick this one off and start a steam line you can keep all the way to critical plants.\n\nGrab an §3empty bucket§r. Let the next quest detect it before you fill it with water or lava. Pick a steady steam source and fire up your first Large Steam Furnace. Turn spare steam into power or compress it into superheated steam.",
+      "desc:8": "Tired of slow single-block bronze machines? §3GT Steam Reborn§r turns steam into a full multiblock industrial line—from bronze starters and superheated upgrades to singularities and endgame critical plants.\n\nKeep your opening simple: grab a bucket to learn the workshop basics, pick one reliable steam source, and fire up your first §3Large Steam Furnace§r. Spare steam can go straight into power or superheating.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

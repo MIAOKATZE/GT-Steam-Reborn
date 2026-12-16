@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cA match takes every accessible input fluid, including unrelated liquids!§r\n\nCarry the §3Multiphase Thermochemical Reaction Core§r controller. To test, disconnect unrelated pipes, cap ME access and mix a small batch in NEI proportions. Use circuit §52 to 9§r in the input bus. Duplicates of the same number are fine.\n\nNo new batch? Check for conflicting circuits, missing fluids or wrong ratios. Each batch takes 20 seconds and credits the controller owner’s team wireless grid.",
+      "desc:8": "§4§lA matching batch drains every fluid present in the input hatches.§r\n\nDisconnect unrelated lines and start with a dedicated test tank. Pick a blend in NEI and set §6circuit 2–9§r in the input bus (duplicates work; if circuits conflict or no recipe matches, fluids stay put while you fix it).\n\nEach §520-second§r batch credits power to the controller owner's §2team wireless grid§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

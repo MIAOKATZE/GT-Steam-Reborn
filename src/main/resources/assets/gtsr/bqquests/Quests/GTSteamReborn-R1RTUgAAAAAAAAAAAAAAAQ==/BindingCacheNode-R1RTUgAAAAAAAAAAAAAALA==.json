@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fit the hub chip, then §6right-click the hub§r with an unbound cache node to bind one. Click the same hub again with that node to reverse its direction, and once more to unbind it.\n\n§cAlt + right-click binds the entire stack. First-time fees apply per node!§r Split the stack if you’re short on singularities.\n\nPlace the node by your machine. Use a Machine Terminal on the hub to set the flow. Offline? Check that both chunks are loaded.",
+      "desc:8": "Once you've picked your cache tier, binding is quick: hold a §3cache node§r and §6right-click the hub§r to bind one, or §6Alt + right-click§r to bind the whole stack.\n\nPlace the node at your machine, open the hub with a Machine Terminal, and set it to pull from or push to the hub. §oIf it shows offline, verify both chunks are loaded.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

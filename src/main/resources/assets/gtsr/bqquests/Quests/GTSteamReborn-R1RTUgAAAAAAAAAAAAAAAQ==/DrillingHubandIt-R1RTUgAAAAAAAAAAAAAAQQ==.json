@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Get a §3Singularity Drilling Hub§r controller, a Drilling Node and a Miner Node into your inventory. You need both kinds of node.\n\nRight-click the hub with each node. Each first bind costs one Steam Entangled Singularity, §5two in total§r. Place the nodes at the work sites and stock Mining Pipes at each.\n\nNothing coming through? Check chunk loading at both ends, hub power and node status. Check pipes and outlet space too. For a miner, see whether any ore remains below.",
+      "desc:8": "Time to link both node types: §6right-click§r the Singularity Drilling Hub with each node at §51 Steam Entangled Singularity§r per first bind.\n\nPlace them on site, stock §3Mining Pipes§r at either type, and keep both chunks loaded. If output halts, check online status, remaining pipes, and—for miners—whether ore remains in that chunk.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

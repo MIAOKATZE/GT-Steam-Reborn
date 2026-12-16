@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Let the quest detect the §3Steam Singularity Entangler§r controller in your inventory. Once built, right-click it with a Machine Terminal. Lower the intake cap and click §6Apply Limits§r to leave steam for the workshop.\n\nIt draws dense steam first. Changing density clears stored heat. Use one supply for consistent output. At full heat with no output, check the bus for free space.",
+      "desc:8": "Right-click the entangler with a §3Machine Terminal§r and lower the §6intake cap§r, then click Apply Limits to leave steam for other machines.\n\nIt draws §3dense steam§r first. Changing density clears stored heat. Use one supply for consistent output. At full heat with no output, check the item bus for free space.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

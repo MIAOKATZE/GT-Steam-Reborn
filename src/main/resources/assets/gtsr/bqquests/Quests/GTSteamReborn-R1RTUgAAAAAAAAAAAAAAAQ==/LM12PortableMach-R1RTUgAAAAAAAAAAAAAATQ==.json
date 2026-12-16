@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "This collection branch is optional. Put §5one§r of the pictured items in your inventory. You keep it after detection.\n\nHeading to Prosperity first? §6Follow the portal branch§r without waiting here.",
+      "desc:8": "Heading into the Prosperity Ruins unarmed is asking for trouble—start with the §3LM12§r in an §3LV Assembler§r set to §6circuit 24§r.\n\nIt uses §57.62 mm ammo packs§r; look up the matching LV refill recipe in NEI and pack one along.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

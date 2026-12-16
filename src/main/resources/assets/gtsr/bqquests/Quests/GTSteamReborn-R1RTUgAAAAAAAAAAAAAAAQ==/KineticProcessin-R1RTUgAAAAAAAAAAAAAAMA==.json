@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Build the §3Kinetic Processing Array§r from its projection. Keep voltage and material tiers separate.\n\nUse one voltage tier for the 3×3 machine casings under the hammer. Match all glass at that tier or higher. For the shell, pipes, gearboxes and frames, pick one material: steel, aluminium, stainless steel, titanium or tungstensteel.\n\n§6Connect both power and superheated steam.§r The lower of the machine casing tier and the inserted machine tier normally caps recipe voltage.",
+      "desc:8": "Want to run supported GT single-block recipes §2in parallel§r? Match your tiers before building the §3Kinetic Processing Array§r:\n§6§l1. Base§r: Lay a 3×3 of same-tier §3standard machine casings§r under the hammer.\n§6§l2. Shell§r: Match casings, pipes, gearboxes, and frames (steel through tungstensteel), and use matching front/side glass at casing tier or higher.\n§6§l3. Voltage cap§r: Recipe tier is capped by the lower of the casing and inserted machine, and it needs at least §3superheated steam§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

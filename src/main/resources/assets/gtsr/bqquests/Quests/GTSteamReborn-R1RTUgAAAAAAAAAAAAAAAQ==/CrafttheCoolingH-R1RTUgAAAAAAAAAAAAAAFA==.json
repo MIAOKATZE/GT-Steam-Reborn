@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Make a §3Steam Cooling Hatch§r. Once it registers, use that same hatch to craft the §3Pressure Steam Cooling Hatch§r. Neither check takes the item.\n\nCheck each machine’s projection. You don’t need to install both on one machine. Return distilled water from the regular hatch to the boiler. The pressure hatch cools superheated steam back to regular steam, so size the return pipe for full flow.",
+      "desc:8": "Time to hook both cooling hatches into real lines—check which slot your multiblock accepts first.\n§6Loop distilled water§r from a §3Steam Cooling Hatch§r back to your boiler feed tank. Pipe the cooled regular steam from a §3Pressure Steam Cooling Hatch§r into a downstream regular-steam machine, sizing the pipe for full flow rather than a thin water line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

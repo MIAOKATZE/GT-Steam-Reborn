@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feed regular air and steam into the Atmospheric Centrifuge. Each §510,000 L§r of air yields 7,800 L of nitrogen and 2,100 L of oxygen.\n\nGive each gas its own tank. A full outlet normally blocks the next batch. §cWith fluid voiding on, excess gas is lost.§r\n\nAt steel tier or higher, the §3Rare Gas Separation Chip§r switches recipes. Remove it to go back to ordinary oxygen and nitrogen separation.",
+      "desc:8": "With compressed air banked, feed §510,000 L§r per batch into a steam-fed §3Atmospheric Centrifuge§r for §27,800 L of nitrogen§r and §22,100 L of oxygen§r.\n\n§6Give each gas its own tank§r so a full outlet never stalls the run. Once you reach steel tier, a controller chip unlocks rare gas separation too.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ready to leave the workshop? §6Tick this box§r to open the route to the §3Prosperity Ruins§r. The collection branch is optional.\n\nCharge a Spacetime Anchor Beacon with at least §5320,000 EU§r. Stand somewhere safe at home and Alt + right-click with the beacon to mark it. Bring a wand to an Overworld altar for a first visit, or build the calibration machine for regular trips.",
+      "desc:8": "With your workshop scaled up, it's time to venture into the §3Prosperity Ruins§r for exotic biome fluids and late-game resources.\n\nBefore leaving, charge a §3Spacetime Anchor Beacon§r with at least §5320,000 EU§r and §6Alt + right-click§r at home to save your return point; pick either an altar wand or the Calibrator to open the gate; and optionally gear up from LV to EV Assemblers.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

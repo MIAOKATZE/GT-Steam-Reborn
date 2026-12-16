@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Check NEI for the UHV research assembly line recipe. It takes 64 critical singularities. This quest needs one §3Mimetic Loom§r controller.\n\nReserve a §5112 × 112§r site, 180 blocks high. Project with a stack of one to build the loom alone. Choose the plant with a Machine Terminal. Starting the job locks in your choice.",
+      "desc:8": "With your plant picked, clear a §5112 × 112§r site, §5180 blocks high§r, and set your projector stack size to 1 for the §3standalone Mimetic Loom§r.\n\nBuild to the projection, §6right-click§r the controller with a Machine Terminal to choose your plant, and keep every site chunk loaded. §cStarting construction locks in the machine type.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

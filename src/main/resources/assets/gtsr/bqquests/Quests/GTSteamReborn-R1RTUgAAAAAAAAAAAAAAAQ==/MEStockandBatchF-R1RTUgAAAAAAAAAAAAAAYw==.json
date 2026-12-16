@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cA Critical Stocking Input Hatch (ME) starts with virtually no cap.§r Set the fluid and one batch’s limit per slot before connecting it.\n\nWhen several slots on one grid offer the same steam to a Pulse Core, it sees the §3largest available amount§r, not the sum. For 1,000 L per batch, §6set one slot to 1,000 L§r instead of two slots to 500 L.\n\nCritical Output Hatches (ME) buffer while offline and export on reconnect. That buffer can fill up. Leave room for products and condensate.",
+      "desc:8": "Don't expose your entire ME fluid stock to a critical plant—in each §3Critical Stocking Input Hatch (ME)§r, §6set the fluid and cap per slot§r to just one batch's worth.\n\nWhen two hatches share a fluid on one network, the plant takes the higher limit, so enter the full batch cap in a single hatch rather than splitting it. Leave room for products and condensate; §3Critical Output Hatches (ME)§r buffer while ME is offline and flush on reconnect.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

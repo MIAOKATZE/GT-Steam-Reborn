@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Get an §3Input Hatch (Steam)§r and let the quest detect it in your inventory. An item bus won’t count here.\n\nPut a tank against the front of a fluid input hatch, or a chest against the front of an input bus. Right-click with a screwdriver without sneaking until §6auto input is on§r. Check the recipe filter too.\n\nAt normal tick speed, a hatch pulls up to 1,000 L and a bus draws from one slot every 5 seconds. Pipe heavy consumers directly.",
+      "desc:8": "Skip extra pumps and conveyors on light lines: place a tank flush against a §3fluid input hatch§r or a chest against an item input bus, then §6§lright-click§r with a screwdriver until chat shows “Auto Input: ON.” It cycles recipe filtering too, so double-check that line.\n\nEvery §55 seconds§r, a hatch pulls up to §51,000 L§r and a bus pulls from at most one slot. Pipe heavy consumers directly if they starve.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lA dropped critical singularity explodes in about 3 seconds and breaks blocks!§r\n\nThe book can detect the §3Critical Entangled Singularity Stabilizer§r controller and one §3Critical Steam Entangled Singularity§r on separate inventory checks. A critical singularity made from dense steam in the regular entangler counts too. Detection takes neither.\n\nRoute output into a chest. Take only what you need to speed up static curing on the Mimetic Loom. Never toss a singularity to another player.",
+      "desc:8": "§4§lDropped critical singularities blow up in ~3 seconds and break blocks.§r\n\nRoute your stabilizer's output straight into a chest—never toss §3critical singularities§r on the ground. Keep them in inventories and draw only what you plan to spend when speeding up §2static curing§r on the Mimetic Loom.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

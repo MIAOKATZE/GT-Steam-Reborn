@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lDropped singularities explode. Pick them up right away!§r\n\nKeep §3one Steam Entangled Singularity§r in your inventory before crafting a hub chip. A critical one won’t count. For steady supplies, feed non-dense steam to a Steam Singularity Entangler and connect a chest to its output bus.\n\nA regular singularity powers the Dense State Steam Manipulator for 200 s. It loses 20% of the steam, then compresses the rest 1,000:1. §cKeep critical singularities separate. It takes those first.§r\n\nFeed dense steam back to the entangler to make critical singularities. The Critical Entangled Singularity Stabilizer needs dense supercritical steam for that job.",
+      "desc:8": "§4§lDropped singularities explode.§r\n\nPick up wild singularities immediately. For steady supplies, feed non-dense steam to a §3Steam Singularity Entangler§r with a chest on the output. Reserve some for hub chips.\n\nIn a §3Dense State Steam Manipulator§r, one regular singularity lasts §5200 s§r at 20% loss and 1,000:1 compression. Feed the dense steam back to the entangler for §2critical singularities§r. A critical stabilizer needs §6dense supercritical steam§r for the same result.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

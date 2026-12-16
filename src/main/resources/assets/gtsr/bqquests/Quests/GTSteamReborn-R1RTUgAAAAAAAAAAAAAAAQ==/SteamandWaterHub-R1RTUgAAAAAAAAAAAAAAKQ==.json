@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Get the controller for either a §3Steam Hub Array or a Water Hub Array§r. Start a steam hub on regular or superheated steam. Dense or supercritical steam needs a tungstensteel hub with the reinforced chip. Use a water hub for fluids like water and lava.\n\nEach hub holds one fluid at a time. §6Drain it before switching.§r Build the structure, fit storage units and put a Hub Singularity Upgrade Chip in the controller to bind matching nodes.",
+      "desc:8": "With overflow rules clear, build a §3Steam Hub Array§r for steam or a §3Water Hub Array§r for water, lava, and other fluids. Each hub holds one fluid at a time, so §6drain it completely§r before switching.\n\nOnce formed, §6fit storage units§r and a §3Hub Singularity Upgrade Chip§r so it's ready for cache nodes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pick Your First Hub Array",
+      "name:8": "Build Your First Hub Array",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§6Tick this page§r for now. No need to craft anything in the bronze age. Later, surround one Steam Entangled Singularity with eight steel plates for a §3Machine Terminal§r. Right-click a hub, the Integrated Process Center or a Mimetic Loom to open its controls.\n\nRight-click air for up to §532 recent machines§r that support remote access. Only successful opens count. Visit the center in person.\n\nYou can reach a hub across dimensions if it’s loaded and you still have access. Keep the same terminal in the same hotbar slot.",
+      "desc:8": "One handheld tool ties the whole mid-to-late mod together—meet the §3Machine Terminal§r early (crafted with §58 steel plates§r around §51 Steam Entangled Singularity§r).\n\n§6§l1. Dedicated UIs§r: §6Right-click§r supported GTSR controllers and hubs—singularity machines, hubs and caches, Integration Center, Aggregator, Mimetic Loom, and critical plants—to open their management screens.\n§6§l2. Remote history§r: §6Right-click§r the air to browse your latest §532§r opened machines and manage loaded targets even across dimensions (keep holding the same terminal while operating).\n\n§oYou can't craft it in Bronze yet—keep it in mind until your first singularity arrives.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
