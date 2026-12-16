@@ -404,7 +404,7 @@ gtsr.tooltip.overpressure_steam_cache_node.bind_requirement=需要钨钢蒸汽�
 gt.blockmachines.gtsr.overpressure.turbine.input.hatch.name=巨型超压蒸汽输入仓
 gtsr.tooltip.overpressure_turbine_input_hatch.info=通过蒸汽奇点，允许纳入巨量的蒸汽
 gtsr.tooltip.overpressure_turbine_input_hatch.fluid_type=接受所有蒸汽类型
-gtsr.tooltip.overpressure_turbine_input_hatch.turbine_only=仅限巨型蒸汽轮机阵列与蒸汽奇点纠缠装置使用
+gtsr.tooltip.overpressure_turbine_input_hatch.turbine_only=可用于巨型蒸汽轮机机组、矿物综合处理中心及接收流体输入仓的蒸汽多方块
 
 # Overpressure Hub Storage Unit
 gt.blockmachines.gtsr.overpressure.hub.storage.unit.name=钨钢制枢纽存储单元
@@ -839,8 +839,8 @@ gtsr.tooltip.turbine_array.desc2=【环组】1个基础环组 + k个额外环组
 gtsr.tooltip.turbine_array.desc3=基础发电倍率×4，功率组数=k+2；实体环组数=k+1，不重复计入效率与节汽加成。
 gtsr.tooltip.turbine_array.desc4=所有机壳与材料等级均可使用六种蒸汽。
 gtsr.tooltip.turbine_array.ctrl=最前方供汽控制台正面，朝外，见投影
-gtsr.tooltip.turbine_array.hint_pipe=部件须统一材料。钛：效率上限 +10、节汽率 +2 个百分点。
-gtsr.tooltip.turbine_array.hint_gear=钨钢：效率上限 +20、节汽率 +5 个百分点；使用本模组钨钢齿轮箱。
+gtsr.tooltip.turbine_array.hint_pipe=部件须统一材料。钛：效率上限 +12、节汽率 +3 个百分点。
+gtsr.tooltip.turbine_array.hint_gear=钨钢：效率上限 +24、节汽率 +6 个百分点；使用本模组钨钢齿轮箱。
 
 # 11. Siemens-Martin Furnace
 gtsr.tooltip.siemens_martin.type=平炉, SMF
@@ -1220,9 +1220,9 @@ gtsr.tooltip.hub_storage_unit.steam_water_hub=蒸汽枢纽
 gtsr.tooltip.turbine_array.tier_system=机械壳等级：LV～UHV。
 gtsr.tooltip.turbine_array.steam_progression=蒸汽基础效率上限：普通150%、过热200%、致密200%、致密过热250%、超临界250%、致密超临界300%。
 gtsr.tooltip.turbine_array.stacking_desc=【效率与节汽】额外环组与统一材料收益按百分点加算：
-gtsr.tooltip.chip.geothermal_overheat=装载至大型地热蒸汽锅炉（仅钢级），提升蒸汽产出并增加副产物
+gtsr.tooltip.chip.geothermal_overheat=装载至钢及以上大型地热蒸汽锅炉，产出切换为过热蒸汽并增加副产物
 gtsr.tooltip.chip.hub_singularity=装载至蒸汽/蓄水枢纽阵列，解锁节点绑定，总容量×5
-gtsr.tooltip.chip.rare_gas=装载至大气离心机（仅钢级），解锁稀有气体分离配方
+gtsr.tooltip.chip.rare_gas=装载至钢及以上大气离心机，解锁稀有气体分离配方
 gtsr.tooltip.chip.reinforced_hub_singularity.1=适用于钨钢蒸汽枢纽和蓄水枢纽
 gtsr.tooltip.chip.reinforced_hub_singularity.2=解锁超压节点绑定；蒸汽枢纽可储存全部六种蒸汽
 gtsr.tooltip.chip.reinforced_hub_singularity.3=总容量×20
@@ -5564,8 +5564,8 @@ gtsr.tooltip.transition.structure.ammonia_plant=用实心钢制机械方块、�
 gtsr.tooltip.transition.structure.gear_steam_compressor=机械外壳、管道方块、齿轮箱和框架用同档青铜或钢。|装供汽仓或流体输入仓，再装流体输出仓或冷却仓。
 gtsr.tooltip.transition.structure.heavy_steam_turbine=机械外壳、管道方块、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓、流体输出仓和动力仓。两类外壳仓位均可接多安动力仓。
 gtsr.tooltip.transition.structure.critical_singularity_compressor=按投影摆放约束外壳、硼硅玻璃和两种框架。|接入超临界蒸汽或致密超临界蒸汽，安装输出总线。
-gtsr.tooltip.transition.structure.dense_state_manipulator=按投影摆放约束外壳、硼硅玻璃和镀铑钯框架。|装蒸汽输入仓、燃料与配方输入端以及产出端。可加回流仓收集废汽。
-gtsr.tooltip.transition.structure.steam_singularity_entangler=用实心钢制机械方块、钢管和钢框架。|装蒸汽输入仓、输入和输出总线。可加回流仓收集废汽。
+gtsr.tooltip.transition.structure.dense_state_manipulator=按投影摆放约束外壳、硼硅玻璃和镀铑钯框架。|装蒸汽输入仓、输入总线（放奇点）和流体输出仓（产转换蒸汽）。
+gtsr.tooltip.transition.structure.steam_singularity_entangler=用实心钢制机械方块、钢管和钢框架。|装蒸汽输入仓和输出总线；辅助流体接入流体输入仓，无废汽回流。
 gtsr.tooltip.transition.structure.spacetime_calibration=按投影摆放强化方块、硼硅玻璃、机器外壳和镀铑钯框架。|装维护仓，能源仓合计至少可输入 32,768 EU/t。
 gtsr.structurelib.channel.casing.desc=主外壳 / 统一蒸汽材料等级
 gtsr.structurelib.channel.casing.tooltip=外壳与材料等级

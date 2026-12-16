@@ -1297,7 +1297,7 @@
           },
           {
             "type": "line",
-            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e三级枢纽＋强化芯片§r。"
+            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e钨钢枢纽＋强化芯片§r。"
           },
           {
             "type": "divider"
@@ -1347,7 +1347,7 @@
           },
           {
             "type": "line",
-            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e三级枢纽＋强化芯片§r。"
+            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e钨钢枢纽＋强化芯片§r。"
           },
           {
             "type": "line",
@@ -1389,7 +1389,7 @@
           },
           {
             "type": "line",
-            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e三级枢纽＋强化芯片§r。"
+            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e钨钢枢纽＋强化芯片§r。"
           },
           {
             "type": "divider"
@@ -1439,7 +1439,7 @@
           },
           {
             "type": "line",
-            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e三级枢纽＋强化芯片§r。"
+            "text": "超临界及 [fluid:densesteam|致密蒸汽]：§e钨钢枢纽＋强化芯片§r。"
           },
           {
             "type": "line",
@@ -3152,7 +3152,7 @@
           },
           {
             "type": "line",
-            "text": "仅用于§e巨型蒸汽轮机机组§r和§e蒸汽奇点纠缠装置§r。"
+            "text": "可用于§e巨型蒸汽轮机机组§r、§e矿物综合处理中心§r及接收流体输入仓的蒸汽多方块。"
           },
           {
             "type": "line",
@@ -6246,12 +6246,12 @@
         "common": [
           {
             "type": "line",
-            "text": "§7装入§b钢级大型地热蒸汽锅炉§7的§6控制器槽§7，切换 [fluid:ic2superheatedsteam|过热蒸汽]。§r"
+            "text": "§7装入§b钢及以上大型地热蒸汽锅炉§7的§6控制器槽§7，切换 [fluid:ic2superheatedsteam|过热蒸汽]。§r"
           },
           {
             "type": "table",
             "columns": [
-              "钢级 · 普通模式",
+              "钢及以上 · 普通模式",
               "未装",
               "本芯片"
             ],
@@ -6275,7 +6275,7 @@
           },
           {
             "type": "line",
-            "text": "§7每轮 [fluid:lava|熔岩] 额外独立抽取§e [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉]§7；满热时 [fluid:lava|熔岩] 周期也更短。§r"
+            "text": "§7每轮 [fluid:lava|熔岩] 额外独立抽取§e [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉]§7；钢级满热 [fluid:lava|熔岩] 周期缩至 80 tick。§r"
           },
           {
             "type": "warning",
@@ -6290,11 +6290,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "钢级地热锅炉装入后改产等量 [fluid:ic2superheatedsteam|过热蒸汽]，额外产 [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉]。"
+            "text": "钢及以上地热锅炉装入后改产等量 [fluid:ic2superheatedsteam|过热蒸汽]，额外产 [item:gregtech:gt.metaitem.01@2021|磷粉]、 [item:gregtech:gt.metaitem.01@2375|金红石粉]、 [item:gregtech:gt.metaitem.01@2910|白钨矿粉]。"
           },
           {
             "type": "line",
-            "text": "升温减慢，满热 [fluid:lava|熔岩] 周期缩短； [fluid:water|普通水] 结垢速度 ×2， [fluid:ic2distilledwater|蒸馏水] 免垢。"
+            "text": "升温减慢，钢级满热 [fluid:lava|熔岩] 周期缩至 80 tick； [fluid:water|普通水] 结垢速度 ×2， [fluid:ic2distilledwater|蒸馏水] 免垢。"
           },
           {
             "type": "line",
@@ -6469,7 +6469,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§7装入§b钢级大气离心机§7的§6控制器槽§7，将§a普通分离切换为稀有气体分离§7。§r"
+            "text": "§7装入§b钢及以上大气离心机§7的§6控制器槽§7，将§a普通分离切换为稀有气体分离§7。§r"
           },
           {
             "type": "line",

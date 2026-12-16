@@ -3,8 +3,8 @@ gtsr.tooltip.mega_native.formula=Steady EU/t = 4 × voltage × power parameter �
 gtsr.tooltip.mega_native.baseline=LV steel array, [fluid:steam|ordinary steam], full load: the base ring counts as 2 groups, with a 150% efficiency cap and 20% steam savings.
 gtsr.tooltip.mega_native.conditions=Only one singularity mode can be active. At four extra rings, the chip raises superheated and supercritical conversion without increasing steam draw for the same fuel.
 gtsr.tooltip.mega_native.supply=All casing and material tiers accept all six steam types. Minimum draw is 1 L/t while generating.
-gtsr.tooltip.mega_native.rating=LV–UV casings determine the array voltage. Dynamo hatches need not match that tier.
-gtsr.tooltip.mega_native.glass=All glass must have the same tier, at least the casing tier. Glass above UV is accepted.
+gtsr.tooltip.mega_native.rating=LV–UHV casings determine the array voltage. Dynamo hatches need not match that tier.
+gtsr.tooltip.mega_native.glass=All glass must have the same tier, at least the casing tier. Glass above UHV is accepted.
 gtsr.tooltip.mega_native.risk=The turbine explodes if dynamo capacity is too low.
 gtsr.tooltip.mega_native.sample=Full power at LuV, starting with steel for all six fuels.
 gtsr.tooltip.mega_native.control=[right:Right-click] with a screwdriver to cycle through 100%, 80%, 60%, 40% and 20% power.
