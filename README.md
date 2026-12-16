@@ -15,7 +15,7 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0–2.9.3（主测 2.9.3 / primary tested on 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 最低 `1.0.5`，随附推荐 `1.0.7`；客户端与服务端均需手动安装普通运行包 / Min `1.0.5`, bundled recommended `1.0.7`; install the runtime JAR manually on both client and server |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.5（最低），随附推荐 `1.0.7`；客户端与服务端均需手动安装普通运行包 / Min `1.0.5`, bundled recommended `1.0.7`; install the runtime JAR manually on both client and server |
 | 下载 / Download | [最新发布版 / Latest Release](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) — 仅下载 `gtsr-v*.jar` 与 `miaokatzecore-v*.jar`（**不要**下载 `-dev.jar` 或 `-sources.jar`） / Download only `gtsr-v*.jar` and `miaokatzecore-v*.jar` (do **not** use `-dev.jar` or `-sources.jar`) |
 
 GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联合链路与奇点科技：从青铜加工基地与重型蒸汽轮机起步，逐步推进过热、致密与超临界蒸汽设备，前往繁荣维度探索遗址并带回六条流体工业线，最终借助拟态织机分阶段建成临界机器。
