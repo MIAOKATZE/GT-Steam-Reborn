@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Set an Air Compressor in Prosperity's §3Rusted Steppe§r to harvest §3Waste Sigh§r, then process it back home:\n§6§l1. Sample§r: Bottle Waste Sigh in the Rusted Steppe.\n§6§l2. Condense§r: Run it through a §3Vacuum Freezer§r.\n§6§l3. React§r: Mix condensate and distilled water in a Large Chemical Reactor with separate acid and mineral liquor outlets—the liquor yields §2phosphorus, calcium, and arsenic§r.",
+      "desc:8": "Place the Air Compressor controller in the §3Rusted Steppe§r. Keep one Universal Fluid Cell full of §3Waste Sigh§r (§51,000 L§r of raw gas) in your inventory. You keep the sample.\n\nFor your first batch, send 10,000 L to a Vacuum Freezer. Feed condensate and distilled water to a Large Chemical Reactor. Collect acid and mineral liquor separately. Keep the liquor for phosphorus and calcium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Condense Waste Sigh",
+      "name:8": "Collect Waste Sigh",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

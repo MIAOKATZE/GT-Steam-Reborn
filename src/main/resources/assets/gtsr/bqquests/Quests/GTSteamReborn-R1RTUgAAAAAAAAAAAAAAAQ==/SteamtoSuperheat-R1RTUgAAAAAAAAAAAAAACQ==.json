@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want superheated steam before steel boilers? Split spare regular steam into a §3Gear Steam Compressor§r: every §54 L of regular steam§r compresses into §21 L of superheated steam§r plus distilled water.\n\nAt bronze tier it consumes §56,400 L/s§r and outputs §21,600 L/s§r of superheated steam with §230 L/s§r of distilled water. Pipe both outlets so condensate never backs it up.",
+      "desc:8": "No steel boiler yet? Run spare steam through a §3Gear Steam Compressor§r. Every 4 L of regular steam gives 1 L of superheated steam, plus distilled water.\n\nAt full speed, bronze tier takes 6,400 L/s and returns 1,600 L/s of superheated steam and 30 L/s of distilled water. §cGive each output its own outlet. Don’t rely on a full tank to stop the machine.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

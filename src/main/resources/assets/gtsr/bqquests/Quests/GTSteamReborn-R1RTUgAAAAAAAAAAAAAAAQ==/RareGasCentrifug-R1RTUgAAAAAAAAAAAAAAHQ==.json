@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once nitrogen and oxygen are steady, fit a §3Rare Gas Separation Chip§r into a steel-tier or better Atmospheric Centrifuge to unlock noble gases:\n\nStock §52,000,000 L of regular air§r per batch for §2argon and helium§r, or §5100,000 L of Nether Air§r for §2radon§r. Leave an outlet for every product shown in NEI—pull the chip anytime to return to basic separation.",
+      "desc:8": "Get the §3Atmospheric Centrifuge controller and Rare Gas Separation Chip§r. They can register separately. Fit the chip in the controller slot of a steel-tier or better centrifuge.\n\nUse 2,000,000 L of regular air per batch for argon and helium, or 100,000 L of Nether Air for radon. Provide outlets for every product shown in NEI. Remove the chip to return to basic air separation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your home point marked, choose how you want to enter Prosperity:\n§6§l1. Frequent trips§r: Build the §3Spacetime Singularity Calibration Engineering§r machine (energy hatches rated at least §532,768 EU/t§r). Feed 30,720 EU/t for 30 seconds to charge, then 15,360 EU/t to hold the core open.\n§6§l2. One-off scouting§r: Track down an Overworld altar with your beacon, §6right-click§r its core with a wand holding §550 of each primal vis§r, and wait 10 seconds.",
+      "desc:8": "Carry either a §3Spacetime Anchor Beacon§r or a §3Spacetime Singularity Calibration Engineering§r controller. Start with the beacon: you need it next. Mark home before entering.\n\n§6Scouting?§r Follow the beacon to an Overworld altar. Right-click its core with a wand to spend 50 of each primal vis. Wait 10 seconds, then walk up without sneaking.\n\n§6Frequent trips?§r Build the machine. Each energy hatch must be rated for §532,768 EU/t§r or more. Supply 30,720 EU/t for 30 seconds, then 15,360 EU/t to keep it open.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Open the Gate to Prosperity",
+      "name:8": "Choose a Route to Prosperity",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

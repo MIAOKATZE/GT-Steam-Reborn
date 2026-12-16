@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lExceeding dynamo capacity blows up the turbine.§r\n\nEven the first ring takes all three steam temperatures at either density. Connect the water outlet, size dynamos for peak output and start at low power.\n\nWith §5five rings§r, use §596 standard Fusion Coil Blocks§r in the §3Steam Turbine Cycle Overlimit Chip§r recipe. Check dynamo capacity again before installing it.",
+      "desc:8": "§4§lThe turbine explodes if output exceeds dynamo throughput!§r\n\nGet a §3Steam Turbine Cycle Overlimit Chip§r. You’ll need 96 standard Fusion Coil Blocks and 64 Critical Steam Entangled Singularities among other ingredients. Check NEI for the full recipe.\n\nThe first ring accepts all six steam grades, but the chip only works with §5five rings§r. Once active, even hotter grades return distilled water instead of cooler steam. Redirect the outlet and size dynamos for the new peak before installing it. Start at 20% power.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

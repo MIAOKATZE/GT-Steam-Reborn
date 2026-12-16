@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want a bucket of §3Abyssal Obsession§r? Bring an ordinary water bucket into Prosperity and pour it somewhere you can place blocks—the water transforms on contact.\n\n§6Right-click the source block§r with your empty bucket to bring it home.",
+      "desc:8": "Take a regular water bucket to the §3Prosperity Ruins§r. Pour it into an open space where you can place blocks. The source you place is §3Abyssal Obsession§r.\n\nWith a vanilla empty bucket, §6right-click the source§r rather than the flowing liquid. Put the filled bucket in your inventory. You keep it after detection.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

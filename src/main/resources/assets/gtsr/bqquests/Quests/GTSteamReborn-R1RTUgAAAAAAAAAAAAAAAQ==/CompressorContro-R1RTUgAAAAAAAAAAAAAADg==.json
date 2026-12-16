@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With the compressor built, separate both outlets before starting: take §3superheated steam§r from a fluid output hatch and draw distilled water via a §3Steam Cooling Hatch§r. Leave out a pressure cooling hatch if you want full superheated output—it cools that stream back to regular steam first.\n\nWhen you upgrade to steel, it handles §525,600 L/s§r of regular steam for §26,400 L/s§r superheated steam and §2120 L/s§r distilled water.",
+      "desc:8": "The quest checks for a §3Gear Steam Compressor§r controller in your inventory.\n\nWant all the superheated steam? Use a fluid output hatch. §cLeave out the Pressure Steam Cooling Hatch§r or it will cool that steam back to regular steam first. A Steam Cooling Hatch takes distilled water first. Excess water also heads to the output hatches.\n\nSize the pipes before upgrading. At full speed, steel tier takes 25,600 L/s of regular steam and returns 6,400 L/s of superheated steam and 120 L/s of distilled water.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

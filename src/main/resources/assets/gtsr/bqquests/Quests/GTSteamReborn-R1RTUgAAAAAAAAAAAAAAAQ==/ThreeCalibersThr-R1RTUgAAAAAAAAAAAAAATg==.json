@@ -17,7 +17,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "As your portable gear upgrades, match refills to the right barrel—each calibre has its own §3Assembler§r recipe:\n§57.62 mm§r for the LM12, §520 mm§r for the T20, and §535 mm§r for the QLZ04. Check the matching pack in NEI before crafting.",
+      "desc:8": "Finish the first three collection quests to unlock this page. Match all §3three standard packs§r in the task list, §5one of each§r. Three copies of one pack won’t work. Mimic variants don’t count either.\n\nWhen all three slots light up, claim an extra set. You keep your originals.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -28,7 +28,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Stock Ammo by Calibre",
+      "name:8": "Collect All Three Standard Packs",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

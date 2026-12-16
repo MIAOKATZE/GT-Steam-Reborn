@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want to turn spare steam straight into massive wireless power? Feed the §3Supercritical Steam Pulse Power Core§r and leave a distilled water outlet.\n\nAll six steam grades mix freely: every §520 seconds§r it drains every usable grade on offer and credits your §2team wireless grid§r. Test with a small tank before hooking up your main line.",
+      "desc:8": "Pick up the §3Supercritical Steam Pulse Power Core§r controller. Despite its name, the core can mix all six steam grades.\n\n§cA batch takes all the steam it can draw.§r Test with a small tank or cap the ME supply first. Leave room for the whole batch of distilled water. After §520 seconds§r, EU goes to the controller owner’s team wireless grid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

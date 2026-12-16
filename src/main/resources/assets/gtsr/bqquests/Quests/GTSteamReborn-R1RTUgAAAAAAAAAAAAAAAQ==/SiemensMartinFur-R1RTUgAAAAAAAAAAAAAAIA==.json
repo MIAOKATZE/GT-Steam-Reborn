@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lLose steam or air mid-run and the entire batch vanishes.§r\n\nGive your finished Siemens-Martin Furnace §6separate buffer tanks§r for superheated steam and regular air. Watch the steam tank hold §56,000 L/s§r through preheat to 100%—if it drains, expand steam or pipes before loading a single ingot.\n\nRun a small trial batch while watching air hold §51,000 L/s§r. Scale up only when both tanks stay rock-steady.",
+      "desc:8": "§4§lLose steam or air mid-batch and the inputs won’t come back!§r\n\nThe quest only needs a §3Siemens-Martin Furnace§r controller in your inventory. Before starting, give superheated steam and regular air separate buffers.\n\nPreheat empty. Can the steam tank recover after each 6,000 L draw every second? At 100% heat, try a small batch and watch the air tank too. It must replace 1,000 L each second. Scale up only when both tanks recover.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test Both Open Hearth Buffers",
+      "name:8": "Prepare Both Open Hearth Buffers",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

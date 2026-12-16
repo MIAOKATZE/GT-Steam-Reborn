@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Your mega-plant is standing—wire its work ports to bring it online! New plants have three rear tiers with 20, 32, and 38 slots (§590 total§r).\n\nPlace each item, fluid, energy, or dynamo hatch §6one block above§r a §3Critical Structure Supply Hatch§r, and §ckeep that supply hatch underneath intact§r; spare slots can stay empty. §oOlder builds follow their original projection ports.§r",
+      "desc:8": "§6Tick this page§r to open all four plant branches. You can fit work ports after construction.\n\nFind the §3Critical Structure Supply Hatches§r on the three rear tiers. Fit each working hatch §6one block above§r its support. Leave the support in place.\n\nNew builds have 20, 32 and 38 positions, 90 in all. Unused positions can stay empty. Follow the original projection on older builds.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Fit Rear Work Hatches",
+      "name:8": "Locate the Plant’s Work Ports",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

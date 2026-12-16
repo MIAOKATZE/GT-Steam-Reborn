@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once hubs and nodes spread out, craft a §3Machine Terminal§r to run everything from one hand. §6Right-click§r a hub to pick any bound node and §6adjust its direction or rate§r; click §6Travel§r in the list to teleport there for §51 Steam Entangled Singularity§r.\n\nRight-click the air for recent machines—and later, use this same terminal on the Integration Center controller to edit its ore chains.",
+      "desc:8": "§6Craft a Machine Terminal§r after this quest unlocks. Taking an old one from a chest won’t count.\n\nRight-click a hub and select an online cache node to adjust its direction and rate. Singularity compartments have fixed directions. Budget §5one Steam Entangled Singularity§r for each trip to a node.\n\nRight-click the air to revisit recent machines. Later, use the terminal on the Integrated Process Center to edit processing chains.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

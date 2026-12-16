@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your first bronze multiblock is built, §6run a single test batch§r before firing up the whole line. If an air compressor feeds a centrifuge, both machines need steam at the same time.\n\nDiagnose shortages in seconds: an empty §3inlet tank§r with a full boiler means widen that branch pipe; both dropping together means add steam capacity or §6stagger your runs§r.",
+      "desc:8": "Get the controller for a §3Large Steam Furnace, Air Compressor or Atmospheric Centrifuge§r. Any one in your inventory will do.\n\nTry a batch on one machine first. When you run the compressor and centrifuge together, both need steam. Empty inlet tank but a full boiler? Check the connection and pipe capacity. If both run dry, add steam capacity or stagger your runs.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Run Your First Bronze Batch",
+      "name:8": "Pick Your First Bronze Machine",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

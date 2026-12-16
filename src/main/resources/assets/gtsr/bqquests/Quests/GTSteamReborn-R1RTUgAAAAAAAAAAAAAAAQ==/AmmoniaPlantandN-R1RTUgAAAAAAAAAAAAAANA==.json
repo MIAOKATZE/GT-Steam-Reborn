@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Need bulk ammonia? Fit a §3Nickel-Based Catalyst§r in the controller and budget all three feed stages:\n§6§l1. Warm-up§r: §58,000 L/s regular steam§r + §5200 L/s refinery gas§r.\n§6§l2. Keep hot§r: §512,000 L/s regular steam§r + §5200 L/s refinery gas§r.\n§6§l3. Production§r: 1,000 L nitrogen + 1,000 L refinery gas per 1,000 L ammonia—total regular steam climbs to §532,000 L/s§r while the 200 L/s heating gas keeps running.\n\nLeave outlets for ammonia and solid byproducts; take §2superheated steam§r via a pressure output hatch or a locked fluid hatch.",
+      "desc:8": "The §3Ammonia Plant controller and Nickel-Based Catalyst§r can register separately in your inventory. Fit the catalyst in the controller slot to run the plant.\n\nWith nickel, keep 200 L/s of refinery gas flowing for heat. Budget regular steam at 8,000 L/s for warm-up, 12,000 L/s to stay hot and §532,000 L/s total§r during production.\n\nEach 1,000 L of ammonia also needs 1,000 L each of nitrogen and refinery gas. Leave outlets for ammonia and solid byproducts. Use a pressure steam output hatch or a fluid output hatch locked to superheated steam for the hot steam.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

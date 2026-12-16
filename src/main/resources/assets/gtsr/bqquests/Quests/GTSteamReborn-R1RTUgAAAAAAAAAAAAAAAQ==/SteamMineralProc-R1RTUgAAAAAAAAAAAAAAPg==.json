@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With crushing running, add a §6second sector§r to wash ore straight into §2purified crushed ore§r: keep the §3Ore Washer Expansion Module Pack I§r on you until §cthe quest checks off§r, place it in the item input bus, then open Assembly & Status, pick Washer in the new P slot, and click §6Confirm Installation§r (§cthis consumes the pack§r).\n\n§6§lDefault route§r: Washing runs right after crushing, taking §51,000 L water or 200 L distilled water§r per ore through a separate hatch from steam. Still getting crushed ore? Check water. Nothing coming out? Check output space.\n§6§lCustom graph§r: Wire Macerator primary → Ore Washer → Shared output bus and set it Enabled; pick an ore in Validation, then pick that graph in Calculations and click §6Estimate§r.",
+      "desc:8": "Keep an §3Ore Washer Expansion Module Pack I§r in your inventory until it registers. Move it to the item input bus. In Assembly & Status, pick the washer for a free P slot and click §6Confirm Installation§r. This takes the pack. A free P slot in sector 1 works too.\n\nNever saved a custom graph? The default route adds washing after crushing. Common recipes take 1,000 L of water or 200 L of distilled water per crushed ore. Check NEI and use a separate hatch from steam.\n\nAlready saved a graph? Connect the macerator’s main output to the washer, then to the shared output bus. Enable the graph. Pick an ore sample in Process Graphs, select the same graph in Calculations and click Estimate.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Expand Sector 2 Washing",
+      "name:8": "Add Washing After Crushing",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -17,7 +17,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your steam sources online, §6run your regular machines together§r for two full batches and watch whether their buffers recover. If tanks keep falling, expand geothermal on steady lava or bank more daytime solar steam for night shifts.\n\nShort on §3superheated steam§r alone? §6Branch a line§r from spare regular steam into a compressor, then run another cycle to confirm both tanks refill.",
+      "desc:8": "Still locked? §6Finish all three controller quests§r: Gear Steam Compressor, Large Solar Overpressure Array and Large Geothermal Steam Boiler. You need each controller, not three running plants.\n\nTry two batches on your usual machines. If regular steam keeps falling, add geothermal output or store more daytime solar steam. Short on superheated steam alone? Divert surplus regular steam to the compressor.\n\nTick this off once you’ve checked the balance.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

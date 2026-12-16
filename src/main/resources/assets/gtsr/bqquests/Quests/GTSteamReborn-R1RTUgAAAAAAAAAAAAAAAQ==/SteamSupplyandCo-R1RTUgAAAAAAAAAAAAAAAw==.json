@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your bucket ready, lock down your first steady steam supply based on what you have on hand:\n§6§l1. Steady lava§r: Build a §3geothermal boiler§r and turn heat into continuous steam.\n§6§l2. Open sky§r: Lay out a §3solar array§r and buffer daytime steam for nights and rain.\n§6§l3. Spare steam§r: Send extra regular steam to a bronze turbine for power, or split a line to a §3Gear Steam Compressor§r for superheated steam—just leave enough for existing machines first.\n\n§oExplore the boiler branches above, or head right to kick off bronze processing.§r",
+      "desc:8": "Fill your bucket. A §3water bucket or a lava bucket§r in your inventory is enough. No boiler needed yet, and the reward gives you another empty bucket.\n\nGot lava to spare? Go geothermal. Plenty of open sky? Build a solar array and store daytime steam for the night shift.\n\nSend surplus regular steam to a turbine or a Gear Steam Compressor. §cLeave enough for the workshop first.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

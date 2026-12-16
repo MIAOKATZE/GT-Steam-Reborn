@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Refilling one chunk at a time too slow? Fit a §3Vein Pyrolyzer Chip T1§r in the controller to expand coverage to a §22×2 chunk square§r.\n\nProspect for adjacent deposits of the same fluid that still have reserves and place the controller inside that aligned 2×2 grid—its northwest chunk's X and Z coordinates must §5both be even§r.",
+      "desc:8": "Keep the §3Vein Steam Pyrolyzer controller and Vein Pyrolyzer Chip T1§r in your inventory until both register. Then fit the chip in the controller.\n\nIt covers an aligned 2×2 square of chunks. Both chunk coordinates of the northwest corner must be even. Put the controller inside that square and prospect for deposits of the same fluid with some reserves left.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

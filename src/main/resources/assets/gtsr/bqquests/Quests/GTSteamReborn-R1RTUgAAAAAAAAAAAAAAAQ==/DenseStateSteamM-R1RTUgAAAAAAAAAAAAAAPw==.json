@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ready to ship dense steam? Feed regular-volume steam into the compressor and pipe the §3matching grade of dense steam§r to an expander at §5tier 2 or higher§r.\n\nLoad singularities on both ends, check modes, and send a small test batch. With a critical singularity, 1 L expands back into §21,000 L§r—size your outlet pipes and tanks generously.",
+      "desc:8": "The quest needs §3one Dense State Steam Manipulator§r controller in your inventory. For a long link, build a second machine at the far end. Raise it to tier 2 or higher and switch it to decompression with a screwdriver.\n\nFeed non-dense steam at the source and the matching dense grade at the far end. Supply both ends with singularities. Start small: with a critical singularity, §51 L§r expands to 1,000 L. Size the outlet pipe and tank first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

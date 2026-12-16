@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The Artificial Star burns resources fast—check all three bills before lighting it:\n§6§l1. Ignition§r: 400 paid ticks (20 s at full feed) at §525B EU/t§r + §5125,000 L/t helium-3§r.\n§6§l2. Sustain§r: §51,000,000 EU/t§r + §5100 L/t helium-3§r before fusion recipe costs.\n§6§l3. Stop the drain§r: Pausing fusion or cutting main power §cleaves sustain running§r—click §6Extinguish§r to truly stop it (restarting requires re-ignition).\n\nHalf the helium-3 spent on ignition and sustain turns into §2helium plasma§r—pipe it out.",
+      "desc:8": "§cA hot star still spends EU and helium-3 when you pause fusion or switch off main power!§r Select §6Extinguish§r to stop upkeep. You must ignite again to restart.\n\nIgnition takes 400 paid ticks at 25 billion EU and 125,000 L of helium-3 per tick. Budget §510 trillion EU and 50 million L§r for those 20 seconds.\n\nUpkeep comes first: 1 million EU and 100 L of helium-3 per tick. Fusion power is extra. Half the helium-3 used for ignition and upkeep becomes helium plasma.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

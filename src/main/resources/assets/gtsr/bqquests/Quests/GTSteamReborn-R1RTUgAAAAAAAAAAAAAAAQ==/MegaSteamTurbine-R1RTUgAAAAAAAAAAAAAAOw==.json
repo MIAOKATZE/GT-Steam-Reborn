@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lExceeding dynamo throughput destroys the turbine.§r\n\nWith the mega turbine built, dynamos fitted, and condensate piped away, confirm the controller is dialled down to §6low power (20%)§r with a screwdriver before opening the steam valve.\n\nOnce power and water flow cleanly, re-check full-efficiency output against total dynamo capacity before stepping up each tier.",
+      "desc:8": "§4§lThe turbine explodes if output exceeds combined dynamo throughput!§r\n\nLet the quest detect the §3Mega Steam Turbine Array§r controller in your inventory. No start-up needed. Size dynamos for full efficiency. Regular steam at either density returns distilled water. Hotter grades normally return steam one grade cooler. Connect the right outlet first.\n\nBefore admitting steam, right-click the controller with a screwdriver without sneaking. Stop at §520%§r. Watch power and coolant flow. Recheck capacity before stepping up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test Mega Turbine Low",
+      "name:8": "Start the Mega Turbine at Low Power",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

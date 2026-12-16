@@ -21,7 +21,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With hub, terminal, and caches ready, bring your first wireless fluid link live:\nFit the §3Hub Singularity Upgrade Chip§r, bind a consumer cache, and feed a small test tank into the hub. §6Right-click§r the hub with your Machine Terminal, select the node, switch to §6Input mode: Hub -> Node§r, and enable front auto output.\n\n§oConsumer still dry? Check in the terminal whether the node is online and holding fluid.§r",
+      "desc:8": "Still locked? Get a hub controller, craft a Machine Terminal and collect all four singularity compartments and both basic cache nodes. Let the quest detect a §3Hub Singularity Upgrade Chip§r in your inventory before fitting it.\n\nBind a cache node and face it toward the machine inlet. Use the terminal on the hub. Select the node, set §6Input (Hub → Node)§r and enable auto output. Try a small tank first.\n\nConsumer still dry? Check whether the node is online and whether fluid reached its tank.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

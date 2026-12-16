@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With 3 singularities saved, replace sprawling ore lines with the all-in-one §3Integrated Process Center§r:\n§6§l1. Build the tower§r: Follow the projection for a §6bronze tower and one sector§r (controller costs §53 Steam Entangled Singularities§r).\n§6§l2. Fit four ports§r: At least one each of §3item input/output buses§r and §3fluid input/output hatches§r (compatible ME ports work).\n§6§l3. Feed steam§r: Start the bronze tower on §3regular steam§r, then head right to install crushing and washing.\n\nUpgrade to titanium for Grade II modules and tungstensteel for Grade III; steel towers and up take superheated steam or better, while tungstensteel takes supercritical or dense supercritical steam.",
+      "desc:8": "The §3Integrated Process Center§r controller takes §53 Steam Entangled Singularities§r. Start with a bronze tower, one sector and regular steam. Fit item and fluid inputs and outputs. A dual input supporting fluids can cover both inputs.\n\nStart with crushing and washing. For §6Ore MPMC (Classic)§r under Presets, leave two graph slots free in logistics capacity. Add both centrifuge modules. Thermal centrifuging needs at least a steel tower.\n\nUse superheated steam on steel. Grade II needs titanium or better. Grade III needs tungsten steel, which only takes supercritical steam or its dense grade.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
