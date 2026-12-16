@@ -63,10 +63,12 @@ public final class ProsperityBiomeRepairPolicy {
         for (int id : candidates) {
             if (id >= 0 && id < lookup.length) lookup[id] = true;
         }
+        boolean any = false;
         for (int id = 0; id < lookup.length; id++) {
             if (id == witheredId || isValidProsperityId(id, validLookup)) lookup[id] = false;
+            any |= lookup[id];
         }
-        return lookup;
+        return any ? lookup : new boolean[0];
     }
 
     /** Returns {@code true} iff {@code biomeId} is in the narrowed confirmed-conflict repair set. */
