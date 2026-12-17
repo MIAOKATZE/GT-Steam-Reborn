@@ -5,6 +5,7 @@ import java.util.*;
 
 /** Visual-only, owned single-controller fixtures. Real production right-click and real GL screenshots. */
 final class UiQaGallery {
+    private UiQaStructureGallery structures;
     final UiQaScript s;
     final Mui2ClientQa q;
     final Map<String,Object[]> positions=new LinkedHashMap<String,Object[]>();
@@ -21,7 +22,11 @@ final class UiQaGallery {
     }
     void execute(JsonObject step)throws Exception {
         String op=step.get("op").getAsString();
-        if(op.equals("galleryPrepare"))prepare(step);
+        if(op.equals("galleryStructure")){
+            if(structures==null)structures=new UiQaStructureGallery(s);
+            structures.execute(step);
+        }
+        else if(op.equals("galleryPrepare"))prepare(step);
         else if(op.equals("galleryOpen")){
             Object machine=s.target("galleryMachine"),host=s.target("galleryHost");
             Object direction=Enum.valueOf((Class)Mui2ClientQa.type("net.minecraftforge.common.util.ForgeDirection"),"UP");
@@ -184,12 +189,15 @@ final class UiQaGallery {
             Object preview=Mui2ClientQa.field(state,"constructionPreview");
             if(preview==null)throw new AssertionError("Current construction bill preview missing");
             Mui2ClientQa.set(state,"constructionLedger",preview);
+            Mui2ClientQa.set(state,"foundationModern",true);
+            Mui2ClientQa.set(state,"foundationScheduleVersion",7);
             Mui2ClientQa.call(state,"rebuildConstructionStages",Mui2ClientQa.field(state,"geometryCache"));
         }
         Mui2ClientQa.set(state,"state",variant.equals("complete")?2:1);
         Mui2ClientQa.set(state,"constructionTimeVersion",1);
         Mui2ClientQa.set(state,"stage",variant.equals("base")?2:variant.equals("body")?4:variant.equals("equipment")||variant.equals("complete")?5:0);
         if(modern)Mui2ClientQa.set(state,"stage",variant.equals("base")?2:variant.equals("body")?5:variant.equals("equipment")?8:variant.equals("complete")?9:0);
+        if(modern&&variant.equals("pouring"))Mui2ClientQa.set(state,"stage",4);
         Mui2ClientQa.set(state,"cursor",0);
         Mui2ClientQa.call(Mui2ClientQa.field(Mui2ClientQa.field(state,"constructionLedger"),"progress"),"advance",200);
         Mui2ClientQa.call(host,variant.equals("paused")?"disableWorking":"enableWorking");
@@ -214,6 +222,10 @@ final class UiQaGallery {
             JsonObject entry=new JsonObject();entry.addProperty("x",q.number(Mui2ClientQa.field(chunk,"chunkXPos|field_77276_a")));entry.addProperty("z",q.number(Mui2ClientQa.field(chunk,"chunkZPos|field_77275_b")));footprint.add(entry);
         }
         if(variant.equals("base")||variant.equals("body")||variant.equals("equipment"))Mui2ClientQa.set(state,"cursor",q.number(Mui2ClientQa.call(state,"getJobTotal"))/2);
+        if(modern&&variant.equals("body")){
+            int duration=q.number(Mui2ClientQa.call(state,"getConstructionDurationTicks"));
+            Mui2ClientQa.call(Mui2ClientQa.field(Mui2ClientQa.field(state,"constructionLedger"),"progress"),"advance",duration/2,duration);
+        }
         Mui2ClientQa.set(state,"status","[受控视觉样本] "+variant+"；真实服务端账本同步，未执行施工或付费。");
         q.check("loom.fixture-normal-access."+s.group,Boolean.TRUE.equals(Mui2ClientQa.call(state,"canUse",q.serverPlayer))&&!Boolean.TRUE.equals(Mui2ClientQa.call(host,"isInvalid|func_145837_r")),"Owned tile removed only from server tick lists; real chunk tile identity and normal production permission retained");
         s.variables.put("loomHostTimer",Mui2ClientQa.call(host,"getTimer"));
@@ -319,12 +331,33 @@ final class UiQaGallery {
             q.check("loom.selected-construction-page."+step.get("name").getAsString(),q.number(Mui2ClientQa.call(pages,"getCurrentPageIndex"))==0,"Construction monitor is the actual initial page 0");
         }
         q.check("loom.initialized-psm."+step.get("name").getAsString(),Boolean.TRUE.equals(Mui2ClientQa.call(psm,"isInitialised")),"Actual open route PSM");
-        Object handler=Mui2ClientQa.call(psm,"findSyncHandler","critical.constructionView"),sample=Mui2ClientQa.call(handler,"getValue");
+        Object handler=Mui2ClientQa.call(psm,"findSyncHandler","critical.businessSnapshot");
+        Object business=Mui2ClientQa.call(handler,"getValue");
+        Object sample=Mui2ClientQa.field(business,"construction");
         int[] values=(int[])Mui2ClientQa.field(sample,"values"),expected=(int[])s.variables.get("loomExpected");
         q.check("loom.actual-s2c-sample."+step.get("name").getAsString(),Arrays.equals(expected,values),"Actual client snapshot="+Arrays.toString(values)+" server="+Arrays.toString(expected));
         q.check("loom.preview-present."+step.get("name").getAsString(),q.find(target,"critical_construction_preview")!=null,"Production preview drawable attached");
         q.checkBounds(target);
         JsonObject e=new JsonObject();e.addProperty("loomCapture",step.get("name").getAsString());e.addProperty("route",step.get("route").getAsString());e.addProperty("panel",String.valueOf(Mui2ClientQa.call(target,"getName")));e.addProperty("snapshot",Arrays.toString(values));e.add("geometry",s.geometry(target,3));s.events.add(e);
+        if(step.has("traceBusiness")&&step.get("traceBusiness").getAsBoolean()){
+            if(!nativeRoute)throw new IllegalArgumentException("This trace requires the native construction child");
+            // Invoke only the value's own packet codec, after a genuine parent click and
+            // equality check. Do not write to a client cache or construct a panel here.
+            Object bytes=Mui2ClientQa.call(Mui2ClientQa.type("io.netty.buffer.Unpooled"),"buffer");
+            try {
+                Object packet=Mui2ClientQa.type("net.minecraft.network.PacketBuffer")
+                        .getConstructor(Mui2ClientQa.type("io.netty.buffer.ByteBuf")).newInstance(bytes);
+                Mui2ClientQa.call(business,"write",packet);
+                int length=q.number(Mui2ClientQa.call(bytes,"readableBytes"));
+                if(length<=0||length>4*1024*1024)throw new IllegalStateException("Business payload length: "+length);
+                byte[] data=new byte[length];
+                Mui2ClientQa.call(bytes,"readBytes",data);
+                e.addProperty("businessS2C",Base64.getEncoder().encodeToString(data));
+                e.addProperty("businessPayloadBytes",length);
+            } finally {
+                Mui2ClientQa.call(bytes,"release");
+            }
+        }
         if(!step.has("screenshot")||step.get("screenshot").getAsBoolean())q.shot(step.get("name").getAsString());
     }
 }

@@ -5,14 +5,54 @@ import hashlib
 import json
 
 
+def native_business_plan():
+    """Real release button, two passive server ledger fixtures. No terminal or recipe claims."""
+    steps = []
+    for state in ("pouring", "body"):
+        name = "loom-native-" + state
+        steps.extend([
+            dict(op="group", name=name, language="zh_CN"),
+            dict(op="galleryPrepare", side="server", kind="CRITICAL_LOOM", terminal=False),
+            dict(op="wait", ticks=15),
+            dict(op="galleryLoomSeed", side="server", state=state, modern=True, schematicOnly=True, timeoutTicks=400),
+            dict(op="galleryOpen", side="server", id=name),
+            dict(op="galleryExpect", id=name, timeoutTicks=130),
+            dict(op="wait", ticks=25),
+            dict(op="galleryCapture", name=name+"-parent"),
+            dict(op="wait", ticks=5),
+            dict(op="click", widget="critical_native_construction"),
+            dict(op="wait", ticks=25),
+            dict(op="galleryLoomFreezeCheck", side="server"),
+            dict(op="galleryLoomCapture", name=name, route="native", traceBusiness=True),
+            dict(op="wait", ticks=5),
+            dict(op="galleryLoomCloseChild"),
+            dict(op="wait", ticks=5),
+            dict(op="galleryClose"),
+            dict(op="wait", ticks=5),
+        ])
+    return steps + [dict(op="galleryCleanup", side="server")]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
+    parser.add_argument("--native-business", action="store_true",
+                        help="Record the two native construction child snapshots via their actual parent")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[3]
     workspace = args.workspace.resolve()
     if workspace.parent != root / "build":
         raise ValueError("Use an owned direct build child")
+    if args.native_business:
+        prepared = native_business_plan()
+        output = workspace / "loom-native-business.json"
+        raw = (json.dumps(prepared, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        output.write_bytes(raw)
+        output.with_suffix(".manifest.json").write_text(json.dumps(dict(
+            status="PREPARED_NOT_RUN", sha256=hashlib.sha256(raw).hexdigest(),
+            steps=len(prepared), screenshots=4, scope="Read-only native panel samples; no payment or construction"
+        ), indent=2), encoding="utf-8")
+        return
     steps = []
     def add(op, **kwargs):
         steps.append(dict(op=op, **kwargs))

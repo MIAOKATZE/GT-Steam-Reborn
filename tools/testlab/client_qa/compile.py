@@ -46,11 +46,17 @@ def main():
     jar = out / "gtsr-mui2-qa-owned-only.jar"
     artifacts = sorted(classes.rglob("*.class"))
     # Only this helper's output is packaged; stale unrelated classes are not included.
-    artifacts = [p for p in artifacts if p.relative_to(classes).as_posix().startswith(("audit/Mui2ClientQa", "audit/CoreTooltipInteractionFixture", "audit/UiQaWireCounter", "audit/UiQaScript", "audit/UiQaGallery", "audit/UiGalleryBatch", "audit/TicketRestartQa", "miaotest/host/HostEnvironment", "miaotest/host/OwnedClientScope", "miaotest/host/ClientAccess"))]
+    artifacts = [p for p in artifacts if p.relative_to(classes).as_posix().startswith(("audit/Mui2ClientQa", "audit/CoreTooltipInteractionFixture", "audit/UiQaWireCounter", "audit/UiQaScript", "audit/UiQaGallery", "audit/UiQaStructureGallery", "audit/UiGalleryBatch", "audit/TicketRestartQa", "miaotest/host/HostEnvironment", "miaotest/host/OwnedClientScope", "miaotest/host/ClientAccess"))]
     with zipfile.ZipFile(jar, "w") as archive:
         for path in artifacts:
             info = zipfile.ZipInfo(path.relative_to(classes).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
             archive.writestr(info, path.read_bytes())
+    # Compiling a new gallery class is not enough: the helper deliberately packages a narrow allowlist.
+    with zipfile.ZipFile(jar) as packaged:
+        for java in sorted(source.parent.glob("*.java")):
+            name = "audit/" + java.stem + ".class"
+            if name not in packaged.namelist() or packaged.read(name) != (classes / name).read_bytes():
+                raise RuntimeError("Missing or stale owned client helper class: " + name)
     receipt = {
         "status": "COMPILED_NOT_RUN",
         "sourceSHA256": hashlib.sha256(source.read_bytes()).hexdigest(),
