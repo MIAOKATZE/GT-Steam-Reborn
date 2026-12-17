@@ -356,7 +356,8 @@ for (const name of designs) {
     const geometry = parts.map(part => encode(part, rules, indices));
     const metadata = {
         format: 1, id: name, sourceSha256: source.digest,
-        dynamicChannel: dynamic?.id ?? '', minLength: dynamic?.options.at(0).value ?? 1,
+        dynamicChannel: dynamic?.id === 'lenght' ? 'length' : (dynamic?.id ?? ''),
+        minLength: dynamic?.options.at(0).value ?? 1,
         maxLength: dynamic?.options.at(-1).value ?? 1, glass: defaultGlass(doc), rules, pieces: geometry,
     };
     if (name === 'large-solar-overpressure-array-dev') bindSolarArray(metadata);

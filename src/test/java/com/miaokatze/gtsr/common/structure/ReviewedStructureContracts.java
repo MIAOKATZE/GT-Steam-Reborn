@@ -8,6 +8,7 @@ import static com.miaokatze.gtsr.ContractSupport.require;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -120,9 +121,15 @@ public final class ReviewedStructureContracts {
             };
             builder.addElement(symbol, portLetters.contains(symbol) ? StructureUtility.ofChain(hatch, casing) : casing);
         }
-        ReviewedStructure<Machine> structure = ReviewedStructure
-            .create(data.id, builder.build(), Collections.emptyMap(), machine -> machine.grade);
+        ReviewedStructure<Machine> structure = ReviewedStructure.create(
+            data.id,
+            builder.build(),
+            Collections.emptyMap(),
+            machine -> machine.grade,
+            null,
+            machine -> machine.decoratedPorts++);
         verifyChannelContract(structure, data);
+        verifyAirContract(data);
         int walked = 0;
         for (int size = data.minLength; size <= data.maxLength; size++) {
             Piece piece = data.piece(structure.piece(size));
@@ -211,8 +218,94 @@ public final class ReviewedStructureContracts {
         ExtendedFacing facing) {
         machine.grade = 0;
         machine.hatches = 0;
+        machine.decoratedPorts = 0;
         Offsets offset = structure.offsets(piece.name);
         return structure.check(machine, piece.name, world, facing, 0, Y, 0, offset.a(), offset.b(), offset.c(), true);
+    }
+
+    private static void verifyAirContract(ReviewedGeometry data) {
+        require(!"lenght".equals(data.dynamicChannel), data.id + " uses typo dynamicChannel lenght");
+        int[][] dirs = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+        for (Piece piece : data.pieces) {
+            int w = piece.size[0], h = piece.size[1], d = piece.size[2];
+            Set<Integer> solids = new HashSet<>();
+            Set<Integer> airs = new HashSet<>();
+            Set<Integer> sings = new HashSet<>();
+            Set<Integer> portsAndCtrl = new HashSet<>();
+            for (int[] run : piece.runs) {
+                String role = data.rules[run[2]].role;
+                for (int idx = run[0]; idx < run[0] + run[1]; idx++) {
+                    if ("air".equals(role)) airs.add(idx);
+                    else if ("singularity".equals(role)) sings.add(idx);
+                    else {
+                        solids.add(idx);
+                        if (role.startsWith("port:") || "controller".equals(role)) portsAndCtrl.add(idx);
+                    }
+                }
+            }
+            if (airs.isEmpty()) continue;
+            Set<Integer> ext = new HashSet<>();
+            ArrayDeque<Integer> q = new ArrayDeque<>();
+            for (int a = 0; a < w; a++) for (int b = 0; b < h; b++) for (int c : new int[] { 0, d - 1 }) {
+                int idx = (c * h + b) * w + a;
+                if (!solids.contains(idx) && ext.add(idx)) q.add(idx);
+            }
+            for (int a = 0; a < w; a++) for (int c = 0; c < d; c++) for (int b : new int[] { 0, h - 1 }) {
+                int idx = (c * h + b) * w + a;
+                if (!solids.contains(idx) && ext.add(idx)) q.add(idx);
+            }
+            for (int b = 0; b < h; b++) for (int c = 0; c < d; c++) for (int a : new int[] { 0, w - 1 }) {
+                int idx = (c * h + b) * w + a;
+                if (!solids.contains(idx) && ext.add(idx)) q.add(idx);
+            }
+            while (!q.isEmpty()) {
+                int cur = q.poll();
+                int a = cur % w, b = cur / w % h, c = cur / w / h;
+                for (int[] dir : dirs) {
+                    int na = a + dir[0], nb = b + dir[1], nc = c + dir[2];
+                    if (na >= 0 && na < w && nb >= 0 && nb < h && nc >= 0 && nc < d) {
+                        int nidx = (nc * h + nb) * w + na;
+                        if (!solids.contains(nidx) && ext.add(nidx)) q.add(nidx);
+                    }
+                }
+            }
+            Set<Integer> singAir = new HashSet<>();
+            ArrayDeque<Integer> q2 = new ArrayDeque<>(sings);
+            Set<Integer> vis2 = new HashSet<>(sings);
+            while (!q2.isEmpty()) {
+                int cur = q2.poll();
+                int a = cur % w, b = cur / w % h, c = cur / w / h;
+                for (int[] dir : dirs) {
+                    int na = a + dir[0], nb = b + dir[1], nc = c + dir[2];
+                    if (na >= 0 && na < w && nb >= 0 && nb < h && nc >= 0 && nc < d) {
+                        int nidx = (nc * h + nb) * w + na;
+                        if (airs.contains(nidx) && vis2.add(nidx)) {
+                            singAir.add(nidx);
+                            q2.add(nidx);
+                        }
+                    }
+                }
+            }
+            for (int idx : airs) {
+                require(
+                    !ext.contains(idx) || singAir.contains(idx),
+                    data.id + " (" + piece.name + ") has exterior non-singularity air cell at index " + idx);
+                if (!ext.contains(idx)) continue;
+                int a = idx % w, b = idx / w % h, c = idx / w / h;
+                for (int[] dir : dirs) {
+                    int na = a + dir[0], nb = b + dir[1], nc = c + dir[2];
+                    if (na >= 0 && na < w && nb >= 0 && nb < h && nc >= 0 && nc < d) {
+                        int nidx = (nc * h + nb) * w + na;
+                        require(
+                            !portsAndCtrl.contains(nidx),
+                            data.id + " ("
+                                + piece.name
+                                + ") has exterior air adjacent to port/controller at index "
+                                + idx);
+                    }
+                }
+            }
+        }
     }
 
     private static void verifyConstruction(ReviewedStructure<Machine> structure, Machine machine, Piece piece,
@@ -447,6 +540,7 @@ public final class ReviewedStructureContracts {
         final int target = 1;
         int grade;
         int hatches;
+        int decoratedPorts;
     }
 
     private static final class HintRecorder extends CommonProxy {
