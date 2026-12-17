@@ -450,13 +450,8 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         }
         if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
         if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.SIEMENS_MARTIN_FURNACE.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                null,
-                null,
-                t -> t.mMechanicalCasingCount++);
+            REVIEWED_DEFINITION = ReviewedStructure
+                .create(ControllerRevision.SIEMENS_MARTIN_FURNACE.designId(), STRUCTURE_DEFINITION);
         }
         return REVIEWED_DEFINITION;
     }

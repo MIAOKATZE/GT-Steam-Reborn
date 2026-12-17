@@ -489,9 +489,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                     "material:casing",
                     nativeStructure.getElements()
                         .get('U')),
-                array -> RebuiltMachineMaterials.materialRank(array.mMaterialTier) - 1,
-                null,
-                MTEKineticProcessingArray::onCasingAdded);
+                array -> RebuiltMachineMaterials.materialRank(array.mMaterialTier) - 1);
         }
         return REVIEWED_DEFINITION;
     }

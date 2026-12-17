@@ -142,6 +142,7 @@ public final class CenterClaims extends WorldSavedData {
 
     /** Runtime indices are disposable; the WorldSavedData and its unsaved claims remain owned by storage. */
     public static void unload(World world) {
+        com.miaokatze.gtsr.common.structure.ReviewedStructureClaims.unload(world);
         CenterClaims data = WORLDS.remove(world);
         if (data == null) return;
         for (WeakReference<CenterStructure> reference : data.waitingScans.keySet()) {

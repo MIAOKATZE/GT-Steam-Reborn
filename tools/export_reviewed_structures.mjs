@@ -135,7 +135,7 @@ function convert(source, channels, facing) {
         if (mark === '~' || mark === 'controller') {
             assert(key === '0,0,0' && !slot, `${doc.id}: unexpected controller position ${key}`);
             role = 'controller';
-        } else if (slot) {
+        } else if (slot && mark !== 'decoration') {
             const letter = /^[A-Z]$/.test(slot.group) ? slot.group : mark;
             assert(/^[A-Z]$/.test(letter), `${doc.id}: hatch role missing at ${key}`);
             portLetters.add(letter);
@@ -146,9 +146,10 @@ function convert(source, channels, facing) {
         } else if (/^[A-Z]$/.test(mark)) {
             role = `native:${mark}`;
         } else {
+            if (slot) slots.delete(key);
             role = mark === 'decoration' ? 'decoration' : 'material';
         }
-        rows.push({ abc, role, block, slot, decorated: Boolean(slot) && mark === 'decoration' });
+        rows.push({ abc, role, block, slot: role.startsWith('port:') ? slot : null, decorated: false });
     }
     assert(!slots.size, `${doc.id}: hatch slot outside occupied blocks`);
     for (const row of rows) {

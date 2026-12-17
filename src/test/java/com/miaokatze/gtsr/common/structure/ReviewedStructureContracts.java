@@ -121,14 +121,11 @@ public final class ReviewedStructureContracts {
             };
             builder.addElement(symbol, portLetters.contains(symbol) ? StructureUtility.ofChain(hatch, casing) : casing);
         }
-        ReviewedStructure<Machine> structure = ReviewedStructure.create(
-            data.id,
-            builder.build(),
-            Collections.emptyMap(),
-            machine -> machine.grade,
-            null,
-            machine -> machine.decoratedPorts++);
+        ReviewedStructure<Machine> structure = ReviewedStructure
+            .create(data.id, builder.build(), Collections.emptyMap(), machine -> machine.grade, null);
         verifyChannelContract(structure, data);
+        verifyPortAndExampleContract(data);
+        verifyClaimsContract(structure, data);
         verifyAirContract(data);
         int walked = 0;
         for (int size = data.minLength; size <= data.maxLength; size++) {
@@ -221,6 +218,75 @@ public final class ReviewedStructureContracts {
         machine.decoratedPorts = 0;
         Offsets offset = structure.offsets(piece.name);
         return structure.check(machine, piece.name, world, facing, 0, Y, 0, offset.a(), offset.b(), offset.c(), true);
+    }
+
+    private static void verifyPortAndExampleContract(ReviewedGeometry data) {
+        Set<String> criticalIds = new HashSet<>(
+            java.util.Arrays.asList(
+                "critical-singularity-compressor-new",
+                "dense-state-manipulator-dev",
+                "spacetime-calibration-dev11",
+                "steam-singularity-entangler-dev"));
+        Set<String> portBlocks = new HashSet<>();
+        for (Rule rule : data.rules) {
+            require(!rule.decorated, data.id + " must not have decorated port rule " + rule.role);
+            if (rule.role.startsWith("port:") && rule.block != null) {
+                require(
+                    !rule.block.registry.startsWith("chisel:"),
+                    data.id + " port rule must not use chisel decoration block " + rule.block.registry);
+                portBlocks.add(rule.block.registry + ":" + rule.block.meta);
+            }
+        }
+        if (!criticalIds.contains(data.id)) {
+            for (Rule rule : data.rules) {
+                if (rule.role.startsWith("port:") || rule.block == null) continue;
+                String bkey = rule.block.registry + ":" + rule.block.meta;
+                require(
+                    !portBlocks.contains(bkey),
+                    data.id + " has non-port rule " + rule.role + " sharing port casing " + bkey);
+            }
+        }
+        for (Piece piece : data.pieces) {
+            if (piece.examples == null) continue;
+            Map<Integer, String> cellRole = new HashMap<>();
+            for (int[] run : piece.runs) {
+                String role = data.rules[run[2]].role;
+                for (int idx = run[0]; idx < run[0] + run[1]; idx++) cellRole.put(idx, role);
+            }
+            for (int[] example : piece.examples) {
+                String role = cellRole.get(example[0]);
+                require(
+                    role != null && role.startsWith("port:"),
+                    data.id + " (" + piece.name + ") example index " + example[0] + " points to " + role);
+            }
+        }
+    }
+
+    private static void verifyClaimsContract(ReviewedStructure<Machine> structure, ReviewedGeometry data) {
+        ReviewedStructureClaims.SpatialIndex<String> index = new ReviewedStructureClaims.SpatialIndex<>();
+        int[] bounds = structure.worldBounds(0, Y, 0, ExtendedFacing.SOUTH_NORMAL_NONE);
+        index.track(0, Y, 0, bounds, data.id);
+        require(index.trackedCount() == 1 && index.chunkCount() > 0, data.id + " failed to track bounds");
+        Piece largest = data.pieces[data.pieces.length - 1];
+        for (int[] run : largest.runs) {
+            Rule rule = data.rules[run[2]];
+            if ("controller".equals(rule.role)) continue;
+            Vec3Impl xyz = position(ExtendedFacing.SOUTH_NORMAL_NONE, largest.relative(run[0]));
+            int[] hits = { 0 };
+            index.notifyAt(xyz.get0(), xyz.get1(), xyz.get2(), id -> hits[0]++);
+            require(hits[0] == 1, data.id + " SpatialIndex missed cell " + xyz + " for role " + rule.role);
+        }
+        int[] selfHits = { 0 };
+        index.notifyAt(0, Y, 0, id -> selfHits[0]++);
+        require(selfHits[0] == 0, data.id + " SpatialIndex must not self-trigger on controller coord");
+        int[] outsideHits = { 0 };
+        index.notifyAt(bounds[1] + 2, Y, bounds[5] + 2, id -> outsideHits[0]++);
+        require(outsideHits[0] == 0, data.id + " SpatialIndex triggered outside AABB");
+        int[] rotated = structure.worldBounds(0, Y, 0, ExtendedFacing.EAST_NORMAL_NONE);
+        index.track(0, Y, 0, rotated, data.id);
+        require(index.trackedCount() == 1, data.id + " re-track duplicated entry");
+        index.untrack(0, Y, 0);
+        require(index.isEmpty() && index.chunkCount() == 0, data.id + " untrack leaked chunk buckets");
     }
 
     private static void verifyAirContract(ReviewedGeometry data) {

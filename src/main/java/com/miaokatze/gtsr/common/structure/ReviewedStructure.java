@@ -100,12 +100,6 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
 
     public static <T> ReviewedStructure<T> create(String design, IStructureDefinition<T> legacy,
         Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass) {
-        return create(design, legacy, overrides, observedGrade, onGlassPass, null);
-    }
-
-    public static <T> ReviewedStructure<T> create(String design, IStructureDefinition<T> legacy,
-        Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass,
-        Consumer<T> onDecoratedPortPass) {
         if (!(legacy instanceof StructureDefinition<?>)) {
             throw new IllegalArgumentException("A native StructureDefinition is required for " + design);
         }
@@ -114,26 +108,18 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
             (StructureDefinition<T>) legacy,
             overrides,
             observedGrade,
-            onGlassPass,
-            onDecoratedPortPass);
+            onGlassPass);
     }
 
     private ReviewedStructure(ReviewedGeometry geometry, StructureDefinition<T> original,
-        Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass,
-        Consumer<T> onDecoratedPortPass) {
+        Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass) {
         this.geometry = geometry;
         channels = channelDefinitions(geometry, original.getChannelDefinitions());
         explicitChannels = channelDefinitions(geometry, original.getExplicitChannelDefinitions());
         EXPLICIT_CHANNELS_BY_DESIGN.put(geometry.id, explicitChannels);
         Map<Character, IStructureElement<T>> nativeElements = original.getElements();
         for (Rule rule : geometry.rules) {
-            IStructureElement<T> bound = bind(
-                rule,
-                nativeElements,
-                overrides,
-                observedGrade,
-                onGlassPass,
-                onDecoratedPortPass);
+            IStructureElement<T> bound = bind(rule, nativeElements, overrides, observedGrade, onGlassPass);
             if (rule.role.startsWith("port:")) ports.add(bound);
             rules.add(bound);
         }
@@ -197,8 +183,7 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
     }
 
     private IStructureElement<T> bind(Rule rule, Map<Character, IStructureElement<T>> nativeElements,
-        Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass,
-        Consumer<T> onDecoratedPortPass) {
+        Map<String, IStructureElement<T>> overrides, ToIntFunction<T> observedGrade, Consumer<T> onGlassPass) {
         String role = rule.role;
         if (role.equals("controller")) return null; // The native walker skips the controller marker.
         if (role.equals("air")) return isAir();
@@ -227,14 +212,10 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
             return branches[branches.length - 1];
         }
         if (role.startsWith("port:")) {
-            if (!rule.decorated) return ofChain(nativeElement);
-            IStructureElement<T>[] branches = branches(nativeElement);
-            IStructureElement<T>[] decorated = Arrays.copyOf(branches, branches.length);
-            // The last branch is the ordinary casing. Occupied port examples must still use the real hatch adders.
-            IStructureElement<T> replacement = literal(rule, observedGrade);
-            decorated[branches.length - 1] = onDecoratedPortPass == null ? replacement
-                : StructureUtility.onElementPass(onDecoratedPortPass, replacement);
-            return ofChain(decorated);
+            if (rule.decorated) {
+                throw new IllegalStateException(geometry.id + " forbids decorated port rule " + role);
+            }
+            return ofChain(nativeElement);
         }
         return nativeElement;
     }
@@ -353,6 +334,17 @@ public final class ReviewedStructure<T> implements IStructureDefinition<T> {
 
     public boolean isPort(IStructureElement<?> element) {
         return ports.contains(element);
+    }
+
+    public int[] worldBounds(int x, int y, int z, ExtendedFacing facing) {
+        int[] local = geometry.localBounds();
+        int[] minCorner = new int[3];
+        int[] maxCorner = new int[3];
+        facing.getWorldOffset(new int[] { local[0], local[2], local[4] }, minCorner);
+        facing.getWorldOffset(new int[] { local[1], local[3], local[5] }, maxCorner);
+        return new int[] { x + Math.min(minCorner[0], maxCorner[0]), x + Math.max(minCorner[0], maxCorner[0]),
+            y + Math.min(minCorner[1], maxCorner[1]), y + Math.max(minCorner[1], maxCorner[1]),
+            z + Math.min(minCorner[2], maxCorner[2]), z + Math.max(minCorner[2], maxCorner[2]) };
     }
 
     public Detection detectLength(IGregTechTileEntity tile, ExtendedFacing facing) {

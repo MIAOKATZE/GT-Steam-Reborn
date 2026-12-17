@@ -78,12 +78,28 @@ final class ReviewedGeometry {
         throw new NoSuchElementException(id + ": " + name);
     }
 
+    int[] localBounds() {
+        int minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE;
+        int minB = Integer.MAX_VALUE, maxB = Integer.MIN_VALUE;
+        int minC = Integer.MAX_VALUE, maxC = Integer.MIN_VALUE;
+        for (Piece piece : pieces) {
+            minA = Math.min(minA, -piece.offset[0]);
+            maxA = Math.max(maxA, piece.size[0] - 1 - piece.offset[0]);
+            minB = Math.min(minB, -piece.offset[1]);
+            maxB = Math.max(maxB, piece.size[1] - 1 - piece.offset[1]);
+            minC = Math.min(minC, -piece.offset[2]);
+            maxC = Math.max(maxC, piece.size[2] - 1 - piece.offset[2]);
+        }
+        return new int[] { minA, maxA, minB, maxB, minC, maxC };
+    }
+
     static final class Piece {
 
         String name;
         int[] size;
         int[] offset;
         int[][] runs;
+        int[][] examples;
         Witness[] witnesses;
         transient PieceSummary summary;
 
