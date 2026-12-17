@@ -14875,92 +14875,195 @@
         "common": [
           {
             "type": "line",
-            "text": "用中子活化核素粉或气体。按配方选择能级，区间外不投料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：调节中子能级"
           },
           {
             "type": "line",
-            "text": "每颗纠缠奇点维持 §e200 秒§r，停机仍倒计时。"
+            "text": "§b中子活化§r  核素粉走总线，核素气体走流体仓。"
           },
           {
-            "type": "table",
-            "title": "可选能级上限",
-            "columns": [
-              "能源仓",
-              "普通 MeV",
-              "临界 MeV"
+            "type": "line",
+            "text": "每颗 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] 维持 §e200 秒§r，停机仍计时。"
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点] 将能级上限提高一档，最高 §e1,200 MeV§r。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§e§l能耗示例§r  EV 能源仓 · 临界奇点 · 4 级线圈"
+          },
+          {
+            "type": "curve",
+            "title": "能耗系数",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "能耗系数 (×)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 2,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
             ],
-            "rows": [
-              [
-                "HV",
-                "200",
-                "400"
-              ],
-              [
-                "EV",
-                "400",
-                "600"
-              ],
-              [
-                "IV",
-                "600",
-                "800"
-              ],
-              [
-                "LuV",
-                "800",
-                "1000"
-              ],
-              [
-                "ZPM",
-                "1000",
-                "1200"
-              ],
-              [
-                "UV",
-                "1200",
-                "1200"
-              ]
-            ]
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 30) / 570)²",
+                "model": "activationFactor",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "单路功率",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "单路功率 (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 871,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              435.5,
+              871
+            ],
+            "series": [
+              {
+                "name": "512 EU/t × 能耗系数 × 85%，向上取整",
+                "model": "activationLane",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "满载功率",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "满载功率 (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 27872,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              13936.0,
+              27872
+            ],
+            "series": [
+              {
+                "name": "单路功率 × 32 并行",
+                "model": "activationFull",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "超出配方能级范围不投料。活化失败仍消耗原料。"
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "首级 8 并行，每路 512 EU/t。每升一级增加 8 并行，耗时与功率各减 5%。"
+            "text": "§e首级线圈§r  8 并行，每路基础功率 512 EU/t。每升一级增加 8 并行。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置能级。"
+            "text": "每升一级，单路功率与耗时各减少基础值的 §a5%§r。"
+          },
+          {
+            "type": "line",
+            "text": "§b能耗系数§r  30 MeV 为 ×1，当前能级上限为 ×2。"
+          },
+          {
+            "type": "line",
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "用中子活化核素粉或气体。按配方选择能级，区间外不投料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：调节中子能级"
           },
           {
             "type": "line",
-            "text": "每颗纠缠奇点维持 §e200 秒§r，停机仍倒计时。"
+            "text": "§b中子活化§r  核素粉走总线，核素气体走流体仓。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置能级。"
+            "text": "每颗 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] 维持 §e200 秒§r，停机仍计时。"
+          },
+          {
+            "type": "warning",
+            "text": "超出配方能级范围不投料。活化失败仍消耗原料。"
+          },
+          {
+            "type": "line",
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "detail": [
           {
             "type": "line",
-            "text": "用中子活化核素粉或气体。按配方选择能级，区间外不投料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：调节中子能级"
           },
           {
             "type": "line",
-            "text": "每颗纠缠奇点维持 §e200 秒§r，停机仍倒计时。"
+            "text": "§b中子活化§r  核素粉走总线，核素气体走流体仓。"
+          },
+          {
+            "type": "line",
+            "text": "每颗 [item:gtsr:SteamEntangledSingularity@0|蒸汽纠缠奇点] 维持 §e200 秒§r，停机仍计时。"
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|临界蒸汽纠缠奇点] 将能级上限提高一档，最高 §e1,200 MeV§r。"
           },
           {
             "type": "table",
-            "title": "可选能级上限",
+            "title": "最低设定 30 MeV · 能源仓决定上限",
             "columns": [
               "能源仓",
-              "普通 MeV",
-              "临界 MeV"
+              "普通 (MeV)",
+              "临界 (MeV)"
             ],
             "rows": [
               [
@@ -14996,41 +15099,140 @@
             ]
           },
           {
-            "type": "line",
-            "text": "首级 8 并行，每路 512 EU/t。每升一级增加 8 并行，耗时与功率各减 5%。"
+            "type": "warning",
+            "text": "临界到期后，超过新上限的批次暂停，补入临界奇点后继续。"
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "装入 21 个同级线圈。供电不足时，实际并行数会降低。"
+            "text": "§e§l能耗示例§r  EV 能源仓 · 临界奇点 · 4 级线圈"
           },
           {
-            "type": "table",
-            "title": "同一份银-107的两条去向",
-            "columns": [
-              "能级 MeV",
-              "产物",
-              "成功率"
+            "type": "curve",
+            "title": "能耗系数",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "能耗系数 (×)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 2,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
             ],
-            "rows": [
-              [
-                "220–260",
-                "银-108",
-                "100%"
-              ],
-              [
-                "620–780",
-                "银-108m",
-                "40%"
-              ]
-            ]
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 30) / 570)²",
+                "model": "activationFactor",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "单路功率",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "单路功率 (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 871,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              435.5,
+              871
+            ],
+            "series": [
+              {
+                "name": "512 EU/t × 能耗系数 × 85%，向上取整",
+                "model": "activationLane",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "满载功率",
+            "xLabel": "中子能级 (MeV)",
+            "yLabel": "满载功率 (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 27872,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              13936.0,
+              27872
+            ],
+            "series": [
+              {
+                "name": "单路功率 × 32 并行",
+                "model": "activationFull",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "超出配方能级范围不投料。活化失败仍消耗原料。"
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "概率活化失败也会消耗原料。临界到期后，超出上限的批次等待补充。"
+            "text": "§e首级线圈§r  8 并行，每路基础功率 512 EU/t。每升一级增加 8 并行。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置能级。"
+            "text": "每升一级，单路功率与耗时各减少基础值的 §a5%§r。"
+          },
+          {
+            "type": "line",
+            "text": "§b能耗系数§r  30 MeV 为 ×1，当前能级上限为 ×2。"
+          },
+          {
+            "type": "line",
+            "text": "x = (设定能级 − 30) ÷ (当前上限 − 30)，能耗系数 = 1 + x²。"
+          },
+          {
+            "type": "line",
+            "text": "单路功率向上取整，总功率 = 单路功率 × 实际并行数。"
+          },
+          {
+            "type": "line",
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }
@@ -15044,85 +15246,404 @@
         "common": [
           {
             "type": "line",
-            "text": "流态燃料和包层熔盐一同反应，产出蒸汽和可回收的乏料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调节热容与压力"
           },
           {
             "type": "line",
-            "text": "持续供应蒸馏水和冷媒。回温冷媒可送回真空冷冻机。"
+            "text": "§6流态燃料§r 与包层熔盐入堆。运行时逐刻供汽，结束后排出乏料。"
+          },
+          {
+            "type": "line",
+            "text": "持续供给 [fluid:ic2distilledwater|蒸馏水] 和冷媒。回温冷媒送入真空冷冻机循环。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f钍基燃料 · 液氦 §7满温产汽示例"
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:steam|普通]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 8400000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              4200000.0,
+              8400000
+            ],
+            "series": [
+              {
+                "name": "1 MJ/K · 0 MPa · 8.4M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 0
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:ic2superheatedsteam|过热]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5320000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2660000.0,
+              5320000
+            ],
+            "series": [
+              {
+                "name": "6 MJ/K · 8 MPa · 5.32M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 500900
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:densesupercriticalsteam|致密超临界]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5040,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2520.0,
+              5040
+            ],
+            "series": [
+              {
+                "name": "11 MJ/K · 20 MPa · 5.04k L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 1002000
+              }
+            ],
+            "variant": 2
           },
           {
             "type": "table",
-            "title": "同一批燃料的收益与消耗",
+            "title": "蒸汽形态 · 热容 1–11 MJ/K，表压 0–20 MPa",
             "columns": [
-              "约束",
-              "蒸汽",
-              "冷媒",
-              "包层回收"
+              "热容",
+              "表压 < 10 MPa",
+              "表压 ≥ 10 MPa"
             ],
             "rows": [
               [
+                "< 4.5 MJ/K",
                 "普通",
-                "×1",
-                "×1",
-                "50%"
+                "致密"
               ],
               [
-                "临界",
-                "×2",
-                "×2",
-                "100%"
+                "4.5 至不足 8 MJ/K",
+                "过热",
+                "致密过热"
               ],
               [
-                "核素增幅",
-                "×5",
-                "×6",
-                "50%"
-              ],
-              [
-                "临界增幅",
-                "×10",
-                "×12",
-                "100%"
+                "≥ 8 MJ/K",
+                "超临界",
+                "致密超临界"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "增幅需对应悬液。致密蒸汽额外消耗一倍冷媒。"
+            "text": "热容越高，升温越慢。低压时，低温段增产更快。高压时，高温段增产更快。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置蒸汽类型和核素增幅。"
+            "text": "两项拉满时，满温产汽 §a§l×3§r，燃烧时间 §6§l减半§r。临界 §b§l×2§r 和核素增幅 §b§l×5§r 另算。"
+          },
+          {
+            "type": "warning",
+            "text": "保存新设置会将堆温清零。换燃料保温，停机后迅速冷却。"
+          },
+          {
+            "type": "line",
+            "text": "核素增幅需同档悬液。临界燃料可回收全部包层熔盐。"
+          },
+          {
+            "type": "line",
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "流态燃料和包层熔盐一同反应，产出蒸汽和可回收的乏料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调节热容与压力"
           },
           {
             "type": "line",
-            "text": "持续供应蒸馏水和冷媒。回温冷媒可送回真空冷冻机。"
+            "text": "§6流态燃料§r 与包层熔盐入堆。运行时逐刻供汽，结束后排出乏料。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置蒸汽类型和核素增幅。"
+            "text": "持续供给 [fluid:ic2distilledwater|蒸馏水] 和冷媒。回温冷媒送入真空冷冻机循环。"
+          },
+          {
+            "type": "line",
+            "text": "两项拉满时，满温产汽 §a§l×3§r，燃烧时间 §6§l减半§r。临界 §b§l×2§r 和核素增幅 §b§l×5§r 另算。"
+          },
+          {
+            "type": "warning",
+            "text": "保存新设置会将堆温清零。换燃料保温，停机后迅速冷却。"
+          },
+          {
+            "type": "line",
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "detail": [
           {
             "type": "line",
-            "text": "流态燃料和包层熔盐一同反应，产出蒸汽和可回收的乏料。"
+            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调节热容与压力"
           },
           {
             "type": "line",
-            "text": "持续供应蒸馏水和冷媒。回温冷媒可送回真空冷冻机。"
+            "text": "§6流态燃料§r 与包层熔盐入堆。运行时逐刻供汽，结束后排出乏料。"
+          },
+          {
+            "type": "warning",
+            "text": "保存新设置会将堆温清零。换燃料保温，停机后迅速冷却。"
+          },
+          {
+            "type": "line",
+            "text": "从 §b0%§r 冷启动。堆温越高，每刻产汽越多。停机最多 §65 秒§r 冷却至零。"
+          },
+          {
+            "type": "line",
+            "text": "热容越高，升温越慢。低压时，低温段增产更快。高压时，高温段增产更快。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§f钍基燃料 · 液氦 §7满温产汽示例"
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:steam|普通]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 8400000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              4200000.0,
+              8400000
+            ],
+            "series": [
+              {
+                "name": "1 MJ/K · 0 MPa · 8.4M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 0
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:ic2superheatedsteam|过热]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5320000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2660000.0,
+              5320000
+            ],
+            "series": [
+              {
+                "name": "6 MJ/K · 8 MPa · 5.32M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 500900
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:densesupercriticalsteam|致密超临界]",
+            "xLabel": "堆温 (%)",
+            "yLabel": "产汽量 (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5040,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2520.0,
+              5040
+            ],
+            "series": [
+              {
+                "name": "11 MJ/K · 20 MPa · 5.04k L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 1002000
+              }
+            ],
+            "variant": 2
           },
           {
             "type": "table",
-            "title": "同一批燃料的收益与消耗",
+            "title": "蒸汽形态 · 热容 1–11 MJ/K，表压 0–20 MPa",
             "columns": [
-              "约束",
+              "热容",
+              "表压 < 10 MPa",
+              "表压 ≥ 10 MPa"
+            ],
+            "rows": [
+              [
+                "< 4.5 MJ/K",
+                "普通",
+                "致密"
+              ],
+              [
+                "4.5 至不足 8 MJ/K",
+                "过热",
+                "致密过热"
+              ],
+              [
+                "≥ 8 MJ/K",
+                "超临界",
+                "致密超临界"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "过热、超临界蒸汽流量分别折为 1/3、1/5。致密蒸汽再折为 1/1,000。"
+          },
+          {
+            "type": "line",
+            "text": "热容每增加 1 MJ/K，满温产汽 +10%。表压每增加 1 MPa，满温产汽 +5%。两项各可提高 §a100%§r 满温产汽量，各缩短 §625%§r 燃烧时间。"
+          },
+          {
+            "type": "line",
+            "text": "两项拉满时，满温产汽 §a§l×3§r，燃烧时间 §6§l减半§r。临界 §b§l×2§r 和核素增幅 §b§l×5§r 另算。"
+          },
+          {
+            "type": "table",
+            "title": "钍基普通燃料 · 液氦",
+            "columns": [
+              "MJ/K · MPa",
+              "升温",
+              "燃烧",
+              "冷媒"
+            ],
+            "rows": [
+              [
+                "1 / 0",
+                "20 s",
+                "300 s",
+                "5 L/t"
+              ],
+              [
+                "11 / 0",
+                "80 s",
+                "225 s",
+                "7.5 L/t"
+              ],
+              [
+                "1 / 20",
+                "30 s",
+                "225 s",
+                "10 L/t"
+              ],
+              [
+                "11 / 20",
+                "120 s",
+                "150 s",
+                "15 L/t"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "从 1 MJ/K 和 0 MPa 起，每增加 1 MJ/K 或 1 MPa，冷媒各增加 5%。两项乘算。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "table",
+            "title": "同档燃料 · 流量倍率",
+            "columns": [
+              "燃料",
               "蒸汽",
               "冷媒",
               "包层回收"
@@ -15141,7 +15662,7 @@
                 "100%"
               ],
               [
-                "核素增幅",
+                "普通增幅",
                 "×5",
                 "×6",
                 "50%"
@@ -15156,23 +15677,22 @@
           },
           {
             "type": "line",
-            "text": "增幅需对应悬液。致密蒸汽额外消耗一倍冷媒。"
+            "text": "核素增幅需同档悬液。临界燃料可回收全部包层熔盐。"
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "用多槽输入仓同时供给燃料、包层熔盐和增幅悬液。"
-          },
-          {
-            "type": "line",
-            "text": "乏料口需同时接收多种流体，建议接临界输出仓（ME）。"
+            "text": "持续供给 [fluid:ic2distilledwater|蒸馏水] 和冷媒。回温冷媒送入真空冷冻机循环。"
           },
           {
             "type": "table",
-            "title": "冷媒对蒸汽和流量的影响",
+            "title": "启动时优先取可用的最高档冷媒",
             "columns": [
               "冷媒",
-              "蒸汽",
-              "流量"
+              "蒸汽倍率",
+              "冷媒用量"
             ],
             "rows": [
               [
@@ -15204,11 +15724,11 @@
           },
           {
             "type": "line",
-            "text": "优先使用最高档冷媒。新设置从下一批生效。"
+            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，设置蒸汽类型和核素增幅。"
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }

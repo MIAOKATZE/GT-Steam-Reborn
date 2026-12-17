@@ -12,6 +12,8 @@ import java.util.TreeSet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.isotope.ActivationPower;
+import com.miaokatze.gtsr.common.isotope.ThermalCycle;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
 
 /**
@@ -26,8 +28,9 @@ final class GTSRReviewedCurve {
         double max = n(block, "xMax"), probe = n(block, "probe");
         TreeSet<Double> points = new TreeSet<>();
         double[] xTicks = numbers(block.getAsJsonArray("xTicks"));
-        for (double x : xTicks) points.add(x);
-        for (int i = 0; i <= 180; i++) points.add(max * i / 180);
+        double min = block.has("xMin") ? n(block, "xMin") : 0;
+        for (double x : xTicks) if (x >= min) points.add(x);
+        for (int i = 0; i <= 180; i++) points.add(min + (max - min) * i / 180);
         points.add(probe);
         JsonArray series = block.getAsJsonArray("series");
         for (JsonElement e : series) {
@@ -73,6 +76,13 @@ final class GTSRReviewedCurve {
     private static double value(JsonObject s, double x) {
         return switch (s.get("model")
             .getAsString()) {
+            case "activationFactor" -> ActivationPower.coefficient(x, 600);
+            case "activationLane" -> ActivationPower.power(x, 600, 4);
+            case "activationFull" -> ActivationPower.power(x, 600, 4) * 32;
+            case "coreSteam" -> ThermalCycle.Setting.unpack(
+                s.get("setting")
+                    .getAsInt())
+                .steamAt(new ThermalCycle.Fuel(6000, 8400000L, 5), x);
             case "saturation" -> n(s, "limit") * x / (x + n(s, "half"));
             case "plateauPower" -> {
                 double rise = n(s, "riseEnd"), end = n(s, "plateauEnd");

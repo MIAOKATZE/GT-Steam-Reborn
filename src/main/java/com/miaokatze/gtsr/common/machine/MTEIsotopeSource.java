@@ -16,17 +16,18 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
-import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.layout.Flow;
-import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.gui.IsotopeMachineGui;
+import com.miaokatze.gtsr.common.isotope.ActivationPower;
 import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
+import com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase;
+import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
@@ -238,41 +239,70 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         markDirty();
     }
 
-    private boolean supply(int energy) {
-        if (energy > ceiling(true)) return false;
-        if (now() < expires) return energy <= limit();
-        var items = getStoredInputs();
-        for (boolean enhanced : new boolean[] { true, false }) {
-            if (energy > ceiling(enhanced)) continue;
-            for (ItemStack stack : items) {
-                if (!IsotopeRecipes.isSource(stack, enhanced)) continue;
-                stack.stackSize--;
-                updateSlots();
-                critical = enhanced;
-                expires = now() + 4000;
-                getBaseMetaTileEntity().markDirty();
-                return true;
+    private int processingLimit;
+
+    public int tuningLimit() {
+        return !mMachine ? 0 : expires > now() ? limit() : ceiling(true);
+    }
+
+    public int workingEnergy() {
+        return mMaxProgresstime > 0 ? batchEnergy : selected;
+    }
+
+    private boolean canSupply() {
+        return mMachine && getBaseMetaTileEntity().isAllowedToWork()
+            && !GtsrStructureRecovery.isUnknownStructurePause(this);
+    }
+
+    private ItemStack candidate(int energy, boolean enhanced) {
+        if (energy > ceiling(enhanced)) return null;
+        for (var bus : GTUtility.validMTEList(mInputBusses)) {
+            for (int slot = 0; slot < bus.getSizeInventory(); slot++) {
+                ItemStack stack = bus.getStackInSlot(slot);
+                if (IsotopeRecipes.isSource(stack, enhanced)) return stack.copy();
             }
         }
-        return false;
+        return null;
+    }
+
+    private boolean ignite(ItemStack stack) {
+        if (stack == null || !MTESingularityModeMachineBase.consumeSingularity(mInputBusses, 1, stack)) return false;
+        critical = IsotopeRecipes.isSource(stack, true);
+        expires = now() + 4000;
+        markDirty();
+        return true;
     }
 
     @Override
     public CheckRecipeResult checkProcessing() {
-        if (!supply(selected)) return CheckRecipeResultRegistry.NO_RECIPE;
+        if (!canSupply()) return CheckRecipeResultRegistry.NO_RECIPE;
+        ItemStack pending = null;
+        processingLimit = limit();
+        if (expires <= now()) {
+            pending = candidate(selected, true);
+            if (pending == null) pending = candidate(selected, false);
+            if (pending == null) return CheckRecipeResultRegistry.NO_RECIPE;
+            processingLimit = ceiling(IsotopeRecipes.isSource(pending, true));
+        }
+        if (selected > processingLimit) return CheckRecipeResultRegistry.NO_RECIPE;
         CheckRecipeResult result = super.checkProcessing();
-        if (result.wasSuccessful()) batchEnergy = selected;
+        if (result.wasSuccessful()) {
+            batchEnergy = selected;
+            // GT owns the committed inputs and rolled outputs. If AE declined, runMachine holds them until paid.
+            if (pending != null) ignite(pending);
+        }
         return result;
     }
 
     @Override
     protected void runMachine(IGregTechTileEntity tile, long tick) {
         // Hold an already paid batch in place. Never reroll its chance outputs on renewal.
+        if (mMaxProgresstime > 0 && !canSupply()) return;
         if (mMaxProgresstime > 0 && (expires <= now() || batchEnergy > limit())) {
-            if (!tile.isAllowedToWork() || tick % 20 != 0) return;
+            if (expires > now() || tick % 20 != 0) return;
             startRecipeProcessing();
             try {
-                if (!supply(batchEnergy)) return;
+                if (!ignite(candidate(batchEnergy, critical)) && !ignite(candidate(batchEnergy, !critical))) return;
             } finally {
                 endRecipeProcessing();
             }
@@ -282,10 +312,11 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
 
     @Override
     protected ProcessingLogic createProcessingLogic() {
-        return activationLogic(() -> selected, this::level);
+        return activationLogic(() -> selected, this::level, () -> processingLimit);
     }
 
-    static ProcessingLogic activationLogic(java.util.function.IntSupplier energy, java.util.function.IntSupplier coil) {
+    static ProcessingLogic activationLogic(java.util.function.IntSupplier energy, java.util.function.IntSupplier coil,
+        java.util.function.IntSupplier cap) {
         return new ProcessingLogic() {
 
             @Override
@@ -302,7 +333,8 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             }
         }.noRecipeCaching()
             .setMaxParallelSupplier(() -> coil.getAsInt() * 8)
-            .setEuModifierSupplier(() -> Math.ceil(512 * (21 - coil.getAsInt()) / 20d) / 512d)
+            .setEuModifierSupplier(
+                () -> ActivationPower.power(energy.getAsInt(), cap.getAsInt(), coil.getAsInt()) / 512d)
             .setSpeedBonusSupplier(() -> (21 - coil.getAsInt()) / 20d);
     }
 
@@ -329,15 +361,13 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                 var seconds = new IntSyncValue(multiblock::sourceSeconds);
                 sync.syncValue("limit", upper);
                 sync.syncValue("sourceTime", seconds);
-                list.child(
-                    new TextFieldWidget().setNumbersLong(() -> 30L, () -> 1200L)
-                        .value(new LongSyncValue(multiblock::selectedEnergy, multiblock::selectEnergy).allowC2S())
-                        .size(38, 14)
-                        .setDefaultNumber(100));
+                var energy = new IntSyncValue(multiblock::workingEnergy);
+                sync.syncValue("energy", energy);
                 list.child(
                     label(
                         IKey.dynamic(
-                            () -> "MeV   " + (upper.getIntValue() < 30 ? "—" : "30–" + upper.getIntValue())
+                            () -> energy.getIntValue() + " MeV   "
+                                + (upper.getIntValue() < 30 ? "—" : "30–" + upper.getIntValue())
                                 + "   •   "
                                 + seconds.getIntValue()
                                 + " s")));

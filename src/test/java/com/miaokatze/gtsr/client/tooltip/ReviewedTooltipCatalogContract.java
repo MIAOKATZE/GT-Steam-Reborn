@@ -162,7 +162,7 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 227 && machines == 75 && routes == 30 && curves == 8 && matrices == 2 && state.size() == 6,
+            ids.size() == 229 && machines == 77 && routes == 32 && curves == 20 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
@@ -196,7 +196,7 @@ public final class ReviewedTooltipCatalogContract {
             check(before.equals(tag), "hover mutated a binding");
         }
         System.out.println(
-            "PASS 227 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
+            "PASS 229 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
     }
 
     private static void verifySteamUpdatePages(String locale) throws Exception {

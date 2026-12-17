@@ -25,10 +25,8 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
-import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.layout.Flow;
-import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
@@ -44,6 +42,8 @@ import com.miaokatze.gtsr.common.gui.IsotopeMachineGui;
 import com.miaokatze.gtsr.common.isotope.ReactorCasings;
 import com.miaokatze.gtsr.common.isotope.ReactorRecipes;
 import com.miaokatze.gtsr.common.isotope.ReactorRecipes.Cycle;
+import com.miaokatze.gtsr.common.isotope.ThermalCycle.Fuel;
+import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
@@ -86,7 +86,12 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
 
     @Override
     public void onPostTick(IGregTechTileEntity tile, long tick) {
+        if (tile.isServerSide()) lastSteam = -1;
         super.onPostTick(tile, tick);
+        if (tile.isServerSide() && lastSteam < 0 && heat > 0) {
+            heat = setting.cool(heat);
+            markDirty();
+        }
         visuals.observe(this, tick, mMachine, mProgresstime, Math.max(1, mMaxProgresstime), true);
     }
 
@@ -94,7 +99,9 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
     private final List<MTEHatchOutput> steam = new ArrayList<>(), spent = new ArrayList<>(),
         returned = new ArrayList<>();
     private final List<MTEHatchInput> salts = new ArrayList<>(), water = new ArrayList<>(), cold = new ArrayList<>();
-    private int selection, mode, cooling, elapsed;
+    private int cooling, elapsed, heat;
+    private Setting setting = new Setting(0, 0);
+    private long lastSteam = -1, waterCredit, coolantCredit;
     private String running = "";
     private final long[] paid = new long[5];
     private boolean uncertain;
@@ -246,28 +253,47 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
             .compareTo(BigInteger.valueOf(units)) >= 0;
     }
 
-    public int steamSelection() {
-        return selection;
+    public int settingValue() {
+        return setting.packed();
     }
 
-    public void selectSteam(long value) {
-        if (value < 0 || value >= 12 || selection == value) return;
-        selection = (int) value;
+    public void configure(int value) {
+        if (value < 0 || value > 1002000 || setting.packed() == value || uncertain) return;
+        Setting next = Setting.unpack(value);
+        Fuel f = profile();
+        if (f != null) {
+            elapsed = next.remap(elapsed, setting.duration(f), f);
+            if (mMaxProgresstime > 0) {
+                mMaxProgresstime = next.duration(f);
+                mProgresstime = elapsed;
+            }
+        }
+        setting = next;
+        heat = 0;
+        lastSteam = -1;
         markDirty();
     }
 
-    public int currentSteam() {
+    public Fuel profile() {
         Cycle cycle = ReactorRecipes.CYCLES.get(running);
-        return cycle == null ? -1 : mode + (cycle.boosted ? 6 : 0);
+        return cycle == null || cooling < 0 || cooling >= 5 ? null : cycle.profile(cooling);
+    }
+
+    public int heat() {
+        return heat;
+    }
+
+    public int remaining() {
+        Fuel f = profile();
+        return f == null ? 0 : setting.duration(f) - elapsed;
     }
 
     public long steamRate() {
-        Cycle cycle = ReactorRecipes.CYCLES.get(running);
-        return cycle == null || mMaxProgresstime == 0 ? 0L : cycle.rate(mode, cooling);
+        return Math.max(0, lastSteam);
     }
 
-    public int currentCoolant() {
-        return running.isEmpty() ? -1 : cooling;
+    public boolean producing() {
+        return lastSteam >= 0;
     }
 
     private Cycle select() {
@@ -275,17 +301,17 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         if (fuel.isEmpty()) return null;
         List<Input> media = snapshot(cold);
         if (media.isEmpty()) return null;
-        for (Cycle c : ReactorRecipes.CYCLES.values()) {
-            if (c.boosted != (selection >= 6) || getMaxInputEu() < c.recipe.mEUt) continue;
+        for (int boost = 1; boost >= 0; boost--) for (Cycle c : ReactorRecipes.CYCLES.values()) {
+            if (c.boosted != (boost == 1) || getMaxInputEu() < c.recipe.mEUt) continue;
             if (!Arrays.stream(c.recipe.mFluidInputs)
                 .allMatch(f -> enough(fuel, f, f.amount))) continue;
-            mode = selection % 6;
+
             for (int i = 4; i >= 0; i--) {
                 if (!enough(
                     media,
                     ReactorRecipes.coolant(i)
                         .cold(),
-                    Math.max(1, c.portion(c.cooling(mode, i), 0)))) continue;
+                    Math.max(1, (setting.coolantUnits(c.profile(i)) - coolantCredit + 1999999) / 2000000))) continue;
                 cooling = i;
                 return c;
             }
@@ -300,8 +326,9 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
 
     private boolean charge(List<Debit> charges, List<Input> inputs, FluidStack fluid, long amount, int index) {
         long due = amount - paid[index];
-        if (due < 0 || !enough(inputs, fluid, due)) return false;
-        if (due > 0) charges.addAll(CriticalEnergyPorts.take(inputs, fluid, BigInteger.valueOf(due)));
+        if (due <= 0) return true;
+        if (!enough(inputs, fluid, due)) return false;
+        charges.addAll(CriticalEnergyPorts.take(inputs, fluid, BigInteger.valueOf(due)));
         return true;
     }
 
@@ -309,8 +336,15 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
     // A partial input payment remains attached to this tick across a shortage or save/reload.
     private boolean step(Cycle cycle) {
         var recipe = cycle.recipe;
-        long usage = cycle.portion(cycle.cooling(mode, cooling), elapsed);
-        long distilled = cycle.portion(cycle.water(mode, cooling), elapsed);
+        var f = cycle.profile(cooling);
+        int nextHeat = setting.heat(heat);
+        int mode = setting.mode();
+        long rate = setting.steamAt(f, setting.temperature(nextHeat));
+        long waterUnits = rate * (mode >= 3 ? 1000L : 1L);
+        long coldUnits = setting.coolantUnits(f);
+        // Round up, carrying paid fractions across fuel switches, interruptions and saves.
+        long usage = Math.max(0, (coldUnits - coolantCredit + 1999999) / 2000000);
+        long distilled = Math.max(0, (waterUnits - waterCredit + 159) / 160);
         var medium = ReactorRecipes.coolant(cooling);
         var debits = new ArrayList<Debit>();
         if (elapsed == 0) {
@@ -323,17 +357,18 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         if (!charge(debits, snapshot(water), GTModHandler.getDistilledWater(1), distilled, 3)
             || !charge(debits, snapshot(cold), medium.cold(), usage, 4)) return false;
 
-        boolean last = elapsed + 1 == recipe.mDuration;
+        boolean last = elapsed + 1 == setting.duration(f);
         OutputPlan waste = null;
         if (elapsed == 0 || last) {
             List<FluidAmount> outputs = new ArrayList<>();
-            for (FluidStack f : recipe.mFluidOutputs) outputs.add(new FluidAmount(f, BigInteger.valueOf(f.amount)));
+            for (FluidStack out : recipe.mFluidOutputs)
+                outputs.add(new FluidAmount(out, BigInteger.valueOf(out.amount)));
             waste = CriticalEnergyPorts.fluidOutputs(spent, outputs);
             if (waste == null) return false;
         }
         OutputPlan back = output(returned, medium.warm(), usage);
         if (back == null) return false;
-        OutputPlan vapor = output(steam, CriticalEnergyRuntime.steam(mode), cycle.rate(mode, cooling));
+        OutputPlan vapor = output(steam, CriticalEnergyRuntime.steam(mode), rate);
         if (vapor == null || !CriticalEnergyPorts.canDebit(debits) || !drainEnergyInput(recipe.mEUt)) return false;
         running = cycle.id;
         var result = CriticalEnergyPorts.debitConfirmed(debits, (debit, amount) -> {
@@ -356,6 +391,10 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         vapor.commit();
         back.commit();
         if (last) waste.commit();
+        waterCredit += paid[3] * 160 - waterUnits;
+        coolantCredit += paid[4] * 2000000 - coldUnits;
+        heat = nextHeat;
+        lastSteam = rate;
         Arrays.fill(paid, 0L);
         if (last) {
             elapsed = 0;
@@ -372,7 +411,9 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         if (!uncertain && tile.isAllowedToWork()) {
             cycle = running.isEmpty() ? select() : ReactorRecipes.CYCLES.get(running);
         }
-        if (cycle == null || elapsed >= cycle.recipe.mDuration || getMaxInputEu() < cycle.recipe.mEUt || !step(cycle)) {
+        if (cycle == null || elapsed >= setting.duration(cycle.profile(cooling))
+            || getMaxInputEu() < cycle.recipe.mEUt
+            || !step(cycle)) {
             mMaxProgresstime = 0;
             lEUt = 0;
             return;
@@ -380,15 +421,18 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         mEfficiency = 10000;
         visuals.advanced(tick);
         lEUt = -cycle.recipe.mEUt;
-        mMaxProgresstime = cycle.recipe.mDuration;
+        mMaxProgresstime = setting.duration(cycle.profile(cooling));
         mProgresstime = elapsed;
     }
 
     @Override
     public void saveNBTData(NBTTagCompound tag) {
         super.saveNBTData(tag);
-        tag.setInteger("reactorSelection", selection);
-        tag.setInteger("steamType", mode);
+        tag.setInteger("thermalSetting", setting.packed());
+        tag.setInteger("coreHeat", heat);
+        tag.setLong("waterCredit", waterCredit);
+        tag.setLong("coolantCredit", coolantCredit);
+        tag.setInteger("steamType", setting.mode());
         tag.setInteger("coolingType", cooling);
         tag.setString("fuelCycle", running);
         tag.setInteger("fuelElapsed", elapsed);
@@ -399,17 +443,31 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
     @Override
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
-        selection = Math.floorMod(tag.getInteger("reactorSelection"), 12);
-        mode = tag.getInteger("steamType");
+        int mode = tag.getInteger("steamType");
+        int value = tag.getInteger("thermalSetting");
+        boolean legacy = !tag.hasKey("thermalSetting");
+        setting = legacy ? Setting.legacy(
+            Math.floorMod(
+                tag.getString("fuelCycle")
+                    .isEmpty() ? tag.getInteger("reactorSelection") : mode,
+                6))
+            : Setting.unpack(Math.max(0, Math.min(1002000, value)));
+        heat = Math.max(0, Math.min(setting.warmupTicks() * 100, tag.getInteger("coreHeat")));
+        waterCredit = tag.getLong("waterCredit");
+        coolantCredit = tag.getLong("coolantCredit");
         cooling = tag.getInteger("coolingType");
         running = tag.getString("fuelCycle");
         elapsed = tag.getInteger("fuelElapsed");
-        uncertain = tag.getBoolean("uncertainDebit") || mode < 0
+        uncertain = tag.getBoolean("uncertainDebit") || value < 0
+            || value > 1002000
+            || mode < 0
             || mode >= 6
             || cooling < 0
             || cooling >= 5
             || elapsed < 0
             || (elapsed != 0 && running.isEmpty());
+        Fuel f = profile();
+        if (legacy && f != null && elapsed >= 0 && elapsed < f.ticks()) elapsed = setting.remap(elapsed, f.ticks(), f);
         for (int i = 0; i < paid.length; i++) paid[i] = tag.getLong("paid" + i);
     }
 
@@ -420,18 +478,13 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
             @Override
             protected Flow settings(PanelSyncManager sync) {
                 var list = Flow.row();
-                var modeValue = new IntSyncValue(() -> multiblock.selection);
+                var modeValue = new IntSyncValue(() -> multiblock.setting.mode());
                 sync.syncValue("steamChoice", modeValue);
-                list.child(
-                    new TextFieldWidget().setNumbersLong(() -> 0L, () -> 11L)
-                        .value(new LongSyncValue(multiblock::steamSelection, multiblock::selectSteam).allowC2S())
-                        .size(38, 14)
-                        .setDefaultNumber(0));
                 list.child(
                     label(
                         IKey.dynamic(
-                            () -> CriticalEnergyRuntime.steam(modeValue.getIntValue() % 6)
-                                .getLocalizedName() + (modeValue.getIntValue() >= 6 ? " ×5" : " ×1"))));
+                            () -> CriticalEnergyRuntime.steam(modeValue.getIntValue())
+                                .getLocalizedName())));
                 return list;
             }
         };

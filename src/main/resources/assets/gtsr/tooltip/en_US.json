@@ -3090,92 +3090,195 @@
         "common": [
           {
             "type": "line",
-            "text": "Activate dust or gas within its recipe’s energy range."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
           },
           {
             "type": "line",
-            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
           },
           {
-            "type": "table",
-            "title": "Maximum energy",
-            "columns": [
-              "Hatch",
-              "Base MeV",
-              "Critical MeV"
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§e§lExample§r  EV hatch · Critical singularity · Coil IV"
+          },
+          {
+            "type": "curve",
+            "title": "Factor",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Factor (×)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 2,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
             ],
-            "rows": [
-              [
-                "HV",
-                "200",
-                "400"
-              ],
-              [
-                "EV",
-                "400",
-                "600"
-              ],
-              [
-                "IV",
-                "600",
-                "800"
-              ],
-              [
-                "LuV",
-                "800",
-                "1000"
-              ],
-              [
-                "ZPM",
-                "1000",
-                "1200"
-              ],
-              [
-                "UV",
-                "1200",
-                "1200"
-              ]
-            ]
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 30) / 570)²",
+                "model": "activationFactor",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "Per lane",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Per lane (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 871,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              435.5,
+              871
+            ],
+            "series": [
+              {
+                "name": "512 EU/t × factor × 85%, rounded up",
+                "model": "activationLane",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "Full load",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Full load (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 27872,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              13936.0,
+              27872
+            ],
+            "series": [
+              {
+                "name": "Power per lane × 32 lanes",
+                "model": "activationFull",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "Outside the band, no input is taken. Failed rolls consume input."
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "8 lanes at 512 EU/t each. Each coil tier adds 8 lanes and cuts time and EU/t by 5%."
+            "text": "§eCoil I§r  8 lanes, base 512 EU/t each. Each tier adds 8 lanes."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+            "text": "Each tier cuts base time and power per lane by §a5%§r."
+          },
+          {
+            "type": "line",
+            "text": "§bPower factor§r  ×1 at 30 MeV, ×2 at the current cap."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "Activate dust or gas within its recipe’s energy range."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
           },
           {
             "type": "line",
-            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "warning",
+            "text": "Outside the band, no input is taken. Failed rolls consume input."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "detail": [
           {
             "type": "line",
-            "text": "Activate dust or gas within its recipe’s energy range."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
           },
           {
             "type": "line",
-            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
           },
           {
             "type": "table",
-            "title": "Maximum energy",
+            "title": "Minimum 30 MeV · hatch limits",
             "columns": [
               "Hatch",
-              "Base MeV",
-              "Critical MeV"
+              "Base (MeV)",
+              "Critical (MeV)"
             ],
             "rows": [
               [
@@ -3211,41 +3314,140 @@
             ]
           },
           {
-            "type": "line",
-            "text": "8 lanes at 512 EU/t each. Each coil tier adds 8 lanes and cuts time and EU/t by 5%."
+            "type": "warning",
+            "text": "Above the restored cap, the batch waits for another critical singularity."
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "Install 21 matching coils. Available power limits the number of active lanes."
+            "text": "§e§lExample§r  EV hatch · Critical singularity · Coil IV"
           },
           {
-            "type": "table",
-            "title": "Two paths from silver-107",
-            "columns": [
-              "MeV",
-              "Product",
-              "Chance"
+            "type": "curve",
+            "title": "Factor",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Factor (×)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 2,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
             ],
-            "rows": [
-              [
-                "220–260",
-                "Silver-108",
-                "100%"
-              ],
-              [
-                "620–780",
-                "Silver-108m",
-                "40%"
-              ]
-            ]
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 30) / 570)²",
+                "model": "activationFactor",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "Per lane",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Per lane (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 871,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              435.5,
+              871
+            ],
+            "series": [
+              {
+                "name": "512 EU/t × factor × 85%, rounded up",
+                "model": "activationLane",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "Full load",
+            "xLabel": "Neutron energy (MeV)",
+            "yLabel": "Full load (EU/t)",
+            "xMin": 30,
+            "xMax": 600,
+            "yMax": 27872,
+            "probe": 600,
+            "xTicks": [
+              0,
+              150,
+              300,
+              450,
+              600
+            ],
+            "yTicks": [
+              0,
+              13936.0,
+              27872
+            ],
+            "series": [
+              {
+                "name": "Power per lane × 32 lanes",
+                "model": "activationFull",
+                "color": "0x50DDCE"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "Outside the band, no input is taken. Failed rolls consume input."
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "Failed rolls consume their input. Renew critical supply to resume a batch above the limit."
+            "text": "§eCoil I§r  8 lanes, base 512 EU/t each. Each tier adds 8 lanes."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+            "text": "Each tier cuts base time and power per lane by §a5%§r."
+          },
+          {
+            "type": "line",
+            "text": "§bPower factor§r  ×1 at 30 MeV, ×2 at the current cap."
+          },
+          {
+            "type": "line",
+            "text": "x = (MeV − 30) / (cap − 30). Power factor = 1 + x²."
+          },
+          {
+            "type": "line",
+            "text": "Round up EU/t per lane, then multiply by active lanes."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }
@@ -3259,85 +3461,404 @@
         "common": [
           {
             "type": "line",
-            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] to set heat capacity and pressure"
           },
           {
             "type": "line",
-            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+            "text": "§6Fluid fuel§r and blanket salt supply steam every tick. Recover spent fluids at the end."
+          },
+          {
+            "type": "line",
+            "text": "Supply [fluid:ic2distilledwater|Distilled Water] and coolant. Refreeze the warm return."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fThorium · liquid helium §7Peak steam flow"
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:steam|Steam]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 8400000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              4200000.0,
+              8400000
+            ],
+            "series": [
+              {
+                "name": "1 MJ/K · 0 MPa · 8.4M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 0
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:ic2superheatedsteam|Hot]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5320000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2660000.0,
+              5320000
+            ],
+            "series": [
+              {
+                "name": "6 MJ/K · 8 MPa · 5.32M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 500900
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:densesupercriticalsteam|Dense SC]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5040,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2520.0,
+              5040
+            ],
+            "series": [
+              {
+                "name": "11 MJ/K · 20 MPa · 5.04k L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 1002000
+              }
+            ],
+            "variant": 2
           },
           {
             "type": "table",
-            "title": "Per fuel batch",
+            "title": "Steam · 1–11 MJ/K · 0–20 MPa gauge",
             "columns": [
-              "Mode",
-              "Steam",
-              "Coolant",
-              "Salt return"
+              "Capacity",
+              "< 10 MPa",
+              "≥ 10 MPa"
             ],
             "rows": [
               [
-                "Base",
-                "×1",
-                "×1",
-                "50%"
+                "< 4.5 MJ/K",
+                "Steam",
+                "Dense"
               ],
               [
-                "Critical",
-                "×2",
-                "×2",
-                "100%"
+                "4.5 to < 8 MJ/K",
+                "Superheated",
+                "Dense hot"
               ],
               [
-                "Boost",
-                "×5",
-                "×6",
-                "50%"
-              ],
-              [
-                "Both",
-                "×10",
-                "×12",
-                "100%"
+                "≥ 8 MJ/K",
+                "Supercritical",
+                "Dense SC"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "Boost requires the matching suspension. Dense steam doubles coolant use."
+            "text": "More capacity slows heating. Low pressure favors low-temperature output. High pressure favors hotter operation."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+            "text": "At both limits, peak flow is §a§l×3§r and fuel lasts §6half as long§r. Critical §b§l×2§r and boost §b§l×5§r stack."
+          },
+          {
+            "type": "warning",
+            "text": "Saving changes resets heat. Swapping fuel keeps it. Stopping cools the core rapidly."
+          },
+          {
+            "type": "line",
+            "text": "Boost requires matching suspension. Critical fuel restores all blanket salt."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] to set heat capacity and pressure"
           },
           {
             "type": "line",
-            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+            "text": "§6Fluid fuel§r and blanket salt supply steam every tick. Recover spent fluids at the end."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+            "text": "Supply [fluid:ic2distilledwater|Distilled Water] and coolant. Refreeze the warm return."
+          },
+          {
+            "type": "line",
+            "text": "At both limits, peak flow is §a§l×3§r and fuel lasts §6half as long§r. Critical §b§l×2§r and boost §b§l×5§r stack."
+          },
+          {
+            "type": "warning",
+            "text": "Saving changes resets heat. Swapping fuel keeps it. Stopping cools the core rapidly."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
         "detail": [
           {
             "type": "line",
-            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] to set heat capacity and pressure"
           },
           {
             "type": "line",
-            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+            "text": "§6Fluid fuel§r and blanket salt supply steam every tick. Recover spent fluids at the end."
+          },
+          {
+            "type": "warning",
+            "text": "Saving changes resets heat. Swapping fuel keeps it. Stopping cools the core rapidly."
+          },
+          {
+            "type": "line",
+            "text": "Starts at §b0%§r. Flow rises with heat. A stopped core cools to zero within §65 s§r."
+          },
+          {
+            "type": "line",
+            "text": "More capacity slows heating. Low pressure favors low-temperature output. High pressure favors hotter operation."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§fThorium · liquid helium §7Peak steam flow"
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:steam|Steam]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 8400000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              4200000.0,
+              8400000
+            ],
+            "series": [
+              {
+                "name": "1 MJ/K · 0 MPa · 8.4M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 0
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:ic2superheatedsteam|Hot]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5320000,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2660000.0,
+              5320000
+            ],
+            "series": [
+              {
+                "name": "6 MJ/K · 8 MPa · 5.32M L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 500900
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "[fluid:densesupercriticalsteam|Dense SC]",
+            "xLabel": "Core temperature (%)",
+            "yLabel": "Steam (L/t)",
+            "xMin": 0,
+            "xMax": 100,
+            "yMax": 5040,
+            "probe": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              2520.0,
+              5040
+            ],
+            "series": [
+              {
+                "name": "11 MJ/K · 20 MPa · 5.04k L/t",
+                "model": "coreSteam",
+                "color": "0x50DDCE",
+                "setting": 1002000
+              }
+            ],
+            "variant": 2
           },
           {
             "type": "table",
-            "title": "Per fuel batch",
+            "title": "Steam · 1–11 MJ/K · 0–20 MPa gauge",
             "columns": [
-              "Mode",
+              "Capacity",
+              "< 10 MPa",
+              "≥ 10 MPa"
+            ],
+            "rows": [
+              [
+                "< 4.5 MJ/K",
+                "Steam",
+                "Dense"
+              ],
+              [
+                "4.5 to < 8 MJ/K",
+                "Superheated",
+                "Dense hot"
+              ],
+              [
+                "≥ 8 MJ/K",
+                "Supercritical",
+                "Dense SC"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Divide flow by 3 for superheated or 5 for supercritical steam, then by 1,000 for dense steam."
+          },
+          {
+            "type": "line",
+            "text": "Capacity and pressure each add up to §a100%§r flow at full heat and cut burn time by §625%§r."
+          },
+          {
+            "type": "line",
+            "text": "At both limits, peak flow is §a§l×3§r and fuel lasts §6half as long§r. Critical §b§l×2§r and boost §b§l×5§r stack."
+          },
+          {
+            "type": "table",
+            "title": "Thorium · liquid helium",
+            "columns": [
+              "MJ/K · MPa",
+              "Heat up",
+              "Burn",
+              "Coolant"
+            ],
+            "rows": [
+              [
+                "1 / 0",
+                "20 s",
+                "300 s",
+                "5 L/t"
+              ],
+              [
+                "11 / 0",
+                "80 s",
+                "225 s",
+                "7.5 L/t"
+              ],
+              [
+                "1 / 20",
+                "30 s",
+                "225 s",
+                "10 L/t"
+              ],
+              [
+                "11 / 20",
+                "120 s",
+                "150 s",
+                "15 L/t"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Coolant rises 5% per MJ/K above 1, multiplied by a further 5% per MPa."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "table",
+            "title": "Flow multipliers · same fuel tier",
+            "columns": [
+              "Fuel",
               "Steam",
               "Coolant",
               "Salt return"
@@ -3371,19 +3892,18 @@
           },
           {
             "type": "line",
-            "text": "Boost requires the matching suspension. Dense steam doubles coolant use."
+            "text": "Boost requires matching suspension. Critical fuel restores all blanket salt."
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "line",
-            "text": "Use a multi-input hatch for fuel, blanket salt and optional suspension."
-          },
-          {
-            "type": "line",
-            "text": "Use a Critical Output Hatch (ME) to collect all spent fluids together."
+            "text": "Supply [fluid:ic2distilledwater|Distilled Water] and coolant. Refreeze the warm return."
           },
           {
             "type": "table",
-            "title": "Coolant performance",
+            "title": "Highest available coolant at start",
             "columns": [
               "Coolant",
               "Steam",
@@ -3396,22 +3916,22 @@
                 "100%"
               ],
               [
-                "Subcooled coolant",
+                "Cold coolant",
                 "×1.25",
                 "80%"
               ],
               [
-                "Subcooled super coolant",
+                "Cold supercoolant",
                 "×1.5",
                 "60%"
               ],
               [
-                "Subcooled cryotheum",
+                "Cold cryotheum",
                 "×1.75",
                 "40%"
               ],
               [
-                "High-pressure liquid hydrogen",
+                "HP liquid hydrogen",
                 "×2",
                 "20%"
               ]
@@ -3419,11 +3939,11 @@
           },
           {
             "type": "line",
-            "text": "The highest available coolant wins. Changes apply next batch."
+            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }

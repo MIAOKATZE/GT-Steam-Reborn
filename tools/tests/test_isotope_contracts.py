@@ -38,9 +38,6 @@ class IsotopeContracts(unittest.TestCase):
         self.assertEqual(internal - set.union(*(required for required, _ in rules)), media)
 
     def test_component_pages_match_activated_routes_and_coolants(self):
-        silver = sorted((r["nke_range"], r["outputs"][0].get("chance", 10000))
-                        for r in read("recipes") if r["map"] == "activation"
-                        and r["inputs"][0]["key"] == "nuclide_ag107")
         cooling = read("reactor")["cooling"]
         keys = {}
         for locale in ("zh_CN", "en_US"):
@@ -50,20 +47,30 @@ class IsotopeContracts(unittest.TestCase):
                 tiers = item["tiers"]
                 for tier in ("quick", "common", "detail"):
                     self.assertTrue(any("[item:gtsr:HubTerminal@0|" in line.get("text", "") for line in tiers[tier]))
-                common, detail = (b["rows"] for b in tiers["detail"] if b["type"] == "table")
+                tables = [b["rows"] for b in tiers["detail"] if b["type"] == "table"]
+                for tier in ("common", "detail"):
+                    plots = [b for b in tiers[tier] if b["type"] == "curve"]
+                    self.assertEqual(len(plots), 3)
+                    self.assertTrue(all(b["probe"] == b["xMax"] for b in plots))
                 if machine == "SingularityNeutronSource":
-                    self.assertEqual([(r[0], r[2]) for r in detail],
-                                     [(f"{n % 10000}–{n // 10000}", f"{p // 100}%") for n, p in silver])
+                    common, = tables
+                    self.assertEqual([b["yMax"] for b in plots], [2, 871, 27872])
+                    self.assertEqual([b["series"][0]["model"] for b in plots],
+                                     ["activationFactor", "activationLane", "activationFull"])
                     self.assertEqual([row[1:] for row in common],
                                      [[str(n), str(min(1200, n + 200))] for n in range(200, 1201, 200)])
                 else:
+                    modes, examples, common, detail = tables
+                    self.assertEqual([b["yMax"] for b in plots], [8400000, 5320000, 5040])
+                    self.assertEqual(len(modes), 3)
+                    self.assertEqual(len(examples), 4)
                     self.assertEqual([row[1:] for row in detail],
                                      [[f"×{1 + c['bonus'] / 100:g}", f"{c['flow']}%"] for c in cooling])
                     self.assertEqual({row[1] for row in common},
                                      {f"×{r['multiplier']}" for r in read("recipes") if r["map"] == "reactor"})
             lines = (ASSETS / "lang" / (locale + ".lang")).read_text(encoding="utf-8").splitlines()
-            keys[locale] = {line.split("=")[0] for line in lines if line.startswith("gtsr.nuclide.ui.")}
-            self.assertTrue({f"gtsr.nuclide.ui.steam.{i}" for i in range(6)} <= keys[locale])
+            keys[locale] = {line.split("=")[0] for line in lines if line.startswith(("gtsr.iso.", "gtsr.nuclide.ui."))}
+            self.assertTrue({f"gtsr.iso.steam.{i}" for i in range(6)} <= keys[locale])
         self.assertEqual(keys["en_US"], keys["zh_CN"])
 
     def test_identity_and_dependency_order(self):

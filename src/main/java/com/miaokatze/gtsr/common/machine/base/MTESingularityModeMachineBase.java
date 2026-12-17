@@ -157,11 +157,15 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
      * @return 是否成功消耗全部数量
      */
     protected boolean consumeSingularityFromInputBuses(int amount, ItemStack singularity) {
+        return consumeSingularity(mInputBusses, amount, singularity);
+    }
+
+    public static boolean consumeSingularity(List<MTEHatchInputBus> buses, int amount, ItemStack singularity) {
         if (singularity == null || amount <= 0) return false;
         int remaining = amount;
         // 先探测可见槽位；原生 ME 的可见数量不是支付保证，实扣仍以下方返回收据为准。
         List<Pair<MTEHatchInputBus, Integer>> candidates = new ArrayList<>();
-        for (MTEHatchInputBus bus : GTUtility.validMTEList(mInputBusses)) {
+        for (MTEHatchInputBus bus : GTUtility.validMTEList(buses)) {
             if (bus == null) continue;
             for (int i = 0; i < bus.getSizeInventory(); i++) {
                 ItemStack stack = bus.getStackInSlot(i);
@@ -190,14 +194,14 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
             }
             if (remaining <= 0) break;
         }
-        for (MTEHatchInputBus bus : GTUtility.validMTEList(mInputBusses)) {
+        for (MTEHatchInputBus bus : GTUtility.validMTEList(buses)) {
             if (bus != null) bus.updateSlots();
         }
         return remaining <= 0;
     }
 
     /** Native stocking slots are virtual: debit AE now without changing their deferred debit view. */
-    private ItemStack consumeSingularityStack(MTEHatchInputBus bus, int slot, ItemStack stack, int amount) {
+    private static ItemStack consumeSingularityStack(MTEHatchInputBus bus, int slot, ItemStack stack, int amount) {
         if (amount <= 0) return null;
         if (bus instanceof MTEHatchInputBusME me && slot < MTEHatchInputBusME.SLOT_COUNT) {
             if (me.getClass() == MTEHatchCriticalInputBusME.class) {

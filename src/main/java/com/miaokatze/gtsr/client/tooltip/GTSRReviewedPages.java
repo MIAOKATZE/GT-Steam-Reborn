@@ -210,26 +210,39 @@ public final class GTSRReviewedPages {
         final String id;
         final boolean machine;
         final JsonObject tiers;
+        final List<String> labels = new java.util.ArrayList<>();
+        final Map<NativeTooltipPage.Tier, Integer> selected = new EnumMap<>(NativeTooltipPage.Tier.class);
         final Map<NativeTooltipPage.Tier, NativeTooltipPage> fixed = new EnumMap<>(NativeTooltipPage.Tier.class);
 
         Entry(boolean machine, String id, JsonObject tiers) {
             this.id = id;
             this.machine = machine;
             this.tiers = tiers;
+            for (JsonElement element : tiers.getAsJsonArray("common")) {
+                JsonObject block = element.getAsJsonObject();
+                if (block.has("variant")) labels.add(
+                    block.get("title")
+                        .getAsString());
+            }
         }
 
         synchronized NativeTooltipPage page(ItemStack stack, IMetaTileEntity meta) {
             NativeTooltipPage page = TooltipCatalog.begin(stack, tiers);
             if ("machine.CriticalSolar".equals(id)) return GTSRSolarBoilerTooltip.page(page, tiers);
             NativeTooltipPage.Tier tier = page.tier();
-            if (fixed.containsKey(tier)) return fixed.get(tier);
+            int variant = labels.isEmpty() ? 0 : page.variant(id, labels.size());
+            if (fixed.containsKey(tier) && selected.getOrDefault(tier, 0) == variant) return fixed.get(tier);
             GTSRTooltipHandler.addTransitionWarning(page, meta);
             final boolean[] cache = { !(stack.getItem() instanceof PortableWeapons.AmmoItem
                 || stack.getItem() instanceof SpacetimeAnchorBeacon) };
             TooltipCatalog.render(page, tiers, (block, out) -> {
                 switch (block.get("type")
                     .getAsString()) {
-                    case "curve" -> out.block(GTSRReviewedCurve.chart(block));
+                    case "curve" -> {
+                        if (!block.has("variant")) out.block(GTSRReviewedCurve.chart(block));
+                        else if (block.get("variant")
+                            .getAsInt() == variant) out.chart(id, labels, GTSRReviewedCurve.chart(block));
+                    }
                     case "dynamic" -> {
                         String binding = block.get("binding")
                             .getAsString();
@@ -245,7 +258,10 @@ public final class GTSRReviewedPages {
                     default -> throw new IllegalArgumentException("Unknown binding for " + id + ": " + block);
                 }
             });
-            if (cache[0]) fixed.put(tier, page);
+            if (cache[0]) {
+                fixed.put(tier, page);
+                if (!labels.isEmpty()) selected.put(tier, variant);
+            }
             return page;
         }
     }

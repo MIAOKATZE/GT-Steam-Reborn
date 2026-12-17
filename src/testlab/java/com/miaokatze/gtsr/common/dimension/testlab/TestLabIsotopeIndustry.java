@@ -16,7 +16,9 @@ import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.common.isotope.ReactorRecipes;
 import com.miaokatze.gtsr.common.isotope.SingularityLeadBox;
 import com.miaokatze.gtsr.common.isotope.SingularityLeadTile;
+import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
+import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalOutputME;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -47,7 +49,10 @@ final class TestLabIsotopeIndustry implements TestLabTask {
     private MTEHatchOutput warm;
     private final java.util.List<MTEHatchOutput> steam = new java.util.ArrayList<>();
     private ReactorRecipes.Cycle cycle;
-    private long supplied;
+    private IInventory sourceBus;
+    private long supplied, expectedSteam;
+    private static final Setting DENSE = new Setting(700, 500);
+    private long expectedCoolant;
     private int stationX, stationZ, detachedAtStart;
     private TestLabReport.Result completed;
 
@@ -157,14 +162,31 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             install(ItemList.Hatch_Input_IV);
             install(ItemList.Hatch_Output_IV);
             form();
-            var inv = (IInventory) input;
-            inv.setInventorySlotContents(0, GTSRItemList.SteamEntangledSingularity.get(1));
-            inv.setInventorySlotContents(1, IsotopeMaterials.item("nuclide_zn68", 0, 8));
+            sourceBus = (IInventory) input;
+            sourceBus.setInventorySlotContents(0, GTSRItemList.SteamEntangledSingularity.get(1));
             start = tick;
             phase = 3;
             return null;
         }
         if (phase == 3) {
+            var source = (MTEIsotopeSource) machine;
+            int age = tick - start;
+            if (age <= 200) {
+                if (source.sourceSeconds() != 0 || sourceBus.getStackInSlot(0) == null
+                    || sourceBus.getStackInSlot(0).stackSize != 1)
+                    throw new IllegalStateException("Singularity debited without a runnable recipe");
+                if (age == 140) {
+                    if (!source.mMachine || source.limit() < 200) throw new IllegalStateException("Source not ready");
+                    source.selectEnergy(200);
+                    sourceBus.setInventorySlotContents(1, IsotopeMaterials.item("nuclide_zn68", 0, 8));
+                }
+                if (age == 200) {
+                    if (sourceBus.getStackInSlot(1) == null || sourceBus.getStackInSlot(1).stackSize != 8)
+                        throw new IllegalStateException("Out-of-band input consumed");
+                    source.selectEnergy(100);
+                }
+                return null;
+            }
             var inv = (IInventory) output;
             int count = 0;
             for (int i = 0; i < inv.getSizeInventory(); i++) {
@@ -173,6 +195,9 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                     .isItemEqual(stack)) count += stack.stackSize;
             }
             if (count == 8) {
+                if (source.sourceSeconds() <= 0 || sourceBus.getStackInSlot(0) != null)
+                    throw new IllegalStateException("Missing source payment");
+                sourceBus = null;
                 GTSteamReborn.LOG.info("[GTSR] world activation Zn-68 x8 -> Zn-69 x8 in {} ticks", tick - start);
                 tile.disableWorking();
                 energy.disableWorking();
@@ -184,7 +209,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                 phase = 4;
                 return null;
             }
-            if (tick - start > 950) throw new IllegalStateException(
+            if (tick - start > 1150) throw new IllegalStateException(
                 "Source output " + count + " progress " + machine.getMaxProgresstime() + " " + structure.describe());
         }
         if (phase == 4) {
@@ -192,7 +217,12 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             form();
             cycle = ReactorRecipes.CYCLES.get("gtsr:ev-salt/tib-run");
             var reactor = (MTEFluidFuelReactor) machine;
-            reactor.selectSteam(5);
+            reactor.configure(DENSE.packed());
+            var profile = cycle.profile(0);
+            int ticks = DENSE.duration(profile);
+            expectedSteam = 0;
+            for (int n = 1; n <= ticks; n++) expectedSteam += DENSE.steamAt(profile, DENSE.temperature(100 * n));
+            expectedCoolant = (DENSE.coolantUnits(profile) * ticks + 1999999) / 2000000;
             for (FluidStack part : cycle.recipe.mFluidInputs) if (fuel.fill(part.copy(), true) != part.amount)
                 throw new IllegalStateException("Rejected fuel " + part);
             supplied = water.fill(GTModHandler.getDistilledWater(4500000), true);
@@ -208,7 +238,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             if (produced() != 0 || water.getFluidAmount() != supplied) throw new IllegalStateException("Dry start");
             FluidStack helium = ReactorRecipes.coolant(0)
                 .cold();
-            helium.amount = (int) cycle.cooling(5, 0);
+            helium.amount = (int) expectedCoolant;
             if (coolant.fill(helium, true) != helium.amount) throw new IllegalStateException("Rejected helium");
             GTSteamReborn.LOG.info("[GTSR] reactor formed with 38 ports, no debit without coolant");
             auditNodes("formed");
@@ -220,10 +250,10 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             long spent = Long.MAX_VALUE - waste.getRemainingCapacity();
             if (spent != 0) {
                 long vapor = produced(), returned = warm.getFluidAmount();
-                if (spent != 300000L || vapor != 1152000000L
-                    || returned != 8192000L
+                if (spent != 300000L || vapor != expectedSteam
+                    || returned != expectedCoolant
                     || coolant.getFluidAmount() != 0
-                    || supplied - water.getFluidAmount() != 7200000000L
+                    || supplied - water.getFluidAmount() != (expectedSteam * 1000 + 159) / 160
                     || fuel.getFluidAmount() != 0)
                     throw new IllegalStateException(
                         "Cycle accounting: " + spent + " " + vapor + " " + returned + " " + supplied);
@@ -247,9 +277,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                     + coolant.getFluidAmount()
                     + " EU="
                     + energy.getStoredEU());
-            if (supplied < 7200000000L && water.getFluidAmount() == 0)
-                supplied += water.fill(GTModHandler.getDistilledWater(4500000), true);
-            if (machine.mProgresstime == 30) ((MTEFluidFuelReactor) machine).selectSteam(6);
+            supplied += water.fill(GTModHandler.getDistilledWater(4500000), true);
         }
         return null;
     }

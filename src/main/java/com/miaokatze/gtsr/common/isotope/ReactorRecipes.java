@@ -89,43 +89,42 @@ public final class ReactorRecipes {
         public final GTRecipe recipe;
         public final String id;
         public final boolean boosted;
-        private final int multiplier;
-        private final Fuel fuel;
+
+        private final ThermalCycle.Fuel[] profiles = new ThermalCycle.Fuel[5];
 
         private Cycle(IsotopeRecipes.Entry r, Fuel fuel, GTRecipe recipe) {
             this.recipe = recipe;
             id = r.id;
-            this.fuel = fuel;
-            multiplier = r.multiplier;
+
+            int multiplier = r.multiplier;
             boosted = multiplier >= 5;
+            for (int n = 0; n < profiles.length; n++) {
+                var medium = coolant(n);
+                long flow = fuel.coolant * (boosted ? 6 : 1) * (multiplier % 2 == 0 ? 2 : 1) * medium.flow;
+                if (flow % 2000 != 0) throw new IllegalArgumentException("Non-integral base coolant rate: " + id);
+                profiles[n] = new ThermalCycle.Fuel(
+                    recipe.mDuration,
+                    fuel.heat * multiplier * (100 + medium.bonus) / 100,
+                    flow / 2000);
+            }
         }
 
-        public long rate(int mode, int coolant) {
-            return fuel.heat * multiplier * (100 + coolant(coolant).bonus) / (100L * DATA.costs[mode]);
-        }
-
-        public long water(int mode, int coolant) {
-            return (rate(mode, coolant) * recipe.mDuration * (mode >= 3 ? 1000L : 1L) + 159) / 160;
-        }
-
-        public long cooling(int mode, int coolant) {
-            long ratio = (boosted ? 6 : 1) * (multiplier % 2 == 0 ? 2 : 1) * (mode >= 3 ? 2 : 1);
-            return fuel.coolant * ratio * coolant(coolant).flow * recipe.mDuration / 2000;
-        }
-
-        public long portion(long volume, int elapsed) {
-            return volume * (elapsed + 1) / recipe.mDuration - volume * elapsed / recipe.mDuration;
+        public ThermalCycle.Fuel profile(int coolant) {
+            return profiles[coolant];
         }
     }
 
     static void register(IsotopeRecipes.Entry r) {
+        for (int mode = 0; mode < 6; mode++) if (ThermalCycle.Setting.legacy(mode)
+            .cost() != DATA.costs[mode]) throw new IllegalStateException("Steam cost " + mode);
         Fuel family = null;
         for (Fuel f : DATA.fuels)
             if (r.id.startsWith(f.id) && (family == null || f.id.length() > family.id.length())) family = f;
         if (family == null || CYCLES.containsKey(r.id)) throw new IllegalArgumentException(r.id);
         var builder = r.builder()
             .specialValue(r.multiplier);
-        // The booster is selected explicitly. A GT subset collision is allowed only within the same fuel pair.
+        // A matching suspension takes priority over the unboosted recipe. A GT subset collision is allowed only within
+        // the same fuel pair.
         for (Cycle other : CYCLES.values()) {
             if (other.recipe.mFluidInputs[0].isFluidEqual(r.inputs[0].liquid())) {
                 if (other.boosted == (r.multiplier >= 5)) throw new IllegalArgumentException(r.id);

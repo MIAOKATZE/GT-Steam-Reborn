@@ -82,7 +82,7 @@ public final class IsotopeRegistryChecks {
             .setMetaTileID((short) MetaTileEntityID.SINGULARITY_FLUID_REACTOR.ID);
         source.getBaseMetaTileEntity()
             .setMetaTileID((short) MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID);
-        // A mode change targets the next batch only. Keep both the in-flight control state and debit receipts.
+        // Legacy mode 4 migrates to 4.5 MJ/K and 10 MPa with one tick left.
         NBTTagCompound before = new NBTTagCompound();
         before.setString("fuelCycle", "gtsr:ev-salt/tib-critical-boost-run");
         before.setInteger("fuelElapsed", 1599);
@@ -94,10 +94,10 @@ public final class IsotopeRegistryChecks {
         reactor.loadNBTData(before);
         NBTTagCompound saved = new NBTTagCompound();
         reactor.saveNBTData(saved);
-        if (saved.getBoolean("uncertainDebit") || saved.getInteger("fuelElapsed") != 1599
+        if (saved.getBoolean("uncertainDebit") || saved.getInteger("fuelElapsed") != 1259
             || !saved.getString("fuelCycle")
                 .equals(before.getString("fuelCycle"))
-            || saved.getInteger("reactorSelection") != 2
+            || saved.getInteger("thermalSetting") != 350850
             || saved.getInteger("steamType") != 4
             || saved.getInteger("coolingType") != 3
             || saved.getLong("paid3") != 12345678
@@ -141,20 +141,18 @@ public final class IsotopeRegistryChecks {
                     throw new IllegalStateException("Invalid cycle " + id);
                 for (int m = 0; m < 6; m++) {
                     for (int i = 0; i < 5; i++) {
-                        long steam = heat[f] * (critical ? 2 : 1) * (boost ? 5 : 1) * (4 + i) / (4 * cost[m]);
-                        long water = (steam * ticks * (m >= 3 ? 1000 : 1) + 159) / 160;
-                        long coolant = cold[f] * (critical ? 2 : 1)
-                            * (boost ? 6 : 1)
-                            * (m >= 3 ? 2 : 1)
-                            * (5 - i)
-                            * ticks
-                            / 100;
-                        long charged = 0, distilled = 0;
-                        for (int t = 0; t < ticks; t++) {
-                            charged += cycle.portion(cycle.cooling(m, i), t);
-                            distilled += cycle.portion(cycle.water(m, i), t);
-                        }
-                        if (cycle.rate(m, i) != steam || charged != coolant || distilled != water)
+                        var setting = ThermalCycle.Setting.legacy(m);
+                        var profile = cycle.profile(i);
+                        long steam = heat[f] * (critical ? 2 : 1)
+                            * (boost ? 5 : 1)
+                            * (4 + i)
+                            * (1000L + 350 * (m % 3) + 500 * (m / 3))
+                            / (4000L * cost[m]);
+                        long flow = cold[f] * (critical ? 2 : 1) * (boost ? 6 : 1) * (5 - i) / 100;
+                        if (setting.mode() != m || setting.steamAt(profile, 100) != steam
+                            || profile.flow() != flow
+                            || setting.steamAt(profile, 99.99) >= steam
+                            || setting.steamAt(profile, 0) != 0)
                             throw new IllegalStateException("Cycle accounting " + id + " mode=" + m + " coolant=" + i);
                         cases++;
                     }

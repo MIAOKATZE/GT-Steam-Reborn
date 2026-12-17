@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine;
 
+import com.miaokatze.gtsr.common.isotope.ActivationPower;
 import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -25,16 +26,16 @@ public final class IsotopeActivationChecks {
             }
             int range = recipe.getMetadataOrDefault(GTRecipeConstants.NKE_RANGE, 0);
             for (int bound : new int[] { range % 10000, range / 10000 }) {
-                var logic = MTEIsotopeSource.activationLogic(() -> bound, () -> 1)
+                var logic = MTEIsotopeSource.activationLogic(() -> bound, () -> 1, () -> 1200)
                     .setMachine(machine)
                     .setVoidProtection(false, false)
                     .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                    .setAvailableVoltage(512)
+                    .setAvailableVoltage(1024)
                     .setAvailableAmperage(1);
                 if (liquid) logic.setInputFluids(recipe.mFluidInputs[0].copy());
                 else logic.setInputItems(recipe.mInputs[0].copy());
                 if (!logic.process()
-                    .wasSuccessful() || logic.getCalculatedEut() != 512
+                    .wasSuccessful() || logic.getCalculatedEut() != ActivationPower.power(bound, 1200, 1)
                     || logic.getCurrentParallels() != 1
                     || logic.getDuration() != recipe.mDuration)
                     throw new IllegalStateException("NKE " + bound + ": " + recipe);
@@ -51,11 +52,11 @@ public final class IsotopeActivationChecks {
         if (chance != 44 || fluidChance != 9) throw new IllegalStateException("Lost activation chances");
         for (String key : new String[] { "nuclide_ag107", "nuclide_cd112" }) {
             var stack = IsotopeMaterials.item(key, 0, 1);
-            var gap = MTEIsotopeSource.activationLogic(() -> 400, () -> 1)
+            var gap = MTEIsotopeSource.activationLogic(() -> 400, () -> 1, () -> 1200)
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                .setAvailableVoltage(512)
+                .setAvailableVoltage(1024)
                 .setAvailableAmperage(1)
                 .setInputItems(stack);
             if (gap.process()
@@ -64,12 +65,12 @@ public final class IsotopeActivationChecks {
         for (int level = 1; level <= 14; level++) {
             int coil = level;
             int count = level * 8;
-            int power = (512 * (21 - level) + 19) / 20;
-            var batch = MTEIsotopeSource.activationLogic(() -> 220, () -> coil)
+            int power = ActivationPower.power(220, 1200, level);
+            var batch = MTEIsotopeSource.activationLogic(() -> 220, () -> coil, () -> 1200)
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                .setAvailableVoltage(512L * count)
+                .setAvailableVoltage(1024L * count)
                 .setAvailableAmperage(1)
                 .setInputItems(IsotopeMaterials.item("nuclide_ag107", 0, count + 1));
             if (!batch.process()
