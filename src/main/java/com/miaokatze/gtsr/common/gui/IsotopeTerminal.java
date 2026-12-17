@@ -35,7 +35,13 @@ import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoBadge;
 import com.miaokatze.miaoui.widget.MiaoDisplay.StatusTone;
 import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoTextField;
 
-import codegt.mui2.v7.modules.*;
+import codegt.mui2.v7.modules.CompactStudioFrame;
+import codegt.mui2.v7.modules.ConsequenceTelemetryBar;
+import codegt.mui2.v7.modules.DomainIconButton;
+import codegt.mui2.v7.modules.HeroReadoutCard;
+import codegt.mui2.v7.modules.InspectorPropertyGrid;
+import codegt.mui2.v7.modules.StatusFooterDock;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
