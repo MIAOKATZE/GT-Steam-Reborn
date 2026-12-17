@@ -103,6 +103,8 @@ public final class TestLabCatalog {
             tasks.add(new TestLabCenterMePatternRollback());
         }
         tasks.add(TestLabStructureContractTask.steamComponents());
+        // Slots address physical stations in existing TestLab worlds. Append new stations.
+        tasks.add(new TestLabIsotopeIndustry());
         return Collections.unmodifiableList(tasks);
     }
 

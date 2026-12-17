@@ -64,7 +64,11 @@ final class TestLabStructure {
         this.controller = controller;
         this.tile = controller.getBaseMetaTileEntity();
         this.trigger = trigger;
-        if (controller instanceof MTECriticalMachine) {
+        if (controller instanceof com.miaokatze.gtsr.common.machine.MTEIsotopeSource) {
+            piece("gtsr.isotope.source", 4, 5, 0);
+        } else if (controller instanceof com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor) {
+            piece("gtsr.isotope.reactor", 27, 43, 15);
+        } else if (controller instanceof MTECriticalMachine) {
             MTECriticalMachine critical = (MTECriticalMachine) controller;
             int top = 35;
             if (CriticalGeometry.isV2(critical.getCriticalState())) {
@@ -156,6 +160,14 @@ final class TestLabStructure {
         for (int budget = 0; budget < 128 && cursor < cells.size(); budget++, cursor++) {
             Cell cell = cells.get(cursor);
             TestLabFixtures.track(world, cell.x, cell.y, cell.z);
+            // Exclusive ports already hold the fixture's real hatches. Creative placement would first
+            // install its own ME hatch, leaving a live node when the fixture replaces that MTE.
+            if (controller instanceof com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor
+                && world.getTileEntity(cell.x, cell.y, cell.z) instanceof IGregTechTileEntity port
+                && port.getMetaTileEntity() instanceof gregtech.api.metatileentity.implementations.MTEHatch) {
+                placed++;
+                continue;
+            }
             if (cell.element.placeBlock(controller, world, cell.x, cell.y, cell.z, trigger)) placed++;
             else if (!cell.element.check(controller, world, cell.x, cell.y, cell.z)) failed++;
         }

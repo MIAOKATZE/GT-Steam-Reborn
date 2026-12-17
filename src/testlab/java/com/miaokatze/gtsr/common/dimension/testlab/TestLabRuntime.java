@@ -391,6 +391,7 @@ public final class TestLabRuntime {
     }
 
     public static int originX(String id) {
+        if (TestLabIsotopeIndustry.ID.equals(id)) return 3584;
         if (TestLabCenterPresetLoad.ID.equals(id) || TestLabCenterSaturation.ID.equals(id)
             || TestLabCenterSaturation.PREPARE_ID.equals(id)
             || TestLabCenterSaturation.COLD_ID.equals(id)) return 2048;
@@ -400,6 +401,7 @@ public final class TestLabRuntime {
     }
 
     public static int originZ(String id) {
+        if (TestLabIsotopeIndustry.ID.equals(id)) return 0;
         if (TestLabCenterSaturation.COLD_ID.equals(id)) id = TestLabCenterSaturation.ID;
         return slot(id) / 4 * 256;
     }
@@ -478,6 +480,8 @@ public final class TestLabRuntime {
         ensureAnchor();
         try {
             if (rerun == null || "all".equals(rerun)) TestLabFixtures.reset(world);
+            else if (TestLabIsotopeIndustry.ID.equals(rerun))
+                TestLabFixtures.reset(world, originX(rerun), originZ(rerun), 256, true);
             else if (TestLabCenterLongOutput.ID.equals(rerun)) TestLabFixtures
                 .reset(world, originX(rerun), originZ(rerun), TestLabCenterLongOutput.FIXTURE_CHUNK_WIDTH * 16, true);
             else TestLabFixtures.reset(world, originX(rerun), originZ(rerun));

@@ -319,8 +319,15 @@ public final class TestLabContracts {
                     .count() == 1,
                 "new steam component has one default native case: " + id);
         }
+        long isotopeCases = tasks.stream()
+            .filter(
+                t -> t instanceof TestLabIsotopeIndustry && t.requiresFixtureChunks()
+                    && !TestLabMetadata.defaultIncluded(t))
+            .count();
+        require(isotopeCases == 1, "Isotope commissioning must be an explicit physical case");
         require(
-            tasks.size() - recoveryCases
+            tasks.size() - isotopeCases
+                - recoveryCases
                 - preparationCases
                 - coldCases
                 - longOutputCases
