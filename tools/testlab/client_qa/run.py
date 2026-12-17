@@ -30,6 +30,8 @@ def main():
     native_tooltip=False
     if a.plan:
         declared=read_json(a.plan)
+        if a.mode=='gallery' and isinstance(declared,list) and declared and isinstance(declared[0],dict):
+            a.language=declared[0].get("language",a.language)
         if isinstance(declared,dict) and declared.get("scriptOnly") in ("gtsr-native-tooltip-table-v1", "gtsr-native-tooltip-charts-v2", "gtsr-center-tooltip-v1", "core-tooltip-interaction-v1"):
             a.language=declared.get("language","zh_CN")
             native_tooltip=True

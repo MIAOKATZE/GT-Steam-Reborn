@@ -72,6 +72,7 @@ public class HubTerminal extends Item {
 
     private static boolean supportsMachineTerminal(IGregTechTileEntity base) {
         return base.getMetaTileEntity() instanceof MTECriticalMachine
+            || CriticalMachineTerminalFactory.isIsotopeController(base.getMetaTileEntity())
             || base.getMetaTileEntity() instanceof MTEMineralIntegrationCenter;
     }
 

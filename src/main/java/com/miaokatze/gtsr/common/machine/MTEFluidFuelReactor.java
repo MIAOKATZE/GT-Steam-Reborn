@@ -246,6 +246,30 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
             .compareTo(BigInteger.valueOf(units)) >= 0;
     }
 
+    public int steamSelection() {
+        return selection;
+    }
+
+    public void selectSteam(long value) {
+        if (value < 0 || value >= 12 || selection == value) return;
+        selection = (int) value;
+        markDirty();
+    }
+
+    public int currentSteam() {
+        Cycle cycle = ReactorRecipes.CYCLES.get(running);
+        return cycle == null ? -1 : mode + (cycle.boosted ? 6 : 0);
+    }
+
+    public long steamRate() {
+        Cycle cycle = ReactorRecipes.CYCLES.get(running);
+        return cycle == null || mMaxProgresstime == 0 ? 0L : cycle.rate(mode, cooling);
+    }
+
+    public int currentCoolant() {
+        return running.isEmpty() ? -1 : cooling;
+    }
+
     private Cycle select() {
         List<Input> fuel = snapshot(salts);
         if (fuel.isEmpty()) return null;
@@ -400,10 +424,7 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
                 sync.syncValue("steamChoice", modeValue);
                 list.child(
                     new TextFieldWidget().setNumbersLong(() -> 0L, () -> 11L)
-                        .value(new LongSyncValue(() -> multiblock.selection, v -> {
-                            multiblock.selection = (int) Math.max(0, Math.min(11, v));
-                            multiblock.markDirty();
-                        }).allowC2S())
+                        .value(new LongSyncValue(multiblock::steamSelection, multiblock::selectSteam).allowC2S())
                         .size(38, 14)
                         .setDefaultNumber(0));
                 list.child(

@@ -16,6 +16,56 @@ def read(name):
 
 
 class IsotopeContracts(unittest.TestCase):
+    def test_internal_materials_can_start_and_have_consumers(self):
+        # Reachability only. External GTNH stacks are supplied, and chance outputs are possible.
+        materials = read("materials")
+        internal = {s["key"] for k in ("fluids", "powders", "decays") for s in materials[k]}
+        rules = [({p["key"] for p in r["inputs"]} & internal, {p["key"] for p in r["outputs"]} & internal)
+                 for r in read("recipes")]
+        rules.extend(({s["key"]}, {s["target"]} & internal) for s in materials["decays"])
+        available = set()
+        while True:
+            before = len(available)
+            for required, outputs in rules:
+                if required <= available:
+                    available.update(outputs)
+            if len(available) == before:
+                break
+        self.assertEqual(internal - available, set(), "Missing source or dependency cycle")
+        # Coolants are metered by the machine itself, outside the recipe input slots.
+        cooled = {r["cold"] for r in read("reactor")["cooling"]}
+        media = {s["key"] for s in materials["fluids"] if s["name"] in cooled}
+        self.assertEqual(internal - set.union(*(required for required, _ in rules)), media)
+
+    def test_component_pages_match_activated_routes_and_coolants(self):
+        silver = sorted((r["nke_range"], r["outputs"][0].get("chance", 10000))
+                        for r in read("recipes") if r["map"] == "activation"
+                        and r["inputs"][0]["key"] == "nuclide_ag107")
+        cooling = read("reactor")["cooling"]
+        keys = {}
+        for locale in ("zh_CN", "en_US"):
+            doc = json.loads((ASSETS / "tooltip" / (locale + ".json")).read_text(encoding="utf-8"))
+            for machine in ("SingularityNeutronSource", "SingularityFluidFuelReactor"):
+                item, = (e for e in doc["items"] if e["owner"].get("machine") == machine)
+                tiers = item["tiers"]
+                for tier in ("quick", "common", "detail"):
+                    self.assertTrue(any("[item:gtsr:HubTerminal@0|" in line.get("text", "") for line in tiers[tier]))
+                common, detail = (b["rows"] for b in tiers["detail"] if b["type"] == "table")
+                if machine == "SingularityNeutronSource":
+                    self.assertEqual([(r[0], r[2]) for r in detail],
+                                     [(f"{n % 10000}–{n // 10000}", f"{p // 100}%") for n, p in silver])
+                    self.assertEqual([row[1:] for row in common],
+                                     [[str(n), str(min(1200, n + 200))] for n in range(200, 1201, 200)])
+                else:
+                    self.assertEqual([row[1:] for row in detail],
+                                     [[f"×{1 + c['bonus'] / 100:g}", f"{c['flow']}%"] for c in cooling])
+                    self.assertEqual({row[1] for row in common},
+                                     {f"×{r['multiplier']}" for r in read("recipes") if r["map"] == "reactor"})
+            lines = (ASSETS / "lang" / (locale + ".lang")).read_text(encoding="utf-8").splitlines()
+            keys[locale] = {line.split("=")[0] for line in lines if line.startswith("gtsr.nuclide.ui.")}
+            self.assertTrue({f"gtsr.nuclide.ui.steam.{i}" for i in range(6)} <= keys[locale])
+        self.assertEqual(keys["en_US"], keys["zh_CN"])
+
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},

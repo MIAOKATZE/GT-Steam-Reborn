@@ -42,6 +42,27 @@ def main():
         e=entry(kind,reason=reason)
         if reason:continue
         group_open(e);shot(e)
+    for kind,buttons,method,expected in (
+        ('SINGULARITY_NEUTRON_SOURCE',['energy.100'],'selectedEnergy',200),
+        ('SINGULARITY_FLUID_REACTOR',['steam.5','steam.boost'],'steamSelection',11),
+    ):
+        e=entry(kind,'terminal',category='核素工业')
+        group_open(e)
+        add('galleryCorePage',name=e['id']+'.core-page')
+        shot(e)
+        for button in buttons:
+            add('click',widget=button)
+            wait(15)
+        shot(e,'changed')
+        add('assert',side='server',name=e['id']+'.server',actual=call(ref('galleryMachine'),method),expected=expected)
+        if kind == 'SINGULARITY_NEUTRON_SOURCE':
+            add('text',widget='energy.input',text='235')
+            add('key',code=28)
+            wait(15)
+            add('assert',side='server',name=e['id']+'.typed',actual=call(ref('galleryMachine'),method),expected=235)
+        add('galleryIsotopeNei',name=e['id']+'.nei',fuel=kind=='SINGULARITY_FLUID_REACTOR')
+        add('galleryClose')
+        wait(10)
     for kind in critical:
         e=entry(kind,'terminal');group_open(e)
         for page,label in enumerate(('状态','配置','库存','建造需求')):

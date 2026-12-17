@@ -203,7 +203,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         return IsotopeRecipes.ACTIVATION;
     }
 
-    private int level() {
+    public int level() {
         return coil == null ? 1 : Math.min(14, Math.max(1, coil.getTier() + 1));
     }
 
@@ -216,8 +216,26 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         return hatchTier < 3 ? 0 : Math.min(1200, (hatchTier - 2 + (enhanced ? 1 : 0)) * 200);
     }
 
-    private int limit() {
+    public int limit() {
         return ceiling(critical && expires > now());
+    }
+
+    public int sourceSeconds() {
+        return (int) Math.max(0, (expires - now() + 19) / 20);
+    }
+
+    public boolean criticalSource() {
+        return critical && expires > now();
+    }
+
+    public int selectedEnergy() {
+        return selected;
+    }
+
+    public void selectEnergy(long value) {
+        if (value < 30 || value > 1200 || selected == value) return;
+        selected = (int) value;
+        markDirty();
     }
 
     private boolean supply(int energy) {
@@ -308,16 +326,12 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             protected Flow settings(PanelSyncManager sync) {
                 var list = Flow.row();
                 var upper = new IntSyncValue(multiblock::limit);
-                var seconds = new IntSyncValue(
-                    () -> (int) Math.max(0, (multiblock.expires - multiblock.now() + 19) / 20));
+                var seconds = new IntSyncValue(multiblock::sourceSeconds);
                 sync.syncValue("limit", upper);
                 sync.syncValue("sourceTime", seconds);
                 list.child(
                     new TextFieldWidget().setNumbersLong(() -> 30L, () -> 1200L)
-                        .value(new LongSyncValue(() -> multiblock.selected, v -> {
-                            multiblock.selected = (int) Math.max(30L, Math.min(1200L, v));
-                            multiblock.markDirty();
-                        }).allowC2S())
+                        .value(new LongSyncValue(multiblock::selectedEnergy, multiblock::selectEnergy).allowC2S())
                         .size(38, 14)
                         .setDefaultNumber(100));
                 list.child(
@@ -357,7 +371,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             .addInfo(StatCollector.translateToLocal("gtsr.source.supply"))
             .addInfo(StatCollector.translateToLocal("gtsr.source.coil"))
             .beginStructureBlock(9, 7, 9, false)
-            .addCasing("132", casing, false)
+            .addCasing("≤127", casing, false)
             .addEnergyHatch("1+", casing, 1)
             .addInputBus("1+", casing, 1)
             .addInputHatch("1+", casing, 1)

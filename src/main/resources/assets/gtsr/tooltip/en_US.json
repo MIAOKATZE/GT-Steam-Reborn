@@ -3080,6 +3080,353 @@
           }
         ]
       }
+    },
+    {
+      "id": "machine.SingularityNeutronSource",
+      "owner": {
+        "machine": "SingularityNeutronSource"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Activate dust or gas within its recipe’s energy range."
+          },
+          {
+            "type": "line",
+            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+          },
+          {
+            "type": "table",
+            "title": "Maximum energy",
+            "columns": [
+              "Hatch",
+              "Base MeV",
+              "Critical MeV"
+            ],
+            "rows": [
+              [
+                "HV",
+                "200",
+                "400"
+              ],
+              [
+                "EV",
+                "400",
+                "600"
+              ],
+              [
+                "IV",
+                "600",
+                "800"
+              ],
+              [
+                "LuV",
+                "800",
+                "1000"
+              ],
+              [
+                "ZPM",
+                "1000",
+                "1200"
+              ],
+              [
+                "UV",
+                "1200",
+                "1200"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "8 lanes at 512 EU/t each. Each coil tier adds 8 lanes and cuts time and EU/t by 5%."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Activate dust or gas within its recipe’s energy range."
+          },
+          {
+            "type": "line",
+            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "Activate dust or gas within its recipe’s energy range."
+          },
+          {
+            "type": "line",
+            "text": "One entangled singularity lasts §e200 s§r, even while idle."
+          },
+          {
+            "type": "table",
+            "title": "Maximum energy",
+            "columns": [
+              "Hatch",
+              "Base MeV",
+              "Critical MeV"
+            ],
+            "rows": [
+              [
+                "HV",
+                "200",
+                "400"
+              ],
+              [
+                "EV",
+                "400",
+                "600"
+              ],
+              [
+                "IV",
+                "600",
+                "800"
+              ],
+              [
+                "LuV",
+                "800",
+                "1000"
+              ],
+              [
+                "ZPM",
+                "1000",
+                "1200"
+              ],
+              [
+                "UV",
+                "1200",
+                "1200"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "8 lanes at 512 EU/t each. Each coil tier adds 8 lanes and cuts time and EU/t by 5%."
+          },
+          {
+            "type": "line",
+            "text": "Install 21 matching coils. Available power limits the number of active lanes."
+          },
+          {
+            "type": "table",
+            "title": "Two paths from silver-107",
+            "columns": [
+              "MeV",
+              "Product",
+              "Chance"
+            ],
+            "rows": [
+              [
+                "220–260",
+                "Silver-108",
+                "100%"
+              ],
+              [
+                "620–780",
+                "Silver-108m",
+                "40%"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Failed rolls consume their input. Renew critical supply to resume a batch above the limit."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy."
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.SingularityFluidFuelReactor",
+      "owner": {
+        "machine": "SingularityFluidFuelReactor"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+          },
+          {
+            "type": "line",
+            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+          },
+          {
+            "type": "table",
+            "title": "Per fuel batch",
+            "columns": [
+              "Mode",
+              "Steam",
+              "Coolant",
+              "Salt return"
+            ],
+            "rows": [
+              [
+                "Base",
+                "×1",
+                "×1",
+                "50%"
+              ],
+              [
+                "Critical",
+                "×2",
+                "×2",
+                "100%"
+              ],
+              [
+                "Boost",
+                "×5",
+                "×6",
+                "50%"
+              ],
+              [
+                "Both",
+                "×10",
+                "×12",
+                "100%"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Boost requires the matching suspension. Dense steam doubles coolant use."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+          },
+          {
+            "type": "line",
+            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "Feed fluid fuel and blanket salt for steam and recoverable spent fuel."
+          },
+          {
+            "type": "line",
+            "text": "Keep distilled water and coolant flowing. Refreeze the warm return."
+          },
+          {
+            "type": "table",
+            "title": "Per fuel batch",
+            "columns": [
+              "Mode",
+              "Steam",
+              "Coolant",
+              "Salt return"
+            ],
+            "rows": [
+              [
+                "Base",
+                "×1",
+                "×1",
+                "50%"
+              ],
+              [
+                "Critical",
+                "×2",
+                "×2",
+                "100%"
+              ],
+              [
+                "Boost",
+                "×5",
+                "×6",
+                "50%"
+              ],
+              [
+                "Both",
+                "×10",
+                "×12",
+                "100%"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Boost requires the matching suspension. Dense steam doubles coolant use."
+          },
+          {
+            "type": "line",
+            "text": "Use a multi-input hatch for fuel, blanket salt and optional suspension."
+          },
+          {
+            "type": "line",
+            "text": "Use a Critical Output Hatch (ME) to collect all spent fluids together."
+          },
+          {
+            "type": "table",
+            "title": "Coolant performance",
+            "columns": [
+              "Coolant",
+              "Steam",
+              "Flow"
+            ],
+            "rows": [
+              [
+                "Liquid helium",
+                "×1",
+                "100%"
+              ],
+              [
+                "Subcooled coolant",
+                "×1.25",
+                "80%"
+              ],
+              [
+                "Subcooled super coolant",
+                "×1.5",
+                "60%"
+              ],
+              [
+                "Subcooled cryotheum",
+                "×1.75",
+                "40%"
+              ],
+              [
+                "High-pressure liquid hydrogen",
+                "×2",
+                "20%"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "The highest available coolant wins. Changes apply next batch."
+          },
+          {
+            "type": "line",
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set steam and boost."
+          }
+        ]
+      }
     }
   ]
 }

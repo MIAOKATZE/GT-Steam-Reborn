@@ -18,6 +18,8 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.items.HubTerminal;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
+import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 
 import cpw.mods.fml.relauncher.Side;
@@ -57,11 +59,15 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         return held != null && held.getItem() instanceof HubTerminal;
     }
 
-    private static MTECriticalMachine machine(PosGuiData data) {
+    public static boolean isIsotopeController(Object controller) {
+        return controller instanceof MTEIsotopeSource || controller instanceof MTEFluidFuelReactor;
+    }
+
+    private static Object machine(PosGuiData data) {
         TileEntity tile = data.getTileEntity();
-        return tile != null && !tile.isInvalid()
-            && tile instanceof IGregTechTileEntity base
-            && base.getMetaTileEntity() instanceof MTECriticalMachine machine ? machine : null;
+        return tile != null && !tile.isInvalid() && tile instanceof IGregTechTileEntity base && base.canAccessData()
+            ? base.getMetaTileEntity()
+            : null;
     }
 
     @Override
@@ -72,12 +78,11 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
     @Override
     public boolean canInteractWith(EntityPlayer player, PosGuiData data) {
         if (!TerminalServerSessions.canInspectLocalPosition(player, data, 64)) return false;
-        MTECriticalMachine machine = machine(data);
-        return player == data.getPlayer() && !player.isDead
-            && data.getSquaredDistance(player) <= 64
-            && machine != null
-            && machine.getCriticalState()
-                .canUse(player);
+        Object controller = machine(data);
+        if (controller instanceof MTECriticalMachine critical) return critical.getCriticalState()
+            .canUse(player);
+        return isIsotopeController(controller) && (data.getWorld().isRemote
+            || hasTerminal(player) && ((IGregTechTileEntity) data.getTileEntity()).isUseableByPlayer(player));
     }
 
     @Override
@@ -87,9 +92,12 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
             settings.canInteractWith(player -> false);
             return ModularPanel.defaultPanel("critical_terminal_denied");
         }
-        MTECriticalMachine machine = machine(data);
-        settings.canInteractWith(player -> machine(data) == machine && canInteractWith(player, data));
-        return new MTECriticalMachineTerminalGui(machine).build(data, manager, settings);
+        Object controller = machine(data);
+        settings.canInteractWith(player -> canInteractWith(player, data) && machine(data) == controller);
+        if (controller instanceof MTECriticalMachine critical)
+            return new MTECriticalMachineTerminalGui(critical).build(data, manager, settings);
+        return IsotopeTerminal
+            .build(controller, manager, () -> canInteractWith(data.getPlayer(), data) && machine(data) == controller);
     }
 
     @SideOnly(Side.CLIENT)

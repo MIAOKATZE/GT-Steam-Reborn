@@ -26,13 +26,40 @@ final class UiQaGallery {
             Object machine=s.target("galleryMachine"),host=s.target("galleryHost");
             Object direction=Enum.valueOf((Class)Mui2ClientQa.type("net.minecraftforge.common.util.ForgeDirection"),"UP");
             Object accepted;
-            if(Boolean.TRUE.equals(s.variables.get("galleryTerminal"))&&machine.getClass().getName().endsWith("MTECriticalMachine")){
+            if(Boolean.TRUE.equals(s.variables.get("galleryTerminal"))&&(machine.getClass().getName().endsWith("MTECriticalMachine")
+                ||machine.getClass().getName().endsWith("MTEIsotopeSource")||machine.getClass().getName().endsWith("MTEFluidFuelReactor"))){
                 Object held=Mui2ClientQa.call(q.serverPlayer,"getHeldItem|func_70694_bm");
                 accepted=Mui2ClientQa.call(Mui2ClientQa.call(held,"getItem|func_77973_b"),"onItemUseFirst",held,q.serverPlayer,s.target("world"),16,70,48,1,.5f,.5f,.5f);
             }else accepted=Mui2ClientQa.call(host,"onRightclick",q.serverPlayer,direction,.5f,.5f,.5f);
-            JsonObject e=new JsonObject();e.addProperty("galleryRoute",step.get("id").getAsString());e.addProperty("accepted",String.valueOf(accepted));e.addProperty("machineClass",machine.getClass().getName());e.addProperty("entry","Production BaseMetaTileEntity.onRightclick with actual EntityPlayerMP; held terminal only for terminal entries");s.events.add(e);
+            JsonObject e=new JsonObject();e.addProperty("galleryRoute",step.get("id").getAsString());e.addProperty("accepted",String.valueOf(accepted));e.addProperty("machineClass",machine.getClass().getName());e.addProperty("entry","Production controller interaction with actual EntityPlayerMP; held terminal only for terminal entries");s.events.add(e);
         }
         else if(op.equals("galleryExpect"))q.check("gallery.open."+step.get("id").getAsString(),ready(),"Actual Minecraft currentScreen="+(q.gui==null?"null":q.gui.getClass().getName()));
+        else if(op.equals("galleryIsotopeNei")){
+            Class<?> materials=Mui2ClientQa.type("com.miaokatze.gtsr.common.isotope.IsotopeMaterials");
+            Object stack=step.get("fuel").getAsBoolean()
+                ? Mui2ClientQa.call(Mui2ClientQa.type("gregtech.api.util.GTUtility"),"getFluidDisplayStack",
+                    Mui2ClientQa.call(materials,"fluid","msr_confined_thorium_fluid_fuel",1000),true)
+                : Mui2ClientQa.call(materials,"item","nuclide_zn69",0,1);
+            for(String kind:new String[]{"Crafting","Usage"}){
+                Class<?> gui=Mui2ClientQa.type("codechicken.nei.recipe.Gui"+kind+"Recipe");
+                List<?> handlers=(List<?>)Mui2ClientQa.call(gui,"get"+kind+"Handlers","item",new Object[]{stack});
+                List<String> found=new java.util.ArrayList<>();
+                for(Object handler:handlers){
+                    int count=q.number(Mui2ClientQa.call(handler,"numRecipes"));
+                    if(count>0)found.add(Mui2ClientQa.call(handler,"getRecipeName")+" x"+count);
+                }
+                q.check(step.get("name").getAsString()+"."+kind,!found.isEmpty(),found.toString());
+            }
+        }
+        else if(op.equals("galleryCorePage")){
+            Object host=Mui2ClientQa.call(s.target("clientWorld"),"getTileEntity|func_147438_o",16,70,48);
+            Object meta=Mui2ClientQa.call(host,"getMetaTileEntity");
+            Object stack=Mui2ClientQa.call(meta,"getStackForm",1L);
+            List<String> lines=new java.util.ArrayList<>();
+            Object written=Mui2ClientQa.call(Mui2ClientQa.type("com.miaokatze.miaokatzecore.api.tooltip.MachineTooltipPages"),
+                "write",stack,meta,lines);
+            q.check(step.get("name").getAsString(),Boolean.TRUE.equals(written)&&!lines.isEmpty(),"Core tooltip "+lines);
+        }
         else if(op.equals("galleryCapture"))capture(step);
         else if(op.equals("galleryLoomSeed"))loomSeed(step);
         else if(op.equals("galleryLoomCapture"))loomCapture(step);
