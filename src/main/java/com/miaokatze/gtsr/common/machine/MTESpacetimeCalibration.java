@@ -358,7 +358,15 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     private void deactivate() {
-        retireCore();
+        deactivate(true);
+    }
+
+    private void deactivate(boolean removeCoreBlock) {
+        if (removeCoreBlock) {
+            retireCore();
+        } else {
+            shutdownCoreForUnload();
+        }
         preheatTicks = 0;
         portalActive = false;
         mBatchedMaintainTicks = 0;
@@ -378,7 +386,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
 
     @Override
     public void onUnload() {
-        deactivate();
+        // GTProxy.onWorldUnload iterates World.loadedTileEntityList directly with processingLoadedTiles == false;
+        // removing the core block here mutates that list and triggers ConcurrentModificationException.
+        deactivate(false);
         super.onUnload();
     }
 
@@ -540,6 +550,15 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         corePositionKnown = true;
         if (newlyTracked) getBaseMetaTileEntity().markDirty();
         return true;
+    }
+
+    private void shutdownCoreForUnload() {
+        if (!corePositionKnown) return;
+        IGregTechTileEntity owner = getBaseMetaTileEntity();
+        TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
+        if (core != null && owner.isServerSide()) {
+            core.shutdown();
+        }
     }
 
     private void retireCore() {
