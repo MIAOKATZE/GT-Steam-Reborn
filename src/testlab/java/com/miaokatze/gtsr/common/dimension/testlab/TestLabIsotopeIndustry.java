@@ -53,6 +53,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
     private long supplied, expectedSteam;
     private static final Setting DENSE = new Setting(700, 500);
     private long expectedCoolant;
+    private int waterPerTick;
     private int stationX, stationZ, detachedAtStart;
     private TestLabReport.Result completed;
 
@@ -225,8 +226,10 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             expectedCoolant = (DENSE.coolantUnits(profile) * ticks + 1999999) / 2000000;
             for (FluidStack part : cycle.recipe.mFluidInputs) if (fuel.fill(part.copy(), true) != part.amount)
                 throw new IllegalStateException("Rejected fuel " + part);
-            supplied = water.fill(GTModHandler.getDistilledWater(4500000), true);
-            if (supplied != 4500000) throw new IllegalStateException("Distilled water " + supplied);
+            // Keep up with the peak dense steam flow so the test measures an uninterrupted warmup.
+            waterPerTick = Math.toIntExact((DENSE.steamAt(profile, 100) * 1000 + 159) / 160);
+            supplied = water.fill(GTModHandler.getDistilledWater(waterPerTick), true);
+            if (supplied != waterPerTick) throw new IllegalStateException("Distilled water " + supplied);
             start = tick;
             phase = 5;
             return null;
@@ -277,7 +280,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                     + coolant.getFluidAmount()
                     + " EU="
                     + energy.getStoredEU());
-            supplied += water.fill(GTModHandler.getDistilledWater(4500000), true);
+            supplied += water.fill(GTModHandler.getDistilledWater(waterPerTick), true);
         }
         return null;
     }

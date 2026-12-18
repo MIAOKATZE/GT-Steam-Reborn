@@ -31,7 +31,10 @@ class IsotopeContracts(unittest.TestCase):
                     available.update(outputs)
             if len(available) == before:
                 break
-        self.assertEqual(internal - available, set(), "Missing source or dependency cycle")
+        # Plutonium separation now yields Rh-103 directly. Only pre-upgrade stock uses this recipe.
+        self.assertEqual(internal - available, {"nuclide_putarget"})
+        legacy, = (r for r in read("recipes") if any(p["key"] == "nuclide_putarget" for p in r["inputs"]))
+        self.assertEqual(legacy["outputs"], [{"key": "nuclide_rh103", "amount": 3}])
         # Coolants are metered by the machine itself, outside the recipe input slots.
         cooled = {r["cold"] for r in read("reactor")["cooling"]}
         media = {s["key"] for s in materials["fluids"] if s["name"] in cooled}
@@ -76,13 +79,13 @@ class IsotopeContracts(unittest.TestCase):
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},
-                         dict(fluids=269, powders=192, decays=117, metals=18))
+                         dict(fluids=272, powders=205, decays=123, metals=18))
         specs = list(itertools.chain.from_iterable(data.values()))
         for field in ("key", "name"):
             self.assertEqual(len(specs), len({s[field].lower() for s in specs}))
         self.assertEqual({s["id"] for s in data["metals"]}, set(range(22000, 22018)))
         self.assertEqual(sum(len(s["forms"]) for s in data["metals"]), 114)
-        self.assertEqual(sum(bool(s["radiation"]) for s in data["fluids"]), 89)
+        self.assertEqual(sum(bool(s["radiation"]) for s in data["fluids"]), 91)
         bound = {s["key"] for s in data["powders"]}
         for spec in data["decays"]:
             if ":" not in spec["target"]:
@@ -92,11 +95,11 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(len(rows), 609)
+        self.assertEqual(len(rows), 651)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual(len(read("reactor")["assembly"]), 4)
         counts = collections.Counter(r["map"] for r in rows)
-        self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation")], [24, 37, 147])
+        self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation")], [24, 37, 160])
         windows = collections.defaultdict(list)
         chances = collections.Counter()
         for r in rows:
@@ -114,13 +117,53 @@ class IsotopeContracts(unittest.TestCase):
             self.assertTrue(0 < p < 9500 or p == 10000)
             chances[liquid, p < 10000] += 1
             windows[source["key"]].append((lo, hi))
-        self.assertEqual(chances[False, True], 35)
-        self.assertEqual(chances[True, True], 9)
+        self.assertEqual(chances[False, True], 41)
+        self.assertEqual(chances[True, True], 11)
         self.assertEqual(chances[True, False], 8)
         self.assertEqual({k: sorted(v) for k, v in windows.items() if len(v) > 1}, {
             "nuclide_ag107": [(220, 260), (620, 780)],
+            "nuclide_zn69": [(100, 140), (280, 320)],
+            "msr_technetium_99": [(220, 260), (520, 570)],
             "nuclide_cd112": [(220, 260), (520, 570)],
         })
+
+    def test_fuel_animation_follows_reactor_role(self):
+        expected = {}
+        for recipe in read("recipes"):
+            inputs, outputs = recipe["inputs"], recipe["outputs"]
+            if recipe["map"] == "reactor":
+                expected[inputs[0]["key"]] = "ridge" if "critical" in recipe["id"] else "flow"
+                expected[outputs[0]["key"]] = "roll"
+                if len(inputs) == 3:
+                    expected[inputs[2]["key"]] = expected[outputs[2]["key"]] = "suspension"
+            if recipe["id"].endswith(("/split", "-split")) and recipe["id"].startswith("gtsr:ev-salt/"):
+                self.assertEqual(inputs[1], {"key": "helium", "amount": inputs[1]["amount"], "fluid": True})
+                expected[outputs[0]["key"]] = "roll"
+        actual = {s["key"]: s["texture"] for s in read("materials")["fluids"] if "texture" in s}
+        self.assertEqual(actual, expected)
+        self.assertEqual(collections.Counter(actual.values()), dict(flow=6, ridge=6, suspension=12, roll=12))
+        for style, frames in dict(flow=20, ridge=20, suspension=24, roll=16).items():
+            png = ASSETS / f"textures/blocks/fluids/isotope/{style}.png"
+            self.assertEqual(struct.unpack(">II", png.read_bytes()[16:24]), (16, 16 * frames))
+            animation = json.loads(png.with_suffix(".png.mcmeta").read_text())["animation"]
+            if "frames" in animation:
+                self.assertEqual([f["index"] for f in animation["frames"]], list(range(frames)))
+                self.assertTrue(all(f["time"] > 0 for f in animation["frames"]))
+            else:
+                self.assertEqual(animation["frametime"], 2)
+
+    def test_recovery_byproducts_and_activation(self):
+        rows = {r["id"]: r for r in read("recipes")}
+        for source, alloy, key in (("enq-assay-tail-s2", "duranos", "nuclide_os184"),
+                                   ("tib-trace-s2", "matrix", "nuclide_pt190_molten")):
+            product, = (p for p in rows["gtsr:ev-salt/" + source]["outputs"] if p["key"] == key)
+            self.assertNotIn("chance", product)
+            self.assertIn(key, {p["key"] for p in rows[f"gtsr:metals/{alloy}-abs"]["inputs"]})
+            self.assertFalse(any(p["key"] == key for r in rows.values() if r["map"] == "activation"
+                                 for p in r["outputs"]))
+        osmium = rows["gtsr:isotope/convert-activate-os190"]
+        self.assertEqual(osmium["nke_range"], 9800820)
+        self.assertEqual(osmium["outputs"], [{"key": "nuclide_os191", "amount": 1, "chance": 2500}])
 
     def test_structure_and_motion(self):
         rows = (ROOT / "reactor.shape").read_text(encoding="ascii").splitlines()

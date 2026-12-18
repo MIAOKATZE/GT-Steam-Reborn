@@ -33,7 +33,7 @@ public final class IsotopeRegistryChecks {
             if (count != 1) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
         }
         if (IsotopeRecipes.ACTIVATION.getAllRecipes()
-            .size() != 147
+            .size() != 160
             || IsotopeRecipes.stellar()
                 .size() != 37)
             throw new IllegalStateException("Missing isotope operations");

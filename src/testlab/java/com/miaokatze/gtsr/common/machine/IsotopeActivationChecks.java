@@ -49,10 +49,11 @@ public final class IsotopeActivationChecks {
                 }
             }
         }
-        if (chance != 44 || fluidChance != 9) throw new IllegalStateException("Lost activation chances");
-        for (String key : new String[] { "nuclide_ag107", "nuclide_cd112" }) {
+        if (chance != 52 || fluidChance != 11) throw new IllegalStateException("Lost activation chances");
+        for (String key : new String[] { "nuclide_ag107", "nuclide_cd112", "nuclide_zn69", "msr_technetium_99" }) {
             var stack = IsotopeMaterials.item(key, 0, 1);
-            var gap = MTEIsotopeSource.activationLogic(() -> 400, () -> 1, () -> 1200)
+            var gap = MTEIsotopeSource
+                .activationLogic(() -> key.equals("nuclide_zn69") ? 200 : 400, () -> 1, () -> 1200)
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
@@ -77,6 +78,6 @@ public final class IsotopeActivationChecks {
                 .wasSuccessful() || batch.getCurrentParallels() != count || batch.getCalculatedEut() != power * count)
                 throw new IllegalStateException("Coil " + coil);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope activation verified: 294 boundaries, 2 gaps, 14 coils, 44 chances");
+        GTSteamReborn.LOG.info("[GTSR] isotope activation verified: 320 boundaries, 4 gaps, 14 coils, 52 chances");
     }
 }

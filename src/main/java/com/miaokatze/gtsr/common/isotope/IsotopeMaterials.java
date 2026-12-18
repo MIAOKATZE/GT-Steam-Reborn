@@ -12,6 +12,7 @@ import java.util.Objects;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -41,7 +42,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
     private static final class Spec {
 
-        String key, name, en, formula, target, mode;
+        String key, name, en, formula, target, mode, texture;
         int rgb, radiation, seconds, meta, temperature, id, mass, voltage, protons, neutrons;
         boolean gas;
         String[] forms;
@@ -129,7 +130,9 @@ public final class IsotopeMaterials implements IMaterialHandler {
             Materials material = builder.constructMaterial();
             if (material.mMetaItemSubID != -1 || FLUIDS.put(s.key, material) != null)
                 throw new IllegalStateException(s.name);
-            Fluid fluid = ProsperityNativeFluids.register(material, s.gas, s.temperature);
+            ResourceLocation texture = s.texture == null ? null
+                : new ResourceLocation("gtsr", "fluids/isotope/" + s.texture);
+            Fluid fluid = ProsperityNativeFluids.register(material, s.gas, s.temperature, texture);
             if (s.radiation > 0) RADIOACTIVE.add(fluid);
         }
     }

@@ -213,6 +213,18 @@ public final class IsotopeRecipes {
 
     private static RecipeMap<?> nativeMap(String key) {
         switch (key) {
+            case "sifterRecipes":
+                return RecipeMaps.sifterRecipes;
+            case "autoclaveRecipes":
+                return RecipeMaps.autoclaveRecipes;
+            case "fluidHeaterRecipes":
+                return RecipeMaps.fluidHeaterRecipes;
+            case "mixerNonCellRecipes":
+                return RecipeMaps.mixerNonCellRecipes;
+            case "electrolyzerRecipes":
+                return RecipeMaps.electrolyzerRecipes;
+            case "chemicalReactorRecipes":
+                return RecipeMaps.chemicalReactorRecipes;
             case "mixerRecipes":
                 return RecipeMaps.mixerRecipes;
             case "multiblockChemicalReactorRecipes":

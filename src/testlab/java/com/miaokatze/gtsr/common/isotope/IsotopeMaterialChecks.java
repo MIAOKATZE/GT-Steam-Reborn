@@ -73,6 +73,6 @@ public final class IsotopeMaterialChecks {
                         && plate.isItemEqual(r.mOutputs[0])))
                 throw new IllegalStateException("Missing plate route " + key);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope materials: 269 GT display stacks, 309 ore bindings, 18 metal routes");
+        GTSteamReborn.LOG.info("[GTSR] isotope materials: 272 GT display stacks, 328 ore bindings, 18 metal routes");
     }
 }
