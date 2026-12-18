@@ -143,6 +143,10 @@ public final class IsotopeRegistryChecks {
                 int ticks = duration[f];
                 if (cycle == null || cycle.recipe.mDuration != ticks || cycle.boosted != boost)
                     throw new IllegalStateException("Invalid cycle " + id);
+                int multiplier = (critical ? 2 : 1) * (boost ? 5 : 1);
+                if (cycle.recipe.mSpecialValue != multiplier
+                    || cycle.recipe.getMetadataOrDefault(ReactorRecipes.BASE_STEAM, 0L) != heat[f] * multiplier)
+                    throw new IllegalStateException("NEI steam " + id);
                 for (int m = 0; m < 6; m++) {
                     for (int i = 0; i < 5; i++) {
                         var setting = ThermalCycle.Setting.legacy(m);

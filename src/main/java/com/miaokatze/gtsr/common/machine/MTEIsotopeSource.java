@@ -323,8 +323,11 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             protected CheckRecipeResult validateRecipe(GTRecipe recipe) {
                 int range = recipe.getMetadataOrDefault(GTRecipeConstants.NKE_RANGE, 0);
                 int selected = energy.getAsInt();
-                return selected >= range % 10000 && selected <= range / 10000 ? CheckRecipeResultRegistry.SUCCESSFUL
-                    : CheckRecipeResultRegistry.NO_RECIPE;
+                if (selected < range % 10000 || selected > range / 10000) return CheckRecipeResultRegistry.NO_RECIPE;
+                int lane = ActivationPower.power(selected, cap.getAsInt(), coil.getAsInt());
+                // GT rounds up again after multiplying the ratio by base EU/t and parallel count.
+                euModifier = Math.nextDown((double) lane / recipe.mEUt);
+                return CheckRecipeResultRegistry.SUCCESSFUL;
             }
 
             @Override
@@ -333,8 +336,6 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             }
         }.noRecipeCaching()
             .setMaxParallelSupplier(() -> coil.getAsInt() * 8)
-            .setEuModifierSupplier(
-                () -> ActivationPower.power(energy.getAsInt(), cap.getAsInt(), coil.getAsInt()) / 512d)
             .setSpeedBonusSupplier(() -> (21 - coil.getAsInt()) / 20d);
     }
 

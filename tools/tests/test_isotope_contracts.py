@@ -57,7 +57,7 @@ class IsotopeContracts(unittest.TestCase):
                     self.assertTrue(all(b["probe"] == b["xMax"] for b in plots))
                 if machine == "SingularityNeutronSource":
                     common, = tables
-                    self.assertEqual([b["yMax"] for b in plots], [2, 871, 27872])
+                    self.assertEqual([b["yMax"] for b in plots], [2, 6528, 208896])
                     self.assertEqual([b["series"][0]["model"] for b in plots],
                                      ["activationFactor", "activationLane", "activationFull"])
                     self.assertEqual([row[1:] for row in common],
@@ -109,7 +109,8 @@ class IsotopeContracts(unittest.TestCase):
                 continue
             hi, lo = divmod(r["nke_range"], 10000)
             self.assertTrue(30 <= lo <= hi <= 1200)
-            self.assertEqual(r["eut"], 512)
+            self.assertEqual((lo - 1) // 200, (hi - 1) // 200)
+            self.assertEqual(r["eut"], (240, 960, 3840, 15360, 61440, 245760)[(hi - 1) // 200])
             source, = r["inputs"]
             result, = r["outputs"]
             self.assertEqual(source["amount"], result["amount"])

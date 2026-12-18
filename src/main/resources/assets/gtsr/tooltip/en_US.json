@@ -14925,7 +14925,7 @@
             "yLabel": "Per lane (EU/t)",
             "xMin": 30,
             "xMax": 600,
-            "yMax": 871,
+            "yMax": 6528,
             "probe": 600,
             "xTicks": [
               0,
@@ -14936,12 +14936,12 @@
             ],
             "yTicks": [
               0,
-              435.5,
-              871
+              3264.0,
+              6528
             ],
             "series": [
               {
-                "name": "512 EU/t × factor × 85%, rounded up",
+                "name": "Recipe EU/t × factor × 85%, rounded up",
                 "model": "activationLane",
                 "color": "0x50DDCE"
               }
@@ -14955,7 +14955,7 @@
             "yLabel": "Full load (EU/t)",
             "xMin": 30,
             "xMax": 600,
-            "yMax": 27872,
+            "yMax": 208896,
             "probe": 600,
             "xTicks": [
               0,
@@ -14966,8 +14966,8 @@
             ],
             "yTicks": [
               0,
-              13936.0,
-              27872
+              104448.0,
+              208896
             ],
             "series": [
               {
@@ -14987,7 +14987,7 @@
           },
           {
             "type": "line",
-            "text": "§eCoil I§r  8 lanes, base 512 EU/t each. Each tier adds 8 lanes."
+            "text": "§eCoil I§r  8 lanes, +8 per tier. See NEI for base EU/t per lane."
           },
           {
             "type": "line",
@@ -15138,7 +15138,7 @@
             "yLabel": "Per lane (EU/t)",
             "xMin": 30,
             "xMax": 600,
-            "yMax": 871,
+            "yMax": 6528,
             "probe": 600,
             "xTicks": [
               0,
@@ -15149,12 +15149,12 @@
             ],
             "yTicks": [
               0,
-              435.5,
-              871
+              3264.0,
+              6528
             ],
             "series": [
               {
-                "name": "512 EU/t × factor × 85%, rounded up",
+                "name": "Recipe EU/t × factor × 85%, rounded up",
                 "model": "activationLane",
                 "color": "0x50DDCE"
               }
@@ -15168,7 +15168,7 @@
             "yLabel": "Full load (EU/t)",
             "xMin": 30,
             "xMax": 600,
-            "yMax": 27872,
+            "yMax": 208896,
             "probe": 600,
             "xTicks": [
               0,
@@ -15179,8 +15179,8 @@
             ],
             "yTicks": [
               0,
-              13936.0,
-              27872
+              104448.0,
+              208896
             ],
             "series": [
               {
@@ -15200,7 +15200,7 @@
           },
           {
             "type": "line",
-            "text": "§eCoil I§r  8 lanes, base 512 EU/t each. Each tier adds 8 lanes."
+            "text": "§eCoil I§r  8 lanes, +8 per tier. See NEI for base EU/t per lane."
           },
           {
             "type": "line",

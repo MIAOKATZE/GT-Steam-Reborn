@@ -4,7 +4,6 @@
 package com.miaokatze.gtsr.common.isotope;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +17,8 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.recipe.RecipeMetadataKey;
+import gregtech.api.recipe.metadata.SimpleRecipeMetadataKey;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 
@@ -60,6 +61,8 @@ public final class ReactorRecipes {
         int[] costs;
     }
 
+    static final RecipeMetadataKey<Long> BASE_STEAM = SimpleRecipeMetadataKey.create(Long.class, "gtsr.base_steam");
+
     private static final Data DATA = IsotopeMaterials.read("reactor", Data.class);
     public static final Map<String, Cycle> CYCLES = new LinkedHashMap<>();
     public static final RecipeMap<RecipeMapBackend> MAP = RecipeMapBuilder
@@ -73,8 +76,8 @@ public final class ReactorRecipes {
                 return super.containsInput(f);
             }
         })
-        .maxIO(0, 0, 3, 3)
-        .neiSpecialInfoFormatter(info -> Collections.singletonList(info.recipe.mSpecialValue + "×"))
+        .maxIO(0, 0, 6, 6)
+        .frontend(IsotopeFrontend::reactor)
         .build();
 
     public static Cooling coolant(int index) {
@@ -101,7 +104,7 @@ public final class ReactorRecipes {
                 if (flow % 2000 != 0) throw new IllegalArgumentException("Non-integral base coolant rate: " + id);
                 profiles[n] = new ThermalCycle.Fuel(
                     recipe.mDuration,
-                    fuel.heat * multiplier * (100 + medium.bonus) / 100,
+                    recipe.getMetadataOrDefault(BASE_STEAM, 0L) * (100 + medium.bonus) / 100,
                     flow / 2000);
             }
         }
@@ -119,6 +122,7 @@ public final class ReactorRecipes {
             if (r.id.startsWith(f.id) && (family == null || f.id.length() > family.id.length())) family = f;
         if (family == null || CYCLES.containsKey(r.id)) throw new IllegalArgumentException(r.id);
         var builder = r.builder()
+            .metadata(BASE_STEAM, Math.multiplyExact(family.heat, r.multiplier))
             .specialValue(r.multiplier);
         // A matching suspension takes priority over the unboosted recipe. A GT subset collision is allowed only within
         // the same fuel pair.

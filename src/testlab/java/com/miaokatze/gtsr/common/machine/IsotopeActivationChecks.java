@@ -26,11 +26,13 @@ public final class IsotopeActivationChecks {
             }
             int range = recipe.getMetadataOrDefault(GTRecipeConstants.NKE_RANGE, 0);
             for (int bound : new int[] { range % 10000, range / 10000 }) {
+                if (recipe.mEUt != ActivationPower.baseEUt(bound))
+                    throw new IllegalStateException("Base EU/t " + bound);
                 var logic = MTEIsotopeSource.activationLogic(() -> bound, () -> 1, () -> 1200)
                     .setMachine(machine)
                     .setVoidProtection(false, false)
                     .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                    .setAvailableVoltage(1024)
+                    .setAvailableVoltage(524288)
                     .setAvailableAmperage(1);
                 if (liquid) logic.setInputFluids(recipe.mFluidInputs[0].copy());
                 else logic.setInputItems(recipe.mInputs[0].copy());
@@ -57,7 +59,7 @@ public final class IsotopeActivationChecks {
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                .setAvailableVoltage(1024)
+                .setAvailableVoltage(524288)
                 .setAvailableAmperage(1)
                 .setInputItems(stack);
             if (gap.process()
@@ -71,7 +73,7 @@ public final class IsotopeActivationChecks {
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
-                .setAvailableVoltage(1024L * count)
+                .setAvailableVoltage((long) power * count)
                 .setAvailableAmperage(1)
                 .setInputItems(IsotopeMaterials.item("nuclide_ag107", 0, count + 1));
             if (!batch.process()

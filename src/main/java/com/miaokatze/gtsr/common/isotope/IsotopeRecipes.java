@@ -37,11 +37,10 @@ public final class IsotopeRecipes {
                 return isSource(item, true) || isSource(item, false) || super.containsInput(item);
             }
         })
-        .maxIO(1, 1, 1, 1)
-        .neiSpecialInfoFormatter(info -> {
-            int range = info.recipe.getMetadataOrDefault(GTRecipeConstants.NKE_RANGE, 0);
-            return Collections.singletonList("NKE " + range % 10000 + " – " + range / 10000 + " MeV");
-        })
+        .maxIO(9, 9, 1, 1)
+        .dontUseProgressBar()
+        .addSpecialTexture(73, 22, 31, 21, goodgenerator.client.GUI.GGUITextures.PICTURE_NEUTRON_ACTIVATOR)
+        .frontend(IsotopeFrontend::source)
         .build();
 
     public static boolean isSource(ItemStack item, boolean critical) {
@@ -53,8 +52,12 @@ public final class IsotopeRecipes {
 
     private static void activate(Entry r) {
         int low = r.nke_range % 10000, high = r.nke_range / 10000;
-        if (low < 30 || high < low || high > 1200 || r.eut != 512 || r.inputs.length != 1 || r.outputs.length != 1)
-            throw new IllegalArgumentException(r.id);
+        if (low < 30 || high < low
+            || high > 1200
+            || r.eut != ActivationPower.baseEUt(high)
+            || r.eut != ActivationPower.baseEUt(low)
+            || r.inputs.length != 1
+            || r.outputs.length != 1) throw new IllegalArgumentException(r.id);
         GTRecipeBuilder builder = r.builder();
         Port input = r.inputs[0];
         for (GTRecipe other : ACTIVATION.getAllRecipes()) {

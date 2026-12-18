@@ -46,11 +46,14 @@ class IsotopeControlsTest {
     @Test
     void powerIsMonotoneForEveryCeilingAndCoil() {
         for (int cap = 200; cap <= 1200; cap += 200) {
+            int base = new int[] { 240, 960, 3840, 15360, 61440, 245760 }[cap / 200 - 1];
+            assertEquals(base, ActivationPower.baseEUt(cap - 199));
+            assertEquals(base, ActivationPower.baseEUt(cap));
             assertEquals(1d, ActivationPower.coefficient(30, cap));
             assertEquals(2d, ActivationPower.coefficient(cap, cap));
             for (int coil = 1; coil <= 14; coil++) for (int e = 30; e < cap; e++)
                 assertTrue(ActivationPower.power(e, cap, coil) <= ActivationPower.power(e + 1, cap, coil));
         }
-        assertEquals(871, ActivationPower.power(600, 600, 4));
+        assertEquals(6528, ActivationPower.power(600, 600, 4));
     }
 }
