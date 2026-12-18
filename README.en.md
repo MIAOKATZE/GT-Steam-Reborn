@@ -43,14 +43,6 @@
 
 ## Steam Foundations &amp; Reinforced Processing
 
-Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting, steelmaking, ammonia synthesis with waste-heat recovery, kinetic processing arrays, and cross-dimensional atmospheric extraction.
-
-- **Large Coke Oven (T1–T6)**: Six tiers of parallel coking for steady coke and creosote production.
-- **Large Steam Furnace (T1–T6)**: Six-tier high-parallel steam smelting with 4x superheated steam overclocking.
-- **Reinforced Brick Blast Furnace · Siemens-Martin Furnace · Ammonia Plant**: Steam-free iron smelting scaling with heat, superheated-steam steelmaking, and 7-tier catalyzed ammonia synthesis recovering waste heat back into superheated steam.
-- **Kinetic Processing Array (T1–T5)**: Steel to Tungstensteel multi-function steam processing arrays.
-- **Air Compressor &amp; Atmospheric Centrifuge (T1–T6)**: Dimension-aware gas intake (Overworld, Nether, Prosperity Dry Riverbed) paired with atmospheric fractionation.
-
 <p align="center">
   <a href="README/renders/MTELargeCokeOven-T1.png"><img src="README/renders/MTELargeCokeOven-T1.png" width="15%" alt="Bronze Large Coke Oven"></a>
   <a href="README/renders/MTELargeCokeOven-T2.png"><img src="README/renders/MTELargeCokeOven-T2.png" width="15%" alt="Steel Large Coke Oven"></a>
@@ -71,12 +63,16 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
   <em>Large Steam Furnace · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
+**Large Coke Ovens (T1–T6)** and **Large Steam Furnaces (T1–T6)** scale parallel coking and smelting across six material tiers, with 4× superheated steam overclocking on steam furnaces.
+
 <p align="center">
   <a href="README/renders/MTEReinforcedBrickBlastFurnace.png"><img src="README/renders/MTEReinforcedBrickBlastFurnace.png" height="240" alt="Reinforced Brick Blast Furnace"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/MTESiemensMartinFurnace.png"><img src="README/renders/MTESiemensMartinFurnace.png" height="240" alt="Siemens-Martin Furnace"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/MTEAmmoniaPlant.png"><img src="README/renders/MTEAmmoniaPlant.png" height="240" alt="Ammonia Plant"></a><br>
   <em>Reinforced Brick Blast Furnace · Siemens-Martin Furnace · Ammonia Plant</em>
 </p>
+
+**Reinforced Brick Blast Furnace** smelts iron without steam and scales parallelism with heat; **Siemens-Martin Furnace** refines steel using superheated steam; **Ammonia Plant** pairs 7-tier catalysts with waste-heat superheated steam recovery.
 
 <p align="center">
   <a href="README/renders/MTEKineticProcessingArray.png"><img src="README/renders/MTEKineticProcessingArray.png" width="18%" alt="Steel Kinetic Processing Array"></a>
@@ -86,6 +82,8 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
   <a href="README/renders/MTEKineticProcessingArray-T5.png"><img src="README/renders/MTEKineticProcessingArray-T5.png" width="18%" alt="Tungstensteel Kinetic Processing Array"></a><br>
   <em>Kinetic Processing Array · Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
+
+**Kinetic Processing Arrays (T1–T5)** consolidate core steam processing lines from Steel through Tungstensteel with animated mechanical parts.
 
 <p align="center">
   <a href="README/renders/MTEAirCompressor-T1.png"><img src="README/renders/MTEAirCompressor-T1.png" width="15%" alt="Bronze Air Compressor"></a>
@@ -107,14 +105,11 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
   <em>Atmospheric Centrifuge · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
+**Air Compressors (T1–T6)** harvest dimension-specific atmospheres (Overworld air, Nether air, Prosperity Depleted Breath) for fractionation in **Atmospheric Centrifuges (T1–T6)**.
+
 ---
 
 ## Water, Geothermal, Solar &amp; Mechanical Compression
-
-- **Steam Fluid Drill (T1–T6)**: Power-free underground pumping for water, lava, and oil veins.
-- **Large Geothermal Steam Boiler (T1–T6)**: Six tiers of lava-fired steam generation, upgradeable to superheated steam with the Geothermal Overheat Chip.
-- **Large Solar Overpressure Array (T1–T3)**: Gold/Bronze, Nickel/Steel, and Silver/Steel rooftop solar arrays outputting up to superheated steam.
-- **Self-Driven Mechanical Steam Compressor (T1–T2)**: Compresses standard steam into superheated steam with distilled water byproduct, requiring zero electricity.
 
 <p align="center">
   <a href="README/renders/MTESteamFluidDrill-T1.png"><img src="README/renders/MTESteamFluidDrill-T1.png" width="15%" alt="Bronze Steam Fluid Drill"></a>
@@ -136,6 +131,8 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
   <em>Large Geothermal Steam Boiler · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
+**Steam Fluid Drills (T1–T6)** pump water, lava, and oil veins without electricity; **Large Geothermal Steam Boilers (T1–T6)** turn lava into steam and upgrade to superheated steam with the Geothermal Overheat Chip.
+
 <p align="center">
   <a href="README/renders/MTELargeSolarOverpressureArray-T1.png"><img src="README/renders/MTELargeSolarOverpressureArray-T1.png" width="30%" alt="Gold & Bronze Solar Array"></a>
   <a href="README/renders/MTELargeSolarOverpressureArray-T2.png"><img src="README/renders/MTELargeSolarOverpressureArray-T2.png" width="30%" alt="Nickel & Steel Solar Array"></a>
@@ -149,6 +146,8 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
   <em>Self-Driven Mechanical Steam Compressor · Bronze, Steel</em>
 </p>
 
+**Large Solar Overpressure Arrays (T1–T3)** harvest rooftop sunlight up to superheated steam; **Self-Driven Mechanical Steam Compressors (T1–T2)** compress standard steam into superheated steam with distilled water byproduct and zero EU cost.
+
 ---
 
 <a id="power"></a>
@@ -156,8 +155,6 @@ Six structural tiers from Bronze to Tungstensteel spanning coking, bulk smelting
 ## Steam Power Generation
 
 ### Heavy Steam Turbine
-
-Six tiers from Bronze to Tungstensteel with multi-amp dynamo support and visible spinning rotors—scaling baseline output at 100% efficiency from **256 EU/t** up to **32,768 EU/t**.
 
 <p align="center">
   <a href="README/renders/MTEHeavySteamTurbine-T1.png"><img src="README/renders/MTEHeavySteamTurbine-T1.png" width="15%" alt="Bronze Heavy Steam Turbine"></a>
@@ -169,29 +166,33 @@ Six tiers from Bronze to Tungstensteel with multi-amp dynamo support and visible
   <em>Heavy Steam Turbine · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
+Six tiers from Bronze to Tungstensteel with multi-amp dynamo support and visible spinning rotors—scaling baseline output at 100% efficiency from **256 EU/t** up to **32,768 EU/t**.
+
 ### Mega Steam Turbine Array
 
-Expandable dual-rotor power plant spanning five material tiers (Steel to Tungstensteel) and **1–5 axial ring sections** (+12 blocks per section). Accepts standard, superheated, supercritical, and dense steam variants with live consumption/output metering and overlimit upgrade chips.
-
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" width="760" alt="Tungstensteel Mega Steam Turbine Array (5 Rings)"></a><br>
+  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" width="720" alt="Tungstensteel Mega Steam Turbine Array (5 Rings)"></a><br>
   <em>Tungstensteel Mega Steam Turbine Array · 5 Ring Sections, UHV Casings</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" width="760" alt="1-Ring Steel vs 5-Ring Tungstensteel Scale Comparison"></a><br>
+  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" width="720" alt="1-Ring Steel vs 5-Ring Tungstensteel Scale Comparison"></a><br>
   <em>Scale Comparison · 1-Ring Steel vs. 5-Ring Tungstensteel (48-block length difference)</em>
 </p>
 
+Expandable dual-rotor power plant spanning five material tiers (Steel to Tungstensteel) and **1–5 axial ring sections** (+12 blocks per section), accepting standard, superheated, supercritical, and dense steam variants.
+
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="680" alt="Dual Rotor Front Close-Up"></a><br>
+  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="640" alt="Dual Rotor Front Close-Up"></a><br>
   <em>Dual-Rotor Front Close-Up</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/turbine-meter-en.png"><img src="README/ui/turbine-meter-en.png" width="540" alt="Mega Steam Turbine Metering UI"></a><br>
+  <a href="README/ui/turbine-meter-en.png"><img src="README/ui/turbine-meter-en.png" width="460" alt="Mega Steam Turbine Metering UI"></a><br>
   <em>Live Metering UI · Steam Flow, EU/t Output &amp; Efficiency</em>
 </p>
+
+Equipped with dual animated rotors, real-time consumption/output metering, and Cycle Overlimit Chip support.
 
 ---
 
@@ -200,8 +201,6 @@ Expandable dual-rotor power plant spanning five material tiers (Steel to Tungste
 ## Cross-Dimensional Storage Hubs &amp; Remote Operations
 
 ### Steam Hub Array &amp; Water Hub Array
-
-Six tiers each from Bronze to Tungstensteel. **Steam Hub Arrays** centralize base-wide steam distribution while **Water Hub Arrays** store any single fluid. Upgraded with Singularity Chips, they link cross-dimensionally to cache nodes and singularity hatches with per-node rate limits, capacity caps, and safe teleportation.
 
 <p align="center">
   <a href="README/renders/MTESteamHubArray-T1.png"><img src="README/renders/MTESteamHubArray-T1.png" width="15%" alt="Bronze Steam Hub Array"></a>
@@ -228,9 +227,9 @@ Six tiers each from Bronze to Tungstensteel. **Steam Hub Arrays** centralize bas
   <em>Hub Terminal · Live Storage, Transfer Rate Caps, Direction &amp; Coordinates</em>
 </p>
 
-### Singularity Drilling Hub &amp; Remote Worker Nodes
+Six tiers each from Bronze to Tungstensteel. **Steam Hub Arrays** centralize base-wide steam distribution while **Water Hub Arrays** store any single fluid. Upgraded with Singularity Chips, they link cross-dimensionally to cache nodes and singularity hatches with per-node rate limits, capacity caps, and safe teleportation.
 
-Superheated-steam cross-dimensional resource harvesting center pairing **Singularity Mining Nodes (5 upgrade tiers)** and **Singularity Drilling Nodes (4 upgrade tiers)** with built-in remote chunk loading.
+### Singularity Drilling Hub &amp; Remote Worker Nodes
 
 <p align="center">
   <a href="README/renders/MTESingularityDrillingHub.png"><img src="README/renders/MTESingularityDrillingHub.png" height="290" alt="Singularity Drilling Hub"></a><br>
@@ -247,6 +246,8 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
   <em>Remote Worker Control · Start/Stop, Tier Upgrades &amp; Pipe Recovery</em>
 </p>
 
+Superheated-steam cross-dimensional resource harvesting center pairing **Singularity Mining Nodes (5 upgrade tiers)** and **Singularity Drilling Nodes (4 upgrade tiers)** with built-in remote chunk loading.
+
 ---
 
 <a id="process"></a>
@@ -254,10 +255,6 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
 ## Crust Excavation &amp; Joint Processing Center
 
 ### Crust Steam Borer · Crust Matter Aggregator · Vein Steam Pyrolyzer
-
-- **Crust Steam Borer (T1–T6)**: Dimension-specific ore extraction across six tiers.
-- **Crust Matter Aggregator (T1–T5)**: Targeted cross-dimensional ore aggregation.
-- **Vein Steam Pyrolyzer (T1–T6)**: Re-injects fluids underground to replenish existing fluid veins, supported by T1–T3 upgrade chips.
 
 <p align="center">
   <a href="README/renders/MTECrustSteamBorer.png"><img src="README/renders/MTECrustSteamBorer.png" width="15%" alt="Bronze Crust Steam Borer"></a>
@@ -288,17 +285,17 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
   <em>Vein Steam Pyrolyzer · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
+**Crust Steam Borers (T1–T6)** extract dimension-specific ores; **Crust Matter Aggregators (T1–T5)** target cross-dimensional veins; **Vein Steam Pyrolyzers (T1–T6)** re-inject fluids underground to replenish existing fluid veins with T1–T3 upgrade chips.
+
 ### Joint Link Integration Center
 
-Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel towers with up to six sectors. Combine **12 processing modules, 4 booster modules (parallel/speed/yield/steam-saving), and 1 logistics module** in a visual graph editor for ore processing, petrochemistry, metallurgy, and chemistry.
-
 <p align="center">
-  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="600" alt="Bronze Tower and First Sector"></a><br>
+  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="580" alt="Bronze Tower and First Sector"></a><br>
   <em>Bronze Central Tower &amp; First Sector</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" width="760" alt="Full Six-Sector Tungstensteel Ring"></a><br>
+  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" width="720" alt="Full Six-Sector Tungstensteel Ring"></a><br>
   <em>Tungstensteel Central Tower with Six Completed Sectors</em>
 </p>
 
@@ -317,6 +314,8 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
   <em>Visual Process Graphs · Multi-Step Chaining, Live Performance &amp; Throughput Stats</em>
 </p>
 
+Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel towers with up to six sectors. Combine **12 processing modules, 4 booster modules (parallel/speed/yield/steam-saving), and 1 logistics module** in a visual graph editor for ore processing, petrochemistry, metallurgy, and chemistry.
+
 ---
 
 <a id="singularity"></a>
@@ -324,9 +323,6 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
 ## Dense Steam, Singularity Tech &amp; Isotope Nuclear Duo
 
 ### Thermochemical Dense Steam Generator &amp; Dense State Manipulator
-
-- **Thermochemical Dense Steam Generator (TCDS)**: Co-fires gas and liquid fuels with a live flow-efficiency curve terminal and direct 1000:1 dense steam output.
-- **Dense State Manipulator**: Compresses and decompresses standard, superheated, and supercritical steam at 1000:1 using entangled or critical singularities.
 
 <p align="center">
   <a href="README/renders/MTEThermochemicalDenseSteamGenerator.png"><img src="README/renders/MTEThermochemicalDenseSteamGenerator.png" height="280" alt="Thermochemical Dense Steam Generator"></a>&nbsp;&nbsp;&nbsp;&nbsp;
@@ -339,10 +335,9 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
   <em>Flow Terminal · Real-Time Combustion Efficiency Curve</em>
 </p>
 
-### Steam Singularity Entangler &amp; Critical Singularity Stabilizer
+**Thermochemical Dense Steam Generator (TCDS)** co-fires gas and liquid fuels with a live flow-efficiency terminal and direct 1000:1 dense steam output; **Dense State Manipulator** compresses and decompresses standard, superheated, and supercritical steam at 1000:1 using entangled or critical singularities.
 
-- **Steam Singularity Entangler**: Condenses standard, superheated, or supercritical steam into **Steam Entangled Singularities** with up to 500% overlimit tuning.
-- **Critical Singularity Stabilizer**: Condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
+### Steam Singularity Entangler &amp; Critical Singularity Stabilizer
 
 <p align="center">
   <a href="README/renders/MTESteamSingularityEntangler.png"><img src="README/renders/MTESteamSingularityEntangler.png" height="280" alt="Steam Singularity Entangler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
@@ -360,6 +355,8 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
   <em>Critical Singularity Stabilizer · Four-Axis Telemetry Including Dimensional Tearing</em>
 </p>
 
+**Steam Singularity Entangler** condenses non-dense steam into **Steam Entangled Singularities** with up to 500% overlimit tuning; **Critical Singularity Stabilizer** condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
+
 ### Singularity-Confined Isotope Duo (NEW)
 
 A complete nuclear isotope activation and thermodynamic fluid-fuel steam cycle spanning **6 isotope families (Thorium, Uranium, Plutonium, Naquadah, Naquadria, and Tiberium)**:
@@ -374,8 +371,6 @@ A complete nuclear isotope activation and thermodynamic fluid-fuel steam cycle s
 ## Age of Prosperity: Dimension, Six Fluid Lines &amp; Portable Weapons
 
 ### Spacetime Calibration &amp; Exploration
-
-Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and **Spacetime Singularity Calibration Engineering**, equipped with the **Spacetime Anchor Beacon** and **Survey Compass**. Explore five biomes (Plains, Forest, Desert, Swamp, and **Dry Riverbed**) filled with mechanical ruins, encounters, unlockable chapters of the **History of the Age of Prosperity**, and 12 historical relics.
 
 <p align="center">
   <a href="README/Prosperity-Landscape.png"><img src="README/Prosperity-Landscape.png" width="760" alt="Prosperity Dimension Landscape"></a><br>
@@ -392,6 +387,8 @@ Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and *
   <a href="README/renders/MTESpacetimeSingularityCalibration.png"><img src="README/renders/MTESpacetimeSingularityCalibration.png" height="280" alt="Spacetime Singularity Calibration Engineering"></a><br>
   <em>Spacetime Singularity Altar · Spacetime Singularity Calibration Engineering</em>
 </p>
+
+Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and **Spacetime Singularity Calibration Engineering**, equipped with the **Spacetime Anchor Beacon** and **Survey Compass**, spanning five biomes (Plains, Forest, Desert, Swamp, and **Dry Riverbed**) filled with mechanical ruins and encounters.
 
 <p align="center">
   <a href="README/ui/journal-en.png"><img src="README/ui/journal-en.png" width="660" alt="History of the Age of Prosperity Journal UI"></a><br>
@@ -414,6 +411,8 @@ Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and *
   <em>12 Relics of the Age of Prosperity</em>
 </p>
 
+Collect **12 historical relics** across ruins to unlock chronicle chapters and progression rewards inside the **History of the Age of Prosperity** journal.
+
 ### Six Fluid Processing Lines
 
 - **Wasteland Sigh**: Acid synthesis and acid-associated mineral liquors.
@@ -425,8 +424,6 @@ Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and *
 
 ### Portable Weapons
 
-Four multi-mode portable weapons—**LM12 Rotary Machine Gun (LV)**, **T20 Portable Autocannon (MV)**, **QLZ04 Portable Grenade Launcher (HV)**, and **Project 107 Singularity Controller (EV)**—complete with standard and self-regenerating LuV Mimetic ammo packs, custom HUD telemetry, standard weapon enchantments, and five exclusive singularity enchantments for Project 107.
-
 <p align="center">
   <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12"></a>
   <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20"></a>
@@ -435,18 +432,13 @@ Four multi-mode portable weapons—**LM12 Rotary Machine Gun (LV)**, **T20 Porta
   <em>LM12 · T20 · QLZ04 · Project 107 Singularity Controller</em>
 </p>
 
+Four multi-mode portable weapons—**LM12 Rotary Machine Gun (LV)**, **T20 Portable Autocannon (MV)**, **QLZ04 Portable Grenade Launcher (HV)**, and **Project 107 Singularity Controller (EV)**—with standard and self-regenerating LuV Mimetic ammo packs, custom HUD telemetry, standard weapon enchantments, and five exclusive singularity enchantments for Project 107.
+
 ---
 
 <a id="critical"></a>
 
 ## Critical Engineering &amp; Mimetic Loom
-
-Four endgame critical megastructures constructed, repaired, and dismantled stage-by-stage by the **Mimetic Loom**:
-
-- **Dimensional Irradiation Coupled Boiler**: Dual distilled-water / cold solar-salt steam generation and powder irradiation while locking the dimension to perpetual night.
-- **Supercritical Steam Pulse Power Core**: Batch-processes mixed combinations of all six steam types directly into the team wireless EU network with warm-up efficiency scaling.
-- **Multiphase Thermochemical Reaction Core**: Precision 2–9 component multiphase fuel combustion.
-- **Artificial Star Confinement Core**: Ignites and sustains high-throughput native fusion recipes.
 
 <p align="center">
   <a href="README/renders/critical-solar.png"><img src="README/renders/critical-solar.png" height="380" alt="Dimensional Irradiation Coupled Boiler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
@@ -460,10 +452,12 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <em>Multiphase Thermochemical Reaction Core · Artificial Star Confinement Core</em>
 </p>
 
+Four endgame critical megastructures: **Dimensional Irradiation Coupled Boiler** (dual-path steam &amp; powder irradiation with perpetual night), **Supercritical Steam Pulse Power Core** (mixed six-steam batch power directly to the team wireless EU grid), **Multiphase Thermochemical Reaction Core** (2–9 component multiphase fuel combustion), and **Artificial Star Confinement Core** (ignited high-throughput native fusion).
+
 ### Mimetic Loom
 
 <p align="center">
-  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="740" alt="Mimetic Loom Overview"></a><br>
+  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="640" alt="Mimetic Loom Overview"></a><br>
   <em>Mimetic Loom · Automated Foundation Pouring, Tiered Assembly &amp; Repair</em>
 </p>
 
@@ -477,13 +471,11 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <em>Body Construction Monitor · Stage-by-Stage Block Progress</em>
 </p>
 
+The **Mimetic Loom** automates foundation pouring, staged assembly, structural repair, and safe dismantling for all critical megastructures.
+
 ---
 
 ## Single-Block Nodes, Dedicated Hatches &amp; Critical ME Ports
-
-- **Cache Nodes &amp; Singularity Hatches**: Standard, Reinforced, and Overpressure cache nodes for steam and universal fluids, plus color-coded Singularity Input (orange) and Output (purple) hatches.
-- **Steam, Pressure, Cooling &amp; Utility Hatches**: Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatches, Mega Overpressure Steam Input Hatch, Mega Air Input Hatch, Distilled Water Hatch, and programmable **Redstone Signal Hatch**.
-- **UHV Critical ME Hatches**: Four ME input/output fluid hatches and item buses with per-slot `long` limits, offline output buffering, and compatibility with standard multiblocks.
 
 <p align="center">
   <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="Steam Cache Nodes"></a>&nbsp;&nbsp;&nbsp;
@@ -496,6 +488,8 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <a href="README/renders/SingularityFluidHatches.png"><img src="README/renders/SingularityFluidHatches.png" height="145" alt="Singularity Fluid Hatches"></a><br>
   <em>Singularity Steam Hatches · Singularity Fluid Hatches (Orange Input, Purple Output)</em>
 </p>
+
+Standard, Reinforced, and Overpressure cache nodes for steam and universal fluids, paired with color-coded Singularity Input (orange) and Output (purple) hatches.
 
 <p align="center">
   <a href="README/renders/SteamHatches.png"><img src="README/renders/SteamHatches.png" height="125" alt="Steam & Hub Hatches"></a>&nbsp;&nbsp;&nbsp;
@@ -512,19 +506,21 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <em>Mega Overpressure Steam Hatch · Mega Air Hatch · Distilled Water Hatch · Redstone Signal Hatch</em>
 </p>
 
+Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatches, Mega Overpressure Steam Input Hatch, Mega Air Input Hatch, Distilled Water Hatch, and programmable **Redstone Signal Hatch**.
+
 <p align="center">
-  <a href="README/renders/CriticalMEHatches.png"><img src="README/renders/CriticalMEHatches.png" width="560" alt="UHV Critical ME Hatches"></a><br>
-  <em>UHV Critical ME Input/Output Hatches &amp; Buses</em>
+  <a href="README/renders/CriticalMEInputHatch.png"><img src="README/renders/CriticalMEInputHatch.png" height="135" alt="Critical ME Input Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEInputBus.png"><img src="README/renders/CriticalMEInputBus.png" height="135" alt="Critical ME Input Bus"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEOutputHatch.png"><img src="README/renders/CriticalMEOutputHatch.png" height="135" alt="Critical ME Output Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEOutputBus.png"><img src="README/renders/CriticalMEOutputBus.png" height="135" alt="Critical ME Output Bus"></a><br>
+  <em>UHV Critical ME Ports · Input Hatch · Input Bus · Output Hatch · Output Bus</em>
 </p>
+
+**UHV Critical ME Ports** support per-slot `long` input limits, offline output buffering, and full compatibility with standard multiblocks.
 
 ---
 
 ## Terminal, Upgrade Chips, Catalysts &amp; Questline
-
-- **Machine Terminal**: Tracks your 32 most recently visited machines for cross-dimensional monitoring and remote hub/node management.
-- **Singularities &amp; Upgrade Chips**: Steam Entangled Singularity, Hub Singularity &amp; Reinforced Hub Chips, Turbine Overlimit Chip, Geothermal Overheat Chip, Rare Gas Separation Chip, TCDS Dense Steam Chip, and Vein Pyrolyzer Chips (T1–T3).
-- **7 Ammonia Catalysts**: Nickel, Platinum, Uranium, Osmium, Fe-Co, Ruthenium, and Quantum catalysts.
-- **BetterQuesting 101-Quest Bilingual Progression**: Guides players from Bronze foundations through Prosperity exploration and Critical Engineering.
 
 <p align="center">
   <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="Machine Terminal"></a>&nbsp;&nbsp;&nbsp;
@@ -533,6 +529,8 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <a href="README/items/ReinforcedHubSingularityChip.webp"><img src="README/items/ReinforcedHubSingularityChip.webp" height="64" alt="Reinforced Hub Singularity Chip"></a><br>
   <em>Machine Terminal · Steam Entangled Singularity · Hub Singularity Chips</em>
 </p>
+
+**Machine Terminal** tracks your 32 most recently visited machines for cross-dimensional monitoring and hub control; **Hub Singularity Chips** unlock cross-dimensional node linking and capacity multipliers.
 
 <p align="center">
   <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="Turbine Overlimit Chip"></a>&nbsp;&nbsp;
@@ -545,6 +543,8 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <em>Turbine, Geothermal, Rare Gas, Dense Steam &amp; Vein Pyrolyzer Chips (T1–T3)</em>
 </p>
 
+Dedicated upgrade chips for Turbine Overlimit, Geothermal Overheat, Rare Gas Separation, TCDS Dense Steam, and Vein Pyrolyzers (T1–T3).
+
 <p align="center">
   <a href="README/items/AmmoniaCatalystNickel.webp"><img src="README/items/AmmoniaCatalystNickel.webp" height="60" alt="Nickel Catalyst"></a>&nbsp;&nbsp;
   <a href="README/items/AmmoniaCatalystPlatinum.webp"><img src="README/items/AmmoniaCatalystPlatinum.webp" height="60" alt="Platinum Catalyst"></a>&nbsp;&nbsp;
@@ -555,6 +555,8 @@ Four endgame critical megastructures constructed, repaired, and dismantled stage
   <a href="README/items/AmmoniaCatalystQuantum.webp"><img src="README/items/AmmoniaCatalystQuantum.webp" height="60" alt="Quantum Catalyst"></a><br>
   <em>7 Ammonia Catalysts · Nickel to Quantum</em>
 </p>
+
+Seven tiers of Ammonia Plant catalysts from Nickel to Quantum, paired with **101 bilingual BetterQuesting quests** spanning Bronze foundations through Prosperity exploration and Critical Engineering.
 
 ---
 
