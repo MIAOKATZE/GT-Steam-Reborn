@@ -359,6 +359,12 @@
 
 ### 同位素奇点核能双机（NEW）
 
+<p align="center">
+  <a href="README/renders/MTEIsotopeSource.png"><img src="README/renders/MTEIsotopeSource.png" height="280" alt="奇点约束中子源"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEFluidFuelReactor.png"><img src="README/renders/MTEFluidFuelReactor.png" height="280" alt="奇点约束流态燃料反应堆"></a><br>
+  <em>奇点约束中子源 · 奇点约束流态燃料反应堆</em>
+</p>
+
 全新同位素燃料制备与热力学循环产汽体系，横跨 **钍、铀、钚、硅岩、超能硅岩、泰伯利亚** 六大同位素家族：
 
 - **奇点约束中子源**：采用清洁不锈钢外壳与加热线圈结构，以蒸汽奇点/临界奇点驱动中子通量场，对六大核燃料家族进行奇点辐照活化，产出受限液态燃料、临界受限燃料与同位素悬液，并配套专属视觉状态与中子源终端。

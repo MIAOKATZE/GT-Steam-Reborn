@@ -359,6 +359,12 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
 
 ### Singularity-Confined Isotope Duo (NEW)
 
+<p align="center">
+  <a href="README/renders/MTEIsotopeSource.png"><img src="README/renders/MTEIsotopeSource.png" height="280" alt="Singularity-Confined Neutron Source"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEFluidFuelReactor.png"><img src="README/renders/MTEFluidFuelReactor.png" height="280" alt="Singularity-Confined Fluid Fuel Reactor"></a><br>
+  <em>Singularity-Confined Neutron Source · Singularity-Confined Fluid Fuel Reactor</em>
+</p>
+
 A complete nuclear isotope activation and thermodynamic fluid-fuel steam cycle spanning **6 isotope families (Thorium, Uranium, Plutonium, Naquadah, Naquadria, and Tiberium)**:
 
 - **Singularity-Confined Neutron Source**: Clean Stainless Steel &amp; coil multiblock powered by singularity neutron flux fields to irradiate raw nuclear fuels into Confined Fluid Fuels, Critical Confined Fuels, and Isotope Suspensions.
