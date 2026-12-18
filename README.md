@@ -1,11 +1,11 @@
 简体中文 · [English](./README.en.md)
 
 <p align="center">
-  <a href="README/GTSR.png"><img src="README/GTSR.png" width="490" alt="GTSR"></a>
+  <a href="README/GTSR.png"><img src="README/GTSR.png" width="640" alt="GT-Steam-Reborn GTSR"></a>
 </p>
 
 <h1 align="center">GT-Steam-Reborn</h1>
-<p align="center"><strong><em>GTNH 蒸汽时代扩展模组</em></strong></p>
+<p align="center"><strong><em>GTNH 蒸汽时代全周期扩展模组 · 蒸汽工业、跨维度枢纽、联合链路、同位素奇点与繁荣维度</em></strong></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="代码许可 AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
@@ -15,28 +15,41 @@
   <img alt="GTSR 最新版本" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Steam-Reborn?label=GTSR&amp;color=green">
 </p>
 
-GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联合链路与奇点科技。从青铜基地的第一台重型蒸汽轮机，到一整座工厂的用电，蒸汽一直推着转子向前。
-
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray.png"><img src="README/renders/MTEMegaSteamTurbineArray.png" width="720" alt="钢制巨型蒸汽轮机机组，双列转子朝向正面"></a><br>
-  <em>巨型蒸汽轮机机组 · 钢制，LV 机械壳，基础环组</em>
-</p>
-
-<p align="center">
-  <a href="https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.2.47">下载 GTSR</a> ·
+  <a href="https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest">下载最新版</a> ·
   <a href="https://miaokatze.com/guide/gtsr">中文 Wiki</a> ·
+  <a href="README/FEATURES.md">详细操作与机制手册</a> ·
   <a href="#power">蒸汽发电</a> ·
-  <a href="#network">枢纽</a> ·
-  <a href="#process">联合加工</a> ·
-  <a href="#prosperity">繁荣</a> ·
-  <a href="#critical">临界机器</a>
+  <a href="#network">枢纽物流</a> ·
+  <a href="#process">联合链路</a> ·
+  <a href="#singularity">奇点与同位素</a> ·
+  <a href="#prosperity">繁荣维度</a> ·
+  <a href="#critical">临界工程</a>
 </p>
 
-## 从基地到远征
+## 基本信息
 
-青铜工场里，焦炉一炉一炉地出焦炭，蒸汽熔炉成批吞下矿料。远方的钻井和矿场通过枢纽与基地相连。再远一点，繁荣维度的遗址里，还藏着另一个蒸汽时代的故事。
+| 项目 | 说明 |
+| --- | --- |
+| **当前版本** | `v2.2.51` |
+| **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
+| **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
+| **安装要求** | **客户端与服务端均需安装**普通运行包（勿放入 `-dev.jar` / `-sources.jar`） |
+| **必需前置** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9+** |
+| **可选联动** | **BetterQuesting**（101 题中英双语完整任务线）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
+| **操作指南** | 具体搭建、仓室规则与进阶玩法见 [中文 Wiki](https://miaokatze.com/guide/gtsr) 与 [玩家详细指南](README/FEATURES.md) |
 
-### 蒸汽加工机器
+---
+
+## 蒸汽基础与强化加工机器
+
+覆盖从青铜到钨钢六个材质档位的完整蒸汽加工体系，涵盖焦化、批量熔炼、炼铁炼钢、合成氨余热回收、动力加工阵列以及多维度气体采集与分馏。
+
+- **大型焦炉（T1–T6）**：青铜至钨钢六档并行焦化，稳定产出焦炭与杂酚油。
+- **大型蒸汽熔炉（T1–T6）**：六档大并行蒸汽冶炼，支持过热蒸汽四倍加速。
+- **加固砖高炉 · 平炉 · 制氨工厂**：加固砖高炉无需蒸汽随炉温提升并行；平炉以过热蒸汽炼钢；制氨工厂搭配 7 档催化剂并将反应余热回收为过热蒸汽。
+- **动力加工阵列（T1–T5）**：钢至钨钢五档，集成了多类基础蒸汽加工能力。
+- **空气压缩机 & 大气离心机（T1–T6）**：跨维度抽取对应大气（主世界空气、下界空气、繁荣维度枯竭气息等）并经大气离心机分馏提取气体与稀有组分。
 
 <p align="center">
   <a href="README/renders/MTELargeCokeOven-T1.png"><img src="README/renders/MTELargeCokeOven-T1.png" width="15%" alt="青铜级大型焦炉"></a>
@@ -59,9 +72,9 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEReinforcedBrickBlastFurnace.png"><img src="README/renders/MTEReinforcedBrickBlastFurnace.png" width="21%" alt="加固砖高炉"></a>
-  <a href="README/renders/MTESiemensMartinFurnace.png"><img src="README/renders/MTESiemensMartinFurnace.png" width="30%" alt="平炉"></a>
-  <a href="README/renders/MTEAmmoniaPlant.png"><img src="README/renders/MTEAmmoniaPlant.png" width="23%" alt="制氨工厂"></a><br>
+  <a href="README/renders/MTEReinforcedBrickBlastFurnace.png"><img src="README/renders/MTEReinforcedBrickBlastFurnace.png" height="240" alt="加固砖高炉"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTESiemensMartinFurnace.png"><img src="README/renders/MTESiemensMartinFurnace.png" height="240" alt="平炉"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEAmmoniaPlant.png"><img src="README/renders/MTEAmmoniaPlant.png" height="240" alt="制氨工厂"></a><br>
   <em>加固砖高炉 · 平炉 · 制氨工厂</em>
 </p>
 
@@ -73,8 +86,6 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
   <a href="README/renders/MTEKineticProcessingArray-T5.png"><img src="README/renders/MTEKineticProcessingArray-T5.png" width="18%" alt="钨钢级动力加工阵列"></a><br>
   <em>动力加工阵列 · 钢、铝、不锈钢、钛、钨钢</em>
 </p>
-
-加固砖高炉不靠蒸汽也能炼铁。炉温越高，同时处理的炉料越多。到了钢制工场，平炉以过热蒸汽炼钢，制氨工厂又把反应的余热变回过热蒸汽。
 
 <p align="center">
   <a href="README/renders/MTEAirCompressor-T1.png"><img src="README/renders/MTEAirCompressor-T1.png" width="15%" alt="青铜级空气压缩机"></a>
@@ -96,14 +107,14 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
   <em>大气离心机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
 </p>
 
-同一台空气压缩机，在下界吸入下界空气，在繁荣维度的干涸河床上吸入「枯竭气息」。
+---
 
-<p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-doc-77d555dc9dfb">蒸汽基础机器</a> ·
-  <a href="https://miaokatze.com/entry/gtsr-doc-15ad910563c7">强化加工机器</a>
-</p>
+## 供水、产汽与蒸汽压缩
 
-### 水、岩浆和阳光
+- **蒸汽流体钻井（T1–T6）**：六档无电地下抽液，稳定抽取地下水、岩浆与油气资源。
+- **大型地热蒸汽锅炉（T1–T6）**：六档岩浆产汽锅炉，搭配地热过热芯片可直接输出过热蒸汽。
+- **大型太阳能超压阵列（T1–T3）**：金与青铜、镍与钢、银与钢三档屋顶集热产汽，高档位支持过热蒸汽。
+- **自驱式机械蒸汽压缩机（T1–T2）**：无需外部供电，直接将普通蒸汽压缩升级为过热蒸汽并副产蒸馏水。
 
 <p align="center">
   <a href="README/renders/MTESteamFluidDrill-T1.png"><img src="README/renders/MTESteamFluidDrill-T1.png" width="15%" alt="青铜级蒸汽流体钻井"></a>
@@ -126,25 +137,27 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
 </p>
 
 <p align="center">
-  <a href="README/renders/MTELargeSolarOverpressureArray-T1.png"><img src="README/renders/MTELargeSolarOverpressureArray-T1.png" width="31%" alt="金与青铜大型太阳能超压阵列"></a>
-  <a href="README/renders/MTELargeSolarOverpressureArray-T2.png"><img src="README/renders/MTELargeSolarOverpressureArray-T2.png" width="31%" alt="镍与钢大型太阳能超压阵列"></a>
-  <a href="README/renders/MTELargeSolarOverpressureArray-T3.png"><img src="README/renders/MTELargeSolarOverpressureArray-T3.png" width="31%" alt="银与钢大型太阳能超压阵列"></a><br>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T1.png"><img src="README/renders/MTELargeSolarOverpressureArray-T1.png" width="30%" alt="金与青铜大型太阳能超压阵列"></a>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T2.png"><img src="README/renders/MTELargeSolarOverpressureArray-T2.png" width="30%" alt="镍与钢大型太阳能超压阵列"></a>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T3.png"><img src="README/renders/MTELargeSolarOverpressureArray-T3.png" width="30%" alt="银与钢大型太阳能超压阵列"></a><br>
   <em>大型太阳能超压阵列 · 金与青铜、镍与钢、银与钢</em>
 </p>
 
-地下有水和岩浆，屋顶有太阳能阵列。地热锅炉和银色集热板都能产出过热蒸汽，自驱式机械蒸汽压缩机把普通蒸汽压成过热蒸汽，还留下蒸馏水。
-
 <p align="center">
-  <a href="README/renders/MTEGearSteamCompressor-T1.png"><img src="README/renders/MTEGearSteamCompressor-T1.png" width="32%" alt="青铜级自驱式机械蒸汽压缩机"></a>
-  <a href="README/renders/MTEGearSteamCompressor-T2.png"><img src="README/renders/MTEGearSteamCompressor-T2.png" width="32%" alt="钢级自驱式机械蒸汽压缩机"></a><br>
+  <a href="README/renders/MTEGearSteamCompressor-T1.png"><img src="README/renders/MTEGearSteamCompressor-T1.png" height="240" alt="青铜级自驱式机械蒸汽压缩机"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEGearSteamCompressor-T2.png"><img src="README/renders/MTEGearSteamCompressor-T2.png" height="240" alt="钢级自驱式机械蒸汽压缩机"></a><br>
   <em>自驱式机械蒸汽压缩机 · 青铜、钢</em>
 </p>
 
+---
+
 <a id="power"></a>
 
-## 蒸汽发电
+## 蒸汽发电体系
 
 ### 重型蒸汽轮机
+
+青铜至钨钢六档材质，支持多安动力仓输出与可视化动态转子窗口；100% 效率下基准发电量由 **256 EU/t** 一路跃升至 **32,768 EU/t**。
 
 <p align="center">
   <a href="README/renders/MTEHeavySteamTurbine-T1.png"><img src="README/renders/MTEHeavySteamTurbine-T1.png" width="15%" alt="青铜级重型蒸汽轮机"></a>
@@ -153,42 +166,42 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
   <a href="README/renders/MTEHeavySteamTurbine-T4.png"><img src="README/renders/MTEHeavySteamTurbine-T4.png" width="15%" alt="不锈钢级重型蒸汽轮机"></a>
   <a href="README/renders/MTEHeavySteamTurbine-T5.png"><img src="README/renders/MTEHeavySteamTurbine-T5.png" width="15%" alt="钛级重型蒸汽轮机"></a>
   <a href="README/renders/MTEHeavySteamTurbine-T6.png"><img src="README/renders/MTEHeavySteamTurbine-T6.png" width="15%" alt="钨钢级重型蒸汽轮机"></a><br>
-  <em>同一间轮机房，六档材质 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
-</p>
-
-玻璃后面的转子，青铜时代就能转起来。六档材质从青铜一直到钨钢，在 100% 效率下，基准发电量从 256 EU/t 涨到 32,768 EU/t。
-
-<p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-heavy-steam-turbine">重型蒸汽轮机</a>
+  <em>重型蒸汽轮机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
 </p>
 
 ### 巨型蒸汽轮机机组
 
-<p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" alt="钨钢级巨型蒸汽轮机机组，五组环段，UHV 机械壳"></a>
-</p>
-
-两列机组沿轴向并排伸展。每多一组环段，厂房就要再长 12 格。钢、铝、不锈钢、钛和钨钢五档结构材质，都能用上普通、过热、超临界蒸汽和它们的致密态。
+双列轴向可扩展巨型蒸汽电厂：支持钢、铝、不锈钢、钛、钨钢五档材质与 **1–5 组环段**自由加长（每多一组加长 12 格），兼容普通、过热、超临界蒸汽及三者的致密态，配备实时耗汽/发电/效率仪表与超限循环芯片。
 
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" alt="一组钢制机组与五组钨钢机组的同尺度对照"></a><br>
-  <em>同一比例 · 左边是钢制单环，右边是钨钢五环，长度相差 48 格。</em>
+  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" width="760" alt="钨钢级巨型蒸汽轮机机组五组环段"></a><br>
+  <em>钨钢级巨型蒸汽轮机机组 · 五组环段，UHV 机械壳</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="680" alt="钨钢五环机组的双转子正面特写"></a>
+  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" width="760" alt="钢制单环与钨钢五环同尺度对照"></a><br>
+  <em>同尺度对照 · 钢制单环与钨钢五环机组长度相差 48 格</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/turbine-meter-zh.png"><img src="README/ui/turbine-meter-zh.png" alt="钢制单环机组的耗汽、发电与效率"></a><br>
-  <em>开篇那台钢制机组的仪表 · 普通蒸汽 2,048 L/t，发电 1,920 EU/t，效率 150%。</em>
+  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="680" alt="钨钢五环机组双转子特写"></a><br>
+  <em>双列动态转子正面特写</em>
 </p>
+
+<p align="center">
+  <a href="README/ui/turbine-meter-zh.png"><img src="README/ui/turbine-meter-zh.png" width="540" alt="巨型蒸汽轮机实时仪表界面"></a><br>
+  <em>实时运行仪表 · 耗汽量、发电功率与综合效率一目了然</em>
+</p>
+
+---
 
 <a id="network"></a>
 
-## 存储枢纽与远程作业
+## 跨维度存储枢纽与远程作业
 
-基地的锅炉房和另一维度的工坊，共用一座蒸汽枢纽。蒸汽和流体沿着节点双向往来，隔着几个区块和隔着一个世界，都能回到同一张网络里。
+### 蒸汽枢纽阵列 & 蓄水枢纽阵列
+
+各提供青铜至钨钢六档。**蒸汽枢纽阵列**负责全局蒸汽存储与调度，**蓄水枢纽阵列**可存储任意单一流体。安装枢纽奇点芯片或强化奇点芯片后，可跨越区块与维度向绑定的缓存节点、奇点仓室双向高速传输，并支持终端远程限速、调容与安全传送。
 
 <p align="center">
   <a href="README/renders/MTESteamHubArray-T1.png"><img src="README/renders/MTESteamHubArray-T1.png" width="15%" alt="青铜蒸汽枢纽阵列"></a>
@@ -207,37 +220,44 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
   <a href="README/renders/MTEWaterHubArray-T4.png"><img src="README/renders/MTEWaterHubArray-T4.png" width="15%" alt="不锈钢蓄水枢纽阵列"></a>
   <a href="README/renders/MTEWaterHubArray-T5.png"><img src="README/renders/MTEWaterHubArray-T5.png" width="15%" alt="钛蓄水枢纽阵列"></a>
   <a href="README/renders/MTEWaterHubArray-T6.png"><img src="README/renders/MTEWaterHubArray-T6.png" width="15%" alt="钨钢蓄水枢纽阵列"></a><br>
-  <em>蓄水枢纽阵列 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
-</p>
-
-蒸汽枢纽阵列和蓄水枢纽阵列各有六档。蓄水枢纽的名字里有水，罐里却可以是任何一种流体。每座枢纽一次只存一种。
-
-<p align="center">
-  <a href="README/ui/hub-zh.png"><img src="README/ui/hub-zh.png" alt="蒸汽枢纽的三个缓存节点与储量和限速读数"></a><br>
-  <em>Atlas 节点 · 储量 200 万升，限速每秒 50 万升。</em>
-</p>
-
-### 奇点钻井枢纽
-
-<p align="center">
-  <a href="README/renders/MTESingularityDrillingHub.png"><img src="README/renders/MTESingularityDrillingHub.png" width="43%" alt="钢制奇点钻井枢纽"></a>
-  <a href="README/renders/RemoteWorkerNodes.png"><img src="README/renders/RemoteWorkerNodes.png" width="40%" alt="奇点采矿节点与奇点钻井节点"></a>
-</p>
-
-蒸汽时代的奇迹造物：基于蒸汽纠缠奇点，遍及世界每一个角落，攫取一切所需的资源。
-
-<p align="center">
-  <a href="README/ui/drilling-zh.png"><img src="README/ui/drilling-zh.png" alt="奇点钻井枢纽的工作节点与档位"></a><br>
-  <em>Atlas 在采矿，Bore 停机，Cliff 待机。</em>
+  <em>蓄水枢纽阵列 · 青铜、钢、铝、不锈钢、钛、钨钢（支持任意流体）</em>
 </p>
 
 <p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-b3368488392f">枢纽与节点</a>
+  <a href="README/ui/hub-zh.png"><img src="README/ui/hub-zh.png" width="680" alt="存储枢纽节点监控界面"></a><br>
+  <em>枢纽终端面板 · 实时查看各绑定节点储量、限速、方向与坐标</em>
 </p>
+
+### 奇点钻井枢纽与远程采掘节点
+
+以过热蒸汽驱动的跨维度远程采矿/钻井中枢：通过**奇点采矿节点（5 级升级）**与**奇点钻井节点（4 级升级）**自带远程区块加载，将散落各维度的矿石与地下流体直接回传主基地枢纽输出口。
+
+<p align="center">
+  <a href="README/renders/MTESingularityDrillingHub.png"><img src="README/renders/MTESingularityDrillingHub.png" height="290" alt="奇点钻井枢纽"></a><br>
+  <em>奇点钻井枢纽</em>
+</p>
+
+<p align="center">
+  <a href="README/renders/RemoteWorkerNodes.png"><img src="README/renders/RemoteWorkerNodes.png" height="150" alt="奇点采矿节点与奇点钻井节点"></a><br>
+  <em>奇点采矿节点 · 奇点钻井节点</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/drilling-zh.png"><img src="README/ui/drilling-zh.png" width="680" alt="奇点钻井枢纽终端界面"></a><br>
+  <em>远程作业监控 · 一键启停、调档、回传钻管与状态追踪</em>
+</p>
+
+---
 
 <a id="process"></a>
 
-## 从地下矿脉到联合加工
+## 地壳采掘与联合链路集成中心
+
+### 地壳蒸汽掘进机 · 地壳物质聚合器 · 地脉蒸汽热解机
+
+- **地壳蒸汽掘进机（T1–T6）**：按所在维度产出对应矿脉矿石。
+- **地壳物质聚合器（T1–T5）**：跨维度定向聚合采矿。
+- **地脉蒸汽热解机（T1–T6）**：反向向地下流体脉回注补充同类流体储量，支持三档热解芯片升级。
 
 <p align="center">
   <a href="README/renders/MTECrustSteamBorer.png"><img src="README/renders/MTECrustSteamBorer.png" width="15%" alt="青铜级地壳蒸汽掘进机"></a>
@@ -258,8 +278,6 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
   <em>地壳物质聚合器 · 钢、铝、不锈钢、钛、钨钢</em>
 </p>
 
-掘进机产出的矿石随维度而变，聚合器能从其他维度定向采矿。地脉蒸汽热解机则反其道而行，把流体送回地下，补充已有的同种储量。
-
 <p align="center">
   <a href="README/renders/MTEVeinSteamPyrolyzer-T1.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T1.png" width="15%" alt="青铜级地脉蒸汽热解机"></a>
   <a href="README/renders/MTEVeinSteamPyrolyzer-T2.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T2.png" width="15%" alt="钢级地脉蒸汽热解机"></a>
@@ -272,268 +290,273 @@ GTSR 为 GTNH 扩展完整的蒸汽工业、跨维度枢纽物流、多工序联
 
 ### 联合链路集成中心
 
+环形多工序一站式加工巨构：支持青铜、钢、钛、钨钢四档主塔与六扇区扩展，通过 **12 种加工模块、4 种增幅模块（并行/速度/产物/节汽）与 1 种物流模块**在可视化图谱内编排矿物处理、石化、冶金与化工全流程。
+
 <p align="center">
-  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="580" alt="「矿物处理 石化 冶金 化工」联合链路集成中心，青铜主塔与第一扇区"></a><br>
+  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="600" alt="联合链路集成中心青铜主塔与第一扇区"></a><br>
   <em>青铜主塔与第一扇区</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" alt="钨钢主塔及围成一圈的六个扇区"></a><br>
-  <em>六个扇区合拢，钨钢主塔坐落在圆心。</em>
-</p>
-
-从粉碎、洗矿到离心，物品和流体从一张图谱流入下一张。12 种加工模块、4 种增幅模块和 1 种物流模块，让同一座中心装得下截然不同的产线。
-
-<p align="center">
-  <a href="README/items/orecenter-crusher-3.webp"><img src="README/items/orecenter-crusher-3.webp" width="14%" alt="粉碎机拓展模块包 III 级"></a>
-  <a href="README/items/orecenter-washer-3.webp"><img src="README/items/orecenter-washer-3.webp" width="14%" alt="洗矿机拓展模块包 III 级"></a>
-  <a href="README/items/orecenter-centrifuge-3.webp"><img src="README/items/orecenter-centrifuge-3.webp" width="14%" alt="离心机拓展模块包 III 级"></a>
-  <a href="README/items/orecenter-dryer-3.webp"><img src="README/items/orecenter-dryer-3.webp" width="14%" alt="蒸馏与脱水模块包 III 级"></a>
-  <a href="README/items/orecenter-electrolyzer-3.webp"><img src="README/items/orecenter-electrolyzer-3.webp" width="14%" alt="电解与搅拌模块包 III 级"></a>
-  <a href="README/items/orecenter-extractor-3.webp"><img src="README/items/orecenter-extractor-3.webp" width="14%" alt="流体提取与浸洗模块包 III 级"></a><br>
-  <em>粉碎、洗矿、离心、蒸馏与脱水、电解与搅拌、流体提取与浸洗 · III 级模块包</em>
+  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" width="760" alt="联合链路集成中心钨钢六扇区全景"></a><br>
+  <em>钨钢主塔与六个完整合拢扇区</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/process-graphs-zh.png"><img src="README/ui/process-graphs-zh.png" alt="待机中的联合链路集成中心显示经典选矿预设"></a><br>
-  <em>经典选矿 · 两条图谱，五道工序。原矿、洗净矿和离心矿各有自己的起点。</em>
+  <a href="README/items/orecenter-crusher-3.webp"><img src="README/items/orecenter-crusher-3.webp" height="64" alt="粉碎机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-washer-3.webp"><img src="README/items/orecenter-washer-3.webp" height="64" alt="洗矿机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-centrifuge-3.webp"><img src="README/items/orecenter-centrifuge-3.webp" height="64" alt="离心机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-dryer-3.webp"><img src="README/items/orecenter-dryer-3.webp" height="64" alt="蒸馏与脱水模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-electrolyzer-3.webp"><img src="README/items/orecenter-electrolyzer-3.webp" height="64" alt="电解与搅拌模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-extractor-3.webp"><img src="README/items/orecenter-extractor-3.webp" height="64" alt="流体提取与浸洗模块包 III 级"></a><br>
+  <em>粉碎、洗矿、离心、蒸馏与脱水、电解与搅拌、流体提取与浸洗 · III 级拓展模块包</em>
 </p>
 
 <p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-mineral-batch">图谱与加工链</a>
+  <a href="README/ui/process-graphs-zh.png"><img src="README/ui/process-graphs-zh.png" width="720" alt="联合链路集成中心图谱编排界面"></a><br>
+  <em>可视化加工图谱 · 多工序串联、实时性能与投入产出统计</em>
 </p>
 
-## 奇点机器
+---
+
+<a id="singularity"></a>
+
+## 致密蒸汽、奇点科技与同位素核能双机
+
+### 热化学致密蒸汽发生系统 & 致密态蒸汽操控装置
+
+- **热化学致密蒸汽发生系统（TCDS）**：同时燃烧燃气与燃油，内置流量效率曲线终端，支持 1000:1 致密蒸汽直出与多档输出调节。
+- **致密态蒸汽操控装置**：以蒸汽纠缠奇点或临界奇点驱动普通/过热/超临界蒸汽与其 1000:1 致密形态之间的双向压缩与解压。
 
 <p align="center">
-  <a href="README/renders/MTEThermochemicalDenseSteamGenerator.png"><img src="README/renders/MTEThermochemicalDenseSteamGenerator.png" width="58%" alt="热化学致密蒸汽发生系统"></a>
-  <a href="README/renders/MTEDenseStateManipulator.png"><img src="README/renders/MTEDenseStateManipulator.png" width="32%" alt="致密态蒸汽操控装置"></a><br>
+  <a href="README/renders/MTEThermochemicalDenseSteamGenerator.png"><img src="README/renders/MTEThermochemicalDenseSteamGenerator.png" height="280" alt="热化学致密蒸汽发生系统"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEDenseStateManipulator.png"><img src="README/renders/MTEDenseStateManipulator.png" height="280" alt="致密态蒸汽操控装置"></a><br>
   <em>热化学致密蒸汽发生系统 · 致密态蒸汽操控装置</em>
 </p>
 
-燃气与燃油皆可为食，甚至能一起烧。热化学致密蒸汽发生系统产出的蒸汽，有普通形态，也有致密形态。两者之间的压缩与解压，是致密态蒸汽操控装置的拿手好戏。
-
 <p align="center">
-  <a href="README/ui/tcds-efficiency-zh.png"><img src="README/ui/tcds-efficiency-zh.png" alt="流量终端上的效率试算曲线"></a><br>
-  <em>流量终端 · 试算点 1,898 L/t，流量效率 37.9%。</em>
+  <a href="README/ui/tcds-efficiency-zh.png"><img src="README/ui/tcds-efficiency-zh.png" width="680" alt="TCDS 流量效率试算终端"></a><br>
+  <em>流量终端 · 实时试算燃料流量与燃烧效率曲线</em>
 </p>
 
-<p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-16b6ae270c1f">热化学致密蒸汽发生系统</a>
-</p>
+### 蒸汽奇点纠缠装置 & 临界纠缠奇点稳定装置
 
-### 从蒸汽到奇点
+- **蒸汽奇点纠缠装置**：消耗普通、过热或超临界蒸汽蓄热凝结**蒸汽纠缠奇点**，支持最高 500% 超限运行与失稳监控。
+- **临界纠缠奇点稳定装置**：消耗致密蒸汽家族凝结**临界蒸汽纠缠奇点**，引入失稳与维度撕裂双重指标管控。
 
 <p align="center">
-  <a href="README/renders/MTESteamSingularityEntangler.png"><img src="README/renders/MTESteamSingularityEntangler.png" width="44%" alt="蒸汽奇点纠缠装置"></a>
-  <a href="README/renders/MTECriticalSingularityCompressor.png"><img src="README/renders/MTECriticalSingularityCompressor.png" width="44%" alt="临界纠缠奇点稳定装置"></a><br>
+  <a href="README/renders/MTESteamSingularityEntangler.png"><img src="README/renders/MTESteamSingularityEntangler.png" height="280" alt="蒸汽奇点纠缠装置"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTECriticalSingularityCompressor.png"><img src="README/renders/MTECriticalSingularityCompressor.png" height="280" alt="临界纠缠奇点稳定装置"></a><br>
   <em>蒸汽奇点纠缠装置 · 临界纠缠奇点稳定装置</em>
 </p>
 
-蒸汽奇点纠缠装置能吃下六种蒸汽，临界纠缠奇点稳定装置只认超临界蒸汽和它的致密态。热量蓄满，非致密蒸汽凝成蒸汽纠缠奇点，致密蒸汽则凝成临界蒸汽纠缠奇点。
-
 <p align="center">
-  <a href="README/ui/entangler-zh.png"><img src="README/ui/entangler-zh.png" alt="蒸汽奇点纠缠装置运行中，热量、超限与失稳三项读数"></a><br>
-  <em>蒸汽奇点纠缠装置 · 过热蒸汽</em>
+  <a href="README/ui/entangler-zh.png"><img src="README/ui/entangler-zh.png" width="680" alt="蒸汽奇点纠缠装置状态界面"></a><br>
+  <em>蒸汽奇点纠缠装置 · 热量、超限与失稳实时读数</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/stabilizer-zh.png"><img src="README/ui/stabilizer-zh.png" alt="临界纠缠奇点稳定装置运行中，第四项为维度撕裂"></a><br>
-  <em>临界纠缠奇点稳定装置 · 致密超临界蒸汽</em>
+  <a href="README/ui/stabilizer-zh.png"><img src="README/ui/stabilizer-zh.png" width="680" alt="临界纠缠奇点稳定装置状态界面"></a><br>
+  <em>临界纠缠奇点稳定装置 · 热量、超限、失稳与维度撕裂四项监控</em>
 </p>
 
-<p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-doc-e69a5a563138">奇点体系</a>
-</p>
+### 同位素奇点核能双机（NEW）
+
+全新同位素燃料制备与热力学循环产汽体系，横跨 **钍、铀、钚、硅岩、超能硅岩、泰伯利亚** 六大同位素家族：
+
+- **奇点约束中子源**：采用清洁不锈钢外壳与加热线圈结构，以蒸汽奇点/临界奇点驱动中子通量场，对六大核燃料家族进行奇点辐照活化，产出受限液态燃料、临界受限燃料与同位素悬液，并配套专属视觉状态与中子源终端。
+- **奇点约束流态燃料反应堆**：56 × 45 × 56 巨型核能产汽反应堆，引入**重型辐射屏蔽壳体**、**奇点约束器**与**钛合金轴承座**三类专用结构方块及动态机械视觉；支持在反应堆终端内连续调节**热容（MJ）**与**压强（MPa）**运行点，自动结算暖机曲线、冷却剂循环与高通量蒸汽产出，并将乏燃料与废气送入闭环后处理（滤饼、萃取物与同位素回收）。
+
+---
 
 <a id="prosperity"></a>
 
-## 繁荣时代：探索与资源
+## 繁荣时代：探索维度、六流体产线与便携武器
+
+### 时空校准与繁荣维度
+
+通过**时空奇点祭坛**与**时空奇点校准工程**进入独立探索维度——**繁荣时代**，配套**时空锚定信标**与**测绘罗盘**。维度涵盖草原、森林、荒漠、沼泽与**枯竭河床**五大群系，散布着可互动机械遗址、独立遭遇战、**《繁荣时代历史》**可解锁纪年书页与 12 件史料信物。
 
 <p align="center">
-  <a href="README/Prosperity-Landscape.png"><img src="README/Prosperity-Landscape.png" alt="那片暮色下，断裂的环形建筑还悬在半空"></a>
-</p>
-
-蒸汽曾把这里的城市和工坊连在一起。如今从草原、森林、荒漠、沼泽到**枯竭河床**，散落着历史书页、史料信物、机械遗址和各自独立的遭遇。
-
-<p align="center">
-  <a href="README/Prosperity-Ruins.png"><img src="README/Prosperity-Ruins.png" alt="遗址的石阶两侧仍有守卫列队"></a>
-</p>
-
-<p align="center">
-  <a href="README/renders/Spacetime-Singularity-Altar.png"><img src="README/renders/Spacetime-Singularity-Altar.png" width="38%" alt="时空奇点祭坛"></a>
-  <a href="README/renders/MTESpacetimeSingularityCalibration.png"><img src="README/renders/MTESpacetimeSingularityCalibration.png" width="51%" alt="时空奇点校准工程"></a><br>
-  <em>通往繁荣 · 时空奇点祭坛与时空奇点校准工程</em>
+  <a href="README/Prosperity-Landscape.png"><img src="README/Prosperity-Landscape.png" width="760" alt="繁荣维度暮色奇观"></a><br>
+  <em>繁荣维度 · 暮色下悬空的断裂环形巨构</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/journal-zh.png"><img src="README/ui/journal-zh.png" alt="《繁荣时代历史》第一章：失落纪年"></a><br>
-  <em>“机器留下了躯壳，<br>誓言却没有随着主人一起死去。”</em>
+  <a href="README/Prosperity-Ruins.png"><img src="README/Prosperity-Ruins.png" width="760" alt="繁荣维度机械遗址"></a><br>
+  <em>机械遗址 · 守卫列队与可互动机关遭遇</em>
 </p>
 
 <p align="center">
-  <a href="README/items/lore-brass_chronicle.webp"><img src="README/items/lore-brass_chronicle.webp" width="14%" alt="黄铜纪年片"></a>
-  <a href="README/items/lore-bridge_pass.webp"><img src="README/items/lore-bridge_pass.webp" width="14%" alt="断桥通行令"></a>
-  <a href="README/items/lore-broken_edict.webp"><img src="README/items/lore-broken_edict.webp" width="14%" alt="断诏"></a>
-  <a href="README/items/lore-cold_furnace_ember.webp"><img src="README/items/lore-cold_furnace_ember.webp" width="14%" alt="熄炉余烬"></a>
-  <a href="README/items/lore-cracked_sighting_lens.webp"><img src="README/items/lore-cracked_sighting_lens.webp" width="14%" alt="裂弦观测镜"></a>
-  <a href="README/items/lore-foundry_heart_fragment.webp"><img src="README/items/lore-foundry_heart_fragment.webp" width="14%" alt="铸造炉心残片"></a>
+  <a href="README/renders/Spacetime-Singularity-Altar.png"><img src="README/renders/Spacetime-Singularity-Altar.png" height="280" alt="时空奇点祭坛"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTESpacetimeSingularityCalibration.png"><img src="README/renders/MTESpacetimeSingularityCalibration.png" height="280" alt="时空奇点校准工程"></a><br>
+  <em>时空奇点祭坛 · 时空奇点校准工程</em>
 </p>
 
 <p align="center">
-  <a href="README/items/lore-resonant_clapper.webp"><img src="README/items/lore-resonant_clapper.webp" width="14%" alt="共振钟舌"></a>
-  <a href="README/items/lore-webbed_shuttle.webp"><img src="README/items/lore-webbed_shuttle.webp" width="14%" alt="织网梭芯"></a>
-  <a href="README/items/lore-old_crown.webp"><img src="README/items/lore-old_crown.webp" width="14%" alt="旧日王冠"></a>
-  <a href="README/items/lore-rail_repair_token.webp"><img src="README/items/lore-rail_repair_token.webp" width="14%" alt="轨修工具签"></a>
-  <a href="README/items/lore-sky_ritual_foil.webp"><img src="README/items/lore-sky_ritual_foil.webp" width="14%" alt="天庭仪式薄片"></a>
-  <a href="README/items/lore-pump_valve_core.webp"><img src="README/items/lore-pump_valve_core.webp" width="14%" alt="旧泵阀芯"></a><br>
-  <em>繁荣时代的信物</em>
+  <a href="README/ui/journal-zh.png"><img src="README/ui/journal-zh.png" width="660" alt="繁荣时代历史书界面"></a><br>
+  <em>《繁荣时代历史》 · 随探索进度解锁纪年故事与奖励</em>
+</p>
+
+<p align="center">
+  <a href="README/items/lore-brass_chronicle.webp"><img src="README/items/lore-brass_chronicle.webp" height="60" alt="黄铜纪年片"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-bridge_pass.webp"><img src="README/items/lore-bridge_pass.webp" height="60" alt="断桥通行令"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-broken_edict.webp"><img src="README/items/lore-broken_edict.webp" height="60" alt="断诏"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-cold_furnace_ember.webp"><img src="README/items/lore-cold_furnace_ember.webp" height="60" alt="熄炉余烬"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-cracked_sighting_lens.webp"><img src="README/items/lore-cracked_sighting_lens.webp" height="60" alt="裂弦观测镜"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-foundry_heart_fragment.webp"><img src="README/items/lore-foundry_heart_fragment.webp" height="60" alt="铸造炉心残片"></a><br>
+  <a href="README/items/lore-resonant_clapper.webp"><img src="README/items/lore-resonant_clapper.webp" height="60" alt="共振钟舌"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-webbed_shuttle.webp"><img src="README/items/lore-webbed_shuttle.webp" height="60" alt="织网梭芯"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-old_crown.webp"><img src="README/items/lore-old_crown.webp" height="60" alt="旧日王冠"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-rail_repair_token.webp"><img src="README/items/lore-rail_repair_token.webp" height="60" alt="轨修工具签"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-sky_ritual_foil.webp"><img src="README/items/lore-sky_ritual_foil.webp" height="60" alt="天庭仪式薄片"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-pump_valve_core.webp"><img src="README/items/lore-pump_valve_core.webp" height="60" alt="旧泵阀芯"></a><br>
+  <em>繁荣时代 12 件史料信物</em>
 </p>
 
 ### 六条流体工业线
 
-荒原叹息凝成酸液，浓稠油污炼成燃料。金属风沙含铂族金属和稀土，枯竭气息里也有微量金属。三途余汽通向氟化工，至暗泥泞产出纤维和肥料。
+- **荒原叹息**：冷凝、蒸馏与矿物母液，主产工业酸类与酸气伴生矿物。
+- **浓稠油污**：热化、脱硫、重整与分馏，产出燃料与有机化工原料。
+- **金属风沙**：湿捕集、滤饼与稀资源支线，回收钽铁矿、铂族金属、稀土与镓钼铟。
+- **枯竭气息**：净化、分馏与残渣处理，提取气体与微量金属。
+- **三途余汽**：凝液蒸馏产出氟与氢氟酸、含矿支线回收萤石，有机支线结合真菌悬液产出邻苯二甲酸、丁醇、乙酸、乙醇与黄腐酸。
+- **至暗泥泞**：均质与植物净液支线，主产肥料、纤维与生物质。
+
+### 便携武器体系
+
+包含 **LM12 转膛机枪（LV）**、**T20 便携机炮（MV）**、**QLZ04 便携榴弹发射器（HV）** 与 **107 工程-奇点控制器（EV）** 四款多模式便携武器，配套普通/LuV 自恢复拟态弹药包、自定义 HUD 以及穿甲、燃烧、空尖、弹药节约与 107 专属五种奇点附魔（破坏、扩散、持续、撕裂、淬灭）。
 
 <p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-1f1210425ec6">时空校准</a> ·
-  <a href="https://miaokatze.com/entry/gtsr-doc-43406eed2bf0">繁荣维度</a> ·
-  <a href="https://miaokatze.com/entry/gtsr-doc-79dc978365a7">六流体工业线</a>
-</p>
-
-### 便携武器
-
-<p align="center">
-  <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12"></a>
-  <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20"></a>
-  <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04"></a>
+  <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12 转膛机枪"></a>
+  <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20 便携机炮"></a>
+  <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04 便携榴弹发射器"></a>
   <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="107工程-奇点控制器"></a><br>
-  <em>LM12 · T20 · QLZ04 · 107工程-奇点控制器</em>
+  <em>LM12 · T20 · QLZ04 · 107 工程-奇点控制器</em>
 </p>
+
+---
 
 <a id="critical"></a>
 
-## 临界机器
+## 临界工程与拟态织机
+
+四座后期超级临界巨构，均由**拟态织机**负责全自动地基灌注、分层建造、结构修复与安全拆除：
+
+- **维度辐照耦合锅炉**：蒸馏水/冷太阳能盐双路径产汽与粉末辐照，维持维度永夜。
+- **超临界蒸汽脉冲动力核心**：整批混合吞吐六种蒸汽，直接向团队无线电网高速发电并带效率暖升。
+- **多相热化学反应核心**：2–9 组分多相燃料精准配比反应。
+- **人工恒星约束核心**：点火维持热态并高速执行原生聚变配方。
 
 <p align="center">
-  <a href="README/renders/critical-solar.png"><img src="README/renders/critical-solar.png" width="46%" alt="维度辐照耦合锅炉"></a>
-  <a href="README/renders/critical-turbine.png"><img src="README/renders/critical-turbine.png" width="46%" alt="超临界蒸汽脉冲动力核心"></a><br>
+  <a href="README/renders/critical-solar.png"><img src="README/renders/critical-solar.png" height="380" alt="维度辐照耦合锅炉"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/critical-turbine.png"><img src="README/renders/critical-turbine.png" height="380" alt="超临界蒸汽脉冲动力核心"></a><br>
   <em>维度辐照耦合锅炉 · 超临界蒸汽脉冲动力核心</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/critical-battery.png"><img src="README/renders/critical-battery.png" width="46%" alt="多相热化学反应核心"></a>
-  <a href="README/renders/critical-sun.png"><img src="README/renders/critical-sun.png" width="46%" alt="人工恒星约束核心"></a><br>
+  <a href="README/renders/critical-battery.png"><img src="README/renders/critical-battery.png" height="380" alt="多相热化学反应核心"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/critical-sun.png"><img src="README/renders/critical-sun.png" height="380" alt="人工恒星约束核心"></a><br>
   <em>多相热化学反应核心 · 人工恒星约束核心</em>
 </p>
 
 ### 拟态织机
 
 <p align="center">
-  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="740" alt="拟态织机全景"></a>
-</p>
-
-这么大的工程，也是一格一格长出来的。拟态织机浇筑地基，再逐层搭建底座、主体和设备。
-
-<p align="center">
-  <a href="README/ui/loom-pouring-zh.png"><img src="README/ui/loom-pouring-zh.png" alt="地基灌注网格与单格计时"></a><br>
-  <em>地基灌注 · 1,024 个细格中已灌注 7 格。</em>
+  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="740" alt="拟态织机全景"></a><br>
+  <em>拟态织机 · 临界巨构专属建造、修复与拆除工程母机</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/loom-body-zh.png"><img src="README/ui/loom-body-zh.png" alt="拟态织机施工监视，底座已完成，主体搭建到一半"></a><br>
-  <em>主体搭建 · 金框内已建 1,639 / 3,279 格。</em>
+  <a href="README/ui/loom-pouring-zh.png"><img src="README/ui/loom-pouring-zh.png" width="660" alt="拟态织机地基灌注进度"></a><br>
+  <em>地基灌注监视 · 1,024 细格实时计时与供料进度</em>
 </p>
 
 <p align="center">
-  <a href="https://miaokatze.com/entry/gtsr-2edfa9445c98">拟态织机与施工</a>
+  <a href="README/ui/loom-body-zh.png"><img src="README/ui/loom-body-zh.png" width="660" alt="拟态织机主体施工进度"></a><br>
+  <em>分层施工监视 · 底座、主体与设备阶段进度一目了然</em>
 </p>
 
-## 单方块节点与仓室
+---
 
-### 缓存节点与奇点仓室
+## 单方块节点、专用仓室与临界 ME 接口
+
+- **缓存节点与奇点仓室**：普通/强化/超压三档蒸汽与通用流体缓存节点，以及橙色输入/紫色输出的奇点蒸汽与奇点流体仓室。
+- **蒸汽、耐压、冷却与特色仓室**：蒸汽/枢纽进出仓、耐压蒸汽仓、冷却与耐压冷却仓、巨型超压蒸汽输入仓、巨型空气输入仓、蒸馏水仓，以及可按效率/输出/消耗/运行状态触发的**红石信号仓**。
+- **UHV 临界 ME 仓室**：临界存储输入仓、输入总线、输出仓与输出总线（ME），支持逐槽长整型上限与离线产物缓存，并向下兼容普通多方块机器。
 
 <p align="center">
-  <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" width="46%" alt="三档蒸汽缓存节点"></a>
-  <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" width="46%" alt="三档通用流体缓存节点"></a><br>
+  <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="三档蒸汽缓存节点"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" height="130" alt="三档通用流体缓存节点"></a><br>
   <em>蒸汽缓存节点 · 通用流体缓存节点</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/SingularitySteamHatches.png"><img src="README/renders/SingularitySteamHatches.png" width="42%" alt="奇点通用蒸汽仓与奇点通用蒸汽输出仓"></a>
-  <a href="README/renders/SingularityFluidHatches.png"><img src="README/renders/SingularityFluidHatches.png" width="42%" alt="奇点输入仓与奇点输出仓"></a><br>
-  <em>奇点蒸汽与流体仓室 · 橙色输入，紫色输出</em>
-</p>
-
-### 蒸汽、冷却与枢纽仓室
-
-<p align="center">
-  <a href="README/renders/SteamHatches.png"><img src="README/renders/SteamHatches.png" width="30%" alt="输入仓与输出仓，蒸汽、蒸汽枢纽和蓄水枢纽三对同形"></a>
-  <a href="README/renders/PressureSteamHatches.png"><img src="README/renders/PressureSteamHatches.png" width="30%" alt="耐压蒸汽仓与耐压蒸汽输出仓"></a>
-  <a href="README/renders/CoolingHatches.png"><img src="README/renders/CoolingHatches.png" width="30%" alt="蒸汽冷却仓与耐压蒸汽冷却仓"></a><br>
-  <em>蒸汽和两类枢纽的进出仓外观相同，旁边是耐压蒸汽仓和两种冷却仓。</em>
+  <a href="README/renders/SingularitySteamHatches.png"><img src="README/renders/SingularitySteamHatches.png" height="145" alt="奇点蒸汽仓室"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/SingularityFluidHatches.png"><img src="README/renders/SingularityFluidHatches.png" height="145" alt="奇点流体仓室"></a><br>
+  <em>奇点蒸汽仓室 · 奇点流体仓室（橙色输入，紫色输出）</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/OverpressureTurbineHatch.png"><img src="README/renders/OverpressureTurbineHatch.png" width="19%" alt="巨型超压蒸汽输入仓"></a>
-  <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" width="19%" alt="巨型空气输入仓"></a>
-  <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" width="19%" alt="蒸馏水仓"></a>
-  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" width="19%" alt="红石仓"></a><br>
-  <em>巨型超压蒸汽输入仓 · 巨型空气输入仓<br>蒸馏水仓 · 红石仓</em>
-</p>
-
-### 临界 ME 仓室
-
-<p align="center">
-  <a href="README/renders/CriticalMEHatches.png"><img src="README/renders/CriticalMEHatches.png" width="630" alt="临界存储输入仓、输入总线、输出仓与输出总线（ME）"></a><br>
-  <em>UHV 临界 ME 仓室 · 离线时产物暂存于输出端</em>
-</p>
-
-## 物品
-
-<p align="center">
-  <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" width="16%" alt="机器终端"></a>
-  <a href="README/items/SteamEntangledSingularity.webp"><img src="README/items/SteamEntangledSingularity.webp" width="16%" alt="蒸汽纠缠奇点"></a>
-  <a href="README/items/HubSingularityChip.webp"><img src="README/items/HubSingularityChip.webp" width="16%" alt="枢纽奇点升级芯片"></a>
-  <a href="README/items/ReinforcedHubSingularityChip.webp"><img src="README/items/ReinforcedHubSingularityChip.webp" width="16%" alt="强化奇点枢纽升级芯片"></a><br>
-  <em>机器终端 · 蒸汽纠缠奇点 · 两种枢纽奇点芯片</em>
-</p>
-
-远方的工坊也在掌心。机器终端记得最近的 32 台机器，跨维度也能看见它们的状态。
-
-<p align="center">
-  <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" width="12%" alt="蒸汽轮机循环超限芯片"></a>
-  <a href="README/items/GeothermalOverheatChip.webp"><img src="README/items/GeothermalOverheatChip.webp" width="12%" alt="地热过热芯片"></a>
-  <a href="README/items/RareGasSeparationChip.webp"><img src="README/items/RareGasSeparationChip.webp" width="12%" alt="稀有气体分离芯片"></a>
-  <a href="README/items/TcdsBoostChip.webp"><img src="README/items/TcdsBoostChip.webp" width="12%" alt="致密蒸汽芯片"></a>
-  <a href="README/items/VeinPyrolyzerChip_T1.webp"><img src="README/items/VeinPyrolyzerChip_T1.webp" width="12%" alt="地脉热解机芯片T1"></a>
-  <a href="README/items/VeinPyrolyzerChip_T2.webp"><img src="README/items/VeinPyrolyzerChip_T2.webp" width="12%" alt="地脉热解机芯片T2"></a>
-  <a href="README/items/VeinPyrolyzerChip_T3.webp"><img src="README/items/VeinPyrolyzerChip_T3.webp" width="12%" alt="地脉热解机芯片T3"></a><br>
-  <em>轮机、地热、稀有气体、致密蒸汽与地脉热解芯片</em>
+  <a href="README/renders/SteamHatches.png"><img src="README/renders/SteamHatches.png" height="125" alt="蒸汽与枢纽仓室"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/PressureSteamHatches.png"><img src="README/renders/PressureSteamHatches.png" height="125" alt="耐压蒸汽仓室"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CoolingHatches.png"><img src="README/renders/CoolingHatches.png" height="125" alt="蒸汽冷却仓室"></a><br>
+  <em>蒸汽/枢纽仓室 · 耐压蒸汽仓室 · 冷却仓室</em>
 </p>
 
 <p align="center">
-  <a href="README/items/AmmoniaCatalystNickel.webp"><img src="README/items/AmmoniaCatalystNickel.webp" width="12%" alt="镍基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystPlatinum.webp"><img src="README/items/AmmoniaCatalystPlatinum.webp" width="12%" alt="铂基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystUranium.webp"><img src="README/items/AmmoniaCatalystUranium.webp" width="12%" alt="铀基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystOsmium.webp"><img src="README/items/AmmoniaCatalystOsmium.webp" width="12%" alt="锇基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystFeCo.webp"><img src="README/items/AmmoniaCatalystFeCo.webp" width="12%" alt="铁钴基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystRuthenium.webp"><img src="README/items/AmmoniaCatalystRuthenium.webp" width="12%" alt="钌基催化剂"></a>
-  <a href="README/items/AmmoniaCatalystQuantum.webp"><img src="README/items/AmmoniaCatalystQuantum.webp" width="12%" alt="量子基催化剂"></a><br>
-  <em>制氨催化剂 · 从镍到量子</em>
+  <a href="README/renders/OverpressureTurbineHatch.png"><img src="README/renders/OverpressureTurbineHatch.png" height="135" alt="巨型超压蒸汽输入仓"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" height="135" alt="巨型空气输入仓"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" height="135" alt="蒸馏水仓"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="红石仓"></a><br>
+  <em>巨型超压蒸汽输入仓 · 巨型空气输入仓 · 蒸馏水仓 · 红石信号仓</em>
 </p>
 
-## 下载与版本需求
+<p align="center">
+  <a href="README/renders/CriticalMEHatches.png"><img src="README/renders/CriticalMEHatches.png" width="560" alt="UHV 临界 ME 四件套仓室"></a><br>
+  <em>UHV 临界 ME 输入/输出仓室与总线</em>
+</p>
 
-[GTSR v2.2.47](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.2.47) · [最新发布版](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest) · [中文 Wiki](https://miaokatze.com/guide/gtsr)
+---
 
-| 前置 | 版本 |
-| --- | --- |
-| GTNH | 2.9.0–2.9.3（主测 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.9（最低） |
+## 终端、芯片、催化剂与任务线
 
-**可选联动**：BetterQuesting 的 101 个双语任务串起青铜基地、繁荣远征和临界工程。GTNL 支持过热蒸汽强化和无管供汽。
+- **机器终端**：记忆最近访问的 **32 台机器**，支持跨维度远程查看与调控枢纽、节点及各类专用终端。
+- **奇点与升级芯片**：蒸汽纠缠奇点、枢纽奇点芯片、强化奇点枢纽芯片、轮机循环超限芯片、地热过热芯片、稀有气体分离芯片、致密蒸汽芯片、地脉热解机芯片（T1–T3）。
+- **7 档制氨催化剂**：从镍基、铂基、铀基、锇基、铁钴基、钌基到量子基催化剂。
+- **BetterQuesting 101 题双语任务线**：覆盖青铜基地、跨维度枢纽、联合链路、繁荣远征与临界工程全流程。
 
-GTNH 非官方模组。发行版含本体和 Core 的客户端与服务端共用运行包。
+<p align="center">
+  <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="机器终端"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/SteamEntangledSingularity.webp"><img src="README/items/SteamEntangledSingularity.webp" height="64" alt="蒸汽纠缠奇点"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/HubSingularityChip.webp"><img src="README/items/HubSingularityChip.webp" height="64" alt="枢纽奇点升级芯片"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/ReinforcedHubSingularityChip.webp"><img src="README/items/ReinforcedHubSingularityChip.webp" height="64" alt="强化奇点枢纽升级芯片"></a><br>
+  <em>机器终端 · 蒸汽纠缠奇点 · 两种枢纽奇点升级芯片</em>
+</p>
+
+<p align="center">
+  <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="蒸汽轮机循环超限芯片"></a>&nbsp;&nbsp;
+  <a href="README/items/GeothermalOverheatChip.webp"><img src="README/items/GeothermalOverheatChip.webp" height="60" alt="地热过热芯片"></a>&nbsp;&nbsp;
+  <a href="README/items/RareGasSeparationChip.webp"><img src="README/items/RareGasSeparationChip.webp" height="60" alt="稀有气体分离芯片"></a>&nbsp;&nbsp;
+  <a href="README/items/TcdsBoostChip.webp"><img src="README/items/TcdsBoostChip.webp" height="60" alt="致密蒸汽芯片"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T1.webp"><img src="README/items/VeinPyrolyzerChip_T1.webp" height="60" alt="地脉热解机芯片 T1"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T2.webp"><img src="README/items/VeinPyrolyzerChip_T2.webp" height="60" alt="地脉热解机芯片 T2"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T3.webp"><img src="README/items/VeinPyrolyzerChip_T3.webp" height="60" alt="地脉热解机芯片 T3"></a><br>
+  <em>轮机超限、地热过热、稀有气体、致密蒸汽与地脉热解芯片（T1–T3）</em>
+</p>
+
+<p align="center">
+  <a href="README/items/AmmoniaCatalystNickel.webp"><img src="README/items/AmmoniaCatalystNickel.webp" height="60" alt="镍基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystPlatinum.webp"><img src="README/items/AmmoniaCatalystPlatinum.webp" height="60" alt="铂基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystUranium.webp"><img src="README/items/AmmoniaCatalystUranium.webp" height="60" alt="铀基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystOsmium.webp"><img src="README/items/AmmoniaCatalystOsmium.webp" height="60" alt="锇基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystFeCo.webp"><img src="README/items/AmmoniaCatalystFeCo.webp" height="60" alt="铁钴基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystRuthenium.webp"><img src="README/items/AmmoniaCatalystRuthenium.webp" height="60" alt="钌基催化剂"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystQuantum.webp"><img src="README/items/AmmoniaCatalystQuantum.webp" height="60" alt="量子基催化剂"></a><br>
+  <em>7 档制氨催化剂 · 镍、铂、铀、锇、铁钴、钌、量子</em>
+</p>
+
+---
 
 ## 许可与致谢
 
