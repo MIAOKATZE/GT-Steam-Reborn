@@ -30,7 +30,6 @@ import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
-import com.miaokatze.gtsr.client.gui.CenterTerminalClient;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -39,6 +38,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterModule;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPlanner;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 final class CenterTerminalPages {
 
@@ -1058,7 +1058,7 @@ final class CenterTerminalPages {
                 CenterModule module = at(lx, ly);
                 if (module != null) {
                     ItemStack stack = pack(module, grade);
-                    for (String line : stack.getTooltip(CenterTerminalClient.player(), false)) t.add(line);
+                    for (String line : stack.getTooltip(GTSteamReborn.proxy.getClientPlayer(), false)) t.add(line);
                 }
             });
         }

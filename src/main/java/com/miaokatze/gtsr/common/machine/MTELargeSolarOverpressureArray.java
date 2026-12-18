@@ -60,6 +60,7 @@ import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTSRWorkingFluidPayment;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.event.GTSRMachineEvent;
@@ -103,8 +104,8 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELargeSolarOverpressureArray>
-    implements IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost {
+public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELargeSolarOverpressureArray> implements
+    IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost, IGTSRHatchCasingProvider {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_solar_overpressure_array", -3, -2, -1, 24, 5, 29);
@@ -405,6 +406,11 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         return null;
     }
 
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
+    }
+
     protected int getCasingTextureID() {
         if (mSetTier == 2 || mSetTier == 3) {
             return ((BlockCasings2) GregTechAPI.sBlockCasings2).getTextureIndex(0);
@@ -457,7 +463,6 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         StructureDefinition.Builder<MTELargeSolarOverpressureArray> builder = StructureDefinition
             .<MTELargeSolarOverpressureArray>builder()
             .addChannel("casing", 1, 2)
-            .addChannel("glass", 1, 2)
             .addChannel("material", 1, 3);
         if (shape != null) {
             shape.addTo(
@@ -466,6 +471,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                 (t, level) -> t.tierFrame = level,
                 shape.glass(t -> t.tierGlass, (t, tier) -> t.tierGlass = tier));
         } else {
+            builder.addChannel("glass", 1, 2);
             builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
         }
         return builder

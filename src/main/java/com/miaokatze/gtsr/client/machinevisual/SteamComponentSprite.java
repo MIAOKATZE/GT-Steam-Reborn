@@ -342,11 +342,13 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
         private static Method methodGetCellIndex;
         private static Object methodCompact;
         private static Object methodFull;
+        private static Object methodFixed;
 
         private static Method managerBuilder;
         private static Method builderSetIconSmall;
         private static Method builderSetIconVariants;
         private static Method builderSetIconAlt;
+        private static Method builderSetFaceTile;
         private static Method builderSetFaceTiles;
         private static Method builderSetIsolatedBase;
         private static Method builderBuildAndInit;
@@ -382,11 +384,22 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
                     .get(null);
                 methodFull = methodClass.getField("FULL")
                     .get(null);
+                try {
+                    methodFixed = methodClass.getField("FIXED")
+                        .get(null);
+                } catch (NoSuchFieldException ignored) {
+                    methodFixed = null;
+                }
 
                 managerBuilder = managerClass.getMethod("builder");
                 builderSetIconSmall = builderClass.getMethod("setIconSmall", IIcon.class);
                 builderSetIconVariants = builderClass.getMethod("setIconVariants", IIcon[].class);
                 builderSetIconAlt = builderClass.getMethod("setIconAlt", IIcon.class);
+                try {
+                    builderSetFaceTile = builderClass.getMethod("setFaceTile", IIcon.class);
+                } catch (NoSuchMethodException ignored) {
+                    builderSetFaceTile = null;
+                }
                 builderSetFaceTiles = builderClass.getMethod("setFaceTiles", methodClass, IIcon[].class);
                 builderSetIsolatedBase = builderClass.getMethod("setIsolatedBase", boolean.class);
                 builderBuildAndInit = builderClass.getMethod("buildAndInit");
@@ -416,8 +429,8 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
                 String connectionTexture = (String) configConnectionField.get(config);
                 if (connectionTexture == null || connectionTexture.isEmpty()) return;
 
-                String methodName = (String) configMethodField.get(config);
-                Object method = methodFromName.invoke(null, methodName);
+                String methodName = resolveConfiguredMethodName((String) configMethodField.get(config));
+                Object method = methodName == null ? methodCompact : methodFromName.invoke(null, methodName);
                 if (method == null || !((Boolean) methodIsImplemented.invoke(method))) return;
 
                 BufferedImage casingSheet = readLocation(
@@ -430,37 +443,43 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
 
                 boolean registeredTiles;
                 if (method == methodCompact) {
-                    IIcon[] variants = composeGridTiles(
-                        atlas,
-                        iconName,
-                        casingSheet,
-                        detailBase,
-                        2,
-                        2,
-                        shape,
-                        materialColor);
+                    BufferedImage[] composed = composeGridImages(casingSheet, detailBase, 2, 2, shape, materialColor);
+                    if (composed == null) return;
+                    IIcon[] variants = registerGridSprites(atlas, iconName, composed);
                     if (variants == null) return;
                     builderSetIconVariants.invoke(builder, (Object) variants);
+                    registeredTiles = true;
+                } else if (methodFixed != null && method == methodFixed && builderSetFaceTile != null) {
+                    BufferedImage[] composed = composeGridImages(casingSheet, detailBase, 1, 1, shape, materialColor);
+                    if (composed == null) return;
+                    IIcon tileIcon = registerTileSprite(atlas, iconName + "_ctm_0", composed[0]);
+                    if (tileIcon == null) return;
+                    builderSetFaceTile.invoke(builder, tileIcon);
                     registeredTiles = true;
                 } else {
                     int cols = (Integer) methodGetColumns.invoke(method);
                     int rows = (Integer) methodGetRows.invoke(method);
                     if (cols <= 0 || rows <= 0) return;
-                    IIcon[] rawTiles = composeGridTiles(
-                        atlas,
-                        iconName,
+                    int total = cols * rows;
+                    int[] cellMapping = new int[total];
+                    for (int i = 0; i < total; i++) {
+                        int cellIdx = (Integer) methodGetCellIndex.invoke(method, i);
+                        if (cellIdx < 0 || cellIdx >= total) return;
+                        cellMapping[i] = cellIdx;
+                    }
+                    BufferedImage[] composed = composeGridImages(
                         casingSheet,
                         detailBase,
                         cols,
                         rows,
                         shape,
                         materialColor);
+                    if (composed == null) return;
+                    IIcon[] rawTiles = registerGridSprites(atlas, iconName, composed);
                     if (rawTiles == null) return;
-                    IIcon[] faceTiles = new IIcon[rawTiles.length];
-                    for (int i = 0; i < rawTiles.length; i++) {
-                        int cellIdx = (Integer) methodGetCellIndex.invoke(method, i);
-                        if (cellIdx < 0 || cellIdx >= rawTiles.length) return;
-                        faceTiles[i] = rawTiles[cellIdx];
+                    IIcon[] faceTiles = new IIcon[total];
+                    for (int i = 0; i < total; i++) {
+                        faceTiles[i] = rawTiles[cellMapping[i]];
                     }
                     builderSetFaceTiles.invoke(builder, method, faceTiles);
                     if (method == methodFull && configIsolatedBaseField.getBoolean(config)) {
@@ -529,25 +548,12 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
             }
         }
 
-        private static IIcon[] composeGridTiles(TextureMap atlas, String iconName, BufferedImage casingSheet,
-            BufferedImage detailBase, int cols, int rows, Shape shape, int materialColor) {
-            int sheetW = casingSheet.getWidth();
-            int sheetH = casingSheet.getHeight();
-            if (sheetW < cols || sheetW % cols != 0) return null;
-            int tileSize = sheetW / cols;
-            if (tileSize <= 0 || sheetH < tileSize * rows) return null;
-
-            IIcon[] tiles = new IIcon[cols * rows];
-            for (int row = 0; row < rows; row++) {
-                for (int col = 0; col < cols; col++) {
-                    int idx = row * cols + col;
-                    BufferedImage casingTile = casingSheet
-                        .getSubimage(col * tileSize, row * tileSize, tileSize, tileSize);
-                    BufferedImage composed = compose(detailBase, casingTile, shape, materialColor);
-                    IIcon tileIcon = registerTileSprite(atlas, iconName + "_ctm_" + idx, composed);
-                    if (tileIcon == null) return null;
-                    tiles[idx] = tileIcon;
-                }
+        private static IIcon[] registerGridSprites(TextureMap atlas, String iconName, BufferedImage[] composed) {
+            IIcon[] tiles = new IIcon[composed.length];
+            for (int idx = 0; idx < composed.length; idx++) {
+                IIcon tileIcon = registerTileSprite(atlas, iconName + "_ctm_" + idx, composed[idx]);
+                if (tileIcon == null) return null;
+                tiles[idx] = tileIcon;
             }
             return tiles;
         }
@@ -556,5 +562,37 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
             ComposedTileSprite tileSprite = new ComposedTileSprite(spriteName, image);
             return atlas.setTextureEntry(spriteName, tileSprite) ? tileSprite : atlas.getTextureExtry(spriteName);
         }
+    }
+
+    /**
+     * Normalizes a {@code myctmlib.method} field from {@code .png.mcmeta}.
+     * Per MyCTMLib (and Modernity's casing metadata), omitted/blank {@code method} defaults to compact 2x2 CTM
+     * (represented here by {@code null}).
+     */
+    static String resolveConfiguredMethodName(String configured) {
+        if (configured == null) return null;
+        String trimmed = configured.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** Pre-composes all grid tiles before any atlas mutation so invalid sheets fail with zero orphan sprites. */
+    static BufferedImage[] composeGridImages(BufferedImage casingSheet, BufferedImage detailBase, int cols, int rows,
+        Shape shape, int materialColor) {
+        if (casingSheet == null || detailBase == null || cols <= 0 || rows <= 0) return null;
+        int sheetW = casingSheet.getWidth();
+        int sheetH = casingSheet.getHeight();
+        if (sheetW < cols || sheetW % cols != 0) return null;
+        int tileSize = sheetW / cols;
+        if (tileSize <= 0 || sheetH < tileSize * rows) return null;
+
+        BufferedImage[] tiles = new BufferedImage[cols * rows];
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                int idx = row * cols + col;
+                BufferedImage casingTile = casingSheet.getSubimage(col * tileSize, row * tileSize, tileSize, tileSize);
+                tiles[idx] = compose(detailBase, casingTile, shape, materialColor);
+            }
+        }
+        return tiles;
     }
 }

@@ -41,6 +41,7 @@ import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Piece;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Rule;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Selection;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Witness;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -102,13 +103,26 @@ public final class MachineShape {
                     ? glass(t -> geometry.glass.grades[0].tier, (t, ignored) -> {})
                     : Objects.requireNonNull(gradedGlass, geometry.id);
                 case "singularity" -> new SingularitySeat<>(rule.block);
-                case "decoration", "material" -> rule.selection == null ? rule.block.element()
-                    : tiered(rule.selection, grade, setGrade);
+                case "decoration", "material" -> {
+                    IStructureElement<T> base = rule.selection == null ? rule.block.element()
+                        : tiered(rule.selection, grade, setGrade);
+                    yield isFireboxRule(rule) ? FireboxEffects.wrap(base) : base;
+                }
                 default -> throw new IllegalArgumentException(geometry.id + ": " + rule.role);
             };
             builder.addElement(symbol, element);
         }
         for (Piece piece : geometry.pieces) builder.addShape(piece.name, layers(piece.name));
+    }
+
+    private static boolean isFireboxRule(Rule rule) {
+        if (rule.selection != null) {
+            for (BlockState state : rule.selection.choices) {
+                if (FireboxEffects.isFireboxRegistry(state.registry, state.meta)) return true;
+            }
+            return false;
+        }
+        return rule.block != null && FireboxEffects.isFireboxRegistry(rule.block.registry, rule.block.meta);
     }
 
     private char symbol(int index) {

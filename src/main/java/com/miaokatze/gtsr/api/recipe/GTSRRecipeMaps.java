@@ -14,6 +14,7 @@ import com.gtnewhorizons.modularui.common.widget.ProgressBar;
 import com.miaokatze.gtsr.common.machine.GeothermalByproducts;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.gtsr.loader.recipes.ProsperityAirCompressorRecipes;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.gui.modularui.GTUITextures;
 import gregtech.api.recipe.RecipeMap;
@@ -33,8 +34,9 @@ public class GTSRRecipeMaps {
                     int width = recipeInfo.recipeMap.getFrontend()
                         .getNEIProperties().recipeBackgroundSize.width - 10;
                     result.addAll(
-                        com.miaokatze.gtsr.client.nei.AirCompressorSourceInfo
-                            .wrap(StatCollector.translateToLocalFormatted(source, Config.prosperityDimId), width));
+                        GTSteamReborn.proxy.wrapAirCompressorSourceInfo(
+                            StatCollector.translateToLocalFormatted(source, Config.prosperityDimId),
+                            width));
                 }
                 if (output != null && output.getFluid() != null
                     && "netherair".equals(

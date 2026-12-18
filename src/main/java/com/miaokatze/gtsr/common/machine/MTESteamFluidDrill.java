@@ -45,6 +45,7 @@ import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
@@ -85,7 +86,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDrill>
-    implements ISurvivalConstructable, MachineVisualHost {
+    implements ISurvivalConstructable, MachineVisualHost, IGTSRHatchCasingProvider {
 
     @Override
     public boolean supportsBatchMode() {
@@ -191,6 +192,11 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
         return OrdinarySteamMaterials.frameRank(block, meta);
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
     }
 
     private int getCasingTextureID() {

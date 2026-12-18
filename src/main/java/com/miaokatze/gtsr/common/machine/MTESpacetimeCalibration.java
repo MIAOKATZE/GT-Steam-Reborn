@@ -197,9 +197,11 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         boolean footprintLoaded = chunksLoaded();
         mCachedChunksLoaded = footprintLoaded;
         mChunksChecked = true;
-        if (!footprintLoaded) GtsrStructureRecovery.markUnknown(this);
-        if (!legalFacing() || !footprintLoaded
-            || !checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)
+        if (!footprintLoaded) {
+            GtsrStructureRecovery.markUnknown(this);
+            return;
+        }
+        if (!legalFacing() || !checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)
             || mCasingCount < minimumCasings(machineShape(), "main", MIN_CASINGS)
             || (mEnergyHatches.isEmpty() && mExoticEnergyHatches.isEmpty())
             || mMaintenanceHatches.isEmpty()

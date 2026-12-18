@@ -5,13 +5,18 @@ package com.miaokatze.gtsr.client.singularity;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
@@ -21,6 +26,12 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 public final class IsotopeSites {
 
     private IsotopeSites() {}
+
+    @Desugar
+    private record Pending(int siteIndex, World world, ForgeDirection facing, double x, double y, double z,
+        float partialTick) {}
+
+    private static final List<Pending> QUEUED = new ArrayList<>();
 
     private static final class Site extends TileRunawaySingularity {
 
@@ -56,6 +67,7 @@ public final class IsotopeSites {
     }
 
     public static void render(MachineVisualHost host, double x, double y, double z, float partialTick) {
+        if (SingularityShaderCompat.isRenderingShadowPass()) return;
         if (MinecraftForgeClient.getRenderPass() == 1) return;
         var tile = host.getBaseMetaTileEntity();
         if (tile == null || tile.getWorld() == null) return;
@@ -65,19 +77,43 @@ public final class IsotopeSites {
             if (first < 0 || first > 1) return;
             end = first + 1;
         } else if (!tile.isActive()) return;
+        ForgeDirection facing = host.visualFacing()
+            .getDirection();
         for (int i = first; i < end; i++) {
             Site site = SITES[i];
-            var renderer = TileEntityRendererDispatcher.instance.getSpecialRenderer(site);
-            if (renderer == null) continue;
             double[] offset = MachineVisualSpace.transform(host.visualFacing(), site.a, site.b, site.c);
-            site.facing = host.visualFacing()
-                .getDirection();
-            site.setWorldObj(tile.getWorld());
-            try {
-                renderer.renderTileEntityAt(site, x + offset[0], y + offset[1], z + offset[2], partialTick);
-            } finally {
-                site.setWorldObj(null);
-            }
+            // Defer translucent singularity drawing out of Pass 0 so Iris/Angelica shader packs
+            // and vanilla scene capture render projections after opaque/translucent world geometry.
+            QUEUED
+                .add(new Pending(i, tile.getWorld(), facing, x + offset[0], y + offset[1], z + offset[2], partialTick));
         }
+    }
+
+    static void flushQueued() {
+        if (QUEUED.isEmpty()) return;
+        World activeWorld = Minecraft.getMinecraft().theWorld;
+        try {
+            if (activeWorld == null || SingularityShaderCompat.isRenderingShadowPass()) return;
+            for (int i = 0; i < QUEUED.size(); i++) {
+                Pending pending = QUEUED.get(i);
+                if (pending.world != activeWorld) continue;
+                Site site = SITES[pending.siteIndex];
+                var renderer = TileEntityRendererDispatcher.instance.getSpecialRenderer(site);
+                if (renderer == null) continue;
+                site.facing = pending.facing;
+                site.setWorldObj(pending.world);
+                try {
+                    renderer.renderTileEntityAt(site, pending.x, pending.y, pending.z, pending.partialTick);
+                } finally {
+                    site.setWorldObj(null);
+                }
+            }
+        } finally {
+            QUEUED.clear();
+        }
+    }
+
+    static void clearQueued() {
+        QUEUED.clear();
     }
 }

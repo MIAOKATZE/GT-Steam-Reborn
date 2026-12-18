@@ -25,6 +25,7 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.gui.MTEHeavySteamTurbineGui;
@@ -77,7 +78,7 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 /** Independent, non-stacking turbine. All conversion arithmetic lives in HeavySteamTurbineCycle. */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTurbine>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost {
+    implements IConstructable, ISurvivalConstructable, MachineVisualHost, IGTSRHatchCasingProvider {
 
     public static final int HORIZONTAL_OFF_SET = 2;
     public static final int VERTICAL_OFF_SET = 7;
@@ -739,6 +740,11 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         int z) {
         super.getWailaNBTData(player, tile, tag, world, x, y, z);
         tag.setLong("energyUsage", -actualOutput);
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return casingIndex();
     }
 
     private int casingIndex() {

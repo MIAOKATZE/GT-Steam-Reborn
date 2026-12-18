@@ -41,10 +41,12 @@ import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressBar;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
+import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
@@ -78,7 +80,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBorer>
-    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, SteamFuelHost {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, SteamFuelHost, IGTSRHatchCasingProvider {
 
     @Override
     public boolean supportsBatchMode() {
@@ -225,6 +227,11 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
     @Nullable
     public static Integer getFrameTier(Block block, int meta) {
         return OrdinarySteamMaterials.frameRank(block, meta);
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
     }
 
     protected int getCasingTextureID() {
@@ -506,6 +513,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         }
         super.onPostTick(aBaseMetaTileEntity, aTick);
         machineVisualState.observe(this, aTick, mMachine, mProgresstime, mMaxProgresstime, true);
+        if (!aBaseMetaTileEntity.isServerSide() || GtsrStructureRecovery.isRecovering(this)) return;
         if (aTick % 20 != 0) return;
         // 配方完成同 tick 会立即重启新配方，重启 tick 存在 1 tick 的 mMaxProgresstime==0 空窗，
         // 机器实际连续运行，不应视为停机（同 MTELargeGeothermalSteamBoiler 先例）

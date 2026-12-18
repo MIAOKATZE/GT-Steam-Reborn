@@ -54,6 +54,7 @@ import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.gui.MTEGearSteamCompressorGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
@@ -93,7 +94,7 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCompressor>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost {
+    implements IConstructable, ISurvivalConstructable, MachineVisualHost, IGTSRHatchCasingProvider {
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
 
@@ -703,6 +704,11 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             if (dual != null) dual.updateTexture(textureIndex);
         }
         PipelessSteamSupport.updateTextures(this, getCasingTextureIndex());
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureIndex();
     }
 
     private int getCasingTextureIndex() {

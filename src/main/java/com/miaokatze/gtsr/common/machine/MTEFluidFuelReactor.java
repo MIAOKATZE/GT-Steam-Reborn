@@ -45,6 +45,7 @@ import com.miaokatze.gtsr.common.isotope.ReactorRecipes.Cycle;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Fuel;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
+import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
@@ -88,7 +89,10 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
     public void onPostTick(IGregTechTileEntity tile, long tick) {
         if (tile.isServerSide()) lastSteam = -1;
         super.onPostTick(tile, tick);
-        if (tile.isServerSide() && lastSteam < 0 && heat > 0) {
+        if (tile.isServerSide() && mStartUpCheck < 0
+            && !GtsrStructureRecovery.isRecovering(this)
+            && lastSteam < 0
+            && heat > 0) {
             heat = setting.cool(heat);
             markDirty();
         }

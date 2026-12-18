@@ -6,10 +6,12 @@ package com.miaokatze.gtsr.common.structure;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
 
+import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.structure.error.StructureError;
 
@@ -20,6 +22,7 @@ public final class GTSRRedstoneHatchCheck {
 
     private final IMetaTileEntity controller;
     private final Set<MTEGTSRRedstoneHatch> pending = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<MTEGTSRRedstoneHatch, Integer> pendingTextures = new IdentityHashMap<>();
     private final Set<MTEGTSRRedstoneHatch> bound = Collections.newSetFromMap(new IdentityHashMap<>());
     private int depth;
     private boolean failed;
@@ -39,7 +42,15 @@ public final class GTSRRedstoneHatchCheck {
 
     /** 同一仓室被重叠 piece 重访只计算一次。 */
     public int visit(MTEGTSRRedstoneHatch hatch) {
+        return visit(hatch, Textures.BlockIcons.ERROR_TEXTURE_INDEX);
+    }
+
+    /** 同一仓室被重叠 piece 重访只计算一次，同时记录端口回退底材待校验通过后应用。 */
+    public int visit(MTEGTSRRedstoneHatch hatch, int fallbackTexture) {
         pending.add(hatch);
+        if (fallbackTexture != Textures.BlockIcons.ERROR_TEXTURE_INDEX && fallbackTexture > 0) {
+            pendingTextures.put(hatch, fallbackTexture);
+        }
         return pending.size();
     }
 
@@ -62,6 +73,7 @@ public final class GTSRRedstoneHatchCheck {
         }
         bound.clear();
         pending.clear();
+        pendingTextures.clear();
         failed = false;
     }
 
@@ -72,10 +84,13 @@ public final class GTSRRedstoneHatchCheck {
         if (!failed) {
             for (MTEGTSRRedstoneHatch hatch : pending) {
                 hatch.setController(controller);
+                int fallbackTexture = pendingTextures.getOrDefault(hatch, Textures.BlockIcons.ERROR_TEXTURE_INDEX);
+                GTSRStructureUtility.applyRedstoneHatchTexture(controller, hatch, fallbackTexture);
             }
             bound.addAll(pending);
         }
         pending.clear();
+        pendingTextures.clear();
         failed = false;
     }
 }

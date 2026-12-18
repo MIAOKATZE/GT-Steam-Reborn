@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.isotope.ThermalCycle.Fuel;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.miaoui.skin.UiSkin;
 import com.miaokatze.miaoui.widget.MiaoButton;
 import com.miaokatze.miaoui.widget.MiaoCharts.MiaoFunctionChart;
@@ -46,7 +47,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 
-final class IsotopeTerminal {
+public final class IsotopeTerminal {
 
     private IsotopeTerminal() {}
 
@@ -109,8 +110,13 @@ final class IsotopeTerminal {
             manager.syncValue("rate", model.rate);
         }
         var panel = ModularPanel.defaultPanel(model.source ? "isotope_source" : "isotope_reactor", 312, 214);
-        if (manager.isClient()) new Layout(model, panel);
+        if (manager.isClient() && GTSteamReborn.proxy != null) GTSteamReborn.proxy.mountIsotopeTerminalUi(model, panel);
         return panel;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static void mountClientLayout(Object model, ModularPanel panel) {
+        new Layout((Model) model, panel);
     }
 
     private static final class Model {

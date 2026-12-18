@@ -52,6 +52,7 @@ import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTSRWorkingFluidPayment;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
@@ -101,8 +102,9 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELargeGeothermalSteamBoiler> implements
-    IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost, FireboxEffects.Host {
+public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELargeGeothermalSteamBoiler>
+    implements IConstructable, ISurvivalConstructable, IShiftRightClickDecalcifiable, MachineVisualHost,
+    FireboxEffects.Host, IGTSRHatchCasingProvider {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("large_geothermal_steam_boiler", -3, -1, -1, 4, 7, 6);
@@ -360,6 +362,11 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
     @Nullable
     public static Integer getFireboxTier(Block block, int meta) {
         return OrdinarySteamMaterials.fireboxRank(block, meta);
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
     }
 
     protected int getCasingTextureID() {

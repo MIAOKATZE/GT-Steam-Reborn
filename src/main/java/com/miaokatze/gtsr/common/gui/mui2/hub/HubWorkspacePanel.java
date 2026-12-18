@@ -21,7 +21,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 @SideOnly(Side.CLIENT)
-final class HubWorkspacePanel extends ResponsiveTerminalPanel implements HubWorkspace.Session {
+public final class HubWorkspacePanel extends ResponsiveTerminalPanel implements HubWorkspace.Session {
 
     private final TerminalUiType type;
     private final HubTerminalSession session;
@@ -31,7 +31,7 @@ final class HubWorkspacePanel extends ResponsiveTerminalPanel implements HubWork
     private String language = "";
     private byte[] numericPayload;
 
-    HubWorkspacePanel(TerminalUiType type, HubTerminalSession session) {
+    public HubWorkspacePanel(TerminalUiType type, HubTerminalSession session) {
         super(HubTerminalFactory.PANEL_NAME, 616, 304, BuiltinSkins.INDUSTRIAL);
         this.type = type;
         this.session = session;

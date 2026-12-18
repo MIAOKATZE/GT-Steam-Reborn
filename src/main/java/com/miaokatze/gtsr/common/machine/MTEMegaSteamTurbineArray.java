@@ -40,6 +40,7 @@ import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEMegaSteamTurbineArrayGui;
@@ -93,8 +94,8 @@ import gregtech.common.misc.GTStructureChannels;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEMegaSteamTurbineArray>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost, IAdditionalSteamSourceHolder {
+public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEMegaSteamTurbineArray> implements
+    IConstructable, ISurvivalConstructable, MachineVisualHost, IAdditionalSteamSourceHolder, IGTSRHatchCasingProvider {
 
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET);
 
@@ -1542,6 +1543,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
                 .addStructureHint("gtsr.structurelib.channel.material.usage");
         }
         return tt.toolTipFinisher();
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureIndex();
     }
 
     private int getCasingTextureIndex() {

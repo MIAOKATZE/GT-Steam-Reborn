@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -29,7 +30,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 /** Route edits across gaps in GT's machine-block network. Only GT schedules and runs structure checks. */
 public final class MachineUpdates {
 
-    private static final Map<World, MachineUpdates> WORLDS = new IdentityHashMap<>();
+    private static final Map<World, MachineUpdates> WORLDS = new WeakHashMap<>();
 
     private final Map<MTEMultiBlockBase, Watch> controllers = new IdentityHashMap<>();
     private final Long2ObjectOpenHashMap<List<Watch>> chunks = new Long2ObjectOpenHashMap<>();

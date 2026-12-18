@@ -36,6 +36,7 @@ import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
@@ -77,7 +78,7 @@ import io.netty.buffer.ByteBuf;
  * 与存档 NBT 键名一律逐字保留——基类化零行为变化（A04 施工图 4.1 镜像方法迁移表）。
  */
 public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEGTSRMultiBlockBase<T>
-    implements IHubController {
+    implements IHubController, IGTSRHatchCasingProvider {
 
     /** 绑定节点解析失败后的重试间隔（tick）：两侧原独立常量现值同为 20，统一单源。 */
     protected static final int BOUND_NODE_RETRY_INTERVAL = 20;
@@ -1273,6 +1274,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         super.readFromStream(buf);
         mSetTier = buf.readInt();
         mClientFluidName = ByteBufUtils.readUTF8String(buf);
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return tierCasingTextureIndex();
     }
 
     protected int tierCasingTextureIndex() {

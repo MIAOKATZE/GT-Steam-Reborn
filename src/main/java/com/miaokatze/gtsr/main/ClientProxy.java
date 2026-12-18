@@ -188,8 +188,49 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public boolean isCriticalNightSamplingMidnight(World world) {
+        return com.miaokatze.gtsr.client.critical.CriticalNightClient.isSamplingMidnight(world);
+    }
+
+    @Override
+    public long getCriticalNightSampledTime(World world) {
+        return com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world);
+    }
+
+    @Override
     public void clearCriticalNightClient(World world) {
         com.miaokatze.gtsr.client.critical.CriticalNightClient.clear(world);
+    }
+
+    @Override
+    public void mountIsotopeTerminalUi(Object model, com.cleanroommc.modularui.screen.ModularPanel panel) {
+        com.miaokatze.gtsr.common.gui.IsotopeTerminal.mountClientLayout(model, panel);
+    }
+
+    @Override
+    public com.cleanroommc.modularui.screen.ModularPanel createHubTerminalClientPanel(
+        com.miaokatze.gtsr.common.terminal.TerminalUiType type,
+        com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalSession session,
+        gregtech.api.interfaces.metatileentity.IMetaTileEntity machine) {
+        if (type == com.miaokatze.gtsr.common.terminal.TerminalUiType.CACHE_NODE) {
+            return com.miaokatze.gtsr.common.gui.mui2.hub.CacheNodeTerminalPanel.createEditorPanel(session, machine);
+        }
+        return new com.miaokatze.gtsr.common.gui.mui2.hub.HubWorkspacePanel(type, session);
+    }
+
+    @Override
+    public EntityPlayer getClientPlayer() {
+        return com.miaokatze.gtsr.client.gui.CenterTerminalClient.player();
+    }
+
+    @Override
+    public java.util.List<net.minecraft.item.ItemStack> getCenterItemCatalog() {
+        return com.miaokatze.gtsr.client.gui.CenterTerminalClient.catalog();
+    }
+
+    @Override
+    public java.util.List<String> wrapAirCompressorSourceInfo(String source, int width) {
+        return com.miaokatze.gtsr.client.nei.AirCompressorSourceInfo.wrap(source, width);
     }
 
     @Override

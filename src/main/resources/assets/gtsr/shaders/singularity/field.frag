@@ -6,7 +6,7 @@ uniform float radius,seconds,seed,spin,strength,level,period,refraction,activity
 uniform float horizonPower,wavePower,wavePeriod,waveSeed,waveRange;
 uniform vec3 accent;uniform sampler2D scene;uniform vec2 screen,screenOrigin;
 uniform int form,regime,pass,nearSide,pattern;
-varying vec2 uv;in vec3 surface;in float side,light,opacity;
+varying vec2 uv;varying vec3 surface;varying float side,light,opacity;
 varying float droplet;
 const float tau=6.283185307;
 float safeClamp(float v){return (v>=0.0&&v<=1.0)?v:((v>1.0)?1.0:0.0);}
@@ -29,7 +29,7 @@ vec2 opticalWarp(vec2 q,float time,float seed,float regime,float amount,float wa
   }else if(regime>.5){
     // Bend the fronts as they travel across the annulus and feather the shear at each crack.
     float sector=floor((a+3.141593)*1.27324+.13*sin(4.*r-.7*t));
-    float pulse=pow(.5+.5*cos(1.83*t+sector*.67),5.);
+    float pulse=pow(max(0., .5+.5*cos(1.83*t+sector*.67)),5.);
     float fault=sin(3.*a+t*.42+3.16*r+.31*sin(5.*r-t*.7));
     float sweep=fract(t*.235+seed*.033),front=1.2+6.55*sweep;
     float gap=r-front-.36*sin(3.*a+.7*t)-.14*sin(7.*a-t);
@@ -63,7 +63,7 @@ vec4 photonEdge(vec2 q,float time,float seed,float power,vec3 tint,vec3 accent,f
   float phi=regime<.5?.68+.19*sin(t):t+.42*sin(.73*t);
   float sweeping=exp(-3.5*(1.-cos(a-phi)));
   float counter=exp(-7.*(1.-cos(a+1.34*t+.8)));
-  float flash=pow(.5+.5*cos(t*1.73+.42),5.)*(regime<.5?.12:1.);
+  float flash=pow(max(0., .5+.5*cos(t*1.73+.42)),5.)*(regime<.5?.12:1.);
   float aa=min(.13,max(.005,.5*fwidth(r)));
   float shadow=smoothstep(.91-aa,.976,r)*(1.-smoothstep(1.01,1.055+aa,r));
   float limb=1.-smoothstep(.008,.020+aa,abs(r-1.034));
@@ -94,7 +94,7 @@ vec2 gravityWave(vec2 q,float time,float seed,float period,float reach,float str
   float age=fract(t/6.2831853),burst=floor(t/6.2831853);
   float heading=seed*.83+burst*2.39996+.30*sin(t);
   float sectors=exp(-2.5*(1.-cos(a-heading)))+.44*exp(-5.*(1.-cos(a-heading-2.82)));
-  float front=mix(1.13,max(1.2,reach),1.-pow(1.-age,1.26));
+  float front=mix(1.13,max(1.2,reach),1.-pow(max(0., 1.-age),1.26));
   float gap=r-front-.19*age*sin(3.*a-heading);
   float width=.095+.029*front;
   float crest=exp(-pow(gap/width,2.))*sectors*smoothstep(.02,.12,age)*(1.-smoothstep(.66,1.,age));
@@ -138,8 +138,8 @@ float tidalParcel(float a,float r,float origin){
   float eddy=noise(vec3(2.65*xy,4.2*r+origin));
   float grain=noise(vec3(6.4*xy,8.1*r+1.45*eddy+origin));
   float crest=.5+.5*cos(winding-.72+.69*eddy);
-  float arm=pow(.5+.5*cos(2.*winding+.66*(eddy-.5)),3.5);
-  float wake=pow(.5+.5*cos(2.*winding+2.12+.6*eddy),6.);
+  float arm=pow(max(0., .5+.5*cos(2.*winding+.66*(eddy-.5))),3.5);
+  float wake=pow(max(0., .5+.5*cos(2.*winding+2.12+.6*eddy)),6.);
   return .125+arm*(.24+.76*crest+.28*eddy)*(.84+.28*grain)+wake*(.09+.17*grain)+.06*grain;
 }
 float tidalDisk(float a,float r,vec2 angles,float origin){
@@ -151,7 +151,7 @@ float tidalDisk(float a,float r,vec2 angles,float origin){
 }
 float auroralCurtain(float a,float height,float edge,float hem,float origin){
   float curl=a+.18*height+.11*sin(2.*a+origin);
-  float crest=pow(.5+.5*cos(curl-origin),2.);
+  float crest=pow(max(0., .5+.5*cos(curl-origin)),2.);
   float folds=.5+.5*cos(3.*curl+.68*sin(curl+origin)+origin);
   float rake=22.*curl+sin(3.*curl+.5*height)+.42*sin(5.*curl-origin);
   float width=fwidth(rake);
@@ -196,14 +196,14 @@ void main(){
     vec3 unit=vec3(dot(normal,localR),normal.y,dot(normal,cross(localR,vec3(0,1,0))));
     float cs=cos(t),sn=sin(t);unit.xz=mat2(cs,-sn,sn,cs)*unit.xz;
     float seam=dot(unit,normalize(vec3(.69,-.42,.57)))+.17*sin(3.8*unit.y+t*.32);
-    float rupture=pow(.5+.5*cos(t*1.9+seed*.11),4.)*activity;
+    float rupture=pow(max(0., .5+.5*cos(t*1.9+seed*.11)),4.)*activity;
     if(regime==1)unit.xz+=sign(seam)*vec2(.18,.09)*rupture;
     vec3 pos=unit+seed*.19;
     float coarse=noise(pos*3.2+vec3(0,t*.16,0));
     float cells=noise(pos*10.2+vec3(coarse*.95,t*.24,-coarse*.54));
     float fine=noise(pos*23.+cells*.8);
     float equator=sin(unit.y*12.+3.*coarse+.62*t);
-    float flare=regime==1?pow(.5+.5*sin(2.8*t+seed*.4),3.):0.;
+    float flare=regime==1?pow(max(0., .5+.5*sin(2.8*t+seed*.4)),3.):0.;
     float crack=regime==1?ridge(cells+.19*coarse-.59,.046):0.;
     float limb=ridge(d,.029),glint=.25+.75*max(0.,dot(q/max(.001,r),normalize(vec2(-.46,.89))));
     float halo=exp(-max(d,0.)*(form==1?5.4:7.8));
@@ -245,7 +245,7 @@ void main(){
         vec3 dipole=normalize(vec3(.84,.34,-.28));
         float cap=dot(unit,dipole),longitude=atan(unit.z,unit.x);
         float ribbon=abs(cap)-.62-.13*sin(longitude*2.+t*.21)-.08*coarse;
-        float curtain=exp(-abs(ribbon+.09)*6.)*(.40+.60*pow(.5+.5*cos(19.*longitude+3.*coarse),3.));
+        float curtain=exp(-abs(ribbon+.09)*6.)*(.40+.60*pow(max(0., .5+.5*cos(19.*longitude+3.*coarse)),3.));
         rgb=dye*(.10+.15*z+.12*cells)+ice*(.95*ridge(ribbon,.033)+.50*curtain+.63*pow(abs(cap),12.))+.24*limb*ice;
       }else if(regime==1){
         rgb+=ice*(.65*crack*smoothstep(.25,.85,polar)+.62*spot*(.3+flare));
@@ -296,7 +296,7 @@ void main(){
     if(regime==2)energy=tidalDisk(a,r,flowPhase.xy,flowPhase.z);
     else{
       float s=seconds*tau/period/(.76+1.7*r);
-      energy=regime==1?(.23+.92*pow(.5+.5*cos(2.*a-1.8*s+10.*r),3.))*(.12+.88*smoothstep(-.3,.45,sin(3.*a-.8*seconds+3.*r))):
+      energy=regime==1?(.23+.92*pow(max(0., .5+.5*cos(2.*a-1.8*s+10.*r)),3.))*(.12+.88*smoothstep(-.3,.45,sin(3.*a-.8*seconds+3.*r))):
         .33+.41*exp(-pow(7.*(r-.18),2.))+.15*cos(2.*a+6.*sqrt(r)-s);
     }
     vec3 diskTint=mix(accent,dye,smoothstep(.12,.86,r));
@@ -312,7 +312,7 @@ void main(){
       float glow=auroralCurtain(uv.x,uv.y,edge,hem,flowPhase.z);
       gl_FragColor=safeOut(curtain,level*strength*opacity*glow);return;
     }
-    float ray=.22+.78*pow(.5+.5*sin(uv.x*41.+2.8*light+seconds*.37),2.);
+    float ray=.22+.78*pow(max(0., .5+.5*sin(uv.x*41.+2.8*light+seconds*.37)),2.);
     float gap=regime==1?.23+.77*smoothstep(-.34,.58,sin(3.*uv.x-seconds*.73+seed)):1.;
     if(regime==1)curtain=mix(curtain,ice,.33*hem);
     gl_FragColor=safeOut(curtain,level*strength*opacity*gap*(edge*ray*.57+hem*(regime==1?.89:.36)));return;}
@@ -320,9 +320,9 @@ void main(){
     if(outline>1.)discard;
     float facet=step(.19*uv.x,uv.y);
     vec3 flake=mix(dye*.18,accent,facet*(.42+.58*light));
-    flake+=ice*(.13+.65*pow(light,8.))*smoothstep(.68,1.,outline);
+    flake+=ice*(.13+.65*pow(max(0., light),8.))*smoothstep(.68,1.,outline);
     gl_FragColor=safeOut(flake,level*strength*opacity);return;}
-  if(pass==11){float sector=pow(.5+.5*cos(3.*uv.x+.5*seconds),3.);
+  if(pass==11){float sector=pow(max(0., .5+.5*cos(3.*uv.x+.5*seconds)),3.);
     gl_FragColor=safeOut(mix(accent,dye,light),level*strength*opacity*sector*(1.-smoothstep(.05,1.,abs(uv.y)))*.76);return;}
   if(pass==9){gl_FragColor=safeOut(mix(dye,accent,light),level*strength*opacity*(1.-smoothstep(.15,1.,abs(uv.y))));return;}
   float cover=pass==4?1.-smoothstep(.58,1.,max(abs(uv.y),abs(uv.x)+.3*abs(uv.y))):

@@ -279,6 +279,8 @@ CLIENT_PROXY_PREFIX = "com/miaokatze/gtsr/main/ClientProxy"
 FORBIDDEN_CLIENT_PREFIXES = (
     "net/minecraft/client/",
     "org/lwjgl/",
+    "cpw/mods/fml/client/",
+    "net/minecraftforge/client/",
 )
 DESCRIPTOR_CLASS_RE = re.compile(r"L([A-Za-z0-9_$/]+);")
 
@@ -321,6 +323,8 @@ class _ParsedMember:
     side_only_client: bool
     stack_map_classes: tuple[str, ...] = ()
     catch_classes: tuple[str, ...] = ()
+    insn_classes: tuple[str, ...] = ()
+    bootstrap_indices: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -331,6 +335,7 @@ class _ParsedClass:
     side_only_client: bool
     fields: tuple[_ParsedMember, ...]
     methods: tuple[_ParsedMember, ...]
+    bootstrap_classes: tuple[tuple[str, ...], ...] = ()
 
 
 def _normalize_internal_class(name: str) -> str:
@@ -447,11 +452,126 @@ def _parse_stack_map_table(attr_bytes: bytes, cp: list[object]) -> list[str]:
     return classes
 
 
-def _parse_code_attribute(attr_bytes: bytes, cp: list[object]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _cp_ref_classes(cp: list[object], index: int) -> list[str]:
+    if not (0 < index < len(cp)):
+        return []
+    entry = cp[index]
+    if not isinstance(entry, tuple):
+        return []
+    tag = entry[0]
+    if tag == 7:
+        cls = _cp_class(cp, index)
+        return [cls] if cls else []
+    if tag in (9, 10, 11):
+        out: list[str] = []
+        cls = _cp_class(cp, entry[1])
+        if cls:
+            out.append(cls)
+        nat = cp[entry[2]] if 0 < entry[2] < len(cp) else None
+        if isinstance(nat, tuple) and nat[0] == 12:
+            out.extend(_extract_descriptor_classes(_cp_utf8(cp, nat[2])))
+        return out
+    if tag == 15:
+        return _cp_ref_classes(cp, entry[2])
+    if tag == 16:
+        return _extract_descriptor_classes(_cp_utf8(cp, entry[1]))
+    return []
+
+
+def _scan_bytecode_instructions(code: bytes, cp: list[object]) -> tuple[list[str], list[int]]:
+    """Walk JVM bytecode instructions to collect referenced classes and invokedynamic BSM indices."""
+    classes: list[str] = []
+    bsm_indices: list[int] = []
+    pc = 0
+    n = len(code)
+    while pc < n:
+        op = code[pc]
+        if op == 0x12:  # ldc
+            if pc + 1 < n:
+                classes.extend(_cp_ref_classes(cp, code[pc + 1]))
+            pc += 2
+        elif op in (0x13, 0x14, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xBB, 0xBD, 0xC0, 0xC1):
+            # ldc_w, ldc2_w, get/putstatic, get/putfield, invokevirtual/special/static, new, anewarray, checkcast, instanceof
+            if pc + 2 < n:
+                idx = struct.unpack_from(">H", code, pc + 1)[0]
+                classes.extend(_cp_ref_classes(cp, idx))
+            pc += 3
+        elif op == 0xB9:  # invokeinterface
+            if pc + 2 < n:
+                idx = struct.unpack_from(">H", code, pc + 1)[0]
+                classes.extend(_cp_ref_classes(cp, idx))
+            pc += 5
+        elif op == 0xBA:  # invokedynamic
+            if pc + 2 < n:
+                idx = struct.unpack_from(">H", code, pc + 1)[0]
+                if 0 < idx < len(cp) and isinstance(cp[idx], tuple) and cp[idx][0] == 18:
+                    bsm_indices.append(cp[idx][1])
+                    nat = cp[cp[idx][2]] if 0 < cp[idx][2] < len(cp) else None
+                    if isinstance(nat, tuple) and nat[0] == 12:
+                        classes.extend(_extract_descriptor_classes(_cp_utf8(cp, nat[2])))
+            pc += 5
+        elif op == 0xC5:  # multianewarray
+            if pc + 2 < n:
+                idx = struct.unpack_from(">H", code, pc + 1)[0]
+                classes.extend(_cp_ref_classes(cp, idx))
+            pc += 4
+        elif op == 0xAA:  # tableswitch
+            pad = (4 - ((pc + 1) % 4)) % 4
+            base = pc + 1 + pad
+            if base + 12 <= n:
+                _, low, high = struct.unpack_from(">iii", code, base)
+                pc = base + 12 + 4 * max(0, high - low + 1)
+            else:
+                break
+        elif op == 0xAB:  # lookupswitch
+            pad = (4 - ((pc + 1) % 4)) % 4
+            base = pc + 1 + pad
+            if base + 8 <= n:
+                _, npairs = struct.unpack_from(">ii", code, base)
+                pc = base + 8 + 8 * max(0, npairs)
+            else:
+                break
+        elif op == 0xC4:  # wide
+            if pc + 1 < n and code[pc + 1] == 0x84:  # wide iinc
+                pc += 6
+            else:
+                pc += 4
+        elif op in (0x10, 0x15, 0x16, 0x17, 0x18, 0x19, 0x36, 0x37, 0x38, 0x39, 0x3A, 0xA9, 0xBC):
+            pc += 2
+        elif op in (
+            0x11, 0x84, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6,
+            0xA7, 0xA8, 0xC6, 0xC7,
+        ):
+            pc += 3
+        elif op in (0xC8, 0xC9):  # goto_w, jsr_w
+            pc += 5
+        else:
+            pc += 1
+    return (classes, bsm_indices)
+
+
+def _parse_bootstrap_methods(attr_bytes: bytes, cp: list[object]) -> tuple[tuple[str, ...], ...]:
+    r = _ByteReader(attr_bytes)
+    num_bsm = r.u2()
+    out: list[tuple[str, ...]] = []
+    for _ in range(num_bsm):
+        bsm_ref = r.u2()
+        num_args = r.u2()
+        classes = list(_cp_ref_classes(cp, bsm_ref))
+        for _ in range(num_args):
+            classes.extend(_cp_ref_classes(cp, r.u2()))
+        out.append(tuple(dict.fromkeys(classes)))
+    return tuple(out)
+
+
+def _parse_code_attribute(
+    attr_bytes: bytes, cp: list[object]
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[int, ...]]:
     r = _ByteReader(attr_bytes)
     r.skip(4)  # max_stack, max_locals
     code_len = r.u4()
-    r.skip(code_len)
+    code_bytes = r.read(code_len)
+    insn_classes, bsm_indices = _scan_bytecode_instructions(code_bytes, cp)
     exc_len = r.u2()
     catch_classes: list[str] = []
     for _ in range(exc_len):
@@ -469,7 +589,12 @@ def _parse_code_attribute(attr_bytes: bytes, cp: list[object]) -> tuple[tuple[st
         sub_bytes = r.read(attr_len)
         if attr_name == "StackMapTable":
             stack_map_classes.extend(_parse_stack_map_table(sub_bytes, cp))
-    return (tuple(dict.fromkeys(stack_map_classes)), tuple(dict.fromkeys(catch_classes)))
+    return (
+        tuple(dict.fromkeys(stack_map_classes)),
+        tuple(dict.fromkeys(catch_classes)),
+        tuple(dict.fromkeys(insn_classes)),
+        tuple(dict.fromkeys(bsm_indices)),
+    )
 
 
 def _parse_class_bytes(data: bytes) -> _ParsedClass:
@@ -537,22 +662,29 @@ def _parse_class_bytes(data: bytes) -> _ParsedClass:
         m_side_client = False
         sm_classes: tuple[str, ...] = ()
         catch_classes: tuple[str, ...] = ()
+        insn_classes: tuple[str, ...] = ()
+        bsm_indices: tuple[int, ...] = ()
         for _ in range(attr_count):
             a_name = _cp_utf8(cp, r.u2())
             a_bytes = r.read(r.u4())
             if a_name == "RuntimeVisibleAnnotations" and _has_side_only_client_annotation(a_bytes, cp):
                 m_side_client = True
             elif a_name == "Code":
-                sm_classes, catch_classes = _parse_code_attribute(a_bytes, cp)
-        methods.append(_ParsedMember(m_name, m_desc, m_side_client, sm_classes, catch_classes))
+                sm_classes, catch_classes, insn_classes, bsm_indices = _parse_code_attribute(a_bytes, cp)
+        methods.append(
+            _ParsedMember(m_name, m_desc, m_side_client, sm_classes, catch_classes, insn_classes, bsm_indices)
+        )
 
     cls_side_client = False
+    bootstrap_classes: tuple[tuple[str, ...], ...] = ()
     cls_attr_count = r.u2()
     for _ in range(cls_attr_count):
         a_name = _cp_utf8(cp, r.u2())
         a_bytes = r.read(r.u4())
         if a_name == "RuntimeVisibleAnnotations" and _has_side_only_client_annotation(a_bytes, cp):
             cls_side_client = True
+        elif a_name == "BootstrapMethods":
+            bootstrap_classes = _parse_bootstrap_methods(a_bytes, cp)
 
     return _ParsedClass(
         internal_name=this_class,
@@ -561,11 +693,13 @@ def _parse_class_bytes(data: bytes) -> _ParsedClass:
         side_only_client=cls_side_client,
         fields=tuple(fields),
         methods=tuple(methods),
+        bootstrap_classes=bootstrap_classes,
     )
 
 
-def _load_client_mixins_from_jar(zf: zipfile.ZipFile) -> set[str]:
+def _load_mixins_from_jar(zf: zipfile.ZipFile) -> tuple[set[str], set[str]]:
     client_mixins: set[str] = set()
+    common_mixins: set[str] = set()
     for name in zf.namelist():
         if not (name.startswith("mixins.") and name.endswith(".json")):
             continue
@@ -578,7 +712,11 @@ def _load_client_mixins_from_jar(zf: zipfile.ZipFile) -> set[str]:
             rel = str(entry).replace(".", "/")
             full = f"{pkg}/{rel}" if pkg else rel
             client_mixins.add(full)
-    return client_mixins
+        for entry in cfg.get("mixins", []) or []:
+            rel = str(entry).replace(".", "/")
+            full = f"{pkg}/{rel}" if pkg else rel
+            common_mixins.add(full)
+    return (client_mixins, common_mixins)
 
 
 def _is_exempt_client_class(internal_name: str, parsed: _ParsedClass, client_mixins: set[str]) -> bool:
@@ -609,7 +747,7 @@ def verify_jar_client_boundaries(jar_path: Path) -> list[GtsrFinding]:
     findings: list[GtsrFinding] = []
     parsed_classes: dict[str, _ParsedClass] = {}
     with zipfile.ZipFile(jar_path, "r") as zf:
-        client_mixins = _load_client_mixins_from_jar(zf)
+        client_mixins, common_mixins = _load_mixins_from_jar(zf)
         for entry in sorted(zf.namelist()):
             if not entry.endswith(".class") or not entry.startswith(PROJECT_PACKAGE_PREFIX):
                 continue
@@ -694,6 +832,33 @@ def verify_jar_client_boundaries(jar_path: Path) -> list[GtsrFinding]:
                             f"Method {method.name}{method.descriptor} exception table references client-only class {target}",
                         )
                     )
+            top_level = internal_name.split("$", 1)[0]
+            body_targets: set[str] = set(method.insn_classes)
+            for bsm_idx in method.bootstrap_indices:
+                if 0 <= bsm_idx < len(cls.bootstrap_classes):
+                    body_targets.update(cls.bootstrap_classes[bsm_idx])
+            if top_level in common_mixins:
+                for target in sorted(body_targets):
+                    if _is_forbidden_client_target(target, side_only_client_project_classes) or target.startswith(
+                        CLIENT_PACKAGE_PREFIX
+                    ) or target == CLIENT_PROXY_PREFIX or target.startswith(CLIENT_PROXY_PREFIX + "$"):
+                        findings.append(
+                            GtsrFinding(
+                                "bytecode.common_mixin_client_ref",
+                                class_path,
+                                f"Common mixin method {method.name}{method.descriptor} bytecode references client class {target}",
+                            )
+                        )
+            elif method.name.startswith("lambda$"):
+                for target in sorted(body_targets):
+                    if _is_forbidden_client_target(target, side_only_client_project_classes):
+                        findings.append(
+                            GtsrFinding(
+                                "bytecode.client_lambda",
+                                class_path,
+                                f"Unannotated synthetic lambda {method.name}{method.descriptor} references client-only class {target}",
+                            )
+                        )
 
     return findings
 

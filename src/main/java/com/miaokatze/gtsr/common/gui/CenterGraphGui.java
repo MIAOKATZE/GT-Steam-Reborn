@@ -52,7 +52,6 @@ import com.cleanroommc.modularui.widget.sizer.Unit;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
-import com.miaokatze.gtsr.client.gui.CenterTerminalClient;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
@@ -63,6 +62,7 @@ import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterPresets.Preset;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterProcess;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.util.GTUtility;
@@ -1722,7 +1722,7 @@ public final class CenterGraphGui {
                     int idx = CenterTerminalLayout.hitRow(ly, 0, 16, first, itemMatches.size(), getArea().height);
                     if (idx >= 0) {
                         for (String line : itemMatches.get(idx)
-                            .getTooltip(CenterTerminalClient.player(), false)) t.add(line);
+                            .getTooltip(GTSteamReborn.proxy.getClientPlayer(), false)) t.add(line);
                     }
                 }
             });
@@ -1875,14 +1875,14 @@ public final class CenterGraphGui {
                 } else {
                     ItemStack item = hitItem(lx, ly);
                     if (item != null)
-                        for (String line : item.getTooltip(CenterTerminalClient.player(), false)) t.add(line);
+                        for (String line : item.getTooltip(GTSteamReborn.proxy.getClientPlayer(), false)) t.add(line);
                 }
             });
         }
 
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            EntityPlayer player = CenterTerminalClient.player();
+            EntityPlayer player = GTSteamReborn.proxy.getClientPlayer();
             if (player == null) return;
             String search = editor.sourceSearch.getText()
                 .trim()
@@ -1927,7 +1927,7 @@ public final class CenterGraphGui {
                 markTooltipDirty();
                 return;
             }
-            List<ItemStack> catalog = CenterTerminalClient.catalog();
+            List<ItemStack> catalog = GTSteamReborn.proxy.getCenterItemCatalog();
             if (lastFluidMode || source != catalog || !search.equals(query)) {
                 lastFluidMode = false;
                 source = catalog;
@@ -1965,7 +1965,7 @@ public final class CenterGraphGui {
         }
 
         private ItemStack hitItem(int x, int y) {
-            EntityPlayer player = CenterTerminalClient.player();
+            EntityPlayer player = GTSteamReborn.proxy.getClientPlayer();
             if (player == null) return null;
             int invIdx = CenterTerminalLayout.hitGrid(x, y, 0, 0, CELL, CELL, COLS, 4, 0, 36);
             if (invIdx >= 0) {

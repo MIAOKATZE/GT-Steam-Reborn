@@ -50,7 +50,7 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 
 /** Mechanical Terminal for cache nodes and singularity compartments. */
 @SideOnly(Side.CLIENT)
-final class CacheNodeTerminalPanel {
+public final class CacheNodeTerminalPanel {
 
     private static final int MARGIN = 8;
     private static final int RATE_ACCENT = 0xFFFFBA55;
@@ -65,6 +65,11 @@ final class CacheNodeTerminalPanel {
     private byte[] draftPayload;
     private Long draftNumber;
     private DockTone feedback = DockTone.READY;
+
+    public static ModularPanel createEditorPanel(HubTerminalSession session, IMetaTileEntity localMachine) {
+        return ModularPanel.defaultPanel("cache_node_editor", 436, 218)
+            .onUpdateListener(panel -> install(panel, session, localMachine));
+    }
 
     static void install(ModularPanel panel, HubTerminalSession session, IMetaTileEntity localMachine) {
         new CacheNodeTerminalPanel(panel, session, localMachine).build();

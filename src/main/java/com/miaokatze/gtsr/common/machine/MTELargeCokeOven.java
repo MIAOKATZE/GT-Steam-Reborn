@@ -41,6 +41,7 @@ import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.gui.MTELargeCokeOvenGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
@@ -84,8 +85,8 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
-public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
+public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven> implements IConstructable,
+    ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, IGTSRHatchCasingProvider {
 
     @Override
     public boolean supportsBatchMode() {
@@ -835,6 +836,11 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     @Override
     public IAlignmentLimits getAlignmentLimits() {
         return IAlignmentLimits.UPRIGHT;
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
     }
 
     protected int getCasingTextureID() {

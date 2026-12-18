@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.common.critical.CriticalNightClock;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /** Applies night gameplay only to the World instance holding the critical dimension claim. */
 @Mixin(World.class)
@@ -19,8 +20,8 @@ public abstract class MixinWorldCriticalTime {
     @Inject(method = "getWorldTime", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$localTime(CallbackInfoReturnable<Long> cir) {
         World world = (World) (Object) this;
-        if (world.isRemote && com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world)) {
-            cir.setReturnValue(com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world));
+        if (world.isRemote && GTSteamReborn.proxy != null && GTSteamReborn.proxy.isCriticalNightSampling(world)) {
+            cir.setReturnValue(GTSteamReborn.proxy.getCriticalNightSampledTime(world));
             return;
         }
         if (!CriticalNightClock.isAnyActive()) return;
@@ -31,12 +32,11 @@ public abstract class MixinWorldCriticalTime {
     @Inject(method = "getCelestialAngle", at = @At("HEAD"), cancellable = true, require = 1)
     private void gtsr$localAngle(float partialTicks, CallbackInfoReturnable<Float> cir) {
         World world = (World) (Object) this;
-        if (world.isRemote && com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world)) {
+        if (world.isRemote && GTSteamReborn.proxy != null && GTSteamReborn.proxy.isCriticalNightSampling(world)) {
             cir.setReturnValue(
-                com.miaokatze.gtsr.client.critical.CriticalNightClient.isSamplingMidnight(world) ? .5F
-                    : world.provider.calculateCelestialAngle(
-                        com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world),
-                        partialTicks));
+                GTSteamReborn.proxy.isCriticalNightSamplingMidnight(world) ? .5F
+                    : world.provider
+                        .calculateCelestialAngle(GTSteamReborn.proxy.getCriticalNightSampledTime(world), partialTicks));
             return;
         }
         if (!CriticalNightClock.isAnyActive()) return;

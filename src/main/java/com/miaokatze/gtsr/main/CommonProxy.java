@@ -132,7 +132,36 @@ public class CommonProxy {
         return false;
     }
 
+    public boolean isCriticalNightSamplingMidnight(net.minecraft.world.World world) {
+        return false;
+    }
+
+    public long getCriticalNightSampledTime(net.minecraft.world.World world) {
+        return 0L;
+    }
+
     public void clearCriticalNightClient(net.minecraft.world.World world) {}
+
+    public void mountIsotopeTerminalUi(Object model, com.cleanroommc.modularui.screen.ModularPanel panel) {}
+
+    public com.cleanroommc.modularui.screen.ModularPanel createHubTerminalClientPanel(
+        com.miaokatze.gtsr.common.terminal.TerminalUiType type,
+        com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalSession session,
+        gregtech.api.interfaces.metatileentity.IMetaTileEntity machine) {
+        return null;
+    }
+
+    public net.minecraft.entity.player.EntityPlayer getClientPlayer() {
+        return null;
+    }
+
+    public java.util.List<net.minecraft.item.ItemStack> getCenterItemCatalog() {
+        return java.util.Collections.emptyList();
+    }
+
+    public java.util.List<String> wrapAirCompressorSourceInfo(String source, int width) {
+        return java.util.Collections.singletonList(source);
+    }
 
     protected void registerCreatureRenderers() {}
 

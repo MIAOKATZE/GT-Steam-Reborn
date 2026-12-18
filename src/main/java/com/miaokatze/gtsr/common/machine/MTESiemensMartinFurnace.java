@@ -38,6 +38,7 @@ import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.gui.MTESiemensMartinFurnaceGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
@@ -85,7 +86,7 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMartinFurnace>
-    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host {
+    implements ISurvivalConstructable, MachineVisualHost, FireboxEffects.Host, IGTSRHatchCasingProvider {
 
     private static final MachineVisualDefinition WORK_VISUAL = MachineVisualDefinition
         .effects("siemens_martin_furnace", -7, -2, -3, 7, 17, 9);
@@ -332,6 +333,11 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
 
     public String getMachineType() {
         return "Siemens-Martin Furnace";
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
     }
 
     protected int getCasingTextureID() {

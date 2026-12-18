@@ -11,6 +11,7 @@ import java.nio.IntBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
@@ -29,9 +30,11 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GLContext;
 
 import com.github.bsideup.jabel.Desugar;
+import com.miaokatze.gtsr.client.render.ClientRenderFrame;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.SingularityVisual;
 import com.miaokatze.gtsr.common.blocks.SingularityVisual.Color;
@@ -67,23 +70,47 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
     private int lastRenderPass = Integer.MIN_VALUE;
     private int lastVpX = Integer.MIN_VALUE, lastVpY = Integer.MIN_VALUE, lastVpW = Integer.MIN_VALUE,
         lastVpH = Integer.MIN_VALUE;
+    private long lastFrameId = Long.MIN_VALUE;
+    private float lastPartialTick = Float.NaN;
+    private double lastCamX = Double.NaN, lastCamY = Double.NaN, lastCamZ = Double.NaN;
     private double eyeX, eyeY, eyeZ;
     private float rx, ry, rz, ux, uy, uz, fx, fy, fz;
     private World frameWorld;
 
     public static void register() {
+        ClientRenderFrame.register();
         SingularityRenderer renderer = new SingularityRenderer();
         ClientRegistry.bindTileEntitySpecialRenderer(TileRunawaySingularity.class, renderer);
         ClientRegistry.bindTileEntitySpecialRenderer(TileSpacetimeSingularity.class, renderer);
         ClientRegistry.bindTileEntitySpecialRenderer(TileSpacetimeAltar.class, renderer);
+        registerAngelicaDynamicBounds();
         MinecraftForge.EVENT_BUS.register(renderer);
         if (Minecraft.getMinecraft()
             .getResourceManager() instanceof IReloadableResourceManager reloadable)
             reloadable.registerReloadListener(renderer);
     }
 
+    private static void registerAngelicaDynamicBounds() {
+        try {
+            Class<?> registry = Class.forName("com.gtnewhorizons.angelica.rendering.TileEntityRenderBoundsRegistry");
+            var registerDynamic = registry.getMethod("registerDynamicClass", String.class);
+            registerDynamic.invoke(null, TileRunawaySingularity.class.getName());
+            registerDynamic.invoke(null, TileSpacetimeSingularity.class.getName());
+            registerDynamic.invoke(null, TileSpacetimeAltar.class.getName());
+        } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+            // Optional Angelica integration.
+        } catch (ReflectiveOperationException failure) {
+            GTSteamReborn.LOG.warn("Cannot register Singularity dynamic Angelica render bounds", failure);
+        }
+    }
+
     @SubscribeEvent
     public void endWorldFrame(RenderWorldLastEvent event) {
+        if (event != null) {
+            IsotopeSites.flushQueued();
+        } else {
+            IsotopeSites.clearQueued();
+        }
         frameReady = false;
         captured = false;
         fullFields = 0;
@@ -94,6 +121,11 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         lastVpY = Integer.MIN_VALUE;
         lastVpW = Integer.MIN_VALUE;
         lastVpH = Integer.MIN_VALUE;
+        lastFrameId = Long.MIN_VALUE;
+        lastPartialTick = Float.NaN;
+        lastCamX = Double.NaN;
+        lastCamY = Double.NaN;
+        lastCamZ = Double.NaN;
     }
 
     @Override
@@ -144,13 +176,24 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         }
     }
 
-    private void frame(World world) {
+    private void frame(World world, float partialTick) {
         if (frameWorld != world) {
             frameWorld = world;
             endWorldFrame(null);
         }
+        long frameId = ClientRenderFrame.id();
+        if (frameId != lastFrameId) {
+            fullFields = 0;
+            lenses = 0;
+            frameReady = false;
+            captured = false;
+            lastFrameId = frameId;
+        }
         int fbo = SingularityShaderCompat.currentDrawFramebuffer();
         int renderPass = MinecraftForgeClient.getRenderPass();
+        double camX = TileEntityRendererDispatcher.staticPlayerX;
+        double camY = TileEntityRendererDispatcher.staticPlayerY;
+        double camZ = TileEntityRendererDispatcher.staticPlayerZ;
         viewport.clear();
         GL11.glGetInteger(GL11.GL_VIEWPORT, viewport);
         int vpX = viewport.get(0), vpY = viewport.get(1), vpW = viewport.get(2), vpH = viewport.get(3);
@@ -159,7 +202,11 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             && vpX == lastVpX
             && vpY == lastVpY
             && vpW == lastVpW
-            && vpH == lastVpH) {
+            && vpH == lastVpH
+            && Float.floatToIntBits(partialTick) == Float.floatToIntBits(lastPartialTick)
+            && Double.doubleToLongBits(camX) == Double.doubleToLongBits(lastCamX)
+            && Double.doubleToLongBits(camY) == Double.doubleToLongBits(lastCamY)
+            && Double.doubleToLongBits(camZ) == Double.doubleToLongBits(lastCamZ)) {
             return;
         }
         frameReady = true;
@@ -170,6 +217,10 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         lastVpY = vpY;
         lastVpW = vpW;
         lastVpH = vpH;
+        lastPartialTick = partialTick;
+        lastCamX = camX;
+        lastCamY = camY;
+        lastCamZ = camZ;
         vm.clear();
         pm.clear();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, vm);
@@ -209,16 +260,17 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(
-                GL11.GL_TEXTURE_2D,
-                0,
-                GL11.GL_RGBA8,
-                width,
-                height,
-                0,
-                GL11.GL_RGBA,
-                GL11.GL_UNSIGNED_BYTE,
-                (java.nio.ByteBuffer) null);
+            withCleanPixelUnpack(
+                () -> GL11.glTexImage2D(
+                    GL11.GL_TEXTURE_2D,
+                    0,
+                    GL11.GL_RGBA8,
+                    width,
+                    height,
+                    0,
+                    GL11.GL_RGBA,
+                    GL11.GL_UNSIGNED_BYTE,
+                    (java.nio.ByteBuffer) null));
         }
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, viewport.get(0), viewport.get(1), width, height);
         captured = true;
@@ -237,7 +289,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         float level = (float) (visual.idle() + (1 - visual.idle()) * active);
         if (!node.isInfinite()) level = (float) active;
         if (level <= .003F) return;
-        frame(tile.getWorldObj());
+        frame(tile.getWorldObj(), partialTick);
         double cx = x + .5, cy = y + .5, cz = z + node.getVisualZOffset();
         double distance = Math.sqrt(square(cx - eyeX) + square(cy - eyeY) + square(cz - eyeZ));
         if (distance > Math.max(48, visual.extent() * 2.65)) return;
@@ -638,16 +690,17 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(
-                GL11.GL_TEXTURE_2D,
-                0,
-                GL11.GL_RGBA8,
-                SOFT_GLOW_SIZE,
-                SOFT_GLOW_SIZE,
-                0,
-                GL11.GL_RGBA,
-                GL11.GL_UNSIGNED_BYTE,
-                pixels);
+            withCleanPixelUnpack(
+                () -> GL11.glTexImage2D(
+                    GL11.GL_TEXTURE_2D,
+                    0,
+                    GL11.GL_RGBA8,
+                    SOFT_GLOW_SIZE,
+                    SOFT_GLOW_SIZE,
+                    0,
+                    GL11.GL_RGBA,
+                    GL11.GL_UNSIGNED_BYTE,
+                    pixels));
         }
         if (whiteTexture == 0) {
             ByteBuffer pixel = BufferUtils.createByteBuffer(4);
@@ -662,16 +715,40 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(
-                GL11.GL_TEXTURE_2D,
-                0,
-                GL11.GL_RGBA8,
-                1,
-                1,
-                0,
-                GL11.GL_RGBA,
-                GL11.GL_UNSIGNED_BYTE,
-                pixel);
+            withCleanPixelUnpack(
+                () -> GL11.glTexImage2D(
+                    GL11.GL_TEXTURE_2D,
+                    0,
+                    GL11.GL_RGBA8,
+                    1,
+                    1,
+                    0,
+                    GL11.GL_RGBA,
+                    GL11.GL_UNSIGNED_BYTE,
+                    pixel));
+        }
+    }
+
+    private static void withCleanPixelUnpack(Runnable upload) {
+        int prevRowLength = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH);
+        int prevSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
+        int prevSkipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS);
+        int prevAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
+        boolean hasPbo = GLContext.getCapabilities().OpenGL21;
+        int prevPbo = hasPbo ? GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING) : 0;
+        try {
+            if (prevRowLength != 0) GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+            if (prevSkipRows != 0) GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+            if (prevSkipPixels != 0) GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+            if (prevAlignment != 4) GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+            if (hasPbo && prevPbo != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+            upload.run();
+        } finally {
+            if (hasPbo && prevPbo != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, prevPbo);
+            if (prevAlignment != 4) GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, prevAlignment);
+            if (prevSkipPixels != 0) GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, prevSkipPixels);
+            if (prevSkipRows != 0) GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, prevSkipRows);
+            if (prevRowLength != 0) GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, prevRowLength);
         }
     }
 
@@ -685,7 +762,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_BLEND);
-        blendAlpha();
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240F, 240F);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -711,10 +788,10 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             capColor(tint.blue() * 0.55F + accent.blue() * 0.45F, 0.72F),
             haloAlpha);
 
-        // 2. Event-horizon core sphere with depth write so back-side disk/particles occlude naturally.
+        // 2. Event-horizon core sphere with depth write only when opaque enough to occlude back-side geometry.
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, whiteTexture);
         GL11.glEnable(GL11.GL_CULL_FACE);
-        GL11.glDepthMask(true);
+        GL11.glDepthMask(site.level >= 0.5F);
         drawShaderSafeCoreSphere(site);
         GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_CULL_FACE);
@@ -765,6 +842,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         double rdx = rx * halfSize, rdy = ry * halfSize, rdz = rz * halfSize;
         double udx = ux * halfSize, udy = uy * halfSize, udz = uz * halfSize;
         tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
         tess.setNormal(fx, fy, fz);
         tess.setColorRGBA_F(r, g, b, a);
         tess.addVertexWithUV(x - rdx - udx, y - rdy - udy, z - rdz - udz, 0.0, 0.0);
@@ -809,6 +887,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
 
         Tessellator tess = Tessellator.instance;
         tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
         for (int i = 0; i < stacks; i++) {
             double lat0 = Math.PI * i / stacks;
             double lat1 = Math.PI * (i + 1) / stacks;
@@ -910,6 +989,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         int segments = 36;
         Tessellator tess = Tessellator.instance;
         tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
         tess.setNormal(fx, fy, fz);
         for (int i = 0; i < segments; i++) {
             double a0 = TAU * i / segments;
@@ -973,6 +1053,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         int segments = 40;
         Tessellator tess = Tessellator.instance;
         tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
         tess.setNormal((float) nX, (float) nY, (float) nZ);
         for (int i = 0; i < segments; i++) {
             double a0 = TAU * i / segments;
@@ -1012,7 +1093,8 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
     private void drawShaderSafePolarJets(Site site, Module module, double reach, double inclination) {
         Color tint = site.visual.tint(), accent = site.visual.accent();
         double cosT = Math.cos(inclination), sinT = Math.sin(inclination);
-        double dirX = -sinT * site.localZ, dirY = cosT, dirZ = sinT * site.localX;
+        // Orthogonal normal to disk plane spanned by ax=(localX,0,localZ) and bx=(-cosT*localZ,sinT,cosT*localX).
+        double dirX = sinT * site.localZ, dirY = cosT, dirZ = -sinT * site.localX;
         double sideX = dirY * fz - dirZ * fy;
         double sideY = dirZ * fx - dirX * fz;
         double sideZ = dirX * fy - dirY * fx;
@@ -1031,6 +1113,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         float b = capColor(accent.blue() * 0.6F + tint.blue() * 0.4F, 0.76F);
         Tessellator tess = Tessellator.instance;
         tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
         tess.setNormal(fx, fy, fz);
         for (int sign = -1; sign <= 1; sign += 2) {
             double bx = site.x + dirX * baseOffset * sign;
@@ -1063,6 +1146,10 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         float pr = capColor(accent.red() * 0.72F + tint.red() * 0.28F + 0.06F, 0.76F);
         float pg = capColor(accent.green() * 0.72F + tint.green() * 0.28F + 0.06F, 0.76F);
         float pb = capColor(accent.blue() * 0.72F + tint.blue() * 0.28F + 0.06F, 0.76F);
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        tess.setBrightness(0x00F000F0);
+        tess.setNormal(fx, fy, fz);
         for (int i = 0; i < count; i++) {
             double frac = (double) i / count;
             double orbitR = site.radius * 1.38 + (reach * 0.78 - site.radius * 1.38) * ((i * 0.6180339887) % 1.0);
@@ -1076,8 +1163,16 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             double pz = site.z + axZ * a + bxZ * b + nZ * lift;
             float size = site.radius * (0.14F + 0.08F * (float) ((i * 0.37) % 1.0));
             float alpha = clamp01((0.26F + 0.12F * (float) (0.5 + 0.5 * Math.sin(angle + i))) * site.level);
-            drawShaderSafeBillboard(px, py, pz, size, pr, pg, pb, alpha);
+            if (alpha <= 0.002F) continue;
+            double rdx = rx * size, rdy = ry * size, rdz = rz * size;
+            double udx = ux * size, udy = uy * size, udz = uz * size;
+            tess.setColorRGBA_F(pr, pg, pb, alpha);
+            tess.addVertexWithUV(px - rdx - udx, py - rdy - udy, pz - rdz - udz, 0.0, 0.0);
+            tess.addVertexWithUV(px + rdx - udx, py + rdy - udy, pz + rdz - udz, 1.0, 0.0);
+            tess.addVertexWithUV(px + rdx + udx, py + rdy + udy, pz + rdz + udz, 1.0, 1.0);
+            tess.addVertexWithUV(px - rdx + udx, py - rdy + udy, pz - rdz + udz, 0.0, 1.0);
         }
+        tess.draw();
     }
 
     private void drawShaderSafePressure(TileRunawaySingularity node, Site site, Module wire, double progress) {

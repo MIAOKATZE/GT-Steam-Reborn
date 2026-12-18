@@ -53,7 +53,18 @@ public final class FireboxEffects {
         return -1;
     }
 
+    public static boolean isFireboxRegistry(String registry, int meta) {
+        if ("gregtech:gt.blockcasings3".equals(registry) && meta >= 13 && meta <= 15) return true;
+        if ("gregtech:gt.blockcasings4".equals(registry) && meta == 3) return true;
+        return meta == 0 && ("gtsr:machine_casing_firebox_aluminium".equals(registry)
+            || "gtsr:machine_casing_firebox_stainlesssteel".equals(registry));
+    }
+
     public static <T extends MTEMultiBlockBase> IStructureElement<T> element(IStructureElement<T> delegate) {
+        return wrap(delegate);
+    }
+
+    public static <T> IStructureElement<T> wrap(IStructureElement<T> delegate) {
         return new ProxyStructureElement<>(delegate) {
 
             @Override

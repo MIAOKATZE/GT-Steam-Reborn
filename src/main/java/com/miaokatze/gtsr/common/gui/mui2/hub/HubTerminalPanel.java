@@ -31,10 +31,8 @@ import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
-import com.miaokatze.gtsr.common.terminal.TerminalUiType;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 
 /** Native, persistent controls: a bounded row pool, local drafts and one explicitly registered session. */
@@ -47,18 +45,11 @@ public final class HubTerminalPanel {
         PanelSyncManager manager) {
         HubTerminalSession session = new HubTerminalSession(factory, data, machine);
         manager.syncValue(HubTerminalSession.SYNC_KEY, session);
-        if (manager.isClient()) return createClientPanel(factory.type, session, machine);
-        return new View(factory, session).build();
-    }
-
-    @SideOnly(Side.CLIENT)
-    private static ModularPanel createClientPanel(TerminalUiType type, HubTerminalSession session,
-        IMetaTileEntity machine) {
-        if (type == TerminalUiType.CACHE_NODE) {
-            return ModularPanel.defaultPanel("cache_node_editor", 436, 218)
-                .onUpdateListener(panel -> CacheNodeTerminalPanel.install(panel, session, machine));
+        if (manager.isClient() && GTSteamReborn.proxy != null) {
+            ModularPanel clientPanel = GTSteamReborn.proxy.createHubTerminalClientPanel(factory.type, session, machine);
+            if (clientPanel != null) return clientPanel;
         }
-        return new HubWorkspacePanel(type, session);
+        return new View(factory, session).build();
     }
 
     private static final class View {

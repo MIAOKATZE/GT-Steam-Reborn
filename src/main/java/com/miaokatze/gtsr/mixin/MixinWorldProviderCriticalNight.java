@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.common.critical.CriticalNightClock;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /** Provider callers must observe the same night as World callers. */
 @Mixin(WorldProvider.class)
@@ -50,8 +51,9 @@ public abstract class MixinWorldProviderCriticalNight {
     private void gtsr$time(CallbackInfoReturnable<Long> cir) {
         net.minecraft.world.World world = ((WorldProvider) (Object) this).worldObj;
         if (world != null && world.isRemote
-            && com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world)) {
-            cir.setReturnValue(com.miaokatze.gtsr.client.critical.CriticalNightClient.sampledTime(world));
+            && GTSteamReborn.proxy != null
+            && GTSteamReborn.proxy.isCriticalNightSampling(world)) {
+            cir.setReturnValue(GTSteamReborn.proxy.getCriticalNightSampledTime(world));
             return;
         }
         if (!CriticalNightClock.isAnyActive()) return;

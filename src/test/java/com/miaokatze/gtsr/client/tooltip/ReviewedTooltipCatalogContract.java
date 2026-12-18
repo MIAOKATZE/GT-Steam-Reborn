@@ -4,7 +4,9 @@ package com.miaokatze.gtsr.client.tooltip;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -22,7 +24,8 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipInput;
 /** Exercises the shipped catalog, the production curve builder, Core block constructors and conservative ownership. */
 public final class ReviewedTooltipCatalogContract {
 
-    private static final Pattern CJK_CHARACTER = Pattern.compile("[\\u4e00-\\u9fff]");
+    private static final Pattern CJK_CHARACTER = Pattern
+        .compile("[\\u3000-\\u303f\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef]");
 
     private static final Set<String> STEAM_UPDATE_MACHINES = ImmutableSet.of(
         "LargeSteamFurnace",
@@ -47,6 +50,7 @@ public final class ReviewedTooltipCatalogContract {
 
     public static void main(String[] args) throws Exception {
         Set<String> ids = new HashSet<>(), owners = new HashSet<>(), state = new HashSet<>();
+        Map<String, JsonObject> zhItems = new HashMap<>();
         Set<Integer> centerPackMetas = new HashSet<>();
         int machines = 0, routes = 0, curves = 0, matrices = 0;
         try (var reader = new InputStreamReader(
@@ -59,6 +63,7 @@ public final class ReviewedTooltipCatalogContract {
                 String id = item.get("id")
                     .getAsString();
                 check(ids.add(id) && owners.add(owner.toString()), "Duplicate binding: " + id);
+                zhItems.put(id, item);
                 if (owner.has("machine")) {
                     check(
                         GTSRItemList.valueOf(
@@ -175,7 +180,7 @@ public final class ReviewedTooltipCatalogContract {
             "Center registration coverage");
         verifySteamUpdatePages("zh_CN");
         verifySteamUpdatePages("en_US");
-        verifyFullEnglishCatalogParity(ids);
+        verifyFullEnglishCatalogParity(zhItems);
         check(ids.contains("machine.SteamSingularityEntangler"), "Missing component page for entangler");
         var stack = new net.minecraft.item.ItemStack(new net.minecraft.item.Item());
         check(
@@ -274,8 +279,10 @@ public final class ReviewedTooltipCatalogContract {
         check(verified.equals(STEAM_UPDATE_MACHINES), locale + " incomplete steam update coverage " + verified);
     }
 
-    private static void verifyFullEnglishCatalogParity(Set<String> zhIds) throws Exception {
+    private static void verifyFullEnglishCatalogParity(Map<String, JsonObject> zhItems) throws Exception {
+        Set<String> zhIds = zhItems.keySet();
         Set<String> enIds = new HashSet<>(), enOwners = new HashSet<>();
+        int enCurves = 0, enMatrices = 0;
         try (var reader = new InputStreamReader(
             ReviewedTooltipCatalogContract.class.getResourceAsStream("/assets/gtsr/tooltip/en_US.json"),
             StandardCharsets.UTF_8)) {
@@ -286,7 +293,16 @@ public final class ReviewedTooltipCatalogContract {
                 String id = item.get("id")
                     .getAsString();
                 check(enIds.add(id) && enOwners.add(owner.toString()), "en_US duplicate binding: " + id);
+                JsonObject zhItem = zhItems.get(id);
+                check(zhItem != null, "en_US extra id not in zh_CN: " + id);
+                check(owner.equals(zhItem.getAsJsonObject("owner")), "en_US owner mismatch for " + id);
                 JsonObject tiers = item.getAsJsonObject("tiers");
+                JsonObject zhTiers = zhItem.getAsJsonObject("tiers");
+                Set<String> enTierKeys = tierKeys(tiers);
+                Set<String> zhTierKeys = tierKeys(zhTiers);
+                check(
+                    enTierKeys.equals(zhTierKeys),
+                    "en_US tier key mismatch for " + id + ": en=" + enTierKeys + " zh=" + zhTierKeys);
                 assertNoCjkText(id, tiers);
                 boolean route = tiers.getAsJsonArray("common")
                     .get(0)
@@ -296,6 +312,8 @@ public final class ReviewedTooltipCatalogContract {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
                     int slot = 0;
+                    int tierCurves = 0;
+                    int tierMatrices = 0;
                     for (JsonElement e : tier.getValue()
                         .getAsJsonArray()) {
                         JsonObject b = e.getAsJsonObject();
@@ -313,6 +331,8 @@ public final class ReviewedTooltipCatalogContract {
                         }
                         if ("curve".equals(type)) {
                             page.block(GTSRReviewedCurve.chart(b));
+                            tierCurves++;
+                            enCurves++;
                         } else if ("dynamic".equals(type)) {
                             check(
                                 Arrays
@@ -333,9 +353,39 @@ public final class ReviewedTooltipCatalogContract {
                         } else if (!Arrays.asList("profiles", "anchor", "binding", "charge", "damage", "ammo")
                             .contains(type)) {
                                 check(NativeTooltipBlocks.append(page, b), "en_US unknown block " + type + " in " + id);
+                                if ("heat".equals(type)) {
+                                    tierMatrices++;
+                                    enMatrices++;
+                                }
                             }
                         slot++;
                     }
+                    int zhTierCurves = 0, zhTierMatrices = 0;
+                    for (JsonElement ze : zhTiers.getAsJsonArray(tier.getKey())) {
+                        String zt = ze.getAsJsonObject()
+                            .get("type")
+                            .getAsString();
+                        if ("curve".equals(zt)) zhTierCurves++;
+                        else if ("heat".equals(zt)) zhTierMatrices++;
+                    }
+                    check(
+                        tierCurves == zhTierCurves,
+                        "en_US curve count mismatch for " + id
+                            + "."
+                            + tier.getKey()
+                            + ": en="
+                            + tierCurves
+                            + " zh="
+                            + zhTierCurves);
+                    check(
+                        tierMatrices == zhTierMatrices,
+                        "en_US heat matrix count mismatch for " + id
+                            + "."
+                            + tier.getKey()
+                            + ": en="
+                            + tierMatrices
+                            + " zh="
+                            + zhTierMatrices);
                     check(terminal == route, "en_US terminal route missing or moved in " + id + " " + tier.getKey());
                 }
             }
@@ -347,6 +397,15 @@ public final class ReviewedTooltipCatalogContract {
         check(
             enIds.equals(zhIds),
             "en_US/zh_CN catalog parity mismatch; missing=" + missingInEn + ", extra=" + extraInEn);
+        check(enCurves == 20 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
+    }
+
+    private static Set<String> tierKeys(JsonObject tiers) {
+        Set<String> keys = new HashSet<>();
+        for (var entry : tiers.entrySet()) {
+            keys.add(entry.getKey());
+        }
+        return keys;
     }
 
     private static void assertNoCjkText(String id, JsonElement element) {

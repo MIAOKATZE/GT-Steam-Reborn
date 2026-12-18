@@ -48,6 +48,7 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
@@ -114,7 +115,7 @@ import gregtech.common.tileentities.machines.MTEHatchCraftingInputSlave;
  */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<MTEThermoChemicalDenseSteamGenerator>
-    implements IConstructable, ISurvivalConstructable {
+    implements IConstructable, ISurvivalConstructable, IGTSRHatchCasingProvider {
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
     private static final int MIN_CASINGS = minimumCasings(1191);
@@ -402,6 +403,11 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     // ===== 结构定义 =====
 
     /** 'A' 外壳底材贴图索引：gt.blockcasings4 meta 1（洁净不锈钢机械方块） */
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureID();
+    }
+
     private int getCasingTextureID() {
         return ((BlockCasings4) GregTechAPI.sBlockCasings4).getTextureIndex(1);
     }

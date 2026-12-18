@@ -151,6 +151,6 @@ void main(){
   }
   if((1.-trans)*level<.0015)discard;
   vec4 clip=vp*vec4(eye+ray*mix(lo,hi,.28),1.);
-  gl_FragDepth=clamp(.5+.5*clip.z/clip.w,0.,1.);
+  gl_FragDepth=abs(clip.w)>1e-6?clamp(.5+.5*clip.z/clip.w,0.,1.):gl_FragCoord.z;
   gl_FragColor=safeOut(light*level,(1.-trans)*level);
 }

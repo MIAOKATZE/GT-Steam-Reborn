@@ -56,6 +56,7 @@ import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEKineticProcessingArrayGui;
@@ -123,7 +124,7 @@ import gregtech.common.tileentities.machines.basic.MTERockBreaker;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticProcessingArray>
-    implements IConstructable, ISurvivalConstructable, MachineVisualHost {
+    implements IConstructable, ISurvivalConstructable, MachineVisualHost, IGTSRHatchCasingProvider {
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
     public int mGlassTier = -1;
@@ -1615,6 +1616,11 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     @Override
     public boolean drainEnergyInput(long eu) {
         return eu <= 0 || ExoticEnergyInputHelper.drainEnergy(eu, getExoticAndNormalEnergyHatchList());
+    }
+
+    @Override
+    public int getGTSRHatchCasingTextureIndex() {
+        return getCasingTextureIndex();
     }
 
     private int getCasingTextureIndex() {

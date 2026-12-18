@@ -3,12 +3,12 @@
 
 package com.miaokatze.gtsr.client.singularity;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GLContext;
 
@@ -69,14 +69,18 @@ final class SingularityShaderCompat {
             try {
                 Object api = irisGetInstance.invoke(null);
                 if (api != null && Boolean.TRUE.equals(irisIsShadowPass.invoke(api))) return true;
-            } catch (Throwable ignored) {
+            } catch (InvocationTargetException ignored) {
+                // Transient runtime failure (e.g. mid-shader reload); keep method handles intact.
+            } catch (IllegalAccessException | IllegalArgumentException | LinkageError ignored) {
                 irisIsShadowPass = null;
             }
         }
         if (shadowStateAreShadowsRendered != null) {
             try {
                 if (Boolean.TRUE.equals(shadowStateAreShadowsRendered.invoke(null))) return true;
-            } catch (Throwable ignored) {
+            } catch (InvocationTargetException ignored) {
+                // Transient runtime failure; keep method handle intact.
+            } catch (IllegalAccessException | IllegalArgumentException | LinkageError ignored) {
                 shadowStateAreShadowsRendered = null;
             }
         }
@@ -89,17 +93,10 @@ final class SingularityShaderCompat {
         try {
             Object api = irisGetInstance.invoke(null);
             return api != null && Boolean.TRUE.equals(irisIsShaderPackInUse.invoke(api));
-        } catch (Throwable ignored) {
-            irisIsShaderPackInUse = null;
+        } catch (InvocationTargetException ignored) {
             return false;
-        }
-    }
-
-    static boolean isShaderPackInUse() {
-        if (isIrisShaderPackInUse()) return true;
-        try {
-            return GLContext.getCapabilities().OpenGL20 && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0;
-        } catch (Throwable ignored) {
+        } catch (IllegalAccessException | IllegalArgumentException | LinkageError ignored) {
+            irisIsShaderPackInUse = null;
             return false;
         }
     }
