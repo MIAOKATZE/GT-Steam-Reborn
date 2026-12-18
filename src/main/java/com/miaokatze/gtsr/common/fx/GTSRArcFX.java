@@ -571,6 +571,7 @@ public class GTSRArcFX extends GTSRFXParticle {
         }
     }
 
+    @SideOnly(Side.CLIENT)
     private class BoltPoint {
 
         GTSRFXVec point;
@@ -585,6 +586,7 @@ public class GTSRArcFX extends GTSRFXParticle {
         }
     }
 
+    @SideOnly(Side.CLIENT)
     private class Segment {
 
         BoltPoint startpoint;
@@ -657,6 +659,7 @@ public class GTSRArcFX extends GTSRFXParticle {
         }
     }
 
+    @SideOnly(Side.CLIENT)
     private class SegmentSorter implements Comparator<Segment> {
 
         @Override
@@ -668,6 +671,7 @@ public class GTSRArcFX extends GTSRFXParticle {
         }
     }
 
+    @SideOnly(Side.CLIENT)
     private class SegmentLightSorter implements Comparator<Segment> {
 
         @Override

@@ -9,6 +9,9 @@ uniform int form,regime,pass,nearSide,pattern;
 varying vec2 uv;in vec3 surface;in float side,light,opacity;
 varying float droplet;
 const float tau=6.283185307;
+float safeClamp(float v){return (v>=0.0&&v<=1.0)?v:((v>1.0)?1.0:0.0);}
+vec3 safeClamp3(vec3 v){return vec3(safeClamp(v.x),safeClamp(v.y),safeClamp(v.z));}
+vec4 safeOut(vec3 rgb,float a){return vec4(safeClamp3(rgb),safeClamp(a));}
 
 vec2 opticalWarp(vec2 q,float time,float seed,float regime,float amount,float wave,out float weight){
   float r=length(q);
@@ -180,9 +183,9 @@ void main(){
     vec2 offset=delta/(max(fwidth(q.y),.0001)*screen);
     vec3 warped=texture2D(scene,clamp(st+offset,vec2(0.),vec2(1.))).rgb;
     if(regime==1)warped.r=mix(warped.r,texture2D(scene,st+offset*1.25).r,.6*activity);
-    gl_FragColor=vec4(warped+accent*shine,weight*level);return;
+    gl_FragColor=safeOut(warped+accent*shine,weight*level);return;
   }
-  if(pass==5){float d=dot(uv,uv);gl_FragColor=vec4(ice,exp(-5.5*d));return;}
+  if(pass==5){float d=dot(uv,uv);gl_FragColor=safeOut(ice,exp(-5.5*d));return;}
   if(pass==0){
     vec2 q=uv*2.12;float r=length(q),a=atan(q.y,q.x),t=seconds*spin+seed*.031;
     // The projected silhouette is always a circle. Fractures displace material inside it.
@@ -283,7 +286,7 @@ void main(){
       float cover=edge.a*level,remaining=alpha*(1.-cover);
       alpha=cover+remaining;rgb=(edge.rgb*cover+rgb*remaining)/max(alpha,.00001);
     }
-    gl_FragColor=vec4(rgb,alpha);return;
+    gl_FragColor=safeOut(rgb,alpha);return;
   }
   if((nearSide==1&&side<0.)||(nearSide==0&&side>=0.))discard;
   if(nearSide==1&&dot(surface,surface)<radius*radius*.98)discard;
@@ -297,33 +300,33 @@ void main(){
         .33+.41*exp(-pow(7.*(r-.18),2.))+.15*cos(2.*a+6.*sqrt(r)-s);
     }
     vec3 diskTint=mix(accent,dye,smoothstep(.12,.86,r));
-    gl_FragColor=vec4(mix(diskTint,ice,.18+.41*light),level*strength*envelope*energy*(.52+.48*light));return;
+    gl_FragColor=safeOut(mix(diskTint,ice,.18+.41*light),level*strength*envelope*energy*(.52+.48*light));return;
   }
-  if(pass==13){gl_FragColor=arcLight(dye);return;}
-  if(pass==14){gl_FragColor=condensation(dye);return;}
+  if(pass==13){vec4 c=arcLight(dye);gl_FragColor=safeOut(c.rgb,c.a);return;}
+  if(pass==14){vec4 c=condensation(dye);gl_FragColor=safeOut(c.rgb,c.a);return;}
   if(pass==7){
     float edge=1.-smoothstep(.05,1.,abs(uv.y));
     float hem=exp(-abs(uv.y+.64)*9.);
     vec3 curtain=mix(dye,accent,.52+.43*uv.y);
     if(regime==2){
       float glow=auroralCurtain(uv.x,uv.y,edge,hem,flowPhase.z);
-      gl_FragColor=vec4(curtain,level*strength*opacity*glow);return;
+      gl_FragColor=safeOut(curtain,level*strength*opacity*glow);return;
     }
     float ray=.22+.78*pow(.5+.5*sin(uv.x*41.+2.8*light+seconds*.37),2.);
     float gap=regime==1?.23+.77*smoothstep(-.34,.58,sin(3.*uv.x-seconds*.73+seed)):1.;
     if(regime==1)curtain=mix(curtain,ice,.33*hem);
-    gl_FragColor=vec4(curtain,level*strength*opacity*gap*(edge*ray*.57+hem*(regime==1?.89:.36)));return;}
+    gl_FragColor=safeOut(curtain,level*strength*opacity*gap*(edge*ray*.57+hem*(regime==1?.89:.36)));return;}
   if(pass==8){float outline=abs(uv.x)+.89*abs(uv.y+.19*uv.x);
     if(outline>1.)discard;
     float facet=step(.19*uv.x,uv.y);
     vec3 flake=mix(dye*.18,accent,facet*(.42+.58*light));
     flake+=ice*(.13+.65*pow(light,8.))*smoothstep(.68,1.,outline);
-    gl_FragColor=vec4(flake,level*strength*opacity);return;}
+    gl_FragColor=safeOut(flake,level*strength*opacity);return;}
   if(pass==11){float sector=pow(.5+.5*cos(3.*uv.x+.5*seconds),3.);
-    gl_FragColor=vec4(mix(accent,dye,light),level*strength*opacity*sector*(1.-smoothstep(.05,1.,abs(uv.y)))*.76);return;}
-  if(pass==9){gl_FragColor=vec4(mix(dye,accent,light),level*strength*opacity*(1.-smoothstep(.15,1.,abs(uv.y))));return;}
+    gl_FragColor=safeOut(mix(accent,dye,light),level*strength*opacity*sector*(1.-smoothstep(.05,1.,abs(uv.y)))*.76);return;}
+  if(pass==9){gl_FragColor=safeOut(mix(dye,accent,light),level*strength*opacity*(1.-smoothstep(.15,1.,abs(uv.y))));return;}
   float cover=pass==4?1.-smoothstep(.58,1.,max(abs(uv.y),abs(uv.x)+.3*abs(uv.y))):
     pass==3?1.:1.-smoothstep(.04,1.,abs(uv.y));
   vec3 color=pass==4?mix(accent,dye,.25+.50*light):mix(accent,ice,.20+.68*light);
-  gl_FragColor=vec4(color,strength*level*cover*opacity);
+  gl_FragColor=safeOut(color,strength*level*cover*opacity);
 }

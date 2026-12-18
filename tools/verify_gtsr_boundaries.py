@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 import sys
+import zipfile
 
 REQUIRED_LEGAL_FILES = (
     "LICENSE",
@@ -270,6 +273,431 @@ def _verify_meta_tile_entity_ids(repo: Path, findings: list[GtsrFinding]) -> Non
                 )
 
 
+PROJECT_PACKAGE_PREFIX = "com/miaokatze/gtsr/"
+CLIENT_PACKAGE_PREFIX = "com/miaokatze/gtsr/client/"
+CLIENT_PROXY_PREFIX = "com/miaokatze/gtsr/main/ClientProxy"
+FORBIDDEN_CLIENT_PREFIXES = (
+    "net/minecraft/client/",
+    "org/lwjgl/",
+)
+DESCRIPTOR_CLASS_RE = re.compile(r"L([A-Za-z0-9_$/]+);")
+
+
+class _ByteReader:
+    __slots__ = ("data", "pos")
+
+    def __init__(self, data: bytes, pos: int = 0) -> None:
+        self.data = data
+        self.pos = pos
+
+    def u1(self) -> int:
+        val = self.data[self.pos]
+        self.pos += 1
+        return val
+
+    def u2(self) -> int:
+        val = struct.unpack_from(">H", self.data, self.pos)[0]
+        self.pos += 2
+        return val
+
+    def u4(self) -> int:
+        val = struct.unpack_from(">I", self.data, self.pos)[0]
+        self.pos += 4
+        return val
+
+    def skip(self, n: int) -> None:
+        self.pos += n
+
+    def read(self, n: int) -> bytes:
+        out = self.data[self.pos : self.pos + n]
+        self.pos += n
+        return out
+
+
+@dataclass(frozen=True)
+class _ParsedMember:
+    name: str
+    descriptor: str
+    side_only_client: bool
+    stack_map_classes: tuple[str, ...] = ()
+    catch_classes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class _ParsedClass:
+    internal_name: str
+    super_name: str | None
+    interfaces: tuple[str, ...]
+    side_only_client: bool
+    fields: tuple[_ParsedMember, ...]
+    methods: tuple[_ParsedMember, ...]
+
+
+def _normalize_internal_class(name: str) -> str:
+    if name.startswith("["):
+        m = DESCRIPTOR_CLASS_RE.search(name)
+        return m.group(1) if m else name
+    return name
+
+
+def _extract_descriptor_classes(descriptor: str) -> list[str]:
+    return DESCRIPTOR_CLASS_RE.findall(descriptor)
+
+
+def _cp_utf8(cp: list[object], index: int) -> str:
+    if 0 < index < len(cp):
+        entry = cp[index]
+        if isinstance(entry, tuple) and entry[0] == 1:
+            return entry[1]
+    return ""
+
+
+def _cp_class(cp: list[object], index: int) -> str | None:
+    if 0 < index < len(cp):
+        entry = cp[index]
+        if isinstance(entry, tuple) and entry[0] == 7:
+            name = _cp_utf8(cp, entry[1])
+            return _normalize_internal_class(name) if name else None
+    return None
+
+
+def _read_element_value(r: _ByteReader, cp: list[object]) -> tuple[str, object]:
+    tag = chr(r.u1())
+    if tag in ("B", "C", "D", "F", "I", "J", "S", "Z", "s"):
+        return (tag, r.u2())
+    if tag == "e":
+        type_name = _cp_utf8(cp, r.u2())
+        const_name = _cp_utf8(cp, r.u2())
+        return (tag, (type_name, const_name))
+    if tag == "c":
+        return (tag, r.u2())
+    if tag == "@":
+        return (tag, _read_annotation(r, cp))
+    if tag == "[":
+        count = r.u2()
+        return (tag, [_read_element_value(r, cp) for _ in range(count)])
+    raise ValueError(f"Unsupported annotation element_value tag: {tag!r}")
+
+
+def _read_annotation(r: _ByteReader, cp: list[object]) -> tuple[str, dict[str, tuple[str, object]]]:
+    type_desc = _cp_utf8(cp, r.u2())
+    num_pairs = r.u2()
+    pairs: dict[str, tuple[str, object]] = {}
+    for _ in range(num_pairs):
+        name = _cp_utf8(cp, r.u2())
+        pairs[name] = _read_element_value(r, cp)
+    return (type_desc, pairs)
+
+
+def _has_side_only_client_annotation(attr_bytes: bytes, cp: list[object]) -> bool:
+    r = _ByteReader(attr_bytes)
+    num_annotations = r.u2()
+    for _ in range(num_annotations):
+        type_desc, pairs = _read_annotation(r, cp)
+        if type_desc == "Lcpw/mods/fml/relauncher/SideOnly;":
+            val = pairs.get("value")
+            if val and val[0] == "e" and val[1] == ("Lcpw/mods/fml/relauncher/Side;", "CLIENT"):
+                return True
+    return False
+
+
+def _read_verification_type(r: _ByteReader, cp: list[object], out: list[str]) -> None:
+    tag = r.u1()
+    if tag <= 6:
+        return
+    if tag == 7:
+        cls = _cp_class(cp, r.u2())
+        if cls:
+            out.append(cls)
+    elif tag == 8:
+        r.skip(2)
+    else:
+        raise ValueError(f"Unsupported StackMapTable verification_type_info tag: {tag}")
+
+
+def _parse_stack_map_table(attr_bytes: bytes, cp: list[object]) -> list[str]:
+    r = _ByteReader(attr_bytes)
+    num_entries = r.u2()
+    classes: list[str] = []
+    for _ in range(num_entries):
+        frame_type = r.u1()
+        if frame_type <= 63:
+            continue
+        if frame_type <= 127:
+            _read_verification_type(r, cp, classes)
+        elif frame_type == 247:
+            r.skip(2)
+            _read_verification_type(r, cp, classes)
+        elif 248 <= frame_type <= 251:
+            r.skip(2)
+        elif 252 <= frame_type <= 254:
+            r.skip(2)
+            for _ in range(frame_type - 251):
+                _read_verification_type(r, cp, classes)
+        elif frame_type == 255:
+            r.skip(2)
+            num_locals = r.u2()
+            for _ in range(num_locals):
+                _read_verification_type(r, cp, classes)
+            num_stack = r.u2()
+            for _ in range(num_stack):
+                _read_verification_type(r, cp, classes)
+        else:
+            raise ValueError(f"Unsupported StackMapTable frame_type: {frame_type}")
+    return classes
+
+
+def _parse_code_attribute(attr_bytes: bytes, cp: list[object]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    r = _ByteReader(attr_bytes)
+    r.skip(4)  # max_stack, max_locals
+    code_len = r.u4()
+    r.skip(code_len)
+    exc_len = r.u2()
+    catch_classes: list[str] = []
+    for _ in range(exc_len):
+        r.skip(6)  # start_pc, end_pc, handler_pc
+        catch_type = r.u2()
+        if catch_type != 0:
+            cls = _cp_class(cp, catch_type)
+            if cls:
+                catch_classes.append(cls)
+    attrs_count = r.u2()
+    stack_map_classes: list[str] = []
+    for _ in range(attrs_count):
+        attr_name = _cp_utf8(cp, r.u2())
+        attr_len = r.u4()
+        sub_bytes = r.read(attr_len)
+        if attr_name == "StackMapTable":
+            stack_map_classes.extend(_parse_stack_map_table(sub_bytes, cp))
+    return (tuple(dict.fromkeys(stack_map_classes)), tuple(dict.fromkeys(catch_classes)))
+
+
+def _parse_class_bytes(data: bytes) -> _ParsedClass:
+    r = _ByteReader(data)
+    if r.u4() != 0xCAFEBABE:
+        raise ValueError("Invalid JVM class magic")
+    r.skip(4)  # minor_version, major_version
+    cp_count = r.u2()
+    cp: list[object] = [None] * cp_count
+    idx = 1
+    while idx < cp_count:
+        tag = r.u1()
+        if tag == 1:
+            length = r.u2()
+            cp[idx] = (1, r.read(length).decode("utf-8", errors="replace"))
+        elif tag in (3, 4):
+            r.skip(4)
+            cp[idx] = (tag,)
+        elif tag in (5, 6):
+            r.skip(8)
+            cp[idx] = (tag,)
+            idx += 2
+            continue
+        elif tag in (7, 8, 16, 19, 20):
+            cp[idx] = (tag, r.u2())
+        elif tag in (9, 10, 11, 12, 17, 18):
+            cp[idx] = (tag, r.u2(), r.u2())
+        elif tag == 15:
+            cp[idx] = (tag, r.u1(), r.u2())
+        else:
+            raise ValueError(f"Unsupported constant pool tag: {tag}")
+        idx += 1
+
+    r.skip(2)  # access_flags
+    this_class = _cp_class(cp, r.u2()) or ""
+    super_idx = r.u2()
+    super_name = _cp_class(cp, super_idx) if super_idx != 0 else None
+    iface_count = r.u2()
+    interfaces = tuple(
+        cls for cls in (_cp_class(cp, r.u2()) for _ in range(iface_count)) if cls
+    )
+
+    fields: list[_ParsedMember] = []
+    field_count = r.u2()
+    for _ in range(field_count):
+        r.skip(2)  # access_flags
+        f_name = _cp_utf8(cp, r.u2())
+        f_desc = _cp_utf8(cp, r.u2())
+        attr_count = r.u2()
+        f_side_client = False
+        for _ in range(attr_count):
+            a_name = _cp_utf8(cp, r.u2())
+            a_bytes = r.read(r.u4())
+            if a_name == "RuntimeVisibleAnnotations" and _has_side_only_client_annotation(a_bytes, cp):
+                f_side_client = True
+        fields.append(_ParsedMember(f_name, f_desc, f_side_client))
+
+    methods: list[_ParsedMember] = []
+    method_count = r.u2()
+    for _ in range(method_count):
+        r.skip(2)  # access_flags
+        m_name = _cp_utf8(cp, r.u2())
+        m_desc = _cp_utf8(cp, r.u2())
+        attr_count = r.u2()
+        m_side_client = False
+        sm_classes: tuple[str, ...] = ()
+        catch_classes: tuple[str, ...] = ()
+        for _ in range(attr_count):
+            a_name = _cp_utf8(cp, r.u2())
+            a_bytes = r.read(r.u4())
+            if a_name == "RuntimeVisibleAnnotations" and _has_side_only_client_annotation(a_bytes, cp):
+                m_side_client = True
+            elif a_name == "Code":
+                sm_classes, catch_classes = _parse_code_attribute(a_bytes, cp)
+        methods.append(_ParsedMember(m_name, m_desc, m_side_client, sm_classes, catch_classes))
+
+    cls_side_client = False
+    cls_attr_count = r.u2()
+    for _ in range(cls_attr_count):
+        a_name = _cp_utf8(cp, r.u2())
+        a_bytes = r.read(r.u4())
+        if a_name == "RuntimeVisibleAnnotations" and _has_side_only_client_annotation(a_bytes, cp):
+            cls_side_client = True
+
+    return _ParsedClass(
+        internal_name=this_class,
+        super_name=super_name,
+        interfaces=interfaces,
+        side_only_client=cls_side_client,
+        fields=tuple(fields),
+        methods=tuple(methods),
+    )
+
+
+def _load_client_mixins_from_jar(zf: zipfile.ZipFile) -> set[str]:
+    client_mixins: set[str] = set()
+    for name in zf.namelist():
+        if not (name.startswith("mixins.") and name.endswith(".json")):
+            continue
+        try:
+            cfg = json.loads(zf.read(name).decode("utf-8", errors="replace"))
+        except (ValueError, KeyError):
+            continue
+        pkg = str(cfg.get("package", "")).replace(".", "/").strip("/")
+        for entry in cfg.get("client", []) or []:
+            rel = str(entry).replace(".", "/")
+            full = f"{pkg}/{rel}" if pkg else rel
+            client_mixins.add(full)
+    return client_mixins
+
+
+def _is_exempt_client_class(internal_name: str, parsed: _ParsedClass, client_mixins: set[str]) -> bool:
+    if parsed.side_only_client:
+        return True
+    if internal_name.startswith(CLIENT_PACKAGE_PREFIX):
+        return True
+    if internal_name == CLIENT_PROXY_PREFIX or internal_name.startswith(CLIENT_PROXY_PREFIX + "$"):
+        return True
+    top_level = internal_name.split("$", 1)[0]
+    if top_level in client_mixins:
+        return True
+    return False
+
+
+def _is_forbidden_client_target(target: str, side_only_client_project_classes: set[str]) -> bool:
+    if target.startswith(FORBIDDEN_CLIENT_PREFIXES):
+        return True
+    return target in side_only_client_project_classes
+
+
+def verify_jar_client_boundaries(jar_path: Path) -> list[GtsrFinding]:
+    """Scan built JAR bytecode for dedicated-server client class leaks."""
+    jar_path = jar_path.resolve()
+    if not jar_path.is_file():
+        return [GtsrFinding("bytecode.missing_jar", str(jar_path), f"JAR file not found: {jar_path}")]
+
+    findings: list[GtsrFinding] = []
+    parsed_classes: dict[str, _ParsedClass] = {}
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        client_mixins = _load_client_mixins_from_jar(zf)
+        for entry in sorted(zf.namelist()):
+            if not entry.endswith(".class") or not entry.startswith(PROJECT_PACKAGE_PREFIX):
+                continue
+            try:
+                parsed = _parse_class_bytes(zf.read(entry))
+            except Exception as exc:
+                findings.append(
+                    GtsrFinding("bytecode.parse_error", entry, f"Failed to parse class bytecode: {exc}")
+                )
+                continue
+            parsed_classes[parsed.internal_name] = parsed
+
+    side_only_client_project_classes = {
+        name for name, cls in parsed_classes.items() if cls.side_only_client
+    }
+
+    for internal_name in sorted(parsed_classes):
+        cls = parsed_classes[internal_name]
+        if _is_exempt_client_class(internal_name, cls, client_mixins):
+            continue
+        class_path = f"{internal_name}.class"
+
+        if cls.super_name and _is_forbidden_client_target(cls.super_name, side_only_client_project_classes):
+            findings.append(
+                GtsrFinding(
+                    "bytecode.client_superclass",
+                    class_path,
+                    f"Server-visible class extends client-only class {cls.super_name}",
+                )
+            )
+
+        for iface in cls.interfaces:
+            if _is_forbidden_client_target(iface, side_only_client_project_classes):
+                findings.append(
+                    GtsrFinding(
+                        "bytecode.client_interface",
+                        class_path,
+                        f"Server-visible class implements client-only interface {iface}",
+                    )
+                )
+
+        for field in cls.fields:
+            if field.side_only_client:
+                continue
+            for target in sorted(set(_extract_descriptor_classes(field.descriptor))):
+                if _is_forbidden_client_target(target, side_only_client_project_classes):
+                    findings.append(
+                        GtsrFinding(
+                            "bytecode.client_field_descriptor",
+                            class_path,
+                            f"Field {field.name}:{field.descriptor} references client-only class {target}",
+                        )
+                    )
+
+        for method in cls.methods:
+            if method.side_only_client:
+                continue
+            for target in sorted(set(_extract_descriptor_classes(method.descriptor))):
+                if _is_forbidden_client_target(target, side_only_client_project_classes):
+                    findings.append(
+                        GtsrFinding(
+                            "bytecode.client_method_descriptor",
+                            class_path,
+                            f"Method {method.name}{method.descriptor} references client-only class {target}",
+                        )
+                    )
+            for target in sorted(set(method.stack_map_classes)):
+                if _is_forbidden_client_target(target, side_only_client_project_classes):
+                    findings.append(
+                        GtsrFinding(
+                            "bytecode.client_stackmap",
+                            class_path,
+                            f"Method {method.name}{method.descriptor} StackMapTable references client-only class {target}",
+                        )
+                    )
+            for target in sorted(set(method.catch_classes)):
+                if _is_forbidden_client_target(target, side_only_client_project_classes):
+                    findings.append(
+                        GtsrFinding(
+                            "bytecode.client_catch_type",
+                            class_path,
+                            f"Method {method.name}{method.descriptor} exception table references client-only class {target}",
+                        )
+                    )
+
+    return findings
+
+
 def _find_codegt_tools(repo: Path) -> Path | None:
     for parent in repo.parents:
         if (parent / "tools" / "mod_lint.py").is_file():
@@ -280,11 +708,14 @@ def _find_codegt_tools(repo: Path) -> Path | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify GTSR boundaries and copy hygiene")
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--jar", action="append", default=[], help="Optional built JAR(s) to scan for dedicated-server client class leaks")
     parser.add_argument("--with-mod-lint", action="store_true")
     args = parser.parse_args(argv)
 
     repo = Path(args.repo).resolve()
     findings = verify_gtsr_repo(repo)
+    for jar_arg in args.jar:
+        findings.extend(verify_jar_client_boundaries(Path(jar_arg)))
     if findings:
         for f in findings:
             print(f"[ERROR] {f.rule} {f.path}: {f.message}", file=sys.stderr)

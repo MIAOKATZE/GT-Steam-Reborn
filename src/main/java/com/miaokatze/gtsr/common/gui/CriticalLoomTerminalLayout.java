@@ -24,7 +24,7 @@ import codegt.mui2.v7.modules.V8ControlSurfaces;
 import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
 /** Pins the production page selection above the existing scrollable terminal content. */
-final class CriticalLoomTerminalLayout {
+public final class CriticalLoomTerminalLayout {
 
     private static final String[] LOOM_TABS = { "ui.terminal.tab.progress", "ui.terminal.tab.materials",
         "ui.terminal.tab.engineering", "tab.inventory" };
@@ -32,11 +32,11 @@ final class CriticalLoomTerminalLayout {
         "tab.inventory" };
     private static final int MAX_PANEL_WIDTH = 485;
     private static final int WIDE_CONTENT_HEIGHT = 330;
-    static final int NARROW_CONTENT_HEIGHT = 350;
+    public static final int NARROW_CONTENT_HEIGHT = 350;
 
     private CriticalLoomTerminalLayout() {}
 
-    static int contentHeight(int viewportWidth) {
+    public static int contentHeight(int viewportWidth) {
         return viewportWidth - 12 < MAX_PANEL_WIDTH ? NARROW_CONTENT_HEIGHT : WIDE_CONTENT_HEIGHT;
     }
 

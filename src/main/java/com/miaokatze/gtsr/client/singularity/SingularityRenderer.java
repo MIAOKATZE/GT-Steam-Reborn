@@ -4,16 +4,20 @@
 package com.miaokatze.gtsr.client.singularity;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -22,11 +26,13 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 
 import com.github.bsideup.jabel.Desugar;
+import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.blocks.SingularityVisual;
 import com.miaokatze.gtsr.common.blocks.SingularityVisual.Color;
 import com.miaokatze.gtsr.common.blocks.SingularityVisual.Kind;
@@ -47,6 +53,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
     private static final int MAX_INSTANCES = 4096;
     private static final int MAX_FULL_FIELDS = 16;
     private static final int MAX_LENSES = 6;
+    private static final int SOFT_GLOW_SIZE = 64;
     private static final double TAU = Math.PI * 2;
     private final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
     private final FloatBuffer vm = BufferUtils.createFloatBuffer(16);
@@ -54,9 +61,14 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
     private final IntBuffer viewport = BufferUtils.createIntBuffer(16);
     private SingularityProgram field, stable, focus;
     private boolean attempted, frameReady, captured;
-    private int vertices, opticalTexture, textureWidth, textureHeight, fullFields, lenses;
+    private int vertices, opticalTexture, softGlowTexture, whiteTexture, textureWidth, textureHeight, fullFields,
+        lenses;
+    private int lastFbo = Integer.MIN_VALUE;
+    private int lastRenderPass = Integer.MIN_VALUE;
+    private int lastVpX = Integer.MIN_VALUE, lastVpY = Integer.MIN_VALUE, lastVpW = Integer.MIN_VALUE,
+        lastVpH = Integer.MIN_VALUE;
     private double eyeX, eyeY, eyeZ;
-    private float rx, ry, rz, ux, uy, uz;
+    private float rx, ry, rz, ux, uy, uz, fx, fy, fz;
     private World frameWorld;
 
     public static void register() {
@@ -76,6 +88,12 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         captured = false;
         fullFields = 0;
         lenses = 0;
+        lastFbo = Integer.MIN_VALUE;
+        lastRenderPass = Integer.MIN_VALUE;
+        lastVpX = Integer.MIN_VALUE;
+        lastVpY = Integer.MIN_VALUE;
+        lastVpW = Integer.MIN_VALUE;
+        lastVpH = Integer.MIN_VALUE;
     }
 
     @Override
@@ -92,7 +110,9 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         field = stable = focus = null;
         if (vertices != 0) GL15.glDeleteBuffers(vertices);
         if (opticalTexture != 0) GL11.glDeleteTextures(opticalTexture);
-        vertices = opticalTexture = textureWidth = textureHeight = 0;
+        if (softGlowTexture != 0) GL11.glDeleteTextures(softGlowTexture);
+        if (whiteTexture != 0) GL11.glDeleteTextures(whiteTexture);
+        vertices = opticalTexture = softGlowTexture = whiteTexture = textureWidth = textureHeight = 0;
     }
 
     private boolean programs() {
@@ -129,14 +149,31 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             frameWorld = world;
             endWorldFrame(null);
         }
-        if (frameReady) return;
+        int fbo = SingularityShaderCompat.currentDrawFramebuffer();
+        int renderPass = MinecraftForgeClient.getRenderPass();
+        viewport.clear();
+        GL11.glGetInteger(GL11.GL_VIEWPORT, viewport);
+        int vpX = viewport.get(0), vpY = viewport.get(1), vpW = viewport.get(2), vpH = viewport.get(3);
+        if (frameReady && fbo == lastFbo
+            && renderPass == lastRenderPass
+            && vpX == lastVpX
+            && vpY == lastVpY
+            && vpW == lastVpW
+            && vpH == lastVpH) {
+            return;
+        }
         frameReady = true;
+        captured = false;
+        lastFbo = fbo;
+        lastRenderPass = renderPass;
+        lastVpX = vpX;
+        lastVpY = vpY;
+        lastVpW = vpW;
+        lastVpH = vpH;
         vm.clear();
         pm.clear();
-        viewport.clear();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, vm);
         GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, pm);
-        GL11.glGetInteger(GL11.GL_VIEWPORT, viewport);
         for (int column = 0; column < 4; column++) for (int row = 0; row < 4; row++) {
             matrix.put(
                 column * 4 + row,
@@ -150,10 +187,13 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         ux = vm.get(1);
         uy = vm.get(5);
         uz = vm.get(9);
+        fx = vm.get(2);
+        fy = vm.get(6);
+        fz = vm.get(10);
         float tx = vm.get(12), ty = vm.get(13), tz = vm.get(14);
-        eyeX = -(rx * tx + ux * ty + vm.get(2) * tz);
-        eyeY = -(ry * tx + uy * ty + vm.get(6) * tz);
-        eyeZ = -(rz * tx + uz * ty + vm.get(10) * tz);
+        eyeX = -(rx * tx + ux * ty + fx * tz);
+        eyeY = -(ry * tx + uy * ty + fy * tz);
+        eyeZ = -(rz * tx + uz * ty + fz * tz);
     }
 
     private void captureScene() {
@@ -186,6 +226,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTick) {
+        if (SingularityShaderCompat.isRenderingShadowPass()) return;
         if (!(tile instanceof TileRunawaySingularity node) || node.usesLegacyVisual()) return;
         SingularityVisual visual = node.visual();
         boolean working = node.isVisualWorking();
@@ -214,18 +255,32 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             * (working ? .85 + .15 * active : .58 + .42 * level));
         Site site = new Site(visual, cx, cy, cz, localX, localZ, radius, seconds, level, (float) pixels);
         boolean coreGL = GLContext.getCapabilities().OpenGL20;
-        int program = coreGL ? GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) : 0;
-        int buffer = coreGL ? GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING) : 0;
-        GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
-                | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_LIGHTING_BIT
-                | GL11.GL_TEXTURE_BIT
-                | GL11.GL_CURRENT_BIT
-                | GL11.GL_POLYGON_BIT);
-        GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
+        boolean separateBlend = GLContext.getCapabilities().OpenGL14;
+        int prevProgram = coreGL ? GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) : 0;
+        boolean shaderPackActive = SingularityShaderCompat.isShaderPackInUse(prevProgram);
+        int prevArrayBuffer = coreGL ? GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING) : 0;
+        boolean prevBlend = GL11.glIsEnabled(GL11.GL_BLEND);
+        int prevBlendSrcRgb = GL11.glGetInteger(separateBlend ? GL14.GL_BLEND_SRC_RGB : GL11.GL_BLEND_SRC);
+        int prevBlendDstRgb = GL11.glGetInteger(separateBlend ? GL14.GL_BLEND_DST_RGB : GL11.GL_BLEND_DST);
+        int prevBlendSrcAlpha = separateBlend ? GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA) : prevBlendSrcRgb;
+        int prevBlendDstAlpha = separateBlend ? GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA) : prevBlendDstRgb;
+        boolean prevDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean prevDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        boolean prevCullFace = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean prevLighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        boolean prevAlphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        int prevActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        boolean prevTexture2D = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        int prevTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        float prevLightX = OpenGlHelper.lastBrightnessX;
+        float prevLightY = OpenGlHelper.lastBrightnessY;
+        boolean touchedClientArray = false;
         try {
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            if (shaderPackActive) {
+                renderShaderSafe(node, site, detail, wire, pressure);
+                return;
+            }
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -238,6 +293,8 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
                 fallback(site, detail);
                 return;
             }
+            GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
+            touchedClientArray = true;
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertices);
             GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
             GL11.glVertexPointer(3, GL11.GL_FLOAT, 0, 0L);
@@ -245,12 +302,33 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
             if (detail && wire != null && wire.emit() && pressure.travel > 0 && pressure.travel < 1)
                 paintPressure(node, site, wire, pressure.travel);
         } finally {
-            if (coreGL) {
-                GL20.glUseProgram(program);
-                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
+            if (touchedClientArray) {
+                GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+                GL11.glPopClientAttrib();
             }
-            GL11.glPopClientAttrib();
-            GL11.glPopAttrib();
+            if (!shaderPackActive && coreGL) {
+                GL20.glUseProgram(prevProgram);
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevArrayBuffer);
+            }
+            if (shaderPackActive) {
+                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, prevLightX, prevLightY);
+            }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTextureBinding);
+            setGlCap(GL11.GL_TEXTURE_2D, prevTexture2D);
+            GL13.glActiveTexture(prevActiveTexture);
+            GL11.glDepthMask(prevDepthMask);
+            setGlCap(GL11.GL_DEPTH_TEST, prevDepthTest);
+            setGlCap(GL11.GL_CULL_FACE, prevCullFace);
+            setGlCap(GL11.GL_LIGHTING, prevLighting);
+            setGlCap(GL11.GL_ALPHA_TEST, prevAlphaTest);
+            if (separateBlend) {
+                OpenGlHelper.glBlendFunc(prevBlendSrcRgb, prevBlendDstRgb, prevBlendSrcAlpha, prevBlendDstAlpha);
+            } else {
+                GL11.glBlendFunc(prevBlendSrcRgb, prevBlendDstRgb);
+            }
+            setGlCap(GL11.GL_BLEND, prevBlend);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 
@@ -534,6 +612,511 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
         bindField(packet, true, 0);
         blendAlpha();
         drawField(5, 1);
+    }
+
+    private void ensureShaderSafeTextures() {
+        if (softGlowTexture == 0) {
+            ByteBuffer pixels = BufferUtils.createByteBuffer(SOFT_GLOW_SIZE * SOFT_GLOW_SIZE * 4);
+            double center = (SOFT_GLOW_SIZE - 1) * 0.5;
+            for (int py = 0; py < SOFT_GLOW_SIZE; py++) {
+                double dy = (py - center) / center;
+                for (int px = 0; px < SOFT_GLOW_SIZE; px++) {
+                    double dx = (px - center) / center;
+                    double r2 = dx * dx + dy * dy;
+                    double alpha = r2 >= 1.0 ? 0.0 : Math.exp(-4.2 * r2) * (1.0 - r2);
+                    int a = Math.max(0, Math.min(255, (int) Math.round(alpha * 255.0)));
+                    pixels.put((byte) 255)
+                        .put((byte) 255)
+                        .put((byte) 255)
+                        .put((byte) a);
+                }
+            }
+            pixels.flip();
+            softGlowTexture = GL11.glGenTextures();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, softGlowTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(
+                GL11.GL_TEXTURE_2D,
+                0,
+                GL11.GL_RGBA8,
+                SOFT_GLOW_SIZE,
+                SOFT_GLOW_SIZE,
+                0,
+                GL11.GL_RGBA,
+                GL11.GL_UNSIGNED_BYTE,
+                pixels);
+        }
+        if (whiteTexture == 0) {
+            ByteBuffer pixel = BufferUtils.createByteBuffer(4);
+            pixel.put((byte) 255)
+                .put((byte) 255)
+                .put((byte) 255)
+                .put((byte) 255)
+                .flip();
+            whiteTexture = GL11.glGenTextures();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, whiteTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(
+                GL11.GL_TEXTURE_2D,
+                0,
+                GL11.GL_RGBA8,
+                1,
+                1,
+                0,
+                GL11.GL_RGBA,
+                GL11.GL_UNSIGNED_BYTE,
+                pixel);
+        }
+    }
+
+    private void renderShaderSafe(TileRunawaySingularity node, Site site, boolean detail, Module wire,
+        Pressure pressure) {
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        blendAlpha();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240F, 240F);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        ensureShaderSafeTextures();
+
+        SingularityVisual visual = site.visual;
+        SingularityPreset seat = node.getManagedSeat();
+        Color tint = visual.tint(), accent = visual.accent();
+        float pulse = 0.96F + 0.04F * (float) Math.sin(site.seconds * (1.2F + visual.spin()) + visual.seed() * 0.13F);
+
+        // 1. Soft outer corona glow behind the core (HDR-safe alpha blending).
+        float haloRadius = site.radius * (visual.form() == SingularityVisual.Form.STAR ? 2.45F
+            : visual.form() == SingularityVisual.Form.WELL ? 2.15F : 2.30F) * pulse;
+        float haloAlpha = clamp01((visual.form() == SingularityVisual.Form.STAR ? 0.28F : 0.22F) * site.level);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, softGlowTexture);
+        drawShaderSafeBillboard(
+            site.x - fx * site.radius * 0.15,
+            site.y - fy * site.radius * 0.15,
+            site.z - fz * site.radius * 0.15,
+            haloRadius,
+            capColor(tint.red() * 0.55F + accent.red() * 0.45F, 0.72F),
+            capColor(tint.green() * 0.55F + accent.green() * 0.45F, 0.72F),
+            capColor(tint.blue() * 0.55F + accent.blue() * 0.45F, 0.72F),
+            haloAlpha);
+
+        // 2. Event-horizon core sphere with depth write so back-side disk/particles occlude naturally.
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, whiteTexture);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glDepthMask(true);
+        drawShaderSafeCoreSphere(site);
+        GL11.glDepthMask(false);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+
+        // 3. Crisp photon ring framing the event horizon silhouette.
+        drawShaderSafePhotonRing(site);
+
+        if (detail) {
+            boolean hasParticles = seat == SingularityPreset.AGGREGATE_INTAKE
+                || visual.type() == SingularityType.RUNAWAY;
+            double primaryTilt = 0.26;
+            double primaryReach = Math.max(site.radius * 2.6, 1.5);
+            for (Module module : visual.modules()) {
+                double reach = Math.min(module.reach(), Math.max(site.radius * 5.2, 4.5));
+                double inclination = tilt(site, module);
+                switch (module.kind()) {
+                    case DISK, VEIL -> {
+                        primaryTilt = inclination;
+                        primaryReach = Math.max(primaryReach, reach);
+                        drawShaderSafeTiltedDisk(site, module, reach, inclination, true);
+                    }
+                    case ORBITS, FOCUS, WAVE -> {
+                        primaryTilt = inclination;
+                        primaryReach = Math.max(primaryReach, reach);
+                        drawShaderSafeTiltedDisk(site, module, reach, inclination, false);
+                        hasParticles = true;
+                    }
+                    case POLES -> drawShaderSafePolarJets(site, module, reach, inclination);
+                    case CORONA, INFALL, ARCS, EJECTA -> hasParticles = true;
+                    default -> {}
+                }
+            }
+            if (hasParticles) {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, softGlowTexture);
+                drawShaderSafeOrbitParticles(site, seat, primaryReach, primaryTilt);
+            }
+            if (wire != null && wire.emit() && pressure.travel > 0 && pressure.travel < 1) {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, softGlowTexture);
+                drawShaderSafePressure(node, site, wire, pressure.travel);
+            }
+        }
+    }
+
+    private void drawShaderSafeBillboard(double x, double y, double z, float halfSize, float r, float g, float b,
+        float a) {
+        if (a <= 0.002F) return;
+        Tessellator tess = Tessellator.instance;
+        double rdx = rx * halfSize, rdy = ry * halfSize, rdz = rz * halfSize;
+        double udx = ux * halfSize, udy = uy * halfSize, udz = uz * halfSize;
+        tess.startDrawingQuads();
+        tess.setNormal(fx, fy, fz);
+        tess.setColorRGBA_F(r, g, b, a);
+        tess.addVertexWithUV(x - rdx - udx, y - rdy - udy, z - rdz - udz, 0.0, 0.0);
+        tess.addVertexWithUV(x + rdx - udx, y + rdy - udy, z + rdz - udz, 1.0, 0.0);
+        tess.addVertexWithUV(x + rdx + udx, y + rdy + udy, z + rdz + udz, 1.0, 1.0);
+        tess.addVertexWithUV(x - rdx + udx, y - rdy + udy, z - rdz + udz, 0.0, 1.0);
+        tess.draw();
+    }
+
+    private void drawShaderSafeCoreSphere(Site site) {
+        SingularityVisual visual = site.visual;
+        Color tint = visual.tint(), accent = visual.accent();
+        float radius = site.radius;
+        int stacks = 14, slices = 22;
+        float baseR, baseG, baseB, coreAlpha;
+        switch (visual.form()) {
+            case LENS -> {
+                baseR = capColor(0.03F + tint.red() * 0.10F, 0.24F);
+                baseG = capColor(0.06F + tint.green() * 0.12F, 0.28F);
+                baseB = capColor(0.11F + tint.blue() * 0.14F, 0.34F);
+                coreAlpha = clamp01(0.92F * site.level);
+            }
+            case STAR -> {
+                baseR = capColor(0.16F + tint.red() * 0.56F, 0.72F);
+                baseG = capColor(0.14F + tint.green() * 0.52F, 0.68F);
+                baseB = capColor(0.12F + tint.blue() * 0.48F, 0.64F);
+                coreAlpha = clamp01(0.96F * site.level);
+            }
+            case PULSAR -> {
+                baseR = capColor(0.03F + tint.red() * 0.12F, 0.24F);
+                baseG = capColor(0.03F + tint.green() * 0.12F, 0.24F);
+                baseB = capColor(0.05F + tint.blue() * 0.15F, 0.28F);
+                coreAlpha = clamp01(0.96F * site.level);
+            }
+            default -> {
+                baseR = 0.015F;
+                baseG = 0.015F;
+                baseB = 0.025F;
+                coreAlpha = clamp01(0.97F * site.level);
+            }
+        }
+
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        for (int i = 0; i < stacks; i++) {
+            double lat0 = Math.PI * i / stacks;
+            double lat1 = Math.PI * (i + 1) / stacks;
+            double y0 = Math.cos(lat0), sr0 = Math.sin(lat0);
+            double y1 = Math.cos(lat1), sr1 = Math.sin(lat1);
+            double v0 = (double) i / stacks, v1 = (double) (i + 1) / stacks;
+            for (int j = 0; j < slices; j++) {
+                double lon0 = TAU * j / slices;
+                double lon1 = TAU * (j + 1) / slices;
+                double c0 = Math.cos(lon0), s0 = Math.sin(lon0);
+                double c1 = Math.cos(lon1), s1 = Math.sin(lon1);
+                double u0 = (double) j / slices, u1 = (double) (j + 1) / slices;
+
+                addSphereVertex(
+                    tess,
+                    site,
+                    radius,
+                    sr0 * c0,
+                    y0,
+                    sr0 * s0,
+                    u0,
+                    v0,
+                    baseR,
+                    baseG,
+                    baseB,
+                    coreAlpha,
+                    accent);
+                addSphereVertex(
+                    tess,
+                    site,
+                    radius,
+                    sr0 * c1,
+                    y0,
+                    sr0 * s1,
+                    u1,
+                    v0,
+                    baseR,
+                    baseG,
+                    baseB,
+                    coreAlpha,
+                    accent);
+                addSphereVertex(
+                    tess,
+                    site,
+                    radius,
+                    sr1 * c1,
+                    y1,
+                    sr1 * s1,
+                    u1,
+                    v1,
+                    baseR,
+                    baseG,
+                    baseB,
+                    coreAlpha,
+                    accent);
+                addSphereVertex(
+                    tess,
+                    site,
+                    radius,
+                    sr1 * c0,
+                    y1,
+                    sr1 * s0,
+                    u0,
+                    v1,
+                    baseR,
+                    baseG,
+                    baseB,
+                    coreAlpha,
+                    accent);
+            }
+        }
+        tess.draw();
+    }
+
+    private void addSphereVertex(Tessellator tess, Site site, float radius, double nx, double ny, double nz, double u,
+        double v, float baseR, float baseG, float baseB, float alpha, Color accent) {
+        float facing = (float) Math.max(0.0, nx * fx + ny * fy + nz * fz);
+        float rim = (float) Math.pow(1.0F - facing, 2.4);
+        float rimScale = site.visual.form() == SingularityVisual.Form.STAR ? 0.14F
+            : site.visual.form() == SingularityVisual.Form.PULSAR ? 0.28F : 0.20F;
+        float r = capColor(baseR + accent.red() * rim * rimScale, 0.74F);
+        float g = capColor(baseG + accent.green() * rim * rimScale, 0.74F);
+        float b = capColor(baseB + accent.blue() * rim * rimScale, 0.74F);
+        tess.setNormal((float) nx, (float) ny, (float) nz);
+        tess.setColorRGBA_F(r, g, b, alpha);
+        tess.addVertexWithUV(site.x + nx * radius, site.y + ny * radius, site.z + nz * radius, u, v);
+    }
+
+    private void drawShaderSafePhotonRing(Site site) {
+        SingularityVisual visual = site.visual;
+        Color tint = visual.tint(), accent = visual.accent();
+        float inner = site.radius * 0.98F;
+        float mid = site.radius * 1.07F;
+        float outer = site.radius * 1.24F;
+        float peakAlpha = clamp01((0.34F + 0.14F * Math.min(1.0F, visual.horizon())) * site.level);
+        float r = capColor(accent.red() * 0.65F + tint.red() * 0.35F + 0.08F, 0.78F);
+        float g = capColor(accent.green() * 0.65F + tint.green() * 0.35F + 0.08F, 0.78F);
+        float b = capColor(accent.blue() * 0.65F + tint.blue() * 0.35F + 0.08F, 0.78F);
+        int segments = 36;
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        tess.setNormal(fx, fy, fz);
+        for (int i = 0; i < segments; i++) {
+            double a0 = TAU * i / segments;
+            double a1 = TAU * (i + 1) / segments;
+            double c0 = Math.cos(a0), s0 = Math.sin(a0);
+            double c1 = Math.cos(a1), s1 = Math.sin(a1);
+            float shimmer0 = 0.80F + 0.20F * (float) Math.cos(a0 - site.seconds * 0.9 + visual.seed());
+            float shimmer1 = 0.80F + 0.20F * (float) Math.cos(a1 - site.seconds * 0.9 + visual.seed());
+            double u0 = (double) i / segments, u1 = (double) (i + 1) / segments;
+
+            // Inner feather: inner (alpha 0) -> mid (peakAlpha)
+            tess.setColorRGBA_F(r, g, b, 0.0F);
+            addCamRingVertex(tess, site, inner * c0, inner * s0, u0, 0.0);
+            addCamRingVertex(tess, site, inner * c1, inner * s1, u1, 0.0);
+            tess.setColorRGBA_F(r, g, b, peakAlpha * shimmer1);
+            addCamRingVertex(tess, site, mid * c1, mid * s1, u1, 0.5);
+            tess.setColorRGBA_F(r, g, b, peakAlpha * shimmer0);
+            addCamRingVertex(tess, site, mid * c0, mid * s0, u0, 0.5);
+
+            // Outer feather: mid (peakAlpha) -> outer (alpha 0)
+            tess.setColorRGBA_F(r, g, b, peakAlpha * shimmer0);
+            addCamRingVertex(tess, site, mid * c0, mid * s0, u0, 0.5);
+            tess.setColorRGBA_F(r, g, b, peakAlpha * shimmer1);
+            addCamRingVertex(tess, site, mid * c1, mid * s1, u1, 0.5);
+            tess.setColorRGBA_F(r, g, b, 0.0F);
+            addCamRingVertex(tess, site, outer * c1, outer * s1, u1, 1.0);
+            addCamRingVertex(tess, site, outer * c0, outer * s0, u0, 1.0);
+        }
+        tess.draw();
+    }
+
+    private void addCamRingVertex(Tessellator tess, Site site, double a, double b, double u, double v) {
+        tess.addVertexWithUV(site.x + a * rx + b * ux, site.y + a * ry + b * uy, site.z + a * rz + b * uz, u, v);
+    }
+
+    private void drawShaderSafeTiltedDisk(Site site, Module module, double reach, double inclination, boolean broad) {
+        SingularityVisual visual = site.visual;
+        Color tint = visual.tint(), accent = visual.accent();
+        double axX = site.localX, axY = 0.0, axZ = site.localZ;
+        double cosT = Math.cos(inclination), sinT = Math.sin(inclination);
+        double bxX = -cosT * site.localZ, bxY = sinT, bxZ = cosT * site.localX;
+        double nX = axY * bxZ - axZ * bxY;
+        double nY = axZ * bxX - axX * bxZ;
+        double nZ = axX * bxY - axY * bxX;
+        if (nX * fx + nY * fy + nZ * fz < 0.0) {
+            nX = -nX;
+            nY = -nY;
+            nZ = -nZ;
+        }
+        double inner = Math.max(site.radius * 1.18, broad ? site.radius * 1.24 : reach * 0.68);
+        double outer = Math.max(inner + site.radius * 0.45, broad ? reach * 0.88 : reach * 0.84);
+        double mid = inner + (outer - inner) * (broad ? 0.34 : 0.50);
+        float peakAlpha = clamp01((broad ? 0.30F : 0.34F) * Math.min(1.0F, module.strength()) * site.level);
+        float rIn = capColor(accent.red() * 0.72F + tint.red() * 0.28F, 0.76F);
+        float gIn = capColor(accent.green() * 0.72F + tint.green() * 0.28F, 0.76F);
+        float bIn = capColor(accent.blue() * 0.72F + tint.blue() * 0.28F, 0.76F);
+        float rOut = capColor(tint.red() * 0.75F + accent.red() * 0.25F, 0.68F);
+        float gOut = capColor(tint.green() * 0.75F + accent.green() * 0.25F, 0.68F);
+        float bOut = capColor(tint.blue() * 0.75F + accent.blue() * 0.25F, 0.68F);
+        double spinPhase = site.seconds * (TAU / Math.max(1.2, module.period())) + module.seed() * 0.17;
+        int segments = 40;
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        tess.setNormal((float) nX, (float) nY, (float) nZ);
+        for (int i = 0; i < segments; i++) {
+            double a0 = TAU * i / segments;
+            double a1 = TAU * (i + 1) / segments;
+            double c0 = Math.cos(a0), s0 = Math.sin(a0);
+            double c1 = Math.cos(a1), s1 = Math.sin(a1);
+            float wave0 = 0.70F + 0.30F * (float) Math.cos(2.0 * a0 - spinPhase);
+            float wave1 = 0.70F + 0.30F * (float) Math.cos(2.0 * a1 - spinPhase);
+            double u0 = (double) i / segments, u1 = (double) (i + 1) / segments;
+
+            // Inner -> Mid
+            tess.setColorRGBA_F(rIn, gIn, bIn, 0.0F);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, inner * c0, inner * s0, u0, 0.0);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, inner * c1, inner * s1, u1, 0.0);
+            tess.setColorRGBA_F(rIn, gIn, bIn, peakAlpha * wave1);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, mid * c1, mid * s1, u1, 0.5);
+            tess.setColorRGBA_F(rIn, gIn, bIn, peakAlpha * wave0);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, mid * c0, mid * s0, u0, 0.5);
+
+            // Mid -> Outer
+            tess.setColorRGBA_F(rIn, gIn, bIn, peakAlpha * wave0);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, mid * c0, mid * s0, u0, 0.5);
+            tess.setColorRGBA_F(rIn, gIn, bIn, peakAlpha * wave1);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, mid * c1, mid * s1, u1, 0.5);
+            tess.setColorRGBA_F(rOut, gOut, bOut, 0.0F);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, outer * c1, outer * s1, u1, 1.0);
+            addPlaneVertex(tess, site, axX, axY, axZ, bxX, bxY, bxZ, outer * c0, outer * s0, u0, 1.0);
+        }
+        tess.draw();
+    }
+
+    private void addPlaneVertex(Tessellator tess, Site site, double axX, double axY, double axZ, double bxX, double bxY,
+        double bxZ, double a, double b, double u, double v) {
+        tess.addVertexWithUV(site.x + axX * a + bxX * b, site.y + axY * a + bxY * b, site.z + axZ * a + bxZ * b, u, v);
+    }
+
+    private void drawShaderSafePolarJets(Site site, Module module, double reach, double inclination) {
+        Color tint = site.visual.tint(), accent = site.visual.accent();
+        double cosT = Math.cos(inclination), sinT = Math.sin(inclination);
+        double dirX = -sinT * site.localZ, dirY = cosT, dirZ = sinT * site.localX;
+        double sideX = dirY * fz - dirZ * fy;
+        double sideY = dirZ * fx - dirX * fz;
+        double sideZ = dirX * fy - dirY * fx;
+        double sideLen = Math.sqrt(sideX * sideX + sideY * sideY + sideZ * sideZ);
+        if (sideLen < 1.0E-4) return;
+        sideX /= sideLen;
+        sideY /= sideLen;
+        sideZ /= sideLen;
+        double baseOffset = site.radius * 1.02;
+        double tipOffset = Math.max(site.radius * 2.2, Math.min(reach * 0.72, 3.6));
+        double baseHalf = site.radius * 0.16;
+        double tipHalf = site.radius * 0.42;
+        float alpha = clamp01(0.24F * Math.min(1.0F, module.strength()) * site.level);
+        float r = capColor(accent.red() * 0.6F + tint.red() * 0.4F, 0.76F);
+        float g = capColor(accent.green() * 0.6F + tint.green() * 0.4F, 0.76F);
+        float b = capColor(accent.blue() * 0.6F + tint.blue() * 0.4F, 0.76F);
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        tess.setNormal(fx, fy, fz);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            double bx = site.x + dirX * baseOffset * sign;
+            double by = site.y + dirY * baseOffset * sign;
+            double bz = site.z + dirZ * baseOffset * sign;
+            double tx = site.x + dirX * tipOffset * sign;
+            double ty = site.y + dirY * tipOffset * sign;
+            double tz = site.z + dirZ * tipOffset * sign;
+            tess.setColorRGBA_F(r, g, b, alpha);
+            tess.addVertexWithUV(bx - sideX * baseHalf, by - sideY * baseHalf, bz - sideZ * baseHalf, 0.0, 0.0);
+            tess.addVertexWithUV(bx + sideX * baseHalf, by + sideY * baseHalf, bz + sideZ * baseHalf, 1.0, 0.0);
+            tess.setColorRGBA_F(r, g, b, 0.0F);
+            tess.addVertexWithUV(tx + sideX * tipHalf, ty + sideY * tipHalf, tz + sideZ * tipHalf, 1.0, 1.0);
+            tess.addVertexWithUV(tx - sideX * tipHalf, ty - sideY * tipHalf, tz - sideZ * tipHalf, 0.0, 1.0);
+        }
+        tess.draw();
+    }
+
+    private void drawShaderSafeOrbitParticles(Site site, SingularityPreset seat, double reach, double inclination) {
+        SingularityVisual visual = site.visual;
+        Color tint = visual.tint(), accent = visual.accent();
+        int count = seat == SingularityPreset.AGGREGATE_INTAKE ? 20
+            : visual.type() == SingularityType.RUNAWAY ? 18 : 14;
+        double cosT = Math.cos(inclination), sinT = Math.sin(inclination);
+        double axX = site.localX, axY = 0.0, axZ = site.localZ;
+        double bxX = -cosT * site.localZ, bxY = sinT, bxZ = cosT * site.localX;
+        double nX = axY * bxZ - axZ * bxY;
+        double nY = axZ * bxX - axX * bxZ;
+        double nZ = axX * bxY - axY * bxX;
+        float pr = capColor(accent.red() * 0.72F + tint.red() * 0.28F + 0.06F, 0.76F);
+        float pg = capColor(accent.green() * 0.72F + tint.green() * 0.28F + 0.06F, 0.76F);
+        float pb = capColor(accent.blue() * 0.72F + tint.blue() * 0.28F + 0.06F, 0.76F);
+        for (int i = 0; i < count; i++) {
+            double frac = (double) i / count;
+            double orbitR = site.radius * 1.38 + (reach * 0.78 - site.radius * 1.38) * ((i * 0.6180339887) % 1.0);
+            double angularSpeed = (0.55 + 0.65 * (1.0 - frac)) * (0.65 + visual.spin());
+            double angle = frac * TAU + site.seconds * angularSpeed + visual.seed() * 0.37;
+            double lift = Math.sin(angle * 2.0 + i) * site.radius * 0.22;
+            double a = Math.cos(angle) * orbitR;
+            double b = Math.sin(angle) * orbitR;
+            double px = site.x + axX * a + bxX * b + nX * lift;
+            double py = site.y + axY * a + bxY * b + nY * lift;
+            double pz = site.z + axZ * a + bxZ * b + nZ * lift;
+            float size = site.radius * (0.14F + 0.08F * (float) ((i * 0.37) % 1.0));
+            float alpha = clamp01((0.26F + 0.12F * (float) (0.5 + 0.5 * Math.sin(angle + i))) * site.level);
+            drawShaderSafeBillboard(px, py, pz, size, pr, pg, pb, alpha);
+        }
+    }
+
+    private void drawShaderSafePressure(TileRunawaySingularity node, Site site, Module wire, double progress) {
+        TileRunawaySingularity peer = node.visualPeer();
+        if (peer == null || !peer.isVisualWorking()) return;
+        Module receiver = peer.visual()
+            .first(Kind.TRANSFER);
+        if (receiver == null || receiver.emit()
+            || wire.bus()
+                .isEmpty()
+            || !wire.bus()
+                .equals(receiver.bus()))
+            return;
+        Color tint = site.visual.tint(), accent = site.visual.accent();
+        double px = site.x + (peer.xCoord - node.xCoord) * progress;
+        double py = site.y + (peer.yCoord - node.yCoord) * progress;
+        double pz = site.z + (peer.zCoord - node.zCoord) * progress;
+        drawShaderSafeBillboard(
+            px,
+            py,
+            pz,
+            0.16F,
+            capColor(tint.red() * 0.5F + accent.red() * 0.5F + 0.1F, 0.78F),
+            capColor(tint.green() * 0.5F + accent.green() * 0.5F + 0.1F, 0.78F),
+            capColor(tint.blue() * 0.5F + accent.blue() * 0.5F + 0.1F, 0.78F),
+            clamp01(0.45F * site.level));
+    }
+
+    private static void setGlCap(int cap, boolean enabled) {
+        if (enabled) GL11.glEnable(cap);
+        else GL11.glDisable(cap);
+    }
+
+    private static float clamp01(float v) {
+        return v <= 0.0F ? 0.0F : Math.min(1.0F, v);
+    }
+
+    private static float capColor(float v, float max) {
+        return v <= 0.0F ? 0.0F : Math.min(max, v);
     }
 
     private void fallback(Site site, boolean working) {

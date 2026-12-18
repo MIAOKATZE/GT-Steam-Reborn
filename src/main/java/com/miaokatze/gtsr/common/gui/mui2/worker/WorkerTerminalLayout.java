@@ -31,14 +31,14 @@ import codegt.mui2.v7.modules.StatusFooterDock;
 import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 
 /** Pairs the production node readings with the original supplies and inventory. */
-final class WorkerTerminalLayout {
+public final class WorkerTerminalLayout {
 
     private static final String COPY = "gtsr.mui2.worker.";
 
     private WorkerTerminalLayout() {}
 
     /** The host supplies the current run's committed ore-block count when available. */
-    static void mount(ModularPanel panel, UiSkin.Context skin, int viewportWidth, BooleanSupplier miner,
+    public static void mount(ModularPanel panel, UiSkin.Context skin, int viewportWidth, BooleanSupplier miner,
         Supplier<WorkerUiSnapshot> snapshots, Supplier<String> receiptKey) {
         ParentWidget<?> body = (ParentWidget<?>) WidgetTree.findFirstWithNameNullable(panel, "worker_body");
         if (body == null || body.getChildren()

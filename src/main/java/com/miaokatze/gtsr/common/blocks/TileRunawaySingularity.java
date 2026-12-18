@@ -499,6 +499,12 @@ public class TileRunawaySingularity extends TileEntity {
         return distance * distance;
     }
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean shouldRenderInPass(int pass) {
+        return pass == 1;
+    }
+
     public boolean isInfinite() {
         return duration == -1;
     }

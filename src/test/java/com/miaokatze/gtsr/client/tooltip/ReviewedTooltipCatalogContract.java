@@ -6,11 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipBlocks;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
@@ -19,6 +21,8 @@ import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipInput;
 
 /** Exercises the shipped catalog, the production curve builder, Core block constructors and conservative ownership. */
 public final class ReviewedTooltipCatalogContract {
+
+    private static final Pattern CJK_CHARACTER = Pattern.compile("[\\u4e00-\\u9fff]");
 
     private static final Set<String> STEAM_UPDATE_MACHINES = ImmutableSet.of(
         "LargeSteamFurnace",
@@ -171,6 +175,7 @@ public final class ReviewedTooltipCatalogContract {
             "Center registration coverage");
         verifySteamUpdatePages("zh_CN");
         verifySteamUpdatePages("en_US");
+        verifyFullEnglishCatalogParity(ids);
         check(ids.contains("machine.SteamSingularityEntangler"), "Missing component page for entangler");
         var stack = new net.minecraft.item.ItemStack(new net.minecraft.item.Item());
         check(
@@ -267,6 +272,108 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(verified.equals(STEAM_UPDATE_MACHINES), locale + " incomplete steam update coverage " + verified);
+    }
+
+    private static void verifyFullEnglishCatalogParity(Set<String> zhIds) throws Exception {
+        Set<String> enIds = new HashSet<>(), enOwners = new HashSet<>();
+        try (var reader = new InputStreamReader(
+            ReviewedTooltipCatalogContract.class.getResourceAsStream("/assets/gtsr/tooltip/en_US.json"),
+            StandardCharsets.UTF_8)) {
+            for (JsonElement raw : new JsonParser().parse(reader)
+                .getAsJsonObject()
+                .getAsJsonArray("items")) {
+                JsonObject item = raw.getAsJsonObject(), owner = item.getAsJsonObject("owner");
+                String id = item.get("id")
+                    .getAsString();
+                check(enIds.add(id) && enOwners.add(owner.toString()), "en_US duplicate binding: " + id);
+                JsonObject tiers = item.getAsJsonObject("tiers");
+                assertNoCjkText(id, tiers);
+                boolean route = tiers.getAsJsonArray("common")
+                    .get(0)
+                    .toString()
+                    .contains("[item:gtsr:HubTerminal@0|");
+                for (var tier : tiers.entrySet()) {
+                    NativeTooltipPage page = NativeTooltipPage.forItem(null);
+                    boolean terminal = false;
+                    int slot = 0;
+                    for (JsonElement e : tier.getValue()
+                        .getAsJsonArray()) {
+                        JsonObject b = e.getAsJsonObject();
+                        String type = b.get("type")
+                            .getAsString();
+                        if (b.has("text")) {
+                            String s = b.get("text")
+                                .getAsString();
+                            if (s.contains("[item:gtsr:HubTerminal@0|") && slot == 0) terminal = true;
+                            String plain = TooltipInput.of(s)
+                                .plain();
+                            check(
+                                !plain.contains("[item:") && !plain.contains("[fluid:") && !plain.contains("[right:"),
+                                "en_US malformed tag in " + id);
+                        }
+                        if ("curve".equals(type)) {
+                            page.block(GTSRReviewedCurve.chart(b));
+                        } else if ("dynamic".equals(type)) {
+                            check(
+                                Arrays
+                                    .asList(
+                                        "solar.warning",
+                                        "solar.curve",
+                                        "solar.heat",
+                                        "solar.example",
+                                        "solar.pulse",
+                                        "turbine.effects",
+                                        "turbine.fuels",
+                                        "turbine.chart",
+                                        "credit")
+                                    .contains(
+                                        b.get("binding")
+                                            .getAsString()),
+                                "en_US unknown dynamic binding in " + id);
+                        } else if (!Arrays.asList("profiles", "anchor", "binding", "charge", "damage", "ammo")
+                            .contains(type)) {
+                                check(NativeTooltipBlocks.append(page, b), "en_US unknown block " + type + " in " + id);
+                            }
+                        slot++;
+                    }
+                    check(terminal == route, "en_US terminal route missing or moved in " + id + " " + tier.getKey());
+                }
+            }
+        }
+        Set<String> missingInEn = new HashSet<>(zhIds);
+        missingInEn.removeAll(enIds);
+        Set<String> extraInEn = new HashSet<>(enIds);
+        extraInEn.removeAll(zhIds);
+        check(
+            enIds.equals(zhIds),
+            "en_US/zh_CN catalog parity mismatch; missing=" + missingInEn + ", extra=" + extraInEn);
+    }
+
+    private static void assertNoCjkText(String id, JsonElement element) {
+        if (element == null || element.isJsonNull()) return;
+        if (element.isJsonPrimitive()) {
+            JsonPrimitive primitive = element.getAsJsonPrimitive();
+            if (primitive.isString()) {
+                String value = primitive.getAsString();
+                check(
+                    !CJK_CHARACTER.matcher(value)
+                        .find(),
+                    "en_US contains CJK text in " + id + ": " + value);
+            }
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                assertNoCjkText(id, child);
+            }
+            return;
+        }
+        if (element.isJsonObject()) {
+            for (var entry : element.getAsJsonObject()
+                .entrySet()) {
+                assertNoCjkText(id, entry.getValue());
+            }
+        }
     }
 
     private static void check(boolean pass, String message) {

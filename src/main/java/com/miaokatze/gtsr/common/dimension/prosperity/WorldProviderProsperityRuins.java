@@ -8,6 +8,9 @@ import net.minecraft.util.Vec3;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRWorldProviderBase;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /**
  * 繁荣维度 WorldProvider（dim1 S4b 挂 def78，plan §1.2 S2 行"微暖橙雾/天空色覆写"口径）。
  * <p>
@@ -24,6 +27,7 @@ public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
     private static final double SKY_R = 0.78D, SKY_G = 0.62D, SKY_B = 0.45D;
 
     @Override
+    @SideOnly(Side.CLIENT)
     public Vec3 getFogColor(float partialTicks, float renderPass) {
         if (worldObj.isRemote) {
             Vec3 cinematic = com.miaokatze.gtsr.client.lore.FictionSky.color(worldObj);
@@ -35,6 +39,7 @@ public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public Vec3 getSkyColor(Entity cameraEntity, float partialTicks) {
         if (worldObj.isRemote) {
             Vec3 cinematic = com.miaokatze.gtsr.client.lore.FictionSky.color(worldObj);

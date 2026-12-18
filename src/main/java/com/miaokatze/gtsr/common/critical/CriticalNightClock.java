@@ -147,7 +147,8 @@ public final class CriticalNightClock {
 
     private static State state(World world) {
         if (!anyActive || world == null || world.provider == null) return null;
-        if (world.isRemote && com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world)) return null;
+        if (world.isRemote && com.miaokatze.gtsr.main.GTSteamReborn.proxy != null
+            && com.miaokatze.gtsr.main.GTSteamReborn.proxy.isCriticalNightSampling(world)) return null;
         State state = (world.isRemote ? clientStates : serverStates).get(world.provider.dimensionId);
         return state != null && state.world == world ? state : null;
     }
@@ -278,7 +279,9 @@ public final class CriticalNightClock {
         @SubscribeEvent
         public void unload(WorldEvent.Unload event) {
             if (event.world.isRemote) {
-                com.miaokatze.gtsr.client.critical.CriticalNightClient.clear(event.world);
+                if (com.miaokatze.gtsr.main.GTSteamReborn.proxy != null) {
+                    com.miaokatze.gtsr.main.GTSteamReborn.proxy.clearCriticalNightClient(event.world);
+                }
                 removeClientState(event.world.provider.dimensionId, event.world);
                 INCOMING.removeIf(message -> message.dimension == event.world.provider.dimensionId);
             } else {
@@ -339,6 +342,7 @@ public final class CriticalNightClock {
         }
 
         @SubscribeEvent
+        @SideOnly(Side.CLIENT)
         public void disconnected(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
             clearClient();
             com.miaokatze.gtsr.client.critical.CriticalNightClient.clear(null);

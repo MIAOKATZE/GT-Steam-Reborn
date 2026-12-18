@@ -18,12 +18,12 @@ import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
-import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubClientText;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.InventorySlots;
 import com.miaokatze.gtsr.common.gui.mui2.inventory.PureInventorySlot;
 import com.miaokatze.gtsr.common.machine.MTESingularityMinerNode;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /** Three existing machine slots plus the real player inventory. There is no temporary UI-owned storage. */
 public final class RemoteWorkerNodePanel {
@@ -210,17 +210,12 @@ public final class RemoteWorkerNodePanel {
                 TerminalViewport.wrap("worker_viewport", body, 240, 274)
                     .sizeRel(1f))
             .onUpdateListener(ignored -> session.consume());
-        if (manager.isClient()) {
-            var skin = V9MachineUi.industrial();
-            WorkerTerminalLayout.mount(
+        if (manager.isClient() && GTSteamReborn.proxy != null) {
+            GTSteamReborn.proxy.mountWorkerTerminalUi(
                 panel,
-                skin,
-                V9MachineUi.viewport()
-                    .getScaledWidth(),
                 () -> session.snapshot == null ? machine instanceof MTESingularityMinerNode : session.snapshot.miner,
                 () -> session.snapshot,
                 () -> session.receiptKey);
-            V9MachineUi.skin(panel, skin);
         }
         return panel;
     }

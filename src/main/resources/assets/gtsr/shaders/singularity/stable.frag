@@ -7,6 +7,9 @@ uniform float radius,seconds,period,reach,mount,tilt,seed,stableLock,strength,le
 uniform int fieldForm,nearHalf,lanes;
 uniform bool dustBed;
 const float tau=6.283185307;
+float safeClamp(float v){return (v>=0.0&&v<=1.0)?v:((v>1.0)?1.0:0.0);}
+vec3 safeClamp3(vec3 v){return vec3(safeClamp(v.x),safeClamp(v.y),safeClamp(v.z));}
+vec4 safeOut(vec3 rgb,float a){return vec4(safeClamp3(rgb),safeClamp(a));}
 vec3 local(vec3 p){return boreR*p.x+vec3(0.,1.,0.)*p.y+cross(boreR,vec3(0.,1.,0.))*p.z;}
 float hash1(float n){return fract(sin(mod(n,251.)*71.371+1.713)*17831.413);}
 float outerRadius(){
@@ -69,7 +72,7 @@ vec4 orbitingFog(float a,float r,float z,float shoulder){
   vec4 outer=fogParcel(a-fogAngle,lr,z,shoulder);
   float density=mix(inner.x,outer.x,outerWeight);
   // In the overlap the denser stream supplies more of the scattered light.
-  return vec4(density,mix(inner.yzw,outer.yzw,outerWeight*outer.x/density));
+  return vec4(density,mix(inner.yzw,outer.yzw,outerWeight*outer.x/max(density,1e-5)));
 }
 vec4 dustLayer(vec3 p,float outer){
   float r=length(p.xy),rn=r/outer;
@@ -115,7 +118,7 @@ void main(){
       cover*=contact*.87;
     }
     float alpha=cover*grainLight.z*min(1.,strength)*level*(.76+.24*ember);
-    gl_FragColor=vec4(color*alpha*(1.+.33*heat),alpha);
+    gl_FragColor=safeOut(color*alpha*(1.+.33*heat),alpha);
     gl_FragDepth=gl_FragCoord.z;return;
   }
   float outer=outerRadius()/radius;
@@ -149,5 +152,5 @@ void main(){
   if((1.-trans)*level<.0015)discard;
   vec4 clip=vp*vec4(eye+ray*mix(lo,hi,.28),1.);
   gl_FragDepth=clamp(.5+.5*clip.z/clip.w,0.,1.);
-  gl_FragColor=vec4(light*level,(1.-trans)*level);
+  gl_FragColor=safeOut(light*level,(1.-trans)*level);
 }

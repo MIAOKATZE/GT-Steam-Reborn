@@ -23,7 +23,6 @@ import com.miaokatze.gtsr.common.machine.base.IHubArray;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEFilteredCacheNode.RegistrationBackoff;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
-import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.register.TextureManager;
@@ -607,8 +606,10 @@ public interface MTESingularityCompartmentBase extends IHubCacheNode {
             return new ITexture[] { baseTexture };
         }
         if (side == facing) {
-            return new ITexture[] { baseTexture, GTSRFluidWindowTexture.getOrCreate(getClientWindowFluid()),
-                getFixedFrameLayer() };
+            ITexture fluidWindow = com.miaokatze.gtsr.main.GTSteamReborn.proxy != null
+                ? com.miaokatze.gtsr.main.GTSteamReborn.proxy.getFluidWindowTexture(getClientWindowFluid())
+                : null;
+            return new ITexture[] { baseTexture, fluidWindow, getFixedFrameLayer() };
         }
         if (kinTextures == null || kinTextures.length == 0) return new ITexture[] { baseTexture };
         ITexture[] textures = kinTextures.clone();

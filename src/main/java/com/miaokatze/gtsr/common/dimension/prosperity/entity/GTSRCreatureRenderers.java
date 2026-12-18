@@ -17,12 +17,15 @@ import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRoster.
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * dim78 生物层渲染接线（<b>client only</b>；由 {@code CommonProxy.preInit} 的
  * {@code event.side.isClient()} 分支调用，专用服永不加载本类）。
  * 历史退役三档已移除，当前 {@link Species} 为空表，仅保留空实现以兼容代理接线。
  */
+@SideOnly(Side.CLIENT)
 public final class GTSRCreatureRenderers {
 
     private GTSRCreatureRenderers() {}
@@ -54,6 +57,7 @@ public final class GTSRCreatureRenderers {
     }
 
     /** 无额外 GL 状态改动的通用渲染器（鸽 / 猎手）。 */
+    @SideOnly(Side.CLIENT)
     static class RenderLivingVanillaModel extends RenderLiving {
 
         private final ResourceLocation texture;
@@ -128,6 +132,7 @@ public final class GTSRCreatureRenderers {
     }
 
     /** 带固定缩放的通用渲染器（萤；只覆写 {@link #preRenderCallback}，不覆写任何转型入口）。 */
+    @SideOnly(Side.CLIENT)
     static class RenderScaledVanillaModel extends RenderLivingVanillaModel {
 
         private final float scale;

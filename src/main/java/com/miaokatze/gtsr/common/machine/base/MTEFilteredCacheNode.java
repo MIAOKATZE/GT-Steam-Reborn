@@ -25,7 +25,6 @@ import net.minecraftforge.fluids.IFluidHandler;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.gui.MTEFilteredCacheNodeGui;
-import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.register.TextureManager;
@@ -617,12 +616,13 @@ public abstract class MTEFilteredCacheNode extends MTEDigitalTankBase implements
      * 绑定分支的窗流体经三段兜底（罐内→类型串→家族默认）恒非空（steam 注册缺失等极端情况才自跳过）。
      */
     protected ITexture[] getTopFaceTextures(ITexture baseTexture) {
+        ITexture fluidWindow = com.miaokatze.gtsr.main.GTSteamReborn.proxy != null
+            ? com.miaokatze.gtsr.main.GTSteamReborn.proxy.getFluidWindowTexture(getClientWindowFluid())
+            : null;
         if (!mClientBound) {
-            return new ITexture[] { baseTexture, GTSRFluidWindowTexture.getOrCreate(getClientWindowFluid()),
-                FRAME_UNBOUND_LAYER };
+            return new ITexture[] { baseTexture, fluidWindow, FRAME_UNBOUND_LAYER };
         }
-        return new ITexture[] { baseTexture, GTSRFluidWindowTexture.getOrCreate(getClientWindowFluid()),
-            mClientOutputMode ? FRAME_RECEIVE_LAYER : FRAME_SEND_LAYER };
+        return new ITexture[] { baseTexture, fluidWindow, mClientOutputMode ? FRAME_RECEIVE_LAYER : FRAME_SEND_LAYER };
     }
 
     /**

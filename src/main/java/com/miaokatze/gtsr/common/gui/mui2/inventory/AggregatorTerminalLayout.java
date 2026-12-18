@@ -31,7 +31,7 @@ import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /** Groups the production slots and controls by operation and reuses their listeners. */
-final class AggregatorTerminalLayout {
+public final class AggregatorTerminalLayout {
 
     private static final String PREFIX = "gtsr.aggregator_config.";
     private static final Pattern RULE_CLAUSE = Pattern.compile("[;；]\\s*");

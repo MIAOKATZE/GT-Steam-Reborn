@@ -24,8 +24,8 @@ import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
-import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 
@@ -45,17 +45,8 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
     @Override
     public ModularPanel build(PosGuiData data, PanelSyncManager manager, UISettings settings) {
         ModularPanel panel = super.build(data, manager, settings);
-        if (manager.isClient() && loomController) {
-            var skin = V9MachineUi.industrial();
-            var viewport = V9MachineUi.viewport();
-            CriticalLoomMachineLayout.mount(
-                panel,
-                skin,
-                viewport.getScaledWidth(),
-                viewport.getScaledHeight(),
-                multiblock::getLocalName,
-                tr("inventory"));
-            V9MachineUi.skin(panel, skin);
+        if (manager.isClient() && loomController && GTSteamReborn.proxy != null) {
+            GTSteamReborn.proxy.mountCriticalLoomMachineUi(panel, multiblock::getLocalName, tr("inventory"));
         }
         return panel;
     }
@@ -142,10 +133,10 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
                         .pos(6, 22));
             int panelWidth = 475;
             int panelHeight = 230;
-            if (childManager.isClient()) {
-                var viewport = V9MachineUi.viewport();
-                panelWidth = Math.min(475, viewport.getScaledWidth() - 12);
-                panelHeight = Math.min(230, viewport.getScaledHeight() - 4);
+            if (childManager.isClient() && GTSteamReborn.proxy != null) {
+                int[] viewport = GTSteamReborn.proxy.getScaledViewport(487, 234);
+                panelWidth = Math.min(475, viewport[0] - 12);
+                panelHeight = Math.min(230, viewport[1] - 4);
             }
             return new ModularPanel("critical_native_construction").size(panelWidth, panelHeight)
                 .background(CriticalGuiStyle.PANEL)

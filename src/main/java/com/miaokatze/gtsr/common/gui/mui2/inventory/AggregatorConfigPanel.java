@@ -41,11 +41,11 @@ import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtsr.client.gui.terminal.GtsrGuiPalette;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
-import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.machine.CrustAggregatorScale;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData;
 import com.miaokatze.gtsr.common.terminal.AggregatorTerminalData.OreEntry;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /** Fixed inventory topology plus seven reusable ore rows; sorting never rebuilds a real slot. */
 public final class AggregatorConfigPanel {
@@ -209,28 +209,14 @@ public final class AggregatorConfigPanel {
                 .size(440, 12)
                 .color(GtsrGuiPalette.TEXT_ACCENT));
         addBrowser(panel, view, session);
-        if (manager.isClient()) {
-            var skin = V9MachineUi.industrial();
-            var viewport = V9MachineUi.viewport();
-            var surfaces = skin.skin()
-                .surfaces();
-            AggregatorTerminalLayout.mount(
+        if (manager.isClient() && GTSteamReborn.proxy != null) {
+            GTSteamReborn.proxy.mountAggregatorTerminalUi(
                 window,
                 panel,
-                skin,
-                viewport.getScaledWidth(),
-                viewport.getScaledHeight(),
-                surfaces.card(),
-                surfaces.scrollbarThumb(),
-                skin.skin()
-                    .palette()
-                    .textTitle(),
-                surfaces.tabActive(),
                 () -> session.snapshot() != null,
                 () -> session.snapshot() != null && !session.snapshot().ores.isEmpty(),
                 session::receiptKey,
                 view::steamDetail);
-            V9MachineUi.skin(window, skin);
             return window;
         }
         return window.child(

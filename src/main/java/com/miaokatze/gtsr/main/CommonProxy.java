@@ -27,7 +27,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMater
 import com.miaokatze.gtsr.common.dimension.prosperity.air.ProsperityAirIntake;
 import com.miaokatze.gtsr.common.dimension.prosperity.biome.ProsperityBiomes;
 import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRegistry;
-import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRenderers;
 import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRoster;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.ProsperitySurfaceScatter;
@@ -47,7 +46,6 @@ import com.miaokatze.gtsr.register.CreativeTabManager;
 import com.miaokatze.miaokatzecore.api.recipe.RecipeRegistration;
 
 import appeng.api.AEApi;
-import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -91,6 +89,52 @@ public class CommonProxy {
 
     public void receiveCriticalDamageHighlights(com.miaokatze.gtsr.common.critical.CriticalDamageHighlights.Frame frame,
         Object connection) {}
+
+    /** Client viewport dimensions; server fallback returns safe defaults without linking ScaledResolution. */
+    public int[] getScaledViewport(int defaultWidth, int defaultHeight) {
+        return new int[] { defaultWidth, defaultHeight };
+    }
+
+    public void mountCriticalTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        com.cleanroommc.modularui.value.sync.PanelSyncManager manager, boolean loom,
+        java.util.function.IntFunction<com.cleanroommc.modularui.widgets.layout.Flow> mainColumnFactory,
+        java.util.function.Supplier<String> armedAction) {}
+
+    public void mountCriticalLoomMachineUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        java.util.function.Supplier<String> title, String inventoryTitle) {}
+
+    public void skinCenterPresetDialog(com.cleanroommc.modularui.screen.ModularPanel dialog, int maxWidth,
+        int maxHeight) {
+        dialog.size(maxWidth, maxHeight);
+    }
+
+    public void mountCenterTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel) {}
+
+    public void mountAggregatorTerminalUi(com.cleanroommc.modularui.screen.ModularPanel window,
+        com.cleanroommc.modularui.widget.ParentWidget<?> panel, java.util.function.BooleanSupplier hasConfiguration,
+        java.util.function.BooleanSupplier hasOrePool, java.util.function.Supplier<String> receiptKey,
+        java.util.function.Supplier<String> steamDetail) {}
+
+    public void mountWorkerTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        java.util.function.BooleanSupplier miner,
+        java.util.function.Supplier<com.miaokatze.gtsr.common.gui.mui2.worker.WorkerUiSnapshot> snapshots,
+        java.util.function.Supplier<String> receiptKey) {}
+
+    /**
+     * Client-only fluid window texture; returns null on a dedicated server so GTSRFluidWindowTexture is never loaded.
+     */
+    public gregtech.api.interfaces.ITexture getFluidWindowTexture(net.minecraftforge.fluids.Fluid fluid) {
+        return null;
+    }
+
+    /** Client-only CriticalNightClient bridge so dedicated server never loads client night sampling classes. */
+    public boolean isCriticalNightSampling(net.minecraft.world.World world) {
+        return false;
+    }
+
+    public void clearCriticalNightClient(net.minecraft.world.World world) {}
+
+    protected void registerCreatureRenderers() {}
 
     /**
      * 预初始化阶段 (PreInit)
@@ -145,11 +189,7 @@ public class CommonProxy {
         try {
             GTSRCreatureRegistry.preInit();
             com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry.preInit();
-            if (FMLCommonHandler.instance()
-                .getSide()
-                .isClient()) {
-                GTSRCreatureRenderers.registerAll();
-            }
+            registerCreatureRenderers();
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[GTSR] 生物层（L7）注册过程中发生严重错误，本维刷怪表保持清空态", t);
         }

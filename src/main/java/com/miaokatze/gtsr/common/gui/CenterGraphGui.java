@@ -54,7 +54,6 @@ import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtsr.client.gui.CenterTerminalClient;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalUiStyle;
-import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterGraph;
@@ -94,9 +93,11 @@ public final class CenterGraphGui {
         // The dialog only edits the player's local selection. Applying it uses the main graph sync.
         editor.presets = IPanelHandler.simple(panel, (owner, player) -> {
             ModularPanel dialog = editor.presetPanel(editor.presets::closePanel);
-            var viewport = V9MachineUi.viewport();
-            dialog.size(Math.min(387, viewport.getScaledWidth() - 12), Math.min(224, viewport.getScaledHeight() - 12));
-            V9MachineUi.skin(dialog, V9MachineUi.industrial());
+            if (com.miaokatze.gtsr.main.GTSteamReborn.proxy != null) {
+                com.miaokatze.gtsr.main.GTSteamReborn.proxy.skinCenterPresetDialog(dialog, 387, 224);
+            } else {
+                dialog.size(387, 224);
+            }
             return dialog;
         }, true);
         CenterTerminalPages pages = new CenterTerminalPages(
@@ -235,11 +236,8 @@ public final class CenterGraphGui {
                 .top(0)
                 .height(10));
         panel.child(footer);
-        if (manager.isClient()) {
-            var skin = V9MachineUi.industrial();
-            var viewport = V9MachineUi.viewport();
-            CenterTerminalLayout.mount(panel, skin, viewport.getScaledWidth(), viewport.getScaledHeight());
-            V9MachineUi.skin(panel, skin);
+        if (manager.isClient() && com.miaokatze.gtsr.main.GTSteamReborn.proxy != null) {
+            com.miaokatze.gtsr.main.GTSteamReborn.proxy.mountCenterTerminalUi(panel);
         }
         return panel;
     }

@@ -78,6 +78,125 @@ public class ClientProxy extends CommonProxy {
         com.miaokatze.gtsr.client.critical.CriticalDamageHighlightClient.receive(frame, connection);
     }
 
+    @Override
+    public int[] getScaledViewport(int defaultWidth, int defaultHeight) {
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        return new int[] { viewport.getScaledWidth(), viewport.getScaledHeight() };
+    }
+
+    @Override
+    public void mountCriticalTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        com.cleanroommc.modularui.value.sync.PanelSyncManager manager, boolean loom,
+        java.util.function.IntFunction<com.cleanroommc.modularui.widgets.layout.Flow> mainColumnFactory,
+        java.util.function.Supplier<String> armedAction) {
+        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        int loomHeight = loom
+            ? com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout.contentHeight(viewport.getScaledWidth())
+            : com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout.NARROW_CONTENT_HEIGHT;
+        panel.child(mainColumnFactory.apply(loomHeight));
+        if (loom) com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout
+            .mount(panel, skin, true, viewport.getScaledWidth(), viewport.getScaledHeight());
+        else com.miaokatze.gtsr.common.gui.CriticalTerminalTelemetry
+            .mount(panel, manager, skin, viewport.getScaledWidth(), viewport.getScaledHeight(), armedAction);
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(panel, skin);
+    }
+
+    @Override
+    public void mountCriticalLoomMachineUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        java.util.function.Supplier<String> title, String inventoryTitle) {
+        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        com.miaokatze.gtsr.common.gui.CriticalLoomMachineLayout
+            .mount(panel, skin, viewport.getScaledWidth(), viewport.getScaledHeight(), title, inventoryTitle);
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(panel, skin);
+    }
+
+    @Override
+    public void skinCenterPresetDialog(com.cleanroommc.modularui.screen.ModularPanel dialog, int maxWidth,
+        int maxHeight) {
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        dialog.size(
+            Math.min(maxWidth, viewport.getScaledWidth() - 12),
+            Math.min(maxHeight, viewport.getScaledHeight() - 12));
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi
+            .skin(dialog, com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial());
+    }
+
+    @Override
+    public void mountCenterTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel) {
+        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        com.miaokatze.gtsr.common.gui.CenterTerminalLayout
+            .mount(panel, skin, viewport.getScaledWidth(), viewport.getScaledHeight());
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(panel, skin);
+    }
+
+    @Override
+    public void mountAggregatorTerminalUi(com.cleanroommc.modularui.screen.ModularPanel window,
+        com.cleanroommc.modularui.widget.ParentWidget<?> panel, java.util.function.BooleanSupplier hasConfiguration,
+        java.util.function.BooleanSupplier hasOrePool, java.util.function.Supplier<String> receiptKey,
+        java.util.function.Supplier<String> steamDetail) {
+        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
+        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
+        var surfaces = skin.skin()
+            .surfaces();
+        com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorTerminalLayout.mount(
+            window,
+            panel,
+            skin,
+            viewport.getScaledWidth(),
+            viewport.getScaledHeight(),
+            surfaces.card(),
+            surfaces.scrollbarThumb(),
+            skin.skin()
+                .palette()
+                .textTitle(),
+            surfaces.tabActive(),
+            hasConfiguration,
+            hasOrePool,
+            receiptKey,
+            steamDetail);
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(window, skin);
+    }
+
+    @Override
+    public void mountWorkerTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
+        java.util.function.BooleanSupplier miner,
+        java.util.function.Supplier<com.miaokatze.gtsr.common.gui.mui2.worker.WorkerUiSnapshot> snapshots,
+        java.util.function.Supplier<String> receiptKey) {
+        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
+        com.miaokatze.gtsr.common.gui.mui2.worker.WorkerTerminalLayout.mount(
+            panel,
+            skin,
+            com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport()
+                .getScaledWidth(),
+            miner,
+            snapshots,
+            receiptKey);
+        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(panel, skin);
+    }
+
+    @Override
+    public gregtech.api.interfaces.ITexture getFluidWindowTexture(net.minecraftforge.fluids.Fluid fluid) {
+        return com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture.getOrCreate(fluid);
+    }
+
+    @Override
+    public boolean isCriticalNightSampling(World world) {
+        return com.miaokatze.gtsr.client.critical.CriticalNightClient.isSampling(world);
+    }
+
+    @Override
+    public void clearCriticalNightClient(World world) {
+        com.miaokatze.gtsr.client.critical.CriticalNightClient.clear(world);
+    }
+
+    @Override
+    protected void registerCreatureRenderers() {
+        com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRenderers.registerAll();
+    }
+
     /**
      * 初始化阶段 (Init)
      * 在此阶段注册客户端特定的事件处理器，如 HUD 渲染器。

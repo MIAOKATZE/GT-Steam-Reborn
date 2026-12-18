@@ -43,10 +43,10 @@ import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalTier;
 import com.miaokatze.gtsr.common.gui.mui2.Mui2ServerActions;
 import com.miaokatze.gtsr.common.gui.mui2.TerminalViewport;
-import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 import com.miaokatze.gtsr.common.terminal.RemoteTerminalGuiData;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.modularui2.GTGuiTextures;
 import gregtech.common.modularui2.widget.GTProgressWidget;
@@ -81,19 +81,15 @@ public final class MTECriticalMachineTerminalGui {
         viewer = data.getPlayer();
         registerSyncValues(manager);
         ModularPanel panel = getBasePanel(data, manager, settings);
-        if (manager.isClient()) {
+        if (manager.isClient() && GTSteamReborn.proxy != null) {
             boolean loom = multiblock != null ? multiblock.isKindSelector()
                 : data instanceof RemoteTerminalGuiData remote && remote.loomController;
-            var skin = V9MachineUi.industrial();
-            var viewport = V9MachineUi.viewport();
-            int loomHeight = loom ? CriticalLoomTerminalLayout.contentHeight(viewport.getScaledWidth())
-                : CriticalLoomTerminalLayout.NARROW_CONTENT_HEIGHT;
-            panel.child(createMainColumn(manager, loomHeight));
-            if (loom) CriticalLoomTerminalLayout
-                .mount(panel, skin, true, viewport.getScaledWidth(), viewport.getScaledHeight());
-            else CriticalTerminalTelemetry
-                .mount(panel, manager, skin, viewport.getScaledWidth(), viewport.getScaledHeight(), () -> armedAction);
-            V9MachineUi.skin(panel, skin);
+            GTSteamReborn.proxy.mountCriticalTerminalUi(
+                panel,
+                manager,
+                loom,
+                height -> createMainColumn(manager, height),
+                () -> armedAction);
         } else {
             panel.child(createMainColumn(panel, manager));
         }

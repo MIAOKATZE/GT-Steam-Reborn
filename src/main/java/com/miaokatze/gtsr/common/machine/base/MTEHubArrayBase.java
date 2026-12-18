@@ -42,7 +42,6 @@ import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
-import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
@@ -1289,8 +1288,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             // 正面三层：tier 基材 + 内缩流体窗（存储流体，空回退族默认流体）+ 枢纽框架层
             Fluid fluid = FluidRegistry.getFluid(mClientFluidName);
             if (fluid == null) fluid = familyFallbackFluid();
-            return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingTextureId),
-                GTSRFluidWindowTexture.getOrCreate(fluid), FRAME_UNBOUND_FACING };
+            ITexture fluidWindow = com.miaokatze.gtsr.main.GTSteamReborn.proxy != null
+                ? com.miaokatze.gtsr.main.GTSteamReborn.proxy.getFluidWindowTexture(fluid)
+                : null;
+            return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingTextureId), fluidWindow,
+                FRAME_UNBOUND_FACING };
         }
         return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingTextureId) };
     }

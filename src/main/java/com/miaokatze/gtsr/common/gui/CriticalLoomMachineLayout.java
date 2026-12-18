@@ -16,7 +16,7 @@ import com.miaokatze.miaoui.skin.UiSkin;
 import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
 
 /** Moves the original GT status, actions and inventory into V7 cards before sync values are collected. */
-final class CriticalLoomMachineLayout {
+public final class CriticalLoomMachineLayout {
 
     private CriticalLoomMachineLayout() {}
 

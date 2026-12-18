@@ -21,7 +21,7 @@ import codegt.mui2.v7.modules.RuntimeDiagramLegend;
 import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 
 /** Presentation values come from the same S2C snapshot and actions as the production widget tree. */
-final class CriticalTerminalTelemetry implements CriticalControllerLayout.Telemetry {
+public final class CriticalTerminalTelemetry implements CriticalControllerLayout.Telemetry {
 
     private static final int COPPER = 0xFFC48A50, GOLD = 0xFFEAC879, MUTED = 0xFF43535F, LIVE = 0xFF82B49B;
     private static final String POWER = "power";
@@ -48,7 +48,7 @@ final class CriticalTerminalTelemetry implements CriticalControllerLayout.Teleme
         this.armedAction = armedAction;
     }
 
-    static void mount(ModularPanel panel, PanelSyncManager sync, UiSkin.Context skin, int width, int height,
+    public static void mount(ModularPanel panel, PanelSyncManager sync, UiSkin.Context skin, int width, int height,
         Supplier<String> armedAction) {
         CriticalControllerLayout.mount(panel, skin, width, height, new CriticalTerminalTelemetry(sync, armedAction));
     }

@@ -14,6 +14,8 @@ import net.minecraft.util.IIcon;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.render.ISBRContext;
 import gregtech.common.render.GTTextureBase;
 import gregtech.mixin.interfaces.accessors.TesselatorAccessor;
@@ -37,6 +39,7 @@ import gregtech.mixin.interfaces.accessors.TesselatorAccessor;
  * +0.001 显式偏移（层循环 1ulp 外推 float 化丢失的确定性深度分离，tectech RenderDoubleSidedGlass 先例），
  * 结束后恢复全部六字段；整面变体不动任何边界。
  */
+@SideOnly(Side.CLIENT)
 public final class GTSRFluidWindowTexture extends GTTextureBase {
 
     /** 窗口下界（单位立方坐标）：每边向内缩 6/32。 */
@@ -301,6 +304,7 @@ public final class GTSRFluidWindowTexture extends GTTextureBase {
      * 窗口图标恒等裁剪：窗口面素坐标 [3,13] 直接对应父图标 UV [3/16,13/16]，
      * 不缩放、不偏移，保持流体图标中心 10×10 texel 的 1:1 显示。
      */
+    @SideOnly(Side.CLIENT)
     private static final class WindowIcon implements IIcon {
 
         private final IIcon parent;

@@ -201,21 +201,7 @@ final class CacheNodeTerminalPanel {
     }
 
     private ModularPanel editorPanel() {
-        Dialog<?> dialog = new Dialog<>("cache8.editor") {
-
-            @Override
-            public boolean onKeyPressed(char character, int keyCode) {
-                if (keyCode == Keyboard.KEY_ESCAPE) {
-                    cancel();
-                    return true;
-                }
-                if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
-                    confirm();
-                    return true;
-                }
-                return super.onKeyPressed(character, keyCode);
-            }
-        };
+        Dialog<?> dialog = new EditorDialog();
         dialog.setCloseOnOutOfBoundsClick(false)
             .disableThemeBackground(true)
             .background(CompactStudioFrame.floatingBackdrop(skin))
@@ -482,6 +468,28 @@ final class CacheNodeTerminalPanel {
         return new FittedLabel(caption, featured).name("cache8." + id);
     }
 
+    @SideOnly(Side.CLIENT)
+    private final class EditorDialog extends Dialog<Object> {
+
+        EditorDialog() {
+            super("cache8.editor");
+        }
+
+        @Override
+        public boolean onKeyPressed(char character, int keyCode) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                cancel();
+                return true;
+            }
+            if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+                confirm();
+                return true;
+            }
+            return super.onKeyPressed(character, keyCode);
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
     private final class FittedLabel extends TextWidget<FittedLabel> {
 
         private final boolean featured;
@@ -515,6 +523,7 @@ final class CacheNodeTerminalPanel {
         return StatCollector.translateToLocal("gtsr.mui2.cache_terminal." + key);
     }
 
+    @SideOnly(Side.CLIENT)
     private enum Setting {
 
         RATE(CacheHubTerminalData.ACTION_SET_RATE, "edit_rate", "L/s", 0),
