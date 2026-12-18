@@ -40,8 +40,8 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.util.GTSRFluidWindowTexture;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
 import com.miaokatze.gtsr.common.util.HubTeleportUtil;
@@ -1568,43 +1568,49 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return true;
     }
 
-    protected final void constructReviewed(ReviewedStructure<?> reviewed, ItemStack trigger, boolean hintsOnly,
-        int height) {
-        String piece = reviewed.piece(height);
-        Offsets offsets = reviewed.offsets(piece);
+    protected abstract MachineShape machineShape();
+
+    protected final void constructShape(MachineShape shape, ItemStack trigger, boolean hintsOnly, int height) {
+        String piece = shape.piece(height);
+        Offsets offsets = shape.offsets(piece);
         buildPiece(piece, trigger, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
-    protected final int survivalConstructReviewed(ReviewedStructure<?> reviewed, ItemStack trigger, int height,
-        int budget, ISurvivalBuildEnvironment env) {
-        String piece = reviewed.piece(height);
-        Offsets offsets = reviewed.offsets(piece);
+    protected final int survivalConstructShape(MachineShape shape, ItemStack trigger, int height, int budget,
+        ISurvivalBuildEnvironment env) {
+        String piece = shape.piece(height);
+        Offsets offsets = shape.offsets(piece);
         return survivalBuildPiece(piece, trigger, offsets.a(), offsets.b(), offsets.c(), budget, env, false, true);
     }
 
-    protected final int reviewedMaterialGrade() {
+    protected final int materialGrade() {
         HubMaterial material = HubMaterial.fromChannel(mCasingTier);
         return material == null ? -1 : material.constructionLevel();
     }
 
-    /** These parts are checked as tier-dependent decorations instead of native symbols on reviewed hubs. */
-    protected void recordReviewedMaterial() {
+    protected final void setMaterialGrade(int grade) {
+        mCasingTier = HubMaterial.fromConstructionLevel(grade)
+            .channel();
+    }
+
+    /** The graded decoration on current hubs shares the casing channel. */
+    protected void recordMaterial() {
         mPipeTier = mCasingTier;
         mFrameTier = mCasingTier;
     }
 
-    private boolean checkReviewedStructure(ReviewedStructure<?> reviewed, List<StructureError> errors) {
-        ReviewedStructure.Detection detected = reviewed.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
+    private boolean checkVariableStructure(MachineShape shape, List<StructureError> errors) {
+        MachineShape.Detection detected = shape.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
         if (detected.length() == 0 && detected.unloaded()) {
             GtsrStructureRecovery.markUnknown(this);
             errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
             return false;
         }
-        String piece = reviewed.piece(Math.max(1, detected.length()));
-        Offsets offsets = reviewed.offsets(piece);
+        String piece = shape.piece(Math.max(1, detected.length()));
+        Offsets offsets = shape.offsets(piece);
         if (!checkPiece(piece, offsets.a(), offsets.b(), offsets.c(), errors)) return false;
         if (!require(detected.length() > 0, errors)) return false;
-        recordReviewedMaterial();
+        recordMaterial();
         mStackCount = detected.length();
         return true;
     }
@@ -1646,12 +1652,13 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         resetFamilyStructureState();
 
         int requiredCasings;
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
-            if (!checkReviewedStructure(reviewed, errors)) {
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            if (!checkVariableStructure(shape, errors)) {
                 issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
                 return;
             }
-            requiredCasings = minimumCasings(reviewed, reviewed.piece(mStackCount), 0);
+            requiredCasings = minimumCasings(shape, shape.piece(mStackCount), 0);
         } else {
             if (!checkPiece(STRUCTURE_PIECE_BASE, horizontalOffset(), verticalOffset(), depthOffset(), errors)
                 || !probeStackLayers(errors)

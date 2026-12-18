@@ -300,6 +300,33 @@ function encode(part, rules, indices) {
 
 // The workbench uses one selector for three solar builds. Their native shell is bronze/steel/steel,
 // while the collector metal has three grades. Keep the original GT setters and water mask.
+// These parts have dedicated controller elements even when the editor labels them as decoration.
+function bindComponents({ id, rules }) {
+    if (id === 'large-geothermal-steam-boiler-new') {
+        for (const rule of rules) {
+            if (rule.block?.registry === 'minecraft:water') rule.role = 'native:F';
+        }
+        return;
+    }
+    const symbols = id === 'steam-singularity-entangler-dev'
+        ? { 'gregtech:gt.blockframes:305': 'C', 'gregtech:gt.blockcasings2:13': 'B' }
+        : id === 'kinetic-processing-array-dev'
+            ? { 'gregtech:gt.blockframes:305': 'E', 'gregtech:gt.blockcasings2:13': 'C',
+                'gregtech:gt.blockcasings2:3': 'D', 'gregtech:gt.blockcasings:1': 'U' }
+            : null;
+    if (!symbols) return;
+    const missing = new Set(Object.keys(symbols));
+    for (const rule of rules) {
+        if (!rule.block || !['decoration', 'material'].includes(rule.role)) continue;
+        const key = rule.block.registry + ':' + rule.block.meta;
+        if (!symbols[key]) continue;
+        rule.role = 'native:' + symbols[key];
+        delete rule.selection;
+        missing.delete(key);
+    }
+    if (missing.size) throw new Error(id + ': missing native materials ' + [...missing]);
+}
+
 function bindSolarArray({ rules, glass }) {
     const roles = new Map([
         ['gregtech:gt.blockcasings:10', 'fixed:A'],
@@ -362,6 +389,7 @@ for (const name of designs) {
         maxLength: dynamic?.options.at(-1).value ?? 1, glass: defaultGlass(doc), rules, pieces: geometry,
     };
     if (name === 'large-solar-overpressure-array-dev') bindSolarArray(metadata);
+    bindComponents(metadata);
     const bytes = gzipSync(JSON.stringify(metadata), { level: 9 });
     const file = new URL(`${name}.json.gz`, output);
     if (check) assert(readFileSync(file).equals(bytes), `${name}: frozen resource differs from reproduced geometry`);

@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEReinforcedWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTEWaterHubOutputHatch;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
@@ -79,57 +80,65 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     private static final int AUTO_OUTPUT_RATE = 64_000;
     private static final int BOUND_TRANSFER_INTERVAL = 20;
 
-    private static final IStructureDefinition<MTEWaterHubArray> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTEWaterHubArray> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEWaterHubArray> legacyDefinition;
+    private static IStructureDefinition<MTEWaterHubArray> currentDefinition;
 
-    static {
-        STRUCTURE_DEFINITION = StructureDefinition.<MTEWaterHubArray>builder()
+    private static IStructureDefinition<MTEWaterHubArray> buildDefinition(MachineShape shape) {
+        var builder = StructureDefinition.<MTEWaterHubArray>builder()
             .addChannel(
                 "casing",
                 1,
                 HubMaterial.casingChoices()
                     .size())
-            .addChannel("height", 1, 30)
-            .addShape(
+            .addChannel("height", 1, 30);
+        if (shape == null) {
+            builder.addShape(
                 STRUCTURE_PIECE_BASE,
                 transpose(
                     new String[][] { { "  C~C  ", " CDCDC ", "CDCCCDC", "ECCCCCE", "CDCCCDC", " CDCDC ", "  CEC  " } }))
-            .addShape(
-                STRUCTURE_PIECE_STACK,
-                transpose(
-                    new String[][] { { "       ", "  DCD  ", " DAAAD ", "ECAAACE", " DAAAD ", "  DCD  ", "   E   " } }))
+                .addShape(
+                    STRUCTURE_PIECE_STACK,
+                    transpose(
+                        new String[][] {
+                            { "       ", "  DCD  ", " DAAAD ", "ECAAACE", " DAAAD ", "  DCD  ", "   E   " } }));
+        } else {
+            shape.addTo(builder, MTEWaterHubArray::materialGrade, MTEWaterHubArray::setMaterialGrade);
+        }
+        return builder
             .addElement(
                 'A',
-                ofChain(
-                    storageConstructionHatches(MTEWaterHubArray.class).build(),
-                    onElementPass(
-                        MTEWaterHubArray::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEWaterHubArray::getCasingTier,
-                                HubMaterial.casingChoices(),
-                                -1,
-                                (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
-                                (MTEWaterHubArray t) -> t.mCasingTier)))))
+                withRedstoneHatch(
+                    ofChain(
+                        storageConstructionHatches(MTEWaterHubArray.class).build(),
+                        onElementPass(
+                            MTEWaterHubArray::onCasingAdded,
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTEWaterHubArray::getCasingTier,
+                                    HubMaterial.casingChoices(),
+                                    -1,
+                                    (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
+                                    (MTEWaterHubArray t) -> t.mCasingTier))))))
             .addElement(
                 'C',
-                ofChain(
-                    buildHatchAdder(MTEWaterHubArray.class)
-                        .atLeast(WaterHubHatchElement.WaterOutput, WaterHubHatchElement.WaterInput)
-                        .casingIndex(CASING_INDEX)
-                        .hint(1)
-                        .build(),
-                    onElementPass(
-                        MTEWaterHubArray::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEWaterHubArray::getCasingTier,
-                                HubMaterial.casingChoices(),
-                                -1,
-                                (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
-                                (MTEWaterHubArray t) -> t.mCasingTier)))))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTEWaterHubArray.class)
+                            .atLeast(WaterHubHatchElement.WaterOutput, WaterHubHatchElement.WaterInput)
+                            .casingIndex(CASING_INDEX)
+                            .hint(1)
+                            .build(),
+                        onElementPass(
+                            MTEWaterHubArray::onCasingAdded,
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTEWaterHubArray::getCasingTier,
+                                    HubMaterial.casingChoices(),
+                                    -1,
+                                    (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
+                                    (MTEWaterHubArray t) -> t.mCasingTier))))))
             .addElement(
                 'D',
                 withChannel(
@@ -297,16 +306,19 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
+    protected MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.WATER_HUB_ARRAY) : null;
+    }
+
+    @Override
     public IStructureDefinition<MTEWaterHubArray> getStructureDefinition() {
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.WATER_HUB_ARRAY.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                MTEWaterHubArray::reviewedMaterialGrade);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
+            return legacyDefinition;
         }
-        return REVIEWED_DEFINITION;
+        if (currentDefinition == null) currentDefinition = buildDefinition(shape);
+        return currentDefinition;
     }
 
     // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→tier 一致→
@@ -535,8 +547,9 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
-            constructReviewed(reviewed, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 1);
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 1);
             return;
         }
         buildPiece(STRUCTURE_PIECE_BASE, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
@@ -551,9 +564,10 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+        MachineShape shape = machineShape();
+        if (shape != null) {
             int height = getConstructTotalHeight(stackSize) - 1;
-            return survivalConstructReviewed(reviewed, stackSize, height, elementBudget, env);
+            return survivalConstructShape(shape, stackSize, height, elementBudget, env);
         }
         int built = survivalBuildPiece(
             STRUCTURE_PIECE_BASE,

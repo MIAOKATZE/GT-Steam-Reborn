@@ -8,6 +8,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -46,8 +47,8 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -140,8 +141,8 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     private static final int AIR_COST_PER_TICK = 50;
     private static final int AIR_COST_PER_SECOND = 1_000;
 
-    private static IStructureDefinition<MTESiemensMartinFurnace> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTESiemensMartinFurnace> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTESiemensMartinFurnace> legacyDefinition;
+    private static IStructureDefinition<MTESiemensMartinFurnace> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public double mFurnaceTemperature = 0.0d;
@@ -352,76 +353,95 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         PipelessSteamSupport.updateTextures(this, getCasingTextureID());
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SIEMENS_MARTIN_FURNACE) : null;
+    }
+
     @Override
     public IStructureDefinition<MTESiemensMartinFurnace> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTESiemensMartinFurnace>builder()
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     BGGGBG   ",
-                                "    BGGGGGB   ", "    BGGGGGB   ", "    BGGGGGB   ", "     BGGGBG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                                "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ",
-                                "      BBBG    ", "              ", "              " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " FGF          ", "FGGGF         ", "FGGGF BBBG    ", "FGGGFB   BG   ",
-                                "FGGGB     B   ", "FGGGB     B   ", "FGGGB     B   ", "FGGGFB   BG   ",
-                                "FGGGF BBBG    ", " FGF          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                                "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BGF  ",
-                                "F   B     BFF ", "F   C     BFFF", "F   B     BFF ", "F   FB   BGF  ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F          ", "F   F     BBB ", "F   F BBBGBBB ", "F   FB   BBFB ",
-                                "F   B     BFF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F      BBB ", "F   F     BCB ", "F   F B~BGBCB ", "F   FB   BDCD ",
-                                "F   B     BCF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GFG          ", " F F      BBB ", "F   F BBB BCB ", "F   F BBBGBCB ", "F   FB   BDCD ",
-                                "F   B     BCF ", "F   B     CCFF", "F   B     BFF ", "F   FB   BGF  ",
-                                "F   F BBBG    ", " F F          ", " GFG          " },
-                            { " GEG          ", " EEE  BBB BBB ", "EEEEE BBB BBB ", "EEEEE EEEGBBB ", "EEEEEEEEEEDED ",
-                                "EEEEEEEEEEEEE ", "EEEEEEEEEEEEEE", "EEEEEEEEEEEEE ", "EEEEEEEEEEGE  ",
-                                "EEEEE EEEG    ", " EEE          ", " GEG          " } }))
-                .addElement('~', onElementPass(x -> {}, ofBlock(GregTechAPI.sBlockCasings2, 0)))
-                .addElement(
-                    'B',
+    private IStructureDefinition<MTESiemensMartinFurnace> createStructureDefinition(MachineShape shape) {
+        final int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
+
+        StructureDefinition.Builder<MTESiemensMartinFurnace> builder = StructureDefinition
+            .<MTESiemensMartinFurnace>builder();
+        if (shape != null) {
+            shape.addTo(builder);
+        } else {
+            builder.addShape(
+                STRUCTURE_PIECE_MAIN,
+                transpose(
+                    new String[][] {
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     BGGGBG   ",
+                            "    BGGGGGB   ", "    BGGGGGB   ", "    BGGGGGB   ", "     BGGGBG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
+                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
+                            "              ", "              " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " FGF          ", "FGGGF         ", "FGGGF BBBG    ", "FGGGFB   BG   ",
+                            "FGGGB     B   ", "FGGGB     B   ", "FGGGB     B   ", "FGGGFB   BG   ", "FGGGF BBBG    ",
+                            " FGF          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
+                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BGF  ",
+                            "F   B     BFF ", "F   C     BFFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F          ", "F   F     BBB ", "F   F BBBGBBB ", "F   FB   BBFB ",
+                            "F   B     BFF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F      BBB ", "F   F     BCB ", "F   F B~BGBCB ", "F   FB   BDCD ",
+                            "F   B     BCF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GFG          ", " F F      BBB ", "F   F BBB BCB ", "F   F BBBGBCB ", "F   FB   BDCD ",
+                            "F   B     BCF ", "F   B     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
+                            " F F          ", " GFG          " },
+                        { " GEG          ", " EEE  BBB BBB ", "EEEEE BBB BBB ", "EEEEE EEEGBBB ", "EEEEEEEEEEDED ",
+                            "EEEEEEEEEEEEE ", "EEEEEEEEEEEEEE", "EEEEEEEEEEEEE ", "EEEEEEEEEEGE  ", "EEEEE EEEG    ",
+                            " EEE          ", " GEG          " } }));
+        }
+        return builder.addElement('~', onElementPass(x -> {}, ofBlock(GregTechAPI.sBlockCasings2, 0)))
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTESiemensMartinFurnace.class).atLeast(SiemensMartinHatchElement.InputBus)
                             .casingIndex(casingIndex)
@@ -440,25 +460,17 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),
-                        onElementPass(t -> t.mMechanicalCasingCount++, ofBlock(GregTechAPI.sBlockCasings2, 0))))
-                .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
-                .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
-                .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
-                .addElement('F', ofBlock(GregTechAPI.sBlockCasings4, 15))
-                .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.SIEMENS_MARTIN_FURNACE.designId(), STRUCTURE_DEFINITION);
-        }
-        return REVIEWED_DEFINITION;
+                        onElementPass(t -> t.mMechanicalCasingCount++, ofBlock(GregTechAPI.sBlockCasings2, 0)))))
+            .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
+            .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
+            .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
+            .addElement('F', ofBlock(GregTechAPI.sBlockCasings4, 15))
+            .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     @Override
@@ -493,7 +505,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

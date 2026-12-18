@@ -23,7 +23,6 @@ GAMEPLAY_PROBES = {
     MOD + "common/dimension/framework/GTSRBiomeAuthority$EntryProbe.class",
     MOD + "common/dimension/prosperity/altar/SavedAltarCandidateProbe.class",
     MOD + "common/dimension/prosperity/altar/SavedAltarCandidateProbe$Result.class",
-    MOD + "common/structure/ReviewedStructure$ProbeResult.class",
 }
 FORBIDDEN = re.compile(r"(^|/)(test|tests|testlab|jqwik|junit|jupiter|probe|probes)/|testlab|\.jar$", re.I)
 TEST_CLASS = re.compile(r"Probe|Fixture|/Test|Tests?(?:\$|\.class$)")

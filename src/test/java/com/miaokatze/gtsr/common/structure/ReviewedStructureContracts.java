@@ -9,7 +9,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -29,16 +28,17 @@ import com.gtnewhorizon.structurelib.StructureLib;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
+import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.BlockState;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Piece;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Rule;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 
 import cpw.mods.fml.common.registry.GameData;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -108,12 +108,17 @@ public final class ReviewedStructureContracts {
             if (rule.role.startsWith("port:")) portLetters.add(rule.role.charAt(rule.role.length() - 1));
             if (rule.role.contains(":") && !rule.decorated) symbols.put(rule.role.charAt(rule.role.length() - 1), rule);
         }
-        StructureDefinition.Builder<Machine> builder = StructureDefinition.<Machine>builder()
-            .addShape("legacy", new String[][] { { "~" } });
+        MachineShape shape = MachineShape.of(data.id);
+        StructureDefinition.Builder<Machine> builder = StructureDefinition.builder();
+        shape.addTo(builder, machine -> machine.grade, (machine, tier) -> machine.grade = tier);
         for (var entry : symbols.entrySet()) {
             char symbol = entry.getKey();
+            IStructureElement<Machine> block = StructureUtility.onElementPass(machine -> {
+                machine.grade = machine.target;
+                machine.nativeChecks++;
+            }, entry.getValue().block.element());
             IStructureElement<Machine> casing = StructureUtility
-                .onElementPass(machine -> machine.grade = machine.target, entry.getValue().block.element());
+                .onlyIf(machine -> machine.grade == -1 || machine.grade == machine.target, block);
             IStructureElementCheckOnly<Machine> hatch = (machine, world, x, y, z) -> {
                 if (world.getBlock(x, y, z) != Blocks.hopper) return false;
                 machine.hatches++;
@@ -121,30 +126,53 @@ public final class ReviewedStructureContracts {
             };
             builder.addElement(symbol, portLetters.contains(symbol) ? StructureUtility.ofChain(hatch, casing) : casing);
         }
-        ReviewedStructure<Machine> structure = ReviewedStructure
-            .create(data.id, builder.build(), Collections.emptyMap(), machine -> machine.grade, null);
+        IStructureDefinition<Machine> structure = builder.build();
+        require(structure instanceof StructureDefinition<?>, data.id + " must use native StructureLib");
+        require(
+            builder.getShapes()
+                .size() == data.pieces.length,
+            data.id + " unexpected piece count");
         verifyChannelContract(structure, data);
         verifyPortAndExampleContract(data);
-        verifyClaimsContract(structure, data);
         verifyAirContract(data);
         int walked = 0;
         for (int size = data.minLength; size <= data.maxLength; size++) {
-            Piece piece = data.piece(structure.piece(size));
+            Piece piece = data.piece(shape.piece(size));
             require(data.dynamicChannel.isEmpty() || piece.witnesses.length > 0, data.id + " missing length witnesses");
+            int nativeCells = piece.summary.counts()
+                .entrySet()
+                .stream()
+                .filter(
+                    entry -> entry.getKey()
+                        .startsWith("native:")
+                        || entry.getKey()
+                            .startsWith("port:"))
+                .mapToInt(Map.Entry::getValue)
+                .sum();
+            int volume = piece.size[0] * piece.size[1] * piece.size[2];
+            for (int i = 0; i < volume; i++) {
+                int a = piece.a(i), b = piece.b(i), c = piece.c(i);
+                if (structure.isContainedInStructure(piece.name, a, b, c) != (piece.at(a, b, c) >= 0)) {
+                    throw new AssertionError(data.id + " " + piece.name + " wrong occupied cell at index " + i);
+                }
+            }
             for (ExtendedFacing facing : FACINGS) {
                 Machine machine = new Machine();
                 SparseWorld world = sparseWorld();
                 Vec3Impl glass = null, optionalPort = null, solid = null, explicitAir = null;
+                Vec3Impl tiered = null;
+                BlockState higher = null;
                 for (int[] run : piece.runs) for (int index = run[0]; index < run[0] + run[1]; index++) {
                     Rule rule = data.rules[run[2]];
                     Offsets location = piece.relative(index);
                     Vec3Impl xyz = position(facing, location);
-                    require(
-                        structure.isContainedInStructure(piece.name, piece.a(index), piece.b(index), piece.c(index)),
-                        data.id + " missing occupied cell " + xyz);
+                    if (tiered == null && rule.selection != null && rule.selection.choices.length > 1) {
+                        tiered = xyz;
+                        higher = rule.selection.choices[1];
+                    }
                     if (rule.role.equals("air")) explicitAir = xyz;
                     else if (rule.role.equals("glass")) glass = xyz;
-                    else if (rule.role.startsWith("port:")) optionalPort = xyz;
+                    else if (rule.role.startsWith("port:") && optionalPort == null) optionalPort = xyz;
                     else if (rule.role.equals("decoration")) solid = xyz;
                     if (rule.role.equals("air") || rule.role.equals("singularity") || rule.role.equals("controller"))
                         continue;
@@ -162,12 +190,12 @@ public final class ReviewedStructureContracts {
                     default -> throw new AssertionError(method);
                     });
                 require(
-                    structure.detectLength(tile, facing)
+                    shape.detectLength(tile, facing)
                         .length() == size,
                     data.id + " actual witness does not detect " + size + " facing " + facing);
                 if (!data.dynamicChannel.isEmpty()) {
                     world.loaded = false;
-                    ReviewedStructure.Detection detection = structure.detectLength(tile, facing);
+                    MachineShape.Detection detection = shape.detectLength(tile, facing);
                     require(
                         detection.length() == 0 && detection.unloaded(),
                         data.id + " treats an unloaded shape as absent");
@@ -177,12 +205,22 @@ public final class ReviewedStructureContracts {
                     diagnose(structure, machine, data, piece, world, facing);
                     throw new AssertionError(data.id + " rejects its reviewed geometry");
                 }
-                require(machine.grade == machine.target, data.id + " lost native role callbacks");
+                require(
+                    machine.nativeChecks == nativeCells && machine.grade == machine.target,
+                    data.id + " expected " + nativeCells + " native callbacks, got " + machine.nativeChecks);
                 verifyConstruction(structure, machine, piece, world, facing);
+                if (tiered != null) {
+                    Pair<Block, Integer> original = world.cells.put(tiered, Pair.of(higher.block(), higher.meta));
+                    require(
+                        !check(structure, machine, piece, world, facing),
+                        data.id + " accepted mixed material grades at " + tiered);
+                    world.cells.put(tiered, original);
+                }
                 if (optionalPort != null) {
                     Pair<Block, Integer> original = world.cells.put(optionalPort, Pair.of(Blocks.hopper, 0));
                     require(
-                        check(structure, machine, piece, world, facing) && machine.hatches == 1,
+                        check(structure, machine, piece, world, facing) && machine.hatches == 1
+                            && machine.nativeChecks == nativeCells - 1,
                         data.id + " native hatch branch must run exactly once");
                     world.cells.put(optionalPort, original);
                 }
@@ -211,12 +249,12 @@ public final class ReviewedStructureContracts {
         return walked;
     }
 
-    private static boolean check(ReviewedStructure<Machine> structure, Machine machine, Piece piece, SparseWorld world,
-        ExtendedFacing facing) {
-        machine.grade = 0;
+    private static boolean check(IStructureDefinition<Machine> structure, Machine machine, Piece piece,
+        SparseWorld world, ExtendedFacing facing) {
+        machine.grade = -1;
         machine.hatches = 0;
-        machine.decoratedPorts = 0;
-        Offsets offset = structure.offsets(piece.name);
+        machine.nativeChecks = 0;
+        Offsets offset = piece.summary.offsets();
         return structure.check(machine, piece.name, world, facing, 0, Y, 0, offset.a(), offset.b(), offset.c(), true);
     }
 
@@ -260,33 +298,6 @@ public final class ReviewedStructureContracts {
                     data.id + " (" + piece.name + ") example index " + example[0] + " points to " + role);
             }
         }
-    }
-
-    private static void verifyClaimsContract(ReviewedStructure<Machine> structure, ReviewedGeometry data) {
-        ReviewedStructureClaims.SpatialIndex<String> index = new ReviewedStructureClaims.SpatialIndex<>();
-        int[] bounds = structure.worldBounds(0, Y, 0, ExtendedFacing.SOUTH_NORMAL_NONE);
-        index.track(0, Y, 0, bounds, data.id);
-        require(index.trackedCount() == 1 && index.chunkCount() > 0, data.id + " failed to track bounds");
-        Piece largest = data.pieces[data.pieces.length - 1];
-        for (int[] run : largest.runs) {
-            Rule rule = data.rules[run[2]];
-            if ("controller".equals(rule.role)) continue;
-            Vec3Impl xyz = position(ExtendedFacing.SOUTH_NORMAL_NONE, largest.relative(run[0]));
-            int[] hits = { 0 };
-            index.notifyAt(xyz.get0(), xyz.get1(), xyz.get2(), id -> hits[0]++);
-            require(hits[0] == 1, data.id + " SpatialIndex missed cell " + xyz + " for role " + rule.role);
-        }
-        int[] selfHits = { 0 };
-        index.notifyAt(0, Y, 0, id -> selfHits[0]++);
-        require(selfHits[0] == 0, data.id + " SpatialIndex must not self-trigger on controller coord");
-        int[] outsideHits = { 0 };
-        index.notifyAt(bounds[1] + 2, Y, bounds[5] + 2, id -> outsideHits[0]++);
-        require(outsideHits[0] == 0, data.id + " SpatialIndex triggered outside AABB");
-        int[] rotated = structure.worldBounds(0, Y, 0, ExtendedFacing.EAST_NORMAL_NONE);
-        index.track(0, Y, 0, rotated, data.id);
-        require(index.trackedCount() == 1, data.id + " re-track duplicated entry");
-        index.untrack(0, Y, 0);
-        require(index.isEmpty() && index.chunkCount() == 0, data.id + " untrack leaked chunk buckets");
     }
 
     private static void verifyAirContract(ReviewedGeometry data) {
@@ -374,9 +385,9 @@ public final class ReviewedStructureContracts {
         }
     }
 
-    private static void verifyConstruction(ReviewedStructure<Machine> structure, Machine machine, Piece piece,
+    private static void verifyConstruction(IStructureDefinition<Machine> structure, Machine machine, Piece piece,
         SparseWorld expected, ExtendedFacing facing) throws InstantiationException {
-        Offsets offset = structure.offsets(piece.name);
+        Offsets offset = piece.summary.offsets();
         SparseWorld built = sparseWorld();
         ItemStack trigger = new ItemStack(Blocks.stone);
         require(
@@ -384,6 +395,10 @@ public final class ReviewedStructureContracts {
             "Creative build failed");
         require(built.cells.equals(expected.cells), piece.name + " creative placement differs from the reviewed grid");
 
+        // Survival players select the channel explicitly. The sparse actor has no network for channel warnings.
+        for (IChannelDefinition channel : structure.getExplicitChannelDefinitions()) {
+            ChannelDataAccessor.setChannelData(trigger, channel.getChannel(), channel.getMinimumValue());
+        }
         EntityPlayerMP actor = (EntityPlayerMP) allocator.allocateInstance(EntityPlayerMP.class);
         actor.worldObj = built;
         ISurvivalBuildEnvironment environment = ISurvivalBuildEnvironment.create(
@@ -414,18 +429,19 @@ public final class ReviewedStructureContracts {
             "Hint walk failed");
         require(
             built.hints.containsAll(expected.cells.keySet())
-                && built.hints.size() == expected.cells.size() + structure.count(piece.name, "air"),
+                && built.hints.size() == expected.cells.size() + piece.summary.counts()
+                    .getOrDefault("air", 0),
             piece.name + " hints differ from the reviewed solid and air grid");
     }
 
-    private static void verifyChannelContract(ReviewedStructure<Machine> structure, ReviewedGeometry data)
+    private static void verifyChannelContract(IStructureDefinition<Machine> structure, ReviewedGeometry data)
         throws InstantiationException {
         int maxCasingTier = 1;
         boolean tiered = !data.dynamicChannel.isEmpty();
         if (data.glass != null && data.glass.grades.length > 1) {
             tiered = true;
             if (GTSRStructureChannels.CASING.get()
-                .equals(ReviewedStructure.normalizeChannel(data.glass.channel))) {
+                .equals(MachineShape.normalizeChannel(data.glass.channel))) {
                 maxCasingTier = Math.max(maxCasingTier, data.glass.grades.length);
             }
         }
@@ -433,7 +449,7 @@ public final class ReviewedStructureContracts {
             if (rule.selection != null && rule.selection.choices.length > 1) {
                 tiered = true;
                 if (GTSRStructureChannels.CASING.get()
-                    .equals(ReviewedStructure.normalizeChannel(rule.selection.channel))) {
+                    .equals(MachineShape.normalizeChannel(rule.selection.channel))) {
                     maxCasingTier = Math.max(maxCasingTier, rule.selection.choices.length);
                 }
             }
@@ -458,7 +474,7 @@ public final class ReviewedStructureContracts {
 
         Piece piece = data.pieces[0];
         ExtendedFacing facing = FACINGS[0];
-        Offsets offset = structure.offsets(piece.name);
+        Offsets offset = piece.summary.offsets();
         Machine machine = new Machine();
         int targetTier = maxCasingTier;
 
@@ -502,13 +518,13 @@ public final class ReviewedStructureContracts {
             BlockState expectedBlock = null;
             if (rule.selection != null && rule.selection.choices.length > 1
                 && GTSRStructureChannels.CASING.get()
-                    .equals(ReviewedStructure.normalizeChannel(rule.selection.channel))) {
+                    .equals(MachineShape.normalizeChannel(rule.selection.channel))) {
                 int idx = Math.min(targetTier, rule.selection.choices.length) - 1;
                 expectedBlock = rule.selection.choices[idx];
             } else if (rule.role.equals("glass") && data.glass != null
                 && data.glass.grades.length > 1
                 && GTSRStructureChannels.CASING.get()
-                    .equals(ReviewedStructure.normalizeChannel(data.glass.channel))) {
+                    .equals(MachineShape.normalizeChannel(data.glass.channel))) {
                         int idx = Math.min(targetTier, data.glass.grades.length) - 1;
                         expectedBlock = data.glass.grades[idx].block;
                     }
@@ -541,14 +557,15 @@ public final class ReviewedStructureContracts {
                 offset.c()),
             data.id + " channel hint walk failed for casing=" + targetTier);
         require(
-            channelBuilt.hints.size() == channelBuilt.cells.size() + structure.count(piece.name, "air"),
+            channelBuilt.hints.size() == channelBuilt.cells.size() + piece.summary.counts()
+                .getOrDefault("air", 0),
             data.id + " channel hints count mismatch for casing=" + targetTier);
     }
 
-    private static void diagnose(ReviewedStructure<Machine> structure, Machine machine, ReviewedGeometry data,
+    private static void diagnose(IStructureDefinition<Machine> structure, Machine machine, ReviewedGeometry data,
         Piece piece, SparseWorld world, ExtendedFacing facing) {
-        machine.grade = 0;
-        Offsets offset = structure.offsets(piece.name);
+        machine.grade = -1;
+        Offsets offset = piece.summary.offsets();
         structure.iterate(
             piece.name,
             world,
@@ -604,9 +621,9 @@ public final class ReviewedStructureContracts {
     private static final class Machine {
 
         final int target = 1;
-        int grade;
+        int grade = -1;
         int hatches;
-        int decoratedPorts;
+        int nativeChecks;
     }
 
     private static final class HintRecorder extends CommonProxy {

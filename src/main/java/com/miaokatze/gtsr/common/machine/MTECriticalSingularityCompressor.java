@@ -10,6 +10,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.List;
@@ -43,8 +44,8 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bartworks.system.material.Werkstoff;
@@ -112,8 +113,8 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     private static final String UU_MATTER_FLUID_NAME = "ic2uumatter";
     private static final String UU_MATTER_FLUID_NAME_LEGACY = "uumatter";
 
-    private static IStructureDefinition<MTECriticalSingularityCompressor> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTECriticalSingularityCompressor> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTECriticalSingularityCompressor> legacyDefinition;
+    private static IStructureDefinition<MTECriticalSingularityCompressor> definition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static Block TIER2_FRAME_BLOCK;
     private static Integer TIER2_FRAME_META;
@@ -550,13 +551,13 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
             "                           ", "                           ", "                           ",
             "                           ", "                           ", "                           " } };
 
-    private static IStructureDefinition<MTECriticalSingularityCompressor> createStructureDefinition() {
+    private static IStructureDefinition<MTECriticalSingularityCompressor> createStructureDefinition(
+        MachineShape shape) {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 6);
-        return StructureDefinition.<MTECriticalSingularityCompressor>builder()
-            .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-            // ' ' = skip — handled by StructureLib addShape, no addElement needed
-            // '~' = controller — handled by StructureLib addShape, no addElement needed
-            .addElement('-', isAir())
+        var builder = StructureDefinition.<MTECriticalSingularityCompressor>builder();
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        return builder.addElement('-', isAir())
             .addElement('A', ofBlock(getTier2GlassBlock(), 3))
             .addElement('B', ofBlock(getTier2FrameBlock(), getTier2FrameMeta()))
             .addElement('C', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings"), 6))
@@ -565,27 +566,29 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
             .addElement('F', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings4"), 7))
             .addElement(
                 'G',
-                ofChain(
-                    buildHatchAdder(MTECriticalSingularityCompressor.class).atLeast(SingularityHatchElement.SteamInput)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTECriticalSingularityCompressor.class)
-                        .atLeast(SingularityHatchElement.SteamInputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTECriticalSingularityCompressor.class)
-                        .atLeast(SingularityHatchElement.SteamOutputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTECriticalSingularityCompressor.class)
-                        .atLeast(SingularityHatchElement.SteamOutputHatch)
-                        .casingIndex(casingIndex)
-                        .hint(2)
-                        .build(),
-                    onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6))))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTECriticalSingularityCompressor.class)
+                            .atLeast(SingularityHatchElement.SteamInput)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTECriticalSingularityCompressor.class)
+                            .atLeast(SingularityHatchElement.SteamInputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTECriticalSingularityCompressor.class)
+                            .atLeast(SingularityHatchElement.SteamOutputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTECriticalSingularityCompressor.class)
+                            .atLeast(SingularityHatchElement.SteamOutputHatch)
+                            .casingIndex(casingIndex)
+                            .hint(2)
+                            .build(),
+                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6)))))
             .addElement('H', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockframes"), 70))
             .addElement('I', singularityLocator())
             .build();
@@ -594,21 +597,26 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        IStructureDefinition<MTECriticalSingularityCompressor> selected = STRUCTURE_DEFINITION;
-        if (ControllerRevision.isNew(mName)) {
-            if (REVIEWED_DEFINITION == null) {
-                REVIEWED_DEFINITION = ReviewedStructure
-                    .create(ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR.designId(), STRUCTURE_DEFINITION);
-            }
-            selected = REVIEWED_DEFINITION;
+        MachineShape shape = machineShape();
+        IStructureDefinition<?> selected;
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            selected = definition;
+        } else {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            selected = legacyDefinition;
         }
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)
+            : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -642,7 +650,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

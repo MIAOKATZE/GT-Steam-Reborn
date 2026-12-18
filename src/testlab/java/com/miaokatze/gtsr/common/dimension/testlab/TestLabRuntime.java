@@ -228,7 +228,9 @@ public final class TestLabRuntime {
     }
 
     public void runStructure(String requested, ICommandSender sender) {
-        begin(TestLabStructureContractTask.select(requested), "structure:" + requested, "STRUCTURE_CONTRACT", sender);
+        // The shared host matches an explicit case ID against both the request and the result.
+        String selection = requested.startsWith("structure.") ? requested : "structure:" + requested;
+        begin(TestLabStructureContractTask.select(requested), selection, "STRUCTURE_CONTRACT", sender);
     }
 
     public void runPerformance(String mode, String id, ICommandSender sender) {

@@ -11,11 +11,11 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChann
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -51,9 +51,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.UndergroundOilHelper;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -133,8 +133,8 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     private static final int[] CYCLE_TICKS = { 7_200, 3_600, 2_850, 2_200, 1_650, 1_200 };
     private static final int[] STEAM_RATE = { 50, 200, 430, 840, 1_720, 3_800 };
 
-    private static IStructureDefinition<MTEVeinSteamPyrolyzer> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTEVeinSteamPyrolyzer> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEVeinSteamPyrolyzer> legacyDefinition;
+    private static IStructureDefinition<MTEVeinSteamPyrolyzer> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private Fluid mLockedFluid = null;
@@ -247,30 +247,49 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         return (byte) mSetTier;
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.VEIN_STEAM_PYROLYZER) : null;
+    }
+
     @Override
     public IStructureDefinition<MTEVeinSteamPyrolyzer> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTEVeinSteamPyrolyzer>builder()
-                .addChannel(
-                    "casing",
-                    1,
-                    OrdinarySteamMaterials.casingChoices()
-                        .size())
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
-                            { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
-                            { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
-                            { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
-                            { "       ", "       ", "   D   ", "  DDD  ", "   D   ", "       ", "       " },
-                            { "       ", "   ~   ", "  DDD  ", " CDDDC ", "  DDD  ", "   C   ", "       " },
-                            { "   B   ", "  DBD  ", " DDDDD ", "BBDDDBB", " DDDDD ", "  DBD  ", "   B   " } }))
-                .addElement(
-                    'B',
+    private IStructureDefinition<MTEVeinSteamPyrolyzer> createStructureDefinition(MachineShape shape) {
+        final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+
+        StructureDefinition.Builder<MTEVeinSteamPyrolyzer> builder = StructureDefinition
+            .<MTEVeinSteamPyrolyzer>builder()
+            .addChannel(
+                "casing",
+                1,
+                OrdinarySteamMaterials.casingChoices()
+                    .size());
+        if (shape != null) {
+            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
+        } else {
+            builder.addShape(
+                STRUCTURE_PIECE_MAIN,
+                transpose(
+                    new String[][] { { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
+                        { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
+                        { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
+                        { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
+                        { "       ", "       ", "   D   ", "  DDD  ", "   D   ", "       ", "       " },
+                        { "       ", "   ~   ", "  DDD  ", " CDDDC ", "  DDD  ", "   C   ", "       " },
+                        { "   B   ", "  DBD  ", " DDDDD ", "BBDDDBB", " DDDDD ", "  DBD  ", "   B   " } }));
+        }
+        return builder
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTEVeinSteamPyrolyzer.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
@@ -295,66 +314,51 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                                         OrdinarySteamMaterials.casingChoices(),
                                         -1,
                                         (MTEVeinSteamPyrolyzer t, Integer tier) -> t.mSetTier = tier,
-                                        (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))))
-                .addElement(
-                    'C',
-                    onElementPass(
-                        MTEVeinSteamPyrolyzer::onCasingAdded,
+                                        (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))))
+            .addElement(
+                'C',
+                onElementPass(
+                    MTEVeinSteamPyrolyzer::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTEVeinSteamPyrolyzer::getGearTier,
+                            OrdinarySteamMaterials.gearChoices(),
+                            -1,
+                            (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                            (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
+            .addElement(
+                'D',
+                onElementPass(
+                    MTEVeinSteamPyrolyzer::onCasingAdded,
+                    FireboxEffects.element(
                         withChannel(
                             "casing",
                             ofBlocksTiered(
-                                MTEVeinSteamPyrolyzer::getGearTier,
-                                OrdinarySteamMaterials.gearChoices(),
+                                MTEVeinSteamPyrolyzer::getFireboxTier,
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTEVeinSteamPyrolyzer t, Integer tier) -> {
                                     if (tier > t.mSetTier) t.mSetTier = tier;
                                 },
-                                (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTEVeinSteamPyrolyzer::onCasingAdded,
-                        FireboxEffects.element(
-                            withChannel(
-                                "casing",
-                                ofBlocksTiered(
-                                    MTEVeinSteamPyrolyzer::getFireboxTier,
-                                    OrdinarySteamMaterials.fireboxChoices(),
-                                    -1,
-                                    (MTEVeinSteamPyrolyzer t, Integer tier) -> {
-                                        if (tier > t.mSetTier) t.mSetTier = tier;
-                                    },
-                                    (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))
-                .addElement(
-                    'E',
-                    onElementPass(
-                        MTEVeinSteamPyrolyzer::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEVeinSteamPyrolyzer::getFrameTier,
-                                OrdinarySteamMaterials.frameChoices(),
-                                -1,
-                                (MTEVeinSteamPyrolyzer t, Integer tier) -> {
-                                    if (tier > t.mSetTier) t.mSetTier = tier;
-                                },
-                                (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.VEIN_STEAM_PYROLYZER.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                t -> t.mSetTier);
-        }
-        return REVIEWED_DEFINITION;
+                                (MTEVeinSteamPyrolyzer t) -> t.mSetTier)))))
+            .addElement(
+                'E',
+                onElementPass(
+                    MTEVeinSteamPyrolyzer::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTEVeinSteamPyrolyzer::getFrameTier,
+                            OrdinarySteamMaterials.frameChoices(),
+                            -1,
+                            (MTEVeinSteamPyrolyzer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                            (MTEVeinSteamPyrolyzer t) -> t.mSetTier))))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -394,7 +398,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
             mSetTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

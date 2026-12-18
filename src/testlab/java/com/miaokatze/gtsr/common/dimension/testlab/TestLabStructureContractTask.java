@@ -45,6 +45,7 @@ import com.gtnewhorizon.structurelib.structure.IItemSource;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
@@ -58,14 +59,18 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
+import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 import com.mojang.authlib.GameProfile;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.util.GTLanguageManager;
+import gregtech.api.util.GTUtility;
 
 /**
  * Destructive probes run only in an empty, separate station. Native definitions supply geometry and native
@@ -78,12 +83,13 @@ final class TestLabStructureContractTask implements TestLabTask {
     private int stationX = 16384, stationZ = 16384, stationAttempt;
     private final MetaTileEntityID machineId;
     private final int casing, pipe, gear, height;
-    private final boolean extended;
+    private final boolean extended, newController;
     private final List<ForgeChunkManager.Ticket> tickets = new ArrayList<>();
     private final Set<ChunkCoordIntPair> chunks = new LinkedHashSet<>();
     private final List<Cell> cells = new ArrayList<>();
     private final List<Cell> owned = new ArrayList<>();
     private final List<Cell> spillGuard = new ArrayList<>();
+    private final List<Cell> drySites = new ArrayList<>();
     private final List<String> plannedPieces = new ArrayList<>();
     private final Map<String, Object> evidence = new LinkedHashMap<>();
     private final List<String> failures = new ArrayList<>();
@@ -100,6 +106,9 @@ final class TestLabStructureContractTask implements TestLabTask {
     private AutoPlaceEnvironment environment;
     private CountingSource source;
     private int phase, cursor, shellSlots, floor, preloadCursor;
+    private int fillDeadline;
+    private Cell compressorCasing;
+    private int edgeStarted, quietTicks;
     private boolean cleanupFailed;
     private boolean cleanupPrepared, spillGuardVerified;
     private int spillResidues;
@@ -109,6 +118,7 @@ final class TestLabStructureContractTask implements TestLabTask {
     private TestLabStructureContractTask(MetaTileEntityID id, int casing, int pipe, int gear, int height,
         boolean extended) {
         machineId = id;
+        newController = ControllerRevision.isNewMeta(id.ID);
         this.casing = casing;
         this.pipe = pipe;
         this.gear = gear;
@@ -134,8 +144,13 @@ final class TestLabStructureContractTask implements TestLabTask {
         }
         List<TestLabTask> all = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
-            if (ControllerRevision.isNewMeta(id.ID)) continue; // This task's fixture coordinates describe the old
-                                                               // layouts.
+            if (ControllerRevision.isNewMeta(id.ID)) {
+                if (id == MetaTileEntityID.AIR_COMPRESSOR_NEW
+                    || id == MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER_NEW
+                    || id == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW)
+                    all.add(new TestLabStructureContractTask(id, 1, 1, 1, 1, false));
+                continue;
+            }
             Object prototype = GregTechAPI.METATILEENTITIES[id.ID];
             if (!(prototype instanceof MTEMultiBlockBase) || prototype instanceof MTECriticalMachine) continue;
             all.add(
@@ -230,6 +245,12 @@ final class TestLabStructureContractTask implements TestLabTask {
         owned.add(new Cell(null, stationX, STATION_Y, stationZ));
         tile = TestLabFixtures.machine(world, stationX, STATION_Y, stationZ, machineId.ID);
         machine = (MTEMultiBlockBase) tile.getMetaTileEntity();
+        if (newController) {
+            evidence.put("controllerMeta", tile.getMetaTileID());
+            evidence.put("controllerName", machine.getMetaName());
+            if (tile.getMetaTileID() != machineId.ID || !ControllerRevision.isNew(machine.getMetaName()))
+                throw new IllegalStateException("Expected the new controller for " + machineId);
+        }
         boolean casingFromMaster = hub() && casing == 3;
         boolean materialFromMaster = rebuiltMachine() && pipe == 3;
         trigger = new ItemStack(Items.stick, materialFromMaster || casingFromMaster ? 3 : 1);
@@ -256,6 +277,13 @@ final class TestLabStructureContractTask implements TestLabTask {
         IStructureDefinition definition = (IStructureDefinition) machine.getClass()
             .getMethod("getStructureDefinition")
             .invoke(machine);
+        if (newController) {
+            evidence.put(
+                "definitionClass",
+                definition.getClass()
+                    .getName());
+            require(definition instanceof StructureDefinition<?>, "expected a native StructureLib definition");
+        }
         int expectedVisits = 0;
         for (String piece : plannedPieces)
             for (IStructureElement element : (IStructureElement[]) definition.getStructureFor(piece))
@@ -297,7 +325,8 @@ final class TestLabStructureContractTask implements TestLabTask {
         evidence.put("legacyStationsTouched", false);
         evidence.put("loadedStationChunks", chunks.size());
         evidence.put("clientDescriptionRendering", "NOT_RUN: dedicated-server resource validation only");
-        if (machineId == MetaTileEntityID.LARGE_SOLAR_OVERPRESSURE_ARRAY) declareSpillGuard();
+        if (machineId == MetaTileEntityID.LARGE_SOLAR_OVERPRESSURE_ARRAY
+            || machineId == MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER_NEW) declareSpillGuard();
     }
 
     private void declareSpillGuard() {
@@ -408,12 +437,25 @@ final class TestLabStructureContractTask implements TestLabTask {
                 evidence.put("hintsOnlyEmptyWorldFingerprint", before);
                 ((IConstructable) machine).construct(trigger, false);
                 evidence.put("nativeConstructWorldFingerprint", fingerprint(world));
+                if (machineId == MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER_NEW) {
+                    // GT's ofAnyWater places sources in creative mode. Test the first check with empty water sites.
+                    for (Cell cell : cells) {
+                        if (world.getBlock(cell.x, cell.y, cell.z) != Blocks.water) continue;
+                        drySites.add(cell);
+                        world.setBlock(cell.x, cell.y, cell.z, Blocks.air, 0, 2);
+                    }
+                    int expected = MachineShape.of(ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER)
+                        .coordinates("main", "native:F")
+                        .size();
+                    evidence.put("dryWaterSites", drySites.size());
+                    require(expected == 18 && drySites.size() == expected, "expected 18 native water sites");
+                }
                 phase = 2;
                 cursor = 0;
                 return null;
             }
             if (phase == 2) {
-                if (rebuiltMachine()) {
+                if (rebuiltMachine() || newController) {
                     evidence.put("candidatePredicateMatrix", "OUT_OF_SCOPE: native required-port installation below");
                     phase = 3;
                     return null;
@@ -436,10 +478,13 @@ final class TestLabStructureContractTask implements TestLabTask {
                     phase = 10;
                     return null;
                 }
+                for (Cell site : drySites)
+                    require(world.isAirBlock(site.x, site.y, site.z), "water site not empty at " + site.key());
                 boolean formed = TestLabStructure.checkStructure(machine, tile);
                 evidence.put("nativeCheckStructure", formed);
                 if (!formed) {
-                    if (representative(machineId) || machineId == MetaTileEntityID.ATMOSPHERIC_CENTRIFUGE
+                    if (newController || representative(machineId)
+                        || machineId == MetaTileEntityID.ATMOSPHERIC_CENTRIFUGE
                         || machineId == MetaTileEntityID.HEAVY_STEAM_TURBINE)
                         require(false, "native constructed representative rejected: " + model.diagnoseFailure());
                     else notRun
@@ -449,6 +494,18 @@ final class TestLabStructureContractTask implements TestLabTask {
                 ((IConstructable) machine).construct(trigger, true);
                 require(before.equals(fingerprint(world)), "formed hintsOnly modified world");
                 evidence.put("hintsOnlyPopulatedWorldFingerprint", before);
+                if (formed && newController) {
+                    if (machineId == MetaTileEntityID.AIR_COMPRESSOR_NEW) {
+                        edgeStarted = elapsedTicks;
+                        phase = 12;
+                        return null;
+                    }
+                    verifyCasingRepair(world);
+                    if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW) verifyFrameMaterial(world);
+                    fillDeadline = elapsedTicks + 100;
+                    phase = drySites.isEmpty() ? 5 : 11;
+                    return null;
+                }
                 if (formed && (extended || machineId == MetaTileEntityID.HEAVY_STEAM_TURBINE)) survivalProbe(world);
                 if (formed && machineId == MetaTileEntityID.AIR_COMPRESSOR && extended) redstoneProbe(world);
                 if (formed && !rebuiltMachine()
@@ -467,6 +524,21 @@ final class TestLabStructureContractTask implements TestLabTask {
             }
             if (phase == 10) {
                 if (!steamComponentProbe.tick(world, elapsedTicks)) return null;
+                phase = 5;
+            }
+            if (phase == 11) {
+                int filled = 0;
+                for (Cell site : drySites)
+                    if (GTUtility.isSourceWater(world.getBlock(site.x, site.y, site.z), world, site.x, site.y, site.z))
+                        filled++;
+                if (filled < drySites.size() && elapsedTicks < fillDeadline) return null;
+                evidence.put("automaticWaterFill", filled);
+                require(filled == drySites.size(), "boiler did not refill all dry sites");
+                require(TestLabStructure.checkStructure(machine, tile), "filled boiler failed native recheck");
+                phase = 5;
+            }
+            if (phase >= 12 && phase <= 14) {
+                if (!observeCompressor(world, elapsedTicks)) return null;
                 phase = 5;
             }
             if (phase == 4) {
@@ -858,7 +930,11 @@ final class TestLabStructureContractTask implements TestLabTask {
             return;
         }
         // Reuse existing catalog's port requests, not its build/start/tick/thermal-fixture paths.
-        TestLabMachineTask requestSource = new TestLabMachineTask(machineId, 1);
+        MetaTileEntityID portRecipe = newController ? MetaTileEntityID.valueOf(
+            ControllerRevision.byMeta(machineId.ID)
+                .name())
+            : machineId;
+        TestLabMachineTask requestSource = new TestLabMachineTask(portRecipe, 1);
         setField(requestSource, "controller", tile);
         setField(requestSource, "multi", machine);
         setField(requestSource, "structure", model);
@@ -869,6 +945,89 @@ final class TestLabStructureContractTask implements TestLabTask {
             if (found == null && (boolean) field(request, "required"))
                 throw new IllegalStateException("required native hatch not installable id=" + id);
         }
+    }
+
+    /** Only GT's own block notifications and server ticks may change formation during this probe. */
+    private boolean observeCompressor(WorldServer world, int tick) {
+        int waited = tick - edgeStarted;
+        if (waited > 160) throw new IllegalStateException(
+            "Compressor timed out during " + (phase == 12 ? "startup" : phase == 13 ? "break" : "repair")
+                + ", formed="
+                + machine.mMachine
+                + ", update="
+                + machine.mUpdate);
+        if (machine.mStartUpCheck >= 0 || machine.mUpdated
+            || machine.mUpdate > 0
+            || machine.mMachine != (phase != 13)) {
+            quietTicks = 0;
+            return false;
+        }
+        if (++quietTicks < 3) return false;
+        quietTicks = 0;
+        edgeStarted = tick;
+        if (phase == 12) {
+            compressorCasing = cells.stream()
+                .filter(c -> Math.abs(c.x - stationX) + Math.abs(c.y - STATION_Y) + Math.abs(c.z - stationZ) == 1)
+                .filter(
+                    c -> world.getBlock(c.x, c.y, c.z) == GregTechAPI.sBlockCasings1
+                        && world.getBlockMetadata(c.x, c.y, c.z) == 10
+                        && world.getTileEntity(c.x, c.y, c.z) == null)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No adjacent bronze compressor casing"));
+            evidence.put("casingRepairPosition", compressorCasing.key());
+            evidence.put("startupSettleTicks", waited);
+            if (!world.setBlockToAir(compressorCasing.x, compressorCasing.y, compressorCasing.z))
+                throw new IllegalStateException("Compressor casing removal failed");
+            phase = 13;
+            return false;
+        }
+        Cell c = compressorCasing;
+        if (phase == 13) {
+            evidence.put("naturalBreakTicks", waited);
+            if (!world.isAirBlock(c.x, c.y, c.z) || !world.setBlock(c.x, c.y, c.z, GregTechAPI.sBlockCasings1, 10, 3))
+                throw new IllegalStateException("Compressor casing replacement failed");
+            phase = 14;
+            return false;
+        }
+        evidence.put("naturalRestoreTicks", waited);
+        return true;
+    }
+
+    private void verifyFrameMaterial(WorldServer world) {
+        MachineShape.Offsets frame = MachineShape.of(ControllerRevision.STEAM_SINGULARITY_ENTANGLER)
+            .coordinates("main", "native:C")
+            .get(0);
+        int[] xyz = new int[3];
+        ((MTEEnhancedMultiBlockBase<?>) machine).getExtendedFacing()
+            .getWorldOffset(new int[] { frame.a(), frame.b(), frame.c() }, xyz);
+        int x = stationX + xyz[0], y = STATION_Y + xyz[1], z = stationZ + xyz[2];
+        Block frames = GregTechAPI.sBlockFrames;
+        if (cells.stream()
+            .noneMatch(c -> c.x == x && c.y == y && c.z == z) || world.getBlock(x, y, z) != frames
+            || frames.getDamageValue(world, x, y, z) != Materials.Steel.mMetaItemSubID)
+            throw new IllegalStateException("Entangler did not construct the expected steel frame");
+        evidence.put("framePosition", x + "," + y + "," + z);
+        world.setBlock(x, y, z, frames, Materials.Bronze.mMetaItemSubID, 2);
+        require(frames.getDamageValue(world, x, y, z) == Materials.Bronze.mMetaItemSubID, "bronze frame not placed");
+        require(!TestLabStructure.checkStructure(machine, tile), "bronze frame accepted in steel frame position");
+        world.setBlock(x, y, z, frames, Materials.Steel.mMetaItemSubID, 2);
+        require(frames.getDamageValue(world, x, y, z) == Materials.Steel.mMetaItemSubID, "steel frame not restored");
+        require(TestLabStructure.checkStructure(machine, tile), "steel frame restoration rejected");
+    }
+
+    private void verifyCasingRepair(WorldServer world) {
+        for (Cell cell : cells) {
+            Block block = world.getBlock(cell.x, cell.y, cell.z);
+            if (block != GregTechAPI.sBlockCasings1 && block != GregTechAPI.sBlockCasings2) continue;
+            int meta = world.getBlockMetadata(cell.x, cell.y, cell.z);
+            world.setBlock(cell.x, cell.y, cell.z, Blocks.air, 0, 2);
+            require(!TestLabStructure.checkStructure(machine, tile), "missing casing accepted at " + cell.key());
+            world.setBlock(cell.x, cell.y, cell.z, block, meta, 2);
+            require(TestLabStructure.checkStructure(machine, tile), "casing repair rejected at " + cell.key());
+            evidence.put("casingRepairPosition", cell.key());
+            return;
+        }
+        throw new IllegalStateException("No casing found for removal and repair");
     }
 
     private void survivalProbe(WorldServer world) throws Exception {

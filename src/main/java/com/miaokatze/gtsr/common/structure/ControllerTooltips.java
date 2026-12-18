@@ -12,8 +12,8 @@ import net.minecraft.util.StatCollector;
 
 import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.PieceSummary;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Summary;
+import com.miaokatze.gtsr.common.structure.MachineShape.PieceSummary;
+import com.miaokatze.gtsr.common.structure.MachineShape.Summary;
 
 import gregtech.api.util.MultiblockTooltipBuilder;
 
@@ -50,7 +50,8 @@ public final class ControllerTooltips {
             return false;
         }
 
-        Summary summary = ReviewedStructure.summary(revision.designId());
+        Summary summary = MachineShape.of(revision)
+            .summary();
         PieceSummary first = summary.minimum();
         PieceSummary last = summary.maximum();
         tooltip.beginVariableStructureBlock(
@@ -90,7 +91,8 @@ public final class ControllerTooltips {
 
     private static void addSubChannels(MultiblockTooltipBuilder tooltip, ControllerRevision revision) {
         Set<GTSRStructureChannels> channels = new LinkedHashSet<>();
-        for (IChannelDefinition def : ReviewedStructure.explicitChannels(revision.designId())) {
+        for (IChannelDefinition def : MachineShape.of(revision)
+            .channels()) {
             GTSRStructureChannels channel = GTSRStructureChannels.forChannel(def.getChannel());
             if (channel != null) channels.add(channel);
         }

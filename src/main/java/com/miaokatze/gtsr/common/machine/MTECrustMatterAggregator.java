@@ -12,6 +12,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -65,9 +66,9 @@ import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.base.VoidMinerUtilityShim;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.OreCrushedUtil;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
@@ -135,8 +136,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     public static final double[] FORTUNE_STEAM_BONUS = { 0.0d, 0.5d, 1.0d, 1.5d, 2.0d, 2.5d, 3.0d };
     public static final int DIRECTIONAL_STEAM_FACTOR = 3;
 
-    private static IStructureDefinition<MTECrustMatterAggregator> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTECrustMatterAggregator> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTECrustMatterAggregator> legacyDefinition;
+    private static IStructureDefinition<MTECrustMatterAggregator> definition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     // 结构特殊位形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码）
@@ -339,31 +340,34 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 machine -> machine.mTier));
     }
 
-    private static IStructureDefinition<MTECrustMatterAggregator> createStructureDefinition() {
+    private static IStructureDefinition<MTECrustMatterAggregator> createStructureDefinition(MachineShape shape) {
         int casingIndex = OrdinarySteamMaterials.casingTexture(2);
-        return StructureDefinition.<MTECrustMatterAggregator>builder()
-            .addChannel(MATERIAL)
-            .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
+        var builder = StructureDefinition.<MTECrustMatterAggregator>builder()
+            .addChannel(MATERIAL);
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        return builder
             // A = 仓室优先，同级机械外壳回退；可选流体/物品输入，输出总线必需。
             .addElement(
                 'A',
-                ofChain(
-                    // 流体输入仓（含 ME 输入仓、耐压蒸汽输入仓），可选
-                    buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamInput)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    // 物品输入总线 = 奇点燃料仓（蒸汽纠缠/临界蒸汽纠缠奇点），可选
-                    buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamInputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    // 输出总线 = 矿石输出（必填）
-                    buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamOutputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    onElementPass(t -> t.mCasingCount++, material(OrdinarySteamMaterials.casingChoices()))))
+                withRedstoneHatch(
+                    ofChain(
+                        // 流体输入仓（含 ME 输入仓、耐压蒸汽输入仓），可选
+                        buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamInput)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        // 物品输入总线 = 奇点燃料仓（蒸汽纠缠/临界蒸汽纠缠奇点），可选
+                        buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamInputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        // 输出总线 = 矿石输出（必填）
+                        buildHatchAdder(MTECrustMatterAggregator.class).atLeast(SingularityHatchElement.SteamOutputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        onElementPass(t -> t.mCasingCount++, material(OrdinarySteamMaterials.casingChoices())))))
             .addElement('B', material(OrdinarySteamMaterials.gearChoices()))
             .addElement('C', material(OrdinarySteamMaterials.pipeChoices()))
             .addElement('D', material(OrdinarySteamMaterials.frameChoices()))
@@ -383,21 +387,26 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        IStructureDefinition<MTECrustMatterAggregator> selected = STRUCTURE_DEFINITION;
-        if (ControllerRevision.isNew(mName)) {
-            if (REVIEWED_DEFINITION == null) {
-                REVIEWED_DEFINITION = ReviewedStructure
-                    .create(ControllerRevision.SINGULARITY_CRUST_STEAM_BORER.designId(), STRUCTURE_DEFINITION);
-            }
-            selected = REVIEWED_DEFINITION;
+        MachineShape shape = machineShape();
+        IStructureDefinition<?> selected;
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            selected = definition;
+        } else {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            selected = legacyDefinition;
         }
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)
+            : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -432,7 +441,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         if (mTier < 1 || mTier > 5
-            || mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+            || mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

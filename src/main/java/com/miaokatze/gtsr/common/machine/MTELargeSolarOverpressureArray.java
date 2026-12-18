@@ -9,8 +9,8 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.fillReviewedWater;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.metatileentity.BaseTileEntity.TOOLTIP_DELAY;
@@ -19,7 +19,6 @@ import static gregtech.api.util.GTStructureUtility.ofAnyWater;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -74,8 +73,8 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -219,8 +218,8 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     // 顶面方块形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码数量）
     private static List<Offsets> mTopSurfaceOffsets = null;
 
-    private static IStructureDefinition<MTELargeSolarOverpressureArray> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTELargeSolarOverpressureArray> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTELargeSolarOverpressureArray> legacyDefinition;
+    private static IStructureDefinition<MTELargeSolarOverpressureArray> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static final NumberFormat numberFormat = NumberFormat.getNumberInstance();
 
@@ -436,18 +435,39 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         }
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY)
+            : null;
+    }
+
     @Override
     public IStructureDefinition<MTELargeSolarOverpressureArray> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTELargeSolarOverpressureArray>builder()
-                .addChannel("casing", 1, 2)
-                .addChannel("glass", 1, 2)
-                .addChannel("material", 1, 3)
-                .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-                .addElement(
-                    'A',
+    private IStructureDefinition<MTELargeSolarOverpressureArray> createStructureDefinition(MachineShape shape) {
+        final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+
+        StructureDefinition.Builder<MTELargeSolarOverpressureArray> builder = StructureDefinition
+            .<MTELargeSolarOverpressureArray>builder()
+            .addChannel("casing", 1, 2)
+            .addChannel("glass", 1, 2)
+            .addChannel("material", 1, 3);
+        if (shape != null) {
+            shape.addTo(builder, t -> t.tierFrame, (t, level) -> t.tierCasing = level, t -> t.tierGlass = t.tierFrame);
+        } else {
+            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        }
+        return builder
+            .addElement(
+                'A',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTELargeSolarOverpressureArray.class).atLeast(OutputHatch, InputHatch)
                             .casingIndex(bronzeCasingIndex)
@@ -466,95 +486,82 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                                             Pair.of(GregTechAPI.sBlockCasings2, 0)),
                                         -1,
                                         (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierCasing = tier,
-                                        (MTELargeSolarOverpressureArray t) -> t.tierCasing))))))
-                .addElement(
-                    'B',
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTELargeSolarOverpressureArray::getGearTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
-                            -1,
-                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGear = tier,
-                            (MTELargeSolarOverpressureArray t) -> t.tierGear)))
-                .addElement(
-                    'C',
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTELargeSolarOverpressureArray::getPipeTier,
-                            ImmutableList
-                                .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
-                            -1,
-                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierPipe = tier,
-                            (MTELargeSolarOverpressureArray t) -> t.tierPipe)))
-                .addElement(
-                    'D',
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTELargeSolarOverpressureArray::getFrameTier,
-                            ImmutableList.of(
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
-                                Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
-                            -1,
-                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierFrame = tier,
-                            (MTELargeSolarOverpressureArray t) -> t.tierFrame)))
-                .addElement(
-                    'E',
-                    ofChain(
-                        // 水位：圆石位可被水替代（洗矿机同款机制），否则接受空气（注水前）
-                        ofAnyWater(false),
-                        isAir()))
-                .addElement('F', isAir())
-                .addElement(
-                    'G',
-                    withChannel(
-                        "glass",
-                        ofBlocksTiered(
-                            MTELargeSolarOverpressureArray::getGlassTier,
-                            ImmutableList.of(
-                                Pair.of(Blocks.glass, 0),
-                                // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                                Pair.of(
-                                    GTVersionCompat.getReinforcedGlassBlock(),
-                                    GTVersionCompat.getReinforcedGlassMeta())),
-                            -1,
-                            (MTELargeSolarOverpressureArray t,
-                                Integer tier) -> t.tierGlass = Math.max(t.tierGlass, tier),
-                            (MTELargeSolarOverpressureArray t) -> t.tierGlass)))
-                .addElement(
-                    'H',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            MTELargeSolarOverpressureArray::getMetalTier,
-                            ImmutableList.of(
-                                Pair.of(Blocks.gold_block, 0),
-                                Pair.of(GregTechAPI.sBlockMetal5, 4),
-                                Pair.of(GregTechAPI.sBlockMetal6, 10)),
-                            -1,
-                            (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierMetal = tier,
-                            (MTELargeSolarOverpressureArray t) -> t.tierMetal)))
-                .addElement('-', isAir())
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                t -> t.tierCasing,
-                t -> t.tierGlass = t.tierCasing);
-        }
-        return REVIEWED_DEFINITION;
+                                        (MTELargeSolarOverpressureArray t) -> t.tierCasing)))))))
+            .addElement(
+                'B',
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTELargeSolarOverpressureArray::getGearTier,
+                        ImmutableList
+                            .of(Pair.of(GregTechAPI.sBlockCasings2, 2), Pair.of(GregTechAPI.sBlockCasings2, 3)),
+                        -1,
+                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGear = tier,
+                        (MTELargeSolarOverpressureArray t) -> t.tierGear)))
+            .addElement(
+                'C',
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTELargeSolarOverpressureArray::getPipeTier,
+                        ImmutableList
+                            .of(Pair.of(GregTechAPI.sBlockCasings2, 12), Pair.of(GregTechAPI.sBlockCasings2, 13)),
+                        -1,
+                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierPipe = tier,
+                        (MTELargeSolarOverpressureArray t) -> t.tierPipe)))
+            .addElement(
+                'D',
+                withChannel(
+                    "casing",
+                    ofBlocksTiered(
+                        MTELargeSolarOverpressureArray::getFrameTier,
+                        ImmutableList.of(
+                            Pair.of(GregTechAPI.sBlockFrames, Materials.Bronze.mMetaItemSubID),
+                            Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)),
+                        -1,
+                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierFrame = tier,
+                        (MTELargeSolarOverpressureArray t) -> t.tierFrame)))
+            .addElement(
+                'E',
+                ofChain(
+                    // 水位：圆石位可被水替代（洗矿机同款机制），否则接受空气（注水前）
+                    ofAnyWater(false),
+                    isAir()))
+            .addElement('F', isAir())
+            .addElement(
+                'G',
+                withChannel(
+                    "glass",
+                    ofBlocksTiered(
+                        MTELargeSolarOverpressureArray::getGlassTier,
+                        ImmutableList.of(
+                            Pair.of(Blocks.glass, 0),
+                            // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
+                            Pair.of(
+                                GTVersionCompat.getReinforcedGlassBlock(),
+                                GTVersionCompat.getReinforcedGlassMeta())),
+                        -1,
+                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGlass = Math.max(t.tierGlass, tier),
+                        (MTELargeSolarOverpressureArray t) -> t.tierGlass)))
+            .addElement(
+                'H',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        MTELargeSolarOverpressureArray::getMetalTier,
+                        ImmutableList.of(
+                            Pair.of(Blocks.gold_block, 0),
+                            Pair.of(GregTechAPI.sBlockMetal5, 4),
+                            Pair.of(GregTechAPI.sBlockMetal6, 10)),
+                        -1,
+                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierMetal = tier,
+                        (MTELargeSolarOverpressureArray t) -> t.tierMetal)))
+            .addElement('-', isAir())
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     @Override
@@ -573,7 +580,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -646,8 +653,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     private void calculateSunRatio() {
         com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing = getExtendedFacing();
         if (mCachedSunWorldOffsets == null || mCachedSunFacing != facing) {
-            List<Offsets> offsets = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-                ? reviewed.topSurface(STRUCTURE_PIECE_MAIN)
+            List<Offsets> offsets = machineShape() != null ? machineShape().topSurface(STRUCTURE_PIECE_MAIN)
                 : getTopSurfaceOffsets();
             if (offsets.isEmpty()) {
                 mCachedSunWorldOffsets = new int[0];
@@ -731,16 +737,15 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         }
 
         if (needsWaterFill && coarseTick) {
-            needsWaterFill = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-                ? !fillReviewedWater(reviewed, STRUCTURE_PIECE_MAIN, aBaseMetaTileEntity, getExtendedFacing(), 'E')
-                : !GTStructureUtility.fillStructureWithWater(
-                    aBaseMetaTileEntity,
-                    getExtendedFacing(),
-                    transpose(SHAPE_MAIN),
-                    HORIZONTAL_OFF_SET,
-                    VERTICAL_OFF_SET,
-                    DEPTH_OFF_SET,
-                    'E');
+            Offsets origin = mainOffsets();
+            needsWaterFill = !GTStructureUtility.fillStructureWithWater(
+                aBaseMetaTileEntity,
+                getExtendedFacing(),
+                machineShape() == null ? transpose(SHAPE_MAIN) : machineShape().layers(STRUCTURE_PIECE_MAIN),
+                origin.a(),
+                origin.b(),
+                origin.c(),
+                'E');
         }
 
         if (coarseTick) {

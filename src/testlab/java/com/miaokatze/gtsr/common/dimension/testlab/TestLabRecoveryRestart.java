@@ -303,7 +303,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             previous = selectedState(machine);
             loadedNativeTimer = controller.getTimer();
             previousRecovering = GtsrStructureRecovery.isRecovering(machine);
-            require(previousRecovering, "No native structure recovery on newly read controller");
+            if (loadBoundaryOnly) {
+                require(
+                    GtsrStructureRecovery.state(machine) == null && machine.getmStartUpCheck() >= 0,
+                    "Heavy turbine must reload on its own guard and GT startup clock");
+            } else {
+                require(previousRecovering, "No deferred structure check on newly read controller");
+            }
             if (key.startsWith("critical")) {
                 evidence.put("criticalLoadedNativeMirror", nativeMirror(previous).toString());
                 evidence.put("criticalLoadedActive", controller.isActive());
@@ -395,6 +401,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             NBTTagList savedPorts = journal.getTagList("ports", 10);
             if (ports.isEmpty())
                 for (int i = 0; i < savedPorts.tagCount(); i++) ports.add(tile(savedPorts.getCompoundTagAt(i)));
+            if (loadBoundaryOnly && !machine.mMachine && machine.getmStartUpCheck() > 0) return null;
             if (GtsrStructureRecovery.isRecovering(machine)) return null;
             require(
                 loadBoundaryOnly || frozenTicks >= DEFERRED_TICKS,

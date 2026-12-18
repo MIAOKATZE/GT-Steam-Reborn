@@ -12,11 +12,11 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteam
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -51,9 +51,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -126,8 +126,8 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         }
     }
 
-    private static IStructureDefinition<MTECrustSteamBorer> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTECrustSteamBorer> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTECrustSteamBorer> legacyDefinition;
+    private static IStructureDefinition<MTECrustSteamBorer> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     protected int mCountCasing = 0;
@@ -277,45 +277,64 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
         return SteamCoolingSupport.hasSuperheatedSteam(this);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.CRUST_STEAM_BORER) : null;
+    }
+
     @Override
     public IStructureDefinition<MTECrustSteamBorer> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTECrustSteamBorer>builder()
-                .addChannel(
-                    "casing",
-                    1,
-                    OrdinarySteamMaterials.casingChoices()
-                        .size())
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "         ", "   EFE   ", "   FCF   ", "   EFE   ", "         ",
-                                "         ", "         " },
-                            { "         ", "         ", "  FD DF  ", "  DCBCD  ", "   BCB   ", "  DCBCD  ", "  FD DF  ",
-                                "         ", "         " },
-                            { "         ", "   B B   ", "  FB~BF  ", " BB   BB ", "  F C F  ", " BB   BB ", "  FBFBF  ",
-                                "   B B   ", "         " },
-                            { "   B B   ", "  BBBBB  ", " BFFFFFB ", "BBF   FBB", " BF C FB ", "BBF   FBB", " BFFFFFB ",
-                                "  BBBBB  ", "   B B   " } }))
-                .addElement(
-                    'B',
+    private IStructureDefinition<MTECrustSteamBorer> createStructureDefinition(MachineShape shape) {
+        final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+
+        StructureDefinition.Builder<MTECrustSteamBorer> builder = StructureDefinition.<MTECrustSteamBorer>builder()
+            .addChannel(
+                "casing",
+                1,
+                OrdinarySteamMaterials.casingChoices()
+                    .size());
+        if (shape != null) {
+            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
+        } else {
+            builder.addShape(
+                STRUCTURE_PIECE_MAIN,
+                transpose(
+                    new String[][] {
+                        { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "         ", "    F    ", "         ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "    F    ", "   FCF   ", "    F    ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "         ", "   EFE   ", "   FCF   ", "   EFE   ", "         ",
+                            "         ", "         " },
+                        { "         ", "         ", "  FD DF  ", "  DCBCD  ", "   BCB   ", "  DCBCD  ", "  FD DF  ",
+                            "         ", "         " },
+                        { "         ", "   B B   ", "  FB~BF  ", " BB   BB ", "  F C F  ", " BB   BB ", "  FBFBF  ",
+                            "   B B   ", "         " },
+                        { "   B B   ", "  BBBBB  ", " BFFFFFB ", "BBF   FBB", " BF C FB ", "BBF   FBB", " BFFFFFB ",
+                            "  BBBBB  ", "   B B   " } }));
+        }
+        return builder
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTECrustSteamBorer.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
@@ -340,74 +359,61 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                                         OrdinarySteamMaterials.casingChoices(),
                                         -1,
                                         (MTECrustSteamBorer t, Integer tier) -> t.mSetTier = tier,
-                                        (MTECrustSteamBorer t) -> t.mSetTier))))))
-                .addElement(
-                    'C',
-                    onElementPass(
-                        MTECrustSteamBorer::onCasingAdded,
+                                        (MTECrustSteamBorer t) -> t.mSetTier)))))))
+            .addElement(
+                'C',
+                onElementPass(
+                    MTECrustSteamBorer::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTECrustSteamBorer::getPipeTier,
+                            OrdinarySteamMaterials.pipeChoices(),
+                            -1,
+                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                            (MTECrustSteamBorer t) -> t.mSetTier))))
+            .addElement(
+                'D',
+                onElementPass(
+                    MTECrustSteamBorer::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTECrustSteamBorer::getGearTier,
+                            OrdinarySteamMaterials.gearChoices(),
+                            -1,
+                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                            (MTECrustSteamBorer t) -> t.mSetTier))))
+            .addElement(
+                'E',
+                onElementPass(
+                    MTECrustSteamBorer::onCasingAdded,
+                    FireboxEffects.element(
                         withChannel(
                             "casing",
                             ofBlocksTiered(
-                                MTECrustSteamBorer::getPipeTier,
-                                OrdinarySteamMaterials.pipeChoices(),
+                                MTECrustSteamBorer::getFireboxTier,
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                                (MTECrustSteamBorer t) -> t.mSetTier))))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTECrustSteamBorer::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTECrustSteamBorer::getGearTier,
-                                OrdinarySteamMaterials.gearChoices(),
-                                -1,
-                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                                (MTECrustSteamBorer t) -> t.mSetTier))))
-                .addElement(
-                    'E',
-                    onElementPass(
-                        MTECrustSteamBorer::onCasingAdded,
-                        FireboxEffects.element(
-                            withChannel(
-                                "casing",
-                                ofBlocksTiered(
-                                    MTECrustSteamBorer::getFireboxTier,
-                                    OrdinarySteamMaterials.fireboxChoices(),
-                                    -1,
-                                    (MTECrustSteamBorer t, Integer tier) -> {
-                                        if (tier > t.mSetTier) t.mSetTier = tier;
-                                    },
-                                    (MTECrustSteamBorer t) -> t.mSetTier)))))
-                .addElement(
-                    'F',
-                    onElementPass(
-                        MTECrustSteamBorer::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTECrustSteamBorer::getFrameTier,
-                                OrdinarySteamMaterials.frameChoices(),
-                                -1,
-                                (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                                (MTECrustSteamBorer t) -> t.mSetTier))))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.CRUST_STEAM_BORER.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                borer -> borer.mSetTier);
-        }
-        return REVIEWED_DEFINITION;
+                                (MTECrustSteamBorer t) -> t.mSetTier)))))
+            .addElement(
+                'F',
+                onElementPass(
+                    MTECrustSteamBorer::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTECrustSteamBorer::getFrameTier,
+                            OrdinarySteamMaterials.frameChoices(),
+                            -1,
+                            (MTECrustSteamBorer t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
+                            (MTECrustSteamBorer t) -> t.mSetTier))))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -447,7 +453,7 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
             mSetTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

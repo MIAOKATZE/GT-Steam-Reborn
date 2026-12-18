@@ -49,6 +49,18 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             _make_repo(Path(td))
             self.assertEqual(vgb.verify_gtsr_repo(Path(td)), [])
 
+    def test_linked_core_version_in_readme_table(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            for version in ("1.0.3", "1.0.4"):
+                (root / "README.md").write_text(
+                    f"| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **{version}+** |",
+                    encoding="utf-8",
+                )
+                expected = set() if version == "1.0.3" else {"readme.core_version_drift"}
+                self.assertEqual({f.rule for f in vgb.verify_gtsr_repo(root)}, expected)
+
     def test_core_drift_detected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             _make_repo(Path(td), core_deps="1.0.4", core_mod="1.0.3")

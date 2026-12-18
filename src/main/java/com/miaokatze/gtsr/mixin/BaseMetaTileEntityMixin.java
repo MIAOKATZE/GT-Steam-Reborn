@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
-import com.miaokatze.gtsr.common.structure.ReviewedStructureClaims;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalHistory;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalIdentity;
 
@@ -54,7 +53,6 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
     private void gtsr$loadTerminalIdentity(NBTTagCompound tag, CallbackInfo ci) {
         gtsr$terminalIdentity.read(tag);
         gtsr$notifyStructureIdentity();
-        ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
     @Inject(method = "onMachineBlockUpdate", at = @At("RETURN"), require = 1)
@@ -65,32 +63,26 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
     @Inject(method = { "validate", "func_145829_t" }, at = @At("RETURN"), remap = false, require = 1)
     private void gtsr$structureValidated(CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
-        ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
     @Inject(method = { "invalidate", "func_145843_s", "onUnload" }, at = @At("RETURN"), remap = false, require = 2)
     private void gtsr$structureUnavailable(CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
-        BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;
-        ReviewedStructureClaims.untrack(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
     }
 
     @Inject(method = "setMetaTileEntity", at = @At("RETURN"), require = 1)
     private void gtsr$structureMetaChanged(IMetaTileEntity meta, CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
-        ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
     @Inject(method = "setFrontFacing", at = @At("RETURN"), require = 1)
     private void gtsr$structureFacingChanged(ForgeDirection facing, CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
-        ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
     @Inject(method = "setInitialValuesAsNBT", at = @At("RETURN"), require = 1)
     private void gtsr$structureNbtRestored(NBTTagCompound tag, short id, CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
-        ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
     @Unique

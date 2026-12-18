@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ import com.miaokatze.gtsr.common.machine.base.MTEReinforcedSteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCacheNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamHubOutputHatch;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 
@@ -80,64 +81,72 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     /** 自动输出速率：每 tick 1,000,000 L = 20,000,000 L/s */
     private static final int AUTO_OUTPUT_RATE = 1_000_000;
 
-    private static final IStructureDefinition<MTESteamHubArray> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTESteamHubArray> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTESteamHubArray> legacyDefinition;
+    private static IStructureDefinition<MTESteamHubArray> currentDefinition;
 
-    static {
-        STRUCTURE_DEFINITION = StructureDefinition.<MTESteamHubArray>builder()
+    private static IStructureDefinition<MTESteamHubArray> buildDefinition(MachineShape shape) {
+        var builder = StructureDefinition.<MTESteamHubArray>builder()
             .addChannel(
                 "casing",
                 1,
                 HubMaterial.casingChoices()
                     .size())
-            .addChannel("height", 1, 30)
-            .addShape(
-                STRUCTURE_PIECE_BASE,
-                transpose(
-                    new String[][] { { "         ", "   F~F   ", "  ECCCE  ", " FCCCCCF ", " DCCCCCD ", " FCCCCCF ",
-                        "  ECCCE  ", "   FDF   ", "         " } }))
-            .addShape(
-                STRUCTURE_PIECE_STACK,
-                transpose(
-                    new String[][] { { "         ", "   FDF   ", "  AAAAA  ", " FAAAAAF ", " DAAAAAD ", " FAAAAAF ",
-                        "  AAAAA  ", "   FDF   ", "         " } }))
-            .addShape(
-                STRUCTURE_PIECE_CAP,
-                transpose(
-                    new String[][] { { "   CCC   ", "  CFCFC  ", " CCCCCCC ", "CFCCCCCFC", "CCCCCCCCC", "CFCCCCCFC",
-                        " CCCCCCC ", "  CFCFC  ", "   CCC   " } }))
+            .addChannel("height", 1, 30);
+        if (shape == null) {
+            builder
+                .addShape(
+                    STRUCTURE_PIECE_BASE,
+                    transpose(
+                        new String[][] { { "         ", "   F~F   ", "  ECCCE  ", " FCCCCCF ", " DCCCCCD ", " FCCCCCF ",
+                            "  ECCCE  ", "   FDF   ", "         " } }))
+                .addShape(
+                    STRUCTURE_PIECE_STACK,
+                    transpose(
+                        new String[][] { { "         ", "   FDF   ", "  AAAAA  ", " FAAAAAF ", " DAAAAAD ", " FAAAAAF ",
+                            "  AAAAA  ", "   FDF   ", "         " } }))
+                .addShape(
+                    STRUCTURE_PIECE_CAP,
+                    transpose(
+                        new String[][] { { "   CCC   ", "  CFCFC  ", " CCCCCCC ", "CFCCCCCFC", "CCCCCCCCC", "CFCCCCCFC",
+                            " CCCCCCC ", "  CFCFC  ", "   CCC   " } }));
+        } else {
+            shape.addTo(builder, MTESteamHubArray::materialGrade, MTESteamHubArray::setMaterialGrade);
+        }
+        return builder
             .addElement(
                 'A',
-                ofChain(
-                    storageConstructionHatches(MTESteamHubArray.class).build(),
-                    onElementPass(
-                        MTESteamHubArray::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTESteamHubArray::getCasingTier,
-                                HubMaterial.casingChoices(),
-                                -1,
-                                (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
-                                (MTESteamHubArray t) -> t.mCasingTier)))))
+                withRedstoneHatch(
+                    ofChain(
+                        storageConstructionHatches(MTESteamHubArray.class).build(),
+                        onElementPass(
+                            MTESteamHubArray::onCasingAdded,
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTESteamHubArray::getCasingTier,
+                                    HubMaterial.casingChoices(),
+                                    -1,
+                                    (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
+                                    (MTESteamHubArray t) -> t.mCasingTier))))))
             .addElement(
                 'C',
-                ofChain(
-                    buildHatchAdder(MTESteamHubArray.class)
-                        .atLeast(SteamHubHatchElement.SteamInput, SteamHubHatchElement.SteamOutput)
-                        .casingIndex(CASING_INDEX)
-                        .hint(1)
-                        .build(),
-                    onElementPass(
-                        MTESteamHubArray::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTESteamHubArray::getCasingTier,
-                                HubMaterial.casingChoices(),
-                                -1,
-                                (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
-                                (MTESteamHubArray t) -> t.mCasingTier)))))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTESteamHubArray.class)
+                            .atLeast(SteamHubHatchElement.SteamInput, SteamHubHatchElement.SteamOutput)
+                            .casingIndex(CASING_INDEX)
+                            .hint(1)
+                            .build(),
+                        onElementPass(
+                            MTESteamHubArray::onCasingAdded,
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTESteamHubArray::getCasingTier,
+                                    HubMaterial.casingChoices(),
+                                    -1,
+                                    (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
+                                    (MTESteamHubArray t) -> t.mCasingTier))))))
             .addElement(
                 'D',
                 withChannel(
@@ -323,16 +332,19 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
+    protected MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.STEAM_HUB_ARRAY) : null;
+    }
+
+    @Override
     public IStructureDefinition<MTESteamHubArray> getStructureDefinition() {
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.STEAM_HUB_ARRAY.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                MTESteamHubArray::reviewedMaterialGrade);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
+            return legacyDefinition;
         }
-        return REVIEWED_DEFINITION;
+        if (currentDefinition == null) currentDefinition = buildDefinition(shape);
+        return currentDefinition;
     }
 
     // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→CAP→tier 一致→
@@ -402,8 +414,8 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
-    protected void recordReviewedMaterial() {
-        super.recordReviewedMaterial();
+    protected void recordMaterial() {
+        super.recordMaterial();
         mGearTier = mCasingTier;
     }
 
@@ -537,8 +549,9 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
-            constructReviewed(reviewed, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 2);
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 2);
             return;
         }
         buildPiece(STRUCTURE_PIECE_CAP, stackSize, hintsOnly, HORIZONTAL_OFF_SET, -1, DEPTH_OFF_SET);
@@ -554,9 +567,10 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
+        MachineShape shape = machineShape();
+        if (shape != null) {
             int height = getConstructTotalHeight(stackSize) - 2;
-            return survivalConstructReviewed(reviewed, stackSize, height, elementBudget, env);
+            return survivalConstructShape(shape, stackSize, height, elementBudget, env);
         }
         int built = survivalBuildPiece(
             STRUCTURE_PIECE_BASE,

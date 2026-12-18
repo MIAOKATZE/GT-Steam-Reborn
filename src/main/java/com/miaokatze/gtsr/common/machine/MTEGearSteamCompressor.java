@@ -10,6 +10,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL;
@@ -19,7 +20,6 @@ import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLO
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -65,8 +65,8 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -107,8 +107,8 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     private static final int VERTICAL_OFF_SET = 3;
     private static final int DEPTH_OFF_SET = 1;
     private static final int BRONZE_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings1, 10);
-    private static IStructureDefinition<MTEGearSteamCompressor> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTEGearSteamCompressor> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEGearSteamCompressor> legacyDefinition;
+    private static IStructureDefinition<MTEGearSteamCompressor> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private static final long[] STEAM_CONSUMPTION_PER_SEC = { 0, 6400, 25600 };
@@ -278,27 +278,47 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         return GTSRRecipeMaps.gearSteamCompressorRecipes;
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.GEAR_STEAM_COMPRESSOR) : null;
+    }
+
     @Override
     public IStructureDefinition<MTEGearSteamCompressor> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            STRUCTURE_DEFINITION = StructureDefinition.<MTEGearSteamCompressor>builder()
-                .addChannel("casing", 1, ALLOWED_CASINGS.size())
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "         ", "         ", "  BBBBB  ", "  BBBBB  ", "  BBBBB  ", "         ",
-                                "         " },
-                            { "F       F", " BBBBBBB ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " BBBBBBB ",
-                                "F       F" },
-                            { "F       F", " CEEEEEC ", " C     C ", " C     C ", " C     C ", " CEEEEEC ",
-                                "F       F" },
-                            { "F       F", " CBB~BBC ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " CBBBBBC ",
-                                "F       F" },
-                            { "BB     BB", "BCBBBBBCB", "BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB", "BCBBBBBCB",
-                                "BB     BB" } }))
-                .addElement(
-                    'B',
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
+
+    private IStructureDefinition<MTEGearSteamCompressor> createStructureDefinition(MachineShape shape) {
+        StructureDefinition.Builder<MTEGearSteamCompressor> builder = StructureDefinition
+            .<MTEGearSteamCompressor>builder()
+            .addChannel("casing", 1, ALLOWED_CASINGS.size());
+        if (shape != null) {
+            shape.addTo(
+                builder,
+                t -> t.mFrameTier,
+                (t, level) -> t.mCasingTier = level,
+                MTEGearSteamCompressor::onCasingAdded);
+        } else {
+            builder.addShape(
+                STRUCTURE_PIECE_MAIN,
+                transpose(
+                    new String[][] {
+                        { "         ", "         ", "  BBBBB  ", "  BBBBB  ", "  BBBBB  ", "         ", "         " },
+                        { "F       F", " BBBBBBB ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " BBBBBBB ", "F       F" },
+                        { "F       F", " CEEEEEC ", " C     C ", " C     C ", " C     C ", " CEEEEEC ", "F       F" },
+                        { "F       F", " CBB~BBC ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " CBBBBBC ", "F       F" },
+                        { "BB     BB", "BCBBBBBCB", "BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB", "BCBBBBBCB",
+                            "BB     BB" } }));
+        }
+        return builder
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTEGearSteamCompressor.class)
                             .atLeast(GearSteamCompressorHatchElement.PressureSteamInput)
@@ -327,66 +347,54 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
                                         ALLOWED_CASINGS,
                                         -1,
                                         (t, tier) -> t.mCasingTier = tier,
-                                        t -> t.mCasingTier))))))
-                .addElement(
-                    'C',
-                    onElementPass(
-                        MTEGearSteamCompressor::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEGearSteamCompressor::getPipeTier,
-                                PIPE_CASINGS,
-                                -1,
-                                (t, tier) -> t.mPipeTier = tier,
-                                t -> t.mPipeTier))))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTEGearSteamCompressor::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEGearSteamCompressor::getGearTier,
-                                GEAR_CASINGS,
-                                -1,
-                                (t, tier) -> t.mGearTier = tier,
-                                t -> t.mGearTier))))
-                .addElement(
-                    'E',
-                    onElementPass(
-                        MTEGearSteamCompressor::onCasingAdded,
-                        // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                        ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta())))
-                .addElement(
-                    'F',
-                    onElementPass(
-                        MTEGearSteamCompressor::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTEGearSteamCompressor::getFrameTier,
-                                FRAME_CASINGS,
-                                -1,
-                                (t, tier) -> t.mFrameTier = tier,
-                                t -> t.mFrameTier))))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.GEAR_STEAM_COMPRESSOR.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                t -> t.mCasingTier,
-                MTEGearSteamCompressor::onCasingAdded);
-        }
-        return REVIEWED_DEFINITION;
+                                        t -> t.mCasingTier)))))))
+            .addElement(
+                'C',
+                onElementPass(
+                    MTEGearSteamCompressor::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTEGearSteamCompressor::getPipeTier,
+                            PIPE_CASINGS,
+                            -1,
+                            (t, tier) -> t.mPipeTier = tier,
+                            t -> t.mPipeTier))))
+            .addElement(
+                'D',
+                onElementPass(
+                    MTEGearSteamCompressor::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTEGearSteamCompressor::getGearTier,
+                            GEAR_CASINGS,
+                            -1,
+                            (t, tier) -> t.mGearTier = tier,
+                            t -> t.mGearTier))))
+            .addElement(
+                'E',
+                onElementPass(
+                    MTEGearSteamCompressor::onCasingAdded,
+                    // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
+                    ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta())))
+            .addElement(
+                'F',
+                onElementPass(
+                    MTEGearSteamCompressor::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTEGearSteamCompressor::getFrameTier,
+                            FRAME_CASINGS,
+                            -1,
+                            (t, tier) -> t.mFrameTier = tier,
+                            t -> t.mFrameTier))))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     @Nullable
@@ -474,7 +482,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_ACTIVE;
@@ -45,8 +46,8 @@ import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTEPressureSteamOutputHatch;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 import com.miaokatze.gtsr.compat.gtnl.IndependentAmmoniaInputElement;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
@@ -133,8 +134,8 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
     private static final int HORIZONTAL_OFF_SET = 10;
     private static final int VERTICAL_OFF_SET = 11;
     private static final int DEPTH_OFF_SET = 2;
-    private static IStructureDefinition<MTEAmmoniaPlant> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTEAmmoniaPlant> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEAmmoniaPlant> legacyDefinition;
+    private static IStructureDefinition<MTEAmmoniaPlant> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public int mHeatLevel = 0;
@@ -204,45 +205,63 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
         return new MTEAmmoniaPlant(mName);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.AMMONIA_PLANT) : null;
+    }
+
     @Override
     public IStructureDefinition<MTEAmmoniaPlant> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            STRUCTURE_DEFINITION = StructureDefinition.<MTEAmmoniaPlant>builder()
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "             ", "             ", "             ", "             ", "H  EEE       ",
-                                "H EEEEE      ", "HHEEEEE      ", "H EEEEE      ", "H  EEE       ", "             " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CC  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CC  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
-                                " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
-                            { "             ", "        HBBBH", "        BBBBB", "   EEE  BBBBB", "H E   E BBBBB",
-                                " E F F EBBBBB", "CE  G  EBBBBB", " E F F EBBBBB", "H E   E BBBBB", "   EEE  HBBBH" },
-                            { "             ", "        H   H", "         BBB ", "   EEE   B B ", "H E   E  B B ",
-                                " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
-                            { "             ", "        H   H", "   EEE   BBB ", "   EEE   B B ", "H E   E  B B ",
-                                " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
-                            { "             ", "   EEE  H   H", "   EFE   B~B ", "  EEFEE  B B ", "H E   E  B B ",
-                                " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
-                            { "             ", "   EEE  H   H", "  EEFFFFFBBB ", "  EEFEE  B B ", "H E   E BB B ",
-                                " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E BBBB ", "   EEE  H   H" },
-                            { "   EEE       ", "  EEEEE HBBBH", " EEEEEEEBDDDB", " EEEEEEEBDDDB", "HEEEEEEBBDDDB",
-                                "EEEEEEEBBDDDB", "EEEEEEEBBDDDB", "EEEEEEEBBDDDB", "HEEEEEEBBDDDB",
-                                "  EEEEE HBBBH" } }))
-                .addElement(
-                    'B',
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
+
+    private IStructureDefinition<MTEAmmoniaPlant> createStructureDefinition(MachineShape shape) {
+        StructureDefinition.Builder<MTEAmmoniaPlant> builder = StructureDefinition.<MTEAmmoniaPlant>builder();
+        if (shape != null) {
+            shape.addTo(builder);
+        } else {
+            builder.addShape(
+                STRUCTURE_PIECE_MAIN,
+                transpose(
+                    new String[][] {
+                        { "             ", "             ", "             ", "             ", "H  EEE       ",
+                            "H EEEEE      ", "HHEEEEE      ", "H EEEEE      ", "H  EEE       ", "             " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CC  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CC  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "             ", "             ", "   EEE       ", "H E   E      ",
+                            " E F F E     ", "CE  G  E     ", " E F F E     ", "H E   E      ", "   EEE       " },
+                        { "             ", "        HBBBH", "        BBBBB", "   EEE  BBBBB", "H E   E BBBBB",
+                            " E F F EBBBBB", "CE  G  EBBBBB", " E F F EBBBBB", "H E   E BBBBB", "   EEE  HBBBH" },
+                        { "             ", "        H   H", "         BBB ", "   EEE   B B ", "H E   E  B B ",
+                            " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
+                        { "             ", "        H   H", "   EEE   BBB ", "   EEE   B B ", "H E   E  B B ",
+                            " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
+                        { "             ", "   EEE  H   H", "   EFE   B~B ", "  EEFEE  B B ", "H E   E  B B ",
+                            " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E  BBB ", "   EEE  H   H" },
+                        { "             ", "   EEE  H   H", "  EEFFFFFBBB ", "  EEFEE  B B ", "H E   E BB B ",
+                            " E F F CCC B ", "CE  G  CCC B ", " E F F CCC B ", "H E   E BBBB ", "   EEE  H   H" },
+                        { "   EEE       ", "  EEEEE HBBBH", " EEEEEEEBDDDB", " EEEEEEEBDDDB", "HEEEEEEBBDDDB",
+                            "EEEEEEEBBDDDB", "EEEEEEEBBDDDB", "EEEEEEEBBDDDB", "HEEEEEEBBDDDB", "  EEEEE HBBBH" } }));
+        }
+        return builder
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTEAmmoniaPlant.class)
                             .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, OutputHatch)
@@ -251,15 +270,16 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
                             .build(),
                         onElementPass(
                             t -> t.mMechanicalCasingCount++,
-                            onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 0)))))
-                .addElement('C', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 13)))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTEAmmoniaPlant::onCasingAdded,
-                        FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14))))
-                .addElement(
-                    'E',
+                            onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 0))))))
+            .addElement('C', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings2, 13)))
+            .addElement(
+                'D',
+                onElementPass(
+                    MTEAmmoniaPlant::onCasingAdded,
+                    FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14))))
+            .addElement(
+                'E',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTEAmmoniaPlant.class)
                             .atLeast(IndependentAmmoniaInputElement.INSTANCE, SteamOutputBus, OutputHatch)
@@ -268,27 +288,19 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
                             .build(),
                         onElementPass(
                             t -> t.mMechanicalCasingCount++,
-                            onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 0)))))
-                .addElement('F', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 1)))
-                .addElement('G', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 1)))
-                .addElement(
-                    'H',
-                    onElementPass(
-                        MTEAmmoniaPlant::onCasingAdded,
-                        ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.AMMONIA_PLANT.designId(), STRUCTURE_DEFINITION);
-        }
-        return REVIEWED_DEFINITION;
+                            onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 0))))))
+            .addElement('F', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 1)))
+            .addElement('G', onElementPass(MTEAmmoniaPlant::onCasingAdded, ofBlock(GregTechAPI.sBlockCasings8, 1)))
+            .addElement(
+                'H',
+                onElementPass(
+                    MTEAmmoniaPlant::onCasingAdded,
+                    ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID)))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -326,7 +338,7 @@ public class MTEAmmoniaPlant extends MTEGTSRMultiBlockBase<MTEAmmoniaPlant>
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

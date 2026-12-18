@@ -26,21 +26,16 @@ import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.compat.IGTSRRedstoneHatchCheck;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
-import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchCheck;
 import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchLimitError;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
 
-import appeng.me.helpers.IGridProxyable;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
-import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.structure.error.PositionedStructureError;
 import gregtech.api.structure.error.StructureError;
-import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTUtility;
 
 /**
@@ -50,16 +45,11 @@ import gregtech.api.util.GTUtility;
  * （visit 返回 false 同时终止遍历，结构不成立），并向结构错误列表写入超限位置与提示文案。
  */
 @Mixin(value = gregtech.api.structure.StructureChecker.class, remap = false)
-public abstract class StructureCheckerMixin implements GtsrStructureRecovery.StructureCheckerAccess {
+public abstract class StructureCheckerMixin {
 
     /** 控制器元实体（StructureChecker<T>.instance，泛型擦除后为 Object，实际为 IMetaTileEntity） */
     @Shadow
     public Object instance;
-
-    @Override
-    public Object gtsr$getInstance() {
-        return instance;
-    }
 
     /** 结构错误列表（StructureChecker.errors，final；无 GUI 通道时为 null，只校验不提示） */
     @Shadow
@@ -81,35 +71,12 @@ public abstract class StructureCheckerMixin implements GtsrStructureRecovery.Str
     @Inject(method = "visit", at = @At("HEAD"), cancellable = true)
     private void gtsr$onVisit(IStructureElement element, World world, int x, int y, int z, int a, int b, int c,
         CallbackInfoReturnable<Boolean> cir) {
-        MTEMultiBlockBase gtsrMachine = instance instanceof MTEMultiBlockBase machine
-            && GtsrStructureRecovery.applies(machine) ? machine : null;
-        if (gtsrMachine != null) {
-            if (!world.blockExists(x, y, z)) {
-                // GT's forced blockNotLoaded delegates to visit. Never let our redstone lookup load that chunk.
-                // Other mods retain the existing redstone lookup and their native forced-check behavior unchanged.
-                gtsr$unknownStructurePosition(cir);
-                return;
-            }
-            if (world.getBlock(x, y, z) != GregTechAPI.sBlockMachines) return;
-        }
+        // Current GTSR machines declare their redstone hatch slots in their native definitions.
+        if (instance instanceof MTEEnhancedMultiBlockBase<?>controller && ControllerRevision.isNew(controller.mName))
+            return;
+        if (!world.blockExists(x, y, z) || world.getBlock(x, y, z) != GregTechAPI.sBlockMachines) return;
         TileEntity te = world.getTileEntity(x, y, z);
-        IMetaTileEntity mte = te instanceof IGregTechTileEntity ? ((IGregTechTileEntity) te).getMetaTileEntity() : null;
-        if (gtsrMachine != null) {
-            GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(gtsrMachine);
-            if (recovery != null && (recovery.active || recovery.phase == GtsrStructureRecovery.State.VERIFIED)) {
-                if (mte == null || mte instanceof IGridProxyable
-                    && (((IGridProxyable) mte).getProxy() == null || !((IGridProxyable) mte).getProxy()
-                        .isReady())) {
-                    gtsr$unknownStructurePosition(cir);
-                    return;
-                }
-            }
-        }
-        if (mte instanceof MTEGTSRRedstoneHatch hatch) {
-            if (gtsrMachine instanceof MTEEnhancedMultiBlockBase<?>controller
-                && ControllerRevision.isNew(controller.mName)
-                && controller.getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-                && !reviewed.isPort(element)) return;
+        if (te instanceof IGregTechTileEntity tile && tile.getMetaTileEntity() instanceof MTEGTSRRedstoneHatch hatch) {
             GTSRRedstoneHatchCheck check = instance instanceof IGTSRRedstoneHatchCheck
                 ? ((IGTSRRedstoneHatchCheck) instance).getGTSRRedstoneHatchCheck()
                 : null;
@@ -135,21 +102,6 @@ public abstract class StructureCheckerMixin implements GtsrStructureRecovery.Str
             applyStructureTexture(element, world, x, y, z, hatch);
             cir.setReturnValue(true);
         }
-    }
-
-    @Unique
-    private void gtsr$unknownStructurePosition(CallbackInfoReturnable<Boolean> cir) {
-        if (!(instance instanceof MTEMultiBlockBase machine) || !GtsrStructureRecovery.applies(machine)) return;
-        GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(machine);
-        if (recovery != null) {
-            recovery.unknownPiece(machine);
-            // Direct checkers can be used without Enhanced's per-piece hooks. Only the formal errors own the verdict.
-            if (recovery.checking && recovery.checkErrors == errors) GtsrStructureRecovery.markUnknown(machine);
-        }
-        success = false;
-        if (errors != null && !errors.contains(StructureErrorRegistry.BLOCK_NOT_LOADED))
-            errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
-        cir.setReturnValue(false);
     }
 
     /**

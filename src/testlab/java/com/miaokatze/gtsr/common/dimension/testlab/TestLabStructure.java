@@ -17,6 +17,7 @@ import net.minecraft.world.WorldServer;
 
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomStructure;
 import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
@@ -25,6 +26,7 @@ import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
+import com.miaokatze.gtsr.common.structure.MachineShape;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -89,6 +91,11 @@ final class TestLabStructure {
                 MegaSteamTurbineStructureDef.HORIZONTAL_OFFSET,
                 MegaSteamTurbineStructureDef.VERTICAL_OFFSET,
                 MegaSteamTurbineStructureDef.DEPTH_OFFSET);
+        } else if (ControllerRevision.isNewMeta(tile.getMetaTileID())) {
+            ControllerRevision revision = ControllerRevision.byMeta(tile.getMetaTileID());
+            MachineShape.Offsets offsets = MachineShape.of(revision)
+                .offsets("main");
+            piece("main", offsets.a(), offsets.b(), offsets.c());
         } else if (motionShape && controller instanceof com.miaokatze.gtsr.common.machinevisual.MachineVisualHost visual
             && (visual.visualDefinition().id.equals("air_compressor")
                 || visual.visualDefinition().id.equals("atmospheric_centrifuge"))) {
@@ -201,8 +208,7 @@ final class TestLabStructure {
             IGregTechTileEntity hatch = TestLabFixtures.machine(world, cell.x, cell.y, cell.z, metaId);
             boolean accepted;
             if (hatch.getMetaTileEntity() instanceof com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch) {
-                // Redstone compatibility belongs to StructureCheckerMixin.visit, not to element.check or
-                // the controller's hatch lists. Ask the real complete checker to form and bind it.
+                // Redstone binding is committed only after the complete structure succeeds.
                 accepted = TestLabStructure.checkStructure(controller, tile)
                     && ((com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch) hatch.getMetaTileEntity())
                         .getController() == controller;

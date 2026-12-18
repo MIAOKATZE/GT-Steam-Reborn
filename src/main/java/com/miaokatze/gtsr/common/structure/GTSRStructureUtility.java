@@ -3,22 +3,36 @@
 
 package com.miaokatze.gtsr.common.structure;
 
-import static gregtech.api.util.GTStructureUtility.fillStructureWithWater;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
+import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 
 import net.minecraft.block.Block;
 
-import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
-import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
+import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
+import com.miaokatze.gtsr.common.api.compat.IGTSRRedstoneHatchCheck;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
 
 /** Shared structure catalog and mechanical-casing policy for non-critical machines. */
 public final class GTSRStructureUtility {
 
     private GTSRStructureUtility() {}
+
+    /** Redstone is optional and never replaces a required material, window or air cell. */
+    public static <T> IStructureElement<T> withRedstoneHatch(IStructureElement<T> port) {
+        return ofChain(port, ofHatchAdder((machine, tile, texture) -> {
+            if (!(tile.getMetaTileEntity() instanceof MTEGTSRRedstoneHatch hatch)
+                || !(machine instanceof IGTSRRedstoneHatchCheck owner)) return false;
+            GTSRRedstoneHatchCheck check = owner.getGTSRRedstoneHatchCheck();
+            if (check.isChecking() && check.visit(hatch) > GTSRRedstoneHatchCheck.LIMIT) return false;
+            if (machine instanceof IGTSRHatchCasingProvider casing) {
+                hatch.applyStructureTexture(casing.getGTSRHatchCasingTextureIndex());
+            }
+            return true;
+        }, 0, 1));
+    }
 
     /** The machine spawns its singularity at runtime; hints and builders leave this cell alone. */
     public static <T> IStructureElementCheckOnly<T> singularityLocator() {
@@ -38,23 +52,10 @@ public final class GTSRStructureUtility {
         return Math.min(minimumCasings(shellPositions), Math.max(0, shellPositions - Math.max(0, requiredPorts)));
     }
 
-    public static int minimumCasings(IStructureDefinition<?> definition, String piece, int legacyMinimum) {
-        if (!(definition instanceof ReviewedStructure<?>reviewed)) return legacyMinimum;
+    public static int minimumCasings(MachineShape shape, String piece, int legacyMinimum) {
+        if (shape == null) return legacyMinimum;
         // The native casing callback also sees the reviewed shell positions that disallow hatches.
-        return reviewed.count(piece, "fixed") + minimumCasings(reviewed.count(piece, "port"));
-    }
-
-    public static boolean fillReviewedWater(ReviewedStructure<?> reviewed, String piece, IGregTechTileEntity tile,
-        ExtendedFacing facing, char water) {
-        Offsets offsets = reviewed.offsets(piece);
-        return fillStructureWithWater(
-            tile,
-            facing,
-            reviewed.materialShape(piece, "native:" + water, water),
-            offsets.a(),
-            offsets.b(),
-            offsets.c(),
-            water);
+        return shape.count(piece, "fixed") + minimumCasings(shape.count(piece, "port"));
     }
 
     public static boolean hasMinimumCasings(int actualCasings, int shellPositions) {

@@ -10,8 +10,8 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.fillReviewedWater;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -66,9 +66,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
@@ -158,8 +158,8 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         { " E   E ", "EBA~ABE", " AFFFA ", " AFFFA ", " AFFFA ", "EBAAABE", " E   E " },
         { " E   E ", "EBDDDBE", " DDDDD ", " DDDDD ", " DDDDD ", "EBDDDBE", " E   E " } };
 
-    private static IStructureDefinition<MTELargeGeothermalSteamBoiler> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTELargeGeothermalSteamBoiler> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTELargeGeothermalSteamBoiler> legacyDefinition;
+    private static IStructureDefinition<MTELargeGeothermalSteamBoiler> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static final NumberFormat numberFormat = NumberFormat.getNumberInstance();
 
@@ -400,20 +400,41 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         return (byte) ((heatQuantized << 3) | encodedTier);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER)
+            : null;
+    }
+
     @Override
     public IStructureDefinition<MTELargeGeothermalSteamBoiler> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTELargeGeothermalSteamBoiler>builder()
-                .addChannel(
-                    "casing",
-                    1,
-                    OrdinarySteamMaterials.casingChoices()
-                        .size())
-                .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-                .addElement(
-                    'A',
+    private IStructureDefinition<MTELargeGeothermalSteamBoiler> createStructureDefinition(MachineShape shape) {
+        final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
+
+        StructureDefinition.Builder<MTELargeGeothermalSteamBoiler> builder = StructureDefinition
+            .<MTELargeGeothermalSteamBoiler>builder()
+            .addChannel(
+                "casing",
+                1,
+                OrdinarySteamMaterials.casingChoices()
+                    .size());
+        if (shape != null) {
+            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
+        } else {
+            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        }
+        return builder
+            .addElement(
+                'A',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTELargeGeothermalSteamBoiler.class).atLeast(InputHatch)
                             .casingIndex(bronzeCasingIndex)
@@ -447,90 +468,79 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
                                         (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                             if (tier > t.mSetTier) t.mSetTier = tier;
                                         },
-                                        (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))))
-                .addElement(
-                    'B',
-                    // v1.10.62：ofChain 双分支 → ofBlocksTiered（与 A/E 同构，共享 mSetTier getter/setter）：
-                    // StructureLib 语义保证同元素同 tier，青铜混入钢结构即拒（等级2 全钢）
-                    onElementPass(
-                        MTELargeGeothermalSteamBoiler::onCasingAdded,
+                                        (MTELargeGeothermalSteamBoiler t) -> t.mSetTier)))))))
+            .addElement(
+                'B',
+                // v1.10.62：ofChain 双分支 → ofBlocksTiered（与 A/E 同构，共享 mSetTier getter/setter）：
+                // StructureLib 语义保证同元素同 tier，青铜混入钢结构即拒（等级2 全钢）
+                onElementPass(
+                    MTELargeGeothermalSteamBoiler::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeGeothermalSteamBoiler::getGearTier,
+                            OrdinarySteamMaterials.gearChoices(),
+                            -1,
+                            (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
+                                if (tier > t.mSetTier) t.mSetTier = tier;
+                            },
+                            (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
+            .addElement(
+                'C',
+                onElementPass(
+                    MTELargeGeothermalSteamBoiler::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeGeothermalSteamBoiler::getPipeTier,
+                            OrdinarySteamMaterials.pipeChoices(),
+                            -1,
+                            (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
+                                if (tier > t.mSetTier) t.mSetTier = tier;
+                            },
+                            (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
+            .addElement(
+                'D',
+                onElementPass(
+                    MTELargeGeothermalSteamBoiler::onCasingAdded,
+                    FireboxEffects.element(
                         withChannel(
                             "casing",
                             ofBlocksTiered(
-                                MTELargeGeothermalSteamBoiler::getGearTier,
-                                OrdinarySteamMaterials.gearChoices(),
+                                MTELargeGeothermalSteamBoiler::getFireboxTier,
+                                OrdinarySteamMaterials.fireboxChoices(),
                                 -1,
                                 (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
                                     if (tier > t.mSetTier) t.mSetTier = tier;
                                 },
-                                (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
-                .addElement(
-                    'C',
-                    onElementPass(
-                        MTELargeGeothermalSteamBoiler::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTELargeGeothermalSteamBoiler::getPipeTier,
-                                OrdinarySteamMaterials.pipeChoices(),
-                                -1,
-                                (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
-                                    if (tier > t.mSetTier) t.mSetTier = tier;
-                                },
-                                (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
-                .addElement(
-                    'D',
-                    onElementPass(
-                        MTELargeGeothermalSteamBoiler::onCasingAdded,
-                        FireboxEffects.element(
-                            withChannel(
-                                "casing",
-                                ofBlocksTiered(
-                                    MTELargeGeothermalSteamBoiler::getFireboxTier,
-                                    OrdinarySteamMaterials.fireboxChoices(),
-                                    -1,
-                                    (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
-                                        if (tier > t.mSetTier) t.mSetTier = tier;
-                                    },
-                                    (MTELargeGeothermalSteamBoiler t) -> t.mSetTier)))))
-                .addElement(
-                    'E',
-                    onElementPass(
-                        MTELargeGeothermalSteamBoiler::onCasingAdded,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTELargeGeothermalSteamBoiler::getFrameTier,
-                                OrdinarySteamMaterials.frameChoices(),
-                                -1,
-                                (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
-                                    if (tier > t.mSetTier) t.mSetTier = tier;
-                                },
-                                (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
-                .addElement(
-                    'F',
-                    ofChain(
-                        // 水位：泥土位可被水替代（洗矿机同款机制），否则接受空气（注水前）
-                        ofAnyWater(false),
-                        isAir()))
-                .addElement('G', isAir())
-                .addElement('-', isAir())
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.LARGE_GEOTHERMAL_STEAM_BOILER.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                t -> t.mSetTier);
-        }
-        return REVIEWED_DEFINITION;
+                                (MTELargeGeothermalSteamBoiler t) -> t.mSetTier)))))
+            .addElement(
+                'E',
+                onElementPass(
+                    MTELargeGeothermalSteamBoiler::onCasingAdded,
+                    withChannel(
+                        "casing",
+                        ofBlocksTiered(
+                            MTELargeGeothermalSteamBoiler::getFrameTier,
+                            OrdinarySteamMaterials.frameChoices(),
+                            -1,
+                            (MTELargeGeothermalSteamBoiler t, Integer tier) -> {
+                                if (tier > t.mSetTier) t.mSetTier = tier;
+                            },
+                            (MTELargeGeothermalSteamBoiler t) -> t.mSetTier))))
+            .addElement(
+                'F',
+                ofChain(
+                    // 水位：泥土位可被水替代（洗矿机同款机制），否则接受空气（注水前）
+                    ofAnyWater(false),
+                    isAir()))
+            .addElement('G', isAir())
+            .addElement('-', isAir())
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     private void onCasingAdded() {
@@ -613,7 +623,7 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
             mSetTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -798,16 +808,15 @@ public class MTELargeGeothermalSteamBoiler extends MTEGTSRMultiBlockBase<MTELarg
         }
 
         if (mMachine && !GtsrStructureRecovery.isUnknownStructurePause(this) && needsWaterFill && aTick % 20 == 0) {
-            needsWaterFill = getStructureDefinition() instanceof ReviewedStructure<?>reviewed
-                ? !fillReviewedWater(reviewed, STRUCTURE_PIECE_MAIN, aBaseMetaTileEntity, getExtendedFacing(), 'F')
-                : !GTStructureUtility.fillStructureWithWater(
-                    aBaseMetaTileEntity,
-                    getExtendedFacing(),
-                    transpose(SHAPE_MAIN),
-                    HORIZONTAL_OFF_SET,
-                    VERTICAL_OFF_SET,
-                    DEPTH_OFF_SET,
-                    'F');
+            Offsets origin = mainOffsets();
+            needsWaterFill = !GTStructureUtility.fillStructureWithWater(
+                aBaseMetaTileEntity,
+                getExtendedFacing(),
+                machineShape() == null ? transpose(SHAPE_MAIN) : machineShape().layers(STRUCTURE_PIECE_MAIN),
+                origin.a(),
+                origin.b(),
+                origin.c(),
+                'F');
         }
 
         if (aTick % 20 == 0) {

@@ -19,8 +19,8 @@ import net.minecraft.block.Block;
 import com.google.gson.Gson;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.PieceSummary;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape.PieceSummary;
 
 /** Sparse, normalized geometry produced by tools/export_reviewed_structures.mjs. */
 final class ReviewedGeometry {
@@ -68,29 +68,14 @@ final class ReviewedGeometry {
     }
 
     String pieceName(int length) {
-        if (dynamicChannel.isEmpty()) return ReviewedStructure.MAIN;
+        if (dynamicChannel.isEmpty()) return MachineShape.MAIN;
         if (length < minLength || length > maxLength) throw new NoSuchElementException(id + " length " + length);
-        return ReviewedStructure.MAIN + '-' + length;
+        return MachineShape.MAIN + '-' + length;
     }
 
     Piece piece(String name) {
         for (Piece piece : pieces) if (piece.name.equals(name)) return piece;
         throw new NoSuchElementException(id + ": " + name);
-    }
-
-    int[] localBounds() {
-        int minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE;
-        int minB = Integer.MAX_VALUE, maxB = Integer.MIN_VALUE;
-        int minC = Integer.MAX_VALUE, maxC = Integer.MIN_VALUE;
-        for (Piece piece : pieces) {
-            minA = Math.min(minA, -piece.offset[0]);
-            maxA = Math.max(maxA, piece.size[0] - 1 - piece.offset[0]);
-            minB = Math.min(minB, -piece.offset[1]);
-            maxB = Math.max(maxB, piece.size[1] - 1 - piece.offset[1]);
-            minC = Math.min(minC, -piece.offset[2]);
-            maxC = Math.max(maxC, piece.size[2] - 1 - piece.offset[2]);
-        }
-        return new int[] { minA, maxA, minB, maxB, minC, maxC };
     }
 
     static final class Piece {
@@ -180,9 +165,6 @@ final class ReviewedGeometry {
         boolean decorated;
         Selection selection;
 
-        boolean afterTierResolution() {
-            return role.equals("glass") || selection != null;
-        }
     }
 
     static final class Selection {

@@ -10,6 +10,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -41,8 +42,8 @@ import com.miaokatze.gtsr.common.blocks.SingularityPreset;
 import com.miaokatze.gtsr.common.gui.MTEDenseStateManipulatorGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import bartworks.system.material.Werkstoff;
@@ -80,8 +81,8 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
     private static final long DENSE_COMPRESSION_RATIO = 1000L;
 
-    private static IStructureDefinition<MTEDenseStateManipulator> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTEDenseStateManipulator> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEDenseStateManipulator> legacyDefinition;
+    private static IStructureDefinition<MTEDenseStateManipulator> definition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static Block TIER2_FRAME_BLOCK;
     private static Integer TIER2_FRAME_META;
@@ -302,38 +303,41 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         return TIER2_GLASS_BLOCK;
     }
 
-    private static IStructureDefinition<MTEDenseStateManipulator> createStructureDefinition() {
+    private static IStructureDefinition<MTEDenseStateManipulator> createStructureDefinition(MachineShape shape) {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 6);
-        return StructureDefinition.<MTEDenseStateManipulator>builder()
-            .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-            .addElement('A', ofBlock(getTier2GlassBlock(), 3))
+        var builder = StructureDefinition.<MTEDenseStateManipulator>builder();
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        return builder.addElement('A', ofBlock(getTier2GlassBlock(), 3))
             .addElement('B', ofBlock(getTier2FrameBlock(), getTier2FrameMeta()))
             .addElement('C', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings"), 15))
             .addElement('D', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings4"), 7))
             .addElement(
                 'E',
-                ofChain(
-                    buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamInput)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.FuelInputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamInputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamOutputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamOutputHatch)
-                        .casingIndex(casingIndex)
-                        .hint(2)
-                        .build(),
-                    onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6))))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamInput)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.FuelInputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamInputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamOutputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTEDenseStateManipulator.class)
+                            .atLeast(SingularityHatchElement.SteamOutputHatch)
+                            .casingIndex(casingIndex)
+                            .hint(2)
+                            .build(),
+                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6)))))
             .addElement('F', singularityLocator())
             .addElement('-', isAir())
             .build();
@@ -342,21 +346,25 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        IStructureDefinition<MTEDenseStateManipulator> selected = STRUCTURE_DEFINITION;
-        if (ControllerRevision.isNew(mName)) {
-            if (REVIEWED_DEFINITION == null) {
-                REVIEWED_DEFINITION = ReviewedStructure
-                    .create(ControllerRevision.DENSE_STATE_MANIPULATOR.designId(), STRUCTURE_DEFINITION);
-            }
-            selected = REVIEWED_DEFINITION;
+        MachineShape shape = machineShape();
+        IStructureDefinition<?> selected;
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            selected = definition;
+        } else {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            selected = legacyDefinition;
         }
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.DENSE_STATE_MANIPULATOR) : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -390,7 +398,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

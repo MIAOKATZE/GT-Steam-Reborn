@@ -92,8 +92,14 @@ public final class RecoveryMixinTransformContracts {
             if (name.equals("gregtech.api.metatileentity.BaseMetaTileEntity")) {
                 for (String selector : new String[] { "setMetaTileEntity", "setFrontFacing", "setInitialValuesAsNBT",
                     "onMachineBlockUpdate", "readFromNBT", "validate", "invalidate", "onUnload" }) {
+                    String alias = switch (selector) {
+                        case "readFromNBT" -> "func_145839_a";
+                        case "validate" -> "func_145829_t";
+                        case "invalidate" -> "func_145843_s";
+                        default -> selector;
+                    };
                     var method = node.methods.stream()
-                        .filter(m -> m.name.equals(selector))
+                        .filter(m -> m.name.equals(selector) || m.name.equals(alias))
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("Missing actual GT lifecycle " + selector));
                     if (Arrays.stream(method.instructions.toArray())
@@ -127,33 +133,17 @@ public final class RecoveryMixinTransformContracts {
                     long remaining = Arrays.stream(actual.instructions.toArray())
                         .filter(i -> i instanceof MethodInsnNode && ((MethodInsnNode) i).name.equals("iterate"))
                         .count();
-                    long returns = Arrays.stream(source.instructions.toArray())
-                        .filter(i -> i.getOpcode() == Opcodes.IRETURN)
-                        .count();
-                    long hooks = Arrays.stream(actual.instructions.toArray())
-                        .filter(
-                            i -> i instanceof MethodInsnNode
-                                && ((MethodInsnNode) i).name.contains("gtsr$incompletePiece"))
-                        .count();
-                    if (nativeSites != 2 || wrappers != nativeSites || remaining != 0 || hooks < returns)
+                    long expected = desc.contains("Ljava/util/List;") ? 1 : 0;
+                    if (nativeSites != 2 || wrappers != expected || remaining != nativeSites - expected)
                         throw new AssertionError(
-                            "Incomplete overload " + desc
+                            "Unexpected checkPiece hook count " + desc
                                 + " native="
                                 + nativeSites
                                 + " wrappers="
                                 + wrappers
-                                + " unguarded="
-                                + remaining
-                                + " returnHooks="
-                                + hooks
-                                + "/"
-                                + returns);
-                    System.out.println(
-                        "PASS actual checkPiece overload " + desc
-                            + " guardedIterates="
-                            + wrappers
-                            + " returnHooks="
-                            + hooks);
+                                + " untouched="
+                                + remaining);
+                    System.out.println("PASS actual checkPiece overload " + desc + " guardedIterates=" + wrappers);
                 }
             }
             if (name.endsWith(".MTEMultiBlockBase")) {

@@ -10,11 +10,11 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -50,9 +50,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 import gregtech.api.GregTechAPI;
@@ -234,8 +234,8 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
     private static final int HORIZONTAL_OFF_SET = 1;
     private static final int VERTICAL_OFF_SET = 5;
     private static final int DEPTH_OFF_SET = 0;
-    private static IStructureDefinition<MTELargeCokeOven> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTELargeCokeOven> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTELargeCokeOven> legacyDefinition;
+    private static IStructureDefinition<MTELargeCokeOven> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public MTELargeCokeOven(int aID, String aName, String aNameRegional) {
@@ -315,64 +315,70 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
         return OrdinarySteamMaterials.frameRank(block, meta);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.LARGE_COKE_OVEN) : null;
+    }
+
     @Override
     public IStructureDefinition<MTELargeCokeOven> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.LARGE_COKE_OVEN.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.emptyMap(),
-                t -> t.mTier);
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
         }
-        return REVIEWED_DEFINITION;
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     /** All tiered parts share one material rank. */
-    private static IStructureDefinition<MTELargeCokeOven> createStructureDefinition() {
+    private static IStructureDefinition<MTELargeCokeOven> createStructureDefinition(MachineShape shape) {
         final int bronzeCasingIndex = ((BlockCasings1) GregTechAPI.sBlockCasings1).getTextureIndex(10);
 
-        return StructureDefinition.<MTELargeCokeOven>builder()
+        StructureDefinition.Builder<MTELargeCokeOven> builder = StructureDefinition.<MTELargeCokeOven>builder()
             .addChannel(
                 "casing",
                 1,
                 OrdinarySteamMaterials.casingChoices()
-                    .size())
-            .addShape(
+                    .size());
+        if (shape != null) {
+            shape.addTo(builder, t -> t.mTier, (t, level) -> t.mTier = level);
+        } else {
+            builder.addShape(
                 STRUCTURE_PIECE_MAIN,
                 transpose(
                     new String[][] { { "   GFFF", "    F F", "   GFFF" }, { "   GFFF", "    F F", "   GFFF" },
                         { "BBBGFFF", "BBBBF F", "BBBGFFF" }, { "BBBGFFF", "BCCCC F", "BBBGFFF" },
                         { "BBBGFFF", "BCCCC F", "BBBGFFF" }, { "B~BGFFF", "BCCCC F", "BBBGFFF" },
-                        { "BBBGEEE", "BBBDEEE", "BBBGEEE" } }))
+                        { "BBBGEEE", "BBBDEEE", "BBBGEEE" } }));
+        }
+        return builder
             .addElement(
                 'B',
-                ofChain(
-                    buildHatchAdder(MTELargeCokeOven.class)
-                        .atLeast(CokeOvenHatchElement.InputBus, CokeOvenHatchElement.OutputBus)
-                        .casingIndex(bronzeCasingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTELargeCokeOven.class).atLeast(OutputHatch)
-                        .casingIndex(bronzeCasingIndex)
-                        .hint(1)
-                        .build(),
-                    onElementPass(
-                        t -> t.mMechanicalCasingCount++,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTELargeCokeOven::getCasingTier,
-                                OrdinarySteamMaterials.casingChoices(),
-                                -1,
-                                (MTELargeCokeOven t, Integer tier) -> t.mTier = tier,
-                                (MTELargeCokeOven t) -> t.mTier)))))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTELargeCokeOven.class)
+                            .atLeast(CokeOvenHatchElement.InputBus, CokeOvenHatchElement.OutputBus)
+                            .casingIndex(bronzeCasingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTELargeCokeOven.class).atLeast(OutputHatch)
+                            .casingIndex(bronzeCasingIndex)
+                            .hint(1)
+                            .build(),
+                        onElementPass(
+                            t -> t.mMechanicalCasingCount++,
+                            withChannel(
+                                "casing",
+                                ofBlocksTiered(
+                                    MTELargeCokeOven::getCasingTier,
+                                    OrdinarySteamMaterials.casingChoices(),
+                                    -1,
+                                    (MTELargeCokeOven t, Integer tier) -> t.mTier = tier,
+                                    (MTELargeCokeOven t) -> t.mTier))))))
             .addElement(
                 'C',
                 withChannel(
@@ -499,7 +505,7 @@ public class MTELargeCokeOven extends MTEGTSRMultiBlockBase<MTELargeCokeOven>
             mTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

@@ -4,28 +4,24 @@
 package com.miaokatze.gtsr.common.machine;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
+import static gregtech.api.util.GTStructureUtility.ofFrame;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nullable;
 
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-
-import org.apache.commons.lang3.tuple.Pair;
 
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -43,8 +39,8 @@ import com.miaokatze.gtsr.common.gui.MTESteamSingularityEntanglerGui;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
@@ -76,14 +72,9 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     /** 结构崩解失稳阈值（%）：>100 触发结构崩解爆炸链 */
     private static final double INSTABILITY_COLLAPSE_THRESHOLD = 100.0d;
 
-    private static IStructureDefinition<MTESteamSingularityEntangler> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTESteamSingularityEntangler> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTESteamSingularityEntangler> legacyDefinition;
+    private static IStructureDefinition<MTESteamSingularityEntangler> definition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-
-    private int mCasingTierA = -1;
-    private int mCasingTierB = -1;
-    private int mCasingTierC = -1;
-    private int mCasingTierD = -1;
 
     public MTESteamSingularityEntangler(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -195,384 +186,321 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
         return GTSRRecipeMaps.steamSingularityEntanglerRecipes;
     }
 
-    @Nullable
-    private static Integer getCasingTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 0) return 1;
-        return null;
-    }
-
-    @Nullable
-    private static Integer getPipeTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockCasings2 && meta == 13) return 1;
-        return null;
-    }
-
-    @Nullable
-    private static Integer getFrameTier(Block block, int meta) {
-        if (block == GregTechAPI.sBlockFrames && meta == Materials.Steel.mMetaItemSubID) return 1;
-        return null;
-    }
-
-    @Nullable
-    private static Integer getGlassTier(Block block, int meta) {
-        if (block == GTVersionCompat.getReinforcedGlassBlock() && meta == GTVersionCompat.getReinforcedGlassMeta()) {
-            return 1;
-        }
-        return null;
-    }
-
-    private static IStructureDefinition<MTESteamSingularityEntangler> createStructureDefinition() {
+    private static IStructureDefinition<MTESteamSingularityEntangler> createStructureDefinition(MachineShape shape) {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
-        List<Pair<Block, Integer>> casingTiers = new ArrayList<>();
-        casingTiers.add(Pair.of(GregTechAPI.sBlockCasings2, 0));
-        List<Pair<Block, Integer>> pipeTiers = new ArrayList<>();
-        pipeTiers.add(Pair.of(GregTechAPI.sBlockCasings2, 13));
-        List<Pair<Block, Integer>> frameTiers = new ArrayList<>();
-        frameTiers.add(Pair.of(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID));
-        List<Pair<Block, Integer>> glassTiers = new ArrayList<>();
-        glassTiers.add(Pair.of(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()));
-        return StructureDefinition.<MTESteamSingularityEntangler>builder()
-            .addChannel("casing", 1, casingTiers.size())
-            .addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] {
-                        { "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                AAAAA         ", "               AAAAAAA        ",
-                            "              AAADDDAAA       ", "              AADDDDDAA       ",
-                            "              AADDDDDAA       ", "              AADDDDDAA       ",
-                            "              AAADDDAAA       ", "               AAAAAAA        ",
-                            "                AAAAA         ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                AAAAA         ", "              AAAAAAAAA       ",
-                            "             AAA-----AAA      ", "             AA-------AA      ",
-                            "            AA--C---C--AA     ", "            AA---------AA     ",
-                            "            AA---------AA     ", "            AA---------AA     ",
-                            "            AA--C---C--AA     ", "             AA-------AA      ",
-                            "             AAA-----AAA      ", "              AAAAAAAAA       ",
-                            "                AAAAA         ", "                              ",
-                            "                              ", "                              ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                              ", "                              ",
-                            "                AAAAA         ", "              AAAAAAAAA       ",
-                            "            AAAA-----AAAA     ", "            AA---------AA     ",
-                            "           AA-----------AA    ", "           AA-----------AA    ",
-                            "          AA----C---C----AA   ", "          AA-------------AA   ",
-                            "          AA-------------AA   ", "          AA-------------AA   ",
-                            "          AA----C---C----AA   ", "           AA-----------AA    ",
-                            "           AA-----------AA    ", "            AA---------AA     ",
-                            "            AAAA-----AAAA     ", "              AAAAAAAAA       ",
-                            "                AAAAA         ", "                              ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                              ", "                BBBBB         ",
-                            "              BBAAAAABB       ", "            BBAAAAAAAAABB     ",
-                            "           BAAAA-----AAAAB    ", "           BAA---------AAB    ",
-                            "          BAA-----------AAB   ", "          BAA-----------AAB   ",
-                            "         BAA----C---C----AAB  ", "         BAA-------------AAB  ",
-                            "         BAA-------------AAB  ", "         BAA-------------AAB  ",
-                            "         BAA----C---C----AAB  ", "          BAA-----------AAB   ",
-                            "          BAA-----------AAB   ", "           BAA---------AAB    ",
-                            "           BAAAA-----AAAAB    ", "            BBAAAAAAAAABB     ",
-                            "              BBAAAAABB       ", "                BBBBB         ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                              ", "                AAAAA         ",
-                            "              AA-----AA       ", "            AA---------AA     ",
-                            "           A-------------A    ", "           A-------------A    ",
-                            "          A---------------A   ", "          A---------------A   ",
-                            "         A------C---C------A  ", "         A-----------------A  ",
-                            "         A-----------------A  ", "         A-----------------A  ",
-                            "         A------C---C------A  ", "          A---------------A   ",
-                            "          A---------------A   ", "           A-------------A    ",
-                            "           A-------------A    ", "            AA---------AA     ",
-                            "              AA-----AA       ", "                AAAAA         ",
-                            "                              ", "                              " },
-                        { "                              ", "                              ",
-                            "                BBBBB         ", "              BBAAAAABB       ",
-                            "            BBAA-----AABB     ", "           BAA---------AAB    ",
-                            "          BA-------------AB   ", "          BA-------------AB   ",
-                            "         BA---------------AB  ", "         BA---------------AB  ",
-                            "        BA------C---C------AB ", "        BA-----------------AB ",
-                            "        BA-----------------AB ", "        BA-----------------AB ",
-                            "        BA------C---C------AB ", "         BA---------------AB  ",
-                            "         BA---------------AB  ", "          BA-------------AB   ",
-                            "          BA-------------AB   ", "           BAA---------AAB    ",
-                            "            BBAA-----AABB     ", "              BBAAAAABB       ",
-                            "                BBBBB         ", "                              " },
-                        { "                              ", "                              ",
-                            "                AAAAA         ", "              AA --- AA       ",
-                            "            AA---------AA     ", "           A-------------A    ",
-                            "          A---------------A   ", "          A---------------A   ",
-                            "         A-----------------A  ", "         A-----------------A  ",
-                            "        A-------C---C------ A ", "        A-------------------A ",
-                            "        A-------------------A ", "        A-------------------A ",
-                            "        A ------C---C------ A ", "         A-----------------A  ",
-                            "         A-----------------A  ", "          A---------------A   ",
-                            "          A---------------A   ", "           A-------------A    ",
-                            "            AA---------AA     ", "              AA --- AA       ",
-                            "                AAAAA         ", "                              " },
-                        { "                              ", "                BAAAB         ",
-                            "              BBAAAAABB       ", "            BBAA --- AABB     ",
-                            "  DDD      BAA---------AAB    ", "  DDD     BA-------------AB   ",
-                            "  DDD    BA---------------AB  ", "  DDD    BA---------------AB  ",
-                            "  DDD   BA-----------------AB ", "  DDD   BA-----------------AB ",
-                            "  DDD  BA-------C---C------ AB", "  DDDDDAA-------------------AA",
-                            "  DDDDDAA-------------------AA", "  DDDDDAA-------------------AA",
-                            "       BA ------C---C------ AB", "        BA-----------------AB ",
-                            "        BA-----------------AB ", "         BA---------------AB  ",
-                            "         BA---------------AB  ", "          BA-------------AB   ",
-                            "           BAA---------AAB    ", "            BBAA --- AABB     ",
-                            "              BBAAAAABB       ", "                BAAAB         " },
-                        { "                              ", "                ADDDA         ",
-                            "              AAC---CAA       ", "  DDD       AA--C---C--AA     ",
-                            " DBBBD     A----C---C----A    ", " DBBBD    A-----C---C-----A   ",
-                            " DBBBD   A------C---C------A  ", " DBBBD   A------C---C------A  ",
-                            " DBBBD  A-------C---C-------A ", " DBBBD  A-------C---C-------A ",
-                            " DBBBDDACCCCCCCCCCCCCCCCCCCCCA", " DBBBBBB--------C---C--------D",
-                            " DBBBBBB--------C---C--------D", " DBBBBBB--------C---C--------D",
-                            "  DDDDDACCCCCCCCCCCCCCCCCCCCCA", "        A-------C---C-------A ",
-                            "        A-------C---C-------A ", "         A------C---C------A  ",
-                            "         A------C---C------A  ", "          A-----C---C-----A   ",
-                            "           A----C---C----A    ", "            AA--C---C--AA     ",
-                            "              AAC---CAA       ", "                ADDDA         " },
-                        { "                              ", "               ADDDDDA        ",
-                            "  DDD         AA-----AA       ", " DBBBD      AA---------AA     ",
-                            "DB---BD    A-------------A    ", "DB---BD   A---------------A   ",
-                            "DB---BD  A-----------------A  ", "DB---BD  A-----------------A  ",
-                            "DB---BD A-------------------A ", "DB---BDAA-------------------AA",
-                            "DB---BBB--------C---C--------D", "DB---------------------------D",
-                            "DB---------------------------D", "DB---------------------------D",
-                            " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
-                            "        A-------------------A ", "         A-----------------A  ",
-                            "         A-----------------A  ", "          A---------------A   ",
-                            "           A-------------A    ", "            AA---------AA     ",
-                            "              AA-----AA       ", "               ADDDDDA        " },
-                        { "                              ", "              AADDDDDAA       ",
-                            "  DDD       AAAA-----AAAA     ", " DBBBD     AAA---------AAA    ",
-                            "DB---BD   AA-------------AA   ", "DB---BD  AA---------------AA  ",
-                            "DB---BD AA-----------------AA ", "DB---BD BA-----------------AA ",
-                            "DB---BDAA-------------------AA", "DB---BDAA-------------------AA",
-                            "DB---BBB--------C---C--------D", "DB---------------------------D",
-                            "DB----------------E----------D", "DB---------------------------D",
-                            " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
-                            "       AA-------------------AA", "        AA-----------------AA ",
-                            "        AA-----------------A  ", "         AA---------------A   ",
-                            "          AA-------------AA   ", "           AAA---------AAA    ",
-                            "            AAAA-----AAAA     ", "              AADDDDDAA       " },
-                        { "                              ", "               ADDDDDA        ",
-                            "  DDD         AA-----AA       ", " DBBBD      AA---------AA     ",
-                            "DB---BD   CA-------------AC   ", "DB---BD   A---------------A   ",
-                            "DB---BD  A-----------------A  ", "DB---BD  A-----------------A  ",
-                            "DB---BD A-------------------A ", "DB---BDAA-------------------AA",
-                            "DB---BBB--------C---C--------D", "DB---------------------------D",
-                            "DB---------------------------D", "DB---------------------------D",
-                            " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
-                            "        A-------------------A ", "         A-----------------A  ",
-                            "         A-----------------A  ", "          A---------------A   ",
-                            "          CA-------------AC   ", "            AA---------AA     ",
-                            "              AA-----AA       ", "               ADDDDDA        " },
-                        { "                              ", "               CADDDAC        ",
-                            "  DDD         AAC---CAA       ", " DBBBD      AA--C---C--AA     ",
-                            "DB---BD   CA----C---C--  AC   ", "DB---BD   A-----C---C---- A   ",
-                            "DB---BD  A------C---C----- A  ", " DBBBD   A------C---C----- A  ",
-                            " DBBBD  A ------C---C------ A ", " DBBBD CA ------C---C------ AC",
-                            " DBBBDDACCCCCCCCCCCCCCCCCCCCCA", " DBBBBBB--------C---C--------D",
-                            " DBBBBBB--------C---C--------D", " DBBBBBB--------C---C--------D",
-                            " CDDDDDACCCCCCCCCCCCCCCCCCCCCA", "       CA ------C---C------ AC",
-                            "        A ------C---C------ A ", "         A------C---C------A  ",
-                            "         A------C---C------A  ", "          A-----C---C-----A   ",
-                            "          CA----C---C----AC   ", "            AA--C---C--AA     ",
-                            "              AAC---CAA       ", "               CADDDAC        " },
-                        { "                              ", "               CBAAABC        ",
-                            "  DDD         BBAAAAABB       ", " DBBBD      BBAA-----AABB     ",
-                            "DB---BD   CBAA---------AABC   ", "DB---BD   BA-------------AB   ",
-                            "DB---BD  BA---------------AB  ", " DBBBD   BA---------------AB  ",
-                            "  DDD   BA-----------------AB ", "  DDD  CBA-----------------ABC",
-                            " CDDDC BA-------C---C-------AB", "  DDDDDAA-------------------AA",
-                            "  DDDDDAA-------------------AA", "  DDDDDAA-------------------AA",
-                            " C   C BA-------C---C-------AB", "       CBA-----------------ABC",
-                            "        BA-----------------AB ", "         BA---------------AB  ",
-                            "         BA---------------AB  ", "          BA-------------AB   ",
-                            "          CBAA---------AABC   ", "            BBAA-----AABB     ",
-                            "              BBAAAAABB       ", "               CBAAABC        " },
-                        { "                              ", "               C     C        ",
-                            "  DDD           AAAAA         ", " DBBBD        AA-----AA       ",
-                            "DB---BD   C AA---------AA C   ", "DB---BD    A-------------A    ",
-                            "DB---BD   A---------------A   ", " DBBBD    A---------------A   ",
-                            "  DDD    A-----------------A  ", "       C A-----------------A C",
-                            " C   C  A-------C---C-------A ", "        A-------------------A ",
-                            "        A-------------------A ", "        A-------------------A ",
-                            " C   C  A-------C---C-------A ", "       C A-----------------A C",
-                            "         A-----------------A  ", "          A---------------A   ",
-                            "          A---------------A   ", "           A-------------A    ",
-                            "          C AA---------AA C   ", "              AA-----AA       ",
-                            "                AAAAA         ", "               C     C        " },
-                        { "                              ", "               C     C        ",
-                            "  DDD           BBBBB         ", " DBBBD        BBAAAAABB       ",
-                            "DB---BD   C BBAA-----AABB C   ", "DB---BD    BAA---------AAB    ",
-                            "DB---BD   BA-------------AB   ", " DBBBD    BA-------------AB   ",
-                            "  DDD    BA---------------AB  ", "       C BA---------------AB C",
-                            " C   C  BA------C---C------AB ", "        BA-----------------AB ",
-                            "        BA-----------------AB ", "        BA-----------------AB ",
-                            " C   C  BA------C---C------AB ", "       C BA---------------AB C",
-                            "         BA---------------AB  ", "          BA-------------AB   ",
-                            "          BA-------------AB   ", "           BAA---------AAB    ",
-                            "          C BBAA-----AABB C   ", "              BBAAAAABB       ",
-                            "                BBBBB         ", "               C     C        " },
-                        { "                              ", "               C     C        ",
-                            "  DDD                         ", " DBBBD          AAAAA         ",
-                            "DB---BD   C   AA-----AA   C   ", "DB---BD     AA---------AA     ",
-                            "DB---BD    A-------------A    ", " DBBBD     A-------------A    ",
-                            "  DDD     A---------------A   ", "       C  A---------------A  C",
-                            " C   C   A------C---C------A  ", "         A-----------------A  ",
-                            "         A-----------------A  ", "         A-----------------A  ",
-                            " C   C   A------C---C------A  ", "       C  A---------------A  C",
-                            "          A---------------A   ", "           A-------------A    ",
-                            "           A-------------A    ", "            AA---------AA     ",
-                            "          C   AA-----AA   C   ", "                AAAAA         ",
-                            "                              ", "               C     C        " },
-                        { "                              ", "               C     C        ",
-                            " CAAAC                        ", "DB---BD         BBBBB         ",
-                            "DB---BD   C   BBAAAAABB   C   ", "DB---BD     BBAAAAAAAAABB     ",
-                            "DB---BD    BAAAA-----AAAAB    ", " DBBBD     BAA---------AAB    ",
-                            "  DDD     BAA-----------AAB   ", "       C  BAA-----------AAB  C",
-                            " C   C   BAA----C---C----AAB  ", "         BAA-------------AAB  ",
-                            "         BAA-------------AAB  ", "         BAA-------------AAB  ",
-                            " C   C   BAA----C---C----AAB  ", "       C  BAA-----------AAB  C",
-                            "          BAA-----------AAB   ", "           BAA---------AAB    ",
-                            "           BAAAA-----AAAAB    ", "            BBAAAAAAAAABB     ",
-                            "          C   BBAAAAABB   C   ", "                BBBBB         ",
-                            "                              ", "               C     C        " },
-                        { "                              ", "               C     C        ",
-                            " CA~AC                        ", "DB---BD                       ",
-                            "DB---BD   C     AAAAA     C   ", "DB---BD       AAAAAAAAA       ",
-                            "DB---BD     AAAA-----AAAA     ", " DBBBD      AA---------AA     ",
-                            "  DDD      AA-----------AA    ", "       C   AA-----------AA   C",
-                            " C   C    AA----C---C----AA   ", "          AA-------------AA   ",
-                            "          AA-------------AA   ", "          AA-------------AA   ",
-                            " C   C    AA----C---C----AA   ", "       C   AA-----------AA   C",
-                            "           AA-----------AA    ", "            AA---------AA     ",
-                            "            AAAA-----AAAA     ", "              AAAAAAAAA       ",
-                            "          C     AAAAA     C   ", "                              ",
-                            "                              ", "               C     C        " },
-                        { "                              ", "               C     C        ",
-                            " CAAAC                        ", "DB---BD                       ",
-                            "DB---BD   C               C   ", "DB---BD                       ",
-                            "DB---BD     C   AAAAA   C     ", " DBBBD        AAAAAAAAA       ",
-                            "  DDD        AAA-----AAA      ", "       C     AA-------AA     C",
-                            " C   C      AA--C---C--AA     ", "            AA---------AA     ",
-                            "            AA---------AA     ", "            AA---------AA     ",
-                            " C   C      AA--C---C--AA     ", "       C     AA-------AA     C",
-                            "             AAA ----AAA      ", "              AAAAAAAAA       ",
-                            "            C   AAAAA   C     ", "                              ",
-                            "          C               C   ", "                              ",
-                            "                              ", "               C     C        " },
-                        { "                              ", "  AAA          C     C        ",
-                            " CAAAC                        ", " DBBBD                        ",
-                            " DBBBD    C               C   ", " DBBBD                        ",
-                            " DBBBD      C           C     ", "  DDD                         ",
-                            "                AAAAA         ", "       C       AAAAAAA       C",
-                            " C   C        AAADDDAAA       ", "              AADDDDDAA       ",
-                            "              AADDDDDAA       ", "              AADDDDDAA       ",
-                            " C   C        AAADDDAAA       ", "       C       AAAAAAA       C",
-                            "                AAAAA         ", "                              ",
-                            "            C           C     ", "                              ",
-                            "          C               C   ", "                              ",
-                            "                              ", "               C     C        " },
-                        { " AAAAA                        ", " AAAAA         C     C        ",
-                            " CAAAC                        ", "  DDD                         ",
-                            "  DDD     C               C   ", "  DDD                         ",
-                            "  DDD       C           C     ", "                              ",
-                            "                              ", "       C                     C",
-                            " C   C                        ", "                              ",
-                            "                              ", "                              ",
-                            " C   C                        ", "       C                     C",
-                            "                              ", "                              ",
-                            "            C           C     ", "                              ",
-                            "          C               C   ", "                              ",
-                            "                              ", "               C     C        " } }))
+        var builder = StructureDefinition.<MTESteamSingularityEntangler>builder()
+            .addChannel("casing", 1, 1);
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape(
+            STRUCTURE_PIECE_MAIN,
+            transpose(
+                new String[][] {
+                    { "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                AAAAA         ", "               AAAAAAA        ",
+                        "              AAADDDAAA       ", "              AADDDDDAA       ",
+                        "              AADDDDDAA       ", "              AADDDDDAA       ",
+                        "              AAADDDAAA       ", "               AAAAAAA        ",
+                        "                AAAAA         ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                AAAAA         ", "              AAAAAAAAA       ",
+                        "             AAA-----AAA      ", "             AA-------AA      ",
+                        "            AA--C---C--AA     ", "            AA---------AA     ",
+                        "            AA---------AA     ", "            AA---------AA     ",
+                        "            AA--C---C--AA     ", "             AA-------AA      ",
+                        "             AAA-----AAA      ", "              AAAAAAAAA       ",
+                        "                AAAAA         ", "                              ",
+                        "                              ", "                              ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                              ", "                              ",
+                        "                AAAAA         ", "              AAAAAAAAA       ",
+                        "            AAAA-----AAAA     ", "            AA---------AA     ",
+                        "           AA-----------AA    ", "           AA-----------AA    ",
+                        "          AA----C---C----AA   ", "          AA-------------AA   ",
+                        "          AA-------------AA   ", "          AA-------------AA   ",
+                        "          AA----C---C----AA   ", "           AA-----------AA    ",
+                        "           AA-----------AA    ", "            AA---------AA     ",
+                        "            AAAA-----AAAA     ", "              AAAAAAAAA       ",
+                        "                AAAAA         ", "                              ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                              ", "                BBBBB         ",
+                        "              BBAAAAABB       ", "            BBAAAAAAAAABB     ",
+                        "           BAAAA-----AAAAB    ", "           BAA---------AAB    ",
+                        "          BAA-----------AAB   ", "          BAA-----------AAB   ",
+                        "         BAA----C---C----AAB  ", "         BAA-------------AAB  ",
+                        "         BAA-------------AAB  ", "         BAA-------------AAB  ",
+                        "         BAA----C---C----AAB  ", "          BAA-----------AAB   ",
+                        "          BAA-----------AAB   ", "           BAA---------AAB    ",
+                        "           BAAAA-----AAAAB    ", "            BBAAAAAAAAABB     ",
+                        "              BBAAAAABB       ", "                BBBBB         ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                              ", "                AAAAA         ",
+                        "              AA-----AA       ", "            AA---------AA     ",
+                        "           A-------------A    ", "           A-------------A    ",
+                        "          A---------------A   ", "          A---------------A   ",
+                        "         A------C---C------A  ", "         A-----------------A  ",
+                        "         A-----------------A  ", "         A-----------------A  ",
+                        "         A------C---C------A  ", "          A---------------A   ",
+                        "          A---------------A   ", "           A-------------A    ",
+                        "           A-------------A    ", "            AA---------AA     ",
+                        "              AA-----AA       ", "                AAAAA         ",
+                        "                              ", "                              " },
+                    { "                              ", "                              ",
+                        "                BBBBB         ", "              BBAAAAABB       ",
+                        "            BBAA-----AABB     ", "           BAA---------AAB    ",
+                        "          BA-------------AB   ", "          BA-------------AB   ",
+                        "         BA---------------AB  ", "         BA---------------AB  ",
+                        "        BA------C---C------AB ", "        BA-----------------AB ",
+                        "        BA-----------------AB ", "        BA-----------------AB ",
+                        "        BA------C---C------AB ", "         BA---------------AB  ",
+                        "         BA---------------AB  ", "          BA-------------AB   ",
+                        "          BA-------------AB   ", "           BAA---------AAB    ",
+                        "            BBAA-----AABB     ", "              BBAAAAABB       ",
+                        "                BBBBB         ", "                              " },
+                    { "                              ", "                              ",
+                        "                AAAAA         ", "              AA --- AA       ",
+                        "            AA---------AA     ", "           A-------------A    ",
+                        "          A---------------A   ", "          A---------------A   ",
+                        "         A-----------------A  ", "         A-----------------A  ",
+                        "        A-------C---C------ A ", "        A-------------------A ",
+                        "        A-------------------A ", "        A-------------------A ",
+                        "        A ------C---C------ A ", "         A-----------------A  ",
+                        "         A-----------------A  ", "          A---------------A   ",
+                        "          A---------------A   ", "           A-------------A    ",
+                        "            AA---------AA     ", "              AA --- AA       ",
+                        "                AAAAA         ", "                              " },
+                    { "                              ", "                BAAAB         ",
+                        "              BBAAAAABB       ", "            BBAA --- AABB     ",
+                        "  DDD      BAA---------AAB    ", "  DDD     BA-------------AB   ",
+                        "  DDD    BA---------------AB  ", "  DDD    BA---------------AB  ",
+                        "  DDD   BA-----------------AB ", "  DDD   BA-----------------AB ",
+                        "  DDD  BA-------C---C------ AB", "  DDDDDAA-------------------AA",
+                        "  DDDDDAA-------------------AA", "  DDDDDAA-------------------AA",
+                        "       BA ------C---C------ AB", "        BA-----------------AB ",
+                        "        BA-----------------AB ", "         BA---------------AB  ",
+                        "         BA---------------AB  ", "          BA-------------AB   ",
+                        "           BAA---------AAB    ", "            BBAA --- AABB     ",
+                        "              BBAAAAABB       ", "                BAAAB         " },
+                    { "                              ", "                ADDDA         ",
+                        "              AAC---CAA       ", "  DDD       AA--C---C--AA     ",
+                        " DBBBD     A----C---C----A    ", " DBBBD    A-----C---C-----A   ",
+                        " DBBBD   A------C---C------A  ", " DBBBD   A------C---C------A  ",
+                        " DBBBD  A-------C---C-------A ", " DBBBD  A-------C---C-------A ",
+                        " DBBBDDACCCCCCCCCCCCCCCCCCCCCA", " DBBBBBB--------C---C--------D",
+                        " DBBBBBB--------C---C--------D", " DBBBBBB--------C---C--------D",
+                        "  DDDDDACCCCCCCCCCCCCCCCCCCCCA", "        A-------C---C-------A ",
+                        "        A-------C---C-------A ", "         A------C---C------A  ",
+                        "         A------C---C------A  ", "          A-----C---C-----A   ",
+                        "           A----C---C----A    ", "            AA--C---C--AA     ",
+                        "              AAC---CAA       ", "                ADDDA         " },
+                    { "                              ", "               ADDDDDA        ",
+                        "  DDD         AA-----AA       ", " DBBBD      AA---------AA     ",
+                        "DB---BD    A-------------A    ", "DB---BD   A---------------A   ",
+                        "DB---BD  A-----------------A  ", "DB---BD  A-----------------A  ",
+                        "DB---BD A-------------------A ", "DB---BDAA-------------------AA",
+                        "DB---BBB--------C---C--------D", "DB---------------------------D",
+                        "DB---------------------------D", "DB---------------------------D",
+                        " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
+                        "        A-------------------A ", "         A-----------------A  ",
+                        "         A-----------------A  ", "          A---------------A   ",
+                        "           A-------------A    ", "            AA---------AA     ",
+                        "              AA-----AA       ", "               ADDDDDA        " },
+                    { "                              ", "              AADDDDDAA       ",
+                        "  DDD       AAAA-----AAAA     ", " DBBBD     AAA---------AAA    ",
+                        "DB---BD   AA-------------AA   ", "DB---BD  AA---------------AA  ",
+                        "DB---BD AA-----------------AA ", "DB---BD BA-----------------AA ",
+                        "DB---BDAA-------------------AA", "DB---BDAA-------------------AA",
+                        "DB---BBB--------C---C--------D", "DB---------------------------D",
+                        "DB----------------E----------D", "DB---------------------------D",
+                        " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
+                        "       AA-------------------AA", "        AA-----------------AA ",
+                        "        AA-----------------A  ", "         AA---------------A   ",
+                        "          AA-------------AA   ", "           AAA---------AAA    ",
+                        "            AAAA-----AAAA     ", "              AADDDDDAA       " },
+                    { "                              ", "               ADDDDDA        ",
+                        "  DDD         AA-----AA       ", " DBBBD      AA---------AA     ",
+                        "DB---BD   CA-------------AC   ", "DB---BD   A---------------A   ",
+                        "DB---BD  A-----------------A  ", "DB---BD  A-----------------A  ",
+                        "DB---BD A-------------------A ", "DB---BDAA-------------------AA",
+                        "DB---BBB--------C---C--------D", "DB---------------------------D",
+                        "DB---------------------------D", "DB---------------------------D",
+                        " DBBBBBB--------C---C--------D", "  DDDDDAA-------------------AA",
+                        "        A-------------------A ", "         A-----------------A  ",
+                        "         A-----------------A  ", "          A---------------A   ",
+                        "          CA-------------AC   ", "            AA---------AA     ",
+                        "              AA-----AA       ", "               ADDDDDA        " },
+                    { "                              ", "               CADDDAC        ",
+                        "  DDD         AAC---CAA       ", " DBBBD      AA--C---C--AA     ",
+                        "DB---BD   CA----C---C--  AC   ", "DB---BD   A-----C---C---- A   ",
+                        "DB---BD  A------C---C----- A  ", " DBBBD   A------C---C----- A  ",
+                        " DBBBD  A ------C---C------ A ", " DBBBD CA ------C---C------ AC",
+                        " DBBBDDACCCCCCCCCCCCCCCCCCCCCA", " DBBBBBB--------C---C--------D",
+                        " DBBBBBB--------C---C--------D", " DBBBBBB--------C---C--------D",
+                        " CDDDDDACCCCCCCCCCCCCCCCCCCCCA", "       CA ------C---C------ AC",
+                        "        A ------C---C------ A ", "         A------C---C------A  ",
+                        "         A------C---C------A  ", "          A-----C---C-----A   ",
+                        "          CA----C---C----AC   ", "            AA--C---C--AA     ",
+                        "              AAC---CAA       ", "               CADDDAC        " },
+                    { "                              ", "               CBAAABC        ",
+                        "  DDD         BBAAAAABB       ", " DBBBD      BBAA-----AABB     ",
+                        "DB---BD   CBAA---------AABC   ", "DB---BD   BA-------------AB   ",
+                        "DB---BD  BA---------------AB  ", " DBBBD   BA---------------AB  ",
+                        "  DDD   BA-----------------AB ", "  DDD  CBA-----------------ABC",
+                        " CDDDC BA-------C---C-------AB", "  DDDDDAA-------------------AA",
+                        "  DDDDDAA-------------------AA", "  DDDDDAA-------------------AA",
+                        " C   C BA-------C---C-------AB", "       CBA-----------------ABC",
+                        "        BA-----------------AB ", "         BA---------------AB  ",
+                        "         BA---------------AB  ", "          BA-------------AB   ",
+                        "          CBAA---------AABC   ", "            BBAA-----AABB     ",
+                        "              BBAAAAABB       ", "               CBAAABC        " },
+                    { "                              ", "               C     C        ",
+                        "  DDD           AAAAA         ", " DBBBD        AA-----AA       ",
+                        "DB---BD   C AA---------AA C   ", "DB---BD    A-------------A    ",
+                        "DB---BD   A---------------A   ", " DBBBD    A---------------A   ",
+                        "  DDD    A-----------------A  ", "       C A-----------------A C",
+                        " C   C  A-------C---C-------A ", "        A-------------------A ",
+                        "        A-------------------A ", "        A-------------------A ",
+                        " C   C  A-------C---C-------A ", "       C A-----------------A C",
+                        "         A-----------------A  ", "          A---------------A   ",
+                        "          A---------------A   ", "           A-------------A    ",
+                        "          C AA---------AA C   ", "              AA-----AA       ",
+                        "                AAAAA         ", "               C     C        " },
+                    { "                              ", "               C     C        ",
+                        "  DDD           BBBBB         ", " DBBBD        BBAAAAABB       ",
+                        "DB---BD   C BBAA-----AABB C   ", "DB---BD    BAA---------AAB    ",
+                        "DB---BD   BA-------------AB   ", " DBBBD    BA-------------AB   ",
+                        "  DDD    BA---------------AB  ", "       C BA---------------AB C",
+                        " C   C  BA------C---C------AB ", "        BA-----------------AB ",
+                        "        BA-----------------AB ", "        BA-----------------AB ",
+                        " C   C  BA------C---C------AB ", "       C BA---------------AB C",
+                        "         BA---------------AB  ", "          BA-------------AB   ",
+                        "          BA-------------AB   ", "           BAA---------AAB    ",
+                        "          C BBAA-----AABB C   ", "              BBAAAAABB       ",
+                        "                BBBBB         ", "               C     C        " },
+                    { "                              ", "               C     C        ",
+                        "  DDD                         ", " DBBBD          AAAAA         ",
+                        "DB---BD   C   AA-----AA   C   ", "DB---BD     AA---------AA     ",
+                        "DB---BD    A-------------A    ", " DBBBD     A-------------A    ",
+                        "  DDD     A---------------A   ", "       C  A---------------A  C",
+                        " C   C   A------C---C------A  ", "         A-----------------A  ",
+                        "         A-----------------A  ", "         A-----------------A  ",
+                        " C   C   A------C---C------A  ", "       C  A---------------A  C",
+                        "          A---------------A   ", "           A-------------A    ",
+                        "           A-------------A    ", "            AA---------AA     ",
+                        "          C   AA-----AA   C   ", "                AAAAA         ",
+                        "                              ", "               C     C        " },
+                    { "                              ", "               C     C        ",
+                        " CAAAC                        ", "DB---BD         BBBBB         ",
+                        "DB---BD   C   BBAAAAABB   C   ", "DB---BD     BBAAAAAAAAABB     ",
+                        "DB---BD    BAAAA-----AAAAB    ", " DBBBD     BAA---------AAB    ",
+                        "  DDD     BAA-----------AAB   ", "       C  BAA-----------AAB  C",
+                        " C   C   BAA----C---C----AAB  ", "         BAA-------------AAB  ",
+                        "         BAA-------------AAB  ", "         BAA-------------AAB  ",
+                        " C   C   BAA----C---C----AAB  ", "       C  BAA-----------AAB  C",
+                        "          BAA-----------AAB   ", "           BAA---------AAB    ",
+                        "           BAAAA-----AAAAB    ", "            BBAAAAAAAAABB     ",
+                        "          C   BBAAAAABB   C   ", "                BBBBB         ",
+                        "                              ", "               C     C        " },
+                    { "                              ", "               C     C        ",
+                        " CA~AC                        ", "DB---BD                       ",
+                        "DB---BD   C     AAAAA     C   ", "DB---BD       AAAAAAAAA       ",
+                        "DB---BD     AAAA-----AAAA     ", " DBBBD      AA---------AA     ",
+                        "  DDD      AA-----------AA    ", "       C   AA-----------AA   C",
+                        " C   C    AA----C---C----AA   ", "          AA-------------AA   ",
+                        "          AA-------------AA   ", "          AA-------------AA   ",
+                        " C   C    AA----C---C----AA   ", "       C   AA-----------AA   C",
+                        "           AA-----------AA    ", "            AA---------AA     ",
+                        "            AAAA-----AAAA     ", "              AAAAAAAAA       ",
+                        "          C     AAAAA     C   ", "                              ",
+                        "                              ", "               C     C        " },
+                    { "                              ", "               C     C        ",
+                        " CAAAC                        ", "DB---BD                       ",
+                        "DB---BD   C               C   ", "DB---BD                       ",
+                        "DB---BD     C   AAAAA   C     ", " DBBBD        AAAAAAAAA       ",
+                        "  DDD        AAA-----AAA      ", "       C     AA-------AA     C",
+                        " C   C      AA--C---C--AA     ", "            AA---------AA     ",
+                        "            AA---------AA     ", "            AA---------AA     ",
+                        " C   C      AA--C---C--AA     ", "       C     AA-------AA     C",
+                        "             AAA ----AAA      ", "              AAAAAAAAA       ",
+                        "            C   AAAAA   C     ", "                              ",
+                        "          C               C   ", "                              ",
+                        "                              ", "               C     C        " },
+                    { "                              ", "  AAA          C     C        ",
+                        " CAAAC                        ", " DBBBD                        ",
+                        " DBBBD    C               C   ", " DBBBD                        ",
+                        " DBBBD      C           C     ", "  DDD                         ",
+                        "                AAAAA         ", "       C       AAAAAAA       C",
+                        " C   C        AAADDDAAA       ", "              AADDDDDAA       ",
+                        "              AADDDDDAA       ", "              AADDDDDAA       ",
+                        " C   C        AAADDDAAA       ", "       C       AAAAAAA       C",
+                        "                AAAAA         ", "                              ",
+                        "            C           C     ", "                              ",
+                        "          C               C   ", "                              ",
+                        "                              ", "               C     C        " },
+                    { " AAAAA                        ", " AAAAA         C     C        ",
+                        " CAAAC                        ", "  DDD                         ",
+                        "  DDD     C               C   ", "  DDD                         ",
+                        "  DDD       C           C     ", "                              ",
+                        "                              ", "       C                     C",
+                        " C   C                        ", "                              ",
+                        "                              ", "                              ",
+                        " C   C                        ", "       C                     C",
+                        "                              ", "                              ",
+                        "            C           C     ", "                              ",
+                        "          C               C   ", "                              ",
+                        "                              ", "               C     C        " } }));
+        return builder
             .addElement(
                 'A',
-                ofChain(
-                    buildHatchAdder(MTESteamSingularityEntangler.class).atLeast(SingularityHatchElement.SteamInput)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTESteamSingularityEntangler.class).atLeast(SingularityHatchElement.SteamInputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTESteamSingularityEntangler.class).atLeast(SingularityHatchElement.SteamOutputBus)
-                        .casingIndex(casingIndex)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTESteamSingularityEntangler.class)
-                        .atLeast(SingularityHatchElement.SteamOutputHatch)
-                        .casingIndex(casingIndex)
-                        .hint(2)
-                        .build(),
-                    onElementPass(
-                        t -> t.mCasingCount++,
-                        withChannel(
-                            "casing",
-                            ofBlocksTiered(
-                                MTESteamSingularityEntangler::getCasingTier,
-                                casingTiers,
-                                -1,
-                                (t, tier) -> t.mCasingTierA = tier,
-                                t -> t.mCasingTierA)))))
-            .addElement(
-                'B',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamSingularityEntangler::getPipeTier,
-                        pipeTiers,
-                        -1,
-                        (t, tier) -> t.mCasingTierB = tier,
-                        t -> t.mCasingTierB)))
-            .addElement(
-                'C',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamSingularityEntangler::getFrameTier,
-                        frameTiers,
-                        -1,
-                        (t, tier) -> t.mCasingTierC = tier,
-                        t -> t.mCasingTierC)))
+                withRedstoneHatch(
+                    ofChain(
+                        buildHatchAdder(MTESteamSingularityEntangler.class).atLeast(SingularityHatchElement.SteamInput)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTESteamSingularityEntangler.class)
+                            .atLeast(SingularityHatchElement.SteamInputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTESteamSingularityEntangler.class)
+                            .atLeast(SingularityHatchElement.SteamOutputBus)
+                            .casingIndex(casingIndex)
+                            .hint(1)
+                            .build(),
+                        buildHatchAdder(MTESteamSingularityEntangler.class)
+                            .atLeast(SingularityHatchElement.SteamOutputHatch)
+                            .casingIndex(casingIndex)
+                            .hint(2)
+                            .build(),
+                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings2, 0)))))
+            .addElement('B', ofBlock(GregTechAPI.sBlockCasings2, 13))
+            .addElement('C', ofFrame(Materials.Steel))
             .addElement(
                 'D',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamSingularityEntangler::getGlassTier,
-                        glassTiers,
-                        -1,
-                        (t, tier) -> t.mCasingTierD = tier,
-                        t -> t.mCasingTierD)))
+                ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
             .addElement('E', singularityLocator())
             .addElement('-', isAir())
             .build();
@@ -581,25 +509,25 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) STRUCTURE_DEFINITION = createStructureDefinition();
-        IStructureDefinition<MTESteamSingularityEntangler> selected = STRUCTURE_DEFINITION;
-        if (ControllerRevision.isNew(mName)) {
-            if (REVIEWED_DEFINITION == null) {
-                REVIEWED_DEFINITION = ReviewedStructure.create(
-                    ControllerRevision.STEAM_SINGULARITY_ENTANGLER.designId(),
-                    STRUCTURE_DEFINITION,
-                    Collections.emptyMap(),
-                    t -> 1,
-                    t -> t.mCasingTierD = 1);
-            }
-            selected = REVIEWED_DEFINITION;
+        MachineShape shape = machineShape();
+        IStructureDefinition<?> selected;
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            selected = definition;
+        } else {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            selected = legacyDefinition;
         }
-        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) selected;
+        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.STEAM_SINGULARITY_ENTANGLER) : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -627,33 +555,16 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         PipelessSteamSupport.clear(this);
-        mCasingTierA = -1;
-        mCasingTierB = -1;
-        mCasingTierC = -1;
-        mCasingTierD = -1;
         mCasingCount = 0;
         mPressureSteamInputs.clear();
         mTier = getRequiredTier();
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mCasingCount < minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-
-        int requiredTier = getRequiredTier();
-        if (!TierValidation.isValid(
-            ControllerRevision.isNew(mName),
-            requiredTier,
-            mCasingTierA,
-            mCasingTierB,
-            mCasingTierC,
-            mCasingTierD)) {
-            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
-            return;
-        }
-        mTier = mCasingTierA;
 
         if ((mInputHatches.isEmpty() && (mPressureSteamInputs.isEmpty() && PipelessSteamSupport.count(this) == 0))
             || mOutputBusses.isEmpty()) {
@@ -661,19 +572,6 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
             return;
         }
         updateAllHatchTextures();
-    }
-
-    public static final class TierValidation {
-
-        private TierValidation() {}
-
-        public static boolean isValid(boolean isNewRevision, int requiredTier, int tierA, int tierB, int tierC,
-            int tierD) {
-            if (isNewRevision) {
-                return tierA == requiredTier && tierD == requiredTier;
-            }
-            return tierA == requiredTier && tierB == tierA && tierC == tierA && tierD == tierA;
-        }
     }
 
     @Override

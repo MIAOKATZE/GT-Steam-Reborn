@@ -4,7 +4,6 @@
 package com.miaokatze.gtsr.common.machine;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -44,9 +43,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
@@ -84,7 +83,6 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     public static final int VERTICAL_OFF_SET = 7;
     public static final int DEPTH_OFF_SET = 1;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-    private static ReviewedStructure<MTEHeavySteamTurbine> REVIEWED_DEFINITION;
     public int mMaterialTier = -1;
     private final List<MTEHatchDynamoMulti> multiDynamos = new ArrayList<>();
     private final List<MTEHatchPressureSteamInput> pressureInputs = new ArrayList<>();
@@ -273,21 +271,16 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     public IStructureDefinition<MTEHeavySteamTurbine> getStructureDefinition() {
-        IStructureDefinition<MTEHeavySteamTurbine> legacy = HeavySteamTurbineStructureDef.definition();
-        if (!ControllerRevision.isNew(mName)) return legacy;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.HEAVY_STEAM_TURBINE.designId(),
-                legacy,
-                Collections.emptyMap(),
-                turbine -> turbine.mMaterialTier);
-        }
-        return REVIEWED_DEFINITION;
+        return HeavySteamTurbineStructureDef.definition(machineShape());
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.HEAVY_STEAM_TURBINE) : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets("main")
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape != null ? shape.offsets("main") : LEGACY_OFFSETS;
     }
 
     @Override

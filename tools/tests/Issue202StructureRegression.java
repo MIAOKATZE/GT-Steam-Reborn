@@ -1,5 +1,6 @@
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizon.structurelib.structure.IStructureElementChain;
 import cpw.mods.fml.relauncher.FMLRelaunchLog;
 import cpw.mods.fml.relauncher.Side;
 import java.lang.reflect.Field;
@@ -32,6 +33,9 @@ public final class Issue202StructureRegression {
     public static void run(String version) throws Exception {
         Issue37Runtime.set(null, FMLRelaunchLog.class, "side", Side.SERVER);
         var unsafe = Issue37Runtime.bootstrap(version);
+        // The isolated runtime skips StructureLib preInit. GT hatch adders require the hint block.
+        Issue37Runtime.set(null, com.gtnewhorizon.structurelib.StructureLib.class, "blockHint",
+            new com.gtnewhorizon.structurelib.block.BlockHint());
         for (int i = 1; i <= 4; i++) register("gregtech:gt.blockcasings" + (i == 1 ? "" : i),
             (Block) GregTechAPI.class.getField("sBlockCasings" + i).get(null));
         register("gregtech:gt.blockframes", GregTechAPI.sBlockFrames);
@@ -59,13 +63,19 @@ public final class Issue202StructureRegression {
             System.out.println("PROBE " + type);
             Class<?> machine = Class.forName("com.miaokatze.gtsr.common.machine.MTE" + type);
             Object controller = machine.getConstructor(String.class).newInstance(ControllerRevision.newName(type));
-            ReviewedStructure<?> structure = (ReviewedStructure<?>) machine.getMethod("getStructureDefinition").invoke(controller);
-            List<IStructureElement<Object>> rules = (List<IStructureElement<Object>>) field(structure, "rules");
+            var structure = (StructureDefinition<Object>) machine.getMethod("getStructureDefinition").invoke(controller);
+            String piece = controller instanceof MTEHubArrayBase ? "main-1" : "main";
+            var elements = structure.getStructureFor(piece);
             if (!receipt.contains(type)) {
                 System.out.println("RESULT INIT " + type);
                 continue;
             }
             if (type.equals("KineticProcessingArray")) {
+                var rules = structure.getElements();
+                for (char symbol : new char[] { 'U', 'C', 'G' }) {
+                    if (!java.util.Arrays.asList(elements).contains(rules.get(symbol)))
+                        throw new AssertionError("KPA missing " + symbol + " in main");
+                }
                 for (int i = 1; i <= 12; i++) {
                     var trigger = new ItemStack(Items.stick, 6);
                     int metal = i % 5 + 1, window = 13 - i;
@@ -76,19 +86,15 @@ public final class Issue202StructureRegression {
                     Issue37Runtime.set(controller, machine, "mMaterialTier", RebuiltMachineMaterials.shellTier(shell.getLeft(), shell.getRight()));
                     Issue37Runtime.set(controller, machine, "mCasingTier", -1);
                     Issue37Runtime.set(controller, machine, "mGlassTier", -1);
-                    verify(type, controller, world, rules.get(14), trigger, "casing", i, RebuiltMachineMaterials.voltageChoices());
-                    verify(type, controller, world, rules.get(5), trigger, "material", metal, RebuiltMachineMaterials.pipeChoices());
-                    verify(type, controller, world, rules.get(6), trigger, "glass", window, RebuiltMachineGlass.choices());
+                    verify(type, controller, world, rules.get('U'), trigger, "casing", i, RebuiltMachineMaterials.voltageChoices());
+                    verify(type, controller, world, rules.get('C'), trigger, "material", metal, RebuiltMachineMaterials.pipeChoices());
+                    verify(type, controller, world, rules.get('G'), trigger, "glass", window, RebuiltMachineGlass.choices());
                     if (!field(controller, "mCasingTier").equals(i) || !field(controller, "mGlassTier").equals(window))
                         throw new AssertionError("KPA voltage or glass setter");
                 }
             } else {
-                int index = switch (type) {
-                    case "SteamFluidDrill" -> 5;
-                    case "CrustSteamBorer" -> 3;
-                    case "SteamHubArray" -> 3;
-                    default -> 0;
-                };
+                var choices = type.equals("CrustSteamBorer")
+                    ? OrdinarySteamMaterials.fireboxChoices() : OrdinarySteamMaterials.pipeChoices();
                 for (int grade = 1; grade <= 6; grade++) {
                     var trigger = new ItemStack(Items.stick, 7 - grade);
                     ChannelDataAccessor.setChannelData(trigger, "casing", grade);
@@ -96,8 +102,14 @@ public final class Issue202StructureRegression {
                         Issue37Runtime.set(controller, MTEHubArrayBase.class, "mCasingTier",
                             HubMaterial.fromConstructionLevel(grade).channel());
                     } else Issue37Runtime.set(controller, machine, "mSetTier", grade);
-                    verify(type, controller, world, rules.get(index), trigger, "casing", grade, type.equals("CrustSteamBorer")
-                        ? OrdinarySteamMaterials.fireboxChoices() : OrdinarySteamMaterials.pipeChoices());
+                    var expected = choices.get(grade - 1);
+                    world.setBlock(2, 5, 3, expected.getLeft(), expected.getRight(), 3);
+                    var matches = java.util.Arrays.stream(elements).distinct()
+                        .filter(e -> !e.isNavigating() && !(e instanceof IStructureElementChain<?>))
+                        .filter(e -> e.couldBeValid(controller, world, 2, 5, 3, trigger))
+                        .collect(java.util.stream.Collectors.toList());
+                    if (matches.isEmpty()) throw new AssertionError(type + " missing component at grade " + grade);
+                    for (var element : matches) verify(type, controller, world, element, trigger, "casing", grade, choices);
                 }
             }
             System.out.println("RESULT PASS " + type);

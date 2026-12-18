@@ -10,6 +10,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -29,6 +30,7 @@ import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.base.MTEOverpressureTurbineInputHatch;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
+import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
 
@@ -52,7 +54,8 @@ public final class MegaSteamTurbineStructureDef {
     public static final int DEPTH_OFFSET = 1;
     public static final int STACK_PITCH = 12;
     public static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
-    private static IStructureDefinition<MTEMegaSteamTurbineArray> STRUCTURE_DEFINITION;
+    private static IStructureDefinition<MTEMegaSteamTurbineArray> legacyDefinition;
+    private static IStructureDefinition<MTEMegaSteamTurbineArray> currentDefinition;
 
     public static String piece(int extraStacks) {
         return "axial_" + extraStacks;
@@ -94,27 +97,40 @@ public final class MegaSteamTurbineStructureDef {
         return choices;
     }
 
-    public static IStructureDefinition<MTEMegaSteamTurbineArray> definition() {
-        if (STRUCTURE_DEFINITION == null) {
-            StructureDefinition.Builder<MTEMegaSteamTurbineArray> builder = StructureDefinition
-                .<MTEMegaSteamTurbineArray>builder()
-                .addChannel("length", 1, MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS + 1)
-                .addChannel("casing", 1, MegaSteamTurbinePolicy.MAX_CASING_TIER)
-                .addChannel(
-                    "material",
-                    1,
-                    RebuiltMachineMaterials.shellChoices()
-                        .size())
-                .addChannel(
-                    "glass",
-                    1,
-                    RebuiltMachineGlass.choices()
-                        .size());
+    public static IStructureDefinition<MTEMegaSteamTurbineArray> definition(MachineShape shape) {
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = buildDefinition(shape);
+        return currentDefinition;
+    }
+
+    private static IStructureDefinition<MTEMegaSteamTurbineArray> buildDefinition(MachineShape shape) {
+        StructureDefinition.Builder<MTEMegaSteamTurbineArray> builder = StructureDefinition
+            .<MTEMegaSteamTurbineArray>builder()
+            .addChannel("length", 1, MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS + 1)
+            .addChannel("casing", 1, MegaSteamTurbinePolicy.MAX_CASING_TIER)
+            .addChannel(
+                "material",
+                1,
+                RebuiltMachineMaterials.shellChoices()
+                    .size())
+            .addChannel(
+                "glass",
+                1,
+                RebuiltMachineGlass.choices()
+                    .size());
+        if (shape == null) {
             for (int count = 0; count <= MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS; count++) {
                 builder.addShape(piece(count), transpose(visual(count).shapeLayers()));
             }
-            STRUCTURE_DEFINITION = builder.addElement(
-                'U',
+        } else {
+            shape.addTo(builder);
+        }
+        return builder.addElement(
+            'U',
+            withRedstoneHatch(
                 ofChain(
                     buildHatchAdder(MTEMegaSteamTurbineArray.class)
                         .atLeast(MTEMegaSteamTurbineArray.MegaSteamTurbineArrayHatchElement.PressureSteamInput)
@@ -158,91 +174,88 @@ public final class MegaSteamTurbineStructureDef {
                                 casingChoices(),
                                 -1,
                                 (t, tier) -> t.mCasingTier = tier,
-                                t -> t.mCasingTier)))))
-                .addElement(
-                    'H',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::shellTier,
-                            RebuiltMachineMaterials.shellChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'R',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::shellTier,
-                            RebuiltMachineMaterials.shellChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'S',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::pipeTier,
-                            RebuiltMachineMaterials.pipeChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement('A', isAir())
-                .addElement(
-                    'B',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::shellTier,
-                            RebuiltMachineMaterials.shellChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'G',
-                    withChannel(
-                        "glass",
-                        ofBlocksTiered(
-                            RebuiltMachineGlass::tier,
-                            RebuiltMachineGlass.choices(),
-                            -1,
-                            (t, tier) -> t.mGlassTier = tier,
-                            t -> t.mGlassTier)))
-                .addElement(
-                    'C',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::pipeTier,
-                            RebuiltMachineMaterials.pipeChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'D',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::gearTier,
-                            RebuiltMachineMaterials.gearChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'E',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::frameTier,
-                            RebuiltMachineMaterials.frameChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .build();
-        }
-        return STRUCTURE_DEFINITION;
+                                t -> t.mCasingTier))))))
+            .addElement(
+                'H',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::shellTier,
+                        RebuiltMachineMaterials.shellChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'R',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::shellTier,
+                        RebuiltMachineMaterials.shellChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'S',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::pipeTier,
+                        RebuiltMachineMaterials.pipeChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement('A', isAir())
+            .addElement(
+                'B',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::shellTier,
+                        RebuiltMachineMaterials.shellChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'G',
+                withChannel(
+                    "glass",
+                    ofBlocksTiered(
+                        RebuiltMachineGlass::tier,
+                        RebuiltMachineGlass.choices(),
+                        -1,
+                        (t, tier) -> t.mGlassTier = tier,
+                        t -> t.mGlassTier)))
+            .addElement(
+                'C',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::pipeTier,
+                        RebuiltMachineMaterials.pipeChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'D',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::gearTier,
+                        RebuiltMachineMaterials.gearChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'E',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::frameTier,
+                        RebuiltMachineMaterials.frameChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .build();
     }
-
 }

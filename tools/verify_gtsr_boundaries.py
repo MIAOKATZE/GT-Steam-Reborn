@@ -23,7 +23,7 @@ REQUIRED_LEGAL_FILES = (
     "src/main/resources/assets/gtsr/sounds/CREDITS.txt",
 )
 
-README_CORE_VER_RE = re.compile(r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*\|\s*|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)")
+README_CORE_VER_RE = re.compile(r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*(?:\|\s*)?(?:\*\*)?|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)")
 AGENTS_MAX_BYTES = 1500
 MTE_ID_REL = "src/main/java/com/miaokatze/gtsr/common/api/enums/MetaTileEntityID.java"
 MTE_ENUM_CONST_RE = re.compile(r"\b([A-Z][A-Z0-9_]*)\s*\(\s*(-?\d+)\s*\)\s*[,;]")

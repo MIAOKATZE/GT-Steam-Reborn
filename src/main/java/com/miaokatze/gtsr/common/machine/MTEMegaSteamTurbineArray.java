@@ -9,7 +9,6 @@ import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructur
 import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.VERTICAL_OFFSET;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -62,9 +61,9 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.GregTechAPI;
@@ -97,7 +96,6 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEMegaSteamTurbineArray>
     implements IConstructable, ISurvivalConstructable, MachineVisualHost, IAdditionalSteamSourceHolder {
 
-    private static ReviewedStructure<MTEMegaSteamTurbineArray> REVIEWED_DEFINITION;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET);
 
     private final List<MTEHatch> additionalSteamSources = new ArrayList<>();
@@ -561,16 +559,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public IStructureDefinition<MTEMegaSteamTurbineArray> getStructureDefinition() {
-        IStructureDefinition<MTEMegaSteamTurbineArray> legacy = MegaSteamTurbineStructureDef.definition();
-        if (!ControllerRevision.isNew(mName)) return legacy;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.MEGA_STEAM_TURBINE_ARRAY.designId(),
-                legacy,
-                Collections.emptyMap(),
-                turbine -> RebuiltMachineMaterials.materialRank(turbine.mMaterialTier) - 1);
-        }
-        return REVIEWED_DEFINITION;
+        return MegaSteamTurbineStructureDef.definition(machineShape());
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.MEGA_STEAM_TURBINE_ARRAY) : null;
     }
 
     /**
@@ -672,16 +665,16 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         return false;
     }
 
-    private boolean checkReviewedStructure(ReviewedStructure<?> reviewed, List<StructureError> errors) {
+    private boolean checkVariableStructure(MachineShape shape, List<StructureError> errors) {
         resetStructureRegistration();
-        ReviewedStructure.Detection detected = reviewed.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
+        MachineShape.Detection detected = shape.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
         if (detected.length() == 0 && detected.unloaded()) {
             GtsrStructureRecovery.markUnknown(this);
             errors.add(StructureErrorRegistry.BLOCK_NOT_LOADED);
             return false;
         }
-        String piece = reviewed.piece(Math.max(1, detected.length()));
-        Offsets offsets = reviewed.offsets(piece);
+        String piece = shape.piece(Math.max(1, detected.length()));
+        Offsets offsets = shape.offsets(piece);
         if (!checkPiece(piece, offsets.a(), offsets.b(), offsets.c(), errors)) return false;
         if (detected.length() == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
@@ -694,9 +687,10 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         int requiredCasings = 1;
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
-            if (!checkReviewedStructure(reviewed, errors)) return;
-            requiredCasings += reviewed.count(reviewed.piece(mStackCount + 1), "fixed:U");
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            if (!checkVariableStructure(shape, errors)) return;
+            requiredCasings += shape.count(shape.piece(mStackCount + 1), "fixed:U");
         } else if (!checkLegacyStructure(errors)) return;
         if (mCasingAmount < requiredCasings || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
             || mGlassTier < mCasingTier
@@ -1454,13 +1448,13 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     private String constructionPiece(ItemStack stackSize) {
         int extraStacks = MegaSteamTurbineStructureDef.constructExtraStacks(stackSize);
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.piece(extraStacks + 1)
-            : MegaSteamTurbineStructureDef.piece(extraStacks);
+        MachineShape shape = machineShape();
+        return shape != null ? shape.piece(extraStacks + 1) : MegaSteamTurbineStructureDef.piece(extraStacks);
     }
 
     private Offsets structureOffsets(String piece) {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(piece)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape != null ? shape.offsets(piece) : LEGACY_OFFSETS;
     }
 
     @Override

@@ -188,6 +188,10 @@ class RedstoneLifecycleRuntime {
     static final class SparseWorld extends net.minecraft.world.World {
         Map<Integer, net.minecraft.tileentity.TileEntity> tiles;
         SparseWorld() { super(null, "unused", (net.minecraft.world.WorldProvider) null, null, null); }
+        @Override public boolean blockExists(int x, int y, int z) { return y >= 0 && y < 256; }
+        @Override public net.minecraft.block.Block getBlock(int x, int y, int z) {
+            return tiles.containsKey(x) ? gregtech.api.GregTechAPI.sBlockMachines : net.minecraft.init.Blocks.air;
+        }
         @Override public net.minecraft.tileentity.TileEntity getTileEntity(int x, int y, int z) { return tiles.get(x); }
         @Override protected net.minecraft.world.chunk.IChunkProvider createChunkProvider() { throw new UnsupportedOperationException(); }
         @Override protected int func_152379_p() { throw new UnsupportedOperationException(); }

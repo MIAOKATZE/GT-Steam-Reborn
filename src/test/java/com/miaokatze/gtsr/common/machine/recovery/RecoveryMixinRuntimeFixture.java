@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 
 import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
+import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -34,7 +35,7 @@ public final class RecoveryMixinRuntimeFixture {
             .getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
         setup.invoke(null);
-        MTELargeCokeOven machine = new MTELargeCokeOven("transformed_recovery_contract");
+        MTESteamHubArray machine = new MTESteamHubArray("transformed_recovery_contract");
         if (!(machine instanceof IGtsrStructureRecovery)) throw new AssertionError("Actual GT mixin bridge absent");
         boolean[] flags = { true, true };
         IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(
@@ -69,6 +70,7 @@ public final class RecoveryMixinRuntimeFixture {
             });
         machine.setBaseMetaTileEntity(tile);
         GtsrStructureRecovery.State state = GtsrStructureRecovery.state(machine);
+        require(state != null, "Hub array lost its deferred validation state");
         state.active = false;
         state.phase = GtsrStructureRecovery.State.EXPIRED;
         state.unknown = true;
@@ -100,10 +102,18 @@ public final class RecoveryMixinRuntimeFixture {
             machine.mProgresstime == 0 && machine.mMaxProgresstime == 0 && machine.mOutputItems == null,
             "Confirmed damage bypassed the real GT stop");
         require(!flags[0], "Confirmed damage bypassed native working-switch shutdown");
+        MTELargeCokeOven ordinary = new MTELargeCokeOven("transformed_ordinary_contract");
+        require(GtsrStructureRecovery.state(ordinary) == null, "Ordinary GT machine received a recovery state");
+        ordinary.mProgresstime = 37;
+        ordinary.mMaxProgresstime = 100;
+        ordinary.mOutputItems = paid;
+        ordinary.stopMachine(ShutDownReasonRegistry.STRUCTURE_INCOMPLETE);
+        require(
+            ordinary.mProgresstime == 0 && ordinary.mMaxProgresstime == 0 && ordinary.mOutputItems == null,
+            "Ordinary structural shutdown no longer follows GT");
         structureCheckerReloads();
         thermalReloads();
-        System.out.println(
-            "PASS actual transformed GT unknown/damaged stop and postTick assertions=7; isolated tile, no world IO");
+        System.out.println("PASS transformed GT ordinary and deferred shutdown with isolated tile");
     }
 
     private static ThermalWorld sparseWorld() throws Exception {
@@ -149,47 +159,44 @@ public final class RecoveryMixinRuntimeFixture {
         state.phase = GtsrStructureRecovery.State.PENDING;
         machine.mStartUpCheck = 200;
         java.util.List<gregtech.api.structure.error.StructureError> formal = new java.util.ArrayList<>();
-        state.beginCheck();
         state.checkErrors = formal;
         require(!machine.formal(formal) && state.unknown, "Formal checkPiece did not reject/propagate a missing chunk");
         require(world.reads == 0 && world.tileReads == 0, "Formal checkPiece forced a missing block/tile read");
-        state.beginCheck();
-        state.checkErrors = formal;
-        require(!machine.legacy() && state.unknown, "Legacy checkPiece lost its loaded-only guard");
-        state.beginCheck();
-        state.checkErrors = formal;
         require(
-            !machine.formal(new java.util.ArrayList<>()) && !state.unknown,
-            "Auxiliary piece polluted formal recovery or matched missing chunks");
-        state.beginCheck();
-        state.checkErrors = formal;
-        var block = com.gtnewhorizon.structurelib.structure.StructureUtility.<MTELargeCokeOven>ofBlock(Blocks.stone, 0);
-        var checker = new gregtech.api.structure.StructureChecker<MTELargeCokeOven>(machine, true, formal);
-        require(
-            !checker.blockNotLoaded(block, world, 0, 10, 0, 0, 0, 0) && !checker.success,
-            "Forced checker accepted an unavailable GTSR position");
-        require(
-            state.unknown && formal.contains(gregtech.api.structure.error.StructureErrorRegistry.BLOCK_NOT_LOADED),
-            "Direct formal checker lost unknown availability");
+            formal.contains(gregtech.api.structure.error.StructureErrorRegistry.BLOCK_NOT_LOADED),
+            "Missing structure chunk lost its native availability error");
         require(
             formal.stream()
                 .noneMatch(e -> e instanceof gregtech.api.structure.error.PositionedStructureError),
             "Unavailable position became physical damage");
-        require(world.reads == 0 && world.tileReads == 0, "Redstone lookup forced unavailable GTSR chunk IO");
-        world.loaded = true;
-        state.beginCheck();
-        formal.clear();
-        state.checkErrors = formal;
-        var loaded = new gregtech.api.structure.StructureChecker<MTELargeCokeOven>(machine, true, formal);
+        state.unknown = false;
         require(
-            !loaded.visit(block, world, 0, 10, 0, 0, 0, 0) && !loaded.success,
-            "Loaded mismatch bypassed native validation");
+            !machine.formal(new java.util.ArrayList<>()) && !state.unknown,
+            "Auxiliary piece polluted formal recovery or matched missing chunks");
+        require(world.reads == 0 && world.tileReads == 0, "Auxiliary checkPiece forced a missing block/tile read");
+        world.loaded = true;
+        formal.clear();
+        require(!machine.formal(formal), "Loaded mismatch bypassed native validation");
         require(
             !state.unknown && formal.stream()
                 .anyMatch(e -> e instanceof gregtech.api.structure.error.PositionedStructureError),
             "Loaded mismatch did not retain native damage evidence");
         world.loaded = false;
-        int reads = world.reads, tiles = world.tileReads;
+        int reads = world.reads;
+        var direct = new gregtech.api.structure.StructureChecker<>(machine, true, formal);
+        require(
+            direct.blockNotLoaded(
+                com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.air, 0),
+                world,
+                0,
+                10,
+                0,
+                0,
+                0,
+                0) && !state.unknown && world.reads > reads,
+            "A standalone GT checker was intercepted outside checkPiece");
+        reads = world.reads;
+        int tiles = world.tileReads;
         var foreign = new gregtech.api.structure.StructureChecker<>(new Object(), true, new java.util.ArrayList<>());
         require(
             foreign.blockNotLoaded(
@@ -203,17 +210,16 @@ public final class RecoveryMixinRuntimeFixture {
                 0),
             "Non-GTSR native forced checker changed");
         require(
-            world.reads > reads && world.tileReads > tiles,
-            "Non-GTSR legacy redstone/native lookup was suppressed");
-        System.out.println(
-            "PASS actual two-overload and forced StructureChecker recovery/auxiliary/foreign boundaries; sparse world, no chunk IO");
+            world.reads > reads && world.tileReads == tiles,
+            "Native forced checks must run without a redstone tile lookup in absent chunks");
+        System.out.println("PASS deferred checkPiece plus native direct and foreign checkers");
     }
 
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    public static final class PieceMachine extends MTELargeCokeOven {
+    public static final class PieceMachine extends MTESteamHubArray {
 
-        private final com.gtnewhorizon.structurelib.structure.IStructureDefinition<MTELargeCokeOven> definition = com.gtnewhorizon.structurelib.structure.StructureDefinition
-            .<MTELargeCokeOven>builder()
+        private final com.gtnewhorizon.structurelib.structure.IStructureDefinition<MTESteamHubArray> definition = com.gtnewhorizon.structurelib.structure.StructureDefinition
+            .<MTESteamHubArray>builder()
             .addShape("fixture", new String[][] { { "A" } })
             .addElement('A', com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.stone, 0))
             .build();
@@ -229,10 +235,6 @@ public final class RecoveryMixinRuntimeFixture {
 
         boolean formal(java.util.List<gregtech.api.structure.error.StructureError> errors) {
             return checkPiece("fixture", 0, 0, 0, errors);
-        }
-
-        boolean legacy() {
-            return checkPiece("fixture", 0, 0, 0);
         }
     }
 
@@ -288,29 +290,27 @@ public final class RecoveryMixinRuntimeFixture {
                 require(
                     machine.mProgresstime == 0 && machine.mMaxProgresstime == max,
                     "Recovery progressed or discarded a paid cycle: " + name);
-                require(GtsrStructureRecovery.isRecovering(machine), "Thermal test left its native recovery window");
-                System.out.println("PASS transformed thermal reload " + name + " max=" + max + " heat=" + heat);
-                GtsrStructureRecovery.State recovery = GtsrStructureRecovery.state(machine);
-                recovery.active = false;
-                recovery.phase = GtsrStructureRecovery.State.EXPIRED;
-                recovery.unknown = true;
+                require(
+                    machine.mStartUpCheck == 1 && GtsrStructureRecovery.state(machine) == null
+                        && !after.hasKey("GtsrStructureRecovery"),
+                    "Thermal machine must use only the 100-tick GT startup clock: " + name);
                 machine.mStartUpCheck = -1;
                 machine.mMachine = false;
                 machine.onPostTick(tile, 100);
-                NBTTagCompound expired = new NBTTagCompound();
-                machine.saveNBTData(expired);
-                require(expired.getDouble("mHeat") <= heat, "Unknown expired batch heated without work: " + name);
-                require(machine.mMaxProgresstime == max, "Expired unknown lost paid cycle: " + name);
-                require(((ThermalWorld) world).reads == 0, "Unknown expired visual touched unloaded blocks: " + name);
+                NBTTagCompound stopped = new NBTTagCompound();
+                machine.saveNBTData(stopped);
+                require(stopped.getDouble("mHeat") <= heat, "Incomplete structure heated without work: " + name);
+                require(machine.mMaxProgresstime == 0, "Native shutdown retained a paid cycle: " + name);
+                require(world.reads == 0, "Stopped visual touched unloaded blocks: " + name);
                 if (machine instanceof com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase) {
                     Method consume = com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase.class
                         .getDeclaredMethod("canConsumeSingularity");
                     consume.setAccessible(true);
                     require(
                         !(Boolean) consume.invoke(machine),
-                        "Paused paid cycle permits singularity payment: " + name);
+                        "Incomplete structure permits singularity payment: " + name);
                 }
-                System.out.println("PASS transformed expired unknown cooling/payment gate " + name + " max=" + max);
+                System.out.println("PASS native startup and shutdown cooling/payment gate " + name + " max=" + max);
             }
         }
     }

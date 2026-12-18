@@ -11,6 +11,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.ExoticEnergy;
 import static gregtech.api.enums.HatchElement.InputHatch;
@@ -22,7 +23,6 @@ import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLO
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -72,10 +72,10 @@ import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
@@ -135,8 +135,8 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     private static final long BOOST_DURATION_TICKS = 1200L * 20L;
     private static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     private static final List<Pair<Block, Integer>> SHELL_CHOICES = RebuiltMachineMaterials.shellChoices();
-    private static IStructureDefinition<MTEKineticProcessingArray> STRUCTURE_DEFINITION;
-    private static ReviewedStructure<MTEKineticProcessingArray> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEKineticProcessingArray> legacyDefinition;
+    private static IStructureDefinition<MTEKineticProcessingArray> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCasingAmount = 0;
@@ -366,137 +366,140 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         return new MTEKineticProcessingArray(mName);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.KINETIC_PROCESSING_ARRAY) : null;
+    }
+
     @Override
     public IStructureDefinition<MTEKineticProcessingArray> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            IStructureElement<MTEKineticProcessingArray> casing = ofChain(
-                buildHatchAdder(MTEKineticProcessingArray.class)
-                    .atLeast(KineticProcessingArrayHatchElement.PressureSteamInput)
-                    .casingIndex(SOLID_STEEL_CASING_INDEX)
-                    .hint(1)
-                    .build(),
-                buildHatchAdder(MTEKineticProcessingArray.class)
-                    .atLeast(KineticProcessingArrayHatchElement.PressureSteamCooling)
-                    .casingIndex(SOLID_STEEL_CASING_INDEX)
-                    .hint(1)
-                    .build(),
-                ioConstructionHatches().build(),
-                onElementPass(
-                    MTEKineticProcessingArray::onCasingAdded,
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::shellTier,
-                            SHELL_CHOICES,
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier))));
-            STRUCTURE_DEFINITION = StructureDefinition.<MTEKineticProcessingArray>builder()
-                .addChannel(
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
+
+    private IStructureDefinition<MTEKineticProcessingArray> createStructureDefinition(MachineShape shape) {
+        IStructureElement<MTEKineticProcessingArray> casing = ofChain(
+            buildHatchAdder(MTEKineticProcessingArray.class)
+                .atLeast(KineticProcessingArrayHatchElement.PressureSteamInput)
+                .casingIndex(SOLID_STEEL_CASING_INDEX)
+                .hint(1)
+                .build(),
+            buildHatchAdder(MTEKineticProcessingArray.class)
+                .atLeast(KineticProcessingArrayHatchElement.PressureSteamCooling)
+                .casingIndex(SOLID_STEEL_CASING_INDEX)
+                .hint(1)
+                .build(),
+            ioConstructionHatches().build(),
+            onElementPass(
+                MTEKineticProcessingArray::onCasingAdded,
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::shellTier,
+                        SHELL_CHOICES,
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier))));
+        StructureDefinition.Builder<MTEKineticProcessingArray> builder = StructureDefinition
+            .<MTEKineticProcessingArray>builder()
+            .addChannel(
+                "casing",
+                1,
+                RebuiltMachineMaterials.voltageChoices()
+                    .size())
+            .addChannel("material", 1, SHELL_CHOICES.size())
+            .addChannel(
+                "glass",
+                1,
+                RebuiltMachineGlass.choices()
+                    .size());
+        if (shape != null) {
+            shape.addTo(builder);
+        } else {
+            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(visualDefinition().shapeLayers()));
+        }
+        return builder.addElement('B', withRedstoneHatch(casing))
+            .addElement('H', withRedstoneHatch(casing))
+            .addElement(
+                'R',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::shellTier,
+                        SHELL_CHOICES,
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'S',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::pipeTier,
+                        RebuiltMachineMaterials.pipeChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement('A', isAir())
+            .addElement(
+                'U',
+                withChannel(
                     "casing",
-                    1,
-                    RebuiltMachineMaterials.voltageChoices()
-                        .size())
-                .addChannel("material", 1, SHELL_CHOICES.size())
-                .addChannel(
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::voltageTier,
+                        RebuiltMachineMaterials.voltageChoices(),
+                        -1,
+                        (t, tier) -> t.mCasingTier = tier,
+                        t -> t.mCasingTier)))
+            .addElement(
+                'G',
+                withChannel(
                     "glass",
-                    1,
-                    RebuiltMachineGlass.choices()
-                        .size())
-                .addShape(STRUCTURE_PIECE_MAIN, transpose(visualDefinition().shapeLayers()))
-                .addElement('B', casing)
-                .addElement('H', casing)
-                .addElement(
-                    'R',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::shellTier,
-                            SHELL_CHOICES,
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'S',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::pipeTier,
-                            RebuiltMachineMaterials.pipeChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement('A', isAir())
-                .addElement(
-                    'U',
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::voltageTier,
-                            RebuiltMachineMaterials.voltageChoices(),
-                            -1,
-                            (t, tier) -> t.mCasingTier = tier,
-                            t -> t.mCasingTier)))
-                .addElement(
-                    'G',
-                    withChannel(
-                        "glass",
-                        ofBlocksTiered(
-                            RebuiltMachineGlass::tier,
-                            RebuiltMachineGlass.choices(),
-                            -1,
-                            (t, tier) -> t.mGlassTier = tier,
-                            t -> t.mGlassTier)))
-                .addElement(
-                    'C',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::pipeTier,
-                            RebuiltMachineMaterials.pipeChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'D',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::gearTier,
-                            RebuiltMachineMaterials.gearChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .addElement(
-                    'E',
-                    withChannel(
-                        "material",
-                        ofBlocksTiered(
-                            RebuiltMachineMaterials::frameTier,
-                            RebuiltMachineMaterials.frameChoices(),
-                            -1,
-                            (t, tier) -> t.setMaterialTier(tier),
-                            t -> t.mMaterialTier)))
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            StructureDefinition<MTEKineticProcessingArray> nativeStructure = (StructureDefinition<MTEKineticProcessingArray>) STRUCTURE_DEFINITION;
-            REVIEWED_DEFINITION = ReviewedStructure.create(
-                ControllerRevision.KINETIC_PROCESSING_ARRAY.designId(),
-                STRUCTURE_DEFINITION,
-                Collections.singletonMap(
-                    "material:casing",
-                    nativeStructure.getElements()
-                        .get('U')),
-                array -> RebuiltMachineMaterials.materialRank(array.mMaterialTier) - 1);
-        }
-        return REVIEWED_DEFINITION;
+                    ofBlocksTiered(
+                        RebuiltMachineGlass::tier,
+                        RebuiltMachineGlass.choices(),
+                        -1,
+                        (t, tier) -> t.mGlassTier = tier,
+                        t -> t.mGlassTier)))
+            .addElement(
+                'C',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::pipeTier,
+                        RebuiltMachineMaterials.pipeChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'D',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::gearTier,
+                        RebuiltMachineMaterials.gearChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .addElement(
+                'E',
+                withChannel(
+                    "material",
+                    ofBlocksTiered(
+                        RebuiltMachineMaterials::frameTier,
+                        RebuiltMachineMaterials.frameChoices(),
+                        -1,
+                        (t, tier) -> t.setMaterialTier(tier),
+                        t -> t.mMaterialTier)))
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     private static Block TIER6_FRAME_BLOCK;

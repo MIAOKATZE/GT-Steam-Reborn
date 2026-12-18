@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
@@ -41,8 +42,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeEffects;
 import com.miaokatze.gtsr.common.gui.MTESpacetimeCalibrationGui;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -78,8 +79,8 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteam
 public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacetimeCalibration>
     implements ISurvivalConstructable {
 
+    private static IStructureDefinition<MTESpacetimeCalibration> legacyDefinition;
     private static IStructureDefinition<MTESpacetimeCalibration> definition;
-    private static ReviewedStructure<MTESpacetimeCalibration> REVIEWED_DEFINITION;
     private static final int OFFSET_X = 21, OFFSET_Y = 43, OFFSET_Z = 1;
     private static final Offsets LEGACY_OFFSETS = new Offsets(OFFSET_X, OFFSET_Y, OFFSET_Z);
     // C includes the two marked utility-port positions; all remain interchangeable.
@@ -129,42 +130,51 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         return block;
     }
 
-    @Override
-    public IStructureDefinition<MTESpacetimeCalibration> getStructureDefinition() {
-        if (definition == null) {
-            if (WerkstoffLoader.RhodiumPlatedPalladium == null)
-                throw new IllegalStateException("Missing Rhodium Plated Palladium material");
-            definition = StructureDefinition.<MTESpacetimeCalibration>builder()
-                .addShape("main", transpose(SpacetimeGeometry.shape()))
-                .addElement(
-                    'C',
+    private static IStructureDefinition<MTESpacetimeCalibration> createStructureDefinition(MachineShape shape) {
+        if (WerkstoffLoader.RhodiumPlatedPalladium == null)
+            throw new IllegalStateException("Missing Rhodium Plated Palladium material");
+        var builder = StructureDefinition.<MTESpacetimeCalibration>builder();
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape("main", transpose(SpacetimeGeometry.shape()));
+        return builder
+            .addElement(
+                'C',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTESpacetimeCalibration.class).atLeast(UtilityHatchElement.values())
                             .casingIndex(6)
                             .hint(1)
                             .build(),
-                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings1, 6))))
-                .addElement('Q', ofBlock(GregTechAPI.sBlockCasings1, 15))
-                .addElement(
-                    'R',
-                    ofBlock(requiredBlock("gregtech", "bw.frames"), WerkstoffLoader.RhodiumPlatedPalladium.getmID()))
-                .addElement('G', ofBlock(GTVersionCompat.getTieredBorosilicateGlassBlock(), 3))
-                .addElement('F', ofBlock(GregTechAPI.sBlockReinforced, 10))
-                .addElement('-', isAir())
-                .addElement('S', coreElement())
-                .build();
+                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings1, 6)))))
+            .addElement('Q', ofBlock(GregTechAPI.sBlockCasings1, 15))
+            .addElement(
+                'R',
+                ofBlock(requiredBlock("gregtech", "bw.frames"), WerkstoffLoader.RhodiumPlatedPalladium.getmID()))
+            .addElement('G', ofBlock(GTVersionCompat.getTieredBorosilicateGlassBlock(), 3))
+            .addElement('F', ofBlock(GregTechAPI.sBlockReinforced, 10))
+            .addElement('-', isAir())
+            .addElement('S', coreElement())
+            .build();
+    }
+
+    @Override
+    public IStructureDefinition<MTESpacetimeCalibration> getStructureDefinition() {
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            return definition;
         }
-        if (!ControllerRevision.isNew(mName)) return definition;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.SPACETIME_CALIBRATION.designId(), definition);
-        }
-        return REVIEWED_DEFINITION;
+        if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+        return legacyDefinition;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SPACETIME_CALIBRATION) : null;
     }
 
     private Offsets mainOffsets() {
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) return reviewed.offsets("main");
-        return LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets("main");
     }
 
     @Override
@@ -190,7 +200,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         if (!footprintLoaded) GtsrStructureRecovery.markUnknown(this);
         if (!legalFacing() || !footprintLoaded
             || !checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)
-            || mCasingCount < minimumCasings(getStructureDefinition(), "main", MIN_CASINGS)
+            || mCasingCount < minimumCasings(machineShape(), "main", MIN_CASINGS)
             || (mEnergyHatches.isEmpty() && mExoticEnergyHatches.isEmpty())
             || mMaintenanceHatches.isEmpty()
             || getExoticAndNormalEnergyHatchList().stream()
@@ -204,8 +214,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         // Check corners and all covering chunks without loading any; partial unload disables attraction immediately.
         Vec3 a;
         Vec3 b;
-        if (getStructureDefinition() instanceof ReviewedStructure<?>reviewed) {
-            var bounds = reviewed.summary()
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            var bounds = shape.summary()
                 .minimum();
             Offsets offsets = bounds.offsets();
             a = reviewedCorner(tile, -offsets.a(), -offsets.b(), -offsets.c());

@@ -14,6 +14,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
 import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
+import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 
 /** Persistence and owner-scope contract; native transformed tick behavior is covered by the runtime fixtures. */
 public final class RecoveryNativeClockContracts {
@@ -24,10 +25,15 @@ public final class RecoveryNativeClockContracts {
             .getDeclaredMethod("bootstrapGt");
         setup.setAccessible(true);
         setup.invoke(null);
+        MTELargeCokeOven ordinary = new MTELargeCokeOven("ordinary_native_contract");
+        check(GtsrStructureRecovery.createState(ordinary) == null, "ordinary machines retain GT lifecycle");
+        check(GtsrStructureRecovery.createState(new Heavy()) == null, "heavy turbine owns its reload guard");
+        int startup = ordinary.mStartUpCheck, update = ordinary.mUpdate;
+        GtsrStructureRecovery.markUnknown(ordinary);
+        GtsrStructureRecovery.confirmedDamage(ordinary);
+        check(ordinary.mStartUpCheck == startup && ordinary.mUpdate == update, "GT clocks remain untouched");
         Machine machine = new Machine();
-        check(GtsrStructureRecovery.applies(machine), "GTSR ancestor remains in scope for a fixture subclass");
-        check(GtsrStructureRecovery.graceTicks(machine) == 200, "ordinary budget");
-        check(GtsrStructureRecovery.graceTicks(new Heavy()) == 600, "large ancestor budget");
+        check(GtsrStructureRecovery.graceTicks(machine) == 200, "hub budget");
         check(GtsrStructureRecovery.graceTicks(new Mega()) == 2400, "mega ancestor budget");
         GtsrStructureRecovery.State state = machine.gtsr$getStructureRecovery();
         state.load(machine, new NBTTagCompound());
@@ -86,19 +92,15 @@ public final class RecoveryNativeClockContracts {
         state.active = false;
         machine.mStartUpCheck = -10;
         machine.mMachine = false;
-        state.beginCheck();
+        state.unknown = false;
         state.checkErrors = new ArrayList<>();
-        state.beginPiece(new ArrayList<>(), false);
-        state.unknownPiece(machine);
-        check(state.finishPiece(), "an unknown auxiliary shape returns false locally");
+        state.unknownPiece(machine, null);
+        state.unknownPiece(machine, new ArrayList<>());
         check(
             !state.unknown && !state.active && machine.mStartUpCheck == -10,
             "a discarded auxiliary error list cannot pause a verified machine");
-        state.beginPiece(state.checkErrors, false);
-        state.unknownPiece(machine);
-        check(
-            state.finishPiece() && state.unknown && state.active,
-            "the formal piece opens recovery from a verified verdict");
+        state.unknownPiece(machine, state.checkErrors);
+        check(state.unknown && state.active, "the formal piece opens recovery from a verified verdict");
         check(
             machine.mStartUpCheck == 200 && !machine.mMachine,
             "runtime recovery uses native startup without granting structure validity");
@@ -108,23 +110,14 @@ public final class RecoveryNativeClockContracts {
         state.save(machine, saved);
         state.load(machine, saved);
         check(machine.mStartUpCheck == 91, "a runtime recovery window survives save and load without renewal");
-        state.beginCheck();
-        state.beginPiece(null, true);
-        state.unknownPiece(machine);
-        check(
-            state.finishPiece() && state.unknown,
-            "legacy pieces inside a complete transaction are explicitly formal");
-        state.checking = false;
-        state.unknown = false;
-        state.beginPiece(null, true);
-        state.unknownPiece(machine);
-        check(state.finishPiece() && !state.unknown, "direct legacy probes have only a local unknown result");
+        state.unknownPiece(machine, null);
+        check(!state.unknown, "a direct probe outside a GT transaction cannot pause the machine");
         System.out.println("PASS native recovery persistence checks=" + checks());
     }
 
-    public static final class Machine extends MTELargeCokeOven implements IGtsrStructureRecovery {
+    public static final class Machine extends MTESteamHubArray implements IGtsrStructureRecovery {
 
-        private final GtsrStructureRecovery.State recovery = new GtsrStructureRecovery.State();
+        private final GtsrStructureRecovery.State recovery = GtsrStructureRecovery.createState(this);
 
         public Machine() {
             super("recovery_native_contract");

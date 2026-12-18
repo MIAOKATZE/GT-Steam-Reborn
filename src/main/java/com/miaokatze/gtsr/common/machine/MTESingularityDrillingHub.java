@@ -12,6 +12,7 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteam
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -61,8 +62,8 @@ import com.miaokatze.gtsr.common.machine.base.IHubArray;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.machine.base.MTESteamCoolingHatch;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.terminal.TerminalUiType;
 import com.miaokatze.gtsr.common.util.GTSROutputBusCompat;
 import com.miaokatze.gtsr.common.util.HubBindingUtil;
@@ -179,8 +180,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
     }
 
-    private static IStructureDefinition<MTESingularityDrillingHub> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTESingularityDrillingHub> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTESingularityDrillingHub> legacyDefinition;
+    private static IStructureDefinition<MTESingularityDrillingHub> definition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private List<ChunkCoordIntPair> chunkLoadingFootprint;
     private ExtendedFacing chunkLoadingFacing;
@@ -358,55 +359,55 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         return 0;
     }
 
-    @Override
-    public IStructureDefinition<MTESingularityDrillingHub> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int casingIndex = getCasingTextureID();
+    private IStructureDefinition<MTESingularityDrillingHub> createStructureDefinition(MachineShape shape) {
+        final int casingIndex = getCasingTextureID();
 
-            STRUCTURE_DEFINITION = StructureDefinition.<MTESingularityDrillingHub>builder()
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] {
-                            { "            ", "            ", "            ", "            ", "            ",
-                                "            ", "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B",
-                                " B   B B   B", "  BBB   BBB " },
-                            { "            ", "            ", "            ", "            ", "            ",
-                                "            ", "            ", "  BBB   BBB ", " BGGGB BGGGB", " BGGGB BGGGB",
-                                " BGGGB BGGGB", "  BBB   BBB " },
-                            { "            ", "            ", "            ", "            ", "            ",
-                                "            ", "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B",
-                                " B   B B   B", "  BBB   BBB " },
-                            { "            ", "         F  ", "        FCF ", "         F  ", "            ",
-                                "            ", "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B",
-                                " B   B B   B", "  BBB   BBB " },
-                            { "         F  ", "        BCB ", "       FC CF", "        BCB ", "         F  ",
-                                "            ", "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GBBBG", "       B C B", "       BC CB", "       B C B", "       GBBBG",
-                                "            ", "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GFFFG", "       F C F", "       FC CF", "       F C F", "       GFCFG",
-                                "         C  ", "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GFFFG", "       F C F", " FFFFFFFC CF", "       F C F", "       GFCFG",
-                                "         C  ", "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG",
-                                "         C  ", "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG",
-                                "         C  ", "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B",
-                                " B   B B   B", " GBBBG GBBBG" },
-                            { "       GF~FG", "GBBBBBBFEEEF", "DDDDDDDFEEEF", "GEEEEEEFEEEF", "       GFBFG",
-                                "         G  ", "         G  ", " GBBBG GBBBG", " BEEEB BEEEB", " BEEEBGBEEEB",
-                                " BEEEB BEEEB", " GBBBG GBBBG" },
-                            { " BBBBBBGBBBG", "GBBBBBBBBBBB", "BBBBBBBBBBBB", "GBBBBBBBBBBB", " BBBBBBGBBBG",
-                                "         G  ", "         G  ", " GBBBG GBBBG", " BBBBB BBBBB", " BBBBBGBBBBB",
-                                " BBBBB BBBBB", " GBBBG GBBBG" } }))
-                .addElement('~', onElementPass(x -> {}, ofBlock(GregTechAPI.sBlockCasings2, 0)))
-                .addElement(
-                    'B',
+        var builder = StructureDefinition.<MTESingularityDrillingHub>builder();
+        if (shape != null) shape.addTo(builder);
+        else builder.addShape(
+            STRUCTURE_PIECE_MAIN,
+            transpose(
+                new String[][] {
+                    { "            ", "            ", "            ", "            ", "            ", "            ",
+                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
+                        "  BBB   BBB " },
+                    { "            ", "            ", "            ", "            ", "            ", "            ",
+                        "            ", "  BBB   BBB ", " BGGGB BGGGB", " BGGGB BGGGB", " BGGGB BGGGB",
+                        "  BBB   BBB " },
+                    { "            ", "            ", "            ", "            ", "            ", "            ",
+                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
+                        "  BBB   BBB " },
+                    { "            ", "         F  ", "        FCF ", "         F  ", "            ", "            ",
+                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
+                        "  BBB   BBB " },
+                    { "         F  ", "        BCB ", "       FC CF", "        BCB ", "         F  ", "            ",
+                        "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GBBBG", "       B C B", "       BC CB", "       B C B", "       GBBBG", "            ",
+                        "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GFFFG", "       F C F", "       FC CF", "       F C F", "       GFCFG", "         C  ",
+                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GFFFG", "       F C F", " FFFFFFFC CF", "       F C F", "       GFCFG", "         C  ",
+                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG", "         C  ",
+                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG", "         C  ",
+                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
+                        " GBBBG GBBBG" },
+                    { "       GF~FG", "GBBBBBBFEEEF", "DDDDDDDFEEEF", "GEEEEEEFEEEF", "       GFBFG", "         G  ",
+                        "         G  ", " GBBBG GBBBG", " BEEEB BEEEB", " BEEEBGBEEEB", " BEEEB BEEEB",
+                        " GBBBG GBBBG" },
+                    { " BBBBBBGBBBG", "GBBBBBBBBBBB", "BBBBBBBBBBBB", "GBBBBBBBBBBB", " BBBBBBGBBBG", "         G  ",
+                        "         G  ", " GBBBG GBBBG", " BBBBB BBBBB", " BBBBBGBBBBB", " BBBBB BBBBB",
+                        " GBBBG GBBBG" } }));
+        return builder
+            .addElement(
+                'B',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTESingularityDrillingHub.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(casingIndex)
@@ -430,28 +431,36 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                             t -> t.mMechanicalCasingCount++,
                             onElementPass(
                                 MTESingularityDrillingHub::onCasingAdded,
-                                ofBlock(GregTechAPI.sBlockCasings2, 0)))))
-                .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
-                .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
-                .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
-                .addElement(
-                    'F',
-                    // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                    ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
-                .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
-                .build();
+                                ofBlock(GregTechAPI.sBlockCasings2, 0))))))
+            .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
+            .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
+            .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
+            .addElement(
+                'F',
+                // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
+                ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
+            .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
+            .build();
+    }
+
+    @Override
+    public IStructureDefinition<MTESingularityDrillingHub> getStructureDefinition() {
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            if (definition == null) definition = createStructureDefinition(shape);
+            return definition;
         }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.SINGULARITY_DRILLING_HUB.designId(), STRUCTURE_DEFINITION);
-        }
-        return REVIEWED_DEFINITION;
+        if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+        return legacyDefinition;
+    }
+
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SINGULARITY_DRILLING_HUB) : null;
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        MachineShape shape = machineShape();
+        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -491,7 +500,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;

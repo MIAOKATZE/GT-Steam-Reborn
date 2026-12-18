@@ -8,9 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 
 import net.jqwik.api.Arbitraries;
@@ -24,44 +21,17 @@ import net.jqwik.api.constraints.LongRange;
 
 import com.miaokatze.gtsr.common.critical.CriticalNightClock;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
-import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 
 /**
  * Pure-Java property-based tests (zero MC/GT {@code <clinit>} dependency) verifying Wave 3D-C global mixin
  * optimizations:
  * <ul>
- * <li>{@link GtsrStructureRecovery}: {@code ClassValue} cache equivalence with legacy superclass prefix walk.</li>
  * <li>{@link CriticalNightClock.FastPath}: primitive {@code Long.MIN_VALUE} sentinel, {@code anyActive} fast-path,
  * 20-tick {@code validateNightOwner} throttle, and dirty-skip logic.</li>
  * <li>{@link CenterClaims.FastPath}: chunk-key packing bijection and empty-map fast-path invariants.</li>
  * </ul>
  */
 class Wave3DGlobalMixinOptimizationPropertyTest {
-
-    private static class BaseNonMachine {
-    }
-
-    private static class MidNonMachine extends BaseNonMachine {
-    }
-
-    private static final class LeafNonMachine extends MidNonMachine {
-    }
-
-    private static final List<Class<?>> SAMPLE_CLASSES = Arrays.asList(
-        Object.class,
-        String.class,
-        Integer.class,
-        ArrayList.class,
-        HashMap.class,
-        RuntimeException.class,
-        IllegalStateException.class,
-        BaseNonMachine.class,
-        MidNonMachine.class,
-        LeafNonMachine.class,
-        GtsrStructureRecovery.class,
-        GtsrStructureRecovery.State.class,
-        CriticalNightClock.FastPath.class,
-        CenterClaims.FastPath.class);
 
     private static final class NightTickStep {
 
@@ -75,42 +45,12 @@ class Wave3DGlobalMixinOptimizationPropertyTest {
     }
 
     @Provide
-    Arbitrary<List<Integer>> sampleClassIndices() {
-        return Arbitraries.integers()
-            .between(0, SAMPLE_CLASSES.size() - 1)
-            .list()
-            .ofMinSize(1)
-            .ofMaxSize(40);
-    }
-
-    @Provide
     Arbitrary<List<NightTickStep>> nightTickSequences() {
         return Combinators.combine(Arbitraries.of(false, true, true, true), Arbitraries.of(true, true, true, false))
             .as(NightTickStep::new)
             .list()
             .ofMinSize(1)
             .ofMaxSize(80);
-    }
-
-    @Property(tries = 200)
-    void structureRecoveryClassValueMatchesLegacyPrefixWalk(@ForAll("sampleClassIndices") List<Integer> indices) {
-        assertFalse(GtsrStructureRecovery.applies(null), "null instance must never apply");
-        assertFalse(GtsrStructureRecovery.appliesClass(null), "null class must never apply");
-        assertTrue(
-            GtsrStructureRecovery.applies(new GtsrStructureRecovery.State()),
-            "Instance in com.miaokatze.gtsr.common.machine.* must apply");
-        assertFalse(
-            GtsrStructureRecovery.applies(new LeafNonMachine()),
-            "Instance outside com.miaokatze.gtsr.common.machine.* must not apply");
-
-        for (int index : indices) {
-            Class<?> candidate = SAMPLE_CLASSES.get(index);
-            boolean expected = GtsrStructureRecovery.appliesUncached(candidate);
-            boolean cachedFirst = GtsrStructureRecovery.appliesClass(candidate);
-            boolean cachedSecond = GtsrStructureRecovery.appliesClass(candidate);
-            assertEquals(expected, cachedFirst, "ClassValue result must match legacy prefix walk for " + candidate);
-            assertEquals(cachedFirst, cachedSecond, "Repeated ClassValue lookups must be stable for " + candidate);
-        }
     }
 
     @Property(tries = 200)

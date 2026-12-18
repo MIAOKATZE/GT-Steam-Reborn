@@ -9,6 +9,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
+import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.HatchElement.Muffler;
 import static gregtech.api.enums.HatchElement.OutputHatch;
@@ -54,8 +55,8 @@ import com.miaokatze.gtsr.common.gui.MTEThermoChemicalDenseSteamGeneratorGui;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure.Offsets;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
@@ -189,8 +190,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         return FluidRegistry.getFluidStack("ic2superheatedsteam", 1);
     }
 
-    private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> STRUCTURE_DEFINITION = null;
-    private static ReviewedStructure<MTEThermoChemicalDenseSteamGenerator> REVIEWED_DEFINITION;
+    private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> legacyDefinition;
+    private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> currentDefinition;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     // 'e' 蒸汽粒子动画位偏移缓存（20 个，惰性扫描 SHAPE_MAIN，勿硬编码；集群 collectAirFxOffsets 同范式）
     private static List<int[]> mFxOffsets = null;
@@ -405,41 +406,53 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         return ((BlockCasings4) GregTechAPI.sBlockCasings4).getTextureIndex(1);
     }
 
+    private MachineShape machineShape() {
+        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.TCDS_CONTROLLER) : null;
+    }
+
     @Override
     public IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> getStructureDefinition() {
-        if (STRUCTURE_DEFINITION == null) {
-            final int casingIndex = getCasingTextureID();
-            STRUCTURE_DEFINITION = StructureDefinition.<MTEThermoChemicalDenseSteamGenerator>builder()
-                .addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))
-                // 原生自动建造每类仓默认放一个后回退外壳；世界校验仍保留现行可选仓集合。
-                // 只有真实洁净不锈钢机械方块计入最低外壳数。
-                .addElement(
-                    'A',
+        MachineShape shape = machineShape();
+        if (shape == null) {
+            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
+            return legacyDefinition;
+        }
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        return currentDefinition;
+    }
+
+    private IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> createStructureDefinition(MachineShape shape) {
+        final int casingIndex = getCasingTextureID();
+        StructureDefinition.Builder<MTEThermoChemicalDenseSteamGenerator> builder = StructureDefinition
+            .<MTEThermoChemicalDenseSteamGenerator>builder();
+        if (shape != null) {
+            shape.addTo(builder);
+        } else {
+            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+            // 原生自动建造每类仓默认放一个后回退外壳；世界校验仍保留现行可选仓集合。
+            // 只有真实洁净不锈钢机械方块计入最低外壳数。
+        }
+        return builder
+            .addElement(
+                'A',
+                withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTEThermoChemicalDenseSteamGenerator.class)
                             .atLeast(Maintenance, Muffler, TcdsHatchElement.FluidInput, OutputHatch)
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),
-                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings4, 1))))
-                // 'B' 不锈钢框架：gt.blockframes meta 306
-                .addElement('B', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockframes"), 306))
-                // 'e' 蒸汽粒子动画位：结构上是空气，偏移在惰性扫描时收集供客户端喷粒
-                .addElement('e', isAir())
-                .addElement('-', isAir())
-                .build();
-        }
-        if (!ControllerRevision.isNew(mName)) return STRUCTURE_DEFINITION;
-        if (REVIEWED_DEFINITION == null) {
-            REVIEWED_DEFINITION = ReviewedStructure
-                .create(ControllerRevision.TCDS_CONTROLLER.designId(), STRUCTURE_DEFINITION);
-        }
-        return REVIEWED_DEFINITION;
+                        onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings4, 1)))))
+            // 'B' 不锈钢框架：gt.blockframes meta 306
+            .addElement('B', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockframes"), 306))
+            // 'e' 蒸汽粒子动画位：结构上是空气，偏移在惰性扫描时收集供客户端喷粒
+            .addElement('e', isAir())
+            .addElement('-', isAir())
+            .build();
     }
 
     private Offsets mainOffsets() {
-        return getStructureDefinition() instanceof ReviewedStructure<?>reviewed ? reviewed.offsets(STRUCTURE_PIECE_MAIN)
-            : LEGACY_OFFSETS;
+        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
     }
 
     @Override
@@ -448,7 +461,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         // 保留现行缺仓接受集合；四类仓室没有独立的全局数量断言。
-        int requiredCasings = minimumCasings(getStructureDefinition(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
         if (mCasingCount < requiredCasings) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
         mChipCacheInitialized = false;
     }

@@ -4,8 +4,9 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.MTELargeSolarOverpressureArray;
-import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
-import com.miaokatze.gtsr.common.structure.ReviewedStructure;
+import gregtech.api.util.GTStructureUtility;
+import com.miaokatze.gtsr.common.structure.MachineShape;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.relauncher.FMLRelaunchLog;
 import cpw.mods.fml.relauncher.Side;
@@ -33,6 +34,9 @@ public final class ReviewedSolarRegression {
     public static void run(String version) throws Exception {
         Issue37Runtime.set(null, FMLRelaunchLog.class, "side", Side.SERVER);
         Issue37Runtime.bootstrap(version);
+        // The isolated runtime skips StructureLib preInit. GT hatch adders require the hint block.
+        Issue37Runtime.set(null, com.gtnewhorizon.structurelib.StructureLib.class, "blockHint",
+            new com.gtnewhorizon.structurelib.block.BlockHint());
         // This fixture skips GT material registration. Supply the same frame metadata as the workbench.
         Materials.Bronze.mMetaItemSubID = 300;
         Materials.Steel.mMetaItemSubID = 305;
@@ -55,17 +59,19 @@ public final class ReviewedSolarRegression {
         };
         var machine = new MTELargeSolarOverpressureArray(ControllerRevision.newName("solar"));
         var tile = attach(machine, world);
-        var structure = (ReviewedStructure<MTELargeSolarOverpressureArray>) machine.getStructureDefinition();
+        var structure = machine.getStructureDefinition();
+        if (!(structure instanceof StructureDefinition<?>)) throw new AssertionError("Non-native solar definition");
+        var shape = MachineShape.of(ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY);
         var trigger = new ItemStack(Items.stick, tier);
         int shell = Math.min(tier, 2);
         ChannelDataAccessor.setChannelData(trigger, "casing", shell);
         ChannelDataAccessor.setChannelData(trigger, "material", tier);
         ChannelDataAccessor.setChannelData(trigger, "glass", shell);
-        var offsets = structure.offsets("main");
+        var offsets = shape.offsets("main");
         var facing = machine.getExtendedFacing();
         boolean built = structure.build(machine, trigger, "main", world, facing, 0, 64, 0, offsets.a(), offsets.b(), offsets.c());
         if (!built) throw new AssertionError("build T" + tier);
-        var basin = positions(structure, machine, "native:E");
+        var basin = positions(shape, machine, "native:E");
         if (basin.size() != 120) throw new AssertionError("water positions " + basin.size());
         for (var p : basin) world.setBlockToAir(p.get0(), p.get1(), p.get2());
         var input = new MTEHatchInput("solar.test.input", 1, new String[0], null);
@@ -77,7 +83,8 @@ public final class ReviewedSolarRegression {
         var errors = new ArrayList<StructureError>();
         machine.checkMachine(tile, trigger, errors);
         if (!errors.isEmpty() || machine.getTier() != tier) throw new AssertionError("empty T" + tier + errors);
-        if (!GTSRStructureUtility.fillReviewedWater(structure, "main", tile, facing, 'E')) {
+        if (!GTStructureUtility.fillStructureWithWater(
+            tile, facing, shape.layers("main"), offsets.a(), offsets.b(), offsets.c(), 'E')) {
             throw new AssertionError("water T" + tier);
         }
         for (var p : basin) {
@@ -85,26 +92,18 @@ public final class ReviewedSolarRegression {
         }
         machine.checkMachine(tile, trigger, errors);
         if (!errors.isEmpty() || machine.getTier() != tier) throw new AssertionError("filled T" + tier + errors);
-        var gear = positions(structure, machine, "native:B").get(0);
+        var gear = positions(shape, machine, "native:B").get(0);
         world.setBlock(gear.get0(), gear.get1(), gear.get2(), GregTechAPI.sBlockCasings2, shell == 1 ? 3 : 2, 3);
         machine.checkMachine(tile, trigger, errors);
         if (errors.isEmpty() || machine.getTier() > 0) throw new AssertionError("mixed gears T" + tier);
         System.out.println("RESULT solar T" + tier + " PASS water=120 mixedGearRejected=true");
     }
 
-    private static ArrayList<Vec3Impl> positions(ReviewedStructure<MTELargeSolarOverpressureArray> structure,
-        MTELargeSolarOverpressureArray machine, String role) {
+    private static ArrayList<Vec3Impl> positions(MachineShape shape, MTELargeSolarOverpressureArray machine, String role) {
         var result = new ArrayList<Vec3Impl>();
-        var mask = structure.materialShape("main", role, '#');
-        var off = structure.offsets("main");
-        for (int c = 0; c < mask.length; c++) {
-            for (int b = 0; b < mask[c].length; b++) {
-                for (int a = 0; a < mask[c][b].length(); a++) {
-                    if (mask[c][b].charAt(a) != '#') continue;
-                    var p = machine.getExtendedFacing().getWorldOffset(new Vec3Impl(a - off.a(), b - off.b(), c - off.c()));
-                    result.add(new Vec3Impl(p.get0(), 64 + p.get1(), p.get2()));
-                }
-            }
+        for (var offset : shape.coordinates("main", role)) {
+            var p = machine.getExtendedFacing().getWorldOffset(new Vec3Impl(offset.a(), offset.b(), offset.c()));
+            result.add(new Vec3Impl(p.get0(), 64 + p.get1(), p.get2()));
         }
         return result;
     }
