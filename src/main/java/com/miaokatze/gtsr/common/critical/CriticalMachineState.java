@@ -194,6 +194,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         // Old retained blueprints rewrote the legacy "owner" string as a name. Only empty copies may
         // recover identity from GT's independently maintained owner UUID and the matching legacy name.
         if (worldObj != null && !worldObj.isRemote
+            && isHostChunkLoaded()
             && hasNoJournalAssets()
             && tile instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity gt
             && gt.getOwnerUuid() != null
@@ -214,8 +215,13 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             }
             boundStructureFacing = frame;
         }
-        if (worldObj != null && !worldObj.isRemote && !placementInvalidationsReconciled)
+        if (worldObj != null && !worldObj.isRemote && isHostChunkLoaded() && !placementInvalidationsReconciled)
             reconcilePlacementInvalidations();
+    }
+
+    private boolean isHostChunkLoaded() {
+        net.minecraft.world.chunk.IChunkProvider provider = worldObj != null ? worldObj.getChunkProvider() : null;
+        return provider != null && provider.chunkExists(xCoord >> 4, zCoord >> 4);
     }
 
     public TileEntity getHost() {
@@ -227,7 +233,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public void markDirty() {
-        if (host != null) host.markDirty();
+        if (host != null && (worldObj == null || isHostChunkLoaded())) host.markDirty();
         if (!inServerTick) flushProtectionIfDirty();
     }
 

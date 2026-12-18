@@ -411,7 +411,6 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                         buildHatchAdder(MTESingularityDrillingHub.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(casingIndex)
                             .hint(1)
-                            .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
                         buildHatchAdder(MTESingularityDrillingHub.class).atLeast(SteamOutputBus)
                             .casingIndex(casingIndex)

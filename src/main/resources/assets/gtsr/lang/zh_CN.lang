@@ -43,7 +43,6 @@ gtsr.tooltip.steam_hub_output_hatch.no_storage=无内部缓存，直接从阵列
 # Steam Hub Input Hatch
 gt.blockmachines.gtsr.steam.hub.input.hatch.name=蒸汽枢纽输入仓
 gtsr.tooltip.steam_hub_input_hatch.info=蒸汽枢纽阵列专用输入端口
-gtsr.tooltip.steam_hub_input_hatch.fluid_type=仅接受蒸汽/过热蒸汽
 gtsr.tooltip.steam_hub_input_hatch.no_storage=无内部缓存，流体直接进入阵列
 
 # Hub Storage Unit
@@ -258,8 +257,6 @@ gtsr.tooltip.pressure_steam_cooling_hatch.desc=回收工作中过热蒸汽降温
 
 # Mega Air Input Hatch
 gt.blockmachines.gtsr.mega.air.input.hatch.name=巨型空气输入仓
-gtsr.tooltip.mega_air_input_hatch.desc=用于输入大量的空气、下界空气、三途余汽或枯竭气息
-gtsr.tooltip.mega_air_input_hatch.fluid_type=空气/下界空气/三途余汽/枯竭气息
 
 # Distilled Water Hatch
 gt.blockmachines.gtsr.distilled.water.hatch.name=蒸馏水仓
@@ -280,7 +277,7 @@ gtsr.gui.geothermal_boiler.heat=热量:
 gtsr.gui.geothermal_boiler.steam_output=蒸汽产出: 
 gtsr.gui.geothermal_boiler.superheated= (过热蒸汽)
 gtsr.gui.geothermal_boiler.steam= (蒸汽)
-gtsr.gui.geothermal_boiler.chip_tier2_warn=⚠ 过热芯片需要等级2 (钢)
+gtsr.gui.geothermal_boiler.chip_tier2_warn=⚠ 过热芯片需要钢级及以上
 gtsr.gui.geothermal_boiler.calcification=结垢： 
 gtsr.chat.calcification_cleared=§a已清除沉积
 gtsr.chat.calcification_full=§c警告：机器已完全结垢，蒸汽产出降至 1％！请及时除垢。
@@ -996,7 +993,7 @@ gtsr.tooltip.geothermal_boiler.calcification_d=使用蒸馏水作为工作介质
 gtsr.tooltip.geothermal_boiler.clear_calcification_hint=当产生水垢时，空手 Shift+右击控制器除垢
 gtsr.tooltip.geothermal_boiler.chip_info=钢级及以上可在控制器槽位安装地热过热芯片，
 gtsr.tooltip.geothermal_boiler.steam_output=蒸汽输出
-gtsr.tooltip.geothermal_boiler.chip_desc=放入控制器槽位，切换为过热蒸汽输出（需钢级）
+gtsr.tooltip.geothermal_boiler.chip_desc=放入控制器槽位，切换为过热蒸汽输出（需钢级及以上）
 gtsr.tooltip.geothermal_boiler.max_output=最大产出
 
 # 8. Large Solar Overpressure Array - missing desc keys
@@ -1231,14 +1228,6 @@ gtsr.tooltip.chip.steam_turbine_cycle_overlimit.2=完成全部4组额外叠加�
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.3=蒸汽效率因子按蒸汽家族内叠加
 gtsr.tooltip.chip.vein_pyrolyzer.1=装载至地脉蒸汽热解机
 gtsr.tooltip.chip.vein_pyrolyzer.2=提升地下流体富集范围（基础 1×1，T1 +1 / T2 +3 / T3 +7）
-gtsr.tooltip.catalyst.ammonia=装载至制氨工厂，提升并行数和反应速度
-gtsr.tooltip.catalyst.ammonia.nickel=并行数: 80 | 时间: 64秒
-gtsr.tooltip.catalyst.ammonia.platinum=并行数: 96 | 时间: 48秒
-gtsr.tooltip.catalyst.ammonia.uranium=并行数: 128 | 时间: 32秒
-gtsr.tooltip.catalyst.ammonia.osmium=并行数: 192 | 时间: 24秒
-gtsr.tooltip.catalyst.ammonia.feco=并行数: 256 | 时间: 16秒
-gtsr.tooltip.catalyst.ammonia.ruthenium=并行数: 256 | 时间: 8秒
-gtsr.tooltip.catalyst.ammonia.quantum=并行数: 256 | 时间: 1秒
 gtsr.tooltip.singularity.desc=蒸汽纠缠奇点，用于高级的合成与增幅。
 gtsr.tooltip.steam_entangled_singularity.danger=掉落物会爆炸！请勿丢弃。
 gtsr.tooltip.critical_singularity.desc=临界蒸汽纠缠奇点，用于更高级的合成与增幅。
@@ -4017,7 +4006,8 @@ gtsr.tooltip.catalog.critical.orphan=当前布局未使用的保留造型材料�
 gtsr.tooltip.catalog.critical.gt_controller_marker=控制器位置标记；施工需要对应的真实主控，不按普通壳体计费。
 gtsr.tooltip.catalog.internal_anchor=内部渲染锚点，由控制器管理；不可作为施工材料或手动物品放置。
 gtsr.tooltip.catalog.story_node=遗址剧情交互节点；在对应场景右键，交互由场景进度决定。
-gtsr.tooltip.catalog.decoration=遗址建筑与造型方块；管道、阀门、箱体等外形仅用于装饰。
+gtsr.tooltip.catalog.decoration=遗址建筑与造型装饰方块，无机器或容器功能。
+gtsr.tooltip.catalog.decoration_flora=遗址植物与景观装饰，用于环境布置。
 gtsr.tooltip.catalog.terrain=维度地形、植被与景观材料，可用于环境布置。
 gtsr.tooltip.catalog.abyssal_block=深渊执念流体方块；仅源块（meta 0）可用原版空桶舀取。
 gtsr.tooltip.catalog.sealed_chest=遭遇封印宝箱；右键尝试解封，条件由对应遭遇进度决定。
@@ -5473,7 +5463,7 @@ gtsr.tooltip.transition.structure.gear_steam_compressor=机械外壳、管道方
 gtsr.tooltip.transition.structure.heavy_steam_turbine=机械外壳、管道方块、齿轮箱和框架用同一档材料，青铜至钨钢均可。|装供汽仓、流体输出仓和动力仓。两类外壳仓位均可接多安动力仓。
 gtsr.tooltip.transition.structure.critical_singularity_compressor=按投影摆放约束外壳、硼硅玻璃和两种框架。|接入超临界蒸汽或致密超临界蒸汽，安装输出总线。
 gtsr.tooltip.transition.structure.dense_state_manipulator=按投影摆放约束外壳、硼硅玻璃和镀铑钯框架。|装蒸汽输入仓、输入总线（放奇点）和流体输出仓（产转换蒸汽）。
-gtsr.tooltip.transition.structure.steam_singularity_entangler=用实心钢制机械方块、钢管和钢框架。|装蒸汽输入仓和输出总线；辅助流体接入流体输入仓，无废汽回流。
+gtsr.tooltip.transition.structure.steam_singularity_entangler=用实心钢制机械方块、钢管和钢框架。|装蒸汽输入仓和标准输出总线（勿用蒸汽输出总线）；辅助流体接入流体输入仓，无废汽回流。
 gtsr.tooltip.transition.structure.spacetime_calibration=按投影摆放强化方块、硼硅玻璃、机器外壳和镀铑钯框架。|装维护仓，能源仓合计至少可输入 32,768 EU/t。
 gtsr.structurelib.channel.casing.desc=主外壳 / 统一蒸汽材料等级
 gtsr.structurelib.channel.casing.tooltip=外壳与材料等级

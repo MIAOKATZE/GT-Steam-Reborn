@@ -253,7 +253,6 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                         buildHatchAdder(MTESteamFluidDrill.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
                             .hint(1)
-                            .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
                         buildHatchAdder(MTESteamFluidDrill.class).atLeast(OutputHatch)
                             .hatchItemFilterAnd(

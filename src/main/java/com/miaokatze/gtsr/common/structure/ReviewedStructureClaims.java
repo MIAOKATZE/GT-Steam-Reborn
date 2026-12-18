@@ -49,9 +49,11 @@ public final class ReviewedStructureClaims {
             return;
         }
         IMetaTileEntity mte = tile.getMetaTileEntity();
-        if (!(mte instanceof MTEEnhancedMultiBlockBase<?>multi) || !mte.getClass()
-            .getName()
-            .startsWith(GTSR_PACKAGE_PREFIX)) {
+        if (mte instanceof com.miaokatze.gtsr.common.machine.MTECriticalMachine
+            || !(mte instanceof MTEEnhancedMultiBlockBase<?>multi)
+            || !mte.getClass()
+                .getName()
+                .startsWith(GTSR_PACKAGE_PREFIX)) {
             untrack(world, x, y, z);
             return;
         }

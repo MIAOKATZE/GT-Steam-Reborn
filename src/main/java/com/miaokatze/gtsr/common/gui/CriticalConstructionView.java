@@ -95,7 +95,7 @@ final class CriticalConstructionView {
 
         ListWidget<IWidget, ?> status = new ListWidget<>().name("critical_construction_priority")
             .pos(292, 0)
-            .size(171, 67)
+            .size(171, 96)
             .padding(7)
             .background(CriticalGuiStyle.CARD)
             .scrollDirection(CriticalGuiStyle.scroll())
@@ -122,8 +122,8 @@ final class CriticalConstructionView {
         page.child(status);
 
         ListWidget<IWidget, ?> information = new ListWidget<>().name("critical_construction_live_details")
-            .pos(292, 72)
-            .size(171, 130)
+            .pos(292, 101)
+            .size(171, 101)
             .padding(7)
             .background(CriticalGuiStyle.CARD)
             .scrollDirection(CriticalGuiStyle.scroll())
@@ -251,12 +251,12 @@ final class CriticalConstructionView {
             CriticalGuiStyle.label(this::stepTime, () -> CriticalGuiStyle.TEXT_BODY, Alignment.CenterLeft)
                 .name("critical_construction_time")
                 .pos(5, 174)
-                .size(163, 14)
+                .size(184, 14)
                 .tooltipBuilder(t -> t.add(stepTime()))
                 .tooltipAutoUpdate(true));
         drawing.child(
-            highlight.pos(174, 173)
-                .size(105, 17));
+            highlight.pos(193, 173)
+                .size(87, 17));
         drawing.child(
             new ParentWidget<>().name("critical_construction_progress_bar")
                 .pos(9, 192)

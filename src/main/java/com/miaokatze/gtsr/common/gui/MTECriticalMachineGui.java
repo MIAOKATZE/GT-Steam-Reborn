@@ -140,7 +140,14 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
                 .child(
                     view.create()
                         .pos(6, 22));
-            return new ModularPanel("critical_native_construction").size(475, 230)
+            int panelWidth = 475;
+            int panelHeight = 230;
+            if (childManager.isClient()) {
+                var viewport = V9MachineUi.viewport();
+                panelWidth = Math.min(475, viewport.getScaledWidth() - 12);
+                panelHeight = Math.min(230, viewport.getScaledHeight() - 4);
+            }
+            return new ModularPanel("critical_native_construction").size(panelWidth, panelHeight)
                 .background(CriticalGuiStyle.PANEL)
                 .child(
                     TerminalViewport.wrapExact("critical_native_construction_viewport", content, 475, 230)

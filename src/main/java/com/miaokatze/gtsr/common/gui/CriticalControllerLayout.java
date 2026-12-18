@@ -348,7 +348,6 @@ final class CriticalControllerLayout {
         dock.actionReserveWidth(2 * stride + 5);
         dockButton(bar, dock, "power", start, buttonWidth, false);
         dockButton(bar, dock, "recipe_preview", start + stride, buttonWidth, true);
-        dockButton(bar, dock, "ui.sun.cancel_legacy", start + stride, buttonWidth, false);
 
         bar.pos(6 + start, height - 48)
             .size(2 * stride, 18)

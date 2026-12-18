@@ -320,7 +320,6 @@ public class MTECrustSteamBorer extends MTESteamMultiBlockBase<MTECrustSteamBore
                         buildHatchAdder(MTECrustSteamBorer.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
                             .hint(1)
-                            .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
                         buildHatchAdder(MTECrustSteamBorer.class).atLeast(SteamOutputBus)
                             .casingIndex(bronzeCasingIndex)

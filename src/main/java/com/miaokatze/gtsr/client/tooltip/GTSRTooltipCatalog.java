@@ -220,6 +220,8 @@ public final class GTSRTooltipCatalog {
                 case "SpacetimeAltarCore" -> keys("altar", "altar_vis", "altar_travel");
                 case "RuinedCasing" -> keys("ruined_casing");
                 case "RuinDebris" -> keys("ruin_debris");
+                case "Royal_hanging_vine", "Royal_oath_flower", "Royal_crown_fern", "Ruins_mire_reeds" -> keys(
+                    "decoration_flora");
                 default -> keys(name.startsWith("Ruins_") || name.startsWith("Royal_") ? "decoration" : "terrain");
             };
         }

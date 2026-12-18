@@ -642,12 +642,18 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
             return;
         }
 
-        int tier = mCasingTierA;
-        if (mCasingTierB != tier || mCasingTierC != tier || mCasingTierD != tier || tier != getRequiredTier()) {
+        int requiredTier = getRequiredTier();
+        if (!TierValidation.isValid(
+            ControllerRevision.isNew(mName),
+            requiredTier,
+            mCasingTierA,
+            mCasingTierB,
+            mCasingTierC,
+            mCasingTierD)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
-        mTier = tier;
+        mTier = mCasingTierA;
 
         if ((mInputHatches.isEmpty() && (mPressureSteamInputs.isEmpty() && PipelessSteamSupport.count(this) == 0))
             || mOutputBusses.isEmpty()) {
@@ -655,6 +661,19 @@ public class MTESteamSingularityEntangler extends MTESingularityMachineBase impl
             return;
         }
         updateAllHatchTextures();
+    }
+
+    public static final class TierValidation {
+
+        private TierValidation() {}
+
+        public static boolean isValid(boolean isNewRevision, int requiredTier, int tierA, int tierB, int tierC,
+            int tierD) {
+            if (isNewRevision) {
+                return tierA == requiredTier && tierD == requiredTier;
+            }
+            return tierA == requiredTier && tierB == tierA && tierC == tierA && tierD == tierA;
+        }
     }
 
     @Override

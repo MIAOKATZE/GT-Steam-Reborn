@@ -3947,6 +3947,892 @@
           }
         ]
       }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystNickel",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystNickel",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystNickel@0|Nickel-Based] ",
+                "§e80",
+                "64",
+                "§e32,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystPlatinum",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystPlatinum",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystPlatinum@0|Platinum-Based] ",
+                "§e96",
+                "§e48",
+                "§e44,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystUranium",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystUranium",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystUranium@0|Uranium-Based] ",
+                "§e128",
+                "§e32",
+                "§e76,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystOsmium",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystOsmium",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystOsmium@0|Osmium-Based] ",
+                "§e192",
+                "§e24",
+                "§e140,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystFeCo",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystFeCo",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystFeCo@0|Iron-Cobalt-Based] ",
+                "§e256",
+                "§e16",
+                "§e268,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystRuthenium",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystRuthenium",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystRuthenium@0|Ruthenium-Based] ",
+                "§e256",
+                "§e8",
+                "§e524,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.AmmoniaCatalystQuantum",
+      "owner": {
+        "item": "gtsr:AmmoniaCatalystQuantum",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place in the §bAmmonia Plant§r controller slot. The catalyst is not consumed."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Catalyst",
+              "Max Parallel",
+              "Cycle (s)",
+              "Steam (L/s)"
+            ],
+            "rows": [
+              [
+                "None",
+                "64",
+                "64",
+                "28,000"
+              ],
+              [
+                " [item:gtsr:AmmoniaCatalystQuantum@0|Quantum-Based] ",
+                "§e256",
+                "§e1",
+                "§e4,108,000"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Steam consumption stays the same even below full parallel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.MegaAirInputHatch",
+      "owner": {
+        "machine": "MegaAirInputHatch"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§bBuffers gases for high-flow multiblocks. Capacity: 100,000,000 L."
+          },
+          {
+            "type": "line",
+            "text": "§7Accepts [fluid:air|Air], [fluid:netherair|Nether Air], and Prosperity gases: [fluid:wastesigh|Waste Sigh], [fluid:thickgrease|Thick Grease], [fluid:metalgrit|Metal Grit], [fluid:umbralmire|Umbral Mire], [fluid:sanzu_residual_steam|Sanzu Residual Steam], and [fluid:withered_breath|Withered Breath]."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "item.GeothermalOverheatChip",
+      "owner": {
+        "item": "gtsr:GeothermalOverheatChip",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§7Install in the §6controller slot§7 of a §bLarge Geothermal Steam Boiler (Steel tier and above)§7 to switch to [fluid:ic2superheatedsteam|Superheated Steam].§r"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Steel tier and above · Normal",
+              "None",
+              "With Chip"
+            ],
+            "rows": [
+              [
+                "Output fluid",
+                " [fluid:steam|Steam] ",
+                "§b [fluid:ic2superheatedsteam|Superheated Steam] "
+              ],
+              [
+                "Heat-up (%/s)",
+                "0.006",
+                "§e0.004"
+              ],
+              [
+                " [fluid:water|Water] calcification rate",
+                "×1",
+                "§c×2"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7Each [fluid:lava|Lava] cycle rolls extra [item:gregtech:gt.metaitem.01@2021|Phosphorus Dust], [item:gregtech:gt.metaitem.01@2375|Rutile Dust], and [item:gregtech:gt.metaitem.01@2910|Scheelite Dust]§7; at Steel tier and full heat, the [fluid:lava|Lava] cycle shortens to 80 ticks.§r"
+          },
+          {
+            "type": "warning",
+            "text": "§7At the same heat and calcification, §esteam volume stays unchanged§7. §b [fluid:ic2distilledwater|Distilled Water] §7prevents calcification; no effect on Bronze tier.§r"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "In a Steel tier and above Large Geothermal Steam Boiler, switches output to equal-volume [fluid:ic2superheatedsteam|Superheated Steam] with bonus [item:gregtech:gt.metaitem.01@2021|Phosphorus Dust], [item:gregtech:gt.metaitem.01@2375|Rutile Dust], and [item:gregtech:gt.metaitem.01@2910|Scheelite Dust]."
+          },
+          {
+            "type": "line",
+            "text": "Slower heat-up; Steel tier full-heat [fluid:lava|Lava] cycle shortens to 80 ticks. [fluid:water|Water] calcification rate ×2; [fluid:ic2distilledwater|Distilled Water] prevents calcification."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.CriticalSingularityCompressor",
+      "owner": {
+        "machine": "CriticalSingularityCompressor"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: entanglement status and input limit"
+          },
+          {
+            "type": "line",
+            "text": "§bAccepts only Supercritical Steam and Dense Supercritical Steam§r. Draws Dense first; prefers higher grade within the same density."
+          },
+          {
+            "type": "line",
+            "text": "Standard produces [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity]; Dense produces [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Steam Entangled Singularity]."
+          },
+          {
+            "type": "line",
+            "text": "Produces one at §e100%§r heat. §cSwitching density clears accumulated heat.§r"
+          },
+          {
+            "type": "line",
+            "text": "Actual intake x L/s; boost = Overlimit mult × Tear mult."
+          },
+          {
+            "type": "line",
+            "text": "§aStandard§r  5% × x/(x+5000) × boost"
+          },
+          {
+            "type": "line",
+            "text": "§dDense§r  2.5% × x/(x+5) × boost"
+          },
+          {
+            "type": "line",
+            "text": "1 L of Dense steam grants §e50%§r the heat of 1,000 L of same-grade Standard steam."
+          },
+          {
+            "type": "curve",
+            "title": "§aSteam Heat Gain (0% Overlimit & Tear)",
+            "xLabel": "Equivalent Supercritical Steam (L/s)",
+            "yLabel": "Heat Gain (pp/s)",
+            "xMax": 25000,
+            "yMax": 5,
+            "xTicks": [
+              0,
+              5000,
+              10000,
+              15000,
+              20000,
+              25000
+            ],
+            "yTicks": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "series": [
+              {
+                "name": "Supercritical",
+                "color": "#ffbf60",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 5
+              },
+              {
+                "name": "Dense Supercritical",
+                "color": "#c48dff",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 2.5
+              }
+            ],
+            "probe": 5000
+          },
+          {
+            "type": "warning",
+            "text": "Still draws steam and builds heat when the output bus is full; clearing space delivers only 1 singularity and resets heat, losing any excess."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Auxiliary Fluid",
+              "Effect & Overdose Consequence"
+            ],
+            "rows": [
+              [
+                " [fluid:pyrotheum|Blazing Pyrotheum] ",
+                "Raises Overlimit, amplifying heat gain"
+              ],
+              [
+                " [fluid:cryotheum|Gelid Cryotheum] ",
+                "Reduces Instability; exceeding current Instability triggers thermal shutdown"
+              ],
+              [
+                " [fluid:ic2uumatter|UU-Matter] ",
+                "Reduces Tear; exceeding current Tear triggers dimensional lock shutdown"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7While formed and enabled, auxiliary fluids are drawn every second even when idle; after an overdose shutdown, [right:Right-click] with a soft mallet to restart."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Condition",
+              "Consequence"
+            ],
+            "rows": [
+              [
+                "Overlimit > 200% while running",
+                "Instability starts accumulating"
+              ],
+              [
+                "Instability > 50% and Overlimit > 800% while running",
+                "Tear starts accumulating, further amplifying heat gain"
+              ],
+              [
+                "Overlimit ≥ 1,000% or Instability > 100%",
+                "Destroys machine; runaway black singularity lasts 4 min"
+              ],
+              [
+                "Tear > 100%",
+                "Destroys machine; runaway black singularity lasts 20 min"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§7When stopped or out of steam: heat drops −1 pp/s; Overlimit always decays naturally. While stopped, Instability and Tear drop −0.1 pp/s."
+          },
+          {
+            "type": "line",
+            "text": "§7No spent steam return; GUI and Redstone Hatch expose Overlimit, Instability, and Tear."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: entanglement status and input limit"
+          },
+          {
+            "type": "line",
+            "text": "§bAccepts only Supercritical Steam and Dense Supercritical Steam§r. Draws Dense first; prefers higher grade within the same density."
+          },
+          {
+            "type": "line",
+            "text": "Standard produces [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity]; Dense produces [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Steam Entangled Singularity]."
+          },
+          {
+            "type": "line",
+            "text": "Produces one at §e100%§r heat. §cSwitching density clears accumulated heat.§r"
+          },
+          {
+            "type": "line",
+            "text": "Actual intake x L/s; boost = Overlimit mult × Tear mult."
+          },
+          {
+            "type": "line",
+            "text": "§aStandard§r  5% × x/(x+5000) × boost"
+          },
+          {
+            "type": "line",
+            "text": "§dDense§r  2.5% × x/(x+5) × boost"
+          },
+          {
+            "type": "line",
+            "text": "1 L of Dense steam grants §e50%§r the heat of 1,000 L of same-grade Standard steam."
+          },
+          {
+            "type": "curve",
+            "title": "§aSteam Heat Gain (0% Overlimit & Tear)",
+            "xLabel": "Equivalent Supercritical Steam (L/s)",
+            "yLabel": "Heat Gain (pp/s)",
+            "xMax": 25000,
+            "yMax": 5,
+            "xTicks": [
+              0,
+              5000,
+              10000,
+              15000,
+              20000,
+              25000
+            ],
+            "yTicks": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "series": [
+              {
+                "name": "Supercritical",
+                "color": "#ffbf60",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 5
+              },
+              {
+                "name": "Dense Supercritical",
+                "color": "#c48dff",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 2.5
+              }
+            ],
+            "probe": 5000
+          },
+          {
+            "type": "line",
+            "text": "Every +100% Overlimit adds 1× base heat gain. Tear multiplies on top at the same ratio."
+          },
+          {
+            "type": "warning",
+            "text": "Still draws steam and builds heat when the output bus is full; clearing space delivers only 1 singularity and resets heat, losing any excess."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "curve",
+            "title": "§aAuxiliary Fluid Tuning",
+            "xLabel": "Actual Fluid Intake (L/s)",
+            "yLabel": "Change Rate (pp/s)",
+            "xMax": 20000,
+            "yMax": 5,
+            "xTicks": [
+              0,
+              5000,
+              10000,
+              15000,
+              20000
+            ],
+            "yTicks": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "probe": 5000,
+            "series": [
+              {
+                "name": "Pyrotheum +Overlimit",
+                "color": "#ffbf60",
+                "model": "saturation",
+                "half": 5000,
+                "limit": 5
+              },
+              {
+                "name": "Cryotheum −Instability",
+                "color": "#61c9cc",
+                "model": "saturation",
+                "half": 1000,
+                "limit": 1
+              }
+            ]
+          },
+          {
+            "type": "line",
+            "text": " [fluid:pyrotheum|Blazing Pyrotheum] raises Overlimit; [fluid:cryotheum|Gelid Cryotheum] shuts down the machine if its drop exceeds current Instability."
+          },
+          {
+            "type": "line",
+            "text": "Every 1,000 L of [fluid:ic2uumatter|UU-Matter] lowers Tear by 1 pp; overdosing shuts down the machine."
+          },
+          {
+            "type": "line",
+            "text": "Auxiliary fluids are consumed even while idle. After an overdose shutdown, [right:Right-click] with a soft mallet to restart."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Condition",
+              "Consequence"
+            ],
+            "rows": [
+              [
+                "Overlimit > 200% while running",
+                "Instability starts accumulating"
+              ],
+              [
+                "Instability > 50% and Overlimit > 800% while running",
+                "Tear starts accumulating, further amplifying heat gain"
+              ],
+              [
+                "Overlimit ≥ 1,000% or Instability > 100%",
+                "Destroys machine; runaway black singularity lasts 4 min"
+              ],
+              [
+                "Tear > 100%",
+                "Destroys machine; runaway black singularity lasts 20 min"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Overlimit decays naturally. When stopped or out of steam, heat drops 1 pp/s."
+          },
+          {
+            "type": "line",
+            "text": "While stopped, Instability and Tear drop 0.1 pp/s."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: entanglement status and input limit"
+          },
+          {
+            "type": "line",
+            "text": "§bAccepts only Supercritical Steam and Dense Supercritical Steam§r. Draws Dense first; prefers higher grade within the same density."
+          },
+          {
+            "type": "line",
+            "text": "Standard produces [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity]; Dense produces [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Steam Entangled Singularity]."
+          },
+          {
+            "type": "line",
+            "text": "Produces one at §e100%§r heat. §cSwitching density clears accumulated heat.§r"
+          },
+          {
+            "type": "line",
+            "text": "§7 [item:gtsr:HubTerminal@0|Machine Terminal] sets limits; [fluid:pyrotheum|Blazing Pyrotheum] boosts, [fluid:cryotheum|Gelid Cryotheum] lowers Instability, [fluid:ic2uumatter|UU-Matter] lowers Tear."
+          },
+          {
+            "type": "line",
+            "text": "Instability builds above 200% Overlimit. Tear builds above 50% Instability and 800% Overlimit."
+          },
+          {
+            "type": "warning",
+            "text": "Overlimit ≥ 1,000% or Instability/Tear > 100% destroys the machine; overdosing auxiliary fluids triggers shutdown."
+          },
+          {
+            "type": "line",
+            "text": "Blocked output still consumes steam and builds heat; clearing it delivers only one."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registeredItem.IrradiatedMoonDust",
+      "owner": {
+        "item": "gtsr:IrradiatedMoonDust",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§7Produced by §dcritical irradiation§7 of [item:dreamcraft:MoonStoneDust@0|Moon Stone Dust]; §8no downstream consumption recipe yet.§r"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "item.SingularityTuningWand",
+      "owner": {
+        "item": "gtsr:SingularityTuningWand",
+        "meta": 0
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§6Creative / Admin§7 Debug Wand.§r"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Action",
+              "Debug Effect"
+            ],
+            "rows": [
+              [
+                "[key-right:Shift+right-click] air",
+                "§bSwitch mode and configure"
+              ],
+              [
+                "[key-right:Alt+right-click] controller",
+                "§bOpen debug configuration"
+              ],
+              [
+                "[right:Right-click] controller",
+                "§aApply configuration"
+              ],
+              [
+                "[key-right:Shift+right-click] controller",
+                "§eReverse adjustment or restore consumption"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§dEntangled Singularity§7: adjust Overlimit, Instability, or Tear in steps of §e1–1,000§7.§r"
+          },
+          {
+            "type": "line",
+            "text": "§bMachine Debug§7: independently bypass items, fluids, and power; quick-build is handled by the controller.§r"
+          },
+          {
+            "type": "line",
+            "text": "§7Quick-checks the Critical Loom; fast-upgrades the Ore Integration Center to Tungstensteel, 6 sectors, Tier III modules.§r"
+          },
+          {
+            "type": "profiles"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§6Creative / Admin§7 Debug Wand: [key-right:Shift+right-click] air to switch singularity or machine mode.§r"
+          },
+          {
+            "type": "line",
+            "text": "§7[right:Right-click] controller to apply; [key-right:Shift+right-click] to reverse or restore consumption.§r"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
+            "role": "credit"
+          }
+        ]
+      }
     }
   ]
 }

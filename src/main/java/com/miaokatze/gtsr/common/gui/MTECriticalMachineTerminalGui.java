@@ -933,7 +933,7 @@ public final class MTECriticalMachineTerminalGui {
     }
 
     private static boolean dangerous(String name) {
-        return "dismantle".equals(name) || "ui.sun.extinguish".equals(name) || "ui.sun.cancel_legacy".equals(name);
+        return "dismantle".equals(name) || "ui.sun.extinguish".equals(name);
     }
 
     /** Keep unavailable controls hoverable so their reason remains discoverable. */

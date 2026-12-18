@@ -43,7 +43,6 @@ gtsr.tooltip.steam_hub_output_hatch.no_storage=No internal buffer - draws direct
 # Steam Hub Input Hatch
 gt.blockmachines.gtsr.steam.hub.input.hatch.name=Steam Hub Input Hatch
 gtsr.tooltip.steam_hub_input_hatch.info=Dedicated input port for Steam Hub Array
-gtsr.tooltip.steam_hub_input_hatch.fluid_type=Accepts steam/superheated steam only
 gtsr.tooltip.steam_hub_input_hatch.no_storage=No internal buffer - fluid goes directly into the array
 
 # Hub Storage Unit
@@ -258,8 +257,6 @@ gtsr.tooltip.pressure_steam_cooling_hatch.desc=Recovers steam from cooled superh
 
 # Mega Air Input Hatch
 gt.blockmachines.gtsr.mega.air.input.hatch.name=Mega Air Input Hatch
-gtsr.tooltip.mega_air_input_hatch.desc=Used to input large amounts of air, nether air, Sanzu residual steam, or withered breath
-gtsr.tooltip.mega_air_input_hatch.fluid_type=Air/Nether Air/Sanzu Residual Steam/Withered Breath
 
 # Distilled Water Hatch
 gt.blockmachines.gtsr.distilled.water.hatch.name=Distilled Water Hatch
@@ -280,7 +277,7 @@ gtsr.gui.geothermal_boiler.heat=Heat:
 gtsr.gui.geothermal_boiler.steam_output=Steam Output: 
 gtsr.gui.geothermal_boiler.superheated= (Superheated)
 gtsr.gui.geothermal_boiler.steam= (Steam)
-gtsr.gui.geothermal_boiler.chip_tier2_warn=⚠ Overheat Chip requires Tier 2 (Steel)
+gtsr.gui.geothermal_boiler.chip_tier2_warn=⚠ Overheat Chip requires Steel tier or above
 gtsr.gui.geothermal_boiler.calcification=Calcification: 
 gtsr.chat.calcification_cleared=§aCalcification cleared
 gtsr.chat.calcification_full=§cWarning: the machine is fully calcified, steam output reduced to 1％! Decalcify it soon.
@@ -995,7 +992,7 @@ gtsr.tooltip.geothermal_boiler.calcification_d=Using distilled water as working 
 gtsr.tooltip.geothermal_boiler.clear_calcification_hint=Shift-right-click the controller with empty hand to clear calcification
 gtsr.tooltip.geothermal_boiler.chip_info=From Steel onwards, install the Geothermal Overheat Chip in the controller slot
 gtsr.tooltip.geothermal_boiler.steam_output=Steam Output
-gtsr.tooltip.geothermal_boiler.chip_desc=Place in controller slot to switch to superheated steam output (requires steel tier)
+gtsr.tooltip.geothermal_boiler.chip_desc=Place in controller slot to switch to superheated steam output (requires Steel tier or above)
 gtsr.tooltip.geothermal_boiler.max_output=max output
 
 # 8. Large Solar Overpressure Array - missing desc keys
@@ -1235,14 +1232,6 @@ gtsr.tooltip.chip.steam_turbine_cycle_overlimit.2=activates with all 4 extra sta
 gtsr.tooltip.chip.steam_turbine_cycle_overlimit.3=steam efficiency factors stack within their steam family
 gtsr.tooltip.chip.vein_pyrolyzer.1=Install in the Vein Steam Pyrolyzer
 gtsr.tooltip.chip.vein_pyrolyzer.2=Expands underground fluid enrichment range (base 1×1; T1 +1 / T2 +3 / T3 +7)
-gtsr.tooltip.catalyst.ammonia=Install in Ammonia Plant to boost parallel and reaction speed
-gtsr.tooltip.catalyst.ammonia.nickel=Parallel: 80 | Time: 64s
-gtsr.tooltip.catalyst.ammonia.platinum=Parallel: 96 | Time: 48s
-gtsr.tooltip.catalyst.ammonia.uranium=Parallel: 128 | Time: 32s
-gtsr.tooltip.catalyst.ammonia.osmium=Parallel: 192 | Time: 24s
-gtsr.tooltip.catalyst.ammonia.feco=Parallel: 256 | Time: 16s
-gtsr.tooltip.catalyst.ammonia.ruthenium=Parallel: 256 | Time: 8s
-gtsr.tooltip.catalyst.ammonia.quantum=Parallel: 256 | Time: 1s
 gtsr.tooltip.singularity.desc=Steam Entangled Singularity, used for advanced crafting and amplification.
 gtsr.tooltip.steam_entangled_singularity.danger=Explodes when dropped! Do not drop it.
 gtsr.tooltip.critical_singularity.desc=Critical Steam Entangled Singularity, used for more advanced crafting and amplification.
@@ -4021,7 +4010,8 @@ gtsr.tooltip.catalog.critical.orphan=Reserved decorative material unused by the 
 gtsr.tooltip.catalog.critical.gt_controller_marker=Controller-position marker. Construction requires the actual controller, accounted separately from casings.
 gtsr.tooltip.catalog.internal_anchor=Internal render anchor managed by a controller; unavailable as a construction material or manually placed item.
 gtsr.tooltip.catalog.story_node=Ruin story interaction node. Right-click in its matching scene; interaction follows scene progress.
-gtsr.tooltip.catalog.decoration=Ruin architecture and scenery. Pipe, valve and crate shapes serve decorative roles.
+gtsr.tooltip.catalog.decoration=Ruin architectural and decorative block with no machine or storage function.
+gtsr.tooltip.catalog.decoration_flora=Ruin flora and foliage for environmental decoration.
 gtsr.tooltip.catalog.terrain=Dimension terrain, vegetation and scenery material for environmental building.
 gtsr.tooltip.catalog.abyssal_block=Abyssal Obsession fluid block. Only source blocks (meta 0) can be scooped with a vanilla empty bucket.
 gtsr.tooltip.catalog.sealed_chest=Encounter-sealed chest. Right-click to attempt unlocking; requirements follow the matching encounter's progress.
@@ -5477,7 +5467,7 @@ gtsr.tooltip.transition.structure.gear_steam_compressor=Match the mechanical cas
 gtsr.tooltip.transition.structure.heavy_steam_turbine=Match the mechanical casings, pipes, gearboxes and frames from bronze through tungsten steel.|Fit a steam inlet, a fluid output and a dynamo. Both casing banks accept multi-amp dynamos.
 gtsr.tooltip.transition.structure.critical_singularity_compressor=Follow the projection for casings, glass and frames.|Connect supercritical steam of either density and fit an output bus.
 gtsr.tooltip.transition.structure.dense_state_manipulator=Use the projected containment casings, borosilicate glass and rhodium-plated palladium frames.|Fit a steam inlet, an input bus for singularities, and a fluid output hatch for converted steam.
-gtsr.tooltip.transition.structure.steam_singularity_entangler=Use solid steel casings, steel pipes, steel frames.|Fit a steam inlet and an output bus; feed auxiliary fluids via fluid input hatches (no spent steam return).
+gtsr.tooltip.transition.structure.steam_singularity_entangler=Use solid steel casings, steel pipes, steel frames.|Fit a steam inlet and a standard Output Bus (not a Steam Output Bus); feed auxiliary fluids via fluid input hatches (no spent steam return).
 gtsr.tooltip.transition.structure.spacetime_calibration=Use the projected reinforced blocks, borosilicate glass, casings and rhodium-plated palladium frames.|Fit a maintenance hatch and power input rated for at least 32,768 EU/t combined.
 gtsr.structurelib.channel.casing.desc=Primary casing / unified steam material tier
 gtsr.structurelib.channel.casing.tooltip=casing / material tier

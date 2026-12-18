@@ -257,7 +257,6 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                         buildHatchAdder(MTEAirCompressor.class).atLeast(PressureSteamInputHatch)
                             .casingIndex(bronzeCasingIndex)
                             .hint(1)
-                            .shouldReject(t -> !t.mSteamInputFluids.isEmpty() && !t.mInputHatches.isEmpty())
                             .build(),
                         buildHatchAdder(MTEAirCompressor.class).atLeast(OutputHatch)
                             .hatchItemFilterAnd(

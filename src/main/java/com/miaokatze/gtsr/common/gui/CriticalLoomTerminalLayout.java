@@ -158,8 +158,6 @@ final class CriticalLoomTerminalLayout {
                 .width(split);
             widget(bar, "critical_recipe_preview").pos(split + 8, 21)
                 .width(split);
-            widget(bar, "critical_action_ui.sun.cancel_legacy").pos(split + 8, 21)
-                .width(split);
         }
         widget(bar, "critical_action_feedback").pos(4, 39)
             .width(width - 8);
