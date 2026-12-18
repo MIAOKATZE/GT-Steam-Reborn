@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.api.IShiftRightClickDecalcifiable;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
+import com.miaokatze.gtsr.common.structure.MachineUpdates;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalHistory;
 import com.miaokatze.gtsr.common.terminal.MachineTerminalIdentity;
 
@@ -57,7 +58,8 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
 
     @Inject(method = "onMachineBlockUpdate", at = @At("RETURN"), require = 1)
     private void gtsr$structureNativeUpdate(CallbackInfo ci) {
-        gtsr$notifyStructureIdentity();
+        BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;
+        CenterClaims.tileChanged(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
     }
 
     @Inject(method = { "validate", "func_145829_t" }, at = @At("RETURN"), remap = false, require = 1)
@@ -89,6 +91,7 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
     private void gtsr$notifyStructureIdentity() {
         BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;
         CenterClaims.tileChanged(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
+        MachineUpdates.changed(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
     }
 
     @Inject(method = "onRightclick", at = @At("RETURN"), remap = false)

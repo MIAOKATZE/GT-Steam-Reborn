@@ -137,6 +137,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     private int mPipeTier = -1;
     private int mGearTier = -1;
     private int mFrameTier = -1;
+    private int mGlassTier = -1;
     private int mSyncedEffectiveTier = -1;
 
     private final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
@@ -301,8 +302,10 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             shape.addTo(
                 builder,
                 t -> t.mFrameTier,
-                (t, level) -> t.mCasingTier = level,
-                MTEGearSteamCompressor::onCasingAdded);
+                (t, level) -> t.mFrameTier = level,
+                onElementPass(
+                    MTEGearSteamCompressor::onCasingAdded,
+                    shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier)));
         } else {
             builder.addShape(
                 STRUCTURE_PIECE_MAIN,
@@ -473,6 +476,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         mPipeTier = -1;
         mGearTier = -1;
         mFrameTier = -1;
+        mGlassTier = -1;
         mSyncedEffectiveTier = -1;
         mPressureSteamInputs.clear();
         mSteamCoolingHatches.clear();
@@ -482,8 +486,10 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
-        if (mMechanicalCasingCount < requiredCasings) {
+        MachineShape shape = machineShape();
+        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings
+            || (shape != null && !shape.matchesGlass(mFrameTier, mGlassTier))) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

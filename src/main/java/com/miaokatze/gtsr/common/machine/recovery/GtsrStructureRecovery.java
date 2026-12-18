@@ -41,14 +41,15 @@ public final class GtsrStructureRecovery {
     }
 
     public static boolean isRecovering(MTEMultiBlockBase machine) {
+        if (machine instanceof IGtsrStructureRecovery owner && owner.gtsr$isWaitingForChunk()) return true;
         if (machine == null || machine.mStartUpCheck < 0) return false;
         State state = state(machine);
-        // Ordinary heat and fuel logic wait only for the native startup check.
         return state != null ? state.active : !machine.mMachine;
     }
 
     /** Unknown chunk/interface availability suspends paid work even after the heat grace expires. */
     public static boolean isUnknownStructurePause(MTEMultiBlockBase machine) {
+        if (machine instanceof IGtsrStructureRecovery owner && owner.gtsr$isWaitingForChunk()) return true;
         State state = state(machine);
         return state != null && state.unknown && state.phase != State.DAMAGED;
     }

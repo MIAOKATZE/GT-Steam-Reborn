@@ -5,6 +5,8 @@ package com.miaokatze.gtsr.common.critical;
 
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtsr.common.structure.MachineUpdates;
+
 public final class CriticalRuntime {
 
     private static boolean registered;
@@ -42,6 +44,7 @@ public final class CriticalRuntime {
     public static void register() {
         if (registered) return;
         CriticalRenderAnchors.register();
+        MachineUpdates.register();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new StructureChangeListener());
         CriticalNightClock.register();
         registered = true;
@@ -66,6 +69,7 @@ public final class CriticalRuntime {
         @cpw.mods.fml.common.eventhandler.SubscribeEvent
         public void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
             com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.unload(event.world);
+            MachineUpdates.unload(event.world);
             CriticalBlockProtection.unloadServerWorld(event.world);
             CriticalBlockProtection.unloadClientWorld(event.world);
         }
@@ -74,12 +78,14 @@ public final class CriticalRuntime {
         public void onStructureChunkLoad(net.minecraftforge.event.world.ChunkEvent.Load event) {
             com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
                 .chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
+            MachineUpdates.chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
         }
 
         @cpw.mods.fml.common.eventhandler.SubscribeEvent
         public void onStructureChunkUnload(net.minecraftforge.event.world.ChunkEvent.Unload event) {
             com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
                 .chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
+            MachineUpdates.chunkChanged(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
         }
 
         @cpw.mods.fml.common.eventhandler.SubscribeEvent(

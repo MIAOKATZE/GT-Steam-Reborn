@@ -5,11 +5,13 @@ package com.miaokatze.gtsr.common.structure;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRRedstoneHatch;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.structure.error.StructureError;
 
 /** 一台控制器的一轮完整结构校验；所有 piece 共用计数，最终通过后才提交绑定。 */
 public final class GTSRRedstoneHatchCheck {
@@ -41,7 +43,15 @@ public final class GTSRRedstoneHatchCheck {
         return pending.size();
     }
 
-    public boolean isOverLimit() {
+    /** Native ports report their position first. Legacy checkers may already have added the limit. */
+    public void reportLimit(List<StructureError> errors) {
+        if (isOverLimit() && errors.stream()
+            .noneMatch(GTSRRedstoneHatchLimitError.class::isInstance)) {
+            errors.add(new GTSRRedstoneHatchLimitError(pending.size()));
+        }
+    }
+
+    private boolean isOverLimit() {
         return pending.size() > LIMIT;
     }
 

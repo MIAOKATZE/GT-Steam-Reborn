@@ -463,7 +463,14 @@ final class TestLabMachineTask implements TestLabTask {
             }
             if (machineId == MetaTileEntityID.CRITICAL_SINGULARITY_COMPRESSOR) fuel = fluid("densesupercriticalsteam");
             if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER) fuel = fluid("supercriticalsteam");
-            if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY) {
+            if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW) {
+                // The restart fixture heats naturally through its own steam intake.
+                add(
+                    nativeId(ItemList.Hatch_Input_UHV.get(1)),
+                    true,
+                    "supercritical steam",
+                    fluid("supercriticalsteam"));
+            } else if (machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY) {
                 add(MetaTileEntityID.PRESSURE_STEAM_HATCH.ID, true, "required pressure steam input", fuel);
                 add(nativeId(ItemList.Hatch_Energy_LV.get(1)), true, "LV energy within tier1 casing limit", null);
             } else if (isSupercriticalAirFixture()) {
@@ -504,6 +511,7 @@ final class TestLabMachineTask implements TestLabTask {
                 expected = "underground reservoir growth";
                 break;
             case STEAM_SINGULARITY_ENTANGLER:
+            case STEAM_SINGULARITY_ENTANGLER_NEW:
                 busOutput(true);
                 expectedItems.add(GTSRItemList.SteamEntangledSingularity.get(1));
                 expected = "SteamEntangledSingularity";

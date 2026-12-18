@@ -84,6 +84,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     public static final int DEPTH_OFF_SET = 1;
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     public int mMaterialTier = -1;
+    public int mGlassTier = -1;
     private final List<MTEHatchDynamoMulti> multiDynamos = new ArrayList<>();
     private final List<MTEHatchPressureSteamInput> pressureInputs = new ArrayList<>();
     private final SteamFuelAccount steamAccount = new SteamFuelAccount();
@@ -308,11 +309,13 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         mMaterialTier = -1;
+        mGlassTier = -1;
         multiDynamos.clear();
         pressureInputs.clear();
         Offsets offsets = mainOffsets();
         if (!checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mMaterialTier < 1
+        MachineShape shape = machineShape();
+        if (mMaterialTier < 1 || (shape != null && !shape.matchesGlass(mMaterialTier, mGlassTier))
             || (pressureInputs.isEmpty() && mInputHatches.isEmpty()
                 && !GTSRHatchFluidAccess.hasWorkingFluidDualInput(mDualInputHatches))
             || mOutputHatches.isEmpty()
@@ -899,7 +902,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         actualOutput = 0;
         actualSteam = 0;
         effectiveEfficiency = 0;
-        if (tile.isServerSide() && reloadGuard.shouldRecheckStructure(mMachine, tile.isAllowedToWork(), tick)) {
+        if (tile.isServerSide() && reloadGuard.shouldRecheckStructure(mMachine, tile.isAllowedToWork(), tick)
+            && !GtsrStructureRecovery.isUnknownStructurePause(this)) {
             checkStructure(true, tile);
         }
         super.onPostTick(tile, tick);

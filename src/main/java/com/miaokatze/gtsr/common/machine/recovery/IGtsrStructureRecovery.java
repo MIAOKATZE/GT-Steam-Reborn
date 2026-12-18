@@ -7,4 +7,8 @@ package com.miaokatze.gtsr.common.machine.recovery;
 public interface IGtsrStructureRecovery {
 
     GtsrStructureRecovery.State gtsr$getStructureRecovery();
+
+    default boolean gtsr$isWaitingForChunk() {
+        return false;
+    }
 }

@@ -17,7 +17,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtsr.common.api.compat.IGTSRRedstoneHatchCheck;
 import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchCheck;
-import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchLimitError;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -56,10 +55,7 @@ public abstract class MTEMultiBlockRedstoneLifecycleMixin implements IGTSRRedsto
         boolean success = false;
         try {
             original.call(controller, tile, stack, errors);
-            // 即使调用方丢弃局部 piece 的错误，也不能让同一最终扫描中的第五个仓绕过全机上限。
-            if (check.isOverLimit() && errors.isEmpty()) {
-                errors.add(new GTSRRedstoneHatchLimitError(GTSRRedstoneHatchCheck.LIMIT + 1));
-            }
+            check.reportLimit(errors);
             success = errors.isEmpty();
         } finally {
             check.finish(success);

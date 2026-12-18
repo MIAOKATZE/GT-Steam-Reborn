@@ -53,9 +53,7 @@ public final class GTSRStructureUtility {
     }
 
     public static int minimumCasings(MachineShape shape, String piece, int legacyMinimum) {
-        if (shape == null) return legacyMinimum;
-        // The native casing callback also sees the reviewed shell positions that disallow hatches.
-        return shape.count(piece, "fixed") + minimumCasings(shape.count(piece, "port"));
+        return shape == null ? legacyMinimum : minimumCasings(shape.count(piece, "port"));
     }
 
     public static boolean hasMinimumCasings(int actualCasings, int shellPositions) {

@@ -39,11 +39,13 @@ import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomStructure;
 import com.miaokatze.gtsr.common.critical.CriticalStructures;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.MTESteamSingularityEntangler;
 import com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterAdmissionFault;
@@ -62,6 +64,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
+import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
@@ -78,8 +81,6 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private static final String JVM = UUID.randomUUID()
         .toString();
     private static final Set<TestLabRecoveryRestart> SAVE_OBSERVERS = new LinkedHashSet<>();
-    private static final List<String> REPRESENTATIVES = Arrays
-        .asList("center", "heavy", "mega", "critical_turbine", "center_long", "center_fault");
     private final String key;
     private final boolean resume;
     private final boolean cleanupOnly;
@@ -93,7 +94,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     private final List<IGregTechTileEntity> ports = new ArrayList<>();
     private final Set<String> checkedPorts = new LinkedHashSet<>();
     private ChunkCoordIntPair deferredChunk;
-    private static final int DEFERRED_TICKS = 60;
+    private final int deferredTicks;
+    private int unknownTicks;
     private boolean deferredReleased;
     private boolean loadBoundaryOnly;
     private boolean resumeProbeRegistered, unexpectedLoadLogged;
@@ -120,13 +122,15 @@ public final class TestLabRecoveryRestart implements TestLabTask {
 
     private TestLabRecoveryRestart(String key, boolean resume, boolean cleanupOnly) {
         this.key = key;
+        // The ordinary controller must outlive GT's 100-tick initial check with a real chunk absent.
+        this.deferredTicks = "entangler".equals(key) ? 160 : 60;
         this.resume = resume;
         this.cleanupOnly = cleanupOnly;
     }
 
-    static List<TestLabTask> cases() {
+    static List<TestLabTask> cases(String... keys) {
         List<TestLabTask> result = new ArrayList<>();
-        for (String key : REPRESENTATIVES) {
+        for (String key : keys) {
             result.add(new TestLabRecoveryRestart(key, false));
             result.add(new TestLabRecoveryRestart(key, true));
             result.add(new TestLabRecoveryRestart(key, false, true));
@@ -135,8 +139,10 @@ public final class TestLabRecoveryRestart implements TestLabTask {
     }
 
     static TestLabRecoveryRestart select(String id) {
-        for (TestLabTask task : cases()) if (task.id()
-            .equals(id)) return (TestLabRecoveryRestart) task;
+        for (TestLabTask task : TestLabCatalog.tasks()) {
+            if (task instanceof TestLabRecoveryRestart restart && restart.id()
+                .equals(id)) return restart;
+        }
         throw new IllegalArgumentException("Unknown explicit JVM recovery case: " + id);
     }
 
@@ -300,6 +306,13 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 "savedState",
                 journal.getCompoundTag("state")
                     .toString());
+            if ("entangler".equals(key)) {
+                require(
+                    controller.getMetaTileID() == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW.ID,
+                    "Expected the current entangler");
+                require(ports.size() == 2 && entanglerOutput() == 0, "Expected steam input and empty output bus");
+                evidence.put("entanglerMeta", controller.getMetaTileID());
+            }
             previous = selectedState(machine);
             loadedNativeTimer = controller.getTimer();
             previousRecovering = GtsrStructureRecovery.isRecovering(machine);
@@ -346,7 +359,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         evidence.put(
             "scope",
             "center paid batch; center_long native >int item/fluid paid pending and exact finite ME receipt; "
-                + "heavy/mega native efficiency; critical turbine paid journal + external loading. Other machines NOT_RUN");
+                + "heavy/mega native efficiency; critical turbine paid journal; entangler heat and cycle with withheld chunk");
     }
 
     public TestLabReport.Result tick(WorldServer world, int tick) throws Exception {
@@ -368,12 +381,23 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         }
         if (resume && machine != null && phase == 0) observeFreeze();
         if (resume && phase == 0 && !deferredReleased) {
-            if (tick <= DEFERRED_TICKS) {
+            if (tick <= deferredTicks) {
                 requireDeferredUnloaded();
                 require(
                     GtsrStructureRecovery.isRecovering(machine) && !machine.mMachine,
                     "Native recovery ended or formed while a real required structure chunk was still unloaded");
                 return null;
+            }
+            if ("entangler".equals(key)) {
+                requireDeferredUnloaded();
+                require(
+                    unknownTicks > 0 && !unexpectedLoadLogged && controller.getTimer() - loadedNativeTimer > 100,
+                    "No withheld-chunk verdict after the ordinary startup check");
+                evidence.put("unknownStructureTicks", unknownTicks);
+                evidence.put("controllerTicksBeforeRelease", controller.getTimer() - loadedNativeTimer);
+                evidence.put("frozenHeat", previous.getDouble("mHeat"));
+                evidence.put("frozenProgress", previous.getInteger("mProgresstime"));
+                evidence.put("frozenPortStocks", true);
             }
             // Bring back actual saved blocks through the native provider. This does not write a production field.
             deferredReleased = true;
@@ -386,7 +410,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     .equals(net.minecraft.block.Block.blockRegistry.getNameForObject(world.getBlock(wx, wy, wz)))
                     && world.getBlockMetadata(wx, wy, wz) == witness.getInteger("metadata"),
                 "Delayed saved structure block changed on disk");
-            evidence.put("realStructureChunkWithheldTicks", DEFERRED_TICKS);
+            evidence.put("realStructureChunkWithheldTicks", deferredTicks);
             evidence.put("delayedStructureBlock", witness.toString());
             evidence.put("externalTicketDidNotPreloadDelayedChunk", true);
         }
@@ -404,8 +428,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             if (loadBoundaryOnly && !machine.mMachine && machine.getmStartUpCheck() > 0) return null;
             if (GtsrStructureRecovery.isRecovering(machine)) return null;
             require(
-                loadBoundaryOnly || frozenTicks >= DEFERRED_TICKS,
-                "Recovery window was never observed for 60 natural world ticks");
+                loadBoundaryOnly || frozenTicks >= deferredTicks,
+                "Recovery window shorter than the required natural world ticks");
             require(machine.mMachine, "Native structure recheck rejected intact saved fixture");
             if (loadBoundaryOnly) {
                 int currentEfficiency = selectedState(machine).getInteger("turbineEfficiency");
@@ -440,6 +464,9 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     FluidStack fluid = ((MTEHatchInput) port.getMetaTileEntity()).getFluid();
                     if (fluid != null) TestLabSupply.add(world, port, fluid);
                 }
+            } else if ("entangler".equals(key)) {
+                for (IGregTechTileEntity port : ports) if (port.getMetaTileEntity() instanceof MTEHatchInput)
+                    TestLabSupply.add(world, port, FluidRegistry.getFluidStack("supercriticalsteam", 1));
             } else if (!key.startsWith("critical")) {
                 for (IGregTechTileEntity port : ports) if (port.getMetaTileEntity() instanceof MTEHatchInput) {
                     FluidStack fluid = ((MTEHatchInput) port.getMetaTileEntity()).getFluid();
@@ -489,6 +516,11 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                     evidence.put("actualPaidFluidOutput", output.getFluidAmount());
                 }
                 checkLegacyTickets();
+            } else if ("entangler".equals(key)) {
+                int products = entanglerOutput();
+                require(products <= 1, "Duplicate singularity output immediately after recovery");
+                delivered = products == 1;
+                evidence.put("entanglerOutput", products);
             } else delivered = dynamoEnergy() > resumedEnergy;
             if (!delivered) {
                 require(tick - since < 1800, "Saved paid batch/real dynamo did not resume");
@@ -501,7 +533,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             evidence.put("realOutputAfterRecovery", true);
             // Break an actual required world block only after the intact recovery has delivered.
             NBTTagCompound broken = machine instanceof MTECriticalMachine ? requiredLoomDamageBlock()
-                : journal.getCompoundTag("output");
+                : journal.getCompoundTag("entangler".equals(key) ? "deferredBlock" : "output");
             evidence.put("actualBrokenWorldBlock", broken.toString());
             // GT nulls the MTE base during removal. Retire the native AE nodes while getLocation is still valid.
             disposeLongNetwork();
@@ -532,11 +564,14 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 case "center", "center_fault" -> new TestLabIntegrationCenterMachine(true);
                 case "center_long" -> new TestLabCenterLongOutput(true);
                 case "heavy" -> TestLabMachineTask.turbineReload(MetaTileEntityID.HEAVY_STEAM_TURBINE);
+                case "entangler" -> new TestLabMachineTask(MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW, 1);
                 case "mega" -> new TestLabMachineTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 1);
                 case "critical_turbine" -> new TestLabCriticalTask("turbine");
                 default -> throw new IllegalStateException(key);
             };
-            fixture.start(world, originX, 65, originZ);
+            // Keep the ports at the front and the rear wall two chunks beyond both ports and controller.
+            if ("entangler".equals(key)) fixture.start(world, originX + 8, 65, originZ + 12);
+            else fixture.start(world, originX, 65, originZ);
         }
         // Observe existing test fixture fields only. Production state is read through its native APIs/NBT.
         controller = fixture instanceof TestLabCenterLongOutput longFixture ? longFixture.restartController()
@@ -560,6 +595,8 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 && state.runtimeSnapshot()
                     .energy()
                     .getBoolean("funded");
+        } else if (machine instanceof MTESteamSingularityEntangler entangler) {
+            ready = controller.isActive() && entangler.mHeat >= 0.25 && machine.mProgresstime > 0;
         } else if (machine != null)
             ready = ((Integer) field(fixture, "phase")) == 2 && machine.mEfficiency > 0 && dynamoFromFixture() > 0;
         if (!ready) {
@@ -818,6 +855,11 @@ public final class TestLabRecoveryRestart implements TestLabTask {
                 journal.setBoolean("legacyTicketInjected", true);
             }
             NBTTagCompound savedState = selectedState(machine);
+            if ("entangler".equals(key)) require(
+                controller.isActive() && savedState.getDouble("mHeat") > 0
+                    && savedState.getInteger("mMaxProgresstime") > 0
+                    && entanglerOutput() == 0,
+                "Expected a working entangler before its first output");
             if ("center".equals(key)) require(
                 savedState.getInteger("CenterElapsed") >= 8
                     && savedState.getInteger("CenterElapsed") < savedState.getInteger("CenterDuration"),
@@ -893,6 +935,18 @@ public final class TestLabRecoveryRestart implements TestLabTask {
         }
     }
 
+    private int entanglerOutput() {
+        ItemStack expected = GTSRItemList.SteamEntangledSingularity.get(1);
+        int count = 0;
+        for (IGregTechTileEntity port : ports) if (port.getMetaTileEntity() instanceof MTEHatchOutputBus) {
+            for (int i = 0; i < port.getSizeInventory(); i++) {
+                ItemStack stack = port.getStackInSlot(i);
+                if (stack != null && stack.isItemEqual(expected)) count += stack.stackSize;
+            }
+        }
+        return count;
+    }
+
     private void observeFreeze() {
         boolean recovering = GtsrStructureRecovery.isRecovering(machine);
         NBTTagCompound current = selectedState(machine);
@@ -904,6 +958,17 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             require(
                 controller.isAllowedToWork() == journal.getBoolean("allowed"),
                 "Recovery changed the saved work switch");
+            if ("entangler".equals(key) && !deferredReleased) {
+                if (GtsrStructureRecovery.isUnknownStructurePause(machine)) unknownTicks++;
+                NBTTagList saved = journal.getTagList("ports", 10);
+                for (int i = 0; i < ports.size(); i++) {
+                    require(
+                        stock(ports.get(i)).equals(
+                            saved.getCompoundTagAt(i)
+                                .getCompoundTag("stock")),
+                        "Entangler hatch contents changed before structure recovery");
+                }
+            }
             frozenTicks++;
         }
         previous = current;
@@ -1087,7 +1152,7 @@ public final class TestLabRecoveryRestart implements TestLabTask {
             center.batchSequence() == journal.getLong("sequence"),
             "Quarantined center auto-retried or changed sequence");
         if (journal.hasKey("centerMeCell", 10)) verifyCenterMeCell(journal.getCompoundTag("centerMeCell"));
-        if (++faultObservedTicks < DEFERRED_TICKS) return false;
+        if (++faultObservedTicks < deferredTicks) return false;
 
         if (!faultUnlockVerified) {
             String instanceId = controller.getXCoord() + "," + controller.getYCoord() + "," + controller.getZCoord();

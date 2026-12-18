@@ -250,7 +250,7 @@ public final class TestLabContracts {
                 task -> task.id()
                     .startsWith("recovery."))
             .count();
-        require(recoveryCases == 18, "six restart representatives require prepare/resume/cleanup cases");
+        require(recoveryCases == 21, "seven restart representatives require prepare/resume/cleanup cases");
         long preparationCases = tasks.stream()
             .filter(
                 task -> task.id()

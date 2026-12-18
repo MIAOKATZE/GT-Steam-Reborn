@@ -111,7 +111,6 @@ final class ReviewedGeometry {
                 String role = rules[run[2]].role;
                 counts.merge(role, run[1], Integer::sum);
                 if (role.startsWith("port:")) counts.merge("port", run[1], Integer::sum);
-                if (role.startsWith("fixed:")) counts.merge("fixed", run[1], Integer::sum);
                 previousEnd = run[0] + run[1];
             }
             int controller = at(offset[0], offset[1], offset[2]);

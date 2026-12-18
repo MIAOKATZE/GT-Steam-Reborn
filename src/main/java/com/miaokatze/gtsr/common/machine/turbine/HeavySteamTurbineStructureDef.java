@@ -92,7 +92,11 @@ public final class HeavySteamTurbineStructureDef {
                     MachineVisualDefinition.get("heavy_steam_turbine")
                         .shapeLayers()));
         } else {
-            shape.addTo(builder, turbine -> turbine.mMaterialTier, (turbine, tier) -> turbine.mMaterialTier = tier);
+            shape.addTo(
+                builder,
+                turbine -> turbine.mMaterialTier,
+                (turbine, tier) -> turbine.mMaterialTier = tier,
+                shape.glass(turbine -> turbine.mGlassTier, (turbine, tier) -> turbine.mGlassTier = tier));
         }
         return builder.addElement('B', withRedstoneHatch(casingWithHatches))
             .addElement('F', casingWithHatches)

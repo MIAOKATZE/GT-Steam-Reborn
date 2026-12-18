@@ -123,6 +123,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public int mSetTier = -1;
+    private int mGlassTier = -1;
     protected int mCasingCount = 0;
 
     public MTEAirCompressor(int aID, String aName, String aNameRegional) {
@@ -255,7 +256,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 OrdinarySteamMaterials.casingChoices()
                     .size());
         if (shape != null) {
-            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
+            shape.addTo(
+                builder,
+                t -> t.mSetTier,
+                (t, level) -> t.mSetTier = level,
+                shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier));
         } else {
             builder
                 .addShape(
@@ -384,9 +389,15 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         mMechanicalCasingCount = 0;
         mSetTier = -1;
         mCasingCount = 0;
-        if (ControllerRevision.isNew(mName)) {
-            Offsets offsets = mainOffsets();
+        MachineShape shape = machineShape();
+        if (shape != null) {
+            mGlassTier = -1;
+            Offsets offsets = shape.offsets(STRUCTURE_PIECE_MAIN);
             mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
+            if (mMotionShape && !shape.matchesGlass(mSetTier, mGlassTier)) {
+                errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+                mMotionShape = false;
+            }
             if (!mMotionShape) {
                 mSetTier = -1;
                 return;
@@ -413,7 +424,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
             }
         }
         int legacyMinimum = mMotionShape ? minimumCasings(visualDefinition().countToken('B')) : MIN_MECHANICAL_CASINGS;
-        if (mMechanicalCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, legacyMinimum)) {
+        if (mMechanicalCasingCount < minimumCasings(shape, STRUCTURE_PIECE_MAIN, legacyMinimum)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

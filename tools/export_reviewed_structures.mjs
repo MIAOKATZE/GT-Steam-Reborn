@@ -123,7 +123,7 @@ function convert(source, channels, facing) {
             `${doc.id}: default hatch example is not a GT machine at ${key}`);
         slots.set(key, { group: slot.group, menu, casing: physical(casing.materialId), example: example?.meta ?? 0 });
     }
-    const portLetters = new Set();
+    const ports = new Map();
     const rows = [];
     for (const row of variant.cells) {
         const abc = toAbc(row);
@@ -138,7 +138,10 @@ function convert(source, channels, facing) {
         } else if (slot && mark !== 'decoration') {
             const letter = /^[A-Z]$/.test(slot.group) ? slot.group : mark;
             assert(/^[A-Z]$/.test(letter), `${doc.id}: hatch role missing at ${key}`);
-            portLetters.add(letter);
+            const definition = { menu: slot.menu, casing: slot.casing };
+            assert(!ports.has(letter) || JSON.stringify(ports.get(letter)) === JSON.stringify(definition),
+                `${doc.id}: inconsistent casing or hatch choices for ${letter}`);
+            ports.set(letter, definition);
             role = `port:${letter}`;
             slots.delete(key);
         } else if (row[5] === 'review-glass') {
@@ -153,7 +156,15 @@ function convert(source, channels, facing) {
     }
     assert(!slots.size, `${doc.id}: hatch slot outside occupied blocks`);
     for (const row of rows) {
-        if (row.role.startsWith('native:') && portLetters.has(row.role.at(-1))) row.role = `port:${row.role.at(-1)}`;
+        // A shared letter is a hatch position only when the physical block matches that port's casing.
+        const letter = row.role.at(-1);
+        const port = row.role.startsWith('native:') && ports.get(letter);
+        if (port) {
+            if (row.block.registry === port.casing.registry && row.block.meta === port.casing.meta) {
+                row.role = `port:${letter}`;
+                row.slot = port;
+            } else row.role = 'decoration';
+        }
         const key = runKey(row.abc);
         assert(!grid.has(key), `${doc.id}: repeated block ${key}`);
         grid.set(key, row);
@@ -298,8 +309,6 @@ function encode(part, rules, indices) {
     return { name: part.name, size, offset, runs, examples, witnesses: part.witnesses };
 }
 
-// The workbench uses one selector for three solar builds. Their native shell is bronze/steel/steel,
-// while the collector metal has three grades. Keep the original GT setters and water mask.
 // These parts have dedicated controller elements even when the editor labels them as decoration.
 function bindComponents({ id, rules }) {
     if (id === 'large-geothermal-steam-boiler-new') {
@@ -327,9 +336,10 @@ function bindComponents({ id, rules }) {
     if (missing.size) throw new Error(id + ': missing native materials ' + [...missing]);
 }
 
+// Three collector metals share two shell grades. Every replaceable casing stays on the native A hatch chain.
 function bindSolarArray({ rules, glass }) {
+    assert(rules.some(rule => rule.role === 'port:A' && rule.menu?.includes('casing')), 'Missing solar hatch slots');
     const roles = new Map([
-        ['gregtech:gt.blockcasings:10', 'fixed:A'],
         ['gregtech:gt.blockcasings2:2', 'native:B'],
         ['gregtech:gt.blockcasings2:12', 'native:C'],
         ['gregtech:gt.blockframes:300', 'native:D'],

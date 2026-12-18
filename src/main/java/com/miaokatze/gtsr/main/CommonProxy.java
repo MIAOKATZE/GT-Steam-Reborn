@@ -35,7 +35,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.ruins.ProsperityWorldGener
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 import com.miaokatze.gtsr.common.loot.LootInjectionRunawaySingularity;
 import com.miaokatze.gtsr.common.network.GTSRFXNet;
-import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchLimitError;
 import com.miaokatze.gtsr.common.terminal.AggregatorGuiHandler;
 import com.miaokatze.gtsr.common.world.WorldGenRunawaySingularity;
 import com.miaokatze.gtsr.config.Config;
@@ -60,7 +59,6 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Mods;
-import gregtech.api.structure.error.StructureErrorRegistry;
 
 /**
  * 通用代理类
@@ -193,8 +191,6 @@ public class CommonProxy {
                 MachineLoader.initMachines();
                 GTSteamReborn.LOG.info("[1/3] 机器注册流程执行完毕。");
             });
-            // 红石仓数量超限结构错误原型注册（客户端按 id 反序列化分发需要 registry 有原型）
-            StructureErrorRegistry.register(new GTSRRedstoneHatchLimitError());
         };
 
         // 使用 sAfterGTPreload 队列（GT PreInit 末尾执行），而非 sAfterGTLoad（GT Init 末尾执行）。

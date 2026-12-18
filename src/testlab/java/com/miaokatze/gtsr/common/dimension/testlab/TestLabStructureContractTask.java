@@ -58,6 +58,7 @@ import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
+import com.miaokatze.gtsr.common.structure.GTSRRedstoneHatchLimitError;
 import com.miaokatze.gtsr.common.structure.GTSRStructureUtility;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
@@ -67,8 +68,11 @@ import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.interfaces.tileentity.IMachineBlockUpdateable;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
+import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.structure.error.PositionedStructureError;
 import gregtech.api.util.GTLanguageManager;
 import gregtech.api.util.GTUtility;
 
@@ -108,6 +112,11 @@ final class TestLabStructureContractTask implements TestLabTask {
     private int phase, cursor, shellSlots, floor, preloadCursor;
     private int fillDeadline;
     private Cell compressorCasing;
+    private EntanglerStep entanglerStep;
+    private Cell changedCell;
+    private MTEHatchOutputBus isolatedBus;
+    private Block decoration;
+    private int decorationMeta;
     private int edgeStarted, quietTicks;
     private boolean cleanupFailed;
     private boolean cleanupPrepared, spillGuardVerified;
@@ -473,6 +482,12 @@ final class TestLabStructureContractTask implements TestLabTask {
             }
             if (phase == 3) {
                 installRequiredPorts(world);
+                if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW) {
+                    entanglerStep = EntanglerStep.STARTUP;
+                    edgeStarted = elapsedTicks;
+                    phase = 15;
+                    return null;
+                }
                 if (steamComponentCase) {
                     startSteamComponentProbe(world, elapsedTicks);
                     phase = 10;
@@ -490,10 +505,7 @@ final class TestLabStructureContractTask implements TestLabTask {
                     else notRun
                         .add("formation: native shape constructed; specialized port/topology fixture not supplied");
                 }
-                String before = fingerprint(world);
-                ((IConstructable) machine).construct(trigger, true);
-                require(before.equals(fingerprint(world)), "formed hintsOnly modified world");
-                evidence.put("hintsOnlyPopulatedWorldFingerprint", before);
+                verifyPopulatedHints(world);
                 if (formed && newController) {
                     if (machineId == MetaTileEntityID.AIR_COMPRESSOR_NEW) {
                         edgeStarted = elapsedTicks;
@@ -501,7 +513,6 @@ final class TestLabStructureContractTask implements TestLabTask {
                         return null;
                     }
                     verifyCasingRepair(world);
-                    if (machineId == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW) verifyFrameMaterial(world);
                     fillDeadline = elapsedTicks + 100;
                     phase = drySites.isEmpty() ? 5 : 11;
                     return null;
@@ -539,6 +550,11 @@ final class TestLabStructureContractTask implements TestLabTask {
             }
             if (phase >= 12 && phase <= 14) {
                 if (!observeCompressor(world, elapsedTicks)) return null;
+                redstoneProbe(world);
+                phase = 5;
+            }
+            if (phase == 15) {
+                if (!observeEntangler(world, elapsedTicks)) return null;
                 phase = 5;
             }
             if (phase == 4) {
@@ -993,26 +1009,149 @@ final class TestLabStructureContractTask implements TestLabTask {
         return true;
     }
 
-    private void verifyFrameMaterial(WorldServer world) {
-        MachineShape.Offsets frame = MachineShape.of(ControllerRevision.STEAM_SINGULARITY_ENTANGLER)
-            .coordinates("main", "native:C")
-            .get(0);
-        int[] xyz = new int[3];
-        ((MTEEnhancedMultiBlockBase<?>) machine).getExtendedFacing()
-            .getWorldOffset(new int[] { frame.a(), frame.b(), frame.c() }, xyz);
-        int x = stationX + xyz[0], y = STATION_Y + xyz[1], z = stationZ + xyz[2];
+    private void verifyPopulatedHints(WorldServer world) {
+        String before = fingerprint(world);
+        ((IConstructable) machine).construct(trigger, true);
+        require(before.equals(fingerprint(world)), "formed hintsOnly modified world");
+        evidence.put("hintsOnlyPopulatedWorldFingerprint", before);
+    }
+
+    private enum EntanglerStep {
+
+        STARTUP(true),
+        CASING_REMOVED(false),
+        BUS_INSTALLED(true),
+        BUS_REMOVED(false),
+        CASING_RESTORED(true),
+        CHISEL_REMOVED(false),
+        CHISEL_RESTORED(true),
+        BRONZE_FRAME(false),
+        STEEL_FRAME(true);
+
+        final boolean formed;
+
+        EntanglerStep(boolean formed) {
+            this.formed = formed;
+        }
+    }
+
+    /** Prove disconnection in the actual pack: GT cannot propagate past the first six neighbours. */
+    private Cell isolatedCell(WorldServer world, Predicate<Cell> matches) {
+        search: for (Cell cell : cells) {
+            if ((cell.x >> 4) == (stationX >> 4) && (cell.z >> 4) == (stationZ >> 4)) continue;
+            if (!matches.test(cell) || world.getTileEntity(cell.x, cell.y, cell.z) != null) continue;
+            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                int x = cell.x + side.offsetX, y = cell.y + side.offsetY, z = cell.z + side.offsetZ;
+                if (GregTechAPI.isMachineBlock(world.getBlock(x, y, z), world.getBlockMetadata(x, y, z))
+                    || world.getTileEntity(x, y, z) instanceof IMachineBlockUpdateable) continue search;
+            }
+            return cell;
+        }
+        throw new IllegalStateException("No isolated cross-chunk cell during " + entanglerStep);
+    }
+
+    /** No forced checks, including startup. Each edit waits for the previous GT update to drain completely. */
+    private boolean observeEntangler(WorldServer world, int tick) {
+        int waited = tick - edgeStarted;
+        if (waited > 180) throw new IllegalStateException(
+            "Entangler timed out during " + entanglerStep
+                + ", formed="
+                + machine.mMachine
+                + ", update="
+                + machine.mUpdate);
+        if (machine.mStartUpCheck >= 0 || machine.mUpdated
+            || machine.mUpdate > 0
+            || machine.mMachine != entanglerStep.formed) {
+            quietTicks = 0;
+            return false;
+        }
+        if (++quietTicks < 3) return false;
+        quietTicks = 0;
+        edgeStarted = tick;
+        evidence.put("naturalTicks_" + entanglerStep, waited);
+        Cell cell = changedCell;
+        switch (entanglerStep) {
+            case STARTUP -> {
+                evidence.put("nativeCheckStructure", machine.mMachine);
+                verifyPopulatedHints(world);
+                changedCell = isolatedCell(
+                    world,
+                    c -> world.getBlock(c.x, c.y, c.z) == GregTechAPI.sBlockCasings2
+                        && world.getBlockMetadata(c.x, c.y, c.z) == 0);
+                evidence.put("isolatedPortPosition", changedCell.key());
+                removeProbeCell(world);
+                entanglerStep = EntanglerStep.CASING_REMOVED;
+            }
+            case CASING_REMOVED -> {
+                int meta = ItemList.Hatch_Output_Bus_HV.get(1)
+                    .getItemDamage();
+                isolatedBus = (MTEHatchOutputBus) TestLabFixtures.machine(world, cell.x, cell.y, cell.z, meta)
+                    .getMetaTileEntity();
+                evidence.put("isolatedBusMeta", meta);
+                entanglerStep = EntanglerStep.BUS_INSTALLED;
+            }
+            case BUS_INSTALLED -> {
+                require(machine.mOutputBusses.contains(isolatedBus), "isolated output bus not registered");
+                removeProbeCell(world);
+                entanglerStep = EntanglerStep.BUS_REMOVED;
+            }
+            case BUS_REMOVED -> {
+                require(!machine.mOutputBusses.contains(isolatedBus), "removed output bus still registered");
+                require(world.setBlock(cell.x, cell.y, cell.z, GregTechAPI.sBlockCasings2, 0, 3), "port not restored");
+                entanglerStep = EntanglerStep.CASING_RESTORED;
+            }
+            case CASING_RESTORED -> {
+                changedCell = isolatedCell(
+                    world,
+                    c -> "chisel:tyrian".equals(Block.blockRegistry.getNameForObject(world.getBlock(c.x, c.y, c.z))));
+                decoration = world.getBlock(changedCell.x, changedCell.y, changedCell.z);
+                decorationMeta = world.getBlockMetadata(changedCell.x, changedCell.y, changedCell.z);
+                evidence.put("isolatedChiselPosition", changedCell.key());
+                evidence.put(
+                    "isolatedChiselBlock",
+                    Block.blockRegistry.getNameForObject(decoration) + ":" + decorationMeta);
+                removeProbeCell(world);
+                entanglerStep = EntanglerStep.CHISEL_REMOVED;
+            }
+            case CHISEL_REMOVED -> {
+                require(
+                    world.setBlock(cell.x, cell.y, cell.z, decoration, decorationMeta, 3),
+                    "decoration not restored");
+                entanglerStep = EntanglerStep.CHISEL_RESTORED;
+            }
+            case CHISEL_RESTORED -> {
+                changedCell = cells.stream()
+                    .filter(c -> world.getBlock(c.x, c.y, c.z) == GregTechAPI.sBlockFrames)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Entangler has no steel frame"));
+                evidence.put("framePosition", changedCell.key());
+                replaceFrame(world, Materials.Steel, Materials.Bronze);
+                entanglerStep = EntanglerStep.BRONZE_FRAME;
+            }
+            case BRONZE_FRAME -> {
+                replaceFrame(world, Materials.Bronze, Materials.Steel);
+                entanglerStep = EntanglerStep.STEEL_FRAME;
+            }
+            case STEEL_FRAME -> {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void removeProbeCell(WorldServer world) {
+        Cell c = changedCell;
+        if (!world.setBlockToAir(c.x, c.y, c.z) || !world.isAirBlock(c.x, c.y, c.z))
+            throw new IllegalStateException("Failed to remove " + c.key());
+    }
+
+    private void replaceFrame(WorldServer world, Materials before, Materials after) {
+        Cell c = changedCell;
         Block frames = GregTechAPI.sBlockFrames;
-        if (cells.stream()
-            .noneMatch(c -> c.x == x && c.y == y && c.z == z) || world.getBlock(x, y, z) != frames
-            || frames.getDamageValue(world, x, y, z) != Materials.Steel.mMetaItemSubID)
-            throw new IllegalStateException("Entangler did not construct the expected steel frame");
-        evidence.put("framePosition", x + "," + y + "," + z);
-        world.setBlock(x, y, z, frames, Materials.Bronze.mMetaItemSubID, 2);
-        require(frames.getDamageValue(world, x, y, z) == Materials.Bronze.mMetaItemSubID, "bronze frame not placed");
-        require(!TestLabStructure.checkStructure(machine, tile), "bronze frame accepted in steel frame position");
-        world.setBlock(x, y, z, frames, Materials.Steel.mMetaItemSubID, 2);
-        require(frames.getDamageValue(world, x, y, z) == Materials.Steel.mMetaItemSubID, "steel frame not restored");
-        require(TestLabStructure.checkStructure(machine, tile), "steel frame restoration rejected");
+        if (frames.getDamageValue(world, c.x, c.y, c.z) != before.mMetaItemSubID
+            || !world.setBlock(c.x, c.y, c.z, frames, after.mMetaItemSubID, 3)
+            || frames.getDamageValue(world, c.x, c.y, c.z) != after.mMetaItemSubID)
+            throw new IllegalStateException("Failed to change frame material at " + c.key());
     }
 
     private void verifyCasingRepair(WorldServer world) {
@@ -1113,8 +1252,13 @@ final class TestLabStructureContractTask implements TestLabTask {
         List<Integer> metas = new ArrayList<>();
         int initial = casingCount();
         require(TestLabStructure.checkStructure(machine, tile), "redstone zero baseline rejected");
+        Object port = newController
+            ? ((StructureDefinition<?>) ((MTEEnhancedMultiBlockBase<?>) machine).getStructureDefinition()).getElements()
+                .get('B')
+            : null;
         for (Cell cell : cells) {
-            if (!hasHatch(candidates.get(cell.element)) || world.getTileEntity(cell.x, cell.y, cell.z) != null
+            if ((newController ? cell.element != port : !hasHatch(candidates.get(cell.element)))
+                || world.getTileEntity(cell.x, cell.y, cell.z) != null
                 || world.isAirBlock(cell.x, cell.y, cell.z)) continue;
             replaced.add(cell);
             blocks.add(world.getBlock(cell.x, cell.y, cell.z));
@@ -1125,7 +1269,20 @@ final class TestLabStructureContractTask implements TestLabTask {
             require(formed == (n <= 4), "redstone count " + n + " formation=" + formed);
             if (n <= 4)
                 require(casingCount() == initial - n, "redstone hatch incorrectly counted as mechanical casing");
-            if (n == 5) break;
+            if (n == 5) {
+                List<?> errors = (List<?>) field(machine, "structureErrors");
+                require(
+                    errors.stream()
+                        .filter(GTSRRedstoneHatchLimitError.class::isInstance)
+                        .count() == 1,
+                    "expected exactly one redstone limit error: " + errors);
+                require(
+                    errors.stream()
+                        .anyMatch(PositionedStructureError.class::isInstance),
+                    "missing location of excess redstone hatch");
+                evidence.put("redstoneLimitAndPosition", true);
+                break;
+            }
         }
         require(replaced.size() == 5, "redstone boundary needs five shell positions");
         for (int n = replaced.size() - 1; n >= 0; n--) {

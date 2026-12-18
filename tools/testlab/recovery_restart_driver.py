@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / 'tools/testlab'))
 import host
-KEYS = ('center', 'heavy', 'mega', 'critical_turbine', 'center_long', 'center_fault')
+KEYS = ('center', 'heavy', 'mega', 'critical_turbine', 'center_long', 'center_fault', 'entangler')
 MAX_JOURNAL_BYTES = 64 * 1024 * 1024
 
 
@@ -210,6 +210,12 @@ def verify_saved_checkpoint(path, case):
         if state.get('CenterSequence') != journal.get('sequence'):
             raise ValueError('Final center_fault save changed batch sequence')
         proof.update(faultCheckpoint=True, faultId=fault_id_str, sequence=journal.get('sequence'))
+    elif case == 'entangler':
+        elapsed, duration = state.get('mProgresstime', -1), state.get('mMaxProgresstime', 0)
+        if (journal.get('actualSavedTile', {}).get('mActive') != 1 or not 0 <= elapsed < duration
+                or not 0 < state.get('mHeat', 0) < 1 or len(journal.get('ports', [])) != 2):
+            raise ValueError('Final native entangler save lacks an active steam cycle and stored heat')
+        proof.update(workingWarmCheckpoint=True, progress=elapsed, duration=duration, heat=state['mHeat'])
     elif case == 'critical_turbine':
         paid = state.get('criticalPaidJournal', {}).get('criticalEnergyRuntime', {})
         if paid.get('funded') != 1 or not 0 < paid.get('progress', 0) <= 400:
@@ -286,6 +292,14 @@ def verify_native(receipt, case, expected):
                 raise ValueError('No 60 naturally observed recovery ticks')
             if checks.get('realStructureChunkWithheldTicks', 0) < 60:
                 raise ValueError('No real required structure chunk was withheld for 60 natural ticks')
+        if case == 'recovery.resume.entangler':
+            if (checks.get('unknownStructureTicks', 0) <= 0 or checks.get('controllerTicksBeforeRelease', 0) <= 100
+                    or min(checks.get('recoveryFrozenTicks', 0), checks.get('realStructureChunkWithheldTicks', 0)) < 160
+                    or checks.get('frozenPortStocks') is not True or checks.get('frozenHeat', 0) <= 0
+                    or checks.get('frozenProgress', -1) < 0 or checks.get('entanglerOutput') != 1
+                    or not checks.get('delayedStructureBlock')
+                    or checks.get('actualBrokenWorldBlock') != checks.get('delayedStructureBlock')):
+                raise ValueError('Incomplete entangler freeze, natural recovery or real delayed-block damage evidence')
         if case == 'recovery.resume.critical_turbine':
             if checks.get('criticalDamageVoxelFromNativeLoom') is not True or not checks.get('actualBrokenWorldBlock'):
                 raise ValueError('Critical damage test did not use a required native loom body voxel')
@@ -365,7 +379,7 @@ def main(argv=None):
     phases = ('prepare', 'resume') if args.phase == 'both' else (args.phase,)
     plan = {'status': 'PLANNED', 'case': args.case, 'evidence': str(evidence),
             'commands': [command('catalog')] + [cmd for phase in phases for cmd in (command('doctor', phase), command('run', phase, True))],
-            'scope': 'Heavy: actual new-JVM native load boundary and first recheck; center/center_long/mega/critical: actual 60-tick deferred chunk. center_long additionally requires exact >int item/fluid finite ME receipts and 200 no-repeat ticks. Singularity/TCDS and other machines NOT_RUN',
+            'scope': 'Heavy: actual new-JVM native load boundary and first recheck; center/center_long/mega/critical: actual 60-tick deferred chunk. center_long additionally requires exact >int item/fluid finite ME receipts and 200 no-repeat ticks. Entangler: 160 ticks without a required chunk, heat and progress preserved through GT startup.',
             'preparedIsPass': False, 'sameWorldRequired': True}
     if not args.execute:
         print(json.dumps(plan, ensure_ascii=False, indent=2))

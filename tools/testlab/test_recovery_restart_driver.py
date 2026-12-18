@@ -254,6 +254,45 @@ class RestartDriverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'restricted'):
                 driver.verify_native(receipt, case, 'PASS')
 
+    def test_entangler_requires_real_heat_and_active_cycle(self):
+        journal = dict(stage='SAVED', case='entangler', allowed=1, ports=[{}, {}],
+                       state=dict(mHeat=0.375, mProgresstime=7, mMaxProgresstime=20),
+                       actualSavedTile=dict(mActive=1))
+        with patch.object(driver, 'journal_header', return_value=journal):
+            self.assertEqual(driver.verify_saved_checkpoint('unused', 'entangler')['progress'], 7)
+            for field, value in [('mHeat', 0), ('mProgresstime', 20), ('mMaxProgresstime', 0)]:
+                with patch.dict(journal['state'], {field: value}), self.assertRaises(ValueError):
+                    driver.verify_saved_checkpoint('unused', 'entangler')
+
+    def test_entangler_requires_unknown_pause_past_startup_and_damage_at_same_position(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, receipt = self.receipt(temp, 'PASS')
+            case = receipt['case'] = 'recovery.resume.entangler'
+            path = Path(receipt['nativeReport']['path'])
+            native = json.loads(path.read_text())
+            native.update(requested=case, plannedTasks=[case])
+            entry = native['results'][0]
+            entry['id'] = case
+            checks = entry['details']
+            checks.update(recoveryProofMode='DEFERRED_NATIVE_CHUNK', recoveryFrozenTicks=161,
+                          realStructureChunkWithheldTicks=160, externalTicketDidNotPreloadDelayedChunk=True,
+                          frozenPortStocks=True, unknownStructureTicks=60, controllerTicksBeforeRelease=160,
+                          frozenHeat=0.36, frozenProgress=3, entanglerOutput=1,
+                          delayedStructureBlock='remote', actualBrokenWorldBlock='remote')
+
+            def verify():
+                raw = json.dumps(native).encode()
+                path.write_bytes(raw)
+                receipt['nativeReport']['sha256'] = hashlib.sha256(raw).hexdigest()
+                driver.verify_native(receipt, case, 'PASS')
+
+            verify()
+            for field, value in [('frozenPortStocks', False), ('controllerTicksBeforeRelease', 100),
+                                 ('realStructureChunkWithheldTicks', 60), ('unknownStructureTicks', 0),
+                                 ('actualBrokenWorldBlock', 'other'), ('entanglerOutput', 2)]:
+                with patch.dict(checks, {field: value}), self.assertRaisesRegex(ValueError, 'entangler'):
+                    verify()
+
     def test_critical_requires_authority_ports_and_natural_inactive_mirror(self):
         with tempfile.TemporaryDirectory() as temp:
             _, receipt = self.receipt(temp, 'PASS')

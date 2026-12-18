@@ -19,8 +19,14 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 
+import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
+import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizon.structurelib.structure.StructureUtility;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.machine.MTELargeCokeOven;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
+import com.miaokatze.gtsr.common.machine.MTESteamSingularityEntangler;
+import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -112,6 +118,7 @@ public final class RecoveryMixinRuntimeFixture {
             ordinary.mProgresstime == 0 && ordinary.mMaxProgresstime == 0 && ordinary.mOutputItems == null,
             "Ordinary structural shutdown no longer follows GT");
         structureCheckerReloads();
+        chunkEventReload();
         thermalReloads();
         System.out.println("PASS transformed GT ordinary and deferred shutdown with isolated tile");
     }
@@ -131,9 +138,7 @@ public final class RecoveryMixinRuntimeFixture {
         return world;
     }
 
-    private static void structureCheckerReloads() throws Exception {
-        ThermalWorld world = sparseWorld();
-        PieceMachine machine = new PieceMachine();
+    private static IGregTechTileEntity pieceTile(MTEMultiBlockBase machine, ThermalWorld world, int meta) {
         IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(
             RecoveryMixinRuntimeFixture.class.getClassLoader(),
             new Class<?>[] { IGregTechTileEntity.class },
@@ -144,6 +149,14 @@ public final class RecoveryMixinRuntimeFixture {
                     .equals("getMetaTileEntity")) return machine;
                 if (method.getName()
                     .equals("getFrontFacing")) return net.minecraftforge.common.util.ForgeDirection.NORTH;
+                if (method.getName()
+                    .equals("getMetaTileID")) return meta;
+                if (method.getName()
+                    .equals("getYCoord")) return (short) 64;
+                if (method.getName()
+                    .equals("setActive")) world.active = (Boolean) values[0];
+                if (method.getName()
+                    .equals("isAllowedToWork")) return true;
                 Class<?> type = method.getReturnType();
                 if (type == boolean.class) return method.getName()
                     .equals("isServerSide");
@@ -154,6 +167,54 @@ public final class RecoveryMixinRuntimeFixture {
                 return null;
             });
         machine.setBaseMetaTileEntity(tile);
+        return tile;
+    }
+
+    private static void chunkEventReload() throws Exception {
+        ThermalWorld world = sparseWorld();
+        var machine = new MTESteamSingularityEntangler(ControllerRevision.newName("reload")) {
+
+            @Override
+            public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
+                return StructureDefinition.<MTESingularityMachineBase>builder()
+                    .addShape("main", new String[][] { { "A" } })
+                    .addElement('A', StructureUtility.ofBlock(Blocks.stone, 0))
+                    .build();
+            }
+        };
+        IGregTechTileEntity tile = pieceTile(machine, world, ControllerRevision.STEAM_SINGULARITY_ENTANGLER.newId());
+        machine.mProgresstime = 37;
+        machine.mMaxProgresstime = 100;
+        machine.mEfficiency = 5000;
+        machine.mStartUpCheck = 1;
+        for (int tick = 1; tick <= 160; tick++) {
+            machine.onPostTick(tile, tick);
+            require(
+                GtsrStructureRecovery.isUnknownStructurePause(machine) && GtsrStructureRecovery.isRecovering(machine),
+                "Missing chunk did not pause ordinary work");
+            require(
+                !world.active && !machine.mMachine
+                    && machine.mProgresstime == 37
+                    && machine.mMaxProgresstime == 100
+                    && machine.mEfficiency == 5000,
+                "Paid work changed while waiting for a chunk");
+        }
+        require(
+            world.reads == 0 && world.tileReads == 0 && machine.mUpdate <= 0,
+            "Forced read or polling while paused");
+        world.loaded = true;
+        machine.onMachineBlockUpdate();
+        for (int tick = 161; tick <= 210; tick++) machine.onPostTick(tile, tick);
+        require(
+            world.reads > 0 && !GtsrStructureRecovery.isUnknownStructurePause(machine) && machine.mMaxProgresstime == 0,
+            "A loaded mismatch failed to terminate paused work on the GT event clock");
+        System.out.println("PASS ordinary chunk pause, unforced read and confirmed damage after GT notification");
+    }
+
+    private static void structureCheckerReloads() throws Exception {
+        ThermalWorld world = sparseWorld();
+        PieceMachine machine = new PieceMachine();
+        pieceTile(machine, world, 0);
         GtsrStructureRecovery.State state = GtsrStructureRecovery.state(machine);
         state.active = true;
         state.phase = GtsrStructureRecovery.State.PENDING;
@@ -185,29 +246,14 @@ public final class RecoveryMixinRuntimeFixture {
         int reads = world.reads;
         var direct = new gregtech.api.structure.StructureChecker<>(machine, true, formal);
         require(
-            direct.blockNotLoaded(
-                com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.air, 0),
-                world,
-                0,
-                10,
-                0,
-                0,
-                0,
-                0) && !state.unknown && world.reads > reads,
+            direct.blockNotLoaded(StructureUtility.isAir(), world, 0, 10, 0, 0, 0, 0) && !state.unknown
+                && world.reads > reads,
             "A standalone GT checker was intercepted outside checkPiece");
         reads = world.reads;
         int tiles = world.tileReads;
         var foreign = new gregtech.api.structure.StructureChecker<>(new Object(), true, new java.util.ArrayList<>());
         require(
-            foreign.blockNotLoaded(
-                com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.air, 0),
-                world,
-                0,
-                10,
-                0,
-                0,
-                0,
-                0),
+            foreign.blockNotLoaded(StructureUtility.isAir(), world, 0, 10, 0, 0, 0, 0),
             "Non-GTSR native forced checker changed");
         require(
             world.reads > reads && world.tileReads == tiles,
@@ -218,10 +264,10 @@ public final class RecoveryMixinRuntimeFixture {
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public static final class PieceMachine extends MTESteamHubArray {
 
-        private final com.gtnewhorizon.structurelib.structure.IStructureDefinition<MTESteamHubArray> definition = com.gtnewhorizon.structurelib.structure.StructureDefinition
+        private final IStructureDefinition<MTESteamHubArray> definition = StructureDefinition
             .<MTESteamHubArray>builder()
             .addShape("fixture", new String[][] { { "A" } })
-            .addElement('A', com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock(Blocks.stone, 0))
+            .addElement('A', StructureUtility.ofBlock(Blocks.stone, 0))
             .build();
 
         PieceMachine() {
@@ -229,7 +275,7 @@ public final class RecoveryMixinRuntimeFixture {
         }
 
         @Override
-        public com.gtnewhorizon.structurelib.structure.IStructureDefinition getStructureDefinition() {
+        public IStructureDefinition getStructureDefinition() {
             return definition;
         }
 
@@ -320,7 +366,7 @@ public final class RecoveryMixinRuntimeFixture {
 
         IChunkProvider chunks;
         int reads, tileReads;
-        boolean loaded;
+        boolean loaded, active;
 
         @Override
         public boolean blockExists(int x, int y, int z) {

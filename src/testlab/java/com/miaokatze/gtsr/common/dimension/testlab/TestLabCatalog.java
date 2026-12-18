@@ -96,7 +96,8 @@ public final class TestLabCatalog {
         }
         tasks.add(TestLabMachineTask.turbineReload(MetaTileEntityID.HEAVY_STEAM_TURBINE));
         tasks.add(TestLabMachineTask.turbineReload(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY));
-        tasks.addAll(TestLabRecoveryRestart.cases());
+        tasks.addAll(
+            TestLabRecoveryRestart.cases("center", "heavy", "mega", "critical_turbine", "center_long", "center_fault"));
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             tasks.add(new TestLabCenterSaturation(TestLabCenterSaturation.COLD_ID));
             tasks.add(new TestLabCenterLongOutput());
@@ -105,6 +106,7 @@ public final class TestLabCatalog {
         tasks.add(TestLabStructureContractTask.steamComponents());
         // Slots address physical stations in existing TestLab worlds. Append new stations.
         tasks.add(new TestLabIsotopeIndustry());
+        tasks.addAll(TestLabRecoveryRestart.cases("entangler"));
         return Collections.unmodifiableList(tasks);
     }
 

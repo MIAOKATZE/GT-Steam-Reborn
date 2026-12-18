@@ -19,6 +19,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 
 import org.apache.commons.lang3.tuple.Pair;
@@ -110,7 +111,12 @@ public final class ReviewedStructureContracts {
         }
         MachineShape shape = MachineShape.of(data.id);
         StructureDefinition.Builder<Machine> builder = StructureDefinition.builder();
-        shape.addTo(builder, machine -> machine.grade, (machine, tier) -> machine.grade = tier);
+        IStructureElement<Machine> glassElement = null;
+        if (data.glass != null && data.glass.grades.length > 1) {
+            glassElement = shape.glass(machine -> machine.glassTier, (machine, tier) -> machine.glassTier = tier);
+            verifyGlassOrder(data, shape, glassElement);
+        }
+        shape.addTo(builder, machine -> machine.grade, (machine, tier) -> machine.grade = tier, glassElement);
         for (var entry : symbols.entrySet()) {
             char symbol = entry.getKey();
             IStructureElement<Machine> block = StructureUtility.onElementPass(machine -> {
@@ -157,6 +163,11 @@ public final class ReviewedStructureContracts {
                 }
             }
             for (ExtendedFacing facing : FACINGS) {
+                // Straddle both negative and positive chunk boundaries, including unfinished variable-length builds.
+                MachineUpdates.Watch watch = new MachineUpdates.Watch(null, -17, Y, 15, facing, data.pieces, structure);
+                Set<Long> chunks = new HashSet<>();
+                for (long key : watch.keys) chunks.add(key);
+                require(!watch.contains(-17, Y, 15) && !watch.contains(-17, Y + 512, 15), "self or outside update");
                 Machine machine = new Machine();
                 SparseWorld world = sparseWorld();
                 Vec3Impl glass = null, optionalPort = null, solid = null, explicitAir = null;
@@ -166,6 +177,12 @@ public final class ReviewedStructureContracts {
                     Rule rule = data.rules[run[2]];
                     Offsets location = piece.relative(index);
                     Vec3Impl xyz = position(facing, location);
+                    if (!rule.role.equals("controller")) {
+                        int wx = xyz.get0() - 17, wz = xyz.get2() + 15;
+                        if (!chunks.contains(ChunkCoordIntPair.chunkXZ2Int(wx >> 4, wz >> 4))
+                            || !watch.contains(wx, xyz.get1(), wz))
+                            throw new AssertionError(data.id + " missed update at " + location + " facing " + facing);
+                    }
                     if (tiered == null && rule.selection != null && rule.selection.choices.length > 1) {
                         tiered = xyz;
                         higher = rule.selection.choices[1];
@@ -249,9 +266,36 @@ public final class ReviewedStructureContracts {
         return walked;
     }
 
+    private static void verifyGlassOrder(ReviewedGeometry data, MachineShape shape, IStructureElement<Machine> element)
+        throws ReflectiveOperationException {
+        SparseWorld world = sparseWorld();
+        Vec3Impl pos = new Vec3Impl(0, Y, 0);
+        for (var window : data.glass.grades) {
+            for (int grade = 1; grade <= data.glass.grades.length; grade++) {
+                for (boolean glassFirst : new boolean[] { true, false }) {
+                    Machine machine = new Machine();
+                    if (!glassFirst) machine.grade = grade;
+                    world.cells.put(pos, Pair.of(window.block.block(), window.block.meta));
+                    require(
+                        element.check(machine, world, 0, Y, 0),
+                        data.id + " rejected glass before final grade check");
+                    require(machine.glassTier == window.tier, data.id + " did not collect actual glass tier");
+                    if (glassFirst) machine.grade = grade;
+                    boolean expected = window.tier == data.glass.grades[grade - 1].tier;
+                    require(
+                        shape.matchesGlass(machine.grade, machine.glassTier) == expected,
+                        data.id + " glass tier " + window.tier + " vs grade " + grade + " glassFirst=" + glassFirst);
+                    world.cells.put(pos, Pair.of(Blocks.stained_glass, 15));
+                    require(!element.check(machine, world, 0, Y, 0), data.id + " accepted mixed glass tiers");
+                }
+            }
+        }
+    }
+
     private static boolean check(IStructureDefinition<Machine> structure, Machine machine, Piece piece,
         SparseWorld world, ExtendedFacing facing) {
         machine.grade = -1;
+        machine.glassTier = -1;
         machine.hatches = 0;
         machine.nativeChecks = 0;
         Offsets offset = piece.summary.offsets();
@@ -565,6 +609,7 @@ public final class ReviewedStructureContracts {
     private static void diagnose(IStructureDefinition<Machine> structure, Machine machine, ReviewedGeometry data,
         Piece piece, SparseWorld world, ExtendedFacing facing) {
         machine.grade = -1;
+        machine.glassTier = -1;
         Offsets offset = piece.summary.offsets();
         structure.iterate(
             piece.name,
@@ -622,6 +667,7 @@ public final class ReviewedStructureContracts {
 
         final int target = 1;
         int grade = -1;
+        int glassTier = -1;
         int hatches;
         int nativeChecks;
     }

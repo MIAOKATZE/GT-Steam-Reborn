@@ -10,6 +10,7 @@ import net.minecraft.world.World;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -19,6 +20,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery;
+import com.miaokatze.gtsr.common.structure.MachineUpdates;
 
 import appeng.me.helpers.IGridProxyable;
 import gregtech.api.GregTechAPI;
@@ -32,6 +34,19 @@ import gregtech.api.structure.error.StructureErrorRegistry;
 /** Only machines with deferred validation need to distinguish missing chunks from damaged blocks. */
 @Mixin(value = MTEEnhancedMultiBlockBase.class, remap = false)
 public abstract class MTEEnhancedRecoveryMixin {
+
+    /** Ask GT to report BLOCK_NOT_LOADED instead of visiting missing coordinates on the initial scan. */
+    @ModifyArg(
+        method = "checkPiece(Ljava/lang/String;IIILjava/util/List;)Z",
+        at = @At(
+            value = "INVOKE",
+            target = "Lgregtech/api/structure/StructureChecker;<init>(Ljava/lang/Object;ZLjava/util/List;)V"),
+        index = 1,
+        require = 1)
+    private boolean gtsr$allowForcedRead(boolean forced) {
+        MTEMultiBlockBase machine = (MTEMultiBlockBase) (Object) this;
+        return forced && MachineUpdates.revision(machine, machine.getBaseMetaTileEntity()) == null;
+    }
 
     @WrapOperation(
         method = "checkPiece(Ljava/lang/String;IIILjava/util/List;)Z",

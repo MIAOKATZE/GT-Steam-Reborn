@@ -460,7 +460,11 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             .addChannel("glass", 1, 2)
             .addChannel("material", 1, 3);
         if (shape != null) {
-            shape.addTo(builder, t -> t.tierFrame, (t, level) -> t.tierCasing = level, t -> t.tierGlass = t.tierFrame);
+            shape.addTo(
+                builder,
+                t -> t.tierFrame,
+                (t, level) -> t.tierFrame = level,
+                shape.glass(t -> t.tierGlass, (t, tier) -> t.tierGlass = tier));
         } else {
             builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
         }
@@ -580,8 +584,9 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
-        if (mMechanicalCasingCount < requiredCasings) {
+        MachineShape shape = machineShape();
+        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (mMechanicalCasingCount < requiredCasings || (shape != null && !shape.matchesGlass(tierFrame, tierGlass))) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }

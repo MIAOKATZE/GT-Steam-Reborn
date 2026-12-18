@@ -686,13 +686,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
-        int requiredCasings = 1;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            if (!checkVariableStructure(shape, errors)) return;
-            requiredCasings += shape.count(shape.piece(mStackCount + 1), "fixed:U");
-        } else if (!checkLegacyStructure(errors)) return;
-        if (mCasingAmount < requiredCasings || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
+        if (shape != null ? !checkVariableStructure(shape, errors) : !checkLegacyStructure(errors)) return;
+        if (mCasingAmount < 1 || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
             || mGlassTier < mCasingTier
             || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);

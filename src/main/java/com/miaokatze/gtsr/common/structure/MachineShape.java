@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 import java.util.function.ObjIntConsumer;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
@@ -33,7 +32,6 @@ import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
-import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
 import com.miaokatze.gtsr.common.blocks.TileSpacetimeSingularity;
@@ -93,17 +91,16 @@ public final class MachineShape {
 
     /** Uppercase symbols are bound by the machine itself, alongside its hatch and casing rules. */
     public <T> void addTo(StructureDefinition.Builder<T> builder, ToIntFunction<T> grade, ObjIntConsumer<T> setGrade,
-        Consumer<T> onGlassPass) {
+        IStructureElement<T> gradedGlass) {
         for (IChannelDefinition channel : channels()) builder.addChannel(channel);
         for (int i = 0; i < geometry.rules.length; i++) {
             Rule rule = geometry.rules[i];
             char symbol = symbol(i);
             if (symbol < 256) continue;
             IStructureElement<T> element = switch (rule.role) {
-                case "glass" -> {
-                    IStructureElement<T> glass = glass(geometry.glass, grade);
-                    yield onGlassPass == null ? glass : StructureUtility.onElementPass(onGlassPass, glass);
-                }
+                case "glass" -> geometry.glass.grades.length == 1
+                    ? glass(t -> geometry.glass.grades[0].tier, (t, ignored) -> {})
+                    : Objects.requireNonNull(gradedGlass, geometry.id);
                 case "singularity" -> new SingularitySeat<>(rule.block);
                 case "decoration", "material" -> rule.selection == null ? rule.block.element()
                     : tiered(rule.selection, grade, setGrade);
@@ -160,20 +157,24 @@ public final class MachineShape {
                 grade::applyAsInt));
     }
 
-    /** Glass follows the material grade. Multiple material grades may require the same GT glass tier. */
-    private static <T> IStructureElement<T> glass(Glass spec, ToIntFunction<T> grade) {
+    /** StructureLib collects the actual GT glass tier independently of the order of frames and windows. */
+    public <T> IStructureElement<T> glass(ToIntFunction<T> tier, ObjIntConsumer<T> setTier) {
+        Glass spec = geometry.glass;
         List<Pair<Block, Integer>> choices = new ArrayList<>();
         for (ReviewedGeometry.GlassGrade g : spec.grades) choices.add(Pair.of(g.block.block(), g.block.meta));
         IStructureElement<T> element = ofBlocksTiered(
             GlassTier::getGlassBlockTier,
             choices,
-            null,
-            (machine, ignored) -> {},
-            machine -> {
-                int level = spec.grades.length == 1 ? 1 : grade.applyAsInt(machine);
-                return level > 0 && level <= spec.grades.length ? spec.grades[level - 1].tier : -1;
-            });
+            -1,
+            setTier::accept,
+            tier::applyAsInt);
         return spec.grades.length == 1 ? element : withChannel(normalizeChannel(spec.channel), element);
+    }
+
+    /** Multiple material grades can share a glass tier. Only compare them after checkPiece succeeds. */
+    public boolean matchesGlass(int materialGrade, int glassTier) {
+        ReviewedGeometry.GlassGrade[] grades = geometry.glass.grades;
+        return materialGrade > 0 && materialGrade <= grades.length && grades[materialGrade - 1].tier == glassTier;
     }
 
     static String normalizeChannel(String channel) {

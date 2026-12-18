@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
+import com.miaokatze.gtsr.common.structure.MachineUpdates;
 
 /** Observe the actual mutation entry points, including callers that bypass World notification flags. */
 @Mixin(Chunk.class)
@@ -36,16 +37,20 @@ public abstract class ChunkStructureDependenciesMixin {
 
     @Inject(method = "setBlockMetadata", at = @At("RETURN"), require = 1)
     private void gtsr$structureMetadata(int x, int y, int z, int metadata, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ()) CenterClaims.changed(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
+        if (!cir.getReturnValueZ()) return;
+        CenterClaims.changed(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
+        MachineUpdates.changed(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
     }
 
     @Inject(method = "func_150812_a", at = @At("RETURN"), require = 1)
     private void gtsr$structureTile(int x, int y, int z, TileEntity tile, CallbackInfo ci) {
         CenterClaims.tileChanged(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
+        MachineUpdates.changed(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
     }
 
     @Inject(method = "removeTileEntity", at = @At("RETURN"), require = 1)
     private void gtsr$structureTileRemoved(int x, int y, int z, CallbackInfo ci) {
         CenterClaims.tileChanged(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
+        MachineUpdates.changed(worldObj, (xPosition << 4) + x, y, (zPosition << 4) + z);
     }
 }
