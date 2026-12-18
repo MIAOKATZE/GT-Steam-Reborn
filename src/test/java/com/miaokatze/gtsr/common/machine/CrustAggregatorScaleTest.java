@@ -15,13 +15,16 @@ class CrustAggregatorScaleTest {
     @Property(generation = GenerationMode.EXHAUSTIVE)
     void materialScalesEachMarginalDrawAndBill(@ForAll @IntRange(min = 1, max = 5) int tier,
         @ForAll @IntRange(min = 0, max = 25) int modules) {
-        int material = new int[] { 1, 2, 4, 8, 16 }[tier - 1];
+        int drawMaterial = new int[] { 1, 2, 4, 8, 16 }[tier - 1];
+        int costMaterial = new int[] { 1, 4, 16, 64, 128 }[tier - 1];
         int cost = 0;
         for (int i = 1; i <= modules; i++) cost += Math.max(1, i - 1);
-        assertEquals(modules * material, CrustAggregatorScale.draws(modules, tier));
+        assertEquals(drawMaterial, CrustAggregatorScale.factor(tier));
+        assertEquals(costMaterial, CrustAggregatorScale.costFactor(tier));
+        assertEquals(modules * drawMaterial, CrustAggregatorScale.draws(modules, tier));
         assertEquals(cost, CrustAggregatorScale.cost(modules));
         double rate = CrustAggregatorScale.scale(1.125, modules, tier);
-        assertEquals(1.125 * cost * material, rate);
+        assertEquals(1.125 * cost * costMaterial, rate);
         assertEquals((long) Math.ceil(12 * rate) * 20, CrustAggregatorScale.steamPerSecond(true, rate));
         assertEquals((long) Math.ceil(1200 * rate) * 20, CrustAggregatorScale.steamPerSecond(false, rate));
     }

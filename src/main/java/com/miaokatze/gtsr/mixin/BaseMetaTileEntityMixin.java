@@ -62,13 +62,13 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
         gtsr$notifyStructureIdentity();
     }
 
-    @Inject(method = "validate", at = @At("RETURN"), require = 1)
+    @Inject(method = { "validate", "func_145829_t" }, at = @At("RETURN"), remap = false, require = 1)
     private void gtsr$structureValidated(CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
         ReviewedStructureClaims.syncController((BaseMetaTileEntity) (Object) this);
     }
 
-    @Inject(method = { "invalidate", "onUnload" }, at = @At("RETURN"), require = 1)
+    @Inject(method = { "invalidate", "func_145843_s", "onUnload" }, at = @At("RETURN"), remap = false, require = 2)
     private void gtsr$structureUnavailable(CallbackInfo ci) {
         gtsr$notifyStructureIdentity();
         BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;

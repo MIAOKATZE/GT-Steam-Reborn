@@ -384,14 +384,21 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 return;
             }
         } else {
-            mMotionShape = checkPiece("motion", 1, 2, 0, new ArrayList<>());
+            List<StructureError> motionErrors = new ArrayList<>();
+            mMotionShape = checkPiece("motion", 1, 2, 0, motionErrors);
             if (!mMotionShape) {
                 // A failed candidate pass may have collected partial hatch/casing facts.
                 clearHatches();
                 mMechanicalCasingCount = 0;
                 mSetTier = -1;
                 mCasingCount = 0;
-                if (!checkPiece(STRUCTURE_PIECE_MAIN, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET, errors)) {
+                if (!checkPiece(
+                    STRUCTURE_PIECE_MAIN,
+                    HORIZONTAL_OFF_SET,
+                    VERTICAL_OFF_SET,
+                    DEPTH_OFF_SET,
+                    new ArrayList<>())) {
+                    errors.addAll(motionErrors);
                     mSetTier = -1;
                     return;
                 }

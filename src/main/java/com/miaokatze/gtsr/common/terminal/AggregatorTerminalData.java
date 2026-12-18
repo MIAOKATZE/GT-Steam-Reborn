@@ -306,7 +306,7 @@ public final class AggregatorTerminalData {
             return String.format(Locale.ROOT, "%.2f × %.0f × %.2f", modeAndFortune, (double) moduleCost, selection)
                 + (directionalMode ? " × " + MTECrustMatterAggregator.DIRECTIONAL_STEAM_FACTOR : "")
                 + " × "
-                + CrustAggregatorScale.factor(tier);
+                + CrustAggregatorScale.costFactor(tier);
         }
     }
 

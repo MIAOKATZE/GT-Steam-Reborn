@@ -5,6 +5,8 @@ package com.miaokatze.gtsr.common.machine;
 
 public final class CrustAggregatorScale {
 
+    private static final int[] COST_FACTORS = { 1, 4, 16, 64, 128 };
+
     private CrustAggregatorScale() {}
 
     static int tier(int tier) {
@@ -13,6 +15,10 @@ public final class CrustAggregatorScale {
 
     public static int factor(int tier) {
         return 1 << (tier(tier) - 1);
+    }
+
+    public static int costFactor(int tier) {
+        return COST_FACTORS[tier(tier) - 1];
     }
 
     public static int cost(int modules) {
@@ -28,7 +34,7 @@ public final class CrustAggregatorScale {
     }
 
     static double scale(double base, int modules, int tier) {
-        return base * cost(modules) * factor(tier);
+        return base * cost(modules) * costFactor(tier);
     }
 
     public static long steamPerSecond(boolean dense, double multiplier) {
