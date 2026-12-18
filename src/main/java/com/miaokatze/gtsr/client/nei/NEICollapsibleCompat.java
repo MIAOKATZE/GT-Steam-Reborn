@@ -16,7 +16,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
 import com.google.gson.JsonObject;
-import com.miaokatze.gtsr.client.nei.GTSRNEIGroups.Group;
 
 import codechicken.nei.CollapsibleItems;
 import codechicken.nei.NEIClientConfig;
@@ -37,24 +36,24 @@ public final class NEICollapsibleCompat {
     }
 
     /** Called by the NEI plugin before NEI loads its groups. No reference to the optional ApiGroup type. */
-    public static synchronized void register(Map<Group, List<ItemStack>> groups) {
+    public static synchronized void register(Map<String, List<ItemStack>> groups) {
         if (registered) return;
         try {
             if (usesNativeApi()) {
                 Method setName = ADD_GROUP.getReturnType()
                     .getMethod("setName", String.class);
-                for (Group group : Group.values()) {
-                    List<ItemStack> stacks = groups.get(group);
+                for (var group : groups.entrySet()) {
+                    List<ItemStack> stacks = group.getValue();
                     if (stacks != null && !stacks.isEmpty()) {
                         List<ItemStack> snapshot = new ArrayList<>();
                         for (ItemStack stack : stacks) snapshot.add(stack.copy());
-                        setName.invoke(ADD_GROUP.invoke(null, snapshot), "gtsr.nei.group." + group.id);
+                        setName.invoke(ADD_GROUP.invoke(null, snapshot), "gtsr.nei.group." + group.getKey());
                     }
                 }
             } else {
                 List<String> rules = new ArrayList<>();
-                for (Group group : Group.values()) {
-                    List<ItemStack> stacks = groups.get(group);
+                for (var group : groups.entrySet()) {
+                    List<ItemStack> stacks = group.getValue();
                     if (stacks == null || stacks.isEmpty()) continue;
                     TreeSet<String> selectors = new TreeSet<>();
                     for (ItemStack stack : stacks) {
@@ -63,7 +62,7 @@ public final class NEICollapsibleCompat {
                         if (name != null) selectors.add("<" + name + ":" + stack.getItemDamage() + ">");
                     }
                     if (selectors.isEmpty()) continue;
-                    String key = "gtsr.nei.group." + group.id;
+                    String key = "gtsr.nei.group." + group.getKey();
                     JsonObject metadata = new JsonObject();
                     metadata.addProperty("unlocalizedName", key);
                     metadata.addProperty("displayName", StatCollector.translateToLocal(key));

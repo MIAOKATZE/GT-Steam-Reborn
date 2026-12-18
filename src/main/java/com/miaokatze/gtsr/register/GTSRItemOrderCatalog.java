@@ -8,8 +8,10 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRItemList.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.block.Block;
@@ -24,6 +26,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidConta
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.IndustrialRecipeLedger;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialDusts;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials;
+import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.miaokatzecore.api.items.ItemOrderCatalog;
 
 import gregtech.api.enums.ItemList;
@@ -159,6 +162,23 @@ public final class GTSRItemOrderCatalog {
             }
         }
         return result;
+    }
+
+    /** Build once at NEI registration. Shared universal cells cannot be identified by item and damage. */
+    public static Map<String, List<ItemStack>> materialGroups() {
+        Map<String, List<ItemStack>> groups = new LinkedHashMap<>();
+        for (ItemStack stack : generatedDimensionItems()) {
+            if (isNativeCell(stack)) continue;
+            String group = ItemList.Display_Fluid.hasBeenSet() && stack.getItem() == ItemList.Display_Fluid.getItem()
+                ? "prosperity_fluids"
+                : "prosperity_dusts";
+            groups.computeIfAbsent(group, ignored -> new ArrayList<>())
+                .add(stack);
+        }
+        IsotopeMaterials.forEachDisplayItem(
+            (group, stack) -> groups.computeIfAbsent(group, ignored -> new ArrayList<>())
+                .add(stack));
+        return groups;
     }
 
     private static void appendFluidForms(List<ItemStack> items, FluidStack fluid) {

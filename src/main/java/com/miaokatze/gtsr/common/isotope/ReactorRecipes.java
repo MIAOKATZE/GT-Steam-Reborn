@@ -13,10 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
-
 import gregtech.api.enums.GTValues;
-import gregtech.api.objects.OreDictItemStack;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
@@ -150,8 +147,6 @@ public final class ReactorRecipes {
                 return new ItemStack(ReactorCasings.block, amount, 1);
             case "crown_casting":
                 return new ItemStack(ReactorCasings.block, amount, 2);
-            case "controller":
-                return GTSRItemList.SingularityFluidFuelReactor.get(amount);
             default:
                 throw new IllegalArgumentException(id);
         }
@@ -164,18 +159,16 @@ public final class ReactorRecipes {
             c.warm();
         }
         for (Assembly a : DATA.assembly) {
-            List<Object> items = new ArrayList<>();
+            List<ItemStack> items = new ArrayList<>();
             items.add(GTUtility.getIntegratedCircuit(a.circuit));
             var builder = GTValues.RA.stdBuilder()
                 .duration(a.ticks)
                 .eut(1920);
             for (IsotopeRecipes.Port p : a.inputs) {
                 if (p.fluid) builder.fluidInputs(p.liquid());
-                else if (p.key.startsWith("ore:")) items.add(new OreDictItemStack(p.key.substring(4), p.amount));
-                else if (p.key.contains(":")) items.add(p.item());
-                else items.add(part(p.key, p.amount));
+                else items.add(p.item());
             }
-            if (items.size() > 9 || builder.itemInputs(items.toArray())
+            if (items.size() > 9 || builder.itemInputs(items.toArray(new ItemStack[0]))
                 .itemOutputs(part(a.id, a.amount))
                 .addTo(RecipeMaps.assemblerRecipes)
                 .size() != 1) throw new IllegalStateException(a.id);

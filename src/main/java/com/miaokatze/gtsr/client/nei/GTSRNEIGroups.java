@@ -7,6 +7,7 @@ import static com.miaokatze.gtsr.common.api.enums.GTSRItemList.*;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,7 +72,9 @@ public final class GTSRNEIGroups {
 
     public static synchronized void register() {
         if (registered) return;
-        Map<Group, List<ItemStack>> groups = collect(GTSRItemOrderCatalog.orderedItems());
+        Map<String, List<ItemStack>> groups = new LinkedHashMap<>();
+        collect(GTSRItemOrderCatalog.orderedItems()).forEach((group, stacks) -> groups.put(group.id, stacks));
+        groups.putAll(GTSRItemOrderCatalog.materialGroups());
         NEICollapsibleCompat.register(groups);
         registered = true;
     }

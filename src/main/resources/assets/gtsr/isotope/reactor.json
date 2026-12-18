@@ -108,55 +108,6 @@
       "ticks": 400,
       "amount": 16,
       "circuit": 23
-    },
-    {
-      "id": "controller",
-      "inputs": [
-        {
-          "key": "IC2:blockGenerator",
-          "amount": 1,
-          "meta": 5
-        },
-        {
-          "key": "shield",
-          "amount": 4
-        },
-        {
-          "key": "constraint",
-          "amount": 2
-        },
-        {
-          "key": "crown_casting",
-          "amount": 2
-        },
-        {
-          "key": "ore:circuitData",
-          "amount": 4
-        },
-        {
-          "key": "gregtech:gt.metaitem.01",
-          "amount": 2,
-          "meta": 32613
-        },
-        {
-          "key": "gregtech:gt.metaitem.01",
-          "amount": 2,
-          "meta": 32673
-        },
-        {
-          "key": "gtsr:SteamEntangledSingularity",
-          "amount": 16,
-          "meta": 0
-        },
-        {
-          "key": "molten.solderingalloy",
-          "amount": 2304,
-          "fluid": true
-        }
-      ],
-      "ticks": 2400,
-      "amount": 1,
-      "circuit": 24
     }
   ],
   "cooling": [

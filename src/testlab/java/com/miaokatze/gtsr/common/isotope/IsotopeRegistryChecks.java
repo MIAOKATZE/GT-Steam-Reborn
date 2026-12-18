@@ -21,17 +21,21 @@ public final class IsotopeRegistryChecks {
 
     private IsotopeRegistryChecks() {}
 
+    private static void verifyAssembler(ItemStack output, int expected) {
+        long count = RecipeMaps.assemblerRecipes.getAllRecipes()
+            .stream()
+            .filter(
+                recipe -> java.util.Arrays.stream(recipe.mOutputs)
+                    .anyMatch(output::isItemEqual))
+            .count();
+        if (count != expected) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
+    }
+
     public static void verify() {
-        ItemStack box = IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1);
-        for (ItemStack output : new ItemStack[] { box, GTSRItemList.SingularityNeutronSource.get(1),
-            GTSRItemList.SingularityFluidFuelReactor.get(1), new ItemStack(ReactorCasings.block, 1, 0),
-            new ItemStack(ReactorCasings.block, 1, 1), new ItemStack(ReactorCasings.block, 1, 2) }) {
-            long count = RecipeMaps.assemblerRecipes.getAllRecipes()
-                .stream()
-                .filter(recipe -> recipe.mOutputs.length > 0 && output.isItemEqual(recipe.mOutputs[0]))
-                .count();
-            if (count != 1) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
-        }
+        verifyAssembler(GTSRItemList.SingularityNeutronSource.get(1), 0);
+        verifyAssembler(GTSRItemList.SingularityFluidFuelReactor.get(1), 0);
+        verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
+        for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
         if (IsotopeRecipes.ACTIVATION.getAllRecipes()
             .size() != 160
             || IsotopeRecipes.stellar()
@@ -57,7 +61,7 @@ public final class IsotopeRegistryChecks {
                 .isItemEqual(restored.getStackInSlot(index)))
                 throw new IllegalStateException("Lead box regression at " + index);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope assembler, 60-slot NBT and 10x native decay verified");
+        GTSteamReborn.LOG.info("[GTSR] isotope assembler (no controllers), 60-slot NBT and 10x native decay verified");
         var source = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID];
         var reactor = (MTEFluidFuelReactor) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_FLUID_REACTOR.ID];
         if (source.getStructureDefinition()

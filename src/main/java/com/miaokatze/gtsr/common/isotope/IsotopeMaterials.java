@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -22,6 +23,7 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import bartworks.API.WerkstoffAdderRegistry;
 import bartworks.system.material.Werkstoff;
+import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.MaterialBuilder;
 import gregtech.api.enums.Materials;
@@ -32,6 +34,7 @@ import gregtech.api.interfaces.IMaterialHandler;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.GTRecipeConstants.DecayType;
+import gregtech.api.util.GTUtility;
 import gtPlusPlus.core.item.base.dusts.BaseItemDust;
 import gtPlusPlus.core.item.materials.DustDecayable;
 import gtPlusPlus.core.material.Material;
@@ -196,8 +199,6 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
     public static ItemStack item(String key, int meta, int amount) {
         if (POWDERS.containsKey(key)) return new ItemStack(POWDERS.get(key), amount);
-        if ("singularity_neutron_source".equals(key))
-            return com.miaokatze.gtsr.common.api.enums.GTSRItemList.SingularityNeutronSource.get(amount);
         if (SingularityLeadBox.KEY.equals(key)) return GameRegistry.findItemStack("gtsr", key, amount);
         int split = key.indexOf(':');
         if (split > 0) {
@@ -220,6 +221,45 @@ public final class IsotopeMaterials implements IMaterialHandler {
         if (key.endsWith(".molten")) return METALS.get(key.substring(0, key.length() - 7))
             .getMolten(amount);
         return Objects.requireNonNull(net.minecraftforge.fluids.FluidRegistry.getFluidStack(key, amount), key);
+    }
+
+    /** Use the same display stacks and generated variants as GT and BartWorks, with our material IDs only. */
+    public static void forEachDisplayItem(BiConsumer<String, ItemStack> accept) {
+        for (Spec s : DATA.powders) {
+            if (POWDERS.containsKey(s.key)) accept.accept("isotope_dusts", item(s.key, 0, 1));
+        }
+        for (Spec s : DATA.decays) {
+            if (POWDERS.containsKey(s.key)) accept.accept("isotope_decays", item(s.key, 0, 1));
+        }
+        for (Spec s : DATA.fluids) {
+            if (!FLUIDS.containsKey(s.key)) continue;
+            String group = s.texture != null ? "isotope_fuels" : s.gas ? "isotope_gases" : "isotope_liquids";
+            accept.accept(group, GTUtility.getFluidDisplayStack(fluid(s.key, 1).getFluid()));
+        }
+        for (Spec s : DATA.metals) {
+            Werkstoff metal = METALS.get(s.key);
+            if (metal == null) continue;
+            accept.accept(
+                "isotope_molten",
+                GTUtility.getFluidDisplayStack(
+                    metal.getMolten(1)
+                        .getFluid()));
+            for (var entry : WerkstoffLoader.items.entrySet()) {
+                OrePrefixes prefix = entry.getKey();
+                if (!metal.hasItemType(prefix)) continue;
+                String group = "isotope_parts";
+                if (prefix == OrePrefixes.dust || prefix == OrePrefixes.dustSmall || prefix == OrePrefixes.dustTiny)
+                    group = "isotope_metal_dusts";
+                else if (prefix == OrePrefixes.ingot || prefix == OrePrefixes.ingotHot || prefix == OrePrefixes.nugget)
+                    group = "isotope_ingots";
+                else if (prefix == OrePrefixes.cellMolten) group = "isotope_molten";
+                accept.accept(group, new ItemStack(entry.getValue(), 1, s.id));
+            }
+            for (OrePrefixes prefix : new OrePrefixes[] { OrePrefixes.block, OrePrefixes.blockCasing,
+                OrePrefixes.blockCasingAdvanced }) {
+                if (metal.hasItemType(prefix)) accept.accept("isotope_blocks", metal.get(prefix, 1));
+            }
+        }
     }
 
     public static void verify() {

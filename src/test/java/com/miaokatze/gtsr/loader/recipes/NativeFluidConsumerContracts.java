@@ -403,6 +403,22 @@ public final class NativeFluidConsumerContracts {
         }
         check(cells == 64 && displays == 64, "all 64 native NBT variants and real GT displays are available");
         check(dusts == 40 && generated.size() == 168, "exact 40 Forge dust items plus 64 cells and 64 displays");
+        var groups = GTSRItemOrderCatalog.materialGroups();
+        check(
+            groups.get("prosperity_dusts")
+                .size() == 40
+                && groups.get("prosperity_fluids")
+                    .size() == 64,
+            "all prosperity materials collapse separately");
+        for (ItemStack stack : generated) {
+            boolean cellVariant = stack.getItem() == ItemList.Cell_Universal_Fluid.getItem();
+            String group = GTSRItemOrderCatalog.isOwnedIndustrialDust(stack) ? "prosperity_dusts" : "prosperity_fluids";
+            check(
+                groups.get(group)
+                    .stream()
+                    .anyMatch(stack::isItemEqual) != cellVariant,
+                "only exact dust and GT display entries collapse");
+        }
         List<ItemStack> ordered = GTSRItemOrderCatalog.rawItems();
         Set<String> dustNames = new HashSet<>();
         for (IndustrialRecipeLedger.MaterialDefinition definition : IndustrialRecipeLedger.get().materials) {

@@ -12,6 +12,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTUtility;
@@ -23,12 +24,35 @@ public final class IsotopeMaterialChecks {
     public static void verify() {
         var data = IsotopeMaterials.read("materials", JsonObject.class);
         Set<Object> seen = new HashSet<>();
+        var groups = GTSRItemOrderCatalog.materialGroups();
+        Set<String> variants = new HashSet<>();
+        groups.forEach((group, stacks) -> {
+            GTSteamReborn.LOG.info("[GTSR] NEI group {} = {}", group, stacks.size());
+            for (ItemStack stack : stacks) {
+                if (stack.getItem() == null || !variants.add(
+                    net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem()) + ":"
+                        + stack.getItemDamage()))
+                    throw new IllegalStateException("Invalid or duplicate NEI entry in " + group);
+            }
+        });
+        if (groups.size() != 12 || groups.get("prosperity_dusts")
+            .size() != 40
+            || groups.get("prosperity_fluids")
+                .size() != 64)
+            throw new IllegalStateException("Incomplete NEI material groups");
+
         for (var row : data.getAsJsonArray("fluids")) {
             var spec = row.getAsJsonObject();
             String key = spec.get("key")
                 .getAsString();
             var fluid = IsotopeMaterials.fluid(key, 1000);
             var display = GTUtility.getFluidDisplayStack(fluid, true);
+            String group = spec.has("texture") ? "isotope_fuels"
+                : spec.get("gas")
+                    .getAsBoolean() ? "isotope_gases" : "isotope_liquids";
+            if (groups.get(group)
+                .stream()
+                .noneMatch(display::isItemEqual)) throw new IllegalStateException("NEI fluid " + key);
             if (!seen.add(fluid.getFluid()) || !fluid.isFluidEqual(GTUtility.getFluidFromDisplayStack(display))
                 || IsotopeMaterials.radioactive(fluid) != (spec.get("radiation")
                     .getAsInt() > 0))
@@ -44,6 +68,9 @@ public final class IsotopeMaterialChecks {
                         .getAsString(),
                     0,
                     1);
+                if (groups.get("powders".equals(family) ? "isotope_dusts" : "isotope_decays")
+                    .stream()
+                    .noneMatch(dust::isItemEqual)) throw new IllegalStateException("NEI powder " + name);
                 if (!seen.add(dust.getItem())) throw new IllegalStateException("Duplicate " + name);
                 if (java.util.Arrays.stream(OreDictionary.getOreIDs(dust))
                     .noneMatch(id -> ("dust" + name).equals(OreDictionary.getOreName(id))))
@@ -60,6 +87,20 @@ public final class IsotopeMaterialChecks {
             var powder = IsotopeMaterials.item(key + ".dust", 0, 1);
             var plate = IsotopeMaterials.item(key + ".plate", 0, 1);
             var ingot = IsotopeMaterials.item(key + ".ingot", 0, 1);
+            if (groups.get("isotope_metal_dusts")
+                .stream()
+                .noneMatch(powder::isItemEqual)
+                || groups.get("isotope_parts")
+                    .stream()
+                    .noneMatch(plate::isItemEqual)
+                || groups.get("isotope_ingots")
+                    .stream()
+                    .noneMatch(ingot::isItemEqual)
+                || groups.get("isotope_molten")
+                    .stream()
+                    .noneMatch(
+                        GTUtility.getFluidDisplayStack(IsotopeMaterials.fluid(key + ".molten", 1), false)::isItemEqual))
+                throw new IllegalStateException("NEI metal " + key);
             if (spec.get("voltage")
                 .getAsInt() > 0
                 && FurnaceRecipes.smelting()

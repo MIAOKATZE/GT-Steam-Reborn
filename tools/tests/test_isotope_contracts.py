@@ -95,9 +95,11 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(len(rows), 651)
+        self.assertEqual(len(rows), 650)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
-        self.assertEqual(len(read("reactor")["assembly"]), 4)
+        self.assertEqual({a["id"] for a in read("reactor")["assembly"]}, {"shield", "constraint", "crown_casting"})
+        self.assertEqual([r["id"] for r in rows if r["map"] == "assemblerRecipes"], ["gtsr:isotope/device-box"])
+        self.assertNotIn("singularity_neutron_source", {p["key"] for r in rows for p in r["outputs"]})
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation")], [24, 37, 160])
         windows = collections.defaultdict(list)
