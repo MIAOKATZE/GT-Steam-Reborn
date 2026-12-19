@@ -12,7 +12,7 @@ import java.util.TreeSet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.miaokatze.gtsr.common.isotope.ActivationPower;
+import com.miaokatze.gtsr.common.isotope.Beam;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
 
@@ -30,9 +30,16 @@ final class GTSRReviewedCurve {
         double[] xTicks = numbers(block.getAsJsonArray("xTicks"));
         double min = block.has("xMin") ? n(block, "xMin") : 0;
         for (double x : xTicks) if (x >= min) points.add(x);
-        for (int i = 0; i <= 180; i++) points.add(min + (max - min) * i / 180);
         points.add(probe);
         JsonArray series = block.getAsJsonArray("series");
+        String model = series.get(0)
+            .getAsJsonObject()
+            .get("model")
+            .getAsString();
+        // Both beam selectors use whole MeV. Sample both sides of every power step.
+        boolean beam = model.startsWith("activation") || model.startsWith("proton");
+        int intervals = beam ? Math.max(1, Math.min(2000, (int) (max - min))) : 180;
+        for (int i = 0; i <= intervals; i++) points.add(min + (max - min) * i / intervals);
         for (JsonElement e : series) {
             JsonObject s = e.getAsJsonObject();
             for (String key : new String[] { "half", "riseEnd", "plateauEnd" }) if (s.has(key)) points.add(n(s, key));
@@ -55,7 +62,7 @@ final class GTSRReviewedCurve {
             for (int j = 0; j < xs.length; j++) ys[i][j] = value(s, xs[j]);
             values.add(
                 BigDecimal.valueOf(value(s, probe))
-                    .round(new MathContext(4))
+                    .round(beam ? MathContext.UNLIMITED : new MathContext(4))
                     .stripTrailingZeros()
                     .toPlainString());
         }
@@ -76,9 +83,12 @@ final class GTSRReviewedCurve {
     private static double value(JsonObject s, double x) {
         return switch (s.get("model")
             .getAsString()) {
-            case "activationFactor" -> ActivationPower.coefficient(x, 600);
-            case "activationLane" -> ActivationPower.power(x, 600, 4);
-            case "activationFull" -> ActivationPower.power(x, 600, 4) * 32;
+            case "activationFactor" -> Beam.NEUTRON.coefficient(x, 600);
+            case "activationLane" -> Beam.NEUTRON.power((int) x, 600, 4);
+            case "activationFull" -> Beam.NEUTRON.power((int) x, 600, 4) * 32;
+            case "protonFactor" -> Beam.PROTON.coefficient(x, 300);
+            case "protonLane" -> Beam.PROTON.power((int) x, 300, 4);
+            case "protonFull" -> Beam.PROTON.power((int) x, 300, 4) * 32;
             case "coreSteam" -> ThermalCycle.Setting.unpack(
                 s.get("setting")
                     .getAsInt())

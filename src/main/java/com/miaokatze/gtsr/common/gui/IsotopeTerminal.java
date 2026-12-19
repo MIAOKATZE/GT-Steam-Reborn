@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtsr.common.gui;
 
-import static com.miaokatze.gtsr.common.isotope.ActivationPower.*;
-
 import java.util.Collections;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
@@ -22,13 +20,13 @@ import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
+import com.miaokatze.gtsr.common.isotope.Beam;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Fuel;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.miaoui.skin.UiSkin;
-import com.miaokatze.miaoui.widget.MiaoButton;
 import com.miaokatze.miaoui.widget.MiaoCharts.MiaoFunctionChart;
 import com.miaokatze.miaoui.widget.MiaoCharts.MiaoFunctionChart.Series;
 import com.miaokatze.miaoui.widget.MiaoControls.MiaoStepSlider;
@@ -65,10 +63,11 @@ public final class IsotopeTerminal {
             manager,
             "status",
             () -> !machine.mMachine ? 0
-                : (machine instanceof MTEFluidFuelReactor reactor ? reactor.producing()
-                    : machine.mMaxProgresstime > 0 && ((MTEIsotopeSource) machine).sourceSeconds() > 0
-                        && machine.getBaseMetaTileEntity()
-                            .isAllowedToWork()) ? 2 : 1);
+                : machine instanceof MTEIsotopeSource source && source.waitingForSupply() ? 3
+                    : (machine instanceof MTEFluidFuelReactor reactor ? reactor.producing()
+                        : machine.mMaxProgresstime > 0 && ((MTEIsotopeSource) machine).sourceSeconds() > 0
+                            && machine.getBaseMetaTileEntity()
+                                .isAllowedToWork()) ? 2 : 1);
         IntSupplier current = () -> machine instanceof MTEIsotopeSource n ? n.selectedEnergy()
             : ((MTEFluidFuelReactor) machine).settingValue();
         model.current = read(manager, "readback", current);
@@ -80,6 +79,7 @@ public final class IsotopeTerminal {
         }).allowC2S();
         manager.syncValue("command", model.command);
         if (machine instanceof MTEIsotopeSource n) {
+            model.beam = n.isProton() ? Beam.PROTON : Beam.NEUTRON;
             model.limit = read(manager, "limit", n::tuningLimit);
             model.seconds = read(manager, "seconds", n::sourceSeconds);
             model.active = read(manager, "active", n::workingEnergy);
@@ -122,6 +122,7 @@ public final class IsotopeTerminal {
     private static final class Model {
 
         boolean source;
+        Beam beam;
         IntSyncValue current, command, status, limit, seconds, active, coil, critical, heat, left, ticks, flow;
         LongSyncValue rated, rate;
     }
@@ -129,6 +130,7 @@ public final class IsotopeTerminal {
     @SideOnly(Side.CLIENT)
     private static final class Layout {
 
+        private final Beam beam;
         private final Model data;
         private final UiSkin.Context skin;
         private final boolean source, small;
@@ -150,6 +152,7 @@ public final class IsotopeTerminal {
 
         Layout(Model model, ModularPanel panel) {
             data = model;
+            beam = model.beam;
             this.panel = panel;
             skin = V9MachineUi.industrial();
             skin.attachPanel(panel);
@@ -166,7 +169,12 @@ public final class IsotopeTerminal {
                 .disableThemeBackground(true)
                 .background(CompactStudioFrame.floatingBackdrop(skin));
             panel.child(
-                CompactStudioFrame.sectionMat(skin, "head", () -> t(source ? "source" : "reactor"), () -> "")
+                CompactStudioFrame
+                    .sectionMat(
+                        skin,
+                        "head",
+                        () -> t(source ? (beam == Beam.PROTON ? "proton" : "source") : "reactor"),
+                        () -> "")
                     .pos(6, 5)
                     .size(w - 12, 19));
             panel.onUpdateListener(widget -> refresh());
@@ -221,7 +229,7 @@ public final class IsotopeTerminal {
             draft = value;
             applied = false;
             if (number != null) number.setText(Integer.toString(value));
-            if (source && plot != null) plot.setProbeX(value);
+            if (source && plot != null) plot.setProbeX(validEnergy());
         }
 
         private boolean dirty() {
@@ -229,7 +237,7 @@ public final class IsotopeTerminal {
         }
 
         private boolean invalid() {
-            return source && (draft < 30 || draft > limit);
+            return source && (draft < beam.minimum || draft > limit);
         }
 
         private String vapor(int mode) {
@@ -238,7 +246,7 @@ public final class IsotopeTerminal {
 
         private String hint() {
             if (source && limit == 0) return StatCollector.translateToLocal("gtsr.nuclide.ui.state.0");
-            if (invalid()) return "30–" + limit + " MeV";
+            if (invalid()) return beam.minimum + "–" + limit + " MeV";
             if (!source)
                 return dirty() ? t("reset") : t("leftFuel") + " " + compact(data.left.getIntValue() / 20d) + " s";
             return dirty() ? saved + " → " + draft + " MeV" : saved + " MeV";
@@ -281,7 +289,7 @@ public final class IsotopeTerminal {
         }
 
         private int validEnergy() {
-            return Math.max(30, Math.min(limit, draft));
+            return Math.max(beam.minimum, Math.min(limit, draft));
         }
 
         private void source() {
@@ -322,7 +330,11 @@ public final class IsotopeTerminal {
             int y = 30 + g, left = (w - 16) * (small ? 48 : 46) / 100, x = 10 + left, area = foot - y - 4;
             panel.child(
                 CompactStudioFrame
-                    .sectionMat(skin, "tuning", () -> t("energy"), () -> limit == 0 ? "—" : "30–" + limit + " MeV")
+                    .sectionMat(
+                        skin,
+                        "tuning",
+                        () -> t("energy"),
+                        () -> limit == 0 ? "—" : beam.minimum + "–" + limit + " MeV")
                     .pos(6, y)
                     .size(left, area));
             panel.child(
@@ -331,7 +343,7 @@ public final class IsotopeTerminal {
                         skin,
                         "energy.cost",
                         () -> t("curvePower"),
-                        () -> invalid() ? "—" : "×" + compact(coefficient(validEnergy(), limit)))
+                        () -> invalid() ? "—" : "×" + compact(beam.coefficient(validEnergy(), limit)))
                     .pos(x, y)
                     .size(w - x - 6, area));
 
@@ -343,7 +355,7 @@ public final class IsotopeTerminal {
                 applied = false;
             }))
                 .autoUpdateOnChange(true);
-            int gap = small ? 2 : 4, button = small ? 27 : 33, rowY = y + (small ? 17 : 20), rowH = small ? 17 : 21;
+            int gap = small ? 2 : 4, button = small ? 27 : 38, rowY = y + (small ? 17 : 20), rowH = small ? 17 : 21;
             int step = button + gap, sliderY = rowY + rowH + gap, sliderH = small ? 17 : 20;
             int fieldX = 10 + 2 * step, fieldW = left - 8 - 4 * step;
             panel.child(
@@ -359,21 +371,29 @@ public final class IsotopeTerminal {
             for (int delta : new int[] { -100, -10, 10, 100 }) {
                 int bx = delta < 0 ? 10 + (delta == -100 ? 0 : step) : left + 2 - button - (delta == 100 ? 0 : step);
                 panel.child(
-                    new MiaoButton(skin).name("energy." + delta)
-                        .label((delta > 0 ? "+" : "") + delta)
-                        .action(() -> change(Math.max(30, Math.min(limit, validEnergy() + delta))))
+                    DomainIconButton
+                        .create(
+                            skin,
+                            "energy." + delta,
+                            null,
+                            () -> limit > 0,
+                            null,
+                            null,
+                            () -> change(Math.max(beam.minimum, Math.min(limit, validEnergy() + delta))))
+                        .pixelKeycap()
+                        .label(() -> (delta > 0 ? "+" : "") + delta)
                         .pos(bx, rowY)
                         .size(button, rowH));
             }
             // Core controls have immutable axes. Only the active hatch range receives input.
             for (int index = 1; index <= 6; index++) {
-                int cap = 200 * index;
-                Series curve = new Series(t("factor"), "×", 0xff3280ba, 0xffffbb43, e -> coefficient(e, cap));
+                int cap = beam.ceiling(beam.firstTier + index - 1, false);
+                Series curve = new Series(t("factor"), "×", 0xff3280ba, 0xffffbb43, e -> beam.coefficient(e, cap));
                 charts[index] = new MiaoFunctionChart(
                     skin,
                     "MeV",
                     "×",
-                    30,
+                    beam.minimum,
                     cap,
                     1,
                     2,
@@ -382,22 +402,33 @@ public final class IsotopeTerminal {
                 panel.child(
                     charts[index].name("power.probe." + cap)
                         .pos(x + 2, y + 16)
-                        .size(w - x - 10, area - 18)
+                        .size(w - x - 10, area - 39)
                         .setEnabledIf(widget -> limit == cap));
                 panel.child(
-                    new MiaoStepSlider(skin, 30, cap, 1, "", this::validEnergy, v -> change((int) v))
+                    new MiaoStepSlider(skin, beam.minimum, cap, 1, "", this::validEnergy, v -> change((int) v))
                         .name("energy.slider." + cap)
                         .pos(10, sliderY)
                         .size(left - 8, sliderH)
                         .setEnabledIf(widget -> limit == cap));
             }
-            plot = charts[limit / 200];
+            plot = charts[limit == 0 ? 0 : beam.band(limit) + 1];
+            panel.child(
+                CompactStudioFrame
+                    .sectionMat(
+                        skin,
+                        "supply",
+                        () -> invalid() ? t("supply") : t("medium." + beam.medium(draft)),
+                        () -> invalid() ? "—" : beam.liters(draft) + " " + t("perLane"))
+                    .pos(x, y + area - 19)
+                    .size(w - x - 6, 19));
             int gridY = sliderY + sliderH + gap;
             panel.child(
                 new InspectorPropertyGrid(skin, "capacity").title(() -> t("coil") + " " + coil)
                     .badge(() -> coil * 8 + " " + t("lanes"))
-                    .addRow(() -> t("lane"), () -> invalid() ? "—" : power(draft, limit, coil) + " EU/t")
-                    .addRow(() -> t("full"), () -> invalid() ? "—" : (power(draft, limit, coil) * 8 * coil) + " EU/t")
+                    .addRow(() -> t("lane"), () -> invalid() ? "—" : beam.power(draft, limit, coil) + " EU/t")
+                    .addRow(
+                        () -> t("full"),
+                        () -> invalid() ? "—" : (beam.power(draft, limit, coil) * 8 * coil) + " EU/t")
                     .addRow(() -> t("speed"), () -> (105 - 5 * coil) + "%")
                     .pos(9, gridY)
                     .size(left - 6, y + area - gridY - 3));
@@ -418,14 +449,14 @@ public final class IsotopeTerminal {
                 coil = Math.max(1, data.coil.getIntValue());
                 if (next != limit) {
                     limit = next;
-                    plot = charts[limit / 200];
+                    plot = charts[limit == 0 ? 0 : beam.band(limit) + 1];
                     if (plot != null) plot.setProbeX(validEnergy());
                 }
             } else if (fuel.ticks() != data.ticks.getIntValue() || fuel.rated() != data.rated.getLongValue()
                 || fuel.flow() != data.flow.getIntValue()) {
                     fuel = new Fuel(data.ticks.getIntValue(), data.rated.getLongValue(), data.flow.getIntValue());
                 }
-            if (last == value || source && value < 30) return;
+            if (last == value || source && value < beam.minimum) return;
             boolean reset = last < 0 || !dirty();
             last = value;
             if (source) {

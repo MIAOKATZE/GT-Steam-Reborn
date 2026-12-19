@@ -415,7 +415,11 @@ public final class TestLabContracts {
             .map(TestLabTask::id)
             .collect(Collectors.toSet());
         Set<String> isotopeControls = new java.util.HashSet<>(
-            Arrays.asList("ui.singularity_neutron_source", "ui.singularity_fluid_reactor"));
+            Arrays.asList(
+                "ui.singularity_neutron_source",
+                "ui.singularity_fluid_reactor",
+                "ui.singularity_proton_source",
+                "ui.decay_warehouse"));
         require(uiIds.containsAll(isotopeControls), "Missing isotope controller UI probes");
         int reviewedControls = 0;
         for (MetaTileEntityID id : MetaTileEntityID.values()) {

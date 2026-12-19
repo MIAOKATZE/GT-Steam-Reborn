@@ -22,6 +22,7 @@ import net.minecraftforge.fluids.FluidStack;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.FluidAmount;
+import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.common.items.IrradiatedDust;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
@@ -548,10 +549,16 @@ public final class CriticalEnergyRuntime {
         int mode = Math.floorMod(data.getInteger("steamMode"), 6);
         boolean saltMode = data.getBoolean("solarSaltMode");
         boolean plasmaMode = data.getBoolean("solarPlasmaMode");
-        List<ItemStack> stock = new ArrayList<>();
-        java.util.Collections.addAll(stock, host.criticalPhysicalItemsSnapshot());
-        java.util.Collections.addAll(stock, host.criticalMEItemsSnapshot());
-        var stellar = com.miaokatze.gtsr.common.isotope.IsotopeRecipes.stellar();
+        // Include configured circuits from both physical and network buses. They select a route, never a debit.
+        List<ItemStack> stock = java.util.Arrays.asList(host.criticalRecipeItemsSnapshot());
+        int irradiationMode = state.getIrradiationMode();
+        var stellar = IsotopeRecipes.stellar()
+            .stream()
+            .filter(recipe -> recipe.getMetadataOrDefault(IsotopeRecipes.STELLAR_MODE, -1) == irradiationMode)
+            .filter(
+                recipe -> recipe.mInputs.length == 1 || stock.stream()
+                    .anyMatch(item -> item != null && recipe.mInputs[1].isItemEqual(item)))
+            .collect(Collectors.toList());
         boolean irradiation = stock.stream()
             .anyMatch(
                 item -> item != null && item.stackSize > 0
@@ -597,19 +604,32 @@ public final class CriticalEnergyRuntime {
             }
             long available = 0;
             for (ItemStack item : stock) if (same(item, input)) available += item.stackSize;
+            // More than one bus can advertise a selector for the same feed.
+            for (ItemStack paid : materialInputs) if (same(paid, input)) available -= paid.stackSize;
             int count = (int) Math.min(remaining, available);
             if (count <= 0) continue;
-            ItemStack result = i < 2
-                ? (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1)
-                : stellar.get(i - 2).mOutputs[0].copy();
-            // GTUtility.copyAmount (used by ItemList.get) clamps counts to 64.
-            result.stackSize = count;
             List<ItemStack> candidate = new ArrayList<>(materialOutputs);
-            candidate.add(result);
-            if (CriticalEnergyPorts.outputs(host, outputs, candidate.toArray(NO_ITEMS)) == null) continue;
+            List<FluidAmount> liquids = new ArrayList<>(outputs);
+            if (i < 2) {
+                var result = (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1);
+                result.stackSize = count;
+                candidate.add(result);
+            } else {
+                var recipe = stellar.get(i - 2);
+                for (ItemStack output : recipe.mOutputs) {
+                    ItemStack item = output.copy();
+                    item.stackSize = Math.multiplyExact(count, output.stackSize);
+                    candidate.add(item);
+                }
+                for (FluidStack output : recipe.mFluidOutputs)
+                    liquids.add(new FluidAmount(output, BigInteger.valueOf((long) output.amount * count)));
+            }
+            // Reserve every product of this reaction together before paying for the target.
+            if (CriticalEnergyPorts.outputs(host, liquids, candidate.toArray(NO_ITEMS)) == null) continue;
             input.stackSize = count;
             materialInputs.add(input);
             materialOutputs = candidate;
+            outputs = liquids;
             remaining -= count;
         }
         if (outputs.isEmpty() && materialInputs.isEmpty()) {

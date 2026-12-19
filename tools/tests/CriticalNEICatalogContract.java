@@ -92,7 +92,8 @@ class CriticalNEICatalogRuntime {
                 boolean chemical=chemicalMap&&inventory==fluidInputs;
                 boolean circuit=chemicalMap&&inventory==items;
                 check(circuit?x==CriticalNEILayout.CHEMICAL_CIRCUIT_X:
-                    input?x>=8&&x<=48:x==CriticalNEILayout.OUTPUT_X,"runtime native slot and label column " + map.unlocalizedName);
+                    input?x>=8&&x<=48:x==CriticalNEILayout.OUTPUT_X
+                        -(fluid?0:Math.max(0,ui.maxItemOutputs-1-slot.getMcSlot().getSlotIndex()))*CriticalNEILayout.PITCH,"runtime native slot and label column " + map.unlocalizedName);
                 int index=slot.getMcSlot().getSlotIndex();
                 int expectedY=chemical?CriticalNEILayout.CHEMICAL_FLUID_Y+index/3*CriticalNEILayout.PITCH
                     :circuit?CriticalNEILayout.CHEMICAL_CIRCUIT_Y:fluid?CriticalNEILayout.FLUID_Y:CriticalNEILayout.ITEM_Y;
@@ -130,7 +131,7 @@ class CriticalNEICatalogRuntime {
                 if(right<0)continue;
                 var flow=CriticalNEILayout.flow(info,fluid);
                 check(flow.inputRight==right,"diagram starts from actual complete input group");
-                check(Math.abs((flow.centerX-right)-(CriticalNEILayout.OUTPUT_X-flow.centerX))<=1,
+                check(Math.abs((flow.centerX-right)-(flow.outputLeft-flow.centerX))<=1,
                     "diagram horizontally centred between native ports: "+map.unlocalizedName);
                 check(flow.diagramWidth<=flow.gapWidth-12,"process diagram leaves native port clearance");
                 if(owner==CriticalMachineKind.BATTERY&&fluid) {
@@ -460,12 +461,16 @@ class CriticalNEICatalogRuntime {
             var info=CriticalRecipeMaps.displayInfo(recipe);
             if(!info.operation.equals("solar_dust"))continue;
             dust++;
-            check(recipe.mInputs.length==1&&recipe.mOutputs.length==1&&recipe.mFluidInputs.length==0
-                &&recipe.mFluidOutputs.length==0,"irradiation shows only the real dust-to-dust conversion");
+            check(recipe.mInputs.length>=1&&recipe.mInputs.length<=2&&recipe.mFluidInputs.length==0
+                &&recipe.mInputs[0].stackSize==1&&(recipe.mInputs.length==1||recipe.mInputs[1].stackSize==0),
+                "irradiation consumes one dust and optionally requires a non-consumed selector");
+            int outputs=recipe.mOutputs.length+recipe.mFluidOutputs.length;
+            check(outputs>=1&&outputs<=2&&recipe.mFluidOutputs.length<=1,
+                "all dust and fluid products fit the native template");
         }
         check(dust>0,"a real dust conversion is indexed");
         var ui=CriticalRecipeMaps.stellarIrradiation.getFrontend().getUIProperties();
-        check(ui.maxItemInputs==1&&ui.maxItemOutputs==1&&ui.maxFluidInputs==0&&ui.maxFluidOutputs==0,
+        check(ui.maxItemInputs==2&&ui.maxItemOutputs==2&&ui.maxFluidInputs==0&&ui.maxFluidOutputs==1,
             "irradiation native template has no coolant or activator slots");
     }
     static void chemicalCompounds() throws Exception {

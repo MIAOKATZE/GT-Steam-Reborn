@@ -16,8 +16,10 @@ import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
+import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.items.HubTerminal;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.MTEDecayWarehouse;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
@@ -60,7 +62,8 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
     }
 
     public static boolean isIsotopeController(Object controller) {
-        return controller instanceof MTEIsotopeSource || controller instanceof MTEFluidFuelReactor;
+        return controller instanceof MTEDecayWarehouse || controller instanceof MTEIsotopeSource
+            || controller instanceof MTEFluidFuelReactor;
     }
 
     private static Object machine(PosGuiData data) {
@@ -96,6 +99,7 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         settings.canInteractWith(player -> canInteractWith(player, data) && machine(data) == controller);
         if (controller instanceof MTECriticalMachine critical)
             return new MTECriticalMachineTerminalGui(critical).build(data, manager, settings);
+        if (controller instanceof MTEDecayWarehouse warehouse) return DecayWarehouseTerminal.build(warehouse, manager);
         return IsotopeTerminal
             .build(controller, manager, () -> canInteractWith(data.getPlayer(), data) && machine(data) == controller);
     }
@@ -103,7 +107,10 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
     @SideOnly(Side.CLIENT)
     @Override
     public ModularScreen createScreen(PosGuiData data, ModularPanel panel) {
-        return new ModularScreen("gtsr", panel);
+        var screen = new ModularScreen("gtsr", panel);
+        if (isIsotopeController(machine(data))) V9MachineUi.industrial()
+            .attachScreen(screen);
+        return screen;
     }
 
     @Override

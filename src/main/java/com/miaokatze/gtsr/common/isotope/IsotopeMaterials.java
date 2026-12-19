@@ -18,6 +18,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.google.gson.Gson;
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityNativeFluids;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
@@ -25,6 +26,7 @@ import bartworks.API.WerkstoffAdderRegistry;
 import bartworks.system.material.Werkstoff;
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
+import gregtech.api.enums.FluidState;
 import gregtech.api.enums.MaterialBuilder;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
@@ -47,7 +49,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
         String key, name, en, formula, target, mode, texture;
         int rgb, radiation, seconds, meta, temperature, id, mass, voltage, protons, neutrons;
-        boolean gas;
+        boolean gas, molten, legacy;
         String[] forms;
 
         short[] rgba() {
@@ -130,12 +132,14 @@ public final class IsotopeMaterials implements IMaterialHandler {
                 .addSubTag(SubTag.NO_RECYCLING)
                 .addSubTag(SubTag.NO_RECYCLING_RECIPES);
             if (s.gas) builder.addSubTag(SubTag.TRANSPARENT);
+            if (s.formula != null) builder.setChemicalFormula(s.formula);
             Materials material = builder.constructMaterial();
             if (material.mMetaItemSubID != -1 || FLUIDS.put(s.key, material) != null)
                 throw new IllegalStateException(s.name);
             ResourceLocation texture = s.texture == null ? null
                 : new ResourceLocation("gtsr", "fluids/isotope/" + s.texture);
-            Fluid fluid = ProsperityNativeFluids.register(material, s.gas, s.temperature, texture);
+            FluidState state = s.gas ? FluidState.GAS : s.molten ? FluidState.MOLTEN : FluidState.LIQUID;
+            Fluid fluid = ProsperityNativeFluids.register(material, state, s.temperature, texture);
             if (s.radiation > 0) RADIOACTIVE.add(fluid);
         }
     }
@@ -165,7 +169,14 @@ public final class IsotopeMaterials implements IMaterialHandler {
                 s.radiation,
                 false,
                 false);
-            BaseItemDust dust = new BaseItemDust(m, false);
+            // The anchor uses the same nuclear sprite and OrePrefix but is handled as a whole crystal.
+            BaseItemDust dust = "nuclide_stellar_anchor".equals(s.key) ? new BaseItemDust(m, false) {
+
+                @Override
+                public String getItemStackDisplayName(ItemStack stack) {
+                    return m.getLocalizedName();
+                }
+            } : new BaseItemDust(m, false);
             if (m.getDust(1) == null || m.getDust(1)
                 .getItem() != dust || !s.name.equals(m.getUnlocalizedName()))
                 throw new IllegalStateException("Invalid GT++ dust " + s.name);
@@ -199,6 +210,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
     public static ItemStack item(String key, int meta, int amount) {
         if (POWDERS.containsKey(key)) return new ItemStack(POWDERS.get(key), amount);
+        if ("singularity_altered_decay_warehouse".equals(key)) return GTSRItemList.DecayWarehouse.get(amount);
         if (SingularityLeadBox.KEY.equals(key)) return GameRegistry.findItemStack("gtsr", key, amount);
         int split = key.indexOf(':');
         if (split > 0) {
@@ -217,6 +229,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
     public static FluidStack fluid(String key, int amount) {
         Materials m = FLUIDS.get(key);
+        if (m != null && m.mStandardMoltenFluid != null) return m.getMolten(amount);
         if (m != null) return m.mGas == null ? m.getFluid(amount) : m.getGas(amount);
         if (key.endsWith(".molten")) return METALS.get(key.substring(0, key.length() - 7))
             .getMolten(amount);
@@ -232,8 +245,9 @@ public final class IsotopeMaterials implements IMaterialHandler {
             if (POWDERS.containsKey(s.key)) accept.accept("isotope_decays", item(s.key, 0, 1));
         }
         for (Spec s : DATA.fluids) {
-            if (!FLUIDS.containsKey(s.key)) continue;
-            String group = s.texture != null ? "isotope_fuels" : s.gas ? "isotope_gases" : "isotope_liquids";
+            if (s.legacy || !FLUIDS.containsKey(s.key)) continue;
+            String group = s.texture != null ? "isotope_fuels"
+                : s.gas ? "isotope_gases" : s.molten ? "isotope_molten" : "isotope_liquids";
             accept.accept(group, GTUtility.getFluidDisplayStack(fluid(s.key, 1).getFluid()));
         }
         for (Spec s : DATA.metals) {
@@ -276,6 +290,8 @@ public final class IsotopeMaterials implements IMaterialHandler {
             var recipe = matching.get(0);
             if (recipe.mOutputs.length != 1
                 || !ItemStack.areItemStacksEqual(recipe.mOutputs[0], item(s.target, s.meta, 1))
+                || recipe.getMetadataOrDefault(GTRecipeConstants.DECAY_TYPE, DecayType.Unknown)
+                    != DecayType.valueOf(s.mode)
                 || recipe.getMetadataOrDefault(GTRecipeConstants.HALF_LIFE, -1d) != s.seconds)
                 throw new IllegalStateException("Invalid native decay: " + s.key);
         }

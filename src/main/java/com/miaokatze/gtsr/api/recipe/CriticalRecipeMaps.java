@@ -38,7 +38,7 @@ public final class CriticalRecipeMaps {
         .frontend((ui, nei) -> new CriticalRecipeFrontend(ui, nei, true))
         .build();
     public static final RecipeMap<RecipeMapBackend> stellarIrradiation = displayBuilder(
-        "gtsr.recipe.stellar_irradiation").maxIO(1, 1, 0, 0)
+        "gtsr.recipe.stellar_irradiation").maxIO(2, 2, 0, 1)
             .frontend(CriticalRecipeFrontend::new)
             .build();
 
@@ -192,7 +192,9 @@ public final class CriticalRecipeMaps {
                 (chemical ? CriticalNEILayout.CHEMICAL_BAR_X : CriticalNEILayout.ARROW_X) + CriticalNEILayout.WINDOW_X,
                 (chemical ? CriticalNEILayout.CHEMICAL_BAR_Y : CriticalNEILayout.ITEM_Y + 3)
                     + CriticalNEILayout.WINDOW_Y,
-                chemical ? CriticalNEILayout.CHEMICAL_BAR_WIDTH : CriticalNEILayout.ARROW_WIDTH,
+                chemical ? CriticalNEILayout.CHEMICAL_BAR_WIDTH
+                    : CriticalNEILayout.ARROW_WIDTH
+                        - ("gtsr.recipe.stellar_irradiation".equals(name) ? CriticalNEILayout.PITCH : 0),
                 chemical ? CriticalNEILayout.CHEMICAL_BAR_HEIGHT : 37)
             .neiRecipeBackgroundSize(CriticalNEILayout.WIDTH, CriticalNEILayout.HEIGHT)
             .neiRecipeBackgroundOffset(CriticalNEILayout.WINDOW_X, CriticalNEILayout.WINDOW_Y)

@@ -65,7 +65,7 @@ public final class CriticalRecipeFrontend extends RecipeMapFrontend {
 
     @Override
     public List<Pos2d> getItemOutputPositions(int count) {
-        return row(count, OUTPUT_X, construction ? BUILD_OUTPUT_Y : ITEM_Y);
+        return row(count, OUTPUT_X - Math.max(0, count - 1) * PITCH, construction ? BUILD_OUTPUT_Y : ITEM_Y);
     }
 
     @Override

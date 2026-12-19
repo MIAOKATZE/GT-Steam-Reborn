@@ -7,7 +7,10 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static gregtech.api.enums.HatchElement.*;
 import static gregtech.api.enums.Textures.BlockIcons.*;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -23,7 +26,7 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.gui.IsotopeMachineGui;
-import com.miaokatze.gtsr.common.isotope.ActivationPower;
+import com.miaokatze.gtsr.common.isotope.Beam;
 import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase;
@@ -47,7 +50,6 @@ import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTRecipe;
-import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.GTStructureUtility;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
@@ -59,7 +61,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     implements ISurvivalConstructable, ICasingTextureProvider, MachineVisualHost {
 
     private static final MachineVisualDefinition VISUAL = MachineVisualDefinition
-        .effects("isotope_source", -5, -1, -1, 5, 7, 9);
+        .effects("isotope_source", -5, -1, -1, 5, 8, 9);
     private final MachineVisualState visuals = new MachineVisualState();
 
     @Override
@@ -95,44 +97,87 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         sourceVisual = value;
     }
 
-    private static IStructureDefinition<MTEIsotopeSource> structure;
+    private static final EnumMap<Beam, IStructureDefinition<MTEIsotopeSource>> STRUCTURES = new EnumMap<>(Beam.class);
+    private final Beam beam;
     private HeatingCoilLevel coil;
-    private int selected = 100, hatchTier, batchEnergy;
+    private int selected, hatchTier, batchEnergy;
+    private int batchSupply, consumedSupply, supplyLanes;
     private long expires;
-    private boolean critical;
+    private boolean critical, waitingForSupply;
 
     public MTEIsotopeSource(int id, String name, String localized) {
-        super(id, name, localized);
+        this(id, name, localized, false);
     }
 
-    private MTEIsotopeSource(String name) {
+    public MTEIsotopeSource(int id, String name, String localized, boolean proton) {
+        super(id, name, localized);
+        beam = proton ? Beam.PROTON : Beam.NEUTRON;
+        selected = proton ? 20 : 100;
+    }
+
+    private MTEIsotopeSource(String name, Beam beam) {
         super(name);
+        this.beam = beam;
+        selected = isProton() ? 20 : 100;
+    }
+
+    public boolean isProton() {
+        return beam == Beam.PROTON;
     }
 
     @Override
     public IMetaTileEntity newMetaEntity(IGregTechTileEntity tile) {
-        return new MTEIsotopeSource(mName);
+        return new MTEIsotopeSource(mName, beam);
+    }
+
+    // South-facing workbench cells in StructureLib ABC order, front to back.
+    private static final String[][] NEUTRON_SHAPE = {
+        { "         ", "         ", "         ", "         ", "         ", "   C~C   ", "   CCC   " },
+        { "         ", "         ", "         ", "         ", " HHC CHH ", " CCCCCCC ", " CCCCCCC " },
+        { " C     C ", " F     F ", " F     F ", " FC   CF ", " CC   CC ", " CCCCCCC ", " CCCCCCC " },
+        { " CC   CC ", "CFC   CFC", "CF     FC", "CFC   CFC", "CCC C CCC", "CCCWWWCCC", "CCCCCCCCC" },
+        { "CCCC CCCC", "WWC   CWW", "WW     WW", "WW     WW", "CCCCCCCCC", "CCCWWWCCC", "CCCCCCCCC" },
+        { " CCC CCC ", "CFC   CFC", "CF     FC", "CFC   CFC", "CCC C CCC", "CCCWWWCCC", "CCCCCCCCC" },
+        { " C     C ", " FC   CF ", " F     F ", " FC   CF ", " CC   CC ", " CCCCCCC ", " CCCCCCC " },
+        { "         ", "  CCCCC  ", "  F   F  ", "  F   F  ", " CCCCCCC ", " CCCCCCC ", " CCCCCCC " },
+        { "         ", "         ", "         ", "   FFF   ", "   CCC   ", "   CCC   ", "   CCC   " } };
+
+    private static final String[][] PROTON_SHAPE = {
+        { "         ", "         ", "         ", "         ", "         ", " C     C ", " HH   HH ", " CCC~CCC ",
+            "TTCCCCCTT" },
+        { "    T    ", " C  TCCC ", " CC   CC ", " C    FC ", " C    FC ", "CC    FCC", "CCC   CCC", "CCCCCCCCC",
+            "TTCCCCCTT" },
+        { "  C CCC  ", " CCCTCC  ", " CWWWWWC ", " F       ", " F       ", " F       ", "CCWWWWWC ", "CCCCCCCCC",
+            "CCCCCCCCC" },
+        { "  CCCC   ", " CC   C  ", "  W   W  ", "         ", "         ", "         ", "  W   W  ", "CCCCCCCCC",
+            "CCCCCCCCC" },
+        { " TCC CCT ", " TT   TT ", "  W   W  ", "         ", "         ", "         ", "  W   W  ", "CCCCCCCCC",
+            "CCCCCCCCC" },
+        { "   CCCC  ", "  C   CC ", "  W   W  ", "         ", "         ", "         ", "  W   W  ", "CCCCCCCCC",
+            "CCCCCCCCC" },
+        { "  CCC C  ", "  CCTCCC ", " CWWWWWC ", "       F ", "       F ", "       F ", " CWWWWWCC", "CCCCCCCCC",
+            "CCCCCCCCC" },
+        { "    T    ", " CCCT  C ", " CC   CC ", " CF    C ", " CF    C ", "CCF    CC", "CCC   CCC", "CCCCCCCCC",
+            "TTCCCCCTT" },
+        { "         ", "         ", "         ", "         ", "         ", " C     C ", " CC    C ", " CCCCCCC ",
+            "TTCCCCCTT" } };
+
+    private int top() {
+        return isProton() ? 7 : 5;
+    }
+
+    private Casings casing() {
+        return isProton() ? Casings.StableTitaniumMachineCasing : Casings.CleanStainlessSteelMachineCasing;
     }
 
     @Override
     public IStructureDefinition<MTEIsotopeSource> getStructureDefinition() {
-        if (structure == null) {
-            var casing = Casings.CleanStainlessSteelMachineCasing;
-            structure = StructureDefinition.<MTEIsotopeSource>builder()
-                .addShape(
-                    mName,
-                    new String[][] {
-                        { "         ", "         ", "         ", "         ", "         ", "   C~C   ", "   TTT   " },
-                        { "         ", "         ", "         ", "         ", "  CC CC  ", " CCCCCCC ", "  T T T  " },
-                        { " T     T ", " F     F ", " F     F ", " F     F ", " T     T ", " CCCCCCC ", " TCCCCCT " },
-                        { " CC   CC ", "CF     FC", "CF     FC", "CF     FC", " CC T CC ", "CCCWWWCCC", "T CCCCC T" },
-                        { " CC   CC ", "WW     WW", "WW     WW", "WW     WW", "CCCTTTCCC", "CCCWWWCCC", "TTCCCCCTT" },
-                        { " CC   CC ", "CF     FC", "CF     FC", "CF     FC", " CC T CC ", "CCCWWWCCC", "T CCCCC T" },
-                        { " T     T ", " F     F ", " F     F ", " F     F ", " T     T ", " CCCCCCC ", " TCCCCCT " },
-                        { "         ", "         ", "         ", "         ", "  CCCCC  ", " CCCCCCC ", "  T T T  " },
-                        { "         ", "         ", "   CCC   ", "   CCC   ", "   CCC   ", "   CCC   ", "   TTT   " } })
-                .addElement('T', ofBlock(GameRegistry.findBlock("chisel", "tyrian"), 14))
-                .addElement('F', GTStructureUtility.ofFrame(Materials.StainlessSteel))
+        return STRUCTURES.computeIfAbsent(beam, ignored -> {
+            var casing = casing();
+            var builder = StructureDefinition.<MTEIsotopeSource>builder()
+                .addShape(mName, isProton() ? PROTON_SHAPE : NEUTRON_SHAPE)
+                .addElement('H', ofBlock(GameRegistry.findBlock("chisel", "factoryblock"), 6))
+                .addElement('F', GTStructureUtility.ofFrame(isProton() ? Materials.Titanium : Materials.StainlessSteel))
                 .addElement('W', GTStructureUtility.ofCoil((m, l) -> { m.coil = l; }, m -> m.coil))
                 .addElement(
                     'C',
@@ -140,17 +185,17 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                         .atLeast(InputBus, OutputBus, InputHatch, OutputHatch, Energy.or(ExoticEnergy))
                         .casingIndex(casing.textureId)
                         .hint(1)
-                        .buildAndChain(casing.asElement()))
-                .build();
-        }
-        return structure;
+                        .buildAndChain(casing.asElement()));
+            if (isProton()) builder.addElement('T', ofBlock(GameRegistry.findBlock("chisel", "tyrian"), 14));
+            return builder.build();
+        });
     }
 
     @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         coil = null;
         hatchTier = 0;
-        if (!checkPiece(mName, 4, 5, 0, errors)) return;
+        if (!checkPiece(mName, 4, top(), 0, errors)) return;
         checkExoticAndNormalEnergyHatches(errors);
         checkHasInputBus(errors);
         checkHasInputHatch(errors);
@@ -172,17 +217,17 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
 
     @Override
     public void construct(ItemStack stack, boolean hints) {
-        buildPiece(mName, stack, hints, 4, 5, 0);
+        buildPiece(mName, stack, hints, 4, top(), 0);
     }
 
     @Override
     public int survivalConstruct(ItemStack stack, int budget, ISurvivalBuildEnvironment env) {
-        return mMachine ? -1 : survivalBuildPiece(mName, stack, 4, 5, 0, budget, env, false, true);
+        return mMachine ? -1 : survivalBuildPiece(mName, stack, 4, top(), 0, budget, env, false, true);
     }
 
     @Override
     public ITexture getCasingTexture() {
-        return Casings.CleanStainlessSteelMachineCasing.getCasingTexture();
+        return casing().getCasingTexture();
     }
 
     @Override
@@ -201,7 +246,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
 
     @Override
     public RecipeMap<?> getRecipeMap() {
-        return IsotopeRecipes.ACTIVATION;
+        return isProton() ? IsotopeRecipes.PROTON : IsotopeRecipes.ACTIVATION;
     }
 
     public int level() {
@@ -214,7 +259,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     }
 
     private int ceiling(boolean enhanced) {
-        return hatchTier < 3 ? 0 : Math.min(1200, (hatchTier - 2 + (enhanced ? 1 : 0)) * 200);
+        return beam.ceiling(hatchTier, enhanced);
     }
 
     public int limit() {
@@ -229,12 +274,16 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         return critical && expires > now();
     }
 
+    public boolean waitingForSupply() {
+        return waitingForSupply && mMaxProgresstime > 0;
+    }
+
     public int selectedEnergy() {
         return selected;
     }
 
     public void selectEnergy(long value) {
-        if (value < 30 || value > 1200 || selected == value) return;
+        if (value < beam.minimum || value > beam.maximum() || selected == value) return;
         selected = (int) value;
         markDirty();
     }
@@ -285,9 +334,22 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             processingLimit = ceiling(IsotopeRecipes.isSource(pending, true));
         }
         if (selected > processingLimit) return CheckRecipeResultRegistry.NO_RECIPE;
+        // The GT query runs inside startRecipeProcessing/endRecipeProcessing. Use its
+        // deduplicated ME view to cap parallelism without consuming the medium here.
+        int perLane = beam.liters(selected);
+        var medium = beam.supply(selected, perLane);
+        long available = 0;
+        for (var fluid : getStoredFluids()) {
+            if (medium.isFluidEqual(fluid)) available += fluid.amount;
+        }
+        supplyLanes = (int) Math.min(8 * level(), available / perLane);
+        if (supplyLanes <= 0) return CheckRecipeResultRegistry.NO_RECIPE;
         CheckRecipeResult result = super.checkProcessing();
         if (result.wasSuccessful()) {
             batchEnergy = selected;
+            batchSupply = processingLogic.getCurrentParallels() * perLane;
+            consumedSupply = 0;
+            waitingForSupply = false;
             // GT owns the committed inputs and rolled outputs. If AE declined, runMachine holds them until paid.
             if (pending != null) ignite(pending);
         }
@@ -298,8 +360,14 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     protected void runMachine(IGregTechTileEntity tile, long tick) {
         // Hold an already paid batch in place. Never reroll its chance outputs on renewal.
         if (mMaxProgresstime > 0 && !canSupply()) return;
+        if (waitingForSupply() && tick % 20 != 0) return;
         if (mMaxProgresstime > 0 && (expires <= now() || batchEnergy > limit())) {
             if (expires > now() || tick % 20 != 0) return;
+            int remaining = batchSupply - consumedSupply;
+            if (remaining > 0 && !depleteInput(beam.supply(batchEnergy, remaining), true)) {
+                waitingForSupply = true;
+                return;
+            }
             startRecipeProcessing();
             try {
                 if (!ignite(candidate(batchEnergy, critical)) && !ignite(candidate(batchEnergy, !critical))) return;
@@ -311,20 +379,42 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     }
 
     @Override
-    protected ProcessingLogic createProcessingLogic() {
-        return activationLogic(() -> selected, this::level, () -> processingLimit);
+    public boolean onRunningTick(ItemStack stack) {
+        // The real hatch drain can fall short (including an ME network going offline).
+        // Record even a partial payment, and resume the same rolled batch on refill.
+        int due = Beam.due(batchSupply, mProgresstime + 1, mMaxProgresstime);
+        if (due > consumedSupply) {
+            int taken = depleteInputQuantity(beam.supply(batchEnergy, due - consumedSupply), false);
+            if (taken > 0) {
+                consumedSupply += taken;
+                markDirty();
+            }
+            if (consumedSupply < due) {
+                waitingForSupply = true;
+                return false;
+            }
+        }
+        waitingForSupply = false;
+        return super.onRunningTick(stack);
     }
 
-    static ProcessingLogic activationLogic(java.util.function.IntSupplier energy, java.util.function.IntSupplier coil,
-        java.util.function.IntSupplier cap) {
+    @Override
+    protected ProcessingLogic createProcessingLogic() {
+        // GT invokes this from its constructor, before this instance has a beam.
+        return activationLogic(() -> beam, () -> selected, this::level, () -> processingLimit, () -> supplyLanes);
+    }
+
+    static ProcessingLogic activationLogic(Supplier<Beam> beam, IntSupplier energy, IntSupplier coil, IntSupplier cap,
+        IntSupplier supply) {
         return new ProcessingLogic() {
 
             @Override
             protected CheckRecipeResult validateRecipe(GTRecipe recipe) {
-                int range = recipe.getMetadataOrDefault(GTRecipeConstants.NKE_RANGE, 0);
+                int range = IsotopeRecipes.range(recipe);
                 int selected = energy.getAsInt();
                 if (selected < range % 10000 || selected > range / 10000) return CheckRecipeResultRegistry.NO_RECIPE;
-                int lane = ActivationPower.power(selected, cap.getAsInt(), coil.getAsInt());
+                int lane = beam.get()
+                    .power(selected, cap.getAsInt(), coil.getAsInt());
                 // GT rounds up again after multiplying the ratio by base EU/t and parallel count.
                 euModifier = Math.nextDown((double) lane / recipe.mEUt);
                 return CheckRecipeResultRegistry.SUCCESSFUL;
@@ -335,7 +425,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                 return super.createOverclockCalculator(recipe).setNoOverclock(true);
             }
         }.noRecipeCaching()
-            .setMaxParallelSupplier(() -> coil.getAsInt() * 8)
+            .setMaxParallelSupplier(() -> Math.min(coil.getAsInt() * 8, supply.getAsInt()))
             .setSpeedBonusSupplier(() -> (21 - coil.getAsInt()) / 20d);
     }
 
@@ -368,7 +458,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                     label(
                         IKey.dynamic(
                             () -> energy.getIntValue() + " MeV   "
-                                + (upper.getIntValue() < 30 ? "—" : "30–" + upper.getIntValue())
+                                + (upper.getIntValue() < beam.minimum ? "—" : beam.minimum + "–" + upper.getIntValue())
                                 + "   •   "
                                 + seconds.getIntValue()
                                 + " s")));
@@ -382,6 +472,8 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         super.saveNBTData(tag);
         tag.setInteger("sourceMeV", selected);
         tag.setInteger("batchMeV", batchEnergy);
+        tag.setInteger("batchSupply", batchSupply);
+        tag.setInteger("consumedSupply", consumedSupply);
         tag.setBoolean("sourceCritical", critical);
         tag.setLong("sourceExpiry", expires);
     }
@@ -389,20 +481,27 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     @Override
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
-        if (tag.hasKey("sourceMeV")) selected = Math.max(30, Math.min(1200, tag.getInteger("sourceMeV")));
+        if (tag.hasKey("sourceMeV"))
+            selected = Math.max(beam.minimum, Math.min(beam.maximum(), tag.getInteger("sourceMeV")));
         batchEnergy = tag.getInteger("batchMeV");
+        // Pre-supply worlds have already paid the full old recipe cost.
+        batchSupply = tag.getInteger("batchSupply");
+        consumedSupply = tag.getInteger("consumedSupply");
         critical = tag.getBoolean("sourceCritical");
         expires = tag.getLong("sourceExpiry");
     }
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        String casing = Casings.CleanStainlessSteelMachineCasing.getLocalizedName();
-        return new MultiblockTooltipBuilder().addMachineType(StatCollector.translateToLocal("gtsr.recipe.activation"))
+        String casing = casing().getLocalizedName();
+        return new MultiblockTooltipBuilder()
+            .addMachineType(
+                StatCollector.translateToLocal(isProton() ? "gtsr.recipe.protonsource" : "gtsr.recipe.activation"))
             .addInfo(StatCollector.translateToLocal("gtsr.source.supply"))
             .addInfo(StatCollector.translateToLocal("gtsr.source.coil"))
-            .beginStructureBlock(9, 7, 9, false)
-            .addCasing("≤127", casing, false)
+            .addInfo(StatCollector.translateToLocal("gtsr.source.medium"))
+            .beginStructureBlock(9, top() + 2, 9, false)
+            .addCasing(isProton() ? "≤238" : "≤210", casing, false)
             .addEnergyHatch("1+", casing, 1)
             .addInputBus("1+", casing, 1)
             .addInputHatch("1+", casing, 1)

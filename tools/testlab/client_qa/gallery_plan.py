@@ -24,6 +24,8 @@ def main():
     def wait(t=20): add('wait',ticks=t)
     def invoke(t,m,*args): add('invoke',side='server',target=t,method=m,args=list(args))
     def enter():
+        # Release the bootstrap controller before changing dimensions can unload its chunk.
+        add('galleryCleanup',side='server')
         invoke(call(ref('server'),'getCommandManager|func_71187_D'),'executeCommand|func_71556_a',ref('serverPlayer'),'gtsrtest enter');wait(45)
     add('group',name='gallery-enter-TestLab');enter()
     def entry(kind,variant='native',id=None,category=None,reason=None):
@@ -43,24 +45,31 @@ def main():
         if reason:continue
         group_open(e);shot(e)
     for kind,buttons,method,expected in (
-        ('SINGULARITY_NEUTRON_SOURCE',['energy.100'],'selectedEnergy',200),
-        ('SINGULARITY_FLUID_REACTOR',['steam.5','steam.boost'],'steamSelection',11),
+        ('SINGULARITY_NEUTRON_SOURCE',['energy.100','apply'],'selectedEnergy',200),
+        ('SINGULARITY_PROTON_SOURCE',['energy.100','apply'],'selectedEnergy',120),
+        ('DECAY_WAREHOUSE',['decay.open'],'remainingTicks',0),
+        ('SINGULARITY_FLUID_REACTOR',['apply'],'settingValue',1002000),
     ):
         e=entry(kind,'terminal',category='核素工业')
         group_open(e)
         add('galleryCorePage',name=e['id']+'.core-page')
         shot(e)
+        if kind == 'SINGULARITY_FLUID_REACTOR':
+            for slider in ('heat','pressure'):
+                add('drag',widget=slider,fromX=0.1,fromY=0.5,toX=0.96,toY=0.5)
+                wait(5)
         for button in buttons:
             add('click',widget=button)
             wait(15)
         shot(e,'changed')
         add('assert',side='server',name=e['id']+'.server',actual=call(ref('galleryMachine'),method),expected=expected)
         if kind == 'SINGULARITY_NEUTRON_SOURCE':
-            add('text',widget='energy.input',text='235')
-            add('key',code=28)
+            add('text',widget='energy',text='235')
+            add('key',code=28);wait(5);add('click',widget='apply')
             wait(15)
             add('assert',side='server',name=e['id']+'.typed',actual=call(ref('galleryMachine'),method),expected=235)
-        add('galleryIsotopeNei',name=e['id']+'.nei',fuel=kind=='SINGULARITY_FLUID_REACTOR')
+        probe={'SINGULARITY_PROTON_SOURCE':'nuclide_ti44','DECAY_WAREHOUSE':'msr_beryllium_10'}.get(kind,'nuclide_zn69')
+        add('galleryIsotopeNei',name=e['id']+'.nei',fuel=kind=='SINGULARITY_FLUID_REACTOR',probe=probe)
         add('galleryClose')
         wait(10)
     for kind in critical:
@@ -146,7 +155,7 @@ def main():
         dest=out/name
         if dest.exists():raise FileExistsError('Do not overwrite frozen gallery input: '+str(dest))
         dest.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    manifest={'status':'PREPARED_NOT_RUN','inventoryCount':len(inv),'machineCount':len(kinds),'criticalCount':len(critical),'unreachable':sum(bool(e.get('reason')) for e in inv),'plans':{n:sha(out/n) for n in files},'sourceFragments':{n:sha(HERE/'plans'/n) for n in ('inventory.json','tools-lore.json')},'scope':'Real GL visual inventory. No formed critical structure, paid upgrade or full business acceptance is claimed.'}
+    manifest={'status':'PREPARED_NOT_RUN','inventoryCount':len(inv),'machineCount':len(kinds),'criticalCount':len(critical),'unreachable':sum(bool(e.get('reason')) for e in inv),'plans':{n:sha(out/n) for n in files},'sourceFragments':{n:sha(HERE/'plans'/n) for n in ('inventory.json','tools-lore.json')},'scope':'Real GL visual inventory. Source terminal checks use empty formed structures. No paid upgrade or full business acceptance is claimed.'}
     (out/('gallery-plan-manifest'+suffix+'.json')).write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(manifest,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':main()

@@ -8,19 +8,18 @@ public final class ActivationPower {
     private ActivationPower() {}
 
     public static int band(double energy) {
-        return (int) Math.ceil(energy / 200d) - 1;
+        return Beam.NEUTRON.band(Math.max(Beam.NEUTRON.minimum, (int) Math.ceil(energy)));
     }
 
     public static int baseEUt(double energy) {
-        return 240 << (2 * band(energy));
+        return Beam.NEUTRON.baseEUt(Math.max(Beam.NEUTRON.minimum, (int) Math.ceil(energy)));
     }
 
     public static double coefficient(double energy, int ceiling) {
-        double x = Math.max(0, Math.min(1, (energy - 30) / Math.max(1, ceiling - 30)));
-        return 1 + x * x;
+        return Beam.NEUTRON.coefficient(energy, ceiling);
     }
 
     public static int power(double energy, int ceiling, int level) {
-        return (int) Math.ceil((double) baseEUt(energy) * coefficient(energy, ceiling) * (21 - level) / 20d);
+        return Beam.NEUTRON.power(energy, ceiling, level);
     }
 }

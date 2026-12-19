@@ -37,7 +37,8 @@ public final class CriticalNEILayout {
             slots = Math.min(CHEMICAL_COLUMNS, slots);
         boolean circuit = !fluid && info.kind == com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY;
         int inputRight = (circuit ? CHEMICAL_CIRCUIT_X : INPUT_X) + (Math.max(1, slots) - 1) * PITCH + SLOT;
-        return new Flow(inputRight, OUTPUT_X, circuit ? CHEMICAL_CIRCUIT_Y + SLOT / 2 : arrowCenter(fluid));
+        int outputLeft = OUTPUT_X - Math.max(0, properties.maxItemOutputs - 1) * PITCH;
+        return new Flow(inputRight, outputLeft, circuit ? CHEMICAL_CIRCUIT_Y + SLOT / 2 : arrowCenter(fluid));
     }
 
     public static final class Flow {

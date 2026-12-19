@@ -21,10 +21,10 @@ public final class TestLabCatalog {
     public static List<TestLabTask> tasks() {
         List<TestLabTask> tasks = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
-            // These require a dedicated multi-fluid fixture. The generic steam station has no fuel for either.
-            // Their registered processing paths run in TestLabRecipeConflicts; keep both native UI probes.
-            if (id == MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE || id == MetaTileEntityID.SINGULARITY_FLUID_REACTOR)
-                continue;
+            // These require dedicated multi-fluid fixtures. Keep the generic UI probes.
+            if (id == MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE || id == MetaTileEntityID.SINGULARITY_FLUID_REACTOR
+                || id == MetaTileEntityID.SINGULARITY_PROTON_SOURCE
+                || id == MetaTileEntityID.DECAY_WAREHOUSE) continue;
             if (id == MetaTileEntityID.ORE_INTEGRATION_CENTER || ControllerRevision.isNewMeta(id.ID)) {
                 continue;
             }

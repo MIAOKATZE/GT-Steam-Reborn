@@ -21,6 +21,8 @@ import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalFoundationChunk;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
+import com.miaokatze.gtsr.common.isotope.IsotopeFrontend;
+import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.config.Config;
 
 import cpw.mods.fml.relauncher.Side;
@@ -149,11 +151,30 @@ public final class CriticalNEIShowcase {
                 text("turbine.condensation"));
         } else if (operation.equals("solar_dust")) {
             irradiation(new Plot(flow(info, false)));
-            rows(
-                text("irradiation.cycle"),
-                text("irradiation.parallel"),
-                text("irradiation.no_energy"),
-                text("irradiation.output"));
+            Integer mode = recipe.getMetadata(IsotopeRecipes.STELLAR_MODE);
+            if (mode == null) {
+                rows(
+                    text("irradiation.cycle"),
+                    text("irradiation.parallel"),
+                    text("irradiation.no_energy"),
+                    text("irradiation.output"));
+            } else {
+                String selection = text("irradiation.mode." + mode);
+                if (IsotopeRecipes.hasReaction(recipe)) {
+                    rows(
+                        selection,
+                        text("irradiation.batch"),
+                        IsotopeFrontend.typeLabel(recipe),
+                        IsotopeFrontend.formulaLabel(recipe),
+                        text("irradiation.selector"));
+                } else {
+                    rows(
+                        selection,
+                        text("irradiation.batch"),
+                        text("irradiation.no_energy"),
+                        text("irradiation.selector"));
+                }
+            }
         } else {
             boiler(
                 info.plasma != null ? BOILER_PLASMA : operation.equals("solar_salt") ? BOILER_SALT : BOILER_WATER,

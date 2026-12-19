@@ -33,13 +33,19 @@ public final class IsotopeRegistryChecks {
 
     public static void verify() {
         verifyAssembler(GTSRItemList.SingularityNeutronSource.get(1), 0);
+        verifyAssembler(GTSRItemList.SingularityProtonSource.get(1), 0);
+        verifyAssembler(GTSRItemList.DecayWarehouse.get(1), 1);
         verifyAssembler(GTSRItemList.SingularityFluidFuelReactor.get(1), 0);
         verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
         for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
         if (IsotopeRecipes.ACTIVATION.getAllRecipes()
-            .size() != 160
+            .size() != 188
+            || IsotopeRecipes.PROTON.getAllRecipes()
+                .size() != 48
+            || IsotopeRecipes.FLUID_DECAY.getAllRecipes()
+                .size() != 2
             || IsotopeRecipes.stellar()
-                .size() != 37)
+                .size() != 51)
             throw new IllegalStateException("Missing isotope operations");
         SingularityLeadTile tile = new SingularityLeadTile();
         if (tile.getSizeInventory() != 60 || tile.getInventoryStackLimit() != 1)
@@ -61,21 +67,31 @@ public final class IsotopeRegistryChecks {
                 .isItemEqual(restored.getStackInSlot(index)))
                 throw new IllegalStateException("Lead box regression at " + index);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope assembler (no controllers), 60-slot NBT and 10x native decay verified");
+        GTSteamReborn.LOG
+            .info("[GTSR] isotope assembler (EV decay warehouse), 60-slot NBT and 10x native decay verified");
         var source = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID];
         var reactor = (MTEFluidFuelReactor) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_FLUID_REACTOR.ID];
-        if (source.getStructureDefinition()
-            .getStructureFor("gtsr.isotope.source").length == 0
+        var proton = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_PROTON_SOURCE.ID];
+        var warehouse = (com.miaokatze.gtsr.common.machine.MTEDecayWarehouse) GregTechAPI.METATILEENTITIES[MetaTileEntityID.DECAY_WAREHOUSE.ID];
+        if (!proton.isProton() || source.isProton()
+            || proton.getRecipeMap() != IsotopeRecipes.PROTON
+            || proton.getStructureDefinition()
+                .getStructureFor("gtsr.isotope.proton").length == 0
+            || warehouse.getStructureDefinition()
+                .getStructureFor("gtsr.isotope.warehouse").length == 0
+            || source.getStructureDefinition()
+                .getStructureFor("gtsr.isotope.source").length == 0
             || reactor.getStructureDefinition()
                 .getStructureFor("gtsr.isotope.reactor").length == 0
             || reactor.visualDefinition().groups.size() != 8)
             throw new IllegalStateException("Invalid isotope multiblock");
+        IsotopeReactionChecks.verify();
         verifyCycles();
         verifyPersistence(
             (MTEFluidFuelReactor) reactor.newMetaEntity(null),
             (MTEIsotopeSource) source.newMetaEntity(null));
         if (com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps.stellarIrradiation.getAllRecipes()
-            .size() != 39) throw new IllegalStateException("Stellar irradiation view does not match runtime");
+            .size() != 53) throw new IllegalStateException("Stellar irradiation view does not match runtime");
         com.miaokatze.gtsr.common.machine.IsotopeActivationChecks.verify(source);
     }
 

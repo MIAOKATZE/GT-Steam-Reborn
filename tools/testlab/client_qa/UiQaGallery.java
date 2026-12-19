@@ -3,9 +3,13 @@ package audit;
 import com.google.gson.*;
 import java.util.*;
 
-/** Visual-only, owned single-controller fixtures. Real production right-click and real GL screenshots. */
+/** Owned controllers and empty source structures. Real production right-click and real GL screenshots. */
 final class UiQaGallery {
     private UiQaStructureGallery structures;
+    private Runnable restoreSource;
+    private void releaseSource(){
+        if(restoreSource!=null){restoreSource.run();restoreSource=null;}
+    }
     final UiQaScript s;
     final Mui2ClientQa q;
     final Map<String,Object[]> positions=new LinkedHashMap<String,Object[]>();
@@ -32,6 +36,7 @@ final class UiQaGallery {
             Object direction=Enum.valueOf((Class)Mui2ClientQa.type("net.minecraftforge.common.util.ForgeDirection"),"UP");
             Object accepted;
             if(Boolean.TRUE.equals(s.variables.get("galleryTerminal"))&&(machine.getClass().getName().endsWith("MTECriticalMachine")
+                ||machine.getClass().getName().endsWith("MTEDecayWarehouse")
                 ||machine.getClass().getName().endsWith("MTEIsotopeSource")||machine.getClass().getName().endsWith("MTEFluidFuelReactor"))){
                 Object held=Mui2ClientQa.call(q.serverPlayer,"getHeldItem|func_70694_bm");
                 accepted=Mui2ClientQa.call(Mui2ClientQa.call(held,"getItem|func_77973_b"),"onItemUseFirst",held,q.serverPlayer,s.target("world"),16,70,48,1,.5f,.5f,.5f);
@@ -44,7 +49,7 @@ final class UiQaGallery {
             Object stack=step.get("fuel").getAsBoolean()
                 ? Mui2ClientQa.call(Mui2ClientQa.type("gregtech.api.util.GTUtility"),"getFluidDisplayStack",
                     Mui2ClientQa.call(materials,"fluid","msr_confined_thorium_fluid_fuel",1000),true)
-                : Mui2ClientQa.call(materials,"item","nuclide_zn69",0,1);
+                : Mui2ClientQa.call(materials,"item",step.has("probe")?step.get("probe").getAsString():"nuclide_zn69",0,1);
             for(String kind:new String[]{"Crafting","Usage"}){
                 Class<?> gui=Mui2ClientQa.type("codechicken.nei.recipe.Gui"+kind+"Recipe");
                 List<?> handlers=(List<?>)Mui2ClientQa.call(gui,"get"+kind+"Handlers","item",new Object[]{stack});
@@ -109,6 +114,7 @@ final class UiQaGallery {
         }
         else if(op.equals("galleryCleanup")){
             Mui2ClientQa.call(q.serverPlayer,"closeScreen|func_71053_j");
+            releaseSource();
             int removed=0,alreadyAbsent=0;
             for(Object[] p:positions.values()){
                 Object world=p[0];int x=(Integer)p[1],y=(Integer)p[2],z=(Integer)p[3];Object current=Mui2ClientQa.call(world,"getTileEntity|func_147438_o",x,y,z);
@@ -116,7 +122,7 @@ final class UiQaGallery {
                 if(current!=p[4])throw new AssertionError("Owned cleanup tile identity changed at "+x+","+y+","+z);
                 Mui2ClientQa.call(world,"removeTileEntity|func_147475_p",x,y,z);Mui2ClientQa.call(world,"setBlockToAir|func_147468_f",x,y,z);removed++;
             }
-            positions.clear();q.check("gallery.owned-single-controller-cleanup",positions.isEmpty(),"Only tracked gallery fixture positions cleared; no multiblock formation or business action requested");
+            positions.clear();q.check("gallery.owned-single-controller-cleanup",positions.isEmpty(),"Cleared owned controllers and restored source sites");
             JsonObject cleanup=new JsonObject();cleanup.addProperty("galleryCleanupRemovedTiles",removed);cleanup.addProperty("alreadyAbsent",alreadyAbsent);s.events.add(cleanup);
         }
         else throw new IllegalArgumentException("Unknown gallery op "+op);
@@ -127,6 +133,7 @@ final class UiQaGallery {
         return null;
     }
     void prepare(JsonObject step)throws Exception {
+        releaseSource();
         Object world=s.target("world"),player=q.serverPlayer;
         Mui2ClientQa.call(player,"closeScreen|func_71053_j");
         Object inv=Mui2ClientQa.field(player,"inventory|field_71071_by");
@@ -150,11 +157,14 @@ final class UiQaGallery {
         Object host=Mui2ClientQa.call(world,"getTileEntity|func_147438_o",x,y,z),machine=Mui2ClientQa.call(host,"getMetaTileEntity");
         track(world,x,y,z,host);
         s.variables.put("galleryHost",host);s.variables.put("galleryMachine",machine);s.variables.put("galleryTerminal",step.has("terminal")&&step.get("terminal").getAsBoolean());
+        if(Boolean.TRUE.equals(s.variables.get("galleryTerminal"))&&machine.getClass().getName().endsWith("MTEIsotopeSource")){
+            restoreSource=(Runnable)Mui2ClientQa.call(Mui2ClientQa.type("com.miaokatze.gtsr.common.dimension.testlab.TestLabStructure"),"gallerySource",world,machine);
+        }
         if(step.has("boundFixture")&&step.get("boundFixture").getAsBoolean()){
             Mui2ClientQa.set(machine,"mBound",true);
             try{Mui2ClientQa.set(machine,"mNextRegistrationTick",Long.MAX_VALUE);}catch(NoSuchFieldException unused){}
         }
-        JsonObject e=new JsonObject();e.addProperty("galleryFixture",kind);e.addProperty("metaTileId",id);e.addProperty("machineClass",machine.getClass().getName());e.addProperty("scope","Single registered controller only; no formed structure, recipes, construction or paid action");s.events.add(e);
+        JsonObject e=new JsonObject();e.addProperty("galleryFixture",kind);e.addProperty("metaTileId",id);e.addProperty("machineClass",machine.getClass().getName());e.addProperty("scope",restoreSource==null?"Single registered controller":"Formed empty source with real IV hatches");s.events.add(e);
     }
     void capture(JsonObject step)throws Exception {
         if(!ready())throw new AssertionError("No GUI to capture "+step);

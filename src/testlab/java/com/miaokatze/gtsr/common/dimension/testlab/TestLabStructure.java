@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.block.Block;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 
@@ -22,12 +23,14 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomStructure;
 import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 
+import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -66,8 +69,11 @@ final class TestLabStructure {
         this.controller = controller;
         this.tile = controller.getBaseMetaTileEntity();
         this.trigger = trigger;
-        if (controller instanceof com.miaokatze.gtsr.common.machine.MTEIsotopeSource) {
-            piece("gtsr.isotope.source", 4, 5, 0);
+        if (controller instanceof com.miaokatze.gtsr.common.machine.MTEIsotopeSource source) {
+            if (source.isProton()) piece("gtsr.isotope.proton", 4, 7, 0);
+            else piece("gtsr.isotope.source", 4, 5, 0);
+        } else if (controller instanceof com.miaokatze.gtsr.common.machine.MTEDecayWarehouse) {
+            piece("gtsr.isotope.warehouse", 3, 3, 0);
         } else if (controller instanceof com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor) {
             piece("gtsr.isotope.reactor", 27, 43, 15);
         } else if (controller instanceof MTECriticalMachine) {
@@ -154,6 +160,44 @@ final class TestLabStructure {
             });
     }
 
+    /** A terminal needs a real energy hatch before it can accept an energy setting. */
+    static Runnable gallerySource(WorldServer world, MTEIsotopeSource machine) throws Exception {
+        TestLabFixtures.attach(world);
+        TestLabStructure site = new TestLabStructure(world, machine, new ItemStack(Items.stick));
+        List<Runnable> restore = new ArrayList<>();
+        for (Cell c : site.cells) {
+            if (world.getTileEntity(c.x, c.y, c.z) != null) throw new IllegalStateException("Occupied source site");
+            Block block = world.getBlock(c.x, c.y, c.z);
+            int meta = world.getBlockMetadata(c.x, c.y, c.z);
+            restore.add(() -> {
+                world.removeTileEntity(c.x, c.y, c.z);
+                world.setBlock(c.x, c.y, c.z, block, meta, 3);
+            });
+        }
+        Runnable cleanup = () -> restore.forEach(Runnable::run);
+        try {
+            for (int batch = 0; !site.buildTick(); batch++)
+                if (batch > 10) throw new IllegalStateException(site.describe());
+            for (ItemList port : java.util.Arrays.asList(
+                ItemList.Hatch_Energy_IV,
+                ItemList.Hatch_Input_Bus_IV,
+                ItemList.Hatch_Output_Bus_IV,
+                ItemList.Hatch_Input_IV,
+                ItemList.Hatch_Output_IV)) {
+                if (site.install(
+                    port.get(1)
+                        .getItemDamage())
+                    == null) throw new IllegalStateException("Missing " + port);
+            }
+            if (!checkStructure(machine, site.tile) || machine.tuningLimit() == 0)
+                throw new IllegalStateException(site.describe() + " " + site.diagnoseFailure());
+            return cleanup;
+        } catch (Exception e) {
+            cleanup.run();
+            throw e;
+        }
+    }
+
     boolean buildTick() {
         long timing = TestLabPerformance.begin();
         try {
@@ -236,8 +280,9 @@ final class TestLabStructure {
                     || !Collection.class.isAssignableFrom(field.getType())) continue;
                 field.setAccessible(true);
                 Collection<?> values = (Collection<?>) field.get(machine);
-                if (values != null && (values.contains(hatch) || values.contains(hatch.getBaseMetaTileEntity())))
-                    return true;
+                // Primitive fastutil collections cast contains(Object) to their boxed element type.
+                if (values == null) continue;
+                for (Object entry : values) if (entry == hatch || entry == hatch.getBaseMetaTileEntity()) return true;
             }
         return false;
     }

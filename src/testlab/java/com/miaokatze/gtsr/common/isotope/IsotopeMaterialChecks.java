@@ -14,6 +14,7 @@ import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 
+import gregtech.api.enums.Materials;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTUtility;
 
@@ -47,12 +48,23 @@ public final class IsotopeMaterialChecks {
                 .getAsString();
             var fluid = IsotopeMaterials.fluid(key, 1000);
             var display = GTUtility.getFluidDisplayStack(fluid, true);
+            var material = Materials.FLUID_MAP.get(fluid.getFluid());
+            boolean molten = spec.has("molten") && spec.get("molten")
+                .getAsBoolean();
+            boolean legacy = spec.has("legacy") && spec.get("legacy")
+                .getAsBoolean();
+            if (material == null || molten != (material.mStandardMoltenFluid == fluid.getFluid())
+                || spec.has("formula") && !material.getChemicalFormula()
+                    .equals(
+                        spec.get("formula")
+                            .getAsString()))
+                throw new IllegalStateException("Isotope fluid material " + key);
             String group = spec.has("texture") ? "isotope_fuels"
                 : spec.get("gas")
-                    .getAsBoolean() ? "isotope_gases" : "isotope_liquids";
+                    .getAsBoolean() ? "isotope_gases" : molten ? "isotope_molten" : "isotope_liquids";
             if (groups.get(group)
                 .stream()
-                .noneMatch(display::isItemEqual)) throw new IllegalStateException("NEI fluid " + key);
+                .anyMatch(display::isItemEqual) == legacy) throw new IllegalStateException("NEI fluid " + key);
             if (!seen.add(fluid.getFluid()) || !fluid.isFluidEqual(GTUtility.getFluidFromDisplayStack(display))
                 || IsotopeMaterials.radioactive(fluid) != (spec.get("radiation")
                     .getAsInt() > 0))
@@ -114,6 +126,15 @@ public final class IsotopeMaterialChecks {
                         && plate.isItemEqual(r.mOutputs[0])))
                 throw new IllegalStateException("Missing plate route " + key);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope materials: 272 GT display stacks, 328 ore bindings, 18 metal routes");
+        GTSteamReborn.LOG.info(
+            "[GTSR] isotope materials: {} GT display stacks, {} ore bindings, {} metal routes",
+            data.getAsJsonArray("fluids")
+                .size(),
+            data.getAsJsonArray("powders")
+                .size()
+                + data.getAsJsonArray("decays")
+                    .size(),
+            data.getAsJsonArray("metals")
+                .size());
     }
 }

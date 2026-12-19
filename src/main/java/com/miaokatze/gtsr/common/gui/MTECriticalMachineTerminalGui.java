@@ -552,7 +552,12 @@ public final class MTECriticalMachineTerminalGui {
                 .pos(111, 2)
                 .size(137, 18)
                 .setEnabledIf(w -> !loomController.getValue() && configuration().kind == CriticalMachineKind.SOLAR)
-                .tooltipBuilder(t -> t.add(tr("ui.solar.route_hint"))));
+                .tooltipBuilder(t -> {
+                    t.add(tr("ui.solar.route_hint"));
+                    t.add(tr("ui.solar.irradiation." + runtimeValue("solar.irradiation")));
+                    t.add(tr("ui.solar.irradiation_hint"));
+                })
+                .tooltipAutoUpdate(true));
         bar.child(
             action(manager, "ui.change_mode", player -> state.selectSteamMode(player))
                 .overlay(
@@ -749,6 +754,7 @@ public final class MTECriticalMachineTerminalGui {
         else if (label.equals("ui.runtime.chemical.recipe")) value = chemicalRecipeName(value);
         else if (label.equals("ui.runtime.solar.water_status") || label.equals("ui.runtime.solar.salt_status"))
             value = tr("ui.branch." + (value.isEmpty() ? "none" : value));
+        else if (label.equals("ui.runtime.solar.irradiation")) value = tr("ui.solar.irradiation." + value);
         else if (label.equals("ui.runtime.solar.night")) value = tr("ui.solar.night." + value);
         else if (label.equals("ui.runtime.sample_scope")) value = tr(
             (sample.configuration().kind == CriticalMachineKind.BATTERY ? "ui.chemical.sample_scope."
@@ -995,6 +1001,7 @@ public final class MTECriticalMachineTerminalGui {
         manager.addOpenListener(ignored -> openGeneration.incrementAndGet());
         InteractionSyncHandler handler = new InteractionSyncHandler().setOnMousePressed(data -> {
             if (manager.isClient() || data.mouseButton != 0) return;
+            final boolean changeIrradiation = data.shift && "ui.solar.change_route".equals(name);
             final ModularContainer container = manager.getContainer();
             final long generation = openGeneration.get();
             if (!manager.getModularSyncManager()
@@ -1013,14 +1020,14 @@ public final class MTECriticalMachineTerminalGui {
                         || manager.getContainer() != container
                         || player.openContainer != container
                         || !container.canInteractWith(player)) return;
-                    lastAction = name;
+                    lastAction = changeIrradiation ? "ui.solar.change_irradiation" : name;
                     if (!state.canUse(player)) {
                         lastActionAccepted = false;
                         lastActionDetail = "action.permission";
                         player.addChatMessage(new ChatComponentTranslation(key("action.permission")));
                         return;
                     }
-                    lastActionAccepted = command.test(player);
+                    lastActionAccepted = changeIrradiation ? state.selectIrradiationMode(player) : command.test(player);
                     lastActionDetail = state.getDisplayStatusKey();
                     if (!lastActionAccepted) player.addChatMessage(
                         new ChatComponentTranslation(

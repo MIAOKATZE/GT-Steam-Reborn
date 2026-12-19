@@ -11,6 +11,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
+import com.miaokatze.gtsr.common.isotope.Beam;
 import com.miaokatze.gtsr.common.isotope.IsotopeMaterialChecks;
 import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.common.isotope.ReactorRecipes;
@@ -50,6 +51,10 @@ final class TestLabIsotopeIndustry implements TestLabTask {
     private final java.util.List<MTEHatchOutput> steam = new java.util.ArrayList<>();
     private ReactorRecipes.Cycle cycle;
     private IInventory sourceBus;
+    private MTEHatchInput medium;
+    private boolean sampledSupply;
+    private int pausedAt, removed, pausedProgress;
+    private final TestLabDecayWarehouse warehouse = new TestLabDecayWarehouse();
     private long supplied, expectedSteam;
     private static final Setting DENSE = new Setting(700, 500);
     private long expectedCoolant;
@@ -114,6 +119,12 @@ final class TestLabIsotopeIndustry implements TestLabTask {
     }
 
     public TestLabReport.Result tick(WorldServer world, int tick) throws Exception {
+        if (phase == 9) {
+            if (!warehouse.tick(tick - start)) return null;
+            warehouse.stop();
+            TestLabFixtures.reset(world, stationX, stationZ, 256, true);
+            phase = 7;
+        }
         if (phase == 7) {
             if (!TestLabFixtures.tickReset(world)) return null;
             auditNodes("reset");
@@ -160,7 +171,9 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             energy = install(ItemList.Hatch_Energy_IV);
             var input = install(ItemList.Hatch_Input_Bus_IV);
             output = install(ItemList.Hatch_Output_Bus_IV);
-            install(ItemList.Hatch_Input_IV);
+            medium = (MTEHatchInput) install(ItemList.Hatch_Input_IV).getMetaTileEntity();
+            sampledSupply = false;
+            removed = 0;
             install(ItemList.Hatch_Output_IV);
             form();
             sourceBus = (IInventory) input;
@@ -171,39 +184,85 @@ final class TestLabIsotopeIndustry implements TestLabTask {
         }
         if (phase == 3) {
             var source = (MTEIsotopeSource) machine;
+            boolean proton = source.isProton();
+            Beam beam = proton ? Beam.PROTON : Beam.NEUTRON;
+            int valid = proton ? 20 : 100, outside = proton ? 10 : 200;
+            int lane = proton ? 114 : 276, full = 8 * lane;
             int age = tick - start;
-            if (age <= 200) {
+            if (age <= 260) {
                 if (source.sourceSeconds() != 0 || sourceBus.getStackInSlot(0) == null
                     || sourceBus.getStackInSlot(0).stackSize != 1)
                     throw new IllegalStateException("Singularity debited without a runnable recipe");
                 if (age == 140) {
-                    if (!source.mMachine || source.limit() < 200) throw new IllegalStateException("Source not ready");
-                    source.selectEnergy(200);
-                    sourceBus.setInventorySlotContents(1, IsotopeMaterials.item("nuclide_zn68", 0, 8));
+                    if (!source.mMachine || source.limit() < valid) throw new IllegalStateException("Source not ready");
+                    source.selectEnergy(outside);
+                    sourceBus.setInventorySlotContents(
+                        1,
+                        IsotopeMaterials.item(proton ? "nuclide_fe56" : "nuclide_zn68", 0, 8));
+                    if (medium.fill(beam.supply(valid, full), true) != full)
+                        throw new IllegalStateException("Source medium rejected");
                 }
-                if (age == 200) {
-                    if (sourceBus.getStackInSlot(1) == null || sourceBus.getStackInSlot(1).stackSize != 8)
-                        throw new IllegalStateException("Out-of-band input consumed");
-                    source.selectEnergy(100);
+                if (age == 200 || age == 260) {
+                    if (sourceBus.getStackInSlot(1) == null || sourceBus.getStackInSlot(1).stackSize != 8
+                        || medium.getFluidAmount() != (age == 200 ? full : lane - 1))
+                        throw new IllegalStateException("Out-of-band or dry source consumed inputs");
+                    if (age == 200) {
+                        medium.drain(net.minecraftforge.common.util.ForgeDirection.UNKNOWN, full - lane + 1, true);
+                        source.selectEnergy(valid);
+                    } else if (medium.fill(beam.supply(valid, full - lane + 1), true) != full - lane + 1)
+                        throw new IllegalStateException("Cannot replenish source");
                 }
                 return null;
+            }
+            if (removed > 0) {
+                if (source.mProgresstime != pausedProgress || source.workingEnergy() != valid)
+                    throw new IllegalStateException("Unpaid source progress");
+                if (tick - pausedAt >= 25) {
+                    if (!source.waitingForSupply() || medium.getFluidAmount() != 0
+                        || medium.fill(beam.supply(valid, removed), true) != removed)
+                        throw new IllegalStateException("Source did not retain partial supply payment");
+                    removed = 0;
+                }
+                return null;
+            }
+            if (source.waitingForSupply() && tick - pausedAt < 50) return null;
+            if (source.mProgresstime > 0 && source.mMaxProgresstime > 0) {
+                if (medium.getFluidAmount() != full - Beam.due(full, source.mProgresstime, source.mMaxProgresstime)
+                    || source.workingEnergy() != valid) throw new IllegalStateException("Source progress accounting");
+                if (!sampledSupply) {
+                    sampledSupply = true;
+                    source.selectEnergy(outside);
+                    // Only 1 L left for a step requiring more. The already paid fraction
+                    // must survive a shortage and be credited exactly once on refill.
+                    pausedAt = tick;
+                    pausedProgress = source.mProgresstime;
+                    removed = medium.getFluidAmount() - 1;
+                    medium.drain(removed, true);
+                }
             }
             var inv = (IInventory) output;
             int count = 0;
             for (int i = 0; i < inv.getSizeInventory(); i++) {
                 ItemStack stack = inv.getStackInSlot(i);
-                if (stack != null && IsotopeMaterials.item("nuclide_zn69", 0, 1)
+                if (stack != null && IsotopeMaterials.item(proton ? "nuclide_co56" : "nuclide_zn69", 0, 1)
                     .isItemEqual(stack)) count += stack.stackSize;
             }
             if (count == 8) {
-                if (source.sourceSeconds() <= 0 || sourceBus.getStackInSlot(0) != null)
-                    throw new IllegalStateException("Missing source payment");
+                if (source.sourceSeconds() <= 0 || sourceBus.getStackInSlot(0) != null
+                    || !sampledSupply
+                    || medium.getFluidAmount() != 0) throw new IllegalStateException("Missing source payment");
                 sourceBus = null;
-                GTSteamReborn.LOG.info("[GTSR] world activation Zn-68 x8 -> Zn-69 x8 in {} ticks", tick - start);
+                GTSteamReborn.LOG.info("[GTSR] world activation {} x8 used {} L in {} ticks", beam, full, tick - start);
                 tile.disableWorking();
                 energy.disableWorking();
                 energy = null;
-                x += 14;
+                if (!proton) {
+                    x += 18;
+                    setup(world, MetaTileEntityID.SINGULARITY_PROTON_SOURCE);
+                    phase = 2;
+                    return null;
+                }
+                x -= 4;
                 z += 48;
                 setup(world, MetaTileEntityID.SINGULARITY_FLUID_REACTOR);
                 populate(world);
@@ -262,10 +321,16 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                         "Cycle accounting: " + spent + " " + vapor + " " + returned + " " + supplied);
                 completed = new TestLabReport.Result(
                     TestLabReport.Status.PASS,
-                    "60 decays, 8 activations, UV steam " + vapor + " spent " + spent + " return " + returned);
+                    "60 decays, 8 neutron and 8 proton activations, warehouse, UV steam " + vapor
+                        + " spent "
+                        + spent
+                        + " return "
+                        + returned);
                 retire();
-                TestLabFixtures.reset(world, stationX, stationZ, 256, true);
-                phase = 7;
+                energy = null;
+                warehouse.start(world, stationX + 42, y, stationZ + 48);
+                phase = 9;
+                start = tick;
                 return null;
             }
             if (tick - start > 1850 || tick - start > 150 && produced() == 0) throw new IllegalStateException(
@@ -334,6 +399,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
     }
 
     public void stop(WorldServer world) {
+        if (phase == 9) warehouse.stop();
         if (phase == 7) TestLabFixtures.cancelReset();
         if (phase < 7) retire();
     }

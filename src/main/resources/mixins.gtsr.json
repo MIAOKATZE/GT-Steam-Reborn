@@ -45,6 +45,7 @@
     "gtnl.SteamMultiMachineBaseGTNLMixin"
   ],
   "client": [
+    "IsotopeDescriptionMixin",
     "LoginSuccessProfileAccess",
     "NetHandlerLoginClientIdentityMixin",
     "RenderBlocksMachineVisualMixin",

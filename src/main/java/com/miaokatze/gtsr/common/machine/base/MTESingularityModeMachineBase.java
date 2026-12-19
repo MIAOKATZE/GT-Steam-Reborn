@@ -188,7 +188,7 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
             ItemStack stack = bus.getStackInSlot(slot);
             if (stack == null || !GTUtility.areUnificationsEqual(stack, singularity, true)) continue;
             int toConsume = Math.min(remaining, stack.stackSize);
-            ItemStack removed = consumeSingularityStack(bus, slot, stack, toConsume);
+            ItemStack removed = extractBusStack(bus, slot, stack, toConsume);
             if (removed != null && GTUtility.areUnificationsEqual(removed, singularity, true)) {
                 remaining -= Math.min(toConsume, Math.max(0, removed.stackSize));
             }
@@ -201,7 +201,7 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
     }
 
     /** Native stocking slots are virtual: debit AE now without changing their deferred debit view. */
-    private static ItemStack consumeSingularityStack(MTEHatchInputBus bus, int slot, ItemStack stack, int amount) {
+    public static ItemStack extractBusStack(MTEHatchInputBus bus, int slot, ItemStack stack, int amount) {
         if (amount <= 0) return null;
         if (bus instanceof MTEHatchInputBusME me && slot < MTEHatchInputBusME.SLOT_COUNT) {
             if (me.getClass() == MTEHatchCriticalInputBusME.class) {
@@ -230,7 +230,17 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
                 return null;
             }
         }
-        // Includes the real manual slot of native ME buses, not a configured stocking view.
+        // During GT recipe processing the physical manual slot follows the virtual stocking slots.
+        if (bus instanceof MTEHatchInputBusME me) {
+            if (slot != MTEHatchInputBusME.SLOT_COUNT + me.getManualSlot() || me.getStackInSlot(slot) != stack)
+                return null;
+            // decrStackSize reads the virtual index but clears the physical index. Split the real
+            // manual stack instead; the bus's own updateSlots clears it when exhausted.
+            ItemStack result = stack.splitStack(Math.min(amount, stack.stackSize));
+            me.updateSlots();
+            me.markDirty();
+            return result;
+        }
         return bus.decrStackSize(slot, amount);
     }
 

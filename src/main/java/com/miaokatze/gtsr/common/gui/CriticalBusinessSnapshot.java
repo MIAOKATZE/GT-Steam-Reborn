@@ -458,6 +458,7 @@ final class CriticalBusinessSnapshot {
             row(rows, "last_wireless", number(data, "lastGeneratedEU") + " EU");
         } else if (state.getKind() == CriticalMachineKind.SOLAR) {
             row(rows, "solar.route", Integer.toString(state.getSolarRoute()));
+            row(rows, "solar.irradiation", Integer.toString(state.getIrradiationMode()));
             row(
                 rows,
                 "solar.batch_route",

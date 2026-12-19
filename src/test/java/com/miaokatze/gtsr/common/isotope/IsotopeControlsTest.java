@@ -56,4 +56,60 @@ class IsotopeControlsTest {
         }
         assertEquals(6528, ActivationPower.power(600, 600, 4));
     }
+
+    @Test
+    void beamMediumAndLimitsMatchEachWorkbenchBand() {
+        verifyBands(
+            Beam.NEUTRON,
+            3,
+            30,
+            new int[] { 200, 400, 600, 800, 1000, 1200 },
+            new int[] { 250, 120, 250, 100, 100, 240 },
+            new String[] { "heavywater", "deuterium", "deuterium", "tritium", "tritium", "helium-3" });
+        verifyBands(
+            Beam.PROTON,
+            4,
+            2,
+            new int[] { 35, 100, 300, 700, 1200, 2000 },
+            new int[] { 100, 250, 500, 1000, 2000, 4000 },
+            new String[] { "high_purity_hydrogen" });
+    }
+
+    private void verifyBands(Beam beam, int tier, int first, int[] ends, int[] amounts, String[] media) {
+        assertEquals(0, beam.ceiling(tier - 1, true));
+        assertThrows(IllegalArgumentException.class, () -> beam.liters(beam.minimum - 1));
+        assertThrows(IllegalArgumentException.class, () -> beam.liters(beam.maximum() + 1));
+        for (int i = 0; i < ends.length; i++) {
+            assertEquals(ends[i], beam.ceiling(tier + i, false));
+            assertEquals(ends[Math.min(ends.length - 1, i + 1)], beam.ceiling(tier + i, true));
+            int low = i == 0 ? first : ends[i - 1] + 1;
+            for (int e = low; e <= ends[i]; e++) {
+                assertEquals(i, beam.band(e));
+                assertEquals(media[Math.min(i, media.length - 1)], beam.medium(e));
+                assertEquals(240 << (2 * (tier + i - 3)), beam.baseEUt(e));
+                assertEquals(
+                    amounts[i] + (int) Math.ceil((double) amounts[i] * (e - low) / (4 * (ends[i] - low))),
+                    beam.liters(e));
+                for (int coil = 1; coil <= 14; coil++) {
+                    if (e > first) assertTrue(beam.power(e, ends[i], coil) >= beam.power(e - 1, ends[i], coil));
+                }
+            }
+        }
+    }
+
+    @Test
+    void everyBatchPaysExactlyOnceEvenWhenItsCostDoesNotDivideItsDuration() {
+        for (int duration : new int[] { 1, 13, 240, 600, 4000, 9801 }) {
+            for (int volume : new int[] { 100, 276, 2208, 5000, 560000 }) {
+                int paid = 0;
+                for (int tick = 1; tick <= duration; tick++) {
+                    int due = Beam.due(volume, tick, duration);
+                    assertTrue(due >= paid);
+                    assertEquals((long) volume * tick / duration, due);
+                    paid += due - paid;
+                }
+                assertEquals(volume, paid);
+            }
+        }
+    }
 }

@@ -14557,6 +14557,14 @@
             "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
           },
           {
+            "type": "line",
+            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
+          },
+          {
+            "type": "line",
+            "text": "Stellar wind, γ splitting and critical conversion share 256 lanes. Use the isotope and circuit shown in NEI."
+          },
+          {
             "type": "dynamic",
             "binding": "solar.warning",
             "text": "§7A batch takes §e%s s§7. Switching off the main power §cvoids the batch§7."
@@ -14627,6 +14635,18 @@
             "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
           },
           {
+            "type": "line",
+            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
+          },
+          {
+            "type": "line",
+            "text": "Stellar wind, γ splitting and critical conversion share 256 lanes. Use the isotope and circuit shown in NEI."
+          },
+          {
+            "type": "line",
+            "text": "Circuits are reusable. Reserve room for both item and fluid outputs."
+          },
+          {
             "type": "dynamic",
             "binding": "solar.warning",
             "text": "§7A batch takes §e%s s§7 with no overclocking. Switching off the main power §cvoids the batch§7."
@@ -14695,6 +14715,10 @@
           {
             "type": "line",
             "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+          },
+          {
+            "type": "line",
+            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
           },
           {
             "type": "line",
@@ -14867,11 +14891,19 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy as shown in NEI."
           },
           {
             "type": "line",
-            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
+            "text": "§bNeutron activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Start with [fluid:gtsr_industrial_heavywater|Heavy Water]. Check NEI before raising energy."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
           },
           {
             "type": "line",
@@ -14879,7 +14911,7 @@
           },
           {
             "type": "line",
-            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
           },
           {
             "type": "divider"
@@ -14983,19 +15015,12 @@
             "text": "Outside the band, no input is taken. Failed rolls consume input."
           },
           {
-            "type": "divider"
-          },
-          {
             "type": "line",
-            "text": "§eCoil I§r  8 lanes, +8 per tier. See NEI for base EU/t per lane."
+            "text": "§eCoil I§r  8 lanes, +8 per tier."
           },
           {
             "type": "line",
             "text": "Each tier cuts base time and power per lane by §a5%§r."
-          },
-          {
-            "type": "line",
-            "text": "§bPower factor§r  ×1 at 30 MeV, ×2 at the current cap."
           },
           {
             "type": "line",
@@ -15009,11 +15034,19 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy as shown in NEI."
           },
           {
             "type": "line",
-            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
+            "text": "§bNeutron activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Start with [fluid:gtsr_industrial_heavywater|Heavy Water]. Check NEI before raising energy."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
           },
           {
             "type": "line",
@@ -15035,11 +15068,19 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller · Neutron energy"
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set neutron energy as shown in NEI."
           },
           {
             "type": "line",
-            "text": "§bNeutron activation§r  Dust via buses, gas via hatches."
+            "text": "§bNeutron activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Start with [fluid:gtsr_industrial_heavywater|Heavy Water]. Check NEI before raising energy."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
           },
           {
             "type": "line",
@@ -15047,14 +15088,14 @@
           },
           {
             "type": "line",
-            "text": "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e1,200 MeV§r."
           },
           {
             "type": "table",
-            "title": "Minimum 30 MeV · hatch limits",
+            "title": "Minimum 30 MeV · Energy hatch limits",
             "columns": [
               "Hatch",
-              "Base (MeV)",
+              "Normal (MeV)",
               "Critical (MeV)"
             ],
             "rows": [
@@ -15091,8 +15132,49 @@
             ]
           },
           {
+            "type": "table",
+            "title": "Fluid per lane and batch · use rises within a band",
+            "columns": [
+              "Energy (MeV)",
+              "Fluid",
+              "Use (L)"
+            ],
+            "rows": [
+              [
+                "30–200",
+                "Heavy Water",
+                "250–313"
+              ],
+              [
+                "201–400",
+                "Deuterium",
+                "120–150"
+              ],
+              [
+                "401–600",
+                "Deuterium",
+                "250–313"
+              ],
+              [
+                "601–800",
+                "Tritium",
+                "100–125"
+              ],
+              [
+                "801–1000",
+                "Tritium",
+                "100–125"
+              ],
+              [
+                "1001–1200",
+                "Helium-3",
+                "240–300"
+              ]
+            ]
+          },
+          {
             "type": "warning",
-            "text": "Above the restored cap, the batch waits for another critical singularity."
+            "text": "If critical fuel expires above the normal cap, add another to resume."
           },
           {
             "type": "divider"
@@ -15196,11 +15278,8 @@
             "text": "Outside the band, no input is taken. Failed rolls consume input."
           },
           {
-            "type": "divider"
-          },
-          {
             "type": "line",
-            "text": "§eCoil I§r  8 lanes, +8 per tier. See NEI for base EU/t per lane."
+            "text": "§eCoil I§r  8 lanes, +8 per tier."
           },
           {
             "type": "line",
@@ -15208,15 +15287,11 @@
           },
           {
             "type": "line",
-            "text": "§bPower factor§r  ×1 at 30 MeV, ×2 at the current cap."
+            "text": "x = (setting − 30) / (cap − 30). Power factor = 1 + x²."
           },
           {
             "type": "line",
-            "text": "x = (MeV − 30) / (cap − 30). Power factor = 1 + x²."
-          },
-          {
-            "type": "line",
-            "text": "Round up EU/t per lane, then multiply by active lanes."
+            "text": "Round each lane up to whole EU/t, then multiply by active lanes."
           },
           {
             "type": "line",
@@ -15713,6 +15788,617 @@
                 "20%"
               ]
             ]
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.SingularityProtonSource",
+      "owner": {
+        "machine": "SingularityProtonSource"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set proton energy as shown in NEI."
+          },
+          {
+            "type": "line",
+            "text": "§bProton activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Also supply [fluid:gtsr_industrial_high_purity_hydrogen|High-Purity Hydrogen]. Higher energy uses more per lane."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "line",
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e2,000 MeV§r."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§e§lExample§r  IV hatch · Critical singularity · Coil IV"
+          },
+          {
+            "type": "curve",
+            "title": "Factor",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Factor (×)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 2,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 2) / 298)²",
+                "model": "protonFactor",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "Per lane",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Per lane (EU/t)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 26112,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              13056.0,
+              26112
+            ],
+            "series": [
+              {
+                "name": "Recipe EU/t × factor × 85%, rounded up",
+                "model": "protonLane",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "Full load",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Full load (EU/t)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 835584,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              417792.0,
+              835584
+            ],
+            "series": [
+              {
+                "name": "Power per lane × 32 lanes",
+                "model": "protonFull",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "Energy locks at startup. Changes apply to the next batch."
+          },
+          {
+            "type": "line",
+            "text": "§eCoil I§r  8 lanes, +8 per tier."
+          },
+          {
+            "type": "line",
+            "text": "Each tier cuts base time and power per lane by §a5%§r."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set proton energy as shown in NEI."
+          },
+          {
+            "type": "line",
+            "text": "§bProton activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Also supply [fluid:gtsr_industrial_high_purity_hydrogen|High-Purity Hydrogen]. Higher energy uses more per lane."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "warning",
+            "text": "Energy locks at startup. Changes apply to the next batch."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller to set proton energy as shown in NEI."
+          },
+          {
+            "type": "line",
+            "text": "§bProton activation§r  Use buses for items and hatches for fluids."
+          },
+          {
+            "type": "line",
+            "text": "Also supply [fluid:gtsr_industrial_high_purity_hydrogen|High-Purity Hydrogen]. Higher energy uses more per lane."
+          },
+          {
+            "type": "line",
+            "text": "Supply limits parallel runs. Fluid drains as work progresses. Refill to resume."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] lasts §e200 s§r, even at rest."
+          },
+          {
+            "type": "line",
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] raises the cap one tier, up to §e2,000 MeV§r."
+          },
+          {
+            "type": "table",
+            "title": "Minimum 2 MeV · Energy hatch limits",
+            "columns": [
+              "Hatch",
+              "Normal (MeV)",
+              "Critical (MeV)"
+            ],
+            "rows": [
+              [
+                "EV",
+                "35",
+                "100"
+              ],
+              [
+                "IV",
+                "100",
+                "300"
+              ],
+              [
+                "LuV",
+                "300",
+                "700"
+              ],
+              [
+                "ZPM",
+                "700",
+                "1200"
+              ],
+              [
+                "UV",
+                "1200",
+                "2000"
+              ],
+              [
+                "UHV",
+                "2000",
+                "2000"
+              ]
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Fluid per lane and batch · use rises within a band",
+            "columns": [
+              "Energy (MeV)",
+              "Base EU/t",
+              "Use (L)"
+            ],
+            "rows": [
+              [
+                "2–35",
+                "960",
+                "100–125"
+              ],
+              [
+                "36–100",
+                "3,840",
+                "250–313"
+              ],
+              [
+                "101–300",
+                "15,360",
+                "500–625"
+              ],
+              [
+                "301–700",
+                "61,440",
+                "1,000–1,250"
+              ],
+              [
+                "701–1200",
+                "245,760",
+                "2,000–2,500"
+              ],
+              [
+                "1201–2000",
+                "983,040",
+                "4,000–5,000"
+              ]
+            ]
+          },
+          {
+            "type": "warning",
+            "text": "If critical fuel expires above the normal cap, add another to resume."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "§e§lExample§r  IV hatch · Critical singularity · Coil IV"
+          },
+          {
+            "type": "curve",
+            "title": "Factor",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Factor (×)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 2,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              1.0,
+              2
+            ],
+            "series": [
+              {
+                "name": "1 + ((E − 2) / 298)²",
+                "model": "protonFactor",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 0
+          },
+          {
+            "type": "curve",
+            "title": "Per lane",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Per lane (EU/t)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 26112,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              13056.0,
+              26112
+            ],
+            "series": [
+              {
+                "name": "Recipe EU/t × factor × 85%, rounded up",
+                "model": "protonLane",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 1
+          },
+          {
+            "type": "curve",
+            "title": "Full load",
+            "xLabel": "Proton energy (MeV)",
+            "yLabel": "Full load (EU/t)",
+            "xMin": 2,
+            "xMax": 300,
+            "yMax": 835584,
+            "probe": 300,
+            "xTicks": [
+              0,
+              75,
+              150,
+              225,
+              300
+            ],
+            "yTicks": [
+              0,
+              417792.0,
+              835584
+            ],
+            "series": [
+              {
+                "name": "Power per lane × 32 lanes",
+                "model": "protonFull",
+                "color": "0x6EBBFF"
+              }
+            ],
+            "variant": 2
+          },
+          {
+            "type": "warning",
+            "text": "Energy locks at startup. Changes apply to the next batch."
+          },
+          {
+            "type": "line",
+            "text": "§eCoil I§r  8 lanes, +8 per tier."
+          },
+          {
+            "type": "line",
+            "text": "Each tier cuts base time and power per lane by §a5%§r."
+          },
+          {
+            "type": "line",
+            "text": "x = (setting − 2) / (cap − 2). Power factor = 1 + x²."
+          },
+          {
+            "type": "line",
+            "text": "Round each lane up to whole EU/t, then multiply by active lanes."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine.DecayWarehouse",
+      "owner": {
+        "machine": "DecayWarehouse"
+      },
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller for stocks, decay progress and products."
+          },
+          {
+            "type": "line",
+            "text": "§eEV · 4 A§r  Feed items via buses and fluids via hatches. Isotopes decay in parallel."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] powers the whole warehouse for §e60 active seconds§r."
+          },
+          {
+            "type": "line",
+            "text": "Each isotope starts at §b16×§r. Each doubling adds 4 to its multiplier."
+          },
+          {
+            "type": "line",
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] takes priority and multiplies the rate by §a4§r."
+          },
+          {
+            "type": "line",
+            "text": "The timer pauses when idle, unpowered or all products are blocked."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "Fluids decay in §e1,000 mB§r lots. A partial lot boosts speed but waits until full."
+          },
+          {
+            "type": "line",
+            "text": "At 1,001 mB you get the speed of two lots, but only 1,000 mB can decay."
+          },
+          {
+            "type": "line",
+            "text": "Toggle feed export with a screwdriver to retrieve undecayed material."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller for stocks, decay progress and products."
+          },
+          {
+            "type": "line",
+            "text": "§eEV · 4 A§r  Feed items via buses and fluids via hatches. Isotopes decay in parallel."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] powers the whole warehouse for §e60 active seconds§r."
+          },
+          {
+            "type": "line",
+            "text": "Each isotope starts at §b16×§r. Each doubling adds 4 to its multiplier."
+          },
+          {
+            "type": "line",
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] takes priority and multiplies the rate by §a4§r."
+          },
+          {
+            "type": "line",
+            "text": "Fluids decay in §e1,000 mB§r lots. A partial lot boosts speed but waits until full."
+          },
+          {
+            "type": "line",
+            "text": "Hold [key:Left Shift] for structure and hatches."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller for stocks, decay progress and products."
+          },
+          {
+            "type": "line",
+            "text": "§eEV · 4 A§r  Feed items via buses and fluids via hatches. Isotopes decay in parallel."
+          },
+          {
+            "type": "line",
+            "text": "One [item:gtsr:SteamEntangledSingularity@0|Steam Entangled Singularity] powers the whole warehouse for §e60 active seconds§r."
+          },
+          {
+            "type": "line",
+            "text": "Each isotope starts at §b16×§r. Each doubling adds 4 to its multiplier."
+          },
+          {
+            "type": "line",
+            "text": " [item:gtsr:CriticalSteamEntangledSingularity@0|Critical Singularity] takes priority and multiplies the rate by §a4§r."
+          },
+          {
+            "type": "line",
+            "text": "The timer pauses when idle, unpowered or all products are blocked."
+          },
+          {
+            "type": "line",
+            "text": "Switching fuel takes effect when the current singularity runs out."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "table",
+            "title": "Speed per isotope",
+            "columns": [
+              "Stock (lots)",
+              "Normal",
+              "Critical"
+            ],
+            "rows": [
+              [
+                "1",
+                "×16",
+                "×64"
+              ],
+              [
+                "2",
+                "×20",
+                "×80"
+              ],
+              [
+                "4",
+                "×24",
+                "×96"
+              ],
+              [
+                "8",
+                "×28",
+                "×112"
+              ],
+              [
+                "64",
+                "×40",
+                "×160"
+              ],
+              [
+                "1,024",
+                "×56",
+                "×224"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Fluids decay in §e1,000 mB§r lots. A partial lot boosts speed but waits until full."
+          },
+          {
+            "type": "line",
+            "text": "At 1,001 mB you get the speed of two lots, but only 1,000 mB can decay."
+          },
+          {
+            "type": "line",
+            "text": "Capacity per isotope is 9,223,372,036,854,775,807 items or mB."
+          },
+          {
+            "type": "line",
+            "text": "Toggle feed export with a screwdriver to retrieve undecayed material."
           },
           {
             "type": "line",

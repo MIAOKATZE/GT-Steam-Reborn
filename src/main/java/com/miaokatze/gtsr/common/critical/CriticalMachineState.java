@@ -401,6 +401,17 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         return true;
     }
 
+    public int getIrradiationMode() {
+        return Math.floorMod(energyRuntime.getInteger("irradiationMode"), 3);
+    }
+
+    public boolean selectIrradiationMode(EntityPlayer player) {
+        if (!canUse(player) || config.kind != CriticalMachineKind.SOLAR) return false;
+        energyRuntime.setInteger("irradiationMode", (getIrradiationMode() + 1) % 3);
+        markDirty();
+        return true;
+    }
+
     public boolean getSolarSaltMode() {
         return energyRuntime.getBoolean("solarSaltMode");
     }

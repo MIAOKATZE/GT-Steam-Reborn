@@ -104,6 +104,17 @@ public class MachineLoader {
                 MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID,
                 "gtsr.isotope.source",
                 "Singularity-Confined Neutron Source"));
+        GTSRItemList.SingularityProtonSource.set(
+            new com.miaokatze.gtsr.common.machine.MTEIsotopeSource(
+                MetaTileEntityID.SINGULARITY_PROTON_SOURCE.ID,
+                "gtsr.isotope.proton",
+                "Singularity-Confined Proton Source",
+                true));
+        GTSRItemList.DecayWarehouse.set(
+            new com.miaokatze.gtsr.common.machine.MTEDecayWarehouse(
+                MetaTileEntityID.DECAY_WAREHOUSE.ID,
+                "gtsr.isotope.warehouse",
+                "Singularity-Altered Radioactive Decay Warehouse"));
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             GTSRItemList.OreIntegrationCenter.set(
                 new MTEMineralIntegrationCenter(
