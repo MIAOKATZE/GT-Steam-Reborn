@@ -98,6 +98,7 @@ public final class ReviewedTooltipCatalogContract {
                     .get(0)
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
+                verifyIsotopePage(id, tiers, route);
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
@@ -171,13 +172,20 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 229 && machines == 77 && routes == 32 && curves == 20 && matrices == 2 && state.size() == 6,
+            ids.size() == 231 && machines == 79 && routes == 34 && curves == 26 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
                 && java.util.stream.IntStream.range(0, 54)
                     .allMatch(centerPackMetas::contains),
             "Center registration coverage");
+        check(
+            ids.containsAll(
+                Arrays.asList(
+                    "machine.SingularityNeutronSource",
+                    "machine.SingularityProtonSource",
+                    "machine.DecayWarehouse")),
+            "Missing isotope terminal page");
         verifySteamUpdatePages("zh_CN");
         verifySteamUpdatePages("en_US");
         verifyFullEnglishCatalogParity(zhItems);
@@ -206,7 +214,44 @@ public final class ReviewedTooltipCatalogContract {
             check(before.equals(tag), "hover mutated a binding");
         }
         System.out.println(
-            "PASS 229 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
+            "PASS 231 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
+    }
+
+    private static void verifyIsotopePage(String id, JsonObject tiers, boolean route) {
+        boolean proton = id.equals("machine.SingularityProtonSource");
+        if (!proton && !id.equals("machine.SingularityNeutronSource")) {
+            if (id.equals("machine.DecayWarehouse")) check(route, id + " stock terminal");
+            return;
+        }
+        check(route, id + " energy terminal");
+        String prefix = proton ? "proton" : "activation";
+        for (String tier : Arrays.asList("common", "detail")) {
+            Set<String> models = new HashSet<>();
+            for (JsonElement block : tiers.getAsJsonArray(tier)) {
+                JsonObject b = block.getAsJsonObject();
+                if (!"curve".equals(
+                    b.get("type")
+                        .getAsString()))
+                    continue;
+                check(
+                    b.get("xMin")
+                        .getAsInt() == (proton ? 2 : 30)
+                        && b.get("xMax")
+                            .getAsInt() == (proton ? 300 : 600),
+                    id + " energy range");
+                check(
+                    models.add(
+                        b.getAsJsonArray("series")
+                            .get(0)
+                            .getAsJsonObject()
+                            .get("model")
+                            .getAsString()),
+                    id + " duplicate curve");
+            }
+            check(
+                models.equals(new HashSet<>(Arrays.asList(prefix + "Factor", prefix + "Lane", prefix + "Full"))),
+                id + " " + tier + " beam curves");
+        }
     }
 
     private static void verifySteamUpdatePages(String locale) throws Exception {
@@ -308,6 +353,7 @@ public final class ReviewedTooltipCatalogContract {
                     .get(0)
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
+                verifyIsotopePage(id, tiers, route);
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
@@ -397,7 +443,7 @@ public final class ReviewedTooltipCatalogContract {
         check(
             enIds.equals(zhIds),
             "en_US/zh_CN catalog parity mismatch; missing=" + missingInEn + ", extra=" + extraInEn);
-        check(enCurves == 20 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
+        check(enCurves == 26 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
     }
 
     private static Set<String> tierKeys(JsonObject tiers) {
