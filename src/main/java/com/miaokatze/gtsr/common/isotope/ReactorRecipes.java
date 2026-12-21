@@ -12,6 +12,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.main.GTSteamReborn;
+
 import gregtech.api.enums.GTValues;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
@@ -154,6 +156,9 @@ public final class ReactorRecipes {
     }
 
     static void finish() {
+        if (CYCLES.isEmpty()) {
+            GTSteamReborn.LOG.warn("[GTSR] No reactor cycles registered");
+        }
         for (Cooling c : DATA.cooling) {
             c.cold();
             c.warm();

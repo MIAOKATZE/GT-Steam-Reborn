@@ -117,6 +117,19 @@ public final class IsotopeRecipes {
             || r.inputs.length > (proton ? 2 : 1)
             || r.outputs.length < 1
             || r.outputs.length > 2) throw new IllegalArgumentException(r.id);
+        if (r.eut != beam.baseEUt(high) || r.eut != beam.baseEUt(low)) {
+            GTSteamReborn.LOG.warn(
+                "[GTSR] Beam recipe {} EUt {} mismatches energy window [{}, {}] (expected {}/{})",
+                r.id,
+                r.eut,
+                low,
+                high,
+                beam.baseEUt(low),
+                beam.baseEUt(high));
+        }
+        if (r.reaction == null) {
+            GTSteamReborn.LOG.warn("[GTSR] Beam recipe {} is missing NEI reaction formula", r.id);
+        }
         GTRecipeBuilder builder = r.builder();
         for (GTRecipe other : map.getAllRecipes()) {
             // GT's collision predicate includes subset matches. Check both orders before allowing disjoint windows.
@@ -134,11 +147,14 @@ public final class IsotopeRecipes {
             }
             builder.ignoreCollision();
         }
-        return registerOne(builder, map);
+        return registerOne(r, builder, map);
     }
 
-    private static GTRecipe registerOne(GTRecipeBuilder builder, RecipeMap<?> map) {
+    private static GTRecipe registerOne(Entry r, GTRecipeBuilder builder, RecipeMap<?> map) {
         var results = builder.addTo(map);
+        if (results.size() != 1) {
+            GTSteamReborn.LOG.warn("[GTSR] Isotope recipe {} registered {} entries on {}", r.id, results.size(), r.map);
+        }
         if (results.isEmpty()) return null;
         GTRecipe recipe = results.iterator()
             .next();
@@ -151,10 +167,13 @@ public final class IsotopeRecipes {
     private static GTRecipe decay(Entry r) {
         if (r.inputs.length != 1 || r.outputs.length != 1) return null;
         if (r.inputs[0].fluid) {
-            if (!Double.isFinite(r.half_life) || r.half_life <= 0) return null;
+            if (!Double.isFinite(r.half_life) || r.half_life <= 0) {
+                GTSteamReborn.LOG.warn("[GTSR] Fluid decay recipe {} has invalid half_life {}", r.id, r.half_life);
+                return null;
+            }
             GTRecipeBuilder builder = r.builder()
                 .metadata(GTRecipeConstants.HALF_LIFE, r.half_life);
-            return registerOne(builder, FLUID_DECAY);
+            return registerOne(r, builder, FLUID_DECAY);
         }
         // GT owns item decays. Only attach the optional NEI formula when both stacks still match.
         ItemStack source = r.inputs[0].item(), target = r.outputs[0].item();
@@ -316,10 +335,15 @@ public final class IsotopeRecipes {
                     }
                     default -> {
                         nativeCount++;
-                        yield registerOne(r.builder(), nativeMap(r.map));
+                        yield registerOne(r, r.builder(), nativeMap(r.map));
                     }
                 };
-                if (result != null && r.reaction != null) REACTIONS.putIfAbsent(result, r.reaction);
+                if (result != null && r.reaction != null) {
+                    Reaction prev = REACTIONS.putIfAbsent(result, r.reaction);
+                    if (prev != null) {
+                        GTSteamReborn.LOG.warn("[GTSR] Duplicate NEI reaction binding for {} (kept existing)", r.id);
+                    }
+                }
             } catch (IllegalArgumentException e) {
                 GTSteamReborn.LOG.warn("[GTSR] Skipping unavailable isotope recipe {} ({})", r.id, e.getMessage());
             }

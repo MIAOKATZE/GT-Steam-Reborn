@@ -33,6 +33,8 @@ import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.SubTag;
 import gregtech.api.enums.TextureSet;
 import gregtech.api.interfaces.IMaterialHandler;
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.GTRecipeConstants.DecayType;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.core.item.base.dusts.BaseItemDust;
@@ -276,6 +278,25 @@ public final class IsotopeMaterials implements IMaterialHandler {
     public static void verify() {
         verifyMetalIds();
         for (Materials m : FLUIDS.values()) ProsperityNativeFluids.verify(m);
+        for (Spec s : DATA.decays) {
+            Item dust = POWDERS.get(s.key);
+            var matching = RecipeMaps.isotopeDecay.getAllRecipes()
+                .stream()
+                .filter(r -> r.mInputs.length == 1 && r.mInputs[0].getItem() == dust)
+                .collect(java.util.stream.Collectors.toList());
+            if (matching.size() != 1) {
+                GTSteamReborn.LOG.warn("[GTSR] Decay registrations {}: {}", s.key, matching.size());
+                continue;
+            }
+            var recipe = matching.get(0);
+            if (recipe.mOutputs.length != 1
+                || !ItemStack.areItemStacksEqual(recipe.mOutputs[0], item(s.target, s.meta, 1))
+                || recipe.getMetadataOrDefault(GTRecipeConstants.DECAY_TYPE, DecayType.Unknown)
+                    != DecayType.valueOf(s.mode)
+                || recipe.getMetadataOrDefault(GTRecipeConstants.HALF_LIFE, -1d) != s.seconds) {
+                GTSteamReborn.LOG.warn("[GTSR] Native decay metadata mismatch for GTSR nuclide {}", s.key);
+            }
+        }
         for (Spec s : DATA.metals) {
             for (String form : s.forms) {
                 String key = s.key + "." + form;

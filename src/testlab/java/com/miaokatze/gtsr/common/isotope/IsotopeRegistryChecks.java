@@ -6,20 +6,47 @@ package com.miaokatze.gtsr.common.isotope;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.GregTechAPI;
+import gregtech.api.recipe.RecipeMaps;
 import gtPlusPlus.core.item.materials.DustDecayable;
 
-/** Tests inventory behavior and machine prototypes without placing anything in the world. */
+/** Tests the registered recipes and machine prototypes without placing anything in the world. */
 public final class IsotopeRegistryChecks {
 
     private IsotopeRegistryChecks() {}
 
+    private static void verifyAssembler(ItemStack output, int expected) {
+        long count = RecipeMaps.assemblerRecipes.getAllRecipes()
+            .stream()
+            .filter(
+                recipe -> java.util.Arrays.stream(recipe.mOutputs)
+                    .anyMatch(output::isItemEqual))
+            .count();
+        if (count != expected) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
+    }
+
     public static void verify() {
+        verifyAssembler(GTSRItemList.SingularityNeutronSource.get(1), 0);
+        verifyAssembler(GTSRItemList.SingularityProtonSource.get(1), 0);
+        verifyAssembler(GTSRItemList.DecayWarehouse.get(1), 1);
+        verifyAssembler(GTSRItemList.SingularityFluidFuelReactor.get(1), 0);
+        verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
+        for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
+        if (IsotopeRecipes.ACTIVATION.getAllRecipes()
+            .size() != 188
+            || IsotopeRecipes.PROTON.getAllRecipes()
+                .size() != 48
+            || IsotopeRecipes.FLUID_DECAY.getAllRecipes()
+                .size() != 2
+            || IsotopeRecipes.stellar()
+                .size() != 51)
+            throw new IllegalStateException("Missing isotope operations");
         SingularityLeadTile tile = new SingularityLeadTile();
         if (tile.getSizeInventory() != 60 || tile.getInventoryStackLimit() != 1)
             throw new IllegalStateException("Lead box capacity");
@@ -40,7 +67,8 @@ public final class IsotopeRegistryChecks {
                 .isItemEqual(restored.getStackInSlot(index)))
                 throw new IllegalStateException("Lead box regression at " + index);
         }
-        GTSteamReborn.LOG.info("[GTSR] 60-slot NBT and 10x native decay verified");
+        GTSteamReborn.LOG
+            .info("[GTSR] isotope assembler (EV decay warehouse), 60-slot NBT and 10x native decay verified");
         var source = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_NEUTRON_SOURCE.ID];
         var reactor = (MTEFluidFuelReactor) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_FLUID_REACTOR.ID];
         var proton = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_PROTON_SOURCE.ID];
@@ -57,9 +85,16 @@ public final class IsotopeRegistryChecks {
                 .getStructureFor("gtsr.isotope.reactor").length == 0
             || reactor.visualDefinition().groups.size() != 8)
             throw new IllegalStateException("Invalid isotope multiblock");
+        IsotopeReactionChecks.verify();
+        verifyCycles();
         verifyPersistence(
             (MTEFluidFuelReactor) reactor.newMetaEntity(null),
             (MTEIsotopeSource) source.newMetaEntity(null));
+        if (com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps.stellarIrradiation.getAllRecipes()
+            .size()
+            < IsotopeRecipes.stellar()
+                .size())
+            throw new IllegalStateException("Stellar irradiation view is missing runtime recipes");
         com.miaokatze.gtsr.common.machine.IsotopeActivationChecks.verify(source);
     }
 
@@ -107,5 +142,50 @@ public final class IsotopeRegistryChecks {
             || !after.getBoolean("sourceCritical"))
             throw new IllegalStateException("Source lifetime or selected branch lost");
         GTSteamReborn.LOG.info("[GTSR] isotope batch payment and source expiry NBT verified");
+    }
+
+    private static void verifyCycles() {
+        String[] families = { "", "u-", "pu-", "naq-", "enq-", "tib-" };
+        long[] heat = { 8400000, 9000000, 36000000, 225000000, 900000000, 3600000000L };
+        long[] cold = { 100, 200, 800, 3200, 12800, 51200 };
+        int[] duration = { 6000, 4000, 3000, 2400, 2000, 1600 };
+        int[] cost = { 1, 3, 5, 1000, 3000, 5000 };
+        int cases = 0;
+        for (int f = 0; f < families.length; f++) {
+            for (int branch = 0; branch < 4; branch++) {
+                boolean critical = branch >= 2, boost = branch % 2 == 1;
+                String id = "gtsr:ev-salt/" + families[f]
+                    + (critical ? "critical-" : "")
+                    + (boost ? "boost-" : "")
+                    + "run";
+                var cycle = ReactorRecipes.CYCLES.get(id);
+                int ticks = duration[f];
+                if (cycle == null || cycle.recipe.mDuration != ticks || cycle.boosted != boost)
+                    throw new IllegalStateException("Invalid cycle " + id);
+                int multiplier = (critical ? 2 : 1) * (boost ? 5 : 1);
+                if (cycle.recipe.mSpecialValue != multiplier
+                    || cycle.recipe.getMetadataOrDefault(ReactorRecipes.BASE_STEAM, 0L) != heat[f] * multiplier)
+                    throw new IllegalStateException("NEI steam " + id);
+                for (int m = 0; m < 6; m++) {
+                    for (int i = 0; i < 5; i++) {
+                        var setting = ThermalCycle.Setting.legacy(m);
+                        var profile = cycle.profile(i);
+                        long steam = heat[f] * (critical ? 2 : 1)
+                            * (boost ? 5 : 1)
+                            * (4 + i)
+                            * (1000L + 350 * (m % 3) + 500 * (m / 3))
+                            / (4000L * cost[m]);
+                        long flow = cold[f] * (critical ? 2 : 1) * (boost ? 6 : 1) * (5 - i) / 100;
+                        if (setting.mode() != m || setting.steamAt(profile, 100) != steam
+                            || profile.flow() != flow
+                            || setting.steamAt(profile, 99.99) >= steam
+                            || setting.steamAt(profile, 0) != 0)
+                            throw new IllegalStateException("Cycle accounting " + id + " mode=" + m + " coolant=" + i);
+                        cases++;
+                    }
+                }
+            }
+        }
+        GTSteamReborn.LOG.info("[GTSR] isotope cycles verified: {}", cases);
     }
 }
