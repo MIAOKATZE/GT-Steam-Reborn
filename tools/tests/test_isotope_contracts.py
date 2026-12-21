@@ -31,21 +31,20 @@ class IsotopeContracts(unittest.TestCase):
                     available.update(outputs)
             if len(available) == before:
                 break
-        # Plutonium separation now yields Rh-103 directly. Only pre-upgrade stock uses this recipe.
+        # Plutonium separation now yields Rh-103 directly; nuclide_putarget stays registered only for save compatibility.
         retired = {s["key"] for s in materials["fluids"] if s.get("legacy")}
         self.assertEqual(len(retired), 7)
         self.assertEqual(internal - available, retired | {"nuclide_putarget"})
         self.assertEqual({p["key"] for r in read("recipes") if r.get("legacy")
                           for p in r["inputs"] if p["key"] in retired}, retired)
         self.assertFalse(any(p["key"] in retired for r in read("recipes") for p in r["outputs"]))
-        legacy, = (r for r in read("recipes") if any(p["key"] == "nuclide_putarget" for p in r["inputs"]))
-        self.assertEqual(legacy["outputs"], [{"key": "nuclide_rh103", "amount": 3}])
+        self.assertFalse(any(p["key"] == "nuclide_putarget" for r in read("recipes") for p in r["inputs"]))
         # Coolants are metered by the machine itself, outside the recipe input slots.
         cooled = {r["cold"] for r in read("reactor")["cooling"]}
         media = {s["key"] for s in materials["fluids"] if s["name"] in cooled}
         self.assertEqual(len(media), 4)
         consumed = set.union(*(required for required, _ in rules))
-        self.assertEqual(internal - consumed, {"msr_high_pressure_liquid_hydrogen", "heavywater", "high_purity_hydrogen"})
+        self.assertEqual(internal - consumed, {"msr_high_pressure_liquid_hydrogen", "heavywater", "high_purity_hydrogen", "nuclide_putarget"})
         self.assertEqual(media - consumed, {"msr_high_pressure_liquid_hydrogen"})
 
     def test_component_pages_match_activated_routes_and_coolants(self):
@@ -121,7 +120,7 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(sum(not r.get("legacy") for r in rows), 1084)
+        self.assertEqual(sum(not r.get("legacy") for r in rows), 1083)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual({a["id"] for a in read("reactor")["assembly"]}, {"shield", "constraint", "crown_casting"})

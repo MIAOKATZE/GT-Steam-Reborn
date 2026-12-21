@@ -255,7 +255,9 @@ public final class MTEDecayWarehouse extends MTEGTSRExtendedPowerMultiBlockBase<
             .addCasing("44", StatCollector.translateToLocal("gtsr.isotope.casing.0.name"), false)
             .addCasing(
                 "4",
-                new ItemStack(GameRegistry.findBlock("chisel", "factoryblock"), 1, 6).getDisplayName(),
+                GameRegistry.findBlock("chisel", "factoryblock") != null
+                    ? new ItemStack(GameRegistry.findBlock("chisel", "factoryblock"), 1, 6).getDisplayName()
+                    : "Factory Block",
                 false)
             .addEnergyHatch("1+", casing, 1)
             .addInputBus("1+", casing, 1)

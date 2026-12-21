@@ -6,7 +6,7 @@ package com.miaokatze.gtsr.api.recipe;
 /** Shared card-space geometry; GT205 shifts supplied slots by (-5,-11), then stacks inset by (1,1). */
 public final class CriticalNEILayout {
 
-    public static final int WIDTH = 170, HEIGHT = 174;
+    public static final int WIDTH = 170, HEIGHT = 196;
     public static final int INPUT_X = 8, OUTPUT_X = 144, SLOT = 18, PITCH = 20;
     public static final int ITEM_Y = 44, FLUID_Y = 64;
     public static final int BUILD_X = 13, BUILD_Y = 59, BUILD_ROW_PITCH = 36;
