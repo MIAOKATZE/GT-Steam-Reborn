@@ -72,7 +72,8 @@ def assemble(pages, workbench):
     slots = {s["registry"].removeprefix(PREFIX): s for v in pages.values() for s in v["inputs"] + v["outputs"]
              if s["registry"].startswith(PREFIX)}
     decays = {v["inputs"][0]["registry"].removeprefix(PREFIX): v for v in pages.values()
-              if v["machine"] == "同位素衰变" and v["inputs"][0]["kind"] == "item"}
+              if v["machine"] == "同位素衰变" and v["inputs"][0]["kind"] == "item"
+              and v["inputs"][0]["registry"].startswith(PREFIX)}
     labels = {"zh_CN": {}, "en_US": {}}
     families = {s["key"]: family for family, specs in data.items() for s in specs if family != "metals"}
     specs = {s["key"]: s for rows in data.values() for s in rows}

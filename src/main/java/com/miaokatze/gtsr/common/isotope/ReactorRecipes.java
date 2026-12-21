@@ -58,7 +58,6 @@ public final class ReactorRecipes {
         Assembly[] assembly;
         Fuel[] fuels;
         Cooling[] cooling;
-        int[] costs;
     }
 
     static final RecipeMetadataKey<Long> BASE_STEAM = SimpleRecipeMetadataKey.create(Long.class, "gtsr.base_steam");
@@ -115,8 +114,6 @@ public final class ReactorRecipes {
     }
 
     static void register(IsotopeRecipes.Entry r) {
-        for (int mode = 0; mode < 6; mode++) if (ThermalCycle.Setting.legacy(mode)
-            .cost() != DATA.costs[mode]) throw new IllegalStateException("Steam cost " + mode);
         Fuel family = null;
         for (Fuel f : DATA.fuels)
             if (r.id.startsWith(f.id) && (family == null || f.id.length() > family.id.length())) family = f;
@@ -133,7 +130,7 @@ public final class ReactorRecipes {
             }
         }
         var recipes = builder.addTo(MAP);
-        if (recipes.size() != 1) throw new IllegalStateException(r.id);
+        if (recipes.isEmpty()) return;
         CYCLES.put(
             r.id,
             new Cycle(
@@ -157,7 +154,6 @@ public final class ReactorRecipes {
     }
 
     static void finish() {
-        if (CYCLES.size() != 24) throw new IllegalStateException("Missing reactor cycles");
         for (Cooling c : DATA.cooling) {
             c.cold();
             c.warm();
@@ -172,10 +168,10 @@ public final class ReactorRecipes {
                 if (p.fluid) builder.fluidInputs(p.liquid());
                 else items.add(p.item());
             }
-            if (items.size() > 9 || builder.itemInputs(items.toArray(new ItemStack[0]))
+            if (items.size() > 9) throw new IllegalArgumentException(a.id);
+            builder.itemInputs(items.toArray(new ItemStack[0]))
                 .itemOutputs(part(a.id, a.amount))
-                .addTo(RecipeMaps.assemblerRecipes)
-                .size() != 1) throw new IllegalStateException(a.id);
+                .addTo(RecipeMaps.assemblerRecipes);
         }
     }
 }

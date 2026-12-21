@@ -67,6 +67,9 @@ def convert(pages, metals):
             if field not in ("half_life", "mode", "nke_range", "pke_range", "coil_heat", "fusion_threshold"):
                 raise ValueError((rid, field))
             row[field] = c["value"]
+        # Imported GT item decays only supply a display label. Their timing belongs to the live recipe.
+        if machine == "decay" and not row["inputs"][0].get("fluid") and ":" in row["inputs"][0]["key"]:
+            row.pop("half_life", None)
         if "reaction" in body:
             row["reaction"] = body["reaction"]
         if machine == "reactor":

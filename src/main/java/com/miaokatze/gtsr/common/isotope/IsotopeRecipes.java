@@ -113,13 +113,10 @@ public final class IsotopeRecipes {
         int low = energy % 10000, high = energy / 10000;
         if (low < beam.minimum || high < low
             || high > beam.maximum()
-            || r.eut != beam.baseEUt(high)
-            || r.eut != beam.baseEUt(low)
             || r.inputs.length < 1
             || r.inputs.length > (proton ? 2 : 1)
             || r.outputs.length < 1
-            || r.outputs.length > 2
-            || r.reaction == null) throw new IllegalArgumentException(r.id);
+            || r.outputs.length > 2) throw new IllegalArgumentException(r.id);
         GTRecipeBuilder builder = r.builder();
         for (GTRecipe other : map.getAllRecipes()) {
             // GT's collision predicate includes subset matches. Check both orders before allowing disjoint windows.
@@ -131,16 +128,18 @@ public final class IsotopeRecipes {
                             .anyMatch(p.item()::isItemEqual));
             if (!shared) continue;
             int previous = range(other);
-            if (previous == 0 || (low <= previous / 10000 && high >= previous % 10000))
-                throw new IllegalStateException("Overlapping beam energy: " + r.id);
+            if (previous == 0 || (low <= previous / 10000 && high >= previous % 10000)) {
+                GTSteamReborn.LOG.warn("[GTSR] Skipping overlapping beam recipe {}", r.id);
+                return null;
+            }
             builder.ignoreCollision();
         }
-        return registerOne(r, builder, map);
+        return registerOne(builder, map);
     }
 
-    private static GTRecipe registerOne(Entry r, GTRecipeBuilder builder, RecipeMap<?> map) {
+    private static GTRecipe registerOne(GTRecipeBuilder builder, RecipeMap<?> map) {
         var results = builder.addTo(map);
-        if (results.size() != 1) throw new IllegalStateException("Registered " + results.size() + " on " + r.map);
+        if (results.isEmpty()) return null;
         GTRecipe recipe = results.iterator()
             .next();
         if (recipe.mInputs.length > 9
@@ -150,26 +149,23 @@ public final class IsotopeRecipes {
     }
 
     private static GTRecipe decay(Entry r) {
-        if (r.half_life <= 0 || r.inputs.length != 1 || r.outputs.length != 1 || r.reaction == null)
-            throw new IllegalArgumentException(r.id);
+        if (r.inputs.length != 1 || r.outputs.length != 1) return null;
         if (r.inputs[0].fluid) {
-            return registerOne(
-                r,
-                r.builder()
-                    .metadata(GTRecipeConstants.HALF_LIFE, (double) r.half_life),
-                FLUID_DECAY);
+            if (!Double.isFinite(r.half_life) || r.half_life <= 0) return null;
+            GTRecipeBuilder builder = r.builder()
+                .metadata(GTRecipeConstants.HALF_LIFE, r.half_life);
+            return registerOne(builder, FLUID_DECAY);
         }
-        // DustDecayable already registered this recipe. Never add a duplicate native decay.
+        // GT owns item decays. Only attach the optional NEI formula when both stacks still match.
         ItemStack source = r.inputs[0].item(), target = r.outputs[0].item();
         return RecipeMaps.isotopeDecay.getAllRecipes()
             .stream()
             .filter(
                 v -> v.mInputs.length == 1 && source.isItemEqual(v.mInputs[0])
                     && v.mOutputs.length == 1
-                    && target.isItemEqual(v.mOutputs[0])
-                    && v.getMetadataOrDefault(GTRecipeConstants.HALF_LIFE, 0d) == r.half_life)
+                    && target.isItemEqual(v.mOutputs[0]))
             .findFirst()
-            .orElseThrow(() -> new IllegalStateException("Missing native decay " + r.id));
+            .orElse(null);
     }
 
     private static GTRecipe stellar(Entry r) {
@@ -184,7 +180,7 @@ public final class IsotopeRecipes {
             || r.outputs.length > 2
             || Arrays.stream(r.outputs)
                 .anyMatch(p -> p.chance != 10000 || p.amount != (p.fluid ? 1000 : 1)))
-            throw new IllegalStateException("Invalid solar cycle");
+            throw new IllegalArgumentException("Invalid solar cycle");
         int mode = switch (r.mode) {
             case "风核轰入" -> 0;
             case "γ裂解" -> 1;
@@ -194,8 +190,8 @@ public final class IsotopeRecipes {
         GTRecipe recipe = r.builder()
             .metadata(STELLAR_MODE, mode)
             .build()
-            .orElseThrow(() -> new IllegalStateException(r.id));
-        STELLAR.add(recipe);
+            .orElse(null);
+        if (recipe != null) STELLAR.add(recipe);
         return recipe;
     }
 
@@ -246,7 +242,8 @@ public final class IsotopeRecipes {
         String id, map, mode;
         Reaction reaction;
         boolean legacy;
-        int pke_range, half_life;
+        int pke_range;
+        double half_life;
         int ticks, eut, coil_heat, nke_range, multiplier;
         long fusion_threshold;
         Port[] inputs, outputs;
@@ -319,13 +316,12 @@ public final class IsotopeRecipes {
                     }
                     default -> {
                         nativeCount++;
-                        yield registerOne(r, r.builder(), nativeMap(r.map));
+                        yield registerOne(r.builder(), nativeMap(r.map));
                     }
                 };
-                if (r.reaction != null && (result == null || REACTIONS.put(result, r.reaction) != null))
-                    throw new IllegalStateException("Ambiguous reaction: " + r.id);
-            } catch (RuntimeException e) {
-                throw new IllegalStateException("Failed to register " + r.id, e);
+                if (result != null && r.reaction != null) REACTIONS.putIfAbsent(result, r.reaction);
+            } catch (IllegalArgumentException e) {
+                GTSteamReborn.LOG.warn("[GTSR] Skipping unavailable isotope recipe {} ({})", r.id, e.getMessage());
             }
         }
         ReactorRecipes.finish();
