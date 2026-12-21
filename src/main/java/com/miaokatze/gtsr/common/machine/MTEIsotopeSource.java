@@ -101,7 +101,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     private final Beam beam;
     private HeatingCoilLevel coil;
     private int selected, hatchTier, batchEnergy;
-    private int batchSupply, consumedSupply, supplyLanes;
+    private int batchSupply, consumedSupply;
     private long expires;
     private boolean critical, waitingForSupply;
 
@@ -334,20 +334,19 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             processingLimit = ceiling(IsotopeRecipes.isSource(pending, true));
         }
         if (selected > processingLimit) return CheckRecipeResultRegistry.NO_RECIPE;
-        // The GT query runs inside startRecipeProcessing/endRecipeProcessing. Use its
-        // deduplicated ME view to cap parallelism without consuming the medium here.
-        int perLane = beam.liters(selected);
-        var medium = beam.supply(selected, perLane);
+        // Machine-wide supply rate (mB/s) does not scale with parallel count.
+        // Require at least 1 second of supply before starting so an empty hatch never commits a batch.
+        int minSupply = beam.ratePerSecond(selected);
+        var medium = beam.supply(selected, minSupply);
         long available = 0;
         for (var fluid : getStoredFluids()) {
             if (medium.isFluidEqual(fluid)) available += fluid.amount;
         }
-        supplyLanes = (int) Math.min(8 * level(), available / perLane);
-        if (supplyLanes <= 0) return CheckRecipeResultRegistry.NO_RECIPE;
+        if (available < minSupply) return CheckRecipeResultRegistry.NO_RECIPE;
         CheckRecipeResult result = super.checkProcessing();
         if (result.wasSuccessful()) {
             batchEnergy = selected;
-            batchSupply = processingLogic.getCurrentParallels() * perLane;
+            batchSupply = beam.batchVolume(selected, mMaxProgresstime);
             consumedSupply = 0;
             waitingForSupply = false;
             // GT owns the committed inputs and rolled outputs. If AE declined, runMachine holds them until paid.
@@ -401,11 +400,10 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     @Override
     protected ProcessingLogic createProcessingLogic() {
         // GT invokes this from its constructor, before this instance has a beam.
-        return activationLogic(() -> beam, () -> selected, this::level, () -> processingLimit, () -> supplyLanes);
+        return activationLogic(() -> beam, () -> selected, this::level, () -> processingLimit);
     }
 
-    static ProcessingLogic activationLogic(Supplier<Beam> beam, IntSupplier energy, IntSupplier coil, IntSupplier cap,
-        IntSupplier supply) {
+    static ProcessingLogic activationLogic(Supplier<Beam> beam, IntSupplier energy, IntSupplier coil, IntSupplier cap) {
         return new ProcessingLogic() {
 
             @Override
@@ -425,7 +423,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                 return super.createOverclockCalculator(recipe).setNoOverclock(true);
             }
         }.noRecipeCaching()
-            .setMaxParallelSupplier(() -> Math.min(coil.getAsInt() * 8, supply.getAsInt()))
+            .setMaxParallelSupplier(() -> coil.getAsInt() * 8)
             .setSpeedBonusSupplier(() -> (21 - coil.getAsInt()) / 20d);
     }
 

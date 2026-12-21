@@ -9,21 +9,21 @@ import net.minecraftforge.fluids.FluidStack;
 /** Operating limits shared by the controller, terminal and NEI. Supply is never a recipe input. */
 public enum Beam {
 
-    NEUTRON(30, 3, new int[] { 200, 400, 600, 800, 1000, 1200 }, new int[] { 250, 120, 250, 100, 100, 240 },
-        "heavywater", "deuterium", "deuterium", "tritium", "tritium", "helium-3"),
-    PROTON(2, 4, new int[] { 35, 100, 300, 700, 1200, 2000 }, new int[] { 100, 250, 500, 1000, 2000, 4000 },
+    NEUTRON(30, 3, new int[] { 200, 400, 600, 800, 1000, 1200 }, new int[] { 20, 10, 20, 10, 20, 40 }, "heavywater",
+        "deuterium", "deuterium", "tritium", "tritium", "helium-3"),
+    PROTON(2, 4, new int[] { 35, 100, 300, 700, 1200, 2000 }, new int[] { 10, 20, 40, 80, 160, 320 },
         "high_purity_hydrogen");
 
     public final int minimum;
     public final int firstTier;
-    private final int[] ends, volumes;
+    private final int[] ends, rates;
     private final String[] media;
 
-    Beam(int minimum, int firstTier, int[] ends, int[] volumes, String... media) {
+    Beam(int minimum, int firstTier, int[] ends, int[] rates, String... media) {
         this.minimum = minimum;
         this.firstTier = firstTier;
         this.ends = ends;
-        this.volumes = volumes;
+        this.rates = rates;
         this.media = media;
     }
 
@@ -57,10 +57,14 @@ public enum Beam {
         return false;
     }
 
-    public int liters(int energy) {
-        int i = band(energy), start = i == 0 ? minimum : ends[i - 1] + 1;
-        int denominator = 4 * (ends[i] - start);
-        return volumes[i] + (volumes[i] * (energy - start) + denominator - 1) / denominator;
+    public int ratePerSecond(int energy) {
+        return rates[band(energy)];
+    }
+
+    /** Machine-wide fluid needed for one batch at its actual accelerated duration, independent of parallel count. */
+    public int batchVolume(int energy, int durationTicks) {
+        if (durationTicks <= 0) throw new IllegalArgumentException("Duration must be positive: " + durationTicks);
+        return Math.max(1, (int) (((long) ratePerSecond(energy) * durationTicks + 19) / 20));
     }
 
     /** Integer apportionment keeps the full debit exact even for short, highly parallel runs. */

@@ -187,7 +187,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             boolean proton = source.isProton();
             Beam beam = proton ? Beam.PROTON : Beam.NEUTRON;
             int valid = proton ? 20 : 100, outside = proton ? 10 : 200;
-            int lane = proton ? 114 : 276, full = 8 * lane;
+            int minStart = beam.ratePerSecond(valid), full = beam.batchVolume(valid, proton ? 300 : 600);
             int age = tick - start;
             if (age <= 260) {
                 if (source.sourceSeconds() != 0 || sourceBus.getStackInSlot(0) == null
@@ -204,12 +204,12 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                 }
                 if (age == 200 || age == 260) {
                     if (sourceBus.getStackInSlot(1) == null || sourceBus.getStackInSlot(1).stackSize != 8
-                        || medium.getFluidAmount() != (age == 200 ? full : lane - 1))
+                        || medium.getFluidAmount() != (age == 200 ? full : minStart - 1))
                         throw new IllegalStateException("Out-of-band or dry source consumed inputs");
                     if (age == 200) {
-                        medium.drain(net.minecraftforge.common.util.ForgeDirection.UNKNOWN, full - lane + 1, true);
+                        medium.drain(net.minecraftforge.common.util.ForgeDirection.UNKNOWN, full - minStart + 1, true);
                         source.selectEnergy(valid);
-                    } else if (medium.fill(beam.supply(valid, full - lane + 1), true) != full - lane + 1)
+                    } else if (medium.fill(beam.supply(valid, full - minStart + 1), true) != full - minStart + 1)
                         throw new IllegalStateException("Cannot replenish source");
                 }
                 return null;
@@ -229,14 +229,13 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             if (source.mProgresstime > 0 && source.mMaxProgresstime > 0) {
                 if (medium.getFluidAmount() != full - Beam.due(full, source.mProgresstime, source.mMaxProgresstime)
                     || source.workingEnergy() != valid) throw new IllegalStateException("Source progress accounting");
-                if (!sampledSupply) {
+                if (!sampledSupply && Beam.due(full, source.mProgresstime + 1, source.mMaxProgresstime)
+                    > Beam.due(full, source.mProgresstime, source.mMaxProgresstime)) {
                     sampledSupply = true;
                     source.selectEnergy(outside);
-                    // Only 1 L left for a step requiring more. The already paid fraction
-                    // must survive a shortage and be credited exactly once on refill.
                     pausedAt = tick;
                     pausedProgress = source.mProgresstime;
-                    removed = medium.getFluidAmount() - 1;
+                    removed = medium.getFluidAmount();
                     medium.drain(removed, true);
                 }
             }

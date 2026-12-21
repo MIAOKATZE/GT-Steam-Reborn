@@ -71,7 +71,7 @@ class IsotopeContracts(unittest.TestCase):
                 if machine == "SingularityNeutronSource":
                     common, supply = tables
                     self.assertEqual([row[-1] for row in supply],
-                                     ["250–313", "120–150", "250–313", "100–125", "100–125", "240–300"])
+                                     ["20", "10", "20", "10", "20", "40"])
                     self.assertEqual([b["yMax"] for b in plots], [2, 6528, 208896])
                     self.assertEqual([b["series"][0]["model"] for b in plots],
                                      ["activationFactor", "activationLane", "activationFull"])
@@ -83,7 +83,7 @@ class IsotopeContracts(unittest.TestCase):
                     self.assertEqual([row[1:] for row in common],
                                      [[str(n), str(m)] for n, m in zip(ends, ends[1:] + [2000])])
                     self.assertEqual([row[-1] for row in supply],
-                                     ["100–125", "250–313", "500–625", "1,000–1,250", "2,000–2,500", "4,000–5,000"])
+                                     ["10", "20", "40", "80", "160", "320"])
                     self.assertEqual([b["yMax"] for b in plots], [2, 26112, 835584])
                     self.assertEqual([b["series"][0]["model"] for b in plots],
                                      ["protonFactor", "protonLane", "protonFull"])
@@ -104,7 +104,7 @@ class IsotopeContracts(unittest.TestCase):
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},
-                         dict(fluids=339, powders=239, decays=129, metals=18))
+                         dict(fluids=339, powders=239, decays=131, metals=18))
         specs = list(itertools.chain.from_iterable(data.values()))
         for field in ("key", "name"):
             self.assertEqual(len(specs), len({s[field].lower() for s in specs}))
@@ -120,7 +120,7 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(sum(not r.get("legacy") for r in rows), 1083)
+        self.assertEqual(sum(not r.get("legacy") for r in rows), 1092)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual({a["id"] for a in read("reactor")["assembly"]}, {"shield", "constraint", "crown_casting"})
@@ -130,7 +130,7 @@ class IsotopeContracts(unittest.TestCase):
         self.assertNotIn("singularity_neutron_source", {p["key"] for r in rows for p in r["outputs"]})
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation", "proton", "fusionRecipes", "decay")],
-                         [24, 51, 188, 48, 82, 131])
+                         [24, 51, 191, 51, 82, 134])
         windows = collections.defaultdict(list)
         chances = collections.Counter()
         for r in rows:
@@ -161,7 +161,7 @@ class IsotopeContracts(unittest.TestCase):
                 else:
                     volume = source if source.get("fluid") else result
                     self.assertEqual(volume["amount"], {"nuclide_hg194": 144, "msr_helium_4": 2000}.get(volume["key"], 1000))
-        self.assertEqual(chances, {(False, True): 41, (True, True): 11, (True, False): 27, (False, False): 128})
+        self.assertEqual(chances, {(False, True): 44, (True, True): 11, (True, False): 27, (False, False): 128})
         for key, spans in windows.items():
             ordered = sorted(spans)
             for left, right in zip(ordered, ordered[1:]):

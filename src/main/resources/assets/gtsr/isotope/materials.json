@@ -710,7 +710,9 @@
     {"key":"nuclide_ga67","name":"GtsrNuclideGa67","rgb":14525305,"radiation":1,"formula":"⁶⁷Ga","mode":"Unknown","seconds":180,"target":"msr_zinc_67","meta":0},
     {"key":"nuclide_i123","name":"GtsrNuclideI123","rgb":9272246,"radiation":1,"formula":"¹²³I","mode":"Unknown","seconds":300,"target":"gregtech:gt.metaitem.01","meta":2059},
     {"key":"nuclide_in111","name":"GtsrNuclideIn111","rgb":9412783,"radiation":1,"formula":"¹¹¹In","mode":"Unknown","seconds":240,"target":"nuclide_cd111","meta":0},
-    {"key":"nuclide_in115m","name":"GtsrNuclideIn115m","rgb":10844642,"radiation":1,"formula":"¹¹⁵ᵐIn","mode":"Unknown","seconds":180,"target":"nuclide_in115","meta":0}
+    {"key":"nuclide_in115m","name":"GtsrNuclideIn115m","rgb":10844642,"radiation":1,"formula":"¹¹⁵ᵐIn","mode":"Unknown","seconds":180,"target":"nuclide_in115","meta":0},
+    {"key":"nuclide_np235","name":"GtsrNuclideNp235","rgb":7122552,"radiation":3,"formula":"²³⁵Np","mode":"Unknown","seconds":480,"target":"gregtech:gt.metaitem.01","meta":2097},
+    {"key":"nuclide_u236","name":"GtsrNuclideU236","rgb":5089352,"radiation":3,"formula":"²³⁶U","mode":"Alpha","seconds":600,"target":"bartworks:gt.bwMetaGenerateddust","meta":30}
   ],
   "metals": [
     {"key":"borsteel","name":"GtsrBorsteel","id":22000,"mass":56,"rgb":9282232,"temperature":2700,"voltage":1920,"forms":["dust","ingot","plate","stick","foil","molten","ingotHot"]},

@@ -64,21 +64,22 @@ class IsotopeControlsTest {
             3,
             30,
             new int[] { 200, 400, 600, 800, 1000, 1200 },
-            new int[] { 250, 120, 250, 100, 100, 240 },
+            new int[] { 20, 10, 20, 10, 20, 40 },
             new String[] { "heavywater", "deuterium", "deuterium", "tritium", "tritium", "helium-3" });
         verifyBands(
             Beam.PROTON,
             4,
             2,
             new int[] { 35, 100, 300, 700, 1200, 2000 },
-            new int[] { 100, 250, 500, 1000, 2000, 4000 },
+            new int[] { 10, 20, 40, 80, 160, 320 },
             new String[] { "high_purity_hydrogen" });
     }
 
-    private void verifyBands(Beam beam, int tier, int first, int[] ends, int[] amounts, String[] media) {
+    private void verifyBands(Beam beam, int tier, int first, int[] ends, int[] rates, String[] media) {
         assertEquals(0, beam.ceiling(tier - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> beam.liters(beam.minimum - 1));
-        assertThrows(IllegalArgumentException.class, () -> beam.liters(beam.maximum() + 1));
+        assertThrows(IllegalArgumentException.class, () -> beam.ratePerSecond(beam.minimum - 1));
+        assertThrows(IllegalArgumentException.class, () -> beam.ratePerSecond(beam.maximum() + 1));
+        assertThrows(IllegalArgumentException.class, () -> beam.batchVolume(beam.minimum, 0));
         for (int i = 0; i < ends.length; i++) {
             assertEquals(ends[i], beam.ceiling(tier + i, false));
             assertEquals(ends[Math.min(ends.length - 1, i + 1)], beam.ceiling(tier + i, true));
@@ -87,9 +88,9 @@ class IsotopeControlsTest {
                 assertEquals(i, beam.band(e));
                 assertEquals(media[Math.min(i, media.length - 1)], beam.medium(e));
                 assertEquals(240 << (2 * (tier + i - 3)), beam.baseEUt(e));
-                assertEquals(
-                    amounts[i] + (int) Math.ceil((double) amounts[i] * (e - low) / (4 * (ends[i] - low))),
-                    beam.liters(e));
+                assertEquals(rates[i], beam.ratePerSecond(e));
+                assertEquals(rates[i] * 30, beam.batchVolume(e, 600));
+                assertEquals(Math.max(1, (rates[i] + 19) / 20), beam.batchVolume(e, 1));
                 for (int coil = 1; coil <= 14; coil++) {
                     if (e > first) assertTrue(beam.power(e, ends[i], coil) >= beam.power(e - 1, ends[i], coil));
                 }

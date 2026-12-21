@@ -54,13 +54,12 @@ public final class IsotopeFrontend {
                 info.drawText(text(beam == Beam.PROTON ? "proton.range" : "activation.range", low, high));
                 info.drawText(text("activation.power", grouped(info.recipe.mEUt), tier));
                 info.drawText(text("activation.duration", seconds(info.recipe.mDuration)));
-                int min = beam.liters(low), max = beam.liters(high);
                 info.drawText(
                     text(
                         "activation.supply",
                         beam.supply(low, 1)
                             .getLocalizedName(),
-                        min == max ? String.valueOf(min) : min + "–" + max));
+                        beam.ratePerSecond(low)));
                 drawReaction(info);
             }
         };
@@ -120,6 +119,9 @@ public final class IsotopeFrontend {
             case "锚晶组装" -> "anchor";
             case "双靶净反应" -> "dual";
             case "光致中子发射" -> "photo";
+            case "中子俘获与 β⁻ 净反应" -> "capture_beta";
+            case "α 衰变" -> "alpha_decay";
+            case "质子散裂净反应" -> "p_spall";
             default -> throw new IllegalArgumentException("Unknown isotope reaction");
         };
         return text("type", text("reaction." + key));

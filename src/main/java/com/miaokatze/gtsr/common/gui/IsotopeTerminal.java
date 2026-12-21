@@ -418,7 +418,7 @@ public final class IsotopeTerminal {
                         skin,
                         "supply",
                         () -> invalid() ? t("supply") : t("medium." + beam.medium(draft)),
-                        () -> invalid() ? "—" : beam.liters(draft) + " " + t("perLane"))
+                        () -> invalid() ? "—" : beam.ratePerSecond(draft) + " " + t("perSecond"))
                     .pos(x, y + area - 19)
                     .size(w - x - 6, 19));
             int gridY = sliderY + sliderH + gap;

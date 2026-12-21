@@ -19,18 +19,13 @@ public final class IsotopeActivationChecks {
     private IsotopeActivationChecks() {}
 
     public static void verify(MTEIsotopeSource machine) {
-        verifyWindows(machine, Beam.NEUTRON, 188);
+        verifyWindows(machine, Beam.NEUTRON, 191);
         var proton = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_PROTON_SOURCE.ID];
-        verifyWindows(proton, Beam.PROTON, 48);
+        verifyWindows(proton, Beam.PROTON, 51);
         for (String key : new String[] { "nuclide_ag107", "nuclide_cd112", "nuclide_zn69", "msr_technetium_99" }) {
             var stack = IsotopeMaterials.item(key, 0, 1);
             var gap = MTEIsotopeSource
-                .activationLogic(
-                    () -> Beam.NEUTRON,
-                    () -> key.equals("nuclide_zn69") ? 200 : 400,
-                    () -> 1,
-                    () -> 1200,
-                    () -> 8)
+                .activationLogic(() -> Beam.NEUTRON, () -> key.equals("nuclide_zn69") ? 200 : 400, () -> 1, () -> 1200)
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
@@ -44,8 +39,7 @@ public final class IsotopeActivationChecks {
             int coil = level;
             int count = level * 8;
             int power = Beam.NEUTRON.power(220, 1200, level);
-            var batch = MTEIsotopeSource
-                .activationLogic(() -> Beam.NEUTRON, () -> 220, () -> coil, () -> 1200, () -> 112)
+            var batch = MTEIsotopeSource.activationLogic(() -> Beam.NEUTRON, () -> 220, () -> coil, () -> 1200)
                 .setMachine(machine)
                 .setVoidProtection(false, false)
                 .setRecipeMap(IsotopeRecipes.ACTIVATION)
@@ -56,7 +50,7 @@ public final class IsotopeActivationChecks {
                 .wasSuccessful() || batch.getCurrentParallels() != count || batch.getCalculatedEut() != power * count)
                 throw new IllegalStateException("Coil " + coil);
         }
-        GTSteamReborn.LOG.info("[GTSR] isotope activation verified: 472 boundaries, 4 gaps, 14 coils, 52 chances");
+        GTSteamReborn.LOG.info("[GTSR] isotope activation verified: 484 boundaries, 4 gaps, 14 coils, 55 chances");
     }
 
     private static void verifyWindows(MTEIsotopeSource machine, Beam beam, int count) {
@@ -73,7 +67,7 @@ public final class IsotopeActivationChecks {
                 if (recipe.mEUt != beam.baseEUt(bound) || !map.containsInput(beam.supply(bound, 1)))
                     throw new IllegalStateException("Invalid power or supply " + beam + " " + bound);
                 var inputs = recipe.copy();
-                var logic = MTEIsotopeSource.activationLogic(() -> beam, () -> bound, () -> 1, beam::maximum, () -> 1)
+                var logic = MTEIsotopeSource.activationLogic(() -> beam, () -> bound, () -> 1, beam::maximum)
                     .setMachine(machine)
                     .setVoidProtection(false, false)
                     .setRecipeMap(map)
@@ -96,7 +90,7 @@ public final class IsotopeActivationChecks {
                 }
             }
         }
-        if (beam == Beam.NEUTRON && (chance != 41 || fluidChance != 11))
+        if (beam == Beam.NEUTRON && (chance != 44 || fluidChance != 11))
             throw new IllegalStateException("Lost activation chances");
     }
 }
