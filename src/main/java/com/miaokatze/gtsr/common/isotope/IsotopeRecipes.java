@@ -200,8 +200,9 @@ public final class IsotopeRecipes {
             || Arrays.stream(r.outputs)
                 .anyMatch(p -> p.chance != 10000 || p.amount != (p.fluid ? 1000 : 1)))
             throw new IllegalArgumentException("Invalid solar cycle");
+        if (r.mode == null) throw new IllegalArgumentException("Missing stellar mode");
         int mode = switch (r.mode) {
-            case "风核轰入" -> 0;
+            case "风核轰入", "高通量辐照" -> 0;
             case "γ裂解" -> 1;
             case "临界直构" -> 2;
             default -> throw new IllegalArgumentException(r.mode);

@@ -93,7 +93,8 @@ public final class IsotopeFrontend {
     }
 
     public static String typeLabel(GTRecipe recipe) {
-        String key = switch (IsotopeRecipes.REACTIONS.get(recipe).type) {
+        String type = IsotopeRecipes.REACTIONS.get(recipe).type;
+        String key = switch (type) {
             case "中子俘获" -> "capture";
             case "β⁻ 衰变" -> "beta";
             case "质子轰击净反应" -> "bombardment";
@@ -122,9 +123,26 @@ public final class IsotopeFrontend {
             case "中子俘获与 β⁻ 净反应" -> "capture_beta";
             case "α 衰变" -> "alpha_decay";
             case "质子散裂净反应" -> "p_spall";
-            default -> throw new IllegalArgumentException("Unknown isotope reaction");
+            case "(n,α) 核反应" -> "n_alpha";
+            case "(p,n) 电荷交换" -> "pn_charge_exchange";
+            case "(p,α) 核反应" -> "p_alpha";
+            case "γ 退激" -> "gamma_deexcitation";
+            case "中子俘获-β⁻衰变" -> "ncapture_beta";
+            case "中子联合活化" -> "joint_n_activation";
+            case "中子诱发裂变" -> "n_induced_fission";
+            case "同质异能态锁定" -> "isomer_lock";
+            case "同质异能退激" -> "isomer_deexcitation";
+            case "多核子熔合" -> "multinucleon_fusion";
+            case "快核子俘获" -> "fast_nucleon_capture";
+            case "级联衰变" -> "cascade_decay";
+            case "质子散裂反应" -> "p_spallation";
+            case "质子注入转化" -> "p_implant_transmute";
+            case "超重核熔合" -> "superheavy_fusion";
+            case "辐射质子俘获" -> "radiative_p_capture";
+            case "逆β衰变中子化" -> "inv_beta_neutronize";
+            default -> null;
         };
-        return text("type", text("reaction." + key));
+        return text("type", key != null ? text("reaction." + key) : type);
     }
 
     public static String formulaLabel(GTRecipe recipe) {

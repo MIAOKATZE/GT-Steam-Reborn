@@ -274,3 +274,31 @@ class IsotopeContracts(unittest.TestCase):
         for name in expected:
             raw = (tiles / name).read_bytes()
             self.assertEqual(struct.unpack(">II", raw[16:24]), (16, 16), name)
+
+    def test_stellar_cycles_and_reaction_type_coverage(self):
+        import re
+        recipes = read("recipes")
+        valid_modes = {"风核轰入", "高通量辐照", "γ裂解", "临界直构"}
+        for r in recipes:
+            if r["map"] == "stellar":
+                self.assertEqual(r["ticks"], 400, r["id"])
+                self.assertEqual(r["eut"], 0, r["id"])
+                self.assertIn(r.get("mode"), valid_modes, r["id"])
+                self.assertIn(len(r["inputs"]), (1, 2), r["id"])
+                self.assertIn(len(r["outputs"]), (1, 2), r["id"])
+                self.assertFalse(r["inputs"][0].get("fluid"), r["id"])
+                self.assertEqual(r["inputs"][0]["amount"], 1, r["id"])
+                for p in r["outputs"]:
+                    self.assertEqual(p.get("chance", 10000), 10000, r["id"])
+                    self.assertEqual(p["amount"], 1000 if p.get("fluid") else 1, r["id"])
+
+        fe = (Path(__file__).resolve().parents[2] / "src/main/java/com/miaokatze/gtsr/common/isotope/IsotopeFrontend.java").read_text(encoding="utf-8")
+        mapped = dict(re.findall(r'case "([^"]+)" -> "([^"]+)";', fe))
+        used_types = {r["reaction"]["type"] for r in recipes if r.get("reaction") and r["reaction"].get("type")}
+        self.assertEqual(used_types - set(mapped), set(), "Unmapped reaction.type in IsotopeFrontend.java")
+
+        for lang in ("zh_CN.lang", "en_US.lang"):
+            text = (ASSETS / "lang" / lang).read_text(encoding="utf-8")
+            keys = {line.split("=", 1)[0] for line in text.splitlines() if "=" in line}
+            for rtype in used_types:
+                self.assertIn("gtsr.recipe.reaction." + mapped[rtype], keys, (lang, rtype))

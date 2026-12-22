@@ -98,8 +98,10 @@ final class IsotopeReactionChecks {
         if (row.nke_range + row.pke_range != IsotopeRecipes.range(recipe)) return false;
         if ("stellar".equals(row.map)) {
             int mode = recipe.getMetadataOrDefault(IsotopeRecipes.STELLAR_MODE, -1);
-            if (mode != java.util.Arrays.asList("风核轰入", "γ裂解", "临界直构")
-                .indexOf(row.mode)) return false;
+            int expected = "高通量辐照".equals(row.mode) ? 0
+                : java.util.Arrays.asList("风核轰入", "γ裂解", "临界直构")
+                    .indexOf(row.mode);
+            if (mode != expected) return false;
         }
         return ports(recipe, row.inputs, false) && ports(recipe, row.outputs, true);
     }
