@@ -37,6 +37,7 @@ public final class CriticalLoomProxyVisibility {
         final Map<Long, Build> installed = new HashMap<>();
         final Map<Object, Long> keys = new java.util.IdentityHashMap<>();
         final Set<Group> held = new HashSet<>();
+        final Set<Long> pending = new java.util.LinkedHashSet<>();
         final Set<Long> staticRetries = new HashSet<>();
     }
 
@@ -155,6 +156,7 @@ public final class CriticalLoomProxyVisibility {
         Index index = WORLDS.get(world);
         if (index == null) return;
         retire(index, build.key);
+        index.pending.remove(build.key);
         index.staticRetries.remove(build.key);
         if (build.mask.isEmpty()) {
             if (index.requested.containsKey(build.key)) redraw(world, build.key);
@@ -177,6 +179,7 @@ public final class CriticalLoomProxyVisibility {
         if (index == null) return;
         long key = sectionKey(x, y, z);
         retire(index, key);
+        index.pending.remove(key);
         // An empty native section may have no meshing task at all. Retry a racing pre-mask
         // installation once, then wait for a block change, a new mask or a real build.
         if (index.requested.containsKey(key) && index.staticRetries.add(key)) redraw(world, key);
@@ -304,7 +307,19 @@ public final class CriticalLoomProxyVisibility {
             .put(CriticalGeometry.Voxel.positionKey(cell.x, cell.y, cell.z), cell);
     }
 
+    /** A group can straddle the camera edge. Never wait for a camera move to schedule the other half. */
+    public static synchronized Long pollRebuild(World world) {
+        Index index = WORLDS.get(world);
+        if (index == null || index.pending.isEmpty()) return null;
+        java.util.Iterator<Long> keys = index.pending.iterator();
+        Long next = keys.next();
+        keys.remove();
+        return next;
+    }
+
     private static void redraw(World world, long key) {
+        Index index = WORLDS.get(world);
+        if (index != null) index.pending.add(key);
         int x = (int) (key >> 38) << 4, y = (int) (key & 4095) << 4, z = (int) (key << 26 >> 38) << 4;
         // Dependencies are explicit. Mark the interior so vanilla's one-block padding stays in this section.
         world.markBlockRangeForRenderUpdate(x + 8, y + 8, z + 8, x + 8, y + 8, z + 8);

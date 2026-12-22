@@ -316,7 +316,7 @@ public final class CriticalVisualProfileFixture {
                     cameraY + 1,
                     cameraZ,
                     0f,
-                    -24f);
+                    -30f);
                 moved = moveRequest;
             }
             if (appliedRunning != wantRunning) {
@@ -533,8 +533,8 @@ public final class CriticalVisualProfileFixture {
             if (clientTicks < shotUntil) return;
             set(player, "rotationYaw|field_70177_z", stage == 0 ? 180f : 0f);
             set(player, "prevRotationYaw|field_70126_B", stage == 0 ? 180f : 0f);
-            set(player, "rotationPitch|field_70125_A", -24f);
-            set(player, "prevRotationPitch|field_70127_C", -24f);
+            set(player, "rotationPitch|field_70125_A", -30f);
+            set(player, "prevRotationPitch|field_70127_C", -30f);
             if (stage == -1) {
                 if (!visibleReady(clientWorld)) {
                     deadline("initial physical TESR/VBO", 900);

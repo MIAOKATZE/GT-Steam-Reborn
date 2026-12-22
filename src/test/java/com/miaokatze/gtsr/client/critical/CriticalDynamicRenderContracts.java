@@ -324,6 +324,10 @@ public final class CriticalDynamicRenderContracts {
             CriticalLoomProxyVisibility.refresh(anchor);
             java.util.Set<String> requested = java.util.Collections.singleton(group);
             CriticalLoomProxyVisibility.publishVisibleGroups(anchor, requested);
+            java.util.Set<Long> dirty = new java.util.HashSet<>();
+            for (Long key; (key = CriticalLoomProxyVisibility.pollRebuild(world)) != null;)
+                check(dirty.add(key), "one promotion per section transition");
+            check(dirty.size() == 2, "also promote the out-of-view half");
             Object left = new Object(), right = new Object();
             var firstBuild = CriticalLoomProxyVisibility.capture(world, 0, 0, 0);
             var delayed = CriticalLoomProxyVisibility.capture(world, 16, 0, 0);

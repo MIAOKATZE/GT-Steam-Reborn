@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.gtnewhorizons.angelica.rendering.celeritas.CeleritasWorldRenderer;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility.RestorationRequest;
+import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 
 import it.unimi.dsi.fastutil.longs.Long2ReferenceMap;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
@@ -44,6 +45,7 @@ public abstract class MachineVisualRestorationMixin {
     public abstract boolean isInShadowPass();
 
     private RenderSection gtsr$removedSection;
+    private long gtsr$lastCriticalTick = Long.MIN_VALUE;
 
     @Inject(method = "updateChunks", at = @At("HEAD"), require = 1)
     private void gtsr$mandatoryRestorations(boolean updateImmediately, CallbackInfo callback) {
@@ -69,6 +71,20 @@ public abstract class MachineVisualRestorationMixin {
             current.requestUpdate(ChunkUpdateType.IMPORTANT_REBUILD);
             sectionsRequestingUpdate.add(current);
             MachineVisualVisibility.restorationPromoted(request);
+        }
+        if (!CriticalLoomProxyVisibility.hasOwners() || world == null) return;
+        long tick = world.getTotalWorldTime();
+        if (gtsr$lastCriticalTick == tick) return;
+        gtsr$lastCriticalTick = tick;
+        for (int n = 0; n < 2; n++) {
+            Long key = CriticalLoomProxyVisibility.pollRebuild(world);
+            if (key == null) break;
+            int x = (int) (key >> 38), y = (int) (key & 4095), z = (int) (key << 26 >> 38);
+            RenderSection current = sectionByPosition.get(PositionUtil.packSection(x, y, z));
+            if (current == null || current.isDisposed()) continue;
+            invalidateCachedSectionData(current);
+            current.requestUpdate(ChunkUpdateType.IMPORTANT_REBUILD);
+            sectionsRequestingUpdate.add(current);
         }
     }
 
