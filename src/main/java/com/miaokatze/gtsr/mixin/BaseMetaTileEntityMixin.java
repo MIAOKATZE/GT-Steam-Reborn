@@ -59,7 +59,7 @@ public class BaseMetaTileEntityMixin implements MachineTerminalIdentity {
     @Inject(method = "onMachineBlockUpdate", at = @At("RETURN"), require = 1)
     private void gtsr$structureNativeUpdate(CallbackInfo ci) {
         BaseMetaTileEntity self = (BaseMetaTileEntity) (Object) this;
-        CenterClaims.tileChanged(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
+        CenterClaims.nativeUpdate(self.getWorld(), self.getXCoord(), self.getYCoord(), self.getZCoord());
     }
 
     @Inject(method = { "validate", "func_145829_t" }, at = @At("RETURN"), remap = false, require = 1)

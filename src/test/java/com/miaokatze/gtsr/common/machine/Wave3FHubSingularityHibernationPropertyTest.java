@@ -336,14 +336,10 @@ class Wave3FHubSingularityHibernationPropertyTest {
                     activePhaseMismatches++;
                 }
             } else {
-                // During post-construction hibernation, interval is strictly 400t instead of 100t.
-                boolean expectedHibernating = force || lastDiscoveryTick == Long.MIN_VALUE
-                    || now < lastDiscoveryTick
-                    || (now - lastDiscoveryTick >= SteadyStateGates.POST_CONSTRUCTION_HATCH_INTERVAL_TICKS);
                 assertEquals(
-                    expectedHibernating,
+                    force || lastDiscoveryTick == Long.MIN_VALUE || now < lastDiscoveryTick,
                     postDecision,
-                    "Post-construction hibernation must use 400t interval when complete, validated, and clean");
+                    "A commissioned journal wakes on a port event, not a timer");
             }
 
             if (postDecision) {

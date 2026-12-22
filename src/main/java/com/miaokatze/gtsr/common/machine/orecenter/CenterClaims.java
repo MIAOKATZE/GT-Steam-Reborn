@@ -365,7 +365,16 @@ public final class CenterClaims extends WorldSavedData {
     }
 
     /** TE insertion/removal and GT identity changes have no guaranteed block/metadata write. */
+    // GT broadcasts the recipient's coordinates, even when its block and tile did not change.
+    public static void nativeUpdate(World world, int x, int y, int z) {
+        tileChanged(world, x, y, z, false);
+    }
+
     public static void tileChanged(World world, int x, int y, int z) {
+        tileChanged(world, x, y, z, true);
+    }
+
+    private static void tileChanged(World world, int x, int y, int z, boolean identityEvent) {
         if (world == null || world.isRemote) return;
         CenterClaims data = WORLDS.get(world);
         if (data == null || FastPath.shouldSkipTileChanged(data.centerChunks.isEmpty())) return;
@@ -376,7 +385,7 @@ public final class CenterClaims extends WorldSavedData {
             if (at.slot == -2) {
                 WeakReference<CriticalMachineState> reference = data.criticals.get(at);
                 CriticalMachineState state = reference == null ? null : reference.get();
-                if (state != null) state.structureDependencyChanged(x, y, z);
+                if (identityEvent && state != null) state.structureDependencyChanged(x, y, z);
             } else {
                 WeakReference<CenterStructure> reference = data.centers.get(at);
                 CenterStructure center = reference == null ? null : reference.get();
@@ -405,7 +414,7 @@ public final class CenterClaims extends WorldSavedData {
             if (at.slot == -2) {
                 WeakReference<CriticalMachineState> reference = data.criticals.get(at);
                 CriticalMachineState state = reference == null ? null : reference.get();
-                if (state != null) state.structureChunkChanged();
+                if (state != null) state.structureChunkChanged(x, z);
             } else {
                 WeakReference<CenterStructure> reference = data.centers.get(at);
                 CenterStructure center = reference == null ? null : reference.get();

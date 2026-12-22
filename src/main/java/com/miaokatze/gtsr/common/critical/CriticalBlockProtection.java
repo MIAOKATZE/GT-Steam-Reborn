@@ -98,13 +98,15 @@ public final class CriticalBlockProtection {
     public static void recordRemoval(World world, int x, int y, int z, Block removed, int metadata) {
         if (world.isRemote || !(removed instanceof CriticalMaterials.MaterialBlock)
             && removed != gregtech.api.GregTechAPI.sBlockMachines) return;
-        ArrayDeque<OwnedWrite> writes = OWNED_WRITES.get();
-        if (writes != null && !writes.isEmpty()) {
-            for (OwnedWrite write : writes)
-                if (write.world == world && write.x == x && write.y == y && write.z == z) return;
-        }
-        CriticalWorldData.get(world)
+        if (!isOwnedWrite(world, x, y, z)) CriticalWorldData.get(world)
             .recordRemovedPlacement(world, x, y, z, removed, metadata);
+    }
+
+    static boolean isOwnedWrite(World world, int x, int y, int z) {
+        ArrayDeque<OwnedWrite> writes = OWNED_WRITES.get();
+        if (writes != null) for (OwnedWrite write : writes)
+            if (write.world == world && write.x == x && write.y == y && write.z == z) return true;
+        return false;
     }
 
     private static final class OwnedWrite {

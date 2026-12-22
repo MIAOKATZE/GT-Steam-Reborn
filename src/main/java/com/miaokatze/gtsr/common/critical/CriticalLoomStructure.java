@@ -39,6 +39,7 @@ public final class CriticalLoomStructure {
     }
 
     public static List<CriticalGeometry.Voxel> voxels(CriticalMachineState state) {
+        if (CriticalGeometry.isV2(state)) return CriticalGeometry.getLoom(state);
         return CriticalCompiledLayout.forState(state)
             .loomVoxels();
     }
@@ -155,8 +156,7 @@ public final class CriticalLoomStructure {
         boolean selector = host.isKindSelector();
         if (v2 && tile.getFrontFacing() != local.getControllerFacing(selector)) return false;
         CriticalLayoutDefinition layout = CriticalLayoutDefinition.forState(local);
-        List<CriticalGeometry.Voxel> loomVoxels = CriticalCompiledLayout.forState(local)
-            .loomVoxels();
+        List<CriticalGeometry.Voxel> loomVoxels = voxels(local);
         net.minecraftforge.common.util.ForgeDirection facing = CriticalStructureAlignment.horizontal(
             host.getLocalCriticalState()
                 .getStructureFacing());

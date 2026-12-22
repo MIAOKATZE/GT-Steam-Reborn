@@ -26,6 +26,70 @@ import net.minecraftforge.common.util.ForgeDirection;
  */
 class CriticalGeometryAndMonitorPropertyTest {
 
+    @Property(tries = 120)
+    void indexedRepairRetainsOtherFailuresAndUnknowns(@ForAll @IntRange(min = 4, max = 1024) int n) {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.primeConstruction(n);
+        for (int i = 0; i < 50; i++) monitor.cellChanged(n - 1);
+        monitor.cellChanged(0);
+        assertFalse(
+            monitor.tickSamples(
+                n,
+                x -> x == 0 ? CriticalStructureMonitor.Sample.BROKEN : CriticalStructureMonitor.Sample.UNLOADED));
+        assertEquals(2, monitor.getLastChecks());
+        assertTrue(monitor.hasKnownDamage());
+        monitor.cellChanged(n - 1);
+        assertFalse(monitor.tick(n, x -> true));
+        assertTrue(monitor.hasKnownDamage());
+        monitor.cellChanged(0);
+        assertTrue(monitor.tick(n, x -> true));
+        assertEquals(1, monitor.getLastChecks());
+        assertEquals(0, monitor.getCompletedRounds());
+        assertTrue(monitor.tick(n, x -> false));
+        assertEquals(0, monitor.getLastChecks());
+    }
+
+    @org.junit.jupiter.api.Test
+    void lostPlacementIsImmediateAndRetainsOtherEvidence() {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.primeConstruction(124961);
+        monitor.lostPlacement(101234);
+        assertTrue(monitor.hasKnownDamage());
+        assertFalse(monitor.tick(124961, i -> i != 101234));
+        assertEquals(1, monitor.getLastChecks());
+        monitor.cellChanged(6);
+        assertFalse(monitor.tick(124961, i -> true));
+        assertTrue(monitor.hasKnownDamage());
+        monitor.cellChanged(101234);
+        assertTrue(monitor.tick(124961, i -> true));
+        assertEquals(0, monitor.getCompletedRounds());
+    }
+
+    @org.junit.jupiter.api.Test
+    void busyFrontPortCannotStarveTailOrPublishAStaleSample() {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        int n = 124961;
+        monitor.restoreValidation(n);
+        int[] visits = new int[n];
+        for (int i = 0; i < 5000 && monitor.getCompletedRounds() == 0; i++) {
+            if (i % 5 == 0) monitor.cellChanged(0);
+            monitor.tick(n, x -> {
+                visits[x]++;
+                return true;
+            });
+        }
+        assertEquals(1, monitor.getCompletedRounds());
+        assertEquals(1, visits[n - 1]);
+        assertTrue(visits[0] >= 2);
+        monitor.cellChanged(9);
+        assertFalse(monitor.tick(n, x -> {
+            monitor.cellChanged(x);
+            return true;
+        }));
+        assertFalse(monitor.tick(n, x -> x != 9));
+        assertTrue(monitor.hasKnownDamage());
+    }
+
     @Provide
     Arbitrary<ForgeDirection> allDirectionsIncludingNull() {
         return Arbitraries.of(

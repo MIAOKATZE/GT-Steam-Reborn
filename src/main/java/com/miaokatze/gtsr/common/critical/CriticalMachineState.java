@@ -38,6 +38,7 @@ import com.miaokatze.gtsr.common.critical.recipe.CriticalRecipes;
 import com.miaokatze.gtsr.common.critical.recipe.RecipeMatch;
 
 import gregtech.api.interfaces.tileentity.IEnergyConnected;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 /** Live inputs stay in GT hatches; task escrow and pending delivery are saved in the controller NBT. */
 public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEnergyConnected {
@@ -457,6 +458,26 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     private final CriticalStructureMonitor structureMonitor = new CriticalStructureMonitor();
     private List<CriticalGeometry.Voxel> integrityOptionalPorts;
     private final BitSet placed = new BitSet();
+    private final BitSet constructionRechecks = new BitSet();
+    private boolean continuousConstruction;
+    private final Map<Long, IntArrayList> chunkCells = new java.util.HashMap<>();
+    private final Set<Long> manualLoomPositions = new java.util.HashSet<>();
+    private long portRevision;
+
+    public long portRevision() {
+        return portRevision;
+    }
+
+    public boolean hasStructureWatch() {
+        return claimsRegistered && claimsWorld == worldObj;
+    }
+
+    private void portsChanged(boolean loom) {
+        portRevision++;
+        hatchPortsCache = null;
+        if (gtMachine() != null) gtMachine().invalidateLoomValidation(loom);
+    }
+
     private final Map<CriticalGeometry.Voxel, Integer> voxelIndices = new IdentityHashMap<>();
     private final BitSet repairTargets = new BitSet();
     private List<List<CriticalGeometry.Voxel>> repairStages;
@@ -1100,7 +1121,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     void tickStructureMonitor() {
         if (worldObj == null || worldObj.isRemote || state != 2 && !(state == 4 && damageHighlightScanPending)) return;
         boolean footprintLoaded = areStructureChunksLoaded();
-        if (!footprintLoaded && structureValid) structureMonitor.pauseUnloaded();
+        // Empty foundation chunks gate production, but do not invalidate physical evidence.
         List<CriticalGeometry.Voxel> geometry = allVoxels();
         if (integrityOptionalPorts == null) integrityOptionalPorts = CriticalGeometry.optionalWorkPorts(this);
         boolean before = structureValid;
@@ -1143,7 +1164,6 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         net.minecraft.world.World world = worldObj;
         if (world == null) return true;
         CriticalLayoutDefinition def = CriticalLayoutDefinition.forState(this);
-        CriticalCompiledLayout compiled = CriticalCompiledLayout.get(def, getConfiguration());
         final boolean useChunkFastPath = world instanceof net.minecraft.world.WorldServer;
         NativeTileScan scan = new NativeTileScan(def, loomController, getStructureFacing(), xCoord, yCoord, zCoord) {
 
@@ -1200,6 +1220,13 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                     && missingNativeTile(world.getTileEntity(x, y, z));
             }
         };
+        if (state == 0 && loomJournalOwner && def.v2) {
+            for (CriticalGeometry.Voxel v : CriticalGeometry.getLoom(this))
+                if ((def.isHatch(v) || CriticalLayoutDefinition.isController(v)) && scan.pending(v.x, v.y, v.z))
+                    return true;
+            return false;
+        }
+        CriticalCompiledLayout compiled = CriticalCompiledLayout.get(def, getConfiguration());
         // Both indices already enforce the native role predicate, including optional ports.
         return scan.pending(compiled.hatchPorts())
             || scan.pending(compiled.voxels(CriticalCompiledLayout.Role.CONTROLLER));
@@ -1239,29 +1266,62 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     /** Precise dependency lookup, shared by block, metadata and TE lifecycle notifications. */
     public void structureDependencyChanged(int x, int y, int z) {
-        if (worldObj == null || worldObj.isRemote) return;
-        long position = CriticalGeometry.Voxel.positionKey(localBlockX(x, z), y - getOriginY(), localBlockZ(x, z));
-        Set<CriticalCompiledLayout.Role> roles = CriticalCompiledLayout.forState(this)
-            .roles(position);
+        if (worldObj == null || worldObj.isRemote || CriticalBlockProtection.isOwnedWrite(worldObj, x, y, z)) return;
+        int lx = localBlockX(x, z), ly = y - getOriginY(), lz = localBlockZ(x, z);
+        if (ly < 0 || ly >= getRegionHeight()) return;
+        long position = CriticalGeometry.Voxel.positionKey(lx, ly, lz);
+        if (state == 0 && loomJournalOwner && getGeometryVersion() == 2) {
+            if (manualLoomPositions.contains(position)) portsChanged(true);
+            return;
+        }
+        CriticalCompiledLayout layout = CriticalCompiledLayout.forState(this);
+        Set<CriticalCompiledLayout.Role> roles = layout.roles(position);
         if (geometryCache == null) allVoxels();
-        if (roles.isEmpty() && !protectionIndices.containsKey(position)) return;
-        structureMonitor.dependencyChanged();
-        structureValid = false;
+        Integer index = layout.roleIndex(position);
+        if (index == null) index = protectionIndices.get(position);
+        boolean auxiliary = usesSupplyHullUpgrade()
+            && (CriticalGeometry.supplyHullIndex(position) != null
+                || CriticalGeometry.supplyHullIndex(CriticalGeometry.Voxel.positionKey(lx, ly - 1, lz)) != null)
+            || usesSupplyTerraceCompatibility() && (CriticalGeometry.supplyTerraceIndex(position) != null
+                || CriticalGeometry.supplyTerraceIndex(CriticalGeometry.Voxel.positionKey(lx, ly - 1, lz)) != null);
+        boolean hostChanged = x == xCoord && y == yCoord && z == zCoord;
+        if (index == null && !auxiliary && !hostChanged) return;
         removalVerified = false;
-        if (gtMachine() != null) gtMachine().invalidateLoomValidation(
-            roles.contains(CriticalCompiledLayout.Role.LOOM) || roles.contains(CriticalCompiledLayout.Role.CONTROLLER));
+        boolean loom = hostChanged || roles.contains(CriticalCompiledLayout.Role.LOOM)
+            || roles.contains(CriticalCompiledLayout.Role.CONTROLLER);
+        if (index != null) {
+            recheck(index);
+            if (index < geometryCache.size() && CriticalLayoutDefinition.isSupplySupport(geometryCache.get(index))) {
+                auxiliary = true;
+                Integer above = layout.roleIndex(CriticalGeometry.Voxel.positionKey(lx, ly + 1, lz));
+                if (above != null) recheck(above);
+            }
+        }
+        if (loom || auxiliary || roles.contains(CriticalCompiledLayout.Role.HATCH)) portsChanged(loom);
     }
 
-    public void structureChunkChanged() {
+    private void recheck(int index) {
+        if (state == 1) constructionRechecks.set(index);
+        if (state == 2 || state == 4 && damageHighlightScanPending) {
+            structureMonitor.cellChanged(index);
+            structureValid = false;
+        }
+    }
+
+    public void structureChunkChanged(int cx, int cz) {
         chunkLoadedCache.invalidate();
-        structureMonitor.dependencyChanged();
-        structureValid = false;
-        if (gtMachine() != null) gtMachine().invalidateLoomValidation(true);
+        boolean loom = loomValidationChunksCache == null || loomValidationChunksCache.stream()
+            .anyMatch(pair -> pair.chunkXPos == cx && pair.chunkZPos == cz);
+        IntArrayList cells = chunkCells.get(chunkKey(cx, cz));
+        if (cells != null) {
+            for (int k = 0; k < cells.size(); k++) recheck(cells.getInt(k));
+        }
+        if (loom || cells != null) portsChanged(loom);
     }
 
     private void revokeGeometryValidation() {
         boolean before = structureValid;
-        structureMonitor.invalidate();
+        if (!structureMonitor.hasKnownDamage()) structureMonitor.invalidate();
         structureValid = false;
         if (before) changed();
     }
@@ -1687,7 +1747,10 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         jobFingerprint = modelFingerprint;
         constructionLedger.freezeJob(newEconomy);
         rebuildConstructionStages(geometryCache);
+        constructionRechecks.clear();
+        continuousConstruction = true;
         state = 1;
+        resetClaimsTracking();
         foundationRequired = isLoomJournalOwner();
         foundationModern = newEconomy != null && newEconomy.version() >= 5;
         foundationScheduleVersion = foundationModern ? CriticalFoundationChunk.VERSION : 0;
@@ -2068,6 +2131,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public void onChunkUnload() {
+        continuousConstruction = false;
         flushProtectionIfDirty();
         com.miaokatze.gtsr.common.machine.orecenter.CenterClaims.detachCritical(this);
         resetClaimsTracking();
@@ -2364,7 +2428,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             auxiliaryRepairTargets = null;
             auxiliaryRepairScanCursor = 0;
         }
-        structureMonitor.invalidate();
+        Integer index = protectionIndices.get(position);
+        structureMonitor.lostPlacement(index == null ? -1 : index);
         structureValid = false;
         markProtectionDirty();
         changed();
@@ -2544,14 +2609,28 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         }
         for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) addStructureChunk(chunks, x, z);
         addStructureChunk(chunks, xCoord >> 4, zCoord >> 4);
-        for (CriticalGeometry.Voxel voxel : allVoxels()) addStructureChunk(chunks, wx(voxel) >> 4, wz(voxel) >> 4);
+        chunkCells.clear();
+        List<CriticalGeometry.Voxel> geometry = allVoxels();
+        List<CriticalGeometry.Voxel> ports = CriticalGeometry.optionalWorkPorts(this);
+        for (int i = 0; i < geometry.size() + ports.size(); i++) {
+            CriticalGeometry.Voxel voxel = i < geometry.size() ? geometry.get(i) : ports.get(i - geometry.size());
+            int cx = wx(voxel) >> 4, cz = wz(voxel) >> 4;
+            long key = chunkKey(cx, cz);
+            if (!chunks.containsKey(key)) addStructureChunk(chunks, cx, cz);
+            chunkCells.computeIfAbsent(key, ignored -> new IntArrayList())
+                .add(i);
+        }
         loomChunksCache = Collections.unmodifiableList(new ArrayList<>(chunks.values()));
         return loomChunksCache;
     }
 
     private static void addStructureChunk(java.util.Map<Long, net.minecraft.world.ChunkCoordIntPair> chunks, int x,
         int z) {
-        chunks.put(((long) x << 32) ^ (z & 0xffffffffL), new net.minecraft.world.ChunkCoordIntPair(x, z));
+        chunks.put(chunkKey(x, z), new net.minecraft.world.ChunkCoordIntPair(x, z));
+    }
+
+    private static long chunkKey(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
     }
 
     private boolean ensureConstructionWindow(List<CriticalGeometry.Voxel> voxels, int start, int end) {
@@ -2569,6 +2648,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     /** Canonical physical coverage, without requesting or retaining chunk tickets. */
     public List<net.minecraft.world.ChunkCoordIntPair> getStructureFootprint() {
+        if (state == 0 && loomJournalOwner && getGeometryVersion() == 2) return manualChunks();
         return loomChunks();
     }
 
@@ -2586,23 +2666,30 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private boolean probeLoomChunksLoaded(net.minecraft.world.chunk.IChunkProvider provider) {
+        for (net.minecraft.world.ChunkCoordIntPair chunk : manualChunks())
+            if (!provider.chunkExists(chunk.chunkXPos, chunk.chunkZPos)) return false;
+        return true;
+    }
+
+    private List<net.minecraft.world.ChunkCoordIntPair> manualChunks() {
         if (loomValidationChunksCache == null) {
             java.util.Map<Long, net.minecraft.world.ChunkCoordIntPair> chunks = new java.util.LinkedHashMap<>();
             addStructureChunk(chunks, xCoord >> 4, zCoord >> 4);
-            for (CriticalGeometry.Voxel voxel : CriticalLoomStructure.voxels(this))
+            manualLoomPositions.clear();
+            for (CriticalGeometry.Voxel voxel : CriticalLoomStructure.voxels(this)) {
+                manualLoomPositions.add(voxel.positionKey());
                 addStructureChunk(chunks, wx(voxel) >> 4, wz(voxel) >> 4);
+            }
             loomValidationChunksCache = new ArrayList<>(chunks.values());
         }
-        for (net.minecraft.world.ChunkCoordIntPair chunk : loomValidationChunksCache)
-            if (!provider.chunkExists(chunk.chunkXPos, chunk.chunkZPos)) return false;
-        return true;
+        return loomValidationChunksCache;
     }
 
     public boolean areStructureChunksLoaded() {
         if (worldObj == null) return false;
         net.minecraft.world.chunk.IChunkProvider provider = worldObj.getChunkProvider();
         if (provider == null) return false;
-        if (!claimsRegistered || worldObj.isRemote) return probeStructureChunksLoaded(provider);
+        if (state == 0 || !claimsRegistered || worldObj.isRemote) return probeStructureChunksLoaded(provider);
         if (cachedChunkProvider != provider) {
             chunkLoadedCache.invalidate();
             cachedChunkProvider = provider;
@@ -3456,12 +3543,21 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (stage > maxStage) {
             state = 2;
             invalidateStructure();
-            // The paid placement journal and checked manual loom establish the initial result.
-            // Repairs and disk reloads never enter this construction-only handoff.
             integrityOptionalPorts = CriticalGeometry.optionalWorkPorts(this);
-            structureMonitor.primeConstruction(voxels.size() + integrityOptionalPorts.size());
-            structureValid = true;
-            completionValidationPending = false;
+            // Never trust a partial journal restored from disk or an invalidated paid placement.
+            if (continuousConstruction && knownDamagedPositions.isEmpty()
+                && matchesOptionalWorkPorts()
+                && forceLoomStructureCheck()
+                && ownsTask()
+                && jobFingerprint == modelFingerprint) {
+                structureMonitor.primeConstruction(voxels.size() + integrityOptionalPorts.size());
+                for (int idx = constructionRechecks.nextSetBit(0); idx
+                    >= 0; idx = constructionRechecks.nextSetBit(idx + 1)) structureMonitor.cellChanged(idx);
+                structureValid = constructionRechecks.isEmpty();
+            }
+            continuousConstruction = false;
+            constructionRechecks.clear();
+            completionValidationPending = !structureValid;
             status = "建造完成";
             changed();
             return;
@@ -3591,7 +3687,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     private void supplyOwnershipChanged() {
-        hatchPortsCache = null;
+        portsChanged(false);
         markProtectionDirty();
         markDirty();
     }
@@ -3804,6 +3900,9 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         supplyHullCursor = supplyHullBlocker = 0;
         if (getGeometryVersion() == 2) {
             v2LayoutRevision = Math.max(33, v2LayoutRevision);
+            loomChunksCache = loomValidationChunksCache = null;
+            chunkCells.clear();
+            chunkLoadedCache.invalidate();
             geometryCache = null;
             hatchPortsCache = null;
         }
@@ -4570,6 +4669,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         paidStageCache.clear();
         voxelIndices.clear();
         structureMonitor.reset();
+        continuousConstruction = false;
+        constructionRechecks.clear();
         integrityOptionalPorts = null;
         structureValid = false;
         resourceNbtQuarantine = n.hasKey("resourceNbtQuarantine", 10)

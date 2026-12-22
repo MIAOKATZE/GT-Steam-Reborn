@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.critical;
 
+import java.util.BitSet;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 
@@ -29,7 +30,18 @@ public final class CriticalStructureMonitor {
     private long revision;
     private boolean valid, roundClean = true;
     private boolean knownBroken;
-    private boolean roundUnloaded;
+    private final BitSet rechecks = new BitSet();
+    private final BitSet missing = new BitSet();
+    private final BitSet unavailable = new BitSet();
+    private boolean fullRound = true;
+
+    private void clearSamples() {
+        rechecks.clear();
+        missing.clear();
+        unavailable.clear();
+        fullRound = true;
+    }
+
     private boolean initialSweep = true;
     private Status status = Status.PENDING;
     private long completedRounds;
@@ -40,12 +52,12 @@ public final class CriticalStructureMonitor {
         valid = false;
         roundClean = true;
         knownBroken = false;
-        roundUnloaded = false;
+        clearSamples();
         initialSweep = true;
         status = Status.PENDING;
     }
 
-    /** Trust only a just-finished paid construction; the next ordinary sweep starts at zero. */
+    /** Seed a verified construction. Later changes require fresh evidence at their exact indices. */
     void primeConstruction(int total) {
         reset();
         completedRounds = 0;
@@ -70,6 +82,36 @@ public final class CriticalStructureMonitor {
         status = Status.BROKEN;
     }
 
+    /** Retain the verified prefix. Changes behind the cursor are sampled again before publication. */
+    void cellChanged(int index) {
+        if (index < 0 || index >= count) return; // An uninitialised layout is always swept in full.
+        if (!initialSweep) {
+            if (!roundClean) {
+                requestFastSweep();
+            } else {
+                initialSweep = true;
+                fullRound = false;
+                cursor = count;
+            }
+        }
+        if (index < cursor) rechecks.set(index);
+        revision++;
+        valid = false;
+        status = knownBroken ? Status.BROKEN : Status.PENDING;
+    }
+
+    /** The durable ownership journal has already witnessed a removal, even if the block is replaced. */
+    void lostPlacement(int index) {
+        if (index < 0 || index >= count) {
+            invalidate();
+            return;
+        }
+        cellChanged(index);
+        missing.set(index);
+        knownBroken = true;
+        status = Status.BROKEN;
+    }
+
     /** Dependency changes are inconclusive until sampled; never invent damage from an event alone. */
     public void dependencyChanged() {
         requestFastSweep();
@@ -82,7 +124,7 @@ public final class CriticalStructureMonitor {
         cursor = lastChecks = 0;
         revision++;
         roundClean = true;
-        roundUnloaded = false;
+        clearSamples();
         initialSweep = true;
     }
 
@@ -96,7 +138,7 @@ public final class CriticalStructureMonitor {
             cursor = 0;
             revision++;
             roundClean = true;
-            roundUnloaded = false;
+            clearSamples();
         }
         lastChecks = 0;
         valid = false;
@@ -126,36 +168,40 @@ public final class CriticalStructureMonitor {
         }
         // Stable verdicts are invalidated by indexed world/native lifecycle events, not a periodic full sweep.
         if (!initialSweep) return valid;
-        status = knownBroken ? Status.BROKEN : roundUnloaded ? Status.UNLOADED : valid ? Status.VALID : Status.PENDING;
+        status = knownBroken ? Status.BROKEN
+            : !unavailable.isEmpty() ? Status.UNLOADED : valid ? Status.VALID : Status.PENDING;
         int budget = Math.min(MAX_INITIAL_CHECKS_PER_TICK, Math.max(0, maxChecks));
         long deadline = System.nanoTime() + INITIAL_SCAN_NANOS;
         long scanningRevision = revision;
-        for (int i = 0; i < budget && cursor < count; i++) {
-            Sample sample = samples.apply(cursor);
-            // A callback can mutate a dependency while sampling. Never publish its obsolete round.
+        int nextDirty = 0;
+        for (int i = 0; i < budget; i++) {
+            int index = cursor < count ? cursor : rechecks.nextSetBit(nextDirty);
+            if (index < 0) break;
+            Sample sample = samples.apply(index);
             if (scanningRevision != revision) return false;
-            cursor++;
+            if (cursor < count) cursor++;
+            else {
+                rechecks.clear(index);
+                nextDirty = index + 1;
+            }
             lastChecks++;
-            if (sample == Sample.UNLOADED) {
-                // Keep visiting loaded cells: an early unknown chunk must not hide later real damage.
-                roundUnloaded = true;
+            unavailable.set(index, sample == Sample.UNLOADED);
+            // A temporarily missing GT tile cannot disprove damage already seen at the same cell.
+            if (sample != Sample.UNLOADED) missing.set(index, sample == Sample.BROKEN);
+            if (sample != Sample.MATCH) {
                 valid = false;
-                initialSweep = true;
+                knownBroken |= sample == Sample.BROKEN;
                 status = knownBroken ? Status.BROKEN : Status.UNLOADED;
             }
-            if (sample == Sample.BROKEN) invalidate();
-            if (initialSweep && (lastChecks & 31) == 0 && System.nanoTime() >= deadline) break;
+            if ((lastChecks & 31) == 0 && System.nanoTime() >= deadline) break;
         }
-        if (cursor == count) {
-            valid = roundClean && !roundUnloaded;
-            knownBroken = !roundClean || roundUnloaded && knownBroken;
-            status = knownBroken ? Status.BROKEN : roundUnloaded ? Status.UNLOADED : Status.VALID;
-            roundClean = true;
+        if (cursor == count && rechecks.isEmpty()) {
+            valid = roundClean && missing.isEmpty() && unavailable.isEmpty();
+            knownBroken = !roundClean || !missing.isEmpty() || !unavailable.isEmpty() && knownBroken;
+            status = knownBroken ? Status.BROKEN : !unavailable.isEmpty() ? Status.UNLOADED : Status.VALID;
             cursor = 0;
-            completedRounds++;
-            // Completed unknown rounds wait for availability events rather than repeatedly scanning geometry.
+            if (fullRound) completedRounds++;
             initialSweep = false;
-            roundUnloaded = false;
         }
         return valid;
     }

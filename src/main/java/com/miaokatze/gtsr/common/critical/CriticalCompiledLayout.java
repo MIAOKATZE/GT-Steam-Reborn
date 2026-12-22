@@ -31,6 +31,7 @@ public final class CriticalCompiledLayout {
     private final List<CriticalGeometry.Voxel> voxels, loom, plugins, optionalPorts, hatchPorts;
     private final Map<Role, List<CriticalGeometry.Voxel>> roleVoxels;
     private final Map<Long, Set<Role>> roles;
+    private final Map<Long, Integer> roleIndices = new java.util.HashMap<>();
     private final int top, loomTop;
 
     private CriticalCompiledLayout(CriticalLayoutDefinition layout, CriticalConfiguration config) {
@@ -66,7 +67,8 @@ public final class CriticalCompiledLayout {
         Map<Long, Set<Role>> byPosition = new LinkedHashMap<>();
         List<CriticalGeometry.Voxel> all = new ArrayList<>(ordered);
         all.addAll(optionalPorts);
-        for (CriticalGeometry.Voxel voxel : all) {
+        for (int indexInScan = 0; indexInScan < all.size(); indexInScan++) {
+            CriticalGeometry.Voxel voxel = all.get(indexInScan);
             int mask = 0;
             if (CriticalLayoutDefinition.isLoom(voxel)) mask |= 1 << Role.LOOM.ordinal();
             if (CriticalLayoutDefinition.isController(voxel)) mask |= 1 << Role.CONTROLLER.ordinal();
@@ -78,7 +80,10 @@ public final class CriticalCompiledLayout {
             if (CriticalLayoutDefinition.isPaidChamber(voxel)) mask |= 1 << Role.PAID_CHAMBER.ordinal();
             for (Role role : ROLE_VALUES) if ((mask & 1 << role.ordinal()) != 0) index.get(role)
                 .add(voxel);
-            if (mask != 0) byPosition.put(voxel.positionKey(), ROLE_SETS.get(mask));
+            if (mask != 0) {
+                byPosition.put(voxel.positionKey(), ROLE_SETS.get(mask));
+                roleIndices.put(voxel.positionKey(), indexInScan);
+            }
         }
         for (Role role : ROLE_VALUES) index.put(role, Collections.unmodifiableList(index.get(role)));
         roleVoxels = Collections.unmodifiableMap(index);
@@ -135,6 +140,10 @@ public final class CriticalCompiledLayout {
 
     public List<CriticalGeometry.Voxel> voxels(Role role) {
         return roleVoxels.get(role);
+    }
+
+    Integer roleIndex(long position) {
+        return roleIndices.get(position);
     }
 
     public Set<Role> roles(long position) {

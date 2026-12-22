@@ -63,7 +63,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     public static final class SteadyStateGates {
 
         public static final int HATCH_DISCOVERY_INTERVAL_TICKS = 100;
-        public static final int POST_CONSTRUCTION_HATCH_INTERVAL_TICKS = 400;
         public static final int RESULT_NONE = 0;
         public static final int RESULT_INSUFFICIENT_POWER = 1;
         public static final int RESULT_SUCCESSFUL = 2;
@@ -93,7 +92,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             boolean structureValidated, boolean recovering, boolean hasCachedPorts) {
             if (force || dirty || !sameOwner || cachedRevision != currentRevision) return true;
             if (lastDiscoveryTick == Long.MIN_VALUE || nowTick < lastDiscoveryTick) return true;
-            int interval = canHibernatePostConstruction(
+            return !canHibernatePostConstruction(
                 journalState,
                 structureValidated,
                 recovering,
@@ -101,8 +100,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
                 sameOwner,
                 cachedRevision,
                 currentRevision,
-                hasCachedPorts) ? POST_CONSTRUCTION_HATCH_INTERVAL_TICKS : HATCH_DISCOVERY_INTERVAL_TICKS;
-            return nowTick - lastDiscoveryTick >= interval;
+                hasCachedPorts) && nowTick - lastDiscoveryTick >= HATCH_DISCOVERY_INTERVAL_TICKS;
         }
 
         public static boolean shouldUpdateActive(boolean currentActive, boolean desiredActive) {
@@ -541,7 +539,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         rev = (rev << 16) | (current.getV2LayoutRevision() & 0xFFFFL);
         rev = (rev << 1) | (current.isLoomJournalOwner() ? 1L : 0L);
         rev = (rev << 8) | (current.getConfiguration().kind.ordinal() & 0xFFL);
-        return rev;
+        return 31 * rev + current.portRevision();
     }
 
     private void discoverHatches(boolean force) {
@@ -772,8 +770,9 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
 
     @Override
     public void onMachineBlockUpdate() {
-        super.onMachineBlockUpdate();
-        invalidateLoomValidation(true);
+        // Our journal receives exact chunk writes and tile lifecycle events. GT's recursive
+        // neighbour notice has no source position. Preserve native startup and explicit checks.
+        if (!getCriticalState().hasStructureWatch()) super.onMachineBlockUpdate();
     }
 
     public boolean forceLoomStructureCheck() {

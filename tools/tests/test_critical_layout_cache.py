@@ -105,7 +105,8 @@ public final class CriticalLayoutCacheContract {
         immutable(()->current.voxels().clear()); immutable(()->current.hatchPorts().clear());
         immutable(()->current.roles(CriticalGeometry.Voxel.positionKey(50,5,34)).clear());
         CriticalCompiledLayout legacy=CriticalCompiledLayout.get(layout(25,true),config);
-        require(legacy.voxels().get(1).model.equals("v2_v30_sun"),"legacy paid coordinate ownership");
+        require(legacy==CriticalCompiledLayout.get(layout(25,false),config)
+            && legacy.voxels().get(0).model.equals("v2_v25_loom"),"obsolete selector cannot override manual loom ownership");
         require(CriticalCompiledLayout.get(layout(28,false),config)==
             CriticalCompiledLayout.get(layout(29,false),config),"equivalent revision cache key");
         require(CriticalCompiledLayout.get(layout(29,false),config)!=

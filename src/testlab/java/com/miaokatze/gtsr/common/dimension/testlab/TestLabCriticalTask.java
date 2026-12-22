@@ -67,6 +67,9 @@ public final class TestLabCriticalTask implements TestLabTask {
         LOOM,
         TRACK,
         CONSTRUCT,
+        WATCH,
+        OBSTRUCT,
+        RESTORE,
         PREPARE,
         RECHECK,
         RUN
@@ -111,6 +114,58 @@ public final class TestLabCriticalTask implements TestLabTask {
     private GTRecipe fusionRecipe;
     private ItemStack circuitBefore;
     private int foundationPhases, constructionStages, sustainTicks;
+    private long watchRevision, watchRounds;
+    private com.miaokatze.gtsr.common.critical.CriticalStructureMonitor monitor;
+    private CriticalGeometry.Voxel testPort;
+    private int adjacentX, adjacentY, adjacentZ;
+
+    private void startWatch(WorldServer world) throws Exception {
+        Field field = CriticalMachineState.class.getDeclaredField("structureMonitor");
+        field.setAccessible(true);
+        monitor = (com.miaokatze.gtsr.common.critical.CriticalStructureMonitor) field.get(state);
+        watchRevision = state.portRevision();
+        watchRounds = monitor.getCompletedRounds();
+        testPort = state.getResourceHatchPorts()
+            .stream()
+            .filter(CriticalStructures::isOptionalWorkPort)
+            .findFirst()
+            .orElseThrow(IllegalStateException::new);
+        for (ForgeDirection dir : ForgeDirection.VALID_DIRECTIONS) {
+            adjacentX = tile.getXCoord() + dir.offsetX;
+            adjacentY = tile.getYCoord() + dir.offsetY;
+            adjacentZ = tile.getZCoord() + dir.offsetZ;
+            if (!world.isAirBlock(adjacentX, adjacentY, adjacentZ)) continue;
+            TestLabFixtures.track(world, adjacentX, adjacentY, adjacentZ);
+            return;
+        }
+        throw new IllegalStateException("No adjacent test position");
+    }
+
+    private void perturb(WorldServer world, int tick) {
+        switch (tick % 40) {
+            case 1:
+                world.setBlock(adjacentX, adjacentY, adjacentZ, net.minecraft.init.Blocks.stone);
+                break;
+            case 11:
+            case 31:
+                world.setBlockToAir(adjacentX, adjacentY, adjacentZ);
+                break;
+            case 21:
+                TestLabFixtures.machine(
+                    world,
+                    adjacentX,
+                    adjacentY,
+                    adjacentZ,
+                    ItemList.Hatch_Input_IV.get(1)
+                        .getItemDamage());
+                break;
+            default:
+                return;
+        }
+        gregtech.api.GregTechAPI.causeMachineUpdate(world, adjacentX, adjacentY, adjacentZ);
+        ((gregtech.api.metatileentity.BaseMetaTileEntity) tile).onMachineBlockUpdate();
+    }
+
     private long suppliedEnergy, lastStoredEnergy;
 
     public TestLabCriticalTask(String kind) {
@@ -218,10 +273,45 @@ public final class TestLabCriticalTask implements TestLabTask {
                 // A cured foundation survives fixture regeneration and is legitimately reusable.
                 // Keep its observed phase mask as evidence; require all six new body/equipment stages.
                 if ((constructionStages & 1008) != 1008) return result(TestLabReport.Status.FAIL, "未观察到六个主体设备阶段");
-                if (loomOnly)
-                    return result(TestLabReport.Status.PASS, "织机施工功能：真实手搭织机→正常净空/施工journal→目标SUN结构校验完成；未声明SUN生产通过");
-                phase = Phase.PREPARE;
+                startWatch(world);
+                phaseStarted = elapsedTicks;
+                phase = Phase.WATCH;
                 return null;
+            case WATCH:
+                int watchTicks = elapsedTicks - phaseStarted;
+                perturb(world, watchTicks);
+                if (state.portRevision() != watchRevision || !state.isStructureValidated()
+                    || monitor.getLastChecks() != 0
+                    || monitor.getCompletedRounds() != watchRounds)
+                    return result(TestLabReport.Status.FAIL, "相邻方块导致织机或主体复核 tick=" + watchTicks);
+                if (watchTicks < (loomOnly ? 1200 : 80)) return null;
+                if (loomOnly) {
+                    world.setBlock(
+                        state.blockWorldX(testPort),
+                        state.blockWorldY(testPort.y),
+                        state.blockWorldZ(testPort),
+                        net.minecraft.init.Blocks.stone);
+                    phase = Phase.OBSTRUCT;
+                    phaseStarted = elapsedTicks;
+                } else phase = Phase.PREPARE;
+                return null;
+            case OBSTRUCT:
+                if (elapsedTicks - phaseStarted < 2) return null;
+                if (state.isStructureValidated() || !state.hasKnownStructureDamage())
+                    return result(TestLabReport.Status.FAIL, "未发现工作仓口堵塞");
+                world.setBlockToAir(
+                    state.blockWorldX(testPort),
+                    state.blockWorldY(testPort.y),
+                    state.blockWorldZ(testPort));
+                phaseStarted = elapsedTicks;
+                phase = Phase.RESTORE;
+                return null;
+            case RESTORE:
+                if (elapsedTicks - phaseStarted < 2) return null;
+                if (!state.isStructureValidated() || state.hasKnownStructureDamage()
+                    || monitor.getCompletedRounds() != watchRounds)
+                    return result(TestLabReport.Status.FAIL, "工作仓口未局部恢复");
+                return result(TestLabReport.Status.PASS, "手搭、施工、配对、1200 tick 相邻更新零扫描、堵塞及局部恢复通过");
             case PREPARE:
                 TestLabReport.Result prepared = prepare(world);
                 if (prepared != null) return prepared;
@@ -229,19 +319,23 @@ public final class TestLabCriticalTask implements TestLabTask {
                 phaseStarted = elapsedTicks;
                 return null;
             case RECHECK:
-                // Placing real ports invalidates the whole-machine proof, independently of the loom check.
+                // The new ports must be verified before production.
                 if (state.hasKnownStructureDamage()) return result(TestLabReport.Status.FAIL, "装仓后确认结构损坏");
                 if (!state.isStructureValidated()) {
                     if (elapsedTicks - phaseStarted >= PORT_RECHECK_TIMEOUT_TICKS)
                         return result(TestLabReport.Status.FAIL, "装仓后整机结构复核超时");
                     return null;
                 }
+                if (monitor.getCompletedRounds() != watchRounds)
+                    return result(TestLabReport.Status.FAIL, "读档或装仓后的复核次数异常");
                 if (!state.setEnabled(player, true)) return result(TestLabReport.Status.FAIL, "结构复核后未能启用生产");
                 production += " structureRecheckTicks=" + (elapsedTicks - phaseStarted);
                 phase = Phase.RUN;
                 phaseStarted = elapsedTicks;
                 return null;
             case RUN:
+                if (elapsedTicks - phaseStarted <= 80) perturb(world, elapsedTicks - phaseStarted);
+                if (monitor.getCompletedRounds() != watchRounds) return result(TestLabReport.Status.FAIL, "装仓或生产触发全扫");
                 if (!state.isStructureValidated()) return result(TestLabReport.Status.FAIL, "生产期真实结构失效");
                 if (kind == CriticalMachineKind.SUN) {
                     if (state.runtimeSnapshot()
@@ -420,6 +514,9 @@ public final class TestLabCriticalTask implements TestLabTask {
             energy.setBoolean("solarSaltMode", false);
             energy.setBoolean("solarPlasmaMode", false);
             state.readFromNBT(fixture);
+            // A persisted journal must prove the entire layout once. No other phase may do so.
+            if (state.isStructureValidated()) throw new IllegalStateException("Unverified reload was trusted");
+            watchRounds++;
         } else {
             // Refuse even a test UUID that somebody has explicitly joined to a different team.
             if (!TestLabFixtures.OWNER.equals(SpaceProjectManager.getLeader(TestLabFixtures.OWNER)))
@@ -656,7 +753,6 @@ public final class TestLabCriticalTask implements TestLabTask {
                     .getItemDamage());
             if (!state.isStandardHatch(port))
                 throw new IllegalStateException("Canonical work port rejected " + item.name());
-            machine.forceLoomStructureCheck();
             return hatch;
         }
         throw new IllegalStateException("No empty canonical work port accepts " + item.name());
@@ -859,6 +955,8 @@ public final class TestLabCriticalTask implements TestLabTask {
             + machine.isLoomGeometryValid()
             + " stage="
             + state.getStage()
+            + " fullSweeps="
+            + (monitor == null ? -1 : monitor.getCompletedRounds())
             + " observedFoundationPhases="
             + foundationPhases
             + " observedConstructionStages="
