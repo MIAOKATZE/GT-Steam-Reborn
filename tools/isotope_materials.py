@@ -17,6 +17,7 @@ LEGACY = {
     "msr_naquadria_irradiated_metal_suspension", "msr_tiberium_irradiated_metal_suspension",
     "msr_makeup_salt",
 }
+RETAINED = {"nuclide_putarget"}
 SYMBOLS = """H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb
  Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os
  Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf""".split()
@@ -39,6 +40,16 @@ PROCESS = {
     "nuclide_feedli": ("Lithium Leachate", ""),
     "nuclide_stellar_anchor": ("Stellar Isotope Anchor Crystal", ""),
     "molten_be": ("Molten Beryllium", "Be"),
+    "nuclide_naq_u_target": ("Uranium-Doped Naquadah Target", "Nq·²³⁸U"),
+    "nuclide_naq_excited": ("Excited Naquadah", "Nqᵐ"),
+    "nuclide_tib_u_target": ("Uranium-Naquadria Lattice Target", "Nq*·²³⁸U"),
+    "nuclide_tib_meta": ("Metastable Tiberium Precursor", "Tibᵐ"),
+    "nuclide_tr_meta": ("Metastable Tritanium Precursor", "Trᵐ"),
+    "nuclide_nt_meta": ("Degenerate Neutronium Precursor", "Ntᵐ"),
+}
+PROMOTED_TO_DECAY = {
+    "nuclide_tc99m", "nuclide_ho166m", "nuclide_ta180m",
+    "nuclide_ir192m2", "nuclide_hf178m2", "nuclide_lu177m",
 }
 COMPOUNDS = {
     "msr_anhydrous_kf": "KF", "msr_crude_caesium_carbonate": "Cs₂CO₃",
@@ -58,9 +69,11 @@ def chemistry(key, slot):
     symbol = atom[2].capitalize()
     z = SYMBOLS.index(symbol) + 1
     mass = atom[3] + (atom[4] or "")
-    prefix = "Molten " if atom[1] else "Critical " if atom[5] else "Solid " if solid else ""
-    name = prefix + NAMES[z - 1] + " " + mass
-    return name, mass.translate(SUPER) + symbol, z, int(atom[3]) - z
+    sharp = bool(atom[5] and (slot.get("formula", "").endswith("#") or "#" in slot.get("name", "")))
+    prefix = "Molten " if atom[1] else "" if sharp else "Critical " if atom[5] else "Solid " if solid else ""
+    name = prefix + NAMES[z - 1] + " " + mass + ("#" if sharp else "")
+    formula = mass.translate(SUPER) + symbol + ("#" if sharp else "")
+    return name, formula, z, int(atom[3]) - z
 
 
 def assemble(pages, workbench):
@@ -77,8 +90,8 @@ def assemble(pages, workbench):
     labels = {"zh_CN": {}, "en_US": {}}
     families = {s["key"]: family for family, specs in data.items() for s in specs if family != "metals"}
     specs = {s["key"]: s for rows in data.values() for s in rows}
-    if families.keys() - slots.keys() != LEGACY:
-        raise ValueError("Review registry migration for " + str((families.keys() - slots.keys()) ^ LEGACY))
+    if families.keys() - slots.keys() != LEGACY | RETAINED:
+        raise ValueError("Review registry migration for " + str((families.keys() - slots.keys()) ^ (LEGACY | RETAINED)))
     for key in LEGACY:
         specs[key]["legacy"] = True
     for key in sorted(slots.keys() - metals - DEVICES):
@@ -86,16 +99,23 @@ def assemble(pages, workbench):
         plan = catalog[PREFIX + key]["plan"]
         family = "fluids" if slot["kind"] == "fluid" else "decays" if key in decays else "powders"
         en, formula, z, n = chemistry(key, slot)
-        if slot.get("formula") and formula != slot["formula"]:
+        if slot.get("formula") and formula != slot["formula"] and formula.rstrip("#") != slot["formula"]:
             raise ValueError((key, slot["formula"], formula))
         rgb = int(plan["rgb"][1:], 16)
         radio = bool(plan.get("radioactive"))
         if key in specs:
             if families[key] != family:
-                raise ValueError("Changed registry type: " + key)
-            spec = specs[key]
-            if spec["rgb"] != rgb or bool(spec["radiation"]) != radio:
-                raise ValueError("Review color or radiation for " + key)
+                if key in PROMOTED_TO_DECAY and families[key] == "powders" and family == "decays":
+                    old = specs[key]
+                    data["powders"] = [s for s in data["powders"] if s["key"] != key]
+                    spec = dict(key=key, name=old["name"], rgb=old["rgb"], radiation=old["radiation"])
+                    data["decays"].append(spec)
+                    specs[key] = spec
+                    families[key] = "decays"
+                else:
+                    raise ValueError("Changed registry type: " + key)
+            else:
+                spec = specs[key]
             if family == "powders" and z and (spec["protons"], spec["neutrons"]) != (z, n):
                 raise ValueError("Wrong isotope mass or charge: " + key)
             if family == "fluids" and spec["gas"] != (plan["phase"] == "gas"):
@@ -120,7 +140,9 @@ def assemble(pages, workbench):
             row = decays[key]
             target, = row["outputs"]
             # GT does not have enums for electron capture or isomeric transition.
-            mode = "BetaMinus" if row["reaction"]["type"].startswith("β⁻") else "Unknown"
+            rtype = row["reaction"]["type"]
+            mode = ("Alpha" if rtype.startswith("α") or spec.get("mode") == "Alpha"
+                    else "BetaMinus" if rtype.startswith("β⁻") else "Unknown")
             seconds, = (c["value"] for c in row["nativeConditions"] if c["key"] == "half-life")
             spec.update(mode=mode, seconds=seconds, target=target["registry"].removeprefix(PREFIX),
                         meta=target.get("meta", 0))

@@ -104,7 +104,7 @@ class IsotopeContracts(unittest.TestCase):
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},
-                         dict(fluids=339, powders=239, decays=131, metals=18))
+                         dict(fluids=339, powders=240, decays=142, metals=18))
         specs = list(itertools.chain.from_iterable(data.values()))
         for field in ("key", "name"):
             self.assertEqual(len(specs), len({s[field].lower() for s in specs}))
@@ -120,17 +120,17 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(sum(not r.get("legacy") for r in rows), 1092)
+        self.assertEqual(sum(not r.get("legacy") for r in rows), 1145)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual({a["id"] for a in read("reactor")["assembly"]}, {"shield", "constraint", "crown_casting"})
         self.assertEqual({r["id"] for r in rows if r["map"] == "assemblerRecipes"}, {
             "gtsr:isotope/device-box", "gtsr:isotope/device-decay-warehouse", "gtsr:isotope/r4-anchor",
-            "gtsr:stellar/p2-crit-stellar-anchor"})
+            "gtsr:stellar/p2-crit-stellar-anchor", "gtsr:assembler/r6-synth-critical-singularity"})
         self.assertNotIn("singularity_neutron_source", {p["key"] for r in rows for p in r["outputs"]})
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation", "proton", "fusionRecipes", "decay")],
-                         [24, 51, 191, 51, 82, 134])
+                         [24, 58, 209, 65, 82, 145])
         windows = collections.defaultdict(list)
         chances = collections.Counter()
         for r in rows:
@@ -150,7 +150,7 @@ class IsotopeContracts(unittest.TestCase):
                 windows[r["map"], source["key"], source.get("meta", 0)].append((lo, hi))
             for result in r["outputs"]:
                 chance = result.get("chance", 10000)
-                self.assertTrue(0 < chance < 9500 or chance == 10000)
+                self.assertTrue(0 < chance <= 9500 or chance == 10000)
                 if not proton:
                     chances[result.get("fluid", False), chance < 10000] += 1
             if len(r["outputs"]) == 1:
@@ -160,8 +160,13 @@ class IsotopeContracts(unittest.TestCase):
                     self.assertEqual(source["amount"], result["amount"])
                 else:
                     volume = source if source.get("fluid") else result
-                    self.assertEqual(volume["amount"], {"nuclide_hg194": 144, "msr_helium_4": 2000}.get(volume["key"], 1000))
-        self.assertEqual(chances, {(False, True): 44, (True, True): 11, (True, False): 27, (False, False): 128})
+                    self.assertEqual(volume["amount"], {
+                        "nuclide_hg194": 144,
+                        "molten.curium": 144,
+                        "molten.metastable oganesson": 144,
+                        "msr_helium_4": 2000,
+                    }.get(volume["key"], 1000))
+        self.assertEqual(chances, {(False, True): 49, (True, True): 11, (True, False): 27, (False, False): 142})
         for key, spans in windows.items():
             ordered = sorted(spans)
             for left, right in zip(ordered, ordered[1:]):
