@@ -46,7 +46,7 @@ public final class MachineVisualClient {
     public static long framesReceived, framesRejected, subscriptionRequests, renderCalls, renderedCubes;
     /** Completed Tessellator submissions and their returned byte counts; these are not GPU timer measurements. */
     public static long motionSubmissions, motionSubmittedBytes, restorationSubmissions, restorationSubmittedBytes;
-    public static long motionMeshCompiles, motionMeshReplays, motionMeshDeferred, motionMeshEmpty;
+    public static long motionMeshCompiles, motionMeshReplays, motionMeshDeferred, motionMeshEmpty, motionMeshFailures;
     public static int heldMotionMembers, heldMotionGroups, motionMemberLimit, motionGroupLimit;
     public static long budgetDeferredHosts, budgetRotations;
     public static int registeredHosts, waitingHosts, retiringHosts;
@@ -74,7 +74,10 @@ public final class MachineVisualClient {
         MachineVisualVisibility.register();
         ((net.minecraft.client.resources.IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager()).registerReloadListener(manager -> {
-                for (Entry entry : ENTRIES.values()) MachineVisualRenderer.clearMesh(entry);
+                for (Entry entry : ENTRIES.values()) {
+                    entry.failedMask = 0;
+                    MachineVisualRenderer.clearMesh(entry);
+                }
                 for (Entry entry : RETIRING.values()) MachineVisualRenderer.clearMesh(entry);
             });
     }
@@ -247,6 +250,9 @@ public final class MachineVisualClient {
             else if (entry.mask != 0 && canRetainMotion(entry, fresh)) {
                 entry.candidateMask = entry.mask & ~entry.restoringMask;
             }
+            // Do not spin on a material that emitted no vertices or failed native allocation.
+            entry.failedMask &= entry.candidateMask;
+            entry.candidateMask &= ~entry.failedMask;
             if (!entry.definition.groups.isEmpty()) motion.add(entry);
             if (fresh) com.miaokatze.gtsr.client.workeffects.WorkEffectParticles.tick(entry.host, tick);
         }
@@ -580,7 +586,7 @@ public final class MachineVisualClient {
             lastRenderFrame = Long.MIN_VALUE;
         double rotorSpeed, rotorTime;
         volatile int mask;
-        int candidateMask, pendingMask, translucentMask;
+        int candidateMask, pendingMask, translucentMask, failedMask;
         long translucentFrame = Long.MIN_VALUE;
         final int[] layers = new int[8];
         long lastMotionGrant = Long.MIN_VALUE, lastCandidateScan = Long.MIN_VALUE, motionLeaseUntil,

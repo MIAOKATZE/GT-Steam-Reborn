@@ -92,17 +92,18 @@ public final class MachineVisualRenderer {
         }
         boolean animating = host.hasReviewedRotor() || MachineVisualClient.isAnimating(host);
         long decorativeTime = animating ? MachineVisualClient.decorativeTime(entry, partialTick) : 0;
-        Minecraft.getMinecraft()
-            .getTextureManager()
-            .bindTexture(TextureMap.locationBlocksTexture);
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_LIGHTING_BIT
                 | GL11.GL_CURRENT_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glPushMatrix();
         MachineVisualVisibility.beginProxy();
         try {
+            Minecraft.getMinecraft()
+                .getTextureManager()
+                .bindTexture(TextureMap.locationBlocksTexture);
             GL11.glTranslated(x + .5, y + .5, z + .5);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -123,14 +124,25 @@ public final class MachineVisualRenderer {
                 MachineVisualClearance.GroupGeometry geometry = entry.geometry.groups[index];
                 MachineVisualVisibility.CellEntry[] binding = entry.boundCells[index];
                 long revision = entry.meshRevisions[index];
-                if (((entry.pendingMask | entry.mask) & bit) != 0 && !entry.meshCache.ready(pass, index, revision)) {
-                    MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
-                        if (group.mesh != null) ReviewedRotorRenderer.draw(entry, group, binding);
-                        else drawGroup(entry, binding, pass, true);
-                    });
-                    if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
-                    if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
-                    if (result == MachineVisualMeshCache.Result.EMPTY) MachineVisualClient.motionMeshEmpty++;
+                if (((entry.pendingMask | entry.mask) & bit) != 0 && (entry.failedMask & bit) == 0
+                    && !entry.meshCache.ready(pass, index, revision)) {
+                    try {
+                        MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
+                            if (group.mesh != null) ReviewedRotorRenderer.draw(entry, group, binding);
+                            else drawGroup(entry, binding, pass, true);
+                        });
+                        if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
+                        if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
+                        if (result == MachineVisualMeshCache.Result.EMPTY) {
+                            MachineVisualClient.motionMeshEmpty++;
+                            entry.failedMask |= bit;
+                        }
+                    } catch (RuntimeException failure) {
+                        entry.failedMask |= bit;
+                        MachineVisualClient.motionMeshFailures++;
+                        com.miaokatze.gtsr.main.GTSteamReborn.LOG
+                            .error("Restoring native blocks after failed capture of {}", group.id, failure);
+                    }
                 }
                 if ((draw & bit) == 0) continue;
                 if ((ready & bit) == 0 || !prepared(entry, index, binding)) {
@@ -141,7 +153,7 @@ public final class MachineVisualRenderer {
                 }
                 GL11.glPushMatrix();
                 try {
-                    if (animating && (ready & bit) != 0) {
+                    if (animating) {
                         double value = group.sample(decorativeTime);
                         if (group.kind.startsWith("rotate_")) {
                             double[] pivot = geometry.pivot, axis = geometry.axis;
@@ -159,7 +171,7 @@ public final class MachineVisualRenderer {
                                 geometry.axis[2] * value);
                         }
                     }
-                    boolean meshReady = group.mesh != null && (ready & bit) != 0 && (entry.restoringMask & bit) == 0;
+                    boolean meshReady = group.mesh != null;
                     if (entry.definition.id.startsWith("reviewed_") && !meshReady) GL11.glEnable(GL11.GL_CULL_FACE);
                     else GL11.glDisable(GL11.GL_CULL_FACE);
                     if (entry.meshCache.replay(index, revision)) MachineVisualClient.motionMeshReplays++;
