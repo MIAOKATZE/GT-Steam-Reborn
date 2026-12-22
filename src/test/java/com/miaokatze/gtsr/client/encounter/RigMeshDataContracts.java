@@ -265,7 +265,6 @@ public final class RigMeshDataContracts {
                 .isEmpty()) continue;
             String[] fields = line.split("\t");
             String code = fields[0];
-            if (!active.contains(code)) continue;
             check(covered.add(code), code + " Independent golden is unique");
             byte[] source = Files.readAllBytes(root.resolve(code + "/models/" + code + ".obj"));
             check(
@@ -307,8 +306,8 @@ public final class RigMeshDataContracts {
                     + " indexedPrimitiveBytes="
                     + loaded.retainedPrimitiveBytes());
         }
-        check(covered.equals(active), "Every manifest model has an independent frozen source golden");
-        check(models == active.size(), "Exactly the manifest models tested");
+        check(covered.containsAll(active), "Every manifest model has an independent frozen source golden");
+        check(models == 40, "All source models, including retired assets");
         check(indexed < oldPrimitive, "Retained primitive payload actually decreases");
         System.out.println(
             "PASS checks=" + checks()
