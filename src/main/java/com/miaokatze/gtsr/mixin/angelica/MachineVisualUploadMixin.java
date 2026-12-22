@@ -34,7 +34,7 @@ public abstract class MachineVisualUploadMixin {
                     built.render.getOriginY(),
                     built.render.getOriginZ(),
                     built.meshes.isEmpty());
-            } else MachineVisualVisibility.uploaded(output);
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import com.miaokatze.gtsr.mixin.angelica.MachineVisualDeferredReleaseMixin;
 public final class GtsrVisualScopeContract {
 
     static int checks;
+    static net.minecraft.world.World world;
     static sun.misc.Unsafe unsafe;
 
     static class Vanilla extends WorldRendererMachineVisualMixin {
@@ -60,14 +61,13 @@ public final class GtsrVisualScopeContract {
 
     @SuppressWarnings("unchecked")
     static void seed(Object task) throws Exception {
-        Class<?> context = Class
-            .forName("com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility$BuildContext");
-        ((ThreadLocal<Object>) field("BUILD").get(null)).set(unsafe.allocateInstance(context));
         Class<?> receipt = Class
             .forName("com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility$BuildReceipt");
-        Constructor<?> ctor = receipt.getDeclaredConstructor();
+        Constructor<?> ctor = receipt.getDeclaredConstructors()[0];
         ctor.setAccessible(true);
-        ((java.util.Map<Object, Object>) field("BUILDS").get(null)).put(task, ctor.newInstance());
+        Object build = ctor.newInstance(world, task, 0L);
+        ((ThreadLocal<Object>) field("BUILD").get(null)).set(build);
+        ((java.util.Map<Object, Object>) field("BUILDS").get(null)).put(task, build);
     }
 
     static void check(boolean ok, String label) {
@@ -142,20 +142,30 @@ public final class GtsrVisualScopeContract {
     static Object addHiddenDecision(Object receipt, int x) throws Exception {
         Class<?> ownerType = Class.forName("com.miaokatze.gtsr.client.machinevisual.MachineVisualClient$Entry");
         Object owner = unsafe.allocateInstance(ownerType);
+        Issue37Runtime.set(owner, ownerType, "world", world);
+        Issue37Runtime.set(owner, ownerType, "maskEpochs", new long[] { 1 });
+        Issue37Runtime.set(owner, ownerType, "mask", 1);
+        Issue37Runtime.set(owner, ownerType, "neighbourSections", java.util.Collections.emptyMap());
         Class<?> cellType = Class.forName("com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility$CellEntry");
         Constructor<?> cellCtor = cellType.getDeclaredConstructors()[0];
         cellCtor.setAccessible(true);
         Object cell = cellCtor.newInstance(owner, 1, x, 0, 0, null, 0);
         Class<?> decisionType = Class.forName("com.miaokatze.gtsr.client.machinevisual.MachineVisualVisibility$CellDecision");
-        Constructor<?> decisionCtor = decisionType.getDeclaredConstructor(boolean.class, long.class);
+        Constructor<?> decisionCtor = decisionType.getDeclaredConstructor(cellType, boolean.class, long.class);
         decisionCtor.setAccessible(true);
-        Object decision = decisionCtor.newInstance(true, 1L);
+        Object decision = decisionCtor.newInstance(cell, true, 1L);
+        Field hidden = decisionType.getDeclaredField("hidden");
+        hidden.setAccessible(true);
+        hidden.setBoolean(decision, true);
         Field cells = receipt.getClass().getDeclaredField("cells");
         cells.setAccessible(true);
-        ((java.util.Map<Object, Object>) cells.get(receipt)).put(cell, decision);
         Field key = cellType.getDeclaredField("key");
         key.setAccessible(true);
         ((java.util.Map<Object, Object>) field("CELLS").get(null)).put(key.get(cell), cell);
+        ((java.util.Map<Object, Object>) cells.get(receipt)).put(key.get(cell), decision);
+        Method index = MachineVisualVisibility.class.getDeclaredMethod("indexTargets");
+        index.setAccessible(true);
+        index.invoke(null);
         return cell;
     }
 
@@ -179,9 +189,34 @@ public final class GtsrVisualScopeContract {
         MachineVisualVisibility.finishBuild(owner, output);
         check(!builds().containsKey(owner) && outputs().get(output) == workerReceipt,
             "later finalize transfers same mixed worker/deferred receipt");
-        MachineVisualVisibility.uploaded(output);
+        MachineVisualVisibility.uploadedSection(output, owner, 0, 0, 0, false);
         check(uploadedHidden(worker) && uploadedHidden(deferred), "real uploaded method acknowledges both hidden cells");
         check(!outputs().containsKey(output), "mixed output consumed once");
+
+        seed(owner);
+        Object wrong = new Object();
+        MachineVisualVisibility.finishBuild(owner, wrong);
+        MachineVisualVisibility.uploadedSection(wrong, new Object(), 0, 0, 0, false);
+        check(uploadedHidden(worker) && uploadedHidden(deferred), "foreign renderer cannot retire existing coverage");
+
+        seed(owner);
+        addHiddenDecision(builds().get(owner), 0);
+        Object late = new Object();
+        MachineVisualVisibility.finishBuild(owner, late);
+        seed(owner);
+        Object replacement = addHiddenDecision(builds().get(owner), 0);
+        Object latest = new Object();
+        MachineVisualVisibility.finishBuild(owner, latest);
+        MachineVisualVisibility.uploadedSection(latest, owner, 0, 0, 0, false);
+        Field epoch = replacement.getClass().getDeclaredField("uploadedEpoch");
+        epoch.setAccessible(true);
+        check(uploadedHidden(replacement) && epoch.getLong(replacement) == 1, "replacement installs its own epoch");
+        MachineVisualVisibility.uploadedSection(late, owner, 0, 0, 0, false);
+        check(uploadedHidden(replacement) && epoch.getLong(replacement) == Long.MIN_VALUE,
+            "an old result installed last supplies coverage without authorizing a new binding");
+        MachineVisualVisibility.uploadedSection(new Object(), owner, 0, 0, 0, true);
+        check(!uploadedHidden(replacement), "native empty section clears actual hidden coverage");
+        ((ThreadLocal<?>) field("BUILD").get(null)).remove();
 
         seed(owner);
         Object synchronous = unsafe.allocateInstance(org.embeddedt.embeddium.impl.render.chunk.compile.ChunkBuildOutput.class);
@@ -220,6 +255,8 @@ public final class GtsrVisualScopeContract {
 
     public static void run(String version) throws Exception {
         unsafe = Issue37Runtime.bootstrap(version);
+        world = (net.minecraft.world.World) unsafe.allocateInstance(net.minecraft.world.WorldServer.class);
+        Issue37Runtime.set(world, net.minecraft.world.World.class, "worldAccesses", java.util.Collections.emptyList());
         Vanilla v = new Vanilla();
         v.needsUpdate = true;
         Operation<Void> fail = args -> {

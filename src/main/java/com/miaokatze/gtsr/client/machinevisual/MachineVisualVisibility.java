@@ -46,7 +46,7 @@ public final class MachineVisualVisibility {
         return REVISION.get();
     }
 
-    private static final ThreadLocal<BuildContext> BUILD = new ThreadLocal<>();
+    private static final ThreadLocal<BuildReceipt> BUILD = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> PROXY = ThreadLocal.withInitial(() -> false);
     private static volatile int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
     private static volatile int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -61,40 +61,55 @@ public final class MachineVisualVisibility {
         MinecraftForge.EVENT_BUS.register(new MachineVisualVisibility());
     }
 
+    // Publish a read-only, section-indexed view on transitions. Workers never sample live masks or bindings.
+    private static volatile Map<Long, Map<String, Target>> targets = Collections.emptyMap();
+    private static volatile Object session = new Object();
+    private static final java.util.Queue<BuildReceipt> CANCELLED = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    private static void indexTargets() {
+        Map<Long, Map<String, Target>> next = new HashMap<>();
+        for (CellEntry cell : CELLS.values()) {
+            Target target = new Target(cell);
+            index(next, target, target.section);
+            for (net.minecraftforge.common.util.ForgeDirection face : net.minecraftforge.common.util.ForgeDirection.VALID_DIRECTIONS) {
+                long other = section(cell.x + face.offsetX, cell.y + face.offsetY, cell.z + face.offsetZ);
+                if (other != target.section) index(next, target, other);
+            }
+        }
+        targets = next;
+    }
+
+    private static void index(Map<Long, Map<String, Target>> next, Target target, long section) {
+        next.computeIfAbsent(section, ignored -> new HashMap<>()).put(target.cell.key, target);
+    }
+
     public static void beginBuild(Object task, World world) {
-        if (CELLS.isEmpty()) return;
-        BUILD.set(new BuildContext(task, world));
+        BuildReceipt receipt = BUILDS.get(task);
+        if (receipt != null && receipt.world == world && receipt.session == session) BUILD.set(receipt);
     }
 
     public static void endBuild() {
         BUILD.remove();
     }
 
-    /** Default absent cells to static for this exact rebuild, including members removed before tessellation. */
-    public static void beginSection(Object task, World world, int x, int y, int z) {
-        if (CELLS.isEmpty() || world == null
-            || x + 16 < minX - 1
-            || x > maxX + 1
-            || y + 16 < minY - 1
-            || y > maxY + 1
-            || z + 16 < minZ - 1
-            || z > maxZ + 1) return;
-        BuildReceipt receipt = new BuildReceipt();
-        receipt.world = world;
-        for (CellEntry cell : CELLS.values()) {
-            if (cell.owner.world == world && (cell.x >> 4) == (x >> 4)
-                && (cell.y >> 4) == (y >> 4)
-                && (cell.z >> 4) == (z >> 4)) {
-                long epoch = cell.owner.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)];
-                receipt.cells.put(cell, new CellDecision(false, epoch));
-            }
+    public static void beginSection(Object task, World world, Object renderer, int x, int y, int z) {
+        if (world == null || targets.isEmpty()) return;
+        long id = section(x, y, z);
+        Object generation = session;
+        Map<String, Target> snapshot = targets.get(id);
+        if (snapshot == null) return;
+        BuildReceipt receipt = new BuildReceipt(world, renderer, id);
+        if (generation != receipt.session) return;
+        for (Target target : snapshot.values()) {
+            if (target.cell.owner.world == world)
+                receipt.cells.put(target.cell.key, new CellDecision(target.cell, target.hide, target.epoch));
         }
         BUILDS.put(task, receipt);
     }
 
     /** Reject unrelated world geometry before constructing position keys or allocating a build scope. */
     public static boolean mayOwn(int x, int y, int z) {
-        return !CELLS.isEmpty() && x >= minX - 1
+        return x >= minX - 1
             && x <= maxX + 1
             && y >= minY - 1
             && y <= maxY + 1
@@ -104,71 +119,102 @@ public final class MachineVisualVisibility {
 
     /** The output owns exactly the suppression decisions used while tessellating it. */
     public static void finishBuild(Object task, Object output) {
-        BuildReceipt decisions = BUILDS.remove(task);
-        if (output != null && decisions != null) OUTPUTS.put(output, decisions);
+        BuildReceipt receipt = BUILDS.remove(task);
+        if (receipt == null || receipt.session != session) return;
+        if (output != null) OUTPUTS.put(output, receipt);
+        else if (receipt.renderer != task) CANCELLED.add(receipt);
     }
 
-    /** Called after uploadMeshes (Angelica) or completed display-list compilation (vanilla). */
-    public static void uploaded(Object output) {
-        BuildReceipt decisions = OUTPUTS.remove(output);
-        if (decisions == null) return;
-        committedOutputs++;
-        REVISION.incrementAndGet();
-        for (Map.Entry<CellEntry, CellDecision> decision : decisions.cells.entrySet()) {
-            CellEntry built = decision.getKey();
-            CellEntry current = CELLS.get(built.key);
-            if (current == null || current.owner.world != built.owner.world) continue;
-            current.uploadedHidden = decision.getValue().hidden;
-            current.uploadedEpoch = decision.getValue().epoch;
-            current.uploaded = true;
-            current.rendererAbsent = false;
-        }
-        for (Map.Entry<Dependency, Long> item : decisions.neighbours.entrySet()) {
-            Dependency dependency = item.getKey();
-            dependency.owner.neighbourUploads.computeIfAbsent(dependency.bit, ignored -> new java.util.HashMap<>())
-                .put(dependency.section, item.getValue());
-        }
-        releaseRestoredGroups();
-    }
-
-    /** Empty native outputs have no block callback; their known section object still proves static restoration. */
-    public static void uploadedSection(Object output, Object renderSection, int x, int y, int z, boolean empty) {
-        SectionState known = SECTIONS.get(renderSection);
-        if (known != null && known.retired) {
-            OUTPUTS.remove(output);
-            return;
-        }
-        BuildReceipt receipt = OUTPUTS.get(output);
-        if (receipt != null && receipt.world != null && known == null) {
-            known = new SectionState(receipt.world, null, x >> 4, y >> 4, z >> 4);
-            SECTIONS.put(renderSection, known);
-        }
-        if (receipt == null && empty) {
-            if (known != null) {
-                beginSection(output, known.world, x, y, z);
-                finishBuild(output, output);
-                receipt = OUTPUTS.get(output);
+    private static void requeue(Object renderer) {
+        for (RestorationRequest request : RESTORATIONS.values()) {
+            if (request.expectedSection == renderer && request.queued) {
+                request.queued = false;
+                request.state = "PENDING_NATIVE_QUEUE";
             }
         }
-        if (receipt != null) for (CellEntry built : receipt.cells.keySet()) {
-            CellEntry current = CELLS.get(built.key);
-            if (current != null && current.owner.world == built.owner.world) current.renderSection = renderSection;
+    }
+
+    /** Only a completed full rebuild replaces coverage. A sort never arrives here. */
+    public static void uploadedSection(Object output, Object renderer, int x, int y, int z, boolean empty) {
+        BuildReceipt receipt = OUTPUTS.remove(output);
+        SectionState known = SECTIONS.get(renderer);
+        long id = section(x, y, z);
+        if (known != null && (known.retired || known.x != (x >> 4) || known.y != (y >> 4) || known.z != (z >> 4))) return;
+        boolean nativeOnly = receipt == null;
+        if (receipt != null && (receipt.session != session || receipt.renderer != renderer || receipt.section != id
+            || known != null && known.world != receipt.world)) return;
+        if (receipt == null) {
+            // Angelica emits native empty sections without executing a meshing task. A pre-admission
+            // full build can also have no decisions. Both install unsuppressed terrain.
+            if (known == null || !targets.containsKey(id)) return;
+            receipt = new BuildReceipt(known.world, renderer, id);
+        } else if (known == null) {
+            SECTIONS.put(renderer, new SectionState(receipt.world, null, x >> 4, y >> 4, z >> 4));
         }
-        uploaded(output);
+        committedOutputs++;
+        REVISION.incrementAndGet();
+        boolean recovered = false;
+        // A genuinely installed old hidden result can even outlive its restoration and prune.
+        for (CellDecision decision : receipt.cells.values()) {
+            CellEntry cell = decision.cell;
+            if (!decision.hidden || CELLS.containsKey(cell.key)) continue;
+            MachineVisualClient.Entry owner = cell.owner;
+            int i = Integer.numberOfTrailingZeros(cell.groupBit);
+            for (CellEntry latest : owner.boundCells[i]) {
+                if (!latest.key.equals(cell.key)) continue;
+                owner.restoringMask |= cell.groupBit;
+                CELLS.put(latest.key, latest);
+                recovered = true;
+                break;
+            }
+        }
+        if (recovered) indexTargets();
+        boolean stale = false;
+        for (Target target : targets.getOrDefault(id, Collections.emptyMap()).values()) {
+            CellEntry current = target.cell;
+            MachineVisualClient.Entry owner = current.owner;
+            if (owner.world != receipt.world) continue;
+            int bit = current.groupBit;
+            CellDecision built = receipt.cells.get(current.key);
+            boolean exact = built != null && built.cell == current && built.epoch == target.epoch;
+            if (target.section == id) {
+                if (built == null) built = new CellDecision(current, false, Long.MIN_VALUE);
+                built.install(current, renderer);
+                if (nativeOnly && !target.hide) current.uploadedEpoch = target.epoch;
+                else if (!exact) stale = true;
+                if (!target.hide && current.uploadedHidden) {
+                    owner.restoringMask |= bit;
+                    enqueueRestoration(owner, Integer.numberOfTrailingZeros(bit));
+                }
+            }
+            if (target.hide && owner.neighbourSections.getOrDefault(bit, Collections.emptySet()).contains(id)) {
+                Long epoch = receipt.neighbours.get(new Dependency(owner, bit, id));
+                Map<Long, Long> uploads = owner.neighbourUploads.computeIfAbsent(bit, ignored -> new HashMap<>());
+                if (exact && epoch != null && epoch == target.epoch) uploads.put(id, epoch);
+                else uploads.remove(id);
+                if (!exact) stale = true;
+            }
+        }
+        releaseRestoredGroups();
+        if (stale && !(nativeOnly && empty)) {
+            requeue(renderer);
+            receipt.world.markBlockRangeForRenderUpdate(x + 8, y + 8, z + 8, x + 8, y + 8, z + 8);
+        }
     }
 
     /** Called by the concrete renderer after metadata installation; binds its actual manager and world. */
     public static void sectionPresent(World world, Object manager, Object section, int x, int y, int z) {
         SectionState state = SECTIONS.get(section);
         if (state == null) {
-            if (CELLS.isEmpty() || x + 16 < minX - 1
-                || x > maxX + 1
-                || y + 16 < minY - 1
-                || y > maxY + 1
-                || z + 16 < minZ - 1
-                || z > maxZ + 1) return;
+            if (!targets.containsKey(section(x, y, z))) return;
             SECTIONS.put(section, new SectionState(world, manager, x >> 4, y >> 4, z >> 4));
         } else if (state.world == world && !state.retired) state.bindManager(manager);
+    }
+
+    /** Vanilla reuses each display-list owner for different section coordinates. */
+    public static void vanillaDisposed(World world, Object renderer) {
+        sectionDisposed(world, null, renderer);
+        SECTIONS.remove(renderer);
     }
 
     /** Actual native region removal/deletion is an absence acknowledgement, never a synthetic static upload. */
@@ -178,14 +224,20 @@ public final class MachineVisualVisibility {
         if (!state.retired) rendererRetirementAcks++;
         state.bindManager(manager);
         state.retired = true;
+        long id = section(state.x << 4, state.y << 4, state.z << 4);
+        for (Target target : targets.getOrDefault(id, Collections.emptyMap()).values()) {
+            CellEntry cell = target.cell;
+            if (cell.owner.world == world && cell.renderSection == section) acknowledgeAbsence(cell);
+            Map<Long, Long> uploads = cell.owner.neighbourUploads.get(cell.groupBit);
+            if (cell.owner.world == world && uploads != null && uploads.remove(id) != null)
+                REVISION.incrementAndGet();
+        }
         for (RestorationRequest request : RESTORATIONS.values())
             if (request.world == world && request.expectedSection == section) {
                 request.queued = true;
                 request.state = "RENDERER_RETIRED_ACK";
             }
-        for (CellEntry cell : CELLS.values()) if (cell.owner.world == world && cell.renderSection == section) {
-            acknowledgeAbsence(cell);
-        }
+
         releaseRestoredGroups();
         pruneRestorations();
     }
@@ -207,10 +259,23 @@ public final class MachineVisualVisibility {
         cell.uploaded = true;
         cell.uploadedEpoch = cell.owner.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)];
         cell.rendererAbsent = true;
+        cell.renderSection = null;
     }
 
     /** At most two exact restoration sections may be promoted in one advancing client tick. */
     public static java.util.List<RestorationRequest> pollRestorations(World world, Object manager) {
+        for (BuildReceipt cancelled; (cancelled = CANCELLED.poll()) != null;) {
+            if (cancelled.session != session || cancelled.world != world) continue;
+            requeue(cancelled.renderer);
+            SectionState known = SECTIONS.get(cancelled.renderer);
+            if (known != null && known.retired) continue;
+            for (CellDecision decision : cancelled.cells.values()) {
+                CellEntry cell = decision.cell;
+                if (!decision.requested || CELLS.get(cell.key) != cell) continue;
+                world.markBlockRangeForRenderUpdate(cell.x - 1, cell.y - 1, cell.z - 1, cell.x + 1, cell.y + 1, cell.z + 1);
+                break;
+            }
+        }
         pruneRestorations();
         long tick = MachineVisualClient.clientTick();
         if (restorationPumpTick != tick) {
@@ -366,47 +431,25 @@ public final class MachineVisualVisibility {
 
     public static boolean hidden(IBlockAccess access, Block block, int x, int y, int z) {
         if (!mayOwn(x, y, z) || PROXY.get()) return false;
-        BuildContext context = BUILD.get();
-        if (context == null || access == null) return false;
-        CellEntry cell = CELLS.get(key(x, y, z));
-        if (cell == null || context.world != cell.owner.world) return false;
-        MachineVisualClient.Entry entry = cell.owner;
-        boolean hide = cell.block == block && access.getBlockMetadata(x, y, z) == cell.metadata
-            && !entry.retired
-            && (entry.mask & cell.groupBit) != 0;
-        synchronized (BUILDS) {
-            BuildReceipt receipt = BUILDS.computeIfAbsent(context.task, ignored -> new BuildReceipt());
-            receipt.world = context.world;
-            receipt.cells
-                .put(cell, new CellDecision(hide, entry.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)]));
-        }
-        return hide;
+        BuildReceipt receipt = BUILD.get();
+        if (receipt == null || access == null || section(x, y, z) != receipt.section) return false;
+        CellDecision decision = receipt.cells.get(key(x, y, z));
+        return decision != null && decision.suppress(block, access.getBlockMetadata(x, y, z));
     }
 
     /** Fixed neighbour faces are dependencies, never acknowledgements for source-cell suppression. */
     public static boolean neighbourHidden(IBlockAccess access, int x, int y, int z, int side) {
         if (!mayOwn(x, y, z) || PROXY.get()) return false;
-        BuildContext context = BUILD.get();
-        if (context == null) return false;
-        CellEntry cell = CELLS.get(key(x, y, z));
-        if (cell == null || context.world != cell.owner.world) return false;
-        boolean hide = !cell.owner.retired && (cell.owner.mask & cell.groupBit) != 0
-            && access.getBlock(x, y, z) == cell.block
-            && access.getBlockMetadata(x, y, z) == cell.metadata;
-        net.minecraftforge.common.util.ForgeDirection normal = net.minecraftforge.common.util.ForgeDirection
-            .getOrientation(side);
-        Dependency dependency = new Dependency(
-            cell.owner,
-            cell.groupBit,
-            section(x - normal.offsetX, y - normal.offsetY, z - normal.offsetZ));
-        long epoch = cell.owner.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)];
-        long observation = hide ? epoch : -epoch - 1;
-        synchronized (BUILDS) {
-            Map<Dependency, Long> observations = BUILDS
-                .computeIfAbsent(context.task, ignored -> new BuildReceipt()).neighbours;
-            Long previous = observations.get(dependency);
-            observations.put(dependency, previous == null || previous == observation ? observation : Long.MIN_VALUE);
-        }
+        BuildReceipt receipt = BUILD.get();
+        if (receipt == null || access == null) return false;
+        CellDecision decision = receipt.cells.get(key(x, y, z));
+        if (decision == null) return false;
+        net.minecraftforge.common.util.ForgeDirection normal = net.minecraftforge.common.util.ForgeDirection.getOrientation(side);
+        if (section(x - normal.offsetX, y - normal.offsetY, z - normal.offsetZ) != receipt.section) return false;
+        boolean hide = decision.matches(access.getBlock(x, y, z), access.getBlockMetadata(x, y, z));
+        Dependency dependency = new Dependency(decision.cell.owner, decision.cell.groupBit, receipt.section);
+        long observation = hide ? decision.epoch : Long.MIN_VALUE;
+        receipt.neighbours.merge(dependency, observation, Math::min);
         return hide;
     }
 
@@ -470,6 +513,7 @@ public final class MachineVisualVisibility {
                         && prior.metadata == next.metadata) {
                         next.uploaded = prior.uploaded;
                         next.uploadedHidden = prior.uploadedHidden;
+                        next.renderSection = prior.renderSection;
                     }
                     minX = Math.min(minX, next.x);
                     minY = Math.min(minY, next.y);
@@ -496,6 +540,7 @@ public final class MachineVisualVisibility {
             }
             if ((old & bit) != 0 && (mask & bit) == 0) enqueueRestoration(entry, i);
         }
+        indexTargets();
         releaseRestoredGroups();
     }
 
@@ -534,7 +579,7 @@ public final class MachineVisualVisibility {
         int bit = 1 << group;
         for (CellEntry cell : entry.boundCells[group]) {
             SectionState known = cell.renderSection == null ? null : SECTIONS.get(cell.renderSection);
-            if (known != null && known.world == entry.world && known.retired) {
+            if (cell.rendererAbsent || known != null && known.world == entry.world && known.retired) {
                 acknowledgeAbsence(cell);
                 continue;
             }
@@ -584,6 +629,7 @@ public final class MachineVisualVisibility {
     private static void releaseRestoredGroups() {
         for (MachineVisualClient.Entry entry : heldOwners().keySet()) {
             int restored = entry.restoringMask;
+            if (restored == 0) continue;
             for (int i = 0; i < entry.definition.groups.size(); i++) {
                 int bit = 1 << i;
                 if ((restored & bit) == 0) continue;
@@ -608,7 +654,7 @@ public final class MachineVisualVisibility {
             int bit = 1 << i;
             if ((ready & bit) == 0) continue;
             for (CellEntry cell : entry.boundCells[i]) {
-                if (!cell.uploaded || !cell.uploadedHidden) {
+                if (!cell.ready(entry.maskEpochs[i])) {
                     ready &= ~bit;
                     break;
                 }
@@ -645,6 +691,9 @@ public final class MachineVisualVisibility {
         cachedOwners = Collections.emptyMap();
         cachedCosts = new int[] { 0, 0 };
         ownersRevision = costsRevision = Long.MIN_VALUE;
+        targets = Collections.emptyMap();
+        session = new Object();
+        CANCELLED.clear();
         CELLS.clear();
         BUILDS.clear();
         OUTPUTS.clear();
@@ -676,7 +725,10 @@ public final class MachineVisualVisibility {
                     || ((cell.owner.mask | cell.owner.restoringMask) & cell.groupBit) == 0 && cell.uploaded
                         && !cell.uploadedHidden;
             });
-        if (removed) REVISION.incrementAndGet();
+        if (removed) {
+            indexTargets();
+            REVISION.incrementAndGet();
+        }
         pruneRevision = revision();
     }
 
@@ -779,21 +831,64 @@ public final class MachineVisualVisibility {
         entry.neighbourSections.put(1 << groupIndex, required);
     }
 
-    private static final class BuildReceipt {
+    private static final class Target {
 
-        World world;
-        final Map<CellEntry, CellDecision> cells = new IdentityHashMap<>();
-        final Map<Dependency, Long> neighbours = new java.util.HashMap<>();
+        final CellEntry cell;
+        final long section, epoch;
+        final boolean hide;
+
+        Target(CellEntry cell) {
+            this.cell = cell;
+            section = section(cell.x, cell.y, cell.z);
+            epoch = cell.owner.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)];
+            hide = (cell.owner.mask & cell.groupBit) != 0;
+        }
     }
 
-    private static final class CellDecision {
+    private static final class BuildReceipt {
 
-        final boolean hidden;
+        final World world;
+        final Object session = MachineVisualVisibility.session;
+        final Object renderer;
+        final long section;
+        final Map<String, CellDecision> cells = new HashMap<>();
+        final Map<Dependency, Long> neighbours = new HashMap<>();
+
+        BuildReceipt(World world, Object renderer, long section) {
+            this.world = world;
+            this.renderer = renderer;
+            this.section = section;
+        }
+    }
+
+    static final class CellDecision {
+
+        final CellEntry cell;
+        final boolean requested;
         final long epoch;
+        boolean hidden;
 
-        CellDecision(boolean hidden, long epoch) {
-            this.hidden = hidden;
+        CellDecision(CellEntry cell, boolean requested, long epoch) {
+            this.cell = cell;
+            this.requested = requested;
             this.epoch = epoch;
+        }
+
+        boolean matches(Block block, int metadata) {
+            return requested && cell.block == block && cell.metadata == metadata;
+        }
+
+        boolean suppress(Block block, int metadata) {
+            hidden = matches(block, metadata);
+            return hidden;
+        }
+
+        void install(CellEntry current, Object renderer) {
+            current.renderSection = renderer;
+            current.uploaded = true;
+            current.uploadedHidden = hidden && current.block == cell.block && current.metadata == cell.metadata;
+            current.uploadedEpoch = current == cell ? epoch : Long.MIN_VALUE;
+            current.rendererAbsent = false;
         }
     }
 
@@ -830,6 +925,10 @@ public final class MachineVisualVisibility {
         boolean rendererAbsent;
         Object renderSection;
         long uploadedEpoch = Long.MIN_VALUE;
+
+        boolean ready(long expectedEpoch) {
+            return uploaded && uploadedHidden && uploadedEpoch == expectedEpoch;
+        }
 
         CellEntry(MachineVisualClient.Entry owner, int groupBit, int x, int y, int z, Block block, int metadata) {
             this.owner = owner;
@@ -900,17 +999,6 @@ public final class MachineVisualVisibility {
 
         public Object expectedManager() {
             return expectedManager;
-        }
-    }
-
-    private static final class BuildContext {
-
-        final Object task;
-        final World world;
-
-        BuildContext(Object task, World world) {
-            this.task = task;
-            this.world = world;
         }
     }
 }

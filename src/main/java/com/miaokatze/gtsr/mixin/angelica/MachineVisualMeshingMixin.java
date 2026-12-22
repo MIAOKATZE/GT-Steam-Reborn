@@ -61,7 +61,7 @@ public abstract class MachineVisualMeshingMixin {
         CallbackInfoReturnable<ChunkBuildOutput> callback) {
         World world = gtsr$buildWorld(getBlockAccess());
         MachineVisualVisibility
-            .beginSection(this, world, render.getOriginX(), render.getOriginY(), render.getOriginZ());
+            .beginSection(this, world, render, render.getOriginX(), render.getOriginY(), render.getOriginZ());
     }
 
     @WrapMethod(

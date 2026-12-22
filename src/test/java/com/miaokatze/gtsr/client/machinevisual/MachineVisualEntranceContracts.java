@@ -35,6 +35,25 @@ public final class MachineVisualEntranceContracts {
             entrance.filter(3, 0, bind) == 0 && reads[0] == 7,
             "unmatched re-entry cannot claim restoration reservations");
         check(entrance.filter(0, 0, bind) == 0 && reads[0] == 7, "empty/effect-only host never queries materials");
+        var original = new MachineVisualVisibility.CellEntry(null, 1, 7, 8, 9, null, 2);
+        var replacement = new MachineVisualVisibility.CellEntry(null, 1, 7, 8, 9, null, 2);
+        for (long epoch = 1; epoch <= 64; epoch++) {
+            var moving = new MachineVisualVisibility.CellDecision(original, true, epoch);
+            var resting = new MachineVisualVisibility.CellDecision(original, false, epoch + 1);
+            check(!moving.hidden, "an unvisited source defaults to native");
+            check(moving.suppress(null, 2), "worker hides a matching source");
+            check(!resting.suppress(null, 2), "restoring task keeps native geometry");
+            check(moving.suppress(null, 2), "late pass still uses the worker mask");
+            moving.install(replacement, null);
+            check(replacement.uploadedHidden && !replacement.ready(epoch),
+                "a same-coordinate, same-epoch rebind inherits actual coverage only");
+            moving.install(original, null);
+            check(original.ready(epoch) && !original.ready(epoch + 1), "only the exact binding and epoch can move");
+            resting.install(original, null);
+            check(!original.uploadedHidden && !original.ready(epoch + 1), "installed restoration revokes motion");
+            var mismatch = new MachineVisualVisibility.CellDecision(original, true, epoch);
+            check(!mismatch.suppress(null, 3), "metadata mismatch remains native");
+        }
         System.out.println("PASS MachineVisualEntrance contracts: " + checks());
     }
 }
