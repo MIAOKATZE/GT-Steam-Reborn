@@ -46,7 +46,7 @@ public final class MachineVisualClient {
     public static long framesReceived, framesRejected, subscriptionRequests, renderCalls, renderedCubes;
     /** Completed Tessellator submissions and their returned byte counts; these are not GPU timer measurements. */
     public static long motionSubmissions, motionSubmittedBytes, restorationSubmissions, restorationSubmittedBytes;
-    public static long motionMeshCompiles, motionMeshReplays;
+    public static long motionMeshCompiles, motionMeshReplays, motionMeshDeferred, motionMeshEmpty;
     public static int heldMotionMembers, heldMotionGroups, motionMemberLimit, motionGroupLimit;
     public static long budgetDeferredHosts, budgetRotations;
     public static int registeredHosts, waitingHosts, retiringHosts;

@@ -10,7 +10,16 @@ import com.miaokatze.gtsr.client.render.ClientMesh;
 /** Native GT geometry is compiled on admission; only its motion matrix changes while the group is published. */
 final class MachineVisualMeshCache {
 
+    enum Result {
+        HIT,
+        BUILT,
+        DEFERRED,
+        EMPTY
+    }
+
     interface Driver {
+
+        boolean tryBuild();
 
         Object compile(Runnable commands);
 
@@ -21,8 +30,13 @@ final class MachineVisualMeshCache {
 
     private static final Driver NATIVE = new Driver() {
 
+        public boolean tryBuild() {
+            return com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild();
+        }
+
         public Object compile(Runnable commands) {
-            return ClientMesh.capture(commands);
+            ClientMesh mesh = ClientMesh.capture(commands);
+            return mesh.empty() ? null : mesh;
         }
 
         public void draw(Object list) {
@@ -63,24 +77,35 @@ final class MachineVisualMeshCache {
         ambientOcclusion = nextAmbientOcclusion;
     }
 
-    /** Returns true for a replay. Compilation publishes only a successfully completed native batch. */
-    boolean draw(int group, long revision, Runnable commands) {
-        long key = ((long) pass << 32) | (group & 0xffffffffL);
+    private static long key(int pass, int group) {
+        return ((long) pass << 32) | (group & 0xffffffffL);
+    }
+
+    boolean ready(int layer, int group, long revision) {
+        Mesh mesh = groups.get(key(layer, group));
+        return mesh != null && mesh.revision == revision;
+    }
+
+    Result prepare(int group, long revision, Runnable commands) {
+        long key = key(pass, group);
         Mesh mesh = groups.get(key);
-        if (mesh != null && mesh.revision != revision) {
+        if (mesh != null) {
+            if (mesh.revision == revision) return Result.HIT;
             groups.remove(key);
             driver.delete(mesh.list);
-            mesh = null;
         }
-        boolean replay = mesh != null;
-        if (mesh == null) {
-            if (driver == NATIVE && !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild()) return false;
-            Object list = driver.compile(commands);
-            mesh = new Mesh(list, revision);
-            groups.put(key, mesh);
-        }
+        if (!driver.tryBuild()) return Result.DEFERRED;
+        Object list = driver.compile(commands);
+        if (list == null) return Result.EMPTY;
+        groups.put(key, new Mesh(list, revision));
+        return Result.BUILT;
+    }
+
+    boolean replay(int group, long revision) {
+        Mesh mesh = groups.get(key(pass, group));
+        if (mesh == null || mesh.revision != revision) return false;
         driver.draw(mesh.list);
-        return replay;
+        return true;
     }
 
     void invalidate(int group) {

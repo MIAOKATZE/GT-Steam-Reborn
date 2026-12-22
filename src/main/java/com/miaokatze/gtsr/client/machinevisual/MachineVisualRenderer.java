@@ -95,11 +95,16 @@ public final class MachineVisualRenderer {
                     boolean meshReady = group.mesh != null && (ready & bit) != 0 && (entry.restoringMask & bit) == 0;
                     if (entry.definition.id.startsWith("reviewed_") && !meshReady) GL11.glEnable(GL11.GL_CULL_FACE);
                     else GL11.glDisable(GL11.GL_CULL_FACE);
-                    if (entry.meshCache.draw(index, entry.meshRevisions[index] * 2 + (meshReady ? 1 : 0), () -> {
+                    long revision = entry.meshRevisions[index] * 2 + (meshReady ? 1 : 0);
+                    MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
                         if (meshReady) ReviewedRotorRenderer.draw(entry, group, binding);
                         else drawGroup(entry, binding);
-                    })) MachineVisualClient.motionMeshReplays++;
-                    else MachineVisualClient.motionMeshCompiles++;
+                    });
+                    if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
+                    if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
+                    if (result == MachineVisualMeshCache.Result.EMPTY) MachineVisualClient.motionMeshEmpty++;
+                    if (entry.meshCache.replay(index, revision)) MachineVisualClient.motionMeshReplays++;
+                    else drawGroup(entry, binding);
                 } finally {
                     GL11.glPopMatrix();
                 }

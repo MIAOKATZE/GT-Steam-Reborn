@@ -64,6 +64,10 @@ public final class ClientMesh implements AutoCloseable {
         return capture(null, commands);
     }
 
+    public boolean empty() {
+        return mesh == null && captureLease == null;
+    }
+
     public static ClientMesh capture(VertexFormat format, Runnable commands) {
         final PreviewRenderScope.ClientTessState snapshot;
         try {
