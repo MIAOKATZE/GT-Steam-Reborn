@@ -380,7 +380,8 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         return switch (view) {
             case "modules" -> new double[] { x + 46 + .5, y + 35, z - 60 + .5, 0, 22 };
             case "remote" -> new double[] { x + 192 + .5, y + 35, z - 30 + .5, 90, 5 };
-            case "away" -> new double[] { x + 1024 + .5, y + 87, z - 48 + .5, 180, 0 };
+            // Keep the remote hop level. A vertical correction while chunks arrive can count as a fall.
+            case "away" -> new double[] { x + 1024 + .5, y + 35, z - 48 + .5, 180, 0 };
             default -> throw new IllegalArgumentException("Unknown profile camera " + view);
         };
     }
@@ -411,6 +412,9 @@ final class TestLabCenterPresetLoad implements TestLabTask {
                 (int) Math.floor(target[1]) - 1,
                 (int) Math.floor(target[2]),
                 Blocks.stone);
+            require(actor.isEntityAlive(), "Cannot move a dead profile observer");
+            actor.motionX = actor.motionY = actor.motionZ = 0;
+            actor.fallDistance = 0;
             actor.playerNetServerHandler
                 .setPlayerLocation(target[0], target[1], target[2], (float) target[3], (float) target[4]);
             profileCameraSequence = sequence;

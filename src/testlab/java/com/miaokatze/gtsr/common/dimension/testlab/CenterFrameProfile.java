@@ -284,6 +284,9 @@ final class CenterFrameProfile {
             }
         }
         if (capture == null) return;
+        CenterGraphTcpFixture.require(
+            mc.thePlayer != null && mc.thePlayer.isEntityAlive() && mc.currentScreen == null,
+            "Profile capture requires a live, unobstructed player view: " + capture);
         String file = "native-frame-" + capture + ".png";
         ScreenShotHelper
             .saveScreenshot(receipts.toFile(), file, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
