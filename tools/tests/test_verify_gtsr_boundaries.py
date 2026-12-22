@@ -82,6 +82,7 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             "class Api { int type = org.lwjgl.opengl.GL11.GL_TEXTURE_2D; }",
             "class Api { Class<?> cls = net /* prose */ . minecraft .client.gui.Gui.class; }",
             "import static org.lwjgl.opengl.GL11.*;",
+            "import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;",
             'class Api { String url = "https://test"; org.lwjgl.input.Mouse mouse; }',
         ):
             with self.subTest(source=source), tempfile.TemporaryDirectory() as td:

@@ -32,8 +32,11 @@ import com.google.gson.JsonParser;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /** Explicit owned-client test. Natural inventory/NEI hover; synthetic in-process input only. */
+@SideOnly(Side.CLIENT)
 public final class SolarNativeTooltipFixture {
 
     public static final String SCRIPT = "gtsr-native-tooltip-table-v1";

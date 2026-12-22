@@ -36,7 +36,7 @@ NON_CODE_RE = re.compile(
     r"""//[^\r\n]*|/\*.*?\*/|(?P<quote>"{3}|'{3}|["'])(?P<value>(?:\\.|(?!(?P=quote))[^\\])*)(?P=quote)""",
     re.DOTALL,
 )
-CLIENT_REFERENCE_RE = re.compile(r"(?<![\w$.])((?:net\.minecraft\.client|org\.lwjgl)\.)")
+CLIENT_REFERENCE_RE = re.compile(r"(?<![\w$.])((?:net\.minecraft\.client|org\.lwjgl|com\.miaokatze\.miaokatzecore\.client)\.)")
 OPTIONAL_MODULE_RE = re.compile(
     r"thaumcraft:Thaumcraft|com\.github\.GTNewHorizons:(?:Botania|Angelica|waila|BetterQuesting|Postea)"
 )
@@ -281,6 +281,7 @@ FORBIDDEN_CLIENT_PREFIXES = (
     "org/lwjgl/",
     "cpw/mods/fml/client/",
     "net/minecraftforge/client/",
+    "com/miaokatze/miaokatzecore/client/",
 )
 DESCRIPTOR_CLASS_RE = re.compile(r"L([A-Za-z0-9_$/]+);")
 
