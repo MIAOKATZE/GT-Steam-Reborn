@@ -1,0 +1,5 @@
+[
+  {"op":"group","name":"gtsr-material-groups"},
+  {"op":"wait","ticks":100},
+  {"op":"galleryMaterialGroups"}
+]

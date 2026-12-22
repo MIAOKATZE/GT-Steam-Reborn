@@ -41,6 +41,7 @@ public final class IndustrialRecipeLedger {
 
         public String id, name, en, zh, phase;
         public int temperatureK = 295;
+        public boolean retired;
         /** Zero identifies legacy definitions whose saved IDs must already exist during an upgrade. */
         public int introducedVersion;
     }

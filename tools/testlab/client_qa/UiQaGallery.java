@@ -18,6 +18,48 @@ final class UiQaGallery {
         int dim=q.number(Mui2ClientQa.field(Mui2ClientQa.field(world,"provider|field_73011_w"),"dimensionId|field_76574_g"));
         positions.put(dim+":"+x+","+y+","+z,new Object[]{world,x,y,z,tile});
     }
+    /** Check the live NEI filters without expanding groups or changing user preferences. */
+    private void materialGroups() throws Exception {
+        Class<?> catalog=Mui2ClientQa.type("com.miaokatze.gtsr.register.GTSRItemOrderCatalog");
+        Map<?,?> expected=(Map<?,?>)Mui2ClientQa.call(catalog,"materialGroups");
+        Map<String,Object> filters=new LinkedHashMap<>();
+        Object nei=Mui2ClientQa.type("codechicken.nei.CollapsibleItems");
+        for(Object group:(List<?>)Mui2ClientQa.field(nei,"groups")){
+            String key=String.valueOf(Mui2ClientQa.field(group,"unlocalizedName"));
+            if(key.startsWith("gtsr.nei.group."))filters.put(key.substring("gtsr.nei.group.".length()),Mui2ClientQa.field(group,"filter"));
+        }
+        Class<?> info=Mui2ClientQa.type("codechicken.nei.api.ItemInfo");
+        q.check("materials.categories",expected.size()==12,"Live NEI groups: "+filters.keySet());
+        // NEIBWConfig applies wildcard hides to these generated forms across all BartWorks materials.
+        Map<?,?> forms=(Map<?,?>)Mui2ClientQa.field(Mui2ClientQa.type("bartworks.system.material.WerkstoffLoader"),"items");
+        Set<Object> nativeHidden=new HashSet<>();
+        Class<?> prefixes=Mui2ClientQa.type("gregtech.api.enums.OrePrefixes");
+        for(String key:Arrays.asList("dustTiny","dustSmall","nugget"))
+            nativeHidden.add(Objects.requireNonNull(forms.get(Mui2ClientQa.field(prefixes,key)),key));
+        int total=0,hidden=0;
+        for(Map.Entry<?,?> entry:expected.entrySet()){
+            Object filter=filters.get(entry.getKey());
+            if(filter==null)throw new AssertionError("Missing registered NEI group "+entry.getKey());
+            List<?> stacks=(List<?>)entry.getValue();
+            for(Object stack:stacks){
+                if(!Boolean.TRUE.equals(Mui2ClientQa.call(filter,"matches",stack)))
+                    throw new AssertionError("Unmatched group member "+entry.getKey()+" "+stack);
+                if(Boolean.TRUE.equals(Mui2ClientQa.call(info,"isHidden",stack))){
+                    if(!nativeHidden.contains(Mui2ClientQa.call(stack,"getItem|func_77973_b")))
+                        throw new AssertionError("Unexpected hidden member "+entry.getKey()+" "+stack);
+                    hidden++;
+                }
+            }
+            total+=stacks.size();
+            q.check("materials."+entry.getKey(),!stacks.isEmpty(),stacks.size()+" registered members");
+        }
+        List<Object> retired=new ArrayList<>();
+        Mui2ClientQa.call(catalog,"retiredDisplays",(java.util.function.Consumer<Object>)retired::add);
+        for(Object stack:retired)if(!Boolean.TRUE.equals(Mui2ClientQa.call(info,"isHidden",stack)))
+            throw new AssertionError("Unhidden compatibility stack "+stack);
+        q.check("materials.retired",retired.size()==23,"hidden="+retired.size()+" grouped="+total+" nativeHidden="+hidden);
+    }
+
     boolean ready()throws Exception {
         q.gui=Mui2ClientQa.field(q.mc,"currentScreen|field_71462_r");
         if(q.gui==null)return false;
@@ -74,6 +116,7 @@ final class UiQaGallery {
         else if(op.equals("galleryLoomSeed"))loomSeed(step);
         else if(op.equals("galleryLoomCapture"))loomCapture(step);
         else if(op.equals("galleryLoomTerminalCheck"))loomTerminalCheck(step);
+        else if(op.equals("galleryMaterialGroups"))materialGroups();
         else if(op.equals("galleryItemOrderCheck"))new UiQaGalleryItemOrder(s).check();
         else if(op.equals("galleryLoomFreezeCheck")){
             Object host=s.target("galleryHost"),world=s.target("world");

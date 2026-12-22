@@ -309,6 +309,7 @@ public class ClientProxy extends CommonProxy {
             codechicken.nei.api.API.hideItem(new net.minecraft.item.ItemStack(block));
         }
 
+        com.miaokatze.gtsr.register.GTSRItemOrderCatalog.retiredDisplays(codechicken.nei.api.API::hideItem);
         // Keep all legacy MTE IDs registered, while hiding the five frozen controllers from NEI.
         for (GTSRItemList frozen : new GTSRItemList[] { GTSRItemList.CriticalProcessing, GTSRItemList.CriticalEntangler,
             GTSRItemList.CriticalDimension, GTSRItemList.CriticalAssembly, GTSRItemList.CriticalAccelerator }) {

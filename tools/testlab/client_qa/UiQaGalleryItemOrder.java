@@ -112,6 +112,7 @@ final class UiQaGalleryItemOrder {
         Object ledger=Mui2ClientQa.call(Mui2ClientQa.type("com.miaokatze.gtsr.common.dimension.prosperity.industrial.IndustrialRecipeLedger"),"get");
         Object industrial=Mui2ClientQa.type("com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials");
         for(Object definition:(Iterable<?>)Mui2ClientQa.field(ledger,"materials")){
+            if(Boolean.TRUE.equals(Mui2ClientQa.field(definition,"retired")))continue;
             Object material=Mui2ClientQa.call(industrial,"get",Mui2ClientQa.field(definition,"id"));
             if(!Mui2ClientQa.field(definition,"name").equals(Mui2ClientQa.field(material,"mName")))throw new AssertionError("Industrial material identity mismatch");
             String phase=String.valueOf(Mui2ClientQa.field(definition,"phase"));

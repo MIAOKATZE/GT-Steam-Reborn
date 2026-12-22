@@ -134,10 +134,19 @@ public final class GTSRItemOrderCatalog {
         return result;
     }
 
-    /**
-     * NEI 专用的自有粉三形态、原生流体 display 与 NBT 通用单元。
-     * 不扫描 OrePrefixes，不接受矿辞替代品，只接受稳定注册名对应的真实自有粉末。
-     */
+    /** Keep saved items resolvable while hiding their exact NEI display stacks. */
+    public static void retiredDisplays(java.util.function.Consumer<ItemStack> hide) {
+        IsotopeMaterials.retiredDisplays(hide);
+        for (IndustrialRecipeLedger.MaterialDefinition def : IndustrialRecipeLedger.get().materials) {
+            if (!def.retired) continue;
+            Materials material = ProsperityIndustrialMaterials.get(def.id);
+            FluidStack stack = "gas".equals(def.phase) ? material.getGas(1) : material.getFluid(1);
+            // Only the GT display is specific to this fluid. Universal cells share the same item and damage.
+            if (stack != null) hide.accept(GTUtility.getFluidDisplayStack(stack.getFluid()));
+        }
+    }
+
+    /** Current industrial dusts, GT fluid displays and the matching filled universal cells. */
     public static List<ItemStack> generatedDimensionItems() {
         List<ItemStack> result = new ArrayList<>();
         for (Materials material : new Materials[] { GTSRProsperityAirMaterials.WastesSigh,
@@ -149,6 +158,7 @@ public final class GTSRItemOrderCatalog {
             appendFluidForms(result, material.getFluid(1));
         }
         for (IndustrialRecipeLedger.MaterialDefinition definition : IndustrialRecipeLedger.get().materials) {
+            if (definition.retired) continue;
             Materials material;
             try {
                 material = ProsperityIndustrialMaterials.get(definition.id);
@@ -286,7 +296,9 @@ public final class GTSRItemOrderCatalog {
     }
 
     private static boolean isInternal(ItemStack stack) {
-        return stack == null || stack.getItem() == null || "critical_render_anchor".equals(registryPath(stack));
+        return stack == null || stack.getItem() == null
+            || "critical_render_anchor".equals(registryPath(stack))
+            || "itemDustGtsrNuclidePutarget".equals(registryPath(stack));
     }
 
     private static String registryPath(ItemStack stack) {

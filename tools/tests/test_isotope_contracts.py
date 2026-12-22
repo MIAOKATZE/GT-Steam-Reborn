@@ -16,6 +16,20 @@ def read(name):
 
 
 class IsotopeContracts(unittest.TestCase):
+    def test_retired_materials_have_no_live_recipes(self):
+        ledger = json.loads((ASSETS / "industrial/r6-recipes.json").read_text(encoding="utf-8"))
+        retired = {m["id"]: m["phase"] for m in ledger["materials"] if m.get("retired")}
+        self.assertEqual(collections.Counter(retired.values()), {"fluid": 7, "gas": 8})
+        self.assertFalse({p["id"] for r in ledger["recipes"] for p in r["inputs"] + r["outputs"]} & retired.keys())
+        self.assertEqual({m["key"] for m in read("materials")["powders"] if m.get("legacy")},
+                         {"nuclide_putarget"})
+        for locale in ("en_US", "zh_CN"):
+            entries = (ASSETS / "lang" / (locale + ".lang")).read_text(encoding="utf-8").splitlines()
+            keys = collections.Counter(line.partition("=")[0] for line in entries)
+            for m in ledger["materials"]:
+                if m["phase"] != "dust":
+                    self.assertEqual(keys["fluid." + m["name"]], 1, m["name"])
+
     def test_internal_materials_can_start_and_have_consumers(self):
         # Reachability only. External GTNH stacks are supplied, and chance outputs are possible.
         materials = read("materials")
@@ -127,7 +141,8 @@ class IsotopeContracts(unittest.TestCase):
         self.assertEqual({r["id"] for r in rows if r["map"] == "assemblerRecipes"}, {
             "gtsr:isotope/device-box", "gtsr:isotope/device-decay-warehouse", "gtsr:isotope/r4-anchor",
             "gtsr:stellar/p2-crit-stellar-anchor", "gtsr:assembler/r6-synth-critical-singularity"})
-        self.assertNotIn("singularity_neutron_source", {p["key"] for r in rows for p in r["outputs"]})
+        self.assertEqual([(a["circuit"], a["amount"], a["ticks"]) for a in read("reactor")["assembly"]],
+                         [(21, 16, 400), (22, 8, 600), (23, 16, 400)])
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation", "proton", "fusionRecipes", "decay")],
                          [24, 58, 209, 65, 82, 145])

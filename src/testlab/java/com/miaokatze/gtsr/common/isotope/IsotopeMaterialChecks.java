@@ -39,9 +39,18 @@ public final class IsotopeMaterialChecks {
         if (groups.size() != 12 || groups.get("prosperity_dusts")
             .size() != 40
             || groups.get("prosperity_fluids")
-                .size() != 64)
+                .size() != 49
+            || groups.get("isotope_dusts")
+                .size() != 239)
             throw new IllegalStateException("Incomplete NEI material groups");
 
+        GTSRItemOrderCatalog.retiredDisplays(hidden -> {
+            if (groups.values()
+                .stream()
+                .flatMap(java.util.Collection::stream)
+                .anyMatch(hidden::isItemEqual))
+                throw new IllegalStateException("Retired material in NEI group " + hidden);
+        });
         for (var row : data.getAsJsonArray("fluids")) {
             var spec = row.getAsJsonObject();
             String key = spec.get("key")
@@ -82,7 +91,8 @@ public final class IsotopeMaterialChecks {
                     1);
                 if (groups.get("powders".equals(family) ? "isotope_dusts" : "isotope_decays")
                     .stream()
-                    .noneMatch(dust::isItemEqual)) throw new IllegalStateException("NEI powder " + name);
+                    .anyMatch(dust::isItemEqual) == spec.has("legacy"))
+                    throw new IllegalStateException("NEI powder " + name);
                 if (!seen.add(dust.getItem())) throw new IllegalStateException("Duplicate " + name);
                 if (java.util.Arrays.stream(OreDictionary.getOreIDs(dust))
                     .noneMatch(id -> ("dust" + name).equals(OreDictionary.getOreName(id))))

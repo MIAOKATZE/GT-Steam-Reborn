@@ -496,7 +496,7 @@
     {"key":"nuclide_pb207","name":"GtsrNuclidePb207","en":"Lead 207","rgb":15690106,"protons":82,"neutrons":125,"formula":"²⁰⁷Pb","radiation":0},
     {"key":"nuclide_pt196","name":"GtsrNuclidePt196","en":"Platinum 196","rgb":8449958,"protons":78,"neutrons":118,"formula":"¹⁹⁶Pt","radiation":0},
     {"key":"nuclide_pushort","name":"GtsrNuclidePushort","en":"Plutonium Decay Precursor Blend","rgb":13402351,"protons":0,"neutrons":0,"formula":"","radiation":3},
-    {"key":"nuclide_putarget","name":"GtsrNuclidePutarget","en":"Plutonium Activation Target Blend","rgb":15723927,"protons":0,"neutrons":0,"formula":"","radiation":0},
+    {"key":"nuclide_putarget","legacy":true,"name":"GtsrNuclidePutarget","en":"Plutonium Activation Target Blend","rgb":15723927,"protons":0,"neutrons":0,"formula":"","radiation":0},
     {"key":"nuclide_re185","name":"GtsrNuclideRe185","en":"Rhenium 185","rgb":6935279,"protons":75,"neutrons":110,"formula":"¹⁸⁵Re","radiation":0},
     {"key":"nuclide_rh103","name":"GtsrNuclideRh103","en":"Rhodium 103","rgb":15690104,"protons":45,"neutrons":58,"formula":"¹⁰³Rh","radiation":0},
     {"key":"nuclide_ru100","name":"GtsrNuclideRu100","en":"Ruthenium 100","rgb":15690196,"protons":44,"neutrons":56,"formula":"¹⁰⁰Ru","radiation":0},

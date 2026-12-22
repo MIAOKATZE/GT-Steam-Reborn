@@ -180,6 +180,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
             if (m.getDust(1) == null || m.getDust(1)
                 .getItem() != dust || !s.name.equals(m.getUnlocalizedName()))
                 throw new IllegalStateException("Invalid GT++ dust " + s.name);
+            if (s.legacy) dust.setCreativeTab(null);
             bind(s, dust, "itemDust");
         }
     }
@@ -188,6 +189,12 @@ public final class IsotopeMaterials implements IMaterialHandler {
         String name = "gtsr:" + prefix + s.name;
         if (POWDERS.put(s.key, item) != null || !name.equals(Item.itemRegistry.getNameForObject(item)))
             throw new IllegalStateException("Expected " + name + " got " + Item.itemRegistry.getNameForObject(item));
+    }
+
+    public static void retiredDisplays(java.util.function.Consumer<ItemStack> hide) {
+        for (Spec s : DATA.powders) if (s.legacy) hide.accept(item(s.key, 0, 1));
+        for (Spec s : DATA.fluids)
+            if (s.legacy) hide.accept(GTUtility.getFluidDisplayStack(fluid(s.key, 1).getFluid()));
     }
 
     public static void registerDecays() {
@@ -238,7 +245,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
     /** Use the same display stacks and generated variants as GT and BartWorks, with our material IDs only. */
     public static void forEachDisplayItem(BiConsumer<String, ItemStack> accept) {
         for (Spec s : DATA.powders) {
-            if (POWDERS.containsKey(s.key)) accept.accept("isotope_dusts", item(s.key, 0, 1));
+            if (!s.legacy && POWDERS.containsKey(s.key)) accept.accept("isotope_dusts", item(s.key, 0, 1));
         }
         for (Spec s : DATA.decays) {
             if (POWDERS.containsKey(s.key)) accept.accept("isotope_decays", item(s.key, 0, 1));

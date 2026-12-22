@@ -42,6 +42,7 @@
     },
     {
       "id": "planned:crude_krypton",
+      "retired": true,
       "name": "gtsr_industrial_crude_krypton",
       "en": "Crude Krypton Fraction",
       "zh": "粗氪馏分",
@@ -50,6 +51,7 @@
     },
     {
       "id": "planned:crude_native_fluorine",
+      "retired": true,
       "name": "gtsr_industrial_crude_native_fluorine",
       "en": "Crude Native Fluorine",
       "zh": "原生粗氟馏分",
@@ -58,6 +60,7 @@
     },
     {
       "id": "planned:crude_neon",
+      "retired": true,
       "name": "gtsr_industrial_crude_neon",
       "en": "Crude Neon Fraction",
       "zh": "粗氖馏分",
@@ -66,6 +69,7 @@
     },
     {
       "id": "planned:crude_xenon",
+      "retired": true,
       "name": "gtsr_industrial_crude_xenon",
       "en": "Crude Xenon Fraction",
       "zh": "粗氙馏分",
@@ -106,6 +110,7 @@
     },
     {
       "id": "planned:grease_bioorganic_fraction",
+      "retired": true,
       "name": "gtsr_industrial_grease_bioorganic_fraction",
       "en": "Grease Bioorganic Fraction",
       "zh": "油污生物有机馏分",
@@ -162,6 +167,7 @@
     },
     {
       "id": "planned:mire_ammonium_fraction",
+      "retired": true,
       "name": "gtsr_industrial_mire_ammonium_fraction",
       "en": "Mire Ammonium Fraction",
       "zh": "泥泞含铵馏分",
@@ -202,6 +208,7 @@
     },
     {
       "id": "planned:native_fluorine_fraction",
+      "retired": true,
       "name": "gtsr_industrial_native_fluorine_fraction",
       "en": "Native Fluorine Fraction",
       "zh": "原生含氟馏分",
@@ -210,6 +217,7 @@
     },
     {
       "id": "planned:native_hcl_fraction",
+      "retired": true,
       "name": "gtsr_industrial_native_hcl_fraction",
       "en": "Native Hydrochloric Fraction",
       "zh": "原生盐酸富集液",
@@ -218,6 +226,7 @@
     },
     {
       "id": "planned:native_hf_fraction",
+      "retired": true,
       "name": "gtsr_industrial_native_hf_fraction",
       "en": "Native Hydrofluoric Fraction",
       "zh": "原生氢氟酸馏分",
@@ -234,6 +243,7 @@
     },
     {
       "id": "planned:native_sanzu_hydrogen",
+      "retired": true,
       "name": "gtsr_industrial_native_sanzu_hydrogen",
       "en": "Native Sanzu Hydrogen",
       "zh": "三途原生氢馏分",
@@ -318,6 +328,7 @@
     },
     {
       "id": "planned:withered_bulk_air",
+      "retired": true,
       "name": "gtsr_industrial_withered_bulk_air",
       "en": "Withered Bulk-air Fraction",
       "zh": "枯竭主空气馏分",
@@ -326,6 +337,7 @@
     },
     {
       "id": "planned:withered_carbon_fraction",
+      "retired": true,
       "name": "gtsr_industrial_withered_carbon_fraction",
       "en": "Withered Carbon-gas Fraction",
       "zh": "枯竭碳气馏分",
@@ -342,6 +354,7 @@
     },
     {
       "id": "planned:withered_hydrogen_cut",
+      "retired": true,
       "name": "gtsr_industrial_withered_hydrogen_cut",
       "en": "Withered Hydrogen Cut",
       "zh": "枯竭氢馏分",
@@ -492,6 +505,7 @@
     },
     {
       "id": "planned:native_rare_liquor",
+      "retired": true,
       "name": "gtsr_industrial_native_rare_liquor",
       "en": "Native rare-metal mother liquor",
       "zh": "原生稀金属母液",
@@ -710,6 +724,7 @@
     },
     {
       "id": "planned:sanzu_organic_fraction",
+      "retired": true,
       "name": "gtsr_industrial_sanzu_organic_fraction",
       "en": "Sanzu Organic Distillate",
       "zh": "三涂有机馏分",

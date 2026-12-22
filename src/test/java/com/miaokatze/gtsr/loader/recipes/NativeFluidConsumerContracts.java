@@ -401,14 +401,14 @@ public final class NativeFluidConsumerContracts {
             if (stack.getItem() == ItemList.Display_Fluid.getItem()) displays++;
             if (GTSRItemOrderCatalog.isOwnedIndustrialDust(stack)) dusts++;
         }
-        check(cells == 64 && displays == 64, "all 64 native NBT variants and real GT displays are available");
-        check(dusts == 40 && generated.size() == 168, "exact 40 Forge dust items plus 64 cells and 64 displays");
+        check(cells == 49 && displays == 49, "all 49 native NBT variants and real GT displays are available");
+        check(dusts == 40 && generated.size() == 138, "exact 40 Forge dust items plus 49 cells and 49 displays");
         var groups = GTSRItemOrderCatalog.materialGroups();
         check(
             groups.get("prosperity_dusts")
                 .size() == 40
                 && groups.get("prosperity_fluids")
-                    .size() == 64,
+                    .size() == 49,
             "all prosperity materials collapse separately");
         for (ItemStack stack : generated) {
             boolean cellVariant = stack.getItem() == ItemList.Cell_Universal_Fluid.getItem();
