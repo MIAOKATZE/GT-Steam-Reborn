@@ -87,7 +87,8 @@ final class MachineVisualMeshCache {
     }
 
     boolean complete(int group, long revision, int layers, int ao) {
-        return ambientOcclusion == ao && layers != 0 && ((layers & 1) == 0 || ready(0, group, revision))
+        return ambientOcclusion == ao && layers != 0
+            && ((layers & 1) == 0 || ready(0, group, revision))
             && ((layers & 2) == 0 || ready(1, group, revision));
     }
 

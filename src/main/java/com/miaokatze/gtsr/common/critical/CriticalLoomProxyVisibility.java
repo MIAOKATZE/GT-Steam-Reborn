@@ -46,8 +46,12 @@ public final class CriticalLoomProxyVisibility {
         final Set<Cell> hidden = new HashSet<>();
         final Set<Long> waiting = new HashSet<>();
         final net.minecraft.util.AxisAlignedBB bounds = net.minecraft.util.AxisAlignedBB.getBoundingBox(
-            Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE,
-            Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+            Integer.MAX_VALUE,
+            Integer.MAX_VALUE,
+            Integer.MAX_VALUE,
+            Integer.MIN_VALUE,
+            Integer.MIN_VALUE,
+            Integer.MIN_VALUE);
         int required;
         long drawn = Long.MIN_VALUE;
     }
@@ -192,24 +196,25 @@ public final class CriticalLoomProxyVisibility {
             minX = minY = minZ = Integer.MAX_VALUE;
             maxX = maxY = maxZ = Integer.MIN_VALUE;
         }
-        ANCHORS.values().removeIf(registration -> registration.world.get() == world);
+        ANCHORS.values()
+            .removeIf(registration -> registration.world.get() == world);
     }
 
     public static Set<String> ready(TileEntityCriticalRenderAnchor anchor) {
         Registration registration = ANCHORS.get(anchor);
         Set<String> ready = new HashSet<>();
         if (registration == null) return ready;
-        registration.active.forEach((name, group) -> {
-            if (group.waiting.isEmpty() && group.hidden.size() == group.required) ready.add(name);
-        });
+        registration.active.forEach(
+            (name, group) -> {
+                if (group.waiting.isEmpty() && group.hidden.size() == group.required) ready.add(name);
+            });
         return ready;
     }
 
     public static void drawn(TileEntityCriticalRenderAnchor anchor, Set<String> groups, long frame) {
         Registration registration = ANCHORS.get(anchor);
-        if (registration != null) registration.active.forEach((name, group) -> {
-            if (groups.contains(name)) group.drawn = frame;
-        });
+        if (registration != null)
+            registration.active.forEach((name, group) -> { if (groups.contains(name)) group.drawn = frame; });
     }
 
     public static synchronized boolean needsFallback(World world, long frame) {
@@ -232,7 +237,8 @@ public final class CriticalLoomProxyVisibility {
 
     public static synchronized void publishVisibleGroups(TileEntityCriticalRenderAnchor anchor, Set<String> next) {
         Registration registration = ANCHORS.get(anchor);
-        if (registration == null || registration.active.keySet().equals(next)) return;
+        if (registration == null || registration.active.keySet()
+            .equals(next)) return;
         World world = registration.world.get();
         Index index = WORLDS.get(world);
         Set<Long> dirty = new HashSet<>();
@@ -240,7 +246,8 @@ public final class CriticalLoomProxyVisibility {
             Group group = registration.active.remove(name);
             for (long key : registration.keys.remove(name)) {
                 Map<Long, Cell> mask = index.requested.get(key);
-                mask.values().removeIf(cell -> cell.group == group);
+                mask.values()
+                    .removeIf(cell -> cell.group == group);
                 if (mask.isEmpty()) {
                     index.requested.remove(key);
                     sections--;
@@ -293,7 +300,8 @@ public final class CriticalLoomProxyVisibility {
             maxZ = Math.max(maxZ, z + 15);
             sections++;
             return new HashMap<>();
-        }).put(CriticalGeometry.Voxel.positionKey(cell.x, cell.y, cell.z), cell);
+        })
+            .put(CriticalGeometry.Voxel.positionKey(cell.x, cell.y, cell.z), cell);
     }
 
     private static void redraw(World world, long key) {
@@ -340,7 +348,11 @@ public final class CriticalLoomProxyVisibility {
     }
 
     private static String slugs(CriticalMachineState state) {
-        return state.getVisualHostId() + "#" + state.getStructureId() + "#" + modelSlugs(state) + "#plugins="
+        return state.getVisualHostId() + "#"
+            + state.getStructureId()
+            + "#"
+            + modelSlugs(state)
+            + "#plugins="
             + state.getParallelPlugins()
             + ','
             + state.getSpeedPlugins()
@@ -401,7 +413,8 @@ public final class CriticalLoomProxyVisibility {
             this.frame = frame;
             this.slug = slug;
             for (CriticalGeometry.Voxel voxel : voxels)
-                groups.computeIfAbsent(voxel.model + ':' + voxel.group, ignored -> new ArrayList<>()).add(voxel);
+                groups.computeIfAbsent(voxel.model + ':' + voxel.group, ignored -> new ArrayList<>())
+                    .add(voxel);
         }
 
         int worldX(CriticalGeometry.Voxel voxel) {

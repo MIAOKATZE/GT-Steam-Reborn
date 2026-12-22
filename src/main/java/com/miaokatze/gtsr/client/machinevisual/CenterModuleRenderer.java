@@ -72,8 +72,8 @@ final class CenterModuleRenderer implements AutoCloseable {
                 if (part.meshes[layer] == null) {
                     String key = part.key + ':' + layer;
                     if (!CACHE.contains(key)) {
-                        if (compilesRemaining == 0 || !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(true))
-                            continue;
+                        if (compilesRemaining == 0
+                            || !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(true)) continue;
                         compilesRemaining--;
                     }
                     final boolean emissive = emission != 0;

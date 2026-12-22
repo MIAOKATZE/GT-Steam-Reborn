@@ -277,14 +277,16 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         double z = eye.lastTickPosZ + (eye.posZ - eye.lastTickPosZ) * event.partialTicks;
         net.minecraft.client.renderer.culling.Frustrum camera = new net.minecraft.client.renderer.culling.Frustrum();
         camera.setPosition(x, y, z);
-        List<CriticalLoomProxyVisibility.Cell> cells = CriticalLoomProxyVisibility.fallback(
-            mc.theWorld, ClientRenderFrame.id(), camera::isBoundingBoxInFrustum);
+        List<CriticalLoomProxyVisibility.Cell> cells = CriticalLoomProxyVisibility
+            .fallback(mc.theWorld, ClientRenderFrame.id(), camera::isBoundingBoxInFrustum);
         if (cells.isEmpty()) return;
-        net.minecraft.client.renderer.RenderBlocks renderer = new net.minecraft.client.renderer.RenderBlocks(mc.theWorld);
+        net.minecraft.client.renderer.RenderBlocks renderer = new net.minecraft.client.renderer.RenderBlocks(
+            mc.theWorld);
         net.minecraft.client.renderer.Tessellator tess = net.minecraft.client.renderer.Tessellator.instance;
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_COLOR_BUFFER_BIT);
         try {
-            mc.getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+            mc.getTextureManager()
+                .bindTexture(TextureMap.locationBlocksTexture);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -296,7 +298,8 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
                     if (!mc.theWorld.blockExists(cell.x, cell.y, cell.z)
                         || mc.theWorld.getBlock(cell.x, cell.y, cell.z) != cell.voxel.block
                         || mc.theWorld.getBlockMetadata(cell.x, cell.y, cell.z) != cell.voxel.metadata) continue;
-                    CriticalMaterialRenderer.renderStatic(mc.theWorld, cell.x, cell.y, cell.z, cell.voxel.block, renderer);
+                    CriticalMaterialRenderer
+                        .renderStatic(mc.theWorld, cell.x, cell.y, cell.z, cell.voxel.block, renderer);
                 }
             } finally {
                 tess.setTranslation(0, 0, 0);

@@ -81,7 +81,8 @@ public final class MachineVisualVisibility {
     }
 
     private static void index(Map<Long, Map<String, Target>> next, Target target, long section) {
-        next.computeIfAbsent(section, ignored -> new HashMap<>()).put(target.cell.key, target);
+        next.computeIfAbsent(section, ignored -> new HashMap<>())
+            .put(target.cell.key, target);
     }
 
     public static void beginBuild(Object task, World world) {
@@ -104,7 +105,8 @@ public final class MachineVisualVisibility {
         Object generation = session;
         Map<String, Target> snapshot = targets.get(id);
         CriticalLoomProxyVisibility.Build critical = CriticalLoomProxyVisibility.hasOwners()
-            ? CriticalLoomProxyVisibility.capture(world, x, y, z) : null;
+            ? CriticalLoomProxyVisibility.capture(world, x, y, z)
+            : null;
         if (snapshot == null && critical == null) return;
         BuildReceipt receipt = new BuildReceipt(world, renderer, id);
         if (generation != receipt.session) return;
@@ -118,12 +120,8 @@ public final class MachineVisualVisibility {
 
     /** Reject unrelated world geometry before constructing position keys or allocating a build scope. */
     public static boolean mayOwn(int x, int y, int z) {
-        return CriticalLoomProxyVisibility.mayOwn(x, y, z) || x >= minX - 1
-            && x <= maxX + 1
-            && y >= minY - 1
-            && y <= maxY + 1
-            && z >= minZ - 1
-            && z <= maxZ + 1;
+        return CriticalLoomProxyVisibility.mayOwn(x, y, z)
+            || x >= minX - 1 && x <= maxX + 1 && y >= minY - 1 && y <= maxY + 1 && z >= minZ - 1 && z <= maxZ + 1;
     }
 
     /** The output owns exactly the suppression decisions used while tessellating it. */
@@ -148,9 +146,11 @@ public final class MachineVisualVisibility {
         BuildReceipt receipt = OUTPUTS.remove(output);
         SectionState known = SECTIONS.get(renderer);
         long id = section(x, y, z);
-        if (known != null && (known.retired || known.x != (x >> 4) || known.y != (y >> 4) || known.z != (z >> 4))) return;
+        if (known != null && (known.retired || known.x != (x >> 4) || known.y != (y >> 4) || known.z != (z >> 4)))
+            return;
         boolean nativeOnly = receipt == null;
-        if (receipt != null && (receipt.session != session || receipt.renderer != renderer || receipt.section != id
+        if (receipt != null && (receipt.session != session || receipt.renderer != renderer
+            || receipt.section != id
             || known != null && known.world != receipt.world)) return;
         if (receipt == null) {
             // Angelica emits native empty sections without executing a meshing task. A pre-admission
@@ -183,7 +183,8 @@ public final class MachineVisualVisibility {
         }
         if (recovered) indexTargets();
         boolean stale = false;
-        for (Target target : targets.getOrDefault(id, Collections.emptyMap()).values()) {
+        for (Target target : targets.getOrDefault(id, Collections.emptyMap())
+            .values()) {
             CellEntry current = target.cell;
             MachineVisualClient.Entry owner = current.owner;
             if (owner.world != receipt.world) continue;
@@ -200,7 +201,8 @@ public final class MachineVisualVisibility {
                     enqueueRestoration(owner, Integer.numberOfTrailingZeros(bit));
                 }
             }
-            if (target.hide && owner.neighbourSections.getOrDefault(bit, Collections.emptySet()).contains(id)) {
+            if (target.hide && owner.neighbourSections.getOrDefault(bit, Collections.emptySet())
+                .contains(id)) {
                 Long epoch = receipt.neighbours.get(new Dependency(owner, bit, id));
                 Map<Long, Long> uploads = owner.neighbourUploads.computeIfAbsent(bit, ignored -> new HashMap<>());
                 if (exact && epoch != null && epoch == target.epoch) uploads.put(id, epoch);
@@ -239,12 +241,12 @@ public final class MachineVisualVisibility {
         state.retired = true;
         CriticalLoomProxyVisibility.disposed(world, section);
         long id = section(state.x << 4, state.y << 4, state.z << 4);
-        for (Target target : targets.getOrDefault(id, Collections.emptyMap()).values()) {
+        for (Target target : targets.getOrDefault(id, Collections.emptyMap())
+            .values()) {
             CellEntry cell = target.cell;
             if (cell.owner.world == world && cell.renderSection == section) acknowledgeAbsence(cell);
             Map<Long, Long> uploads = cell.owner.neighbourUploads.get(cell.groupBit);
-            if (cell.owner.world == world && uploads != null && uploads.remove(id) != null)
-                REVISION.incrementAndGet();
+            if (cell.owner.world == world && uploads != null && uploads.remove(id) != null) REVISION.incrementAndGet();
         }
         for (RestorationRequest request : RESTORATIONS.values())
             if (request.world == world && request.expectedSection == section) {
@@ -287,7 +289,13 @@ public final class MachineVisualVisibility {
             for (CellDecision decision : cancelled.cells.values()) {
                 CellEntry cell = decision.cell;
                 if (!decision.requested || CELLS.get(cell.key) != cell) continue;
-                world.markBlockRangeForRenderUpdate(cell.x - 1, cell.y - 1, cell.z - 1, cell.x + 1, cell.y + 1, cell.z + 1);
+                world.markBlockRangeForRenderUpdate(
+                    cell.x - 1,
+                    cell.y - 1,
+                    cell.z - 1,
+                    cell.x + 1,
+                    cell.y + 1,
+                    cell.z + 1);
                 break;
             }
         }
@@ -459,7 +467,8 @@ public final class MachineVisualVisibility {
         if (receipt == null || access == null) return false;
         CellDecision decision = receipt.cells.get(key(x, y, z));
         if (decision == null) return false;
-        net.minecraftforge.common.util.ForgeDirection normal = net.minecraftforge.common.util.ForgeDirection.getOrientation(side);
+        net.minecraftforge.common.util.ForgeDirection normal = net.minecraftforge.common.util.ForgeDirection
+            .getOrientation(side);
         if (section(x - normal.offsetX, y - normal.offsetY, z - normal.offsetZ) != receipt.section) return false;
         boolean hide = decision.matches(access.getBlock(x, y, z), access.getBlockMetadata(x, y, z));
         Dependency dependency = new Dependency(decision.cell.owner, decision.cell.groupBit, receipt.section);

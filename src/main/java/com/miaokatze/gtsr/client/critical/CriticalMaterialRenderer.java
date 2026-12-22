@@ -95,8 +95,11 @@ public final class CriticalMaterialRenderer implements ISimpleBlockRenderingHand
         if (block instanceof CriticalMaterials.MaterialBlock && CriticalLoomProxyVisibility.suppress(
             world instanceof net.minecraft.world.World real ? real
                 : net.minecraft.client.Minecraft.getMinecraft().theWorld,
-            x, y, z, block, world.getBlockMetadata(x, y, z)))
-            return false;
+            x,
+            y,
+            z,
+            block,
+            world.getBlockMetadata(x, y, z))) return false;
         return renderStatic(world, x, y, z, block, renderer);
     }
 

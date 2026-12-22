@@ -260,8 +260,8 @@ final class CriticalMeshCache {
                 return upload();
             } catch (RuntimeException failure) {
                 source = null;
-                com.miaokatze.gtsr.main.GTSteamReborn.LOG.error(
-                    "Keeping native blocks for failed critical mesh {}", visibilityKey, failure);
+                com.miaokatze.gtsr.main.GTSteamReborn.LOG
+                    .error("Keeping native blocks for failed critical mesh {}", visibilityKey, failure);
                 return false;
             }
         }

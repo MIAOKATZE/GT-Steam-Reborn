@@ -71,8 +71,13 @@ public final class MachineVisualRenderer {
 
     static boolean prepared(MachineVisualClient.Entry entry, int index, MachineVisualVisibility.CellEntry[] binding) {
         int layers = entry.layers[index];
-        return entry.meshCache != null && layers != 0 && binding == entry.boundCells[index]
-            && entry.meshCache.complete(index, entry.meshRevisions[index], layers, Minecraft.getMinecraft().gameSettings.ambientOcclusion);
+        return entry.meshCache != null && layers != 0
+            && binding == entry.boundCells[index]
+            && entry.meshCache.complete(
+                index,
+                entry.meshRevisions[index],
+                layers,
+                Minecraft.getMinecraft().gameSettings.ambientOcclusion);
     }
 
     private static void renderLayer(MachineVisualClient.Entry entry, double x, double y, double z, float partialTick,
@@ -110,8 +115,7 @@ public final class MachineVisualRenderer {
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, 1);
             if (entry.meshCache == null) entry.meshCache = new MachineVisualMeshCache();
-            entry.meshCache
-                .begin(pass, Minecraft.getMinecraft().gameSettings.ambientOcclusion);
+            entry.meshCache.begin(pass, Minecraft.getMinecraft().gameSettings.ambientOcclusion);
             for (int index = 0; index < entry.definition.groups.size(); index++) {
                 int bit = 1 << index;
                 if (((draw | entry.pendingMask) & bit) == 0 || (entry.layers[index] & (1 << pass)) == 0) continue;
@@ -178,7 +182,8 @@ public final class MachineVisualRenderer {
         }
     }
 
-    private static void drawGroup(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding, int pass, boolean full) {
+    private static void drawGroup(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding,
+        int pass, boolean full) {
         RenderBlocks blocks = new NativeGroupBlocks(entry, binding, full);
         blocks.renderAllFaces = true;
         Tessellator tessellator = Tessellator.instance;

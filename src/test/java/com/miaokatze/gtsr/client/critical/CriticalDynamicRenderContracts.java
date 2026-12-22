@@ -28,8 +28,8 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry.Model;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry.Voxel;
 import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
-import com.miaokatze.gtsr.common.critical.CriticalRenderAnchors;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
+import com.miaokatze.gtsr.common.critical.CriticalRenderAnchors;
 import com.miaokatze.gtsr.common.critical.CriticalTier;
 import com.miaokatze.gtsr.common.critical.TileEntityCriticalRenderAnchor;
 
@@ -133,7 +133,9 @@ public final class CriticalDynamicRenderContracts {
         int redraws;
 
         @Override
-        public void markBlockRangeForRenderUpdate(int x, int y, int z, int X, int Y, int Z) { redraws++; }
+        public void markBlockRangeForRenderUpdate(int x, int y, int z, int X, int Y, int Z) {
+            redraws++;
+        }
 
         @Override
         public Block getBlock(int x, int y, int z) {
@@ -325,13 +327,18 @@ public final class CriticalDynamicRenderContracts {
             Object left = new Object(), right = new Object();
             var firstBuild = CriticalLoomProxyVisibility.capture(world, 0, 0, 0);
             var delayed = CriticalLoomProxyVisibility.capture(world, 16, 0, 0);
-            check(CriticalLoomProxyVisibility.ready(anchor).isEmpty(), "requests never prove installation");
+            check(
+                CriticalLoomProxyVisibility.ready(anchor)
+                    .isEmpty(),
+                "requests never prove installation");
             int beforeStatic = world.redraws;
             for (int i = 0; i < 3; i++) CriticalLoomProxyVisibility.installedStatic(world, left, 0, 0, 0);
             check(world.redraws == beforeStatic + 1, "empty native sections cannot trigger a rebuild loop");
             int beforeCancel = world.redraws;
             CriticalLoomProxyVisibility.cancelled(CriticalLoomProxyVisibility.capture(world, 0, 0, 0));
-            check(world.redraws == beforeCancel + 1 && CriticalLoomProxyVisibility.ready(anchor).isEmpty(),
+            check(
+                world.redraws == beforeCancel + 1 && CriticalLoomProxyVisibility.ready(anchor)
+                    .isEmpty(),
                 "cancelled work requeues without granting ownership");
             check(!CriticalLoomProxyVisibility.suppress(world, 0, 0, 0, BLOCK, 0), "untracked tasks stay native");
             CriticalLoomProxyVisibility.beginBuild(firstBuild);
@@ -339,15 +346,24 @@ public final class CriticalDynamicRenderContracts {
             check(CriticalLoomProxyVisibility.suppress(world, 0, 0, 0, BLOCK, 0), "worker hides frozen cell");
             CriticalLoomProxyVisibility.endBuild();
             CriticalLoomProxyVisibility.installed(firstBuild, left);
-            check(CriticalLoomProxyVisibility.ready(anchor).isEmpty(), "partial installation stays static");
-            check(CriticalLoomProxyVisibility.fallback(world, 1, box -> true).size() == 1, "only installed cell is covered");
+            check(
+                CriticalLoomProxyVisibility.ready(anchor)
+                    .isEmpty(),
+                "partial installation stays static");
+            check(
+                CriticalLoomProxyVisibility.fallback(world, 1, box -> true)
+                    .size() == 1,
+                "only installed cell is covered");
             CriticalLoomProxyVisibility.publishVisibleGroups(anchor, java.util.Collections.emptySet());
             CriticalLoomProxyVisibility.beginBuild(delayed);
             check(CriticalLoomProxyVisibility.suppress(world, 16, 0, 0, BLOCK, 0), "deferred worker retains mask");
             CriticalLoomProxyVisibility.endBuild();
             CriticalLoomProxyVisibility.publishVisibleGroups(anchor, requested);
             CriticalLoomProxyVisibility.installed(delayed, right);
-            check(CriticalLoomProxyVisibility.ready(anchor).isEmpty(), "old installs cannot authorize new mask");
+            check(
+                CriticalLoomProxyVisibility.ready(anchor)
+                    .isEmpty(),
+                "old installs cannot authorize new mask");
             for (int x : new int[] { 0, 16 }) {
                 var build = CriticalLoomProxyVisibility.capture(world, x, 0, 0);
                 CriticalLoomProxyVisibility.beginBuild(build);
@@ -355,14 +371,26 @@ public final class CriticalDynamicRenderContracts {
                 CriticalLoomProxyVisibility.endBuild();
                 CriticalLoomProxyVisibility.installed(build, x == 0 ? left : right);
             }
-            check(CriticalLoomProxyVisibility.ready(anchor).equals(requested), "complete current mask can move");
+            check(
+                CriticalLoomProxyVisibility.ready(anchor)
+                    .equals(requested),
+                "complete current mask can move");
             CriticalLoomProxyVisibility.drawn(anchor, requested, 2);
-            check(CriticalLoomProxyVisibility.fallback(world, 2, box -> true).isEmpty(), "drawn group has no duplicate");
+            check(
+                CriticalLoomProxyVisibility.fallback(world, 2, box -> true)
+                    .isEmpty(),
+                "drawn group has no duplicate");
             CriticalLoomProxyVisibility.remove(anchor);
-            check(CriticalLoomProxyVisibility.fallback(world, 3, box -> true).size() == 2, "exit keeps both installed cells");
+            check(
+                CriticalLoomProxyVisibility.fallback(world, 3, box -> true)
+                    .size() == 2,
+                "exit keeps both installed cells");
             CriticalLoomProxyVisibility.disposed(world, left);
             CriticalLoomProxyVisibility.installedStatic(world, right, 16, 0, 0);
-            check(CriticalLoomProxyVisibility.fallback(world, 3, box -> true).isEmpty(), "actual restoration retires proxies");
+            check(
+                CriticalLoomProxyVisibility.fallback(world, 3, box -> true)
+                    .isEmpty(),
+                "actual restoration retires proxies");
             CriticalLoomProxyVisibility.unload(world);
             CriticalLoomProxyVisibility.installed(delayed, right);
             check(!CriticalLoomProxyVisibility.hasOwners(), "late installs cannot revive an unloaded world");
@@ -375,11 +403,13 @@ public final class CriticalDynamicRenderContracts {
             check(first == cache.get(main), "same model shares the immutable CPU mesh and eventual GPU upload");
             java.util.Set<String> cold = new java.util.HashSet<>();
             CriticalControllerRenderer.prepareGroups(first, requested, new java.util.HashSet<>(), cold, false);
-            check(cold.contains(group) && com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(),
+            check(
+                cold.contains(group) && com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(),
                 "secondary views never start a cold capture");
             while (com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild()) {}
             java.util.Set<String> pending = new java.util.HashSet<>();
-            CriticalControllerRenderer.prepareGroups(first, java.util.Collections.singleton(group), new java.util.HashSet<>(), pending, true);
+            CriticalControllerRenderer
+                .prepareGroups(first, java.util.Collections.singleton(group), new java.util.HashSet<>(), pending, true);
             check(
                 pending.contains(group) && first.get(0).albedo == null,
                 "deferred upload does not authorize hiding real source cells");

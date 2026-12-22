@@ -59,7 +59,8 @@ public final class ClientMesh implements AutoCloseable {
     }
 
     private static ClientMesh upload(DirectTessellator tess) {
-        int bytes = tess.getWriteBuffer().limit();
+        int bytes = tess.getWriteBuffer()
+            .limit();
         ClientMesh result = new ClientMesh(tess.uploadToVBO(VertexBufferType.IMMUTABLE));
         result.captureBytes = bytes;
         capturedUploads++;
@@ -101,10 +102,7 @@ public final class ClientMesh implements AutoCloseable {
             // equal local geometry while retaining those attributes, without baking world coordinates
             // into a cache key or assuming two differently lit installations have equal vertices.
             uploaded = tess.isEmpty() ? new ClientMesh((IVertexArrayObject) null)
-                : new ClientMesh(
-                    CAPTURES.acquire(
-                        new CaptureKey(tess),
-                        () -> upload(tess)));
+                : new ClientMesh(CAPTURES.acquire(new CaptureKey(tess), () -> upload(tess)));
         } catch (RuntimeException | Error failure) {
             primary = failure;
             throw failure;

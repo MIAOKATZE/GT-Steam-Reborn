@@ -22,6 +22,7 @@ public final class MachineVisualMeshCacheContracts {
             budget--;
             return true;
         }
+
         final Set<Integer> live = new HashSet<>();
 
         public Object compile(Runnable commands) {

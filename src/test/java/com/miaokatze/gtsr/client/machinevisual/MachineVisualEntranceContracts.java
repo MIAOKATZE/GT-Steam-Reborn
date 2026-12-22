@@ -45,7 +45,8 @@ public final class MachineVisualEntranceContracts {
             check(!resting.suppress(null, 2), "restoring task keeps native geometry");
             check(moving.suppress(null, 2), "late pass still uses the worker mask");
             moving.install(replacement, null);
-            check(replacement.uploadedHidden && !replacement.ready(epoch),
+            check(
+                replacement.uploadedHidden && !replacement.ready(epoch),
                 "a same-coordinate, same-epoch rebind inherits actual coverage only");
             moving.install(original, null);
             check(original.ready(epoch) && !original.ready(epoch + 1), "only the exact binding and epoch can move");

@@ -23,7 +23,6 @@ import com.google.gson.JsonParser;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSnapshot;
-
 import com.miaokatze.miaokatzecore.api.animation.AnimationV1;
 import com.miaokatze.miaokatzecore.api.animation.Sampler;
 
@@ -123,8 +122,10 @@ public final class MachineDecorationContracts {
         for (MachineVisualDefinition.Group group : definition.groups) {
             AnimationV1.Document curve = (AnimationV1.Document) field.get(group);
             for (long t = -1; t <= group.periodMs + 1; t++) {
-                double scalar = Sampler.sample(curve, Math.floorMod(t, group.periodMs)).value("motion");
-                double expected = group.kind.startsWith("rotate_") ? group.rotationSign * Math.toRadians(scalar) : scalar;
+                double scalar = Sampler.sample(curve, Math.floorMod(t, group.periodMs))
+                    .value("motion");
+                double expected = group.kind.startsWith("rotate_") ? group.rotationSign * Math.toRadians(scalar)
+                    : scalar;
                 if (Double.doubleToLongBits(expected) != Double.doubleToLongBits(group.sample(t)))
                     throw new AssertionError(definition.id + "/" + group.id + " at " + t);
             }
@@ -139,7 +140,8 @@ public final class MachineDecorationContracts {
         }
         String reviewed = "assets/gtsr/machinevisual/reviewed/";
         try (InputStream stream = resource(reviewed + "index.json")) {
-            for (JsonElement item : new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonArray())
+            for (JsonElement item : new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                .getAsJsonArray())
                 verifyTrack(MachineVisualDefinition.decorative("/" + reviewed + item.getAsString() + ".json"));
         }
         int definitions = 0;
