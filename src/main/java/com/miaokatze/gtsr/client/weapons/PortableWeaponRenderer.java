@@ -4,8 +4,6 @@
 package com.miaokatze.gtsr.client.weapons;
 
 import java.nio.DoubleBuffer;
-import java.util.HashMap;
-import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
@@ -31,6 +29,7 @@ import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
 
@@ -39,8 +38,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
 
     private static final String[] PARTS = { "body", "barrel", "magazine", "belt", "charging_handle", "cover", "grip",
         "stock", "support_hand" };
-    private static final Map<String, IModelCustom> MODELS = new HashMap<>();
-    private static final Map<String, Integer> LISTS = new HashMap<>();
+    private static final ModelCache<String, Integer> LISTS = new ModelCache<>(64, list -> GL11.glDeleteLists(list, 1));
 
     public static void register() {
         PortableWeaponRenderer renderer = new PortableWeaponRenderer();
@@ -62,14 +60,8 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        releaseCaches(list -> GL11.glDeleteLists(list, 1));
-    }
-
-    static void releaseCaches(java.util.function.IntConsumer deleteList) {
-        // OBJ data and compiled geometry belong to this resource generation, unlike animation state.
-        for (int list : LISTS.values()) deleteList.accept(list);
+        WeaponModelLoader.reload();
         LISTS.clear();
-        MODELS.clear();
     }
 
     public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
@@ -277,12 +269,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         String cacheKey = key + ":" + group;
         Integer list = LISTS.get(cacheKey);
         if (list == null) {
-            IModelCustom model = MODELS.get(key);
-            if (model == null) {
-                model = WeaponModelLoader.load(new ResourceLocation("gtsr", "models/weapons/" + key + ".obj"));
-                MODELS.put(key, model);
-            }
-            IModelCustom compiledModel = model;
+            IModelCustom compiledModel = WeaponModelLoader.shared(key);
             list = ClientDisplayList.compile(() -> {
                 if ("all".equals(group)) compiledModel.renderAll();
                 else compiledModel.renderOnly(group);

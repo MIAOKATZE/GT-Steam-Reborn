@@ -15,6 +15,8 @@ import net.minecraftforge.client.model.IModelCustom;
 import net.minecraftforge.client.model.ModelFormatException;
 import net.minecraftforge.client.model.obj.WavefrontObject;
 
+import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
+
 /** Resource packs keep their original OBJ override path, including Forge's failure behavior. */
 public final class WeaponModelLoader {
 
@@ -23,7 +25,38 @@ public final class WeaponModelLoader {
         InputStream open(ResourceLocation location) throws IOException;
     }
 
+    // Forge owns any backend attached by its OBJ handler. Only our display lists require explicit deletion.
+    private static final ModelCache<String, IModelCustom> MODELS = new ModelCache<>(9, model -> {});
+    private static boolean missingCasing;
+
     private WeaponModelLoader() {}
+
+    static void reload() {
+        MODELS.invalidateAll();
+        missingCasing = false;
+    }
+
+    public static IModelCustom casing() {
+        if (missingCasing) return null;
+        try {
+            return shared("casing");
+        } catch (RuntimeException missing) {
+            missingCasing = true;
+            System.err.println("[GTSR/weapons] Invalid casing: " + missing);
+            return null;
+        }
+    }
+
+    static IModelCustom shared(String key) {
+        try {
+            return MODELS.getOrLoad(key, id -> load(new ResourceLocation("gtsr", "models/weapons/" + id + ".obj")));
+        } catch (RuntimeException failure) {
+            IModelCustom previous = MODELS.get(key);
+            if (previous == null) throw failure;
+            System.err.println("[GTSR/weapons] Keeping previous " + key + ": " + failure);
+            return previous;
+        }
+    }
 
     public static IModelCustom load(ResourceLocation source) {
         return load(

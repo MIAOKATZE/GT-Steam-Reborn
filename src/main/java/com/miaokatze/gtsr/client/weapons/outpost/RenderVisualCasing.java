@@ -21,18 +21,9 @@ import com.miaokatze.gtsr.client.weapons.WeaponModelLoader;
 public final class RenderVisualCasing extends Render {
 
     private static final ResourceLocation TEXTURE = new ResourceLocation("gtsr:textures/weapons/casing.png");
-    private IModelCustom model;
-    private boolean attempted;
 
     public void doRender(Entity e, double x, double y, double z, float yaw, float partial) {
-        if (!attempted) {
-            attempted = true;
-            try {
-                model = WeaponModelLoader.load(new ResourceLocation("gtsr:models/weapons/casing.obj"));
-            } catch (RuntimeException missing) {
-                return;
-            }
-        }
+        IModelCustom model = WeaponModelLoader.casing();
         if (model == null) return;
         try (GlScope scope = new GlScope()) {
             GL11.glTranslatef((float) x, (float) y, (float) z);
