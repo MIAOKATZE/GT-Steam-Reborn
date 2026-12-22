@@ -35,7 +35,7 @@
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Installation** | Required on **both client and server** (use standard runtime JARs, not `-dev.jar` or `-sources.jar`) |
-| **Required Dependency** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9+** |
+| **Required Dependency** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.21+** |
 | **Optional Integrations** | **BetterQuesting** (101 bilingual quests), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 | **Guides &amp; Rules** | Detailed setup and mechanics are documented on the [Wiki](https://miaokatze.com/guide/gtsr) and [FEATURES.md](README/FEATURES.md) |
 

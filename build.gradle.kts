@@ -591,6 +591,16 @@ sourceSets.test {
     compileClasspath += testlabSourceSet.output
     runtimeClasspath += testlabSourceSet.output
 }
+// TestLab Core is a complete replacement. Both source sets also inherit the ordinary API dependency.
+run {
+    val explicitDev = providers.gradleProperty("miaokatzeCoreDevJar").orNull?.let { file(it) }
+    val ordinaryName = Regex("miaokatzecore-.*(?<!-testlab)-dev[.]jar")
+    val keep = Spec<File> { it != explicitDev && !ordinaryName.matches(it.name) }
+    listOf(testlabSourceSet, sourceSets.test.get()).forEach { variant ->
+        variant.compileClasspath = variant.compileClasspath.filter(keep)
+        variant.runtimeClasspath = variant.runtimeClasspath.filter(keep)
+    }
+}
 val testlabJar = tasks.register<Jar>("testlabJar") {
     group = "build"
     description = "Complete opt-in testlab replacement; do not install alongside the ordinary jar."

@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -38,6 +39,8 @@ import net.minecraftforge.client.model.IModelCustomLoader;
 import net.minecraftforge.client.model.ModelFormatException;
 import net.minecraftforge.client.model.obj.GroupObject;
 import net.minecraftforge.client.model.obj.WavefrontObject;
+
+import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 /** Runs with actual patched Minecraft/Forge classes, replacing only the Tessellator sink for event recording. */
 public final class WeaponModelContracts {
@@ -102,6 +105,7 @@ public final class WeaponModelContracts {
                         + hex(sha256(record(legacy::renderAll, recorder))));
             }
             check(comparisons == 696, "696 shipped model draw calls");
+            bulletLifecycle(models, recorder);
             fixtures(recorder);
             loading(recorder);
             defenses();
@@ -111,6 +115,33 @@ public final class WeaponModelContracts {
         } finally {
             replaceTessellator(original);
         }
+    }
+
+    private static void bulletLifecycle(Path models, RecordingTessellator recorder) throws Exception {
+        ResourceLocation bullet = new ResourceLocation("gtsr:models/weapons/bullet.obj");
+        byte[] expected = record(parse(Files.readAllBytes(models.resolve("bullet.obj")))::renderAll, recorder);
+        List<IModelCustom> released = new ArrayList<>();
+        ModelCache<ResourceLocation, IModelCustom> cache = new ModelCache<>(1, released::add);
+        int[] reads = { 0 };
+        WeaponModelLoader.Opener pack = path -> {
+            if (path.equals(bullet)) throw new FileNotFoundException();
+            reads[0]++;
+            InputStream stream = WeaponModelContracts.class
+                .getResourceAsStream("/assets/" + path.getResourceDomain() + "/" + path.getResourcePath());
+            if (stream == null) throw new FileNotFoundException(path.toString());
+            return stream;
+        };
+        for (int generation = 0; generation < 21; generation++) {
+            IModelCustom shared = cache.getOrLoad(bullet, key -> WeaponModelLoader.load(key, pack));
+            check(Arrays.equals(expected, record(shared::renderAll, recorder)), "compiled bullet draw after reload");
+            for (int frame = 0; frame < 300; frame++) {
+                check(cache.getOrLoad(bullet, key -> WeaponModelLoader.load(key, pack)) == shared, "shared bullet");
+            }
+            check(reads[0] == generation + 1 && released.size() == generation, "one decode per generation");
+            cache.invalidateAll();
+        }
+        cache.clear();
+        check(released.size() == 21 && cache.size() == 0, "all bullet generations released");
     }
 
     private static int compare(WavefrontObject legacy, WavefrontObject compiled, RecordingTessellator recorder)
