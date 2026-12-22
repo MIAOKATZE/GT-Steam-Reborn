@@ -312,4 +312,25 @@ public final class IsotopeMaterials implements IMaterialHandler {
             DATA.decays.length,
             METALS.size());
     }
+
+    public static void handleMissingMappings(cpw.mods.fml.common.event.FMLMissingMappingsEvent event) {
+        Map<String, Item> promotedDusts = new HashMap<>();
+        java.util.Set<String> retiredRods = new java.util.HashSet<>();
+        for (Spec s : DATA.decays) {
+            Item decayDust = POWDERS.get(s.key);
+            if (decayDust == null) continue;
+            promotedDusts.put("gtsr:itemDust" + s.name, decayDust);
+            retiredRods.add("miscutils:item.itemRod" + s.name);
+            retiredRods.add("miscutils:item.itemRodLong" + s.name);
+        }
+        for (cpw.mods.fml.common.event.FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
+            if (mapping.type != GameRegistry.Type.ITEM) continue;
+            Item replacement = promotedDusts.get(mapping.name);
+            if (replacement != null) {
+                mapping.remap(replacement);
+            } else if (retiredRods.contains(mapping.name)) {
+                mapping.ignore();
+            }
+        }
+    }
 }

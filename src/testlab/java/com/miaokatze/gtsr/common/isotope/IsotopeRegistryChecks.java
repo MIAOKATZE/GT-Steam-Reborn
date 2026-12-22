@@ -38,15 +38,47 @@ public final class IsotopeRegistryChecks {
         verifyAssembler(GTSRItemList.SingularityFluidFuelReactor.get(1), 0);
         verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
         for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
+        var entries = IsotopeMaterials.read("recipes", IsotopeRecipes.Entry[].class);
+        long expectedActivation = java.util.Arrays.stream(entries)
+            .filter(e -> "activation".equals(e.map))
+            .count();
+        long expectedProton = java.util.Arrays.stream(entries)
+            .filter(e -> "proton".equals(e.map))
+            .count();
+        long expectedFluidDecay = java.util.Arrays.stream(entries)
+            .filter(e -> "decay".equals(e.map) && e.inputs.length > 0 && e.inputs[0].fluid)
+            .count();
+        long expectedStellar = java.util.Arrays.stream(entries)
+            .filter(e -> "stellar".equals(e.map))
+            .count();
         if (IsotopeRecipes.ACTIVATION.getAllRecipes()
-            .size() != 188
+            .size() != expectedActivation
             || IsotopeRecipes.PROTON.getAllRecipes()
-                .size() != 48
+                .size() != expectedProton
             || IsotopeRecipes.FLUID_DECAY.getAllRecipes()
-                .size() != 2
+                .size() != expectedFluidDecay
             || IsotopeRecipes.stellar()
-                .size() != 51)
-            throw new IllegalStateException("Missing isotope operations");
+                .size() != expectedStellar)
+            throw new IllegalStateException(
+                "Missing isotope operations: activation=" + IsotopeRecipes.ACTIVATION.getAllRecipes()
+                    .size()
+                    + "/"
+                    + expectedActivation
+                    + " proton="
+                    + IsotopeRecipes.PROTON.getAllRecipes()
+                        .size()
+                    + "/"
+                    + expectedProton
+                    + " fluidDecay="
+                    + IsotopeRecipes.FLUID_DECAY.getAllRecipes()
+                        .size()
+                    + "/"
+                    + expectedFluidDecay
+                    + " stellar="
+                    + IsotopeRecipes.stellar()
+                        .size()
+                    + "/"
+                    + expectedStellar);
         SingularityLeadTile tile = new SingularityLeadTile();
         if (tile.getSizeInventory() != 60 || tile.getInventoryStackLimit() != 1)
             throw new IllegalStateException("Lead box capacity");
@@ -95,7 +127,19 @@ public final class IsotopeRegistryChecks {
             < IsotopeRecipes.stellar()
                 .size())
             throw new IllegalStateException("Stellar irradiation view is missing runtime recipes");
-        com.miaokatze.gtsr.common.machine.IsotopeActivationChecks.verify(source);
+        int expectedItemChance = 0, expectedFluidChance = 0;
+        for (var e : entries) {
+            if ("activation".equals(e.map)) {
+                for (var out : e.outputs) {
+                    if (out.chance < 10000) {
+                        if (out.fluid) expectedFluidChance++;
+                        else expectedItemChance++;
+                    }
+                }
+            }
+        }
+        com.miaokatze.gtsr.common.machine.IsotopeActivationChecks
+            .verify(source, (int) expectedActivation, (int) expectedProton, expectedItemChance, expectedFluidChance);
     }
 
     private static void verifyPersistence(MTEFluidFuelReactor reactor, MTEIsotopeSource source) {

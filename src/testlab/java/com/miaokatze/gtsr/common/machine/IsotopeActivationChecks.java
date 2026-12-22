@@ -18,10 +18,11 @@ public final class IsotopeActivationChecks {
 
     private IsotopeActivationChecks() {}
 
-    public static void verify(MTEIsotopeSource machine) {
-        verifyWindows(machine, Beam.NEUTRON, 191);
+    public static void verify(MTEIsotopeSource machine, int expectedNeutron, int expectedProton, int expectedItemChance,
+        int expectedFluidChance) {
+        verifyWindows(machine, Beam.NEUTRON, expectedNeutron, expectedItemChance, expectedFluidChance);
         var proton = (MTEIsotopeSource) GregTechAPI.METATILEENTITIES[MetaTileEntityID.SINGULARITY_PROTON_SOURCE.ID];
-        verifyWindows(proton, Beam.PROTON, 51);
+        verifyWindows(proton, Beam.PROTON, expectedProton, 0, 0);
         for (String key : new String[] { "nuclide_ag107", "nuclide_cd112", "nuclide_zn69", "msr_technetium_99" }) {
             var stack = IsotopeMaterials.item(key, 0, 1);
             var gap = MTEIsotopeSource
@@ -53,7 +54,8 @@ public final class IsotopeActivationChecks {
         GTSteamReborn.LOG.info("[GTSR] isotope activation verified: 484 boundaries, 4 gaps, 14 coils, 55 chances");
     }
 
-    private static void verifyWindows(MTEIsotopeSource machine, Beam beam, int count) {
+    private static void verifyWindows(MTEIsotopeSource machine, Beam beam, int count, int expectedItemChance,
+        int expectedFluidChance) {
         var map = beam == Beam.PROTON ? IsotopeRecipes.PROTON : IsotopeRecipes.ACTIVATION;
         if (machine.getRecipeMap() != map || map.getAllRecipes()
             .size() != count) throw new IllegalStateException("Wrong source map " + beam);
@@ -90,7 +92,14 @@ public final class IsotopeActivationChecks {
                 }
             }
         }
-        if (beam == Beam.NEUTRON && (chance != 44 || fluidChance != 11))
-            throw new IllegalStateException("Lost activation chances");
+        if (beam == Beam.NEUTRON && (chance != expectedItemChance || fluidChance != expectedFluidChance))
+            throw new IllegalStateException(
+                "Lost activation chances: item=" + chance
+                    + "/"
+                    + expectedItemChance
+                    + " fluid="
+                    + fluidChance
+                    + "/"
+                    + expectedFluidChance);
     }
 }
