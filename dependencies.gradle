@@ -120,7 +120,7 @@ def resolveLocalCoreJar = { String explicitProp, String exactName ->
 }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.21")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.22")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         "miaokatzecore-v${coreVersion}-dev.jar"

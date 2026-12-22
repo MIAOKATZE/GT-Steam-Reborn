@@ -35,7 +35,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **安装要求** | **客户端与服务端均需安装**普通运行包（勿放入 `-dev.jar` / `-sources.jar`） |
-| **必需前置** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.21+** |
+| **必需前置** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.22+** |
 | **可选联动** | **BetterQuesting**（101 题中英双语完整任务线）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
 | **操作指南** | 具体搭建、仓室规则与进阶玩法见 [中文 Wiki](https://miaokatze.com/guide/gtsr) 与 [玩家详细指南](README/FEATURES.md) |
 

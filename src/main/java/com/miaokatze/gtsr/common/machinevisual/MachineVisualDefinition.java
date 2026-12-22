@@ -333,8 +333,7 @@ public final class MachineVisualDefinition {
 
         /** Translation is in blocks; rotation is explicitly converted from Core degrees to radians. */
         public double sample(long decorativeMs) {
-            double scalar = Sampler.sample(curve, Math.floorMod(decorativeMs, periodMs))
-                .value("motion");
+            double scalar = Sampler.sampleTrack(curve, 0, Math.floorMod(decorativeMs, periodMs));
             return kind.startsWith("rotate_") ? rotationSign * Math.toRadians(scalar) : scalar;
         }
     }

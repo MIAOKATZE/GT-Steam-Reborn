@@ -24,6 +24,9 @@ import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSnapshot;
 
+import com.miaokatze.miaokatzecore.api.animation.AnimationV1;
+import com.miaokatze.miaokatzecore.api.animation.Sampler;
+
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -114,11 +117,30 @@ public final class MachineDecorationContracts {
         check(!admitted(1, 4, 2, 0, 15), "independent group budget still limits small hosts");
     }
 
+    private static void verifyTrack(MachineVisualDefinition definition) throws Exception {
+        java.lang.reflect.Field field = MachineVisualDefinition.Group.class.getDeclaredField("curve");
+        field.setAccessible(true);
+        for (MachineVisualDefinition.Group group : definition.groups) {
+            AnimationV1.Document curve = (AnimationV1.Document) field.get(group);
+            for (long t = -1; t <= group.periodMs + 1; t++) {
+                double scalar = Sampler.sample(curve, Math.floorMod(t, group.periodMs)).value("motion");
+                double expected = group.kind.startsWith("rotate_") ? group.rotationSign * Math.toRadians(scalar) : scalar;
+                if (Double.doubleToLongBits(expected) != Double.doubleToLongBits(group.sample(t)))
+                    throw new AssertionError(definition.id + "/" + group.id + " at " + t);
+            }
+        }
+    }
+
     private static void geometryContracts() throws Exception {
         JsonObject root;
         try (InputStream stream = resource("assets/gtsr/machinevisual/motions.json")) {
             root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
                 .getAsJsonObject();
+        }
+        String reviewed = "assets/gtsr/machinevisual/reviewed/";
+        try (InputStream stream = resource(reviewed + "index.json")) {
+            for (JsonElement item : new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonArray())
+                verifyTrack(MachineVisualDefinition.decorative("/" + reviewed + item.getAsString() + ".json"));
         }
         int definitions = 0;
         for (JsonElement value : root.getAsJsonArray("definitions")) {
@@ -126,6 +148,7 @@ public final class MachineDecorationContracts {
                 .get("id")
                 .getAsString();
             MachineVisualDefinition definition = MachineVisualDefinition.get(id);
+            verifyTrack(definition);
             check(definition.groups.size() <= 8, "packaged group count fits the authority mask: " + id);
             for (ExtendedFacing facing : ExtendedFacing.values()) {
                 MachineVisualClearance.Plan plan = MachineVisualClearance.plan(definition, facing);
