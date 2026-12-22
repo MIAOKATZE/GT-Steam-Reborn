@@ -30,20 +30,22 @@ public final class RigMeshCompiler {
     private RigMeshCompiler() {}
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 2) throw new IOException("Usage: RigMeshCompiler <resources-root> <generated-output-root>");
+        if (args.length < 3) throw new IOException("Usage: RigMeshCompiler <model-root> <generated-output-root> <resources-root>");
         Path resources = Paths.get(args[0]).toAbsolutePath().normalize();
         Path output = Paths.get(args[1]).toAbsolutePath().normalize();
         if (output.startsWith(resources) || resources.startsWith(output))
             throw new IOException("Generated output and source resources must be separate trees");
-        validatePixelStyle(resources);
+        validatePixelStyle(Paths.get(args[2]));
         Path liminal = resources.resolve("assets/gtsr/liminal");
+        List<String> selected = Arrays.asList(args).subList(3, args.length);
         List<Path> sources = new ArrayList<>();
         Set<String> active = new HashSet<>();
-        for (String line : Files.readAllLines(liminal.resolve("active-models.txt"), StandardCharsets.UTF_8)) {
+        for (String line : Files.readAllLines(Paths.get(args[2], "assets/gtsr/liminal/active-models.txt"), StandardCharsets.UTF_8)) {
             String code = line.split("#", 2)[0].trim();
             if (code.isEmpty()) continue;
             if (!code.matches("[a-z0-9_-]+") || !active.add(code))
                 throw new IOException("Invalid or duplicate active encounter model: " + code);
+            if (!selected.isEmpty() && !selected.contains(code)) continue;
             Path source = liminal.resolve(code).resolve("models").resolve(code + ".obj");
             if (!Files.isRegularFile(source)) throw new IOException("Missing active encounter model: " + source);
             sources.add(source);

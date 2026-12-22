@@ -1,0 +1,187 @@
+// Vendored from MIAOKATZE-Core. Keep this file identical in consumers.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.LinkOption
+import java.security.MessageDigest
+
+class MiaoPack {
+    static void check(boolean ok, Object message) {
+        if (!ok) throw new GradleException("MiaoModel: " + message)
+    }
+
+    static void safe(Path path) {
+        for (Path p = path; p != null; p = p.parent) {
+            check(!Files.isSymbolicLink(p) && (!Files.exists(p, LinkOption.NOFOLLOW_LINKS) ||
+                (!Files.getAttribute(p, 'basic:isOther', LinkOption.NOFOLLOW_LINKS) && p.toRealPath() == p)),
+                "link or alias: $p")
+        }
+    }
+
+    static String digest(Path path) {
+        def sha = MessageDigest.getInstance('SHA-256')
+        Files.newInputStream(path).withCloseable { input ->
+            byte[] chunk = new byte[65536]
+            int n
+            while ((n = input.read(chunk)) != -1) sha.update(chunk, 0, n)
+        }
+        sha.digest().encodeHex().toString()
+    }
+
+    static Map scan(Path root, List names, boolean installed) {
+        safe(root)
+        def groups = names.collectEntries { [(it): []] }
+        def seen = new HashSet()
+        Files.walk(root).withCloseable { stream ->
+            stream.forEach { Path file ->
+                if (file == root) return
+                String rel = root.relativize(file).toString().replace(File.separator, '/')
+                check(!Files.isSymbolicLink(file) && !Files.getAttribute(file, 'basic:isOther', LinkOption.NOFOLLOW_LINKS)
+                    && file.toRealPath() == file, "link: $file")
+                if (installed && rel == 'manifest.json') return
+                String group = rel.tokenize('/').first()
+                check(names.contains(group) && rel.indexOf(92) < 0, "unexpected path: $rel")
+                if (Files.isDirectory(file)) return
+                check(Files.isRegularFile(file) && rel ==~ /.+\/(.+)\.(bin|json|gz|mfd|png|mtl|rigmesh|gcjb|weaponmesh)/,
+                    "unsupported resource: $rel")
+                long size = Files.size(file)
+                check(size > 0, "empty resource: $rel")
+                String resource = rel.substring(group.length()+1)
+                check(seen.add(resource.toLowerCase(Locale.ROOT)), "duplicate resource: $rel")
+                groups[group] << [path: resource, sha256: digest(file), bytes: size]
+            }
+        }
+        groups.each { name, rows ->
+            check(!rows.isEmpty(), "missing or empty group: $name")
+            rows.sort { it.path }
+        }
+        groups
+    }
+
+    static String manifest(String ns, String version, Map groups) {
+        check(version ==~ /[A-Za-z0-9_.+-]+/, 'invalid compilerVersion')
+        JsonOutput.prettyPrint(JsonOutput.toJson([format: 1, namespace: ns, compilerVersion: version, groups: groups])) + '\n'
+    }
+
+    static Map validate(Path root, String ns, String version, List names) {
+        def rows = scan(root, names, true)
+        def file = root.resolve('manifest.json')
+        check(Files.isRegularFile(file), "missing $file")
+        String actual = Files.readString(file).replace('\r\n','\n')
+        if (version == null) version = new JsonSlurper().parseText(actual).compilerVersion
+        check(actual == manifest(ns, version, rows), "manifest mismatch in $root (namespace, compiler, paths, sizes or hashes)")
+        rows
+    }
+
+    static Map index(Map groups) {
+        def result = [:]
+        groups.each { name, rows -> rows.each { result[name + '/' + it.path] = it.sha256 } }
+        result
+    }
+
+    static void publish(Path root, Path source, String ns, String version, List names, Map groups) {
+        safe(root)
+        Map before = [:]
+        if (Files.exists(root) && Files.list(root).withCloseable { it.findAny().isPresent() }) {
+            before = index(validate(root, ns, null, names))
+        }
+        Map after = index(groups)
+        String json = manifest(ns, version, groups)
+        def changes = (before.keySet() + after.keySet()).findAll { before[it] != after[it] }
+        if (!changes && Files.readString(root.resolve('manifest.json')).replace('\r\n','\n') == json) return
+        Files.createDirectories(root)
+        Path backup = Files.createTempDirectory(root.parent, '.miaomodel-')
+        def saved = []
+        def added = []
+        boolean keep = false
+        try {
+            (changes + ['manifest.json']).each { rel ->
+                Path dest = root.resolve(rel)
+                if (before.containsKey(rel) || (rel == 'manifest.json' && before)) {
+                    Path old = backup.resolve(rel)
+                    Files.createDirectories(old.parent)
+                    check(Files.isRegularFile(dest, LinkOption.NOFOLLOW_LINKS), "destination changed: $dest")
+                    Files.move(dest, old)
+                    saved << rel
+                }
+                if (after.containsKey(rel) || rel == 'manifest.json') {
+                    Files.createDirectories(dest.parent)
+                    Files.createFile(dest)
+                    added << dest
+                    if (rel == 'manifest.json') Files.writeString(dest, json)
+                    else Files.newOutputStream(dest).withCloseable { out -> Files.copy(source.resolve(rel), out) }
+                }
+            }
+            validate(root, ns, version, names)
+        } catch (Throwable failure) {
+            keep = true
+            added.reverseEach { Files.delete(it) }
+            saved.reverseEach { Files.move(backup.resolve(it), root.resolve(it)) }
+            keep = false
+            throw failure
+        } finally {
+            if (!keep) backup.toFile().deleteDir()
+        }
+    }
+}
+
+def ns = project.ext.miaoNamespace.toString()
+def names = project.ext.miaoGroups.collect { it.toString() }.sort()
+def version = (project.ext.has('miaoCompilerVersion') ? project.ext.miaoCompilerVersion : '1').toString()
+def mode = project.ext.miaoMode.toString()
+def pack = project.ext.miaoPackDir.toPath().toAbsolutePath().normalize()
+def build = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+def base = projectDir.toPath().toAbsolutePath().normalize()
+def source = build.resolve('miaomodel/candidate')
+def output = source.parent.resolve('manifest.json')
+def modelSource = file(providers.gradleProperty('miaomodel.sourceDir').getOrElse('model')).toPath().normalize()
+def sourceDirs = project.ext.has('miaoSourceDirs') ? project.ext.miaoSourceDirs : null
+MiaoPack.check(mode in ['pack','dev','rebuild'], "invalid mode: $mode")
+MiaoPack.check(ns ==~ /[a-z0-9_-]+/ && names && names.every { it ==~ /[a-z0-9_-]+/ } &&
+    names.toSet().size() == names.size(), 'invalid namespace or groups')
+
+// Protect the destination before a Sync task can clean the candidate directory.
+MiaoPack.check(!pack.startsWith(build) && !build.startsWith(pack), "overlapping build and model pack: $pack")
+tasks.register('verifyBaseModelPack') {
+    group = 'miaomodel'
+    doLast { MiaoPack.validate(pack, ns, version, names) }
+}
+def update = tasks.register('updateModelPack') {
+    group = 'miaomodel'
+    dependsOn 'prepareModelPack'
+    doLast {
+        def protectedPaths = [modelSource] + ['src','build','.git','.gradle','gradle','tools','plan','model'].collect { base.resolve(it) }
+        if (sourceDirs != null) protectedPaths.addAll(sourceDirs.get().collect { it.toPath().toAbsolutePath().normalize() })
+        MiaoPack.check(!base.startsWith(pack) && !protectedPaths.any { pack.startsWith(it) || it.startsWith(pack) },
+            "unsafe destination: $pack")
+        def groups = MiaoPack.scan(source, names, false)
+        MiaoPack.check(Files.readString(output) == MiaoPack.manifest(ns, version, groups), 'candidate changed')
+        MiaoPack.publish(pack, source, ns, version, names, groups)
+    }
+}
+tasks.register('validateModelPack') {
+    group = 'miaomodel'
+    mustRunAfter update
+    doLast { MiaoPack.validate(pack, ns, version, names) }
+}
+tasks.register('prepareModelPack') {
+    group = 'miaomodel'
+    dependsOn 'stageModelPack'
+    inputs.dir(source.toFile())
+    outputs.file(output.toFile())
+    outputs.upToDateWhen { false }
+    doLast {
+        MiaoPack.safe(output)
+        Files.writeString(output, MiaoPack.manifest(ns, version, MiaoPack.scan(source, names, false)))
+    }
+}
+tasks.register('verifyModelPack') {
+    group = 'miaomodel'
+    dependsOn 'prepareModelPack'
+    mustRunAfter update
+    doLast {
+        def groups = MiaoPack.validate(pack, ns, version, names)
+        MiaoPack.check(Files.readString(output) == MiaoPack.manifest(ns, version, groups), 'candidate differs from installed pack')
+    }
+}

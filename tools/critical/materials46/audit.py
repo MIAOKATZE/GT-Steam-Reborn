@@ -24,8 +24,9 @@ def main():
     args = parser.parse_args()
     jar = zipfile.ZipFile(args.jar) if args.jar else None
     base = ROOT/'src/main/resources'
-    def read(name): return jar.read(ASSET+name) if jar else (base/ASSET/name).read_bytes()
-    def exists(name): return ASSET+name in jar.namelist() if jar else (base/ASSET/name).is_file()
+    def local(name): return (ROOT/'model' if name.startswith('critical/models/') else base)/ASSET/name
+    def read(name): return jar.read(ASSET+name) if jar else local(name).read_bytes()
+    def exists(name): return ASSET+name in jar.namelist() if jar else local(name).is_file()
     def data(name): return json.loads(read(name))
     palette = expand_palette(data('critical/materials.json'))
     ids = list(dict.fromkeys(v['id'] for v in palette.values()))
@@ -44,7 +45,7 @@ def main():
             terminal = languages[lang].get(f'gtsr.critical.kind.{kind}')
             if not registered or not terminal or registered != terminal:
                 failures.append(f'inconsistent machine name {lang}:{kind}: registered={registered!r}, terminal={terminal!r}')
-    filenames = [n[len(ASSET):] for n in jar.namelist() if n.startswith(ASSET+'critical/models/') and n.endswith('.geometry.json')] if jar else [str(p.relative_to(base/ASSET)).replace('\\','/') for p in (base/ASSET/'critical/models').glob('*.geometry.json')]
+    filenames = [n[len(ASSET):] for n in jar.namelist() if n.startswith(ASSET+'critical/models/') and n.endswith('.geometry.json')] if jar else [str(p.relative_to(ROOT/'model'/ASSET)).replace('\\','/') for p in (ROOT/'model'/ASSET/'critical/models').glob('*.geometry.json')]
     usage = collections.defaultdict(set); loom_forms = set(); current_forms = set()
     current = set()
     for filename in filenames:

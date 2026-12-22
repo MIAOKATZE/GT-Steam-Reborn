@@ -178,8 +178,8 @@ def verify():
             # metadata; older Git blobs may have normalized its line endings.
             assert sha(p) == baseline_manifest['files'][rel(p)], rel(p)
             unchanged.append(rel(p))
-    for p in (ROOT / 'src/main/resources/assets/gtsr/critical/models').glob('*.json'):
-        assert sha(p) == baseline_manifest['files'][rel(p)], rel(p)
+    for p in (ROOT / 'model/assets/gtsr/critical/models').glob('*.json'):
+        assert sha(p) == baseline_manifest['files']['src/main/resources/assets/gtsr/critical/models/' + p.name], rel(p)
         unchanged.append(rel(p))
     cap_checks = []
     for face in ('top', 'bottom'):

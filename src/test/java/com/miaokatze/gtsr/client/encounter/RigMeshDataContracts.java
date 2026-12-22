@@ -298,13 +298,14 @@ public final class RigMeshDataContracts {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2) throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv>");
+        if (args.length != 3)
+            throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv> <active-models.txt>");
         fixtures();
         malformedBinary();
         resourceReload();
         Path root = Paths.get(args[0]);
         Set<String> active = new LinkedHashSet<>();
-        for (String line : Files.readAllLines(root.resolve("active-models.txt"), StandardCharsets.UTF_8)) {
+        for (String line : Files.readAllLines(Paths.get(args[2]), StandardCharsets.UTF_8)) {
             String code = line.trim();
             if (code.isEmpty() || code.startsWith("#")) continue;
             check(code.matches("(?:dr|di|dc|do)-[0-9]{2}"), "Manifest model code: " + code);

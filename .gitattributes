@@ -49,31 +49,45 @@ src/main/resources/assets/gtsr/textures/blocks/critical/*.mcmeta -text whitespac
 # Preserve the byte hashes of the approved V2 Solar runtime asset bundle.
 src/main/resources/assets/gtsr/critical/materials.json -text whitespace=cr-at-eol
 src/main/resources/assets/gtsr/critical/source-sha256.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_loom.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_base_t3.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_solar.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v25_loom.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v25_base_t3.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v27_loom.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v27_base_t3.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_loom.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_base_t3.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_solar.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v25_loom.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v25_base_t3.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v27_loom.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v27_base_t3.geometry.json -text whitespace=cr-at-eol
 src/main/resources/assets/gtsr/textures/blocks/critical/v2/ctm/gravity_modulator/bottom/*.mcmeta -text whitespace=cr-at-eol
 
 # Preserve approved R5 and frozen pre-31 geometry hashes.
-src/main/resources/assets/gtsr/critical/models/v2_sun.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_turbine.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_processing.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_entangler.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_dimension.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_battery.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_assembly.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_accelerator.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_plugin_parallel.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_plugin_speed.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_plugin_efficiency.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_loom.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_base_t3.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_sun.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_solar.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_plugin_parallel.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_plugin_speed.geometry.json -text whitespace=cr-at-eol
-src/main/resources/assets/gtsr/critical/models/v2_v30_plugin_efficiency.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_sun.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_turbine.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_processing.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_entangler.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_dimension.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_battery.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_assembly.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_accelerator.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_plugin_parallel.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_plugin_speed.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_plugin_efficiency.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_loom.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_base_t3.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_sun.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_solar.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_plugin_parallel.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_plugin_speed.geometry.json -text whitespace=cr-at-eol
+model/assets/gtsr/critical/models/v2_v30_plugin_efficiency.geometry.json -text whitespace=cr-at-eol
+
+modelpack/**/*.gcjb binary
+modelpack/**/*.rigmesh binary
+modelpack/**/*.weaponmesh binary
+
+# Preserve published source bytes. Weapon meshes embed the raw OBJ digest.
+model/assets/gtsr/critical/models/v2_v31_base_t3.geometry.json text eol=crlf
+model/assets/gtsr/critical/models/v2_v32_base_t3.geometry.json text eol=crlf
+model/assets/gtsr/models/weapons/lm12.obj text eol=crlf
+model/assets/gtsr/models/weapons/lm12_heat.obj text eol=crlf
+model/assets/gtsr/models/weapons/qlz04.obj text eol=crlf
+model/assets/gtsr/models/weapons/qlz04_heat.obj text eol=crlf
+model/assets/gtsr/models/weapons/t20.obj text eol=crlf
+model/assets/gtsr/models/weapons/t20_heat.obj text eol=crlf

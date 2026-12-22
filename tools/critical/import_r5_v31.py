@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'build/critical-v2-runtime-v12131'
 APPROVED = WORK / 'approved-v2'
 ASSETS = ROOT / 'src/main/resources/assets/gtsr/critical'
-MODELS = ASSETS / 'models'
+MODELS = ROOT / 'model/assets/gtsr/critical/models'
 SLUGS = ('loom', 'base_t3', 'sun', 'solar', 'turbine', 'processing', 'entangler',
          'dimension', 'battery', 'assembly', 'accelerator', 'plugin_parallel',
          'plugin_speed', 'plugin_efficiency')
@@ -157,7 +157,7 @@ def main():
         snapshots[target.stem.removesuffix('.geometry')] = {
             'sourceRef': authority['sourceBaseCommit'], 'sha256': sha(raw),
             'usage': 'exact released V30 bytes; persisted pre-31 V2 jobs retain indices and fingerprint'}
-        binding['files'][target.relative_to(ROOT).as_posix()] = sha(raw)
+        binding['files'][(ASSETS / 'models' / target.name).relative_to(ROOT).as_posix()] = sha(raw)
 
     levitation_raw = (APPROVED / 'preview/levitation.js').read_bytes()
     assert sha(levitation_raw) == authority['approvedSha256']['preview/levitation.js']
@@ -195,7 +195,7 @@ def main():
         target = MODELS / f'v2_{slug}.geometry.json'
         dump(target, model)
         digest = sha(target.read_bytes())
-        binding['files'][target.relative_to(ROOT).as_posix()] = digest
+        binding['files'][(ASSETS / 'models' / target.name).relative_to(ROOT).as_posix()] = digest
         imported[slug] = {'sourceSha256': sha(raw), 'runtimeSha256': digest,
                           'blocks': len(model['blocks']), 'groups': len(model['animationGroups']),
                           'overrideGroups': len(overrides.get(slug, {}).get('groups', {}))}

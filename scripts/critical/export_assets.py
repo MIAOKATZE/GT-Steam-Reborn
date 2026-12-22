@@ -26,10 +26,10 @@ def export():
             assert all(isinstance(x, int) for x in voxel[:3])
             assert tuple(voxel[:3]) not in positions, source.name
             positions.add(tuple(voxel[:3]))
-        target = DEST / 'models' / source.name
-        target.parent.mkdir(exist_ok=True)
+        target = ROOT / 'model/assets/gtsr/critical/models' / source.name
+        target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-        manifest['files'][str(target.relative_to(ROOT)).replace('\\', '/')] = hashlib.sha256(source.read_bytes()).hexdigest()
+        manifest['files'][str((DEST / 'models' / target.name).relative_to(ROOT)).replace('\\', '/')] = hashlib.sha256(source.read_bytes()).hexdigest()
     textures = SOURCE / 'textures/resourcepack/assets/gtsr/textures/blocks'
     out = ROOT / 'src/main/resources/assets/gtsr/textures/blocks/critical'
     out.mkdir(parents=True, exist_ok=True)

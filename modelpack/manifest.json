@@ -1,0 +1,453 @@
+{
+    "format": 1,
+    "namespace": "gtsr",
+    "compilerVersion": "1",
+    "groups": {
+        "critical": [
+            {
+                "path": "assets/gtsr/critical/models/accelerator.geometry.gcjb",
+                "sha256": "f8ba99792fea44c2a756eaecd8f78f8815ddf5d31f9ff71f673c0d5d72ba063a",
+                "bytes": 168596
+            },
+            {
+                "path": "assets/gtsr/critical/models/assembly.geometry.gcjb",
+                "sha256": "a2cfb51f8d4ec6be45f3f3ec4576cb77215997119805f141ccf05bee53ff54ff",
+                "bytes": 108058
+            },
+            {
+                "path": "assets/gtsr/critical/models/base_t1.geometry.gcjb",
+                "sha256": "3744448c7d8c1e9df470e50175af54bf0af2d3c812da94051a994064c8721181",
+                "bytes": 138419
+            },
+            {
+                "path": "assets/gtsr/critical/models/base_t2.geometry.gcjb",
+                "sha256": "e0c95c1a60ec3a4dea21b563fdc1002f81d4410d6e4b2d5e38276594899296e1",
+                "bytes": 81193
+            },
+            {
+                "path": "assets/gtsr/critical/models/base_t3.geometry.gcjb",
+                "sha256": "aaac6125b85059ea83832904d1ec632265c20bb6ada7ed5a2d96505996a9c967",
+                "bytes": 96874
+            },
+            {
+                "path": "assets/gtsr/critical/models/battery.geometry.gcjb",
+                "sha256": "f648c3a52e369c468e427a941630ffb9cda8ecc974e0bf9852e042eaaecab317",
+                "bytes": 219867
+            },
+            {
+                "path": "assets/gtsr/critical/models/dimension.geometry.gcjb",
+                "sha256": "314bcf47e252c90b5b538d73b31086647f1d92e3d46ac6f259738ab42583f0e0",
+                "bytes": 80689
+            },
+            {
+                "path": "assets/gtsr/critical/models/entangler.geometry.gcjb",
+                "sha256": "c0c8ab923442670e6e69db6fb424cc676238b8237d025aa1c5c707e1e5813041",
+                "bytes": 117816
+            },
+            {
+                "path": "assets/gtsr/critical/models/loom.geometry.gcjb",
+                "sha256": "00a261fab862be2da4c1737a1db3b148ba32c5062b9e634d2701d34b0e5587b7",
+                "bytes": 25358
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_efficiency_t1.geometry.gcjb",
+                "sha256": "364c0a078fe31ebfa8efbd151dcf9620e223340d074a7eb68a0604c9d0be6d57",
+                "bytes": 2392
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_efficiency_t2.geometry.gcjb",
+                "sha256": "22e22ae3d81e6d07b66f2e5b525538db79b41c790138d3c34b67759d3849398b",
+                "bytes": 2479
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_efficiency_t3.geometry.gcjb",
+                "sha256": "5730fa44eb3f79f03a980e3388c17a435f6ed0cd5548a0c996302fb3d8ba7406",
+                "bytes": 2309
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_parallel_t1.geometry.gcjb",
+                "sha256": "dfc8e94e59f9c2ea2dd6bd650c7f48d377bf90384fd43a2e1f84f1b2b52ad6ed",
+                "bytes": 2350
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_parallel_t2.geometry.gcjb",
+                "sha256": "d72108d04423a388bafdf91063ad3ff2cae97e82add614bc420c5b03bb750c8b",
+                "bytes": 2411
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_parallel_t3.geometry.gcjb",
+                "sha256": "b2f68574df8cf504d29ea93f6e6857bf8fc5378b4e5bfd73ae07162bea387d3f",
+                "bytes": 2247
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_speed_t1.geometry.gcjb",
+                "sha256": "2a4857a2ad354d23e1a9d1471fcb3c833eeee7433194972c25fc4c16166bdd7a",
+                "bytes": 1988
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_speed_t2.geometry.gcjb",
+                "sha256": "b41c875376aac279736e8f50b8acd973d192cf340eae318bdc6b2f504d6923a8",
+                "bytes": 2049
+            },
+            {
+                "path": "assets/gtsr/critical/models/plugin_speed_t3.geometry.gcjb",
+                "sha256": "c877cc0192271b6031d641ea0032829cd40d3248181ffa650bb20eabca018666",
+                "bytes": 1863
+            },
+            {
+                "path": "assets/gtsr/critical/models/processing.geometry.gcjb",
+                "sha256": "45fe0049124faafc69ebec8a234289664e12b73d162369c7429722bd628b2ec9",
+                "bytes": 130756
+            },
+            {
+                "path": "assets/gtsr/critical/models/solar.geometry.gcjb",
+                "sha256": "665bb04a4e0b7b5ba958b1870679472173ec34e88e97f3d198ec750b5d838654",
+                "bytes": 131841
+            },
+            {
+                "path": "assets/gtsr/critical/models/sun.geometry.gcjb",
+                "sha256": "00de12d3b7f3c325e5c8391c570fccf9e61979f2b0d7047b6d8e50121f316c7a",
+                "bytes": 105286
+            },
+            {
+                "path": "assets/gtsr/critical/models/turbine.geometry.gcjb",
+                "sha256": "71dbe9639a2d5f3acb740ce357defaf6677655cf3262d91b5b631c54acf4d0a0",
+                "bytes": 239634
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_accelerator.geometry.gcjb",
+                "sha256": "7f64aaf5aa2717f827d3774c166064fa4e78adcc04540c6de6f414379fa67f91",
+                "bytes": 382901
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_assembly.geometry.gcjb",
+                "sha256": "2fe280e2f4bb10cc5f1d29b6b131df006eeb62cdbc4d27aa3a2d4ac58ea8d3f9",
+                "bytes": 250228
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_base_t3.geometry.gcjb",
+                "sha256": "0a2d52e7dcc9bf576747945db1021881f1e6a33e0ed483d909ea8756a6eb6e3f",
+                "bytes": 328418
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_battery.geometry.gcjb",
+                "sha256": "9154738dfffb57203b1c70a563809823d51516ddbf3d7b611d7036f542c808d0",
+                "bytes": 483560
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_dimension.geometry.gcjb",
+                "sha256": "301d281cbdb167a6d93db1ad827972279b3191804f6f1ce7d26cf3e71ade1793",
+                "bytes": 205391
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_entangler.geometry.gcjb",
+                "sha256": "92ee68b2b9d2847cd46ac41af2c6011bcdde532fbd355312f8d71d0f64f40bd9",
+                "bytes": 339720
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_legacy_base_t3.geometry.gcjb",
+                "sha256": "cb8ac868ae9ba1c5c4e2f76e2e4a09ef673ccbb2a374af6b41355bf163b643be",
+                "bytes": 178785
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_legacy_loom.geometry.gcjb",
+                "sha256": "f9ad25a806e473d3464e64043527ff38eb0ed22f4418f200db0cc87f00646f40",
+                "bytes": 154297
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_loom.geometry.gcjb",
+                "sha256": "3f1a901a42514e8b97cdc49c01c15404498fca08ae10b90c50d3f3199ad30406",
+                "bytes": 65390
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_plugin_efficiency.geometry.gcjb",
+                "sha256": "8ecdf750eca415c4b3a23305878e3f976f957ad04f2c885cc994aacb1a1bf9ee",
+                "bytes": 1732
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_plugin_parallel.geometry.gcjb",
+                "sha256": "fe4a31a18543f76a57fb04457cd9e5e5dd36b77d2751aea3ad38338bbad5fc6b",
+                "bytes": 1788
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_plugin_speed.geometry.gcjb",
+                "sha256": "2eba6182eb508a7377e6bb17b14f9ad13ea4b8d34948b355c1ae0072ae44e4ab",
+                "bytes": 1727
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_processing.geometry.gcjb",
+                "sha256": "a2a87ef5e11171a738a9199ba19a193a764d81049a4e2e102df2352f17aa3cbb",
+                "bytes": 296964
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_solar.geometry.gcjb",
+                "sha256": "5877a77159f19c46ed40ef963d8483c8c732f8e584340d5ce07c486dc92daf1c",
+                "bytes": 1117122
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_sun.geometry.gcjb",
+                "sha256": "b813445eb7c882880c6c9882d220f78f1f2b204665a19286eae619ffb8e79d49",
+                "bytes": 1088609
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_turbine.geometry.gcjb",
+                "sha256": "566789c028442bca1bebb77cf362853e5c906596b15b539123dfde898e2831ba",
+                "bytes": 720413
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v25_base_t3.geometry.gcjb",
+                "sha256": "bd4d0077f69124da0a868b42005fc13c4ae682cca9efdd25b45d2b546ea0e760",
+                "bytes": 179881
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v25_loom.geometry.gcjb",
+                "sha256": "0e879d49a189619f3765d2b27ae66e01a17cbca5ed12f27b167d870bf86899ae",
+                "bytes": 156107
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v27_base_t3.geometry.gcjb",
+                "sha256": "d84a9ed249610b597b78ad45a9d540e4eb01ca51e86785b3496fb3a3bfbc9f1a",
+                "bytes": 309233
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v27_loom.geometry.gcjb",
+                "sha256": "7d212e3cad68ab63ed37fe7465a69cb35101580f95560ce5902e2758507da659",
+                "bytes": 53506
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_base_t3.geometry.gcjb",
+                "sha256": "bd8794892f8cf06156fc9cd37a46cc24cffd4760438d7121ec6ce93bedb052cf",
+                "bytes": 307051
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_loom.geometry.gcjb",
+                "sha256": "a6cdce0af5502290c034f0dd02b74d9413a11afe022e1bd92c7bdd19e5401a2c",
+                "bytes": 55935
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_plugin_efficiency.geometry.gcjb",
+                "sha256": "c2714929045ff094cb4828c196a34afb4608a5976a9b0b719b6fd87b1271841e",
+                "bytes": 1605
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_plugin_parallel.geometry.gcjb",
+                "sha256": "d43474c0ed7b5ab86ffa971bf6b42c598571c588a2af4389be311829df63d0dd",
+                "bytes": 1661
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_plugin_speed.geometry.gcjb",
+                "sha256": "f27f50ecadbd0a83ff4b86e3acd4e70d2e70b05759ce58aa42b825d5608887b4",
+                "bytes": 1600
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_solar.geometry.gcjb",
+                "sha256": "683725da68685520f113dacf6aee581c918e666c911249b824f072a36566f053",
+                "bytes": 338453
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v30_sun.geometry.gcjb",
+                "sha256": "fc927866a9a2c4f8391fbad13a89dffdad8d254fe533563c69fa164dcf9a2d38",
+                "bytes": 195739
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v31_base_t3.geometry.gcjb",
+                "sha256": "6c249e777dc1eb8cc1ef597c512c4a984db772bec07ea991877f035488fa7b87",
+                "bytes": 323160
+            },
+            {
+                "path": "assets/gtsr/critical/models/v2_v32_base_t3.geometry.gcjb",
+                "sha256": "aa5dbb97e5efb8f88359d4a5f998d010dcedff30a544a3f65b69c2124852339b",
+                "bytes": 335770
+            }
+        ],
+        "encounter": [
+            {
+                "path": "assets/gtsr/liminal/dc-02/models/dc-02.rigmesh",
+                "sha256": "8e60b241002c3f9a667f6f88575064950a6ad93ed1134f6f77bc9835e7448c0b",
+                "bytes": 62014
+            },
+            {
+                "path": "assets/gtsr/liminal/dc-08/models/dc-08.rigmesh",
+                "sha256": "255cc4d95063973cb87db669f025f21c9034ce1fe35c0265ae994f9c780b8d09",
+                "bytes": 277759
+            },
+            {
+                "path": "assets/gtsr/liminal/dc-10/models/dc-10.mtl",
+                "sha256": "3bdf608126a9a129cfba427a287808c5b316525fb1afd6f54ace04451038a828",
+                "bytes": 87
+            },
+            {
+                "path": "assets/gtsr/liminal/dc-10/models/dc-10.rigmesh",
+                "sha256": "7bfd3193cca04835e81e31b78807063b7f99f8d7e40e7c12bf880dc4e9803a0a",
+                "bytes": 287699
+            },
+            {
+                "path": "assets/gtsr/liminal/di-01/models/di-01.rigmesh",
+                "sha256": "0dc01d33d1fe8fdd948fbe1bd2576d15e5f108eee16fcd19ae2f3d81b776be33",
+                "bytes": 31455
+            },
+            {
+                "path": "assets/gtsr/liminal/di-02/models/di-02.rigmesh",
+                "sha256": "8e1332b93829a17a6cab71e43a2c0611bbeebd6e98df148ed5e5abf9404f95c6",
+                "bytes": 42642
+            },
+            {
+                "path": "assets/gtsr/liminal/di-04/models/di-04.rigmesh",
+                "sha256": "faf7fed4673b535097be99b1e00e226bfe976e524d186724ad49c836f2b4f439",
+                "bytes": 17273
+            },
+            {
+                "path": "assets/gtsr/liminal/di-05/models/di-05.rigmesh",
+                "sha256": "0cc1419eaf3fbbc6aa876a294d71671ab7a11f5c229fd14b747327f62ddd9b73",
+                "bytes": 39888
+            },
+            {
+                "path": "assets/gtsr/liminal/di-07/models/di-07.rigmesh",
+                "sha256": "638b981b5cdd7862aa4423a8cc1ffa7af3d120fb1fbc89f844e1a7688c3bf5de",
+                "bytes": 61270
+            },
+            {
+                "path": "assets/gtsr/liminal/di-08/models/di-08.rigmesh",
+                "sha256": "9379c520ace4dbdb951f5cebe871c5d0e9fffe54ef738132374ddf73d2384d3c",
+                "bytes": 22193
+            },
+            {
+                "path": "assets/gtsr/liminal/di-10/models/di-10.rigmesh",
+                "sha256": "004fee29e9845dd01a8fd6bc6aa3afe692bad271e70f2b56aab24d0661763772",
+                "bytes": 40640
+            },
+            {
+                "path": "assets/gtsr/liminal/di-11/models/di-11.rigmesh",
+                "sha256": "ad7a9aebbf4b270f64ca93075d5d42d8987ccf0395f6d60624a99e252ec87583",
+                "bytes": 35667
+            },
+            {
+                "path": "assets/gtsr/liminal/di-12/models/di-12.rigmesh",
+                "sha256": "4f490673d70e484e60e6aa20212b773e2dfd94955357699c2d232bc1d4b1d1cc",
+                "bytes": 22324
+            },
+            {
+                "path": "assets/gtsr/liminal/di-13/models/di-13.rigmesh",
+                "sha256": "f6b288144eccb86144faaa350bd17db02ca459d8784564823105086700b8db2d",
+                "bytes": 41374
+            },
+            {
+                "path": "assets/gtsr/liminal/do-01/models/do-01.rigmesh",
+                "sha256": "ca808751cbf0c7323c60da632aebae63dffd821cd94d05605db1ce31bd6f67af",
+                "bytes": 561983
+            },
+            {
+                "path": "assets/gtsr/liminal/do-02/models/do-02.rigmesh",
+                "sha256": "746c586fd46f4ff4d1b559f2641fa72e7eaf7c46dfca64792f0936355ff72c79",
+                "bytes": 81262
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-01/models/dr-01.rigmesh",
+                "sha256": "b0b287e66d187e78ba86d2aafaa86efc47200b58fa569b2558d2336620b30812",
+                "bytes": 13512
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-03/models/dr-03.rigmesh",
+                "sha256": "eb2e9ce90cee72a3947e3c1e3da3bdbb1601d93c14e3164bb281dfb26e61c0df",
+                "bytes": 20491
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-04/models/dr-04.rigmesh",
+                "sha256": "63886ed7a34d8deb5be033a115d94199af528e3313064b16f06e6f7549b519f4",
+                "bytes": 5083
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-09/models/dr-09.mtl",
+                "sha256": "029d70099a21370675db48e8805689b7e69dfb63b9ea26a2ccc4449f812c1ad8",
+                "bytes": 87
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-09/models/dr-09.rigmesh",
+                "sha256": "81381a4565a2549877b2db994095622fb3337ef6a763b3a71dc1a0f577109e3e",
+                "bytes": 16826
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-11/models/dr-11.rigmesh",
+                "sha256": "8358347d6676e5a7d8101075d82d2b4f9b760902df98f35a6a6cca63d11e77ad",
+                "bytes": 17480
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-12/models/dr-12.rigmesh",
+                "sha256": "8c60ef273711f8405125ec88a7703d7dd612dfbdc3b516768d310455fb23c071",
+                "bytes": 27668
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-14/models/dr-14.rigmesh",
+                "sha256": "eb068ba686980d0f1b5a7b983851f78293dfcccd370ffa68e78282ea10b34235",
+                "bytes": 16663
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-15/models/dr-15.rigmesh",
+                "sha256": "b51ea5a704c8687ec4ee5f3eac8beb2067443b113130ae3c041b9e48b2833a20",
+                "bytes": 8706
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-17/models/dr-17.rigmesh",
+                "sha256": "26dcbdfa5825214f175838cccb1443f8cc6a8686acec203c1c60dbd471e1c7b3",
+                "bytes": 34399
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-18/models/dr-18.rigmesh",
+                "sha256": "3aeecfd678cc5429b79ac43888bada6869840cc5f5272bc8225f0141a05bba5b",
+                "bytes": 17882
+            },
+            {
+                "path": "assets/gtsr/liminal/dr-20/models/dr-20.rigmesh",
+                "sha256": "9da4aaf5a30aed18b3ddfa460ac548e1c22a00aebd4b2218888938d9c13c50af",
+                "bytes": 14370
+            }
+        ],
+        "weapon": [
+            {
+                "path": "assets/gtsr/models/weapons/bullet.weaponmesh",
+                "sha256": "b5ba27db57ad274d8d99bae26ff361e2eda3a62a6fda9398053ddea7adee42c5",
+                "bytes": 3563
+            },
+            {
+                "path": "assets/gtsr/models/weapons/bullet_he.weaponmesh",
+                "sha256": "572d47556a059bcd96d0e61865b7c3365a9c439d072c5f9727ff26dd722a8fd0",
+                "bytes": 3935
+            },
+            {
+                "path": "assets/gtsr/models/weapons/casing.weaponmesh",
+                "sha256": "9fea22bfae798d488b91aa2b07675cfd3b3f971107b3b2e86f111bbba7dd2db5",
+                "bytes": 1250
+            },
+            {
+                "path": "assets/gtsr/models/weapons/lm12.weaponmesh",
+                "sha256": "a6780ffb24038cc2e49f8dcfd66d3348765c50de4794ff359cd14636cefb229d",
+                "bytes": 289317
+            },
+            {
+                "path": "assets/gtsr/models/weapons/lm12_heat.weaponmesh",
+                "sha256": "28b12ef00e5d2f5359ec192257662b74fe622043722afc4430707ecb6b89f61d",
+                "bytes": 14011
+            },
+            {
+                "path": "assets/gtsr/models/weapons/qlz04.weaponmesh",
+                "sha256": "6f907d9564220df644563f14674a2e5a491f9407308e8581a73b0ffcb42ac4e0",
+                "bytes": 251822
+            },
+            {
+                "path": "assets/gtsr/models/weapons/qlz04_heat.weaponmesh",
+                "sha256": "02da3ef4341dae38a63ae332d1b7919675fc8ee2a0558abbf347edbceefda733",
+                "bytes": 3864
+            },
+            {
+                "path": "assets/gtsr/models/weapons/t20.weaponmesh",
+                "sha256": "98920963465df5b6bac6c6459e98b358f477b442a12f5c5fc70ef7244adc44db",
+                "bytes": 368605
+            },
+            {
+                "path": "assets/gtsr/models/weapons/t20_heat.weaponmesh",
+                "sha256": "ba8bf371af1b7d375dbab59f90d329f1e01f7379394b598f1873119647ea1006",
+                "bytes": 103259
+            }
+        ]
+    }
+}

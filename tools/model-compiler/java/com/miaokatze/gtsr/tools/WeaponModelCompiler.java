@@ -30,7 +30,7 @@ public final class WeaponModelCompiler {
     private WeaponModelCompiler() {}
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 2) throw new IOException("Usage: WeaponModelCompiler <resources-root> <generated-output-root>");
+        if (args.length < 2) throw new IOException("Usage: WeaponModelCompiler <resources-root> <generated-output-root>");
         Path resources = Paths.get(args[0]).toAbsolutePath().normalize();
         Path output = Paths.get(args[1]).toAbsolutePath().normalize();
         if (output.startsWith(resources) || resources.startsWith(output))
@@ -38,6 +38,7 @@ public final class WeaponModelCompiler {
         List<Path> sources;
         try (Stream<Path> files = Files.list(resources.resolve("assets/gtsr/models/weapons"))) {
             sources = files.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".obj"))
+                .filter(p -> args.length == 2 || Arrays.asList(args).subList(2, args.length).contains(p.getFileName().toString()))
                 .sorted().collect(Collectors.toList());
         }
         if (sources.isEmpty()) throw new IOException("No weapon OBJ models found");

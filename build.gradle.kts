@@ -60,9 +60,20 @@ tasks.named<JavaCompile>(weaponAssetCompiler.compileJavaTaskName) {
     options.release.set(8)
 }
 
-val encounterModels = fileTree("src/main/resources") {
-    include("assets/gtsr/liminal/*/models/*.obj")
-}
+val modelSource = file(providers.gradleProperty("miaomodel.sourceDir").getOrElse("model"))
+val modelPack = file(providers.gradleProperty("miaomodel.packDir").getOrElse("modelpack"))
+val modelMode = providers.gradleProperty("miaomodel.mode").getOrElse("pack")
+require(modelMode in setOf("pack", "dev", "rebuild")) { "Expected miaomodel.mode=pack|dev|rebuild" }
+val modelCandidate = layout.buildDirectory.dir("miaomodel/candidate").get().asFile
+val packOnly = modelMode == "pack" && !modelSource.isDirectory
+val runtimeModels = if (modelMode == "pack") modelPack else modelCandidate
+val modelGroups = listOf("encounter", "critical", "weapon")
+extra["miaoNamespace"] = "gtsr"
+extra["miaoGroups"] = modelGroups
+extra["miaoPackDir"] = modelPack
+extra["miaoMode"] = modelMode
+extra["miaoCompilerVersion"] = "1"
+
 val activeModelManifest = layout.projectDirectory.file("src/main/resources/assets/gtsr/liminal/active-models.txt")
 val inactiveSoundManifest = layout.projectDirectory.file("src/main/resources/assets/gtsr/sounds/inactive-sounds.txt")
 fun manifestLines(text: String): List<String> = text.lineSequence()
@@ -72,46 +83,88 @@ val inactiveSoundPaths = manifestLines(providers.fileContents(inactiveSoundManif
 require(activeModelCodes.isNotEmpty() && activeModelCodes.all { it.matches(Regex("[a-z0-9_-]+")) }) {
     "Invalid active encounter model manifest"
 }
-val retiredModelPaths = encounterModels.files.map { it.parentFile.parentFile.name }.toSet()
-    .minus(activeModelCodes).map { "assets/gtsr/liminal/$it/**" }
+val retiredModelPaths = file("src/main/resources/assets/gtsr/liminal").listFiles().orEmpty()
+    .filter { it.isDirectory && it.name !in activeModelCodes }.map { "assets/gtsr/liminal/${it.name}/**" }
 require(inactiveSoundPaths.all { it.startsWith("assets/gtsr/sounds/combat/") && it.endsWith(".ogg") && !it.contains("..") }) {
     "Invalid retired sound path"
 }
-val compiledRigMeshes = layout.buildDirectory.dir("generated/rigmeshes")
-val compileRigMeshes = tasks.register<JavaExec>("compileRigMeshes") {
-    group = "build"
-    description = "Compile and roundtrip all full precision encounter meshes."
-    dependsOn(assetCompiler.classesTaskName)
-    classpath = assetCompiler.runtimeClasspath
-    mainClass.set("com.miaokatze.gtsr.tools.RigMeshCompiler")
-    inputs.files(encounterModels).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(activeModelManifest)
-    inputs.dir("src/main/resources/assets/gtsr/textures/blocks")
-    inputs.dir("src/main/resources/assets/gtsr/textures/items/lore")
-    inputs.files(
-        "src/main/resources/assets/gtsr/textures/items/spacetime_anchor_beacon.png",
-        "src/main/resources/assets/gtsr/textures/items/spacetime_anchor_beacon_needle.png",
-        "src/main/resources/assets/gtsr/textures/items/AbyssalObsessionBucket.png",
-    )
-    outputs.dir(compiledRigMeshes)
-    args(file("src/main/resources").absolutePath, compiledRigMeshes.get().asFile.absolutePath)
-}
 
-val criticalModels = fileTree("src/main/resources") {
-    include("assets/gtsr/critical/models/*.geometry.json")
-}
-val compiledCriticalModels = layout.buildDirectory.dir("generated/critical-json")
-val compileCriticalModels = tasks.register<JavaExec>("compileCriticalModels") {
+val encounterModels = fileTree(modelSource) { include("assets/gtsr/liminal/*/models/*.obj") }
+val criticalModels = fileTree(modelSource) { include("assets/gtsr/critical/models/*.geometry.json") }
+val weaponSources = fileTree(modelSource) { include("assets/gtsr/models/weapons/*.obj") }
+val selection = providers.gradleProperty("models").orNull?.split(",")?.map { it.trim() }?.toSet().orEmpty()
+val selectedIds = selection - modelGroups.toSet()
+val groupIds = if (selectedIds.isEmpty()) emptyMap() else mapOf(
+    "encounter" to activeModelCodes,
+    "critical" to criticalModels.files.map { it.name.removeSuffix(".geometry.json") }.toSet(),
+    "weapon" to weaponSources.files.map { it.nameWithoutExtension }.toSet(),
+)
+val unknownIds = selectedIds - groupIds.values.flatten().toSet()
+require(unknownIds.isEmpty()) { "Unknown or inactive model(s): $unknownIds" }
+fun wholeGroup(group: String) = selection.isEmpty() || group in selection
+fun selected(group: String) = if (wholeGroup(group)) emptySet() else groupIds[group].orEmpty().intersect(selectedIds)
+
+fun registerCompiler(
+    taskName: String, groupName: String, compiler: String, sources: FileTree, tool: SourceSet,
+) = tasks.register<JavaExec>(taskName) {
     group = "build"
-    description = "Compile canonical and compatibility critical models with exact JSON token/order roundtrips."
-    dependsOn(assetCompiler.classesTaskName)
-    classpath = assetCompiler.runtimeClasspath
-    mainClass.set("com.miaokatze.gtsr.tools.CriticalJsonCompiler")
+    dependsOn(tool.classesTaskName)
+    classpath = tool.runtimeClasspath
+    mainClass.set("com.miaokatze.gtsr.tools.$compiler")
     maxHeapSize = "512m"
-    inputs.files(criticalModels).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(compiledCriticalModels)
-    args(file("src/main/resources").absolutePath, compiledCriticalModels.get().asFile.absolutePath)
+    val target = layout.buildDirectory.dir("miaomodel/compiled/$groupName")
+    val ids = selected(groupName)
+    val suffix = if (groupName == "critical") ".geometry.json" else ".obj"
+    val inputsForGroup = if (ids.isEmpty()) sources else sources.matching { include(ids.map { "**/$it$suffix" }) }
+    inputs.files(inputsForGroup).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(target)
+    if (modelMode == "rebuild") outputs.upToDateWhen { false }
+    args(modelSource.absolutePath, target.get().asFile.absolutePath)
+    if (groupName == "encounter") {
+        inputs.file(activeModelManifest)
+        inputs.dir("src/main/resources/assets/gtsr/textures/blocks")
+        inputs.dir("src/main/resources/assets/gtsr/textures/items/lore")
+        inputs.files(
+            "src/main/resources/assets/gtsr/textures/items/spacetime_anchor_beacon.png",
+            "src/main/resources/assets/gtsr/textures/items/spacetime_anchor_beacon_needle.png",
+            "src/main/resources/assets/gtsr/textures/items/AbyssalObsessionBucket.png",
+        )
+        args(file("src/main/resources").absolutePath)
+        args(ids.sorted())
+    } else {
+        args(ids.sorted().map { it + suffix })
+    }
 }
+val modelCompilers = mapOf(
+    "encounter" to registerCompiler("compileRigMeshes", "encounter", "RigMeshCompiler", encounterModels, assetCompiler),
+    "critical" to registerCompiler("compileCriticalModels", "critical", "CriticalJsonCompiler", criticalModels, assetCompiler),
+    "weapon" to registerCompiler("compileWeaponModels", "weapon", "WeaponModelCompiler", weaponSources, weaponAssetCompiler),
+)
+
+tasks.register<Sync>("stageModelPack") {
+    into(modelCandidate)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    if (modelGroups.any { !wholeGroup(it) }) dependsOn("verifyBaseModelPack")
+    for ((key, compiler) in modelCompilers) {
+        val ids = selected(key)
+        if (!wholeGroup(key)) {
+            from(modelPack.resolve(key)) {
+                into(key)
+                exclude(ids.flatMap { listOf("**/$it.rigmesh", "**/$it.mtl", "**/$it.geometry.gcjb", "**/$it.weaponmesh") })
+            }
+        }
+        if (wholeGroup(key) || ids.isNotEmpty()) {
+            from(compiler) { into(key) }
+            if (key == "encounter") {
+                from(modelSource) {
+                    into(key)
+                    include((ids.ifEmpty { activeModelCodes }).map { "assets/gtsr/liminal/$it/models/*.mtl" })
+                }
+            }
+        }
+    }
+}
+apply(from = "gradle/miaomodel.gradle")
 
 val remasterSources = fileTree("src/main/resources") {
     include("assets/gtsr/remaster/prefabs/**/*.json.gz")
@@ -129,22 +182,6 @@ val compileRemasterJson = tasks.register<JavaExec>("compileRemasterJson") {
     args(file("src/main/resources").absolutePath, compiledRemasterJson.get().asFile.absolutePath)
 }
 
-val weaponSources = fileTree("src/main/resources") {
-    include("assets/gtsr/models/weapons/*.obj")
-}
-val compiledWeaponModels = layout.buildDirectory.dir("generated/weapon-models")
-val compileWeaponModels = tasks.register<JavaExec>("compileWeaponModels") {
-    group = "build"
-    description = "Compile exact Forge-parsed weapon geometry while retaining native face rendering."
-    dependsOn(weaponAssetCompiler.classesTaskName)
-    classpath = weaponAssetCompiler.runtimeClasspath
-    mainClass.set("com.miaokatze.gtsr.tools.WeaponModelCompiler")
-    maxHeapSize = "256m"
-    inputs.files(weaponSources).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(compiledWeaponModels)
-    args(file("src/main/resources").absolutePath, compiledWeaponModels.get().asFile.absolutePath)
-}
-
 // The live construction diagram draws its sectors and pads directly; retired baked maps stay out
 // of every archive, including stale ProcessResources output from an incremental build.
 val retiredCenterPreviewResources = "assets/gtsr/textures/gui/orecenter/map/**"
@@ -153,7 +190,7 @@ tasks.withType<Jar>().configureEach {
 }
 
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(compileRigMeshes, compileCriticalModels, compileRemasterJson, compileWeaponModels)
+    dependsOn(compileRemasterJson, if (modelMode == "pack") "validateModelPack" else "prepareModelPack")
     exclude("assets/gtsr/liminal/*/models/*.obj")
     exclude("assets/gtsr/critical/models/*.geometry.json")
     exclude("assets/gtsr/remaster/prefabs/**/*.json.gz")
@@ -162,20 +199,21 @@ tasks.named<ProcessResources>("processResources") {
     exclude(inactiveSoundPaths)
     exclude("assets/gtsr/sounds/inactive-sounds.txt")
     exclude(retiredCenterPreviewResources)
-    from(compiledRigMeshes)
-    from(compiledCriticalModels)
+    modelGroups.forEach { from(runtimeModels.resolve(it)) }
     from(compiledRemasterJson)
-    from(compiledWeaponModels)
 }
 
 // Author resources remain original OBJ/JSON files; only runtime resources use compiled representations.
 // Keep them explicitly available in sources archives even when the convention plugin uses processed resources.
 tasks.matching { it.name == "sourcesJar" }.configureEach {
-    (this as Jar).from("src/main/resources") {
+    (this as Jar).from(modelSource) {
+        include("assets/gtsr/liminal/*/models/*.mtl")
         include("assets/gtsr/liminal/*/models/*.obj")
         include("assets/gtsr/critical/models/*.geometry.json")
-        include("assets/gtsr/remaster/prefabs/**/*.json.gz")
         include("assets/gtsr/models/weapons/*.obj")
+    }
+    from("src/main/resources") {
+        include("assets/gtsr/remaster/prefabs/**/*.json.gz")
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
 }
@@ -188,8 +226,9 @@ val verifyRigMeshContracts = tasks.register<JavaExec>("verifyRigMeshContracts") 
     mainClass.set("com.miaokatze.gtsr.client.encounter.RigMeshDataContracts")
     maxHeapSize = "512m"
     args(
-        file("src/main/resources/assets/gtsr/liminal").absolutePath,
+        modelSource.resolve("assets/gtsr/liminal").absolutePath,
         file("src/test/resources/encounter/rigmesh-golden.tsv").absolutePath,
+        activeModelManifest.asFile.absolutePath,
     )
     inputs.files(encounterModels).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(activeModelManifest)
@@ -204,16 +243,17 @@ val verifyEchoRosterContracts = tasks.register<JavaExec>("verifyEchoRosterContra
     mainClass.set("com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoRosterContracts")
     maxHeapSize = "512m"
     args(file("src/main/resources").absolutePath)
+    if (!packOnly) args(modelSource.absolutePath)
 }
 
 val verifyCriticalJsonContracts = tasks.register<JavaExec>("verifyCriticalJsonContracts") {
     group = "verification"
     description = "Verify strict lossless decoding and the actual binary-only critical resource loader."
-    dependsOn(tasks.named("testClasses"), compileCriticalModels)
+    dependsOn(tasks.named("testClasses"))
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.miaokatze.gtsr.common.critical.CriticalJsonDataContracts")
     maxHeapSize = "256m"
-    args(file("src/main/resources").absolutePath, compiledCriticalModels.get().asFile.absolutePath)
+    args(modelSource.absolutePath, runtimeModels.resolve("critical").absolutePath)
     inputs.files(criticalModels).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
@@ -234,11 +274,11 @@ val verifyRemasterJsonContracts = tasks.register<JavaExec>("verifyRemasterJsonCo
 val verifyWeaponModelContracts = tasks.register<JavaExec>("verifyWeaponModelContracts") {
     group = "verification"
     description = "Compare native Forge draw events, float bits and resource override behavior."
-    dependsOn(tasks.named("testClasses"), compileWeaponModels)
+    dependsOn(tasks.named("testClasses"))
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.miaokatze.gtsr.client.weapons.WeaponModelContracts")
     maxHeapSize = "256m"
-    args(file("src/main/resources").absolutePath)
+    args(modelSource.absolutePath)
 }
 
 val verifyBossCombatContracts = tasks.register<JavaExec>("verifyBossCombatContracts") {
@@ -491,11 +531,13 @@ mapOf(
 tasks.named("check") {
     dependsOn(verifySolarTooltipContracts)
     dependsOn(verifyBossCombatContracts)
-    dependsOn(verifyRigMeshContracts)
+    if (!packOnly) {
+        dependsOn(verifyRigMeshContracts, verifyCriticalJsonContracts, verifyWeaponModelContracts)
+    } else {
+        logger.lifecycle("No model sources at $modelSource. Skipping source comparisons for rigs, critical models and weapons.")
+    }
     dependsOn(verifyEchoRosterContracts)
-    dependsOn(verifyCriticalJsonContracts)
     dependsOn(verifyRemasterJsonContracts)
-    dependsOn(verifyWeaponModelContracts)
     dependsOn(verifyPortableWeaponRecipeContracts)
     dependsOn(verifyTurbineCasingLightContracts)
     dependsOn(verifyTurbineMeshContracts)

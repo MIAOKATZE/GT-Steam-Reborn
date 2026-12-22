@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = next(p for p in ROOT.glob('plan/*/*v2/models') if (p / 'loom.geometry.json').is_file())
-TARGET = ROOT / 'src/main/resources/assets/gtsr/critical/models'
+TARGET = ROOT / 'model/assets/gtsr/critical/models'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--slugs', nargs='+', default=['loom', 'base_t3', 'solar'],
                     choices=['loom', 'base_t3', 'sun', 'solar', 'plugin_parallel', 'plugin_speed', 'plugin_efficiency'])

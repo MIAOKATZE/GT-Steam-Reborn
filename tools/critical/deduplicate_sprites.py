@@ -122,7 +122,8 @@ def main():
         with zipfile.ZipFile(args.baseline_jar) as baseline:
             candidate = zipfile.ZipFile(args.jar) if args.jar else None
             def read_current(name):
-                return candidate.read(name) if candidate else (RESOURCES / name).read_bytes()
+                root = ROOT / 'model' if name.endswith('.geometry.json') else RESOURCES
+                return candidate.read(name) if candidate else (root / name).read_bytes()
             def read_sprite(archive, name):
                 domain, path = name.split(':', 1)
                 png = 'assets/' + domain + '/textures/blocks/' + path + '.png'

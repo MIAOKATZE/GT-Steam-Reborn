@@ -25,6 +25,8 @@ for code in codes:
     if code == 'do-02': files.append('textures/model/do-02_alt.png')
     for rel in files:
         src, dst = source / rel, dest / rel
+        if rel.endswith(".obj"):
+            dst = ROOT / "model/assets/gtsr/liminal" / code / rel
         if '--copy' in sys.argv:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)

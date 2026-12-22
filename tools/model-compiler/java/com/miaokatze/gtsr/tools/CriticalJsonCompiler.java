@@ -20,7 +20,7 @@ public final class CriticalJsonCompiler {
     private CriticalJsonCompiler() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2)
+        if (args.length < 2)
             throw new IllegalArgumentException(
                     "Expected source resources and generated resources directories");
         Path source = Paths.get(args[0]).resolve("assets/gtsr/critical/models");
@@ -29,6 +29,7 @@ public final class CriticalJsonCompiler {
         try (Stream<Path> paths = Files.list(source)) {
             files =
                     paths.filter(p -> p.toString().endsWith(".geometry.json"))
+                            .filter(p -> args.length == 2 || java.util.Arrays.asList(args).subList(2, args.length).contains(p.getFileName().toString()))
                             .sorted()
                             .collect(Collectors.toList());
         }

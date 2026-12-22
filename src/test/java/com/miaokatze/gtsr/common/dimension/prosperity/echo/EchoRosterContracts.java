@@ -29,8 +29,9 @@ public final class EchoRosterContracts {
     private EchoRosterContracts() {}
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 1) throw new IllegalArgumentException("Expected main resources root");
+        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Unexpected resource roots");
         Path resources = Paths.get(args[0]);
+        Path sources = args.length == 2 ? Paths.get(args[1], "assets/gtsr/liminal") : null;
         String[] wireCodes = { "dr-01", "dr-03", "dr-05", "dr-07", "dr-10", "dr-11", "dr-12", "dr-15", "dr-20", "di-02",
             "di-05", "di-08", "di-10", "di-13", "dc-02", "dc-08", "do-01", "di-01", "di-03", "di-04", "di-06", "di-07",
             "di-09", "di-11", "di-12", "di-14", "di-15", "do-02", "dr-02", "dr-04", "dr-06", "dr-08", "dr-09", "dr-13",
@@ -101,13 +102,17 @@ public final class EchoRosterContracts {
         check(models.size() == 26 && models.equals(active), "Exact active model closure");
         for (String code : models) {
             Path base = resources.resolve("assets/gtsr/liminal/" + code);
-            check(Files.isRegularFile(base.resolve("models/" + code + ".obj")), "Source mesh retained " + code);
+            if (sources != null) check(
+                Files.isRegularFile(sources.resolve(code + "/models/" + code + ".obj")),
+                "Source mesh retained " + code);
             check(Files.isRegularFile(base.resolve("models/rig_animation.json")), "Active rig " + code);
             check(Files.isRegularFile(base.resolve("textures/model/" + code + ".png")), "Active PNG " + code);
         }
         for (String[] pair : retired) {
             Path base = resources.resolve("assets/gtsr/liminal/" + pair[0]);
-            check(Files.isRegularFile(base.resolve("models/" + pair[0] + ".obj")), "Retired source stays authored");
+            if (sources != null) check(
+                Files.isRegularFile(sources.resolve(pair[0] + "/models/" + pair[0] + ".obj")),
+                "Retired source stays authored");
             check(
                 Files.isRegularFile(base.resolve("textures/model/" + pair[0] + ".png")),
                 "Retired PNG remains intact");

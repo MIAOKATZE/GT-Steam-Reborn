@@ -14,11 +14,14 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--index', action='store_true', help='Also verify staged Git blobs')
 parser.add_argument('--jar', type=Path, help='Also verify resources in the delivered jar')
 options = parser.parse_args()
+def source_path_for(filename):
+    return ROOT / filename.replace('src/main/resources/assets/gtsr/critical/models/', 'model/assets/gtsr/critical/models/')
+
 manifest = json.loads((DEST / 'source-sha256.json').read_text(encoding='utf-8'))
 for filename, expected in manifest['files'].items():
-    assert hashlib.sha256((ROOT / filename).read_bytes()).hexdigest() == expected, filename
+    assert hashlib.sha256(source_path_for(filename).read_bytes()).hexdigest() == expected, filename
     if options.index:
-        data = subprocess.check_output(['git', 'show', ':' + filename], cwd=ROOT)
+        data = subprocess.check_output(['git', 'show', ':' + source_path_for(filename).relative_to(ROOT).as_posix()], cwd=ROOT)
         assert hashlib.sha256(data).hexdigest() == expected, 'Git normalization changed ' + filename
 if options.jar:
     with zipfile.ZipFile(options.jar) as archive:
@@ -26,13 +29,13 @@ if options.jar:
             entry = filename.removeprefix('src/main/resources/')
             assert hashlib.sha256(archive.read(entry)).hexdigest() == expected, 'Jar changed ' + entry
 models = {p.name.removesuffix('.geometry.json'): json.loads(p.read_text(encoding='utf-8'))
-          for p in (DEST / 'models').glob('*.geometry.json')}
+          for p in (ROOT / 'model/assets/gtsr/critical/models').glob('*.geometry.json')}
 assert len(models) == 33
 authorities = manifest['authorities']
 legacy = authorities['legacy']
 for filename, expected in legacy['files'].items():
     if filename.endswith('/materials.json'): continue
-    assert hashlib.sha256((ROOT / filename).read_bytes()).hexdigest() == expected, 'Legacy asset changed: ' + filename
+    assert hashlib.sha256(source_path_for(filename).read_bytes()).hexdigest() == expected, 'Legacy asset changed: ' + filename
 palette = json.loads((DEST / 'materials.json').read_text(encoding='utf-8'))
 legacy_palette = {key: palette[key] for key in legacy['materialAliases']}
 assert hashlib.sha256(json.dumps(legacy_palette, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == legacy['materialEntriesSha256']
@@ -47,7 +50,7 @@ v25_original_hashes = {
 for prefix, release in (('v2_legacy_', 'v1.21.24'), ('v2_v25_', 'v1.21.25')):
     for slug in ('loom', 'base_t3'):
         key = prefix + slug
-        snapshot = DEST / 'models' / (key + '.geometry.json')
+        snapshot = ROOT / 'model/assets/gtsr/critical/models' / (key + '.geometry.json')
         contract = manifest['compatibilitySnapshots'][key]
         source_ref = contract['sourceRef']
         data = snapshot.read_bytes()
