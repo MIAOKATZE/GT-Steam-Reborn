@@ -35,6 +35,11 @@ import com.miaokatze.gtsr.client.render.ClientDisplayList;
  */
 public final class RigAsset {
 
+    interface Opener {
+
+        InputStream open(ResourceLocation path) throws IOException;
+    }
+
     final JsonObject rig;
     final Map<String, JsonObject> groups = new LinkedHashMap<String, JsonObject>();
     private final RigMeshData mesh;
@@ -54,12 +59,16 @@ public final class RigAsset {
      * models/rig_animation.json及textures/model/<code>.png继续由资源管理器独立覆盖。
      */
     public RigAsset(String modid, String code) throws IOException {
+        this(modid, code, RigAsset::open);
+    }
+
+    RigAsset(String modid, String code, Opener resources) throws IOException {
         if (!code.matches("[a-z0-9_-]+")) throw new IOException("Invalid code " + code);
         this.code = code;
         String root = "liminal/" + code + "/";
         texture = new ResourceLocation(modid, root + "textures/model/" + code + ".png");
         try (Reader reader = new InputStreamReader(
-            open(new ResourceLocation(modid, root + "models/rig_animation.json")),
+            resources.open(new ResourceLocation(modid, root + "models/rig_animation.json")),
             "UTF-8")) {
             rig = new JsonParser().parse(reader)
                 .getAsJsonObject();
@@ -70,18 +79,19 @@ public final class RigAsset {
             if (groups.put(name, g) != null) throw new IOException("Duplicate group " + name);
         }
         for (String name : groups.keySet()) validateChain(name, new HashSet<String>());
-        mesh = loadMesh(modid, root, code);
+        mesh = loadMesh(resources, modid, root, code);
         for (String group : mesh.groups()
             .keySet()) if (!groups.containsKey(group)) throw new IOException("Missing rig group " + group);
         triangles = mesh.triangles();
     }
 
-    private static RigMeshData loadMesh(String modid, String root, String code) throws IOException {
+    private static RigMeshData loadMesh(Opener resources, String modid, String root, String code) throws IOException {
         InputStream obj;
         try {
-            obj = open(new ResourceLocation(modid, root + "models/" + code + ".obj"));
+            obj = resources.open(new ResourceLocation(modid, root + "models/" + code + ".obj"));
         } catch (FileNotFoundException missingObj) {
-            try (InputStream compiled = open(new ResourceLocation(modid, root + "models/" + code + ".rigmesh"))) {
+            try (InputStream compiled = resources
+                .open(new ResourceLocation(modid, root + "models/" + code + ".rigmesh"))) {
                 return RigMeshData.readCompiled(compiled);
             }
         }

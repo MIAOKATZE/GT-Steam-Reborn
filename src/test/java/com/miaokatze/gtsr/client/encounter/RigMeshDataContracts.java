@@ -9,6 +9,7 @@ import static com.miaokatze.gtsr.ContractSupport.checks;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -244,10 +246,62 @@ public final class RigMeshDataContracts {
         rejected("Overflow varint", () -> binary(overflow));
     }
 
+    private static void resourceReload() throws Exception {
+        String base = "gtsr:liminal/test/models/";
+        String rig = "{\"groups\":[{\"name\":\"first\"},{\"name\":\"second\"}],"
+            + "\"animations\":{\"idle\":{\"frames\":5}},\"emissive_groups\":[\"second\"]}";
+        Map<String, byte[]> pack = new HashMap<>();
+        pack.put(base + "rig_animation.json", rig.getBytes(StandardCharsets.UTF_8));
+        pack.put(base + "test.rigmesh", compiled(obj(fixture())));
+        int[] reads = { 0 };
+        RigAsset.Opener resources = path -> {
+            if (path.getResourcePath()
+                .endsWith(".rigmesh")) reads[0]++;
+            byte[] data = pack.get(path.toString());
+            if (data == null) throw new FileNotFoundException(path.toString());
+            return new ByteArrayInputStream(data);
+        };
+        RigRepository repository = new RigRepository(code -> new RigAsset("gtsr", code, resources));
+        RigAsset original = repository.get("test");
+        check(original.triangles == 3 && reads[0] == 1, "missing override uses compiled mesh");
+        String texture = "gtsr:liminal/test/textures/model/test.png";
+        pack.put(texture, new byte[] { 1 });
+        repository.onResourceManagerReload(null);
+        RigAsset skin = repository.get("test");
+        check(texture.equals(skin.texture.toString()) && skin.triangles == 3, "skin stays with TextureManager");
+        pack.put(
+            base + "rig_animation.json",
+            rig.replace("idle", "walk")
+                .getBytes(StandardCharsets.UTF_8));
+        repository.onResourceManagerReload(null);
+        RigAsset animation = repository.get("test");
+        check(
+            animation.hasClip("walk") && !animation.hasClip("idle") && original.hasClip("idle"),
+            "animation-only reload does not mutate previous rig");
+        pack.put(
+            base + "test.obj",
+            fixture().replace(" 4/4/9", "")
+                .getBytes(StandardCharsets.UTF_8));
+        repository.onResourceManagerReload(null);
+        RigAsset override = repository.get("test");
+        check(override.triangles == 2 && reads[0] == 3, "source overrides binary");
+        pack.put(base + "test.obj", new byte[] { 0 });
+        repository.onResourceManagerReload(null);
+        rejected("bad OBJ must fail", () -> new RigAsset("gtsr", "test", resources));
+        check(repository.get("test") == override && reads[0] == 3, "bad OBJ keeps previous, never opens binary");
+        pack.remove(base + "test.obj");
+        pack.put(base + "rig_animation.json", rig.getBytes(StandardCharsets.UTF_8));
+        check(repository.get("test") == override, "failed refresh does not retry each frame");
+        repository.onResourceManagerReload(null);
+        RigAsset restored = repository.get("test");
+        check(restored.triangles == 3 && restored.hasClip("idle") && reads[0] == 4, "default restored");
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv>");
         fixtures();
         malformedBinary();
+        resourceReload();
         Path root = Paths.get(args[0]);
         Set<String> active = new LinkedHashSet<>();
         for (String line : Files.readAllLines(root.resolve("active-models.txt"), StandardCharsets.UTF_8)) {
