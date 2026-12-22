@@ -31,11 +31,64 @@ public final class IsotopeRegistryChecks {
         if (count != expected) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
     }
 
+    private static void verifyController(ItemStack output, int selector, int voltage, int seconds, int solder) {
+        verifyAssembler(output, 1);
+        var r = RecipeMaps.assemblerRecipes.getAllRecipes()
+            .stream()
+            .filter(recipe -> output.isItemEqual(recipe.mOutputs[0]))
+            .findFirst()
+            .orElseThrow(IllegalStateException::new);
+        ItemStack circuit = gregtech.api.util.GTUtility.getIntegratedCircuit(selector);
+        if (r.mHidden || r.mEUt != voltage
+            || r.mDuration != 20 * seconds
+            || r.mInputs.length > 9
+            || r.mFluidInputs.length != 1
+            || r.mFluidInputs[0].amount != solder
+            || java.util.Arrays.stream(r.mInputs)
+                .noneMatch(circuit::isItemEqual))
+            throw new IllegalStateException("Incorrect controller assembly " + output);
+        ItemStack[] bill = java.util.Arrays.stream(r.mInputs)
+            .map(ItemStack::copy)
+            .toArray(ItemStack[]::new);
+        int slot = 0;
+        while (!circuit.isItemEqual(bill[slot])) slot++;
+        bill[slot].stackSize = 1;
+        if (RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(bill)
+            .fluids(r.mFluidInputs)
+            .voltage(voltage)
+            .caching(false)
+            .find() != r
+            || RecipeMaps.assemblerRecipes.findRecipeQuery()
+                .items(bill)
+                .fluids(r.mFluidInputs)
+                .voltage(voltage / 4)
+                .caching(false)
+                .find() == r)
+            throw new IllegalStateException("Controller lookup or tier mismatch " + output);
+        var insufficient = r.mFluidInputs[0].copy();
+        insufficient.amount--;
+        if (RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(bill)
+            .fluids(insufficient)
+            .voltage(voltage)
+            .caching(false)
+            .find() == r) throw new IllegalStateException("Controller accepted insufficient solder " + output);
+        bill[slot] = gregtech.api.util.GTUtility.getIntegratedCircuit(17);
+        bill[slot].stackSize = 1;
+        if (RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(bill)
+            .fluids(r.mFluidInputs)
+            .voltage(voltage)
+            .caching(false)
+            .find() == r) throw new IllegalStateException("Controller accepted incorrect selector " + output);
+    }
+
     public static void verify() {
-        verifyAssembler(GTSRItemList.SingularityNeutronSource.get(1), 0);
-        verifyAssembler(GTSRItemList.SingularityProtonSource.get(1), 0);
+        verifyController(GTSRItemList.SingularityNeutronSource.get(1), 18, 480, 30, 576);
+        verifyController(GTSRItemList.SingularityProtonSource.get(1), 19, 1920, 60, 1152);
         verifyAssembler(GTSRItemList.DecayWarehouse.get(1), 1);
-        verifyAssembler(GTSRItemList.SingularityFluidFuelReactor.get(1), 0);
+        verifyController(GTSRItemList.SingularityFluidFuelReactor.get(1), 20, 1920, 120, 2304);
         verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
         for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
         var entries = IsotopeMaterials.read("recipes", IsotopeRecipes.Entry[].class);

@@ -351,7 +351,7 @@ public final class IsotopeRecipes {
         }
         ReactorRecipes.finish();
         GTSteamReborn.LOG.info(
-            "[GTSR] isotope processes: native={}, stellar={}, activation={}, proton={}, fluid decay={}, reactor={}, casing recipes=3",
+            "[GTSR] isotope processes: native={}, stellar={}, activation={}, proton={}, fluid decay={}, reactor={}, controllers=3, casing recipes=3",
             nativeCount,
             STELLAR.size(),
             ACTIVATION.getAllRecipes()

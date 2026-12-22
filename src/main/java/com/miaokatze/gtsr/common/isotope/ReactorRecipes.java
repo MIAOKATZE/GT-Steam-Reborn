@@ -12,9 +12,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.enums.GTValues;
+import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
+import gregtech.api.enums.TierEU;
+import gregtech.api.objects.OreDictItemStack;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
@@ -142,6 +147,20 @@ public final class ReactorRecipes {
                     .next()));
     }
 
+    private static void controller(GTSRItemList output, int circuit, long voltage, int seconds, int solder,
+        Object... parts) {
+        Object[] inputs = java.util.Arrays.copyOf(parts, parts.length + 1);
+        inputs[parts.length] = GTUtility.getIntegratedCircuit(circuit);
+        if (inputs.length > 9 || GTValues.RA.stdBuilder()
+            .itemInputs(inputs)
+            .fluidInputs(Materials.SolderingAlloy.getMolten(solder))
+            .itemOutputs(output.get(1))
+            .duration(20 * seconds)
+            .eut(voltage)
+            .addTo(RecipeMaps.assemblerRecipes)
+            .isEmpty()) throw new IllegalStateException("Missing controller recipe " + output);
+    }
+
     private static ItemStack part(String id, int amount) {
         switch (id) {
             case "shield":
@@ -163,12 +182,52 @@ public final class ReactorRecipes {
             c.cold();
             c.warm();
         }
+        // Restore the two paused controllers and keep all six selectors in one assembler range.
+        controller(
+            GTSRItemList.SingularityNeutronSource,
+            18,
+            TierEU.RECIPE_HV,
+            30,
+            576,
+            ItemList.Hull_HV.get(1),
+            ItemList.Emitter_HV.get(2),
+            ItemList.Sensor_HV.get(2),
+            new OreDictItemStack("circuitAdvanced", 4),
+            ItemList.Casing_CleanStainlessSteel.get(4),
+            GTSRItemList.SteamEntangledSingularity.get(2));
+        controller(
+            GTSRItemList.SingularityProtonSource,
+            19,
+            TierEU.RECIPE_EV,
+            60,
+            1152,
+            ItemList.Hull_EV.get(1),
+            ItemList.Emitter_EV.get(4),
+            ItemList.Sensor_EV.get(2),
+            new OreDictItemStack("circuitData", 4),
+            ItemList.Field_Generator_EV.get(1),
+            ItemList.Casing_StableTitanium.get(4),
+            GTSRItemList.SteamEntangledSingularity.get(4));
+        controller(
+            GTSRItemList.SingularityFluidFuelReactor,
+            20,
+            TierEU.RECIPE_EV,
+            120,
+            2304,
+            ItemList.Hull_EV.get(1),
+            ItemList.Sensor_EV.get(4),
+            new OreDictItemStack("circuitData", 8),
+            ItemList.Field_Generator_EV.get(2),
+            part("shield", 8),
+            part("constraint", 4),
+            part("crown_casting", 4),
+            GTSRItemList.SteamEntangledSingularity.get(8));
         for (Assembly a : DATA.assembly) {
             List<ItemStack> items = new ArrayList<>();
             items.add(GTUtility.getIntegratedCircuit(a.circuit));
             var builder = GTValues.RA.stdBuilder()
                 .duration(a.ticks)
-                .eut(1920);
+                .eut(TierEU.RECIPE_EV);
             for (IsotopeRecipes.Port p : a.inputs) {
                 if (p.fluid) builder.fluidInputs(p.liquid());
                 else items.add(p.item());
