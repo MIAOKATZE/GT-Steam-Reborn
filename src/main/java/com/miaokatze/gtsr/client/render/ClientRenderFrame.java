@@ -32,6 +32,10 @@ public final class ClientRenderFrame {
         uploads = 4;
     }
 
+    public static boolean primary() {
+        return !com.miaokatze.gtsr.client.singularity.SingularityShaderCompat.isRenderingShadowPass();
+    }
+
     public static long id() {
         return frame;
     }

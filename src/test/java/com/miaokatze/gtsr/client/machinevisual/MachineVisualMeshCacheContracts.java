@@ -92,8 +92,10 @@ public final class MachineVisualMeshCacheContracts {
         check(!draw(cache, 1, 0, sample) && samples[0] == 2, "rigid groups retain distinct meshes");
         check(!draw(cache, 0, 1, sample), "native visibility revision replaces changed group");
         check(draw(cache, 1, 0, sample), "another group's upload never recompiles unchanged geometry");
+        check(cache.complete(0, 1, 1, 1) && !cache.complete(0, 1, 3, 1), "no partial takeover");
         cache.begin(1, 1);
         check(!draw(cache, 0, 1, sample), "second render pass has an independent native capture");
+        check(cache.complete(0, 1, 3, 1) && !cache.complete(0, 1, 3, 0), "both layers and matching AO");
         int compiled = driver.compiles;
         cache.begin(0, 1);
         check(

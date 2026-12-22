@@ -147,6 +147,16 @@ public final class MachineVisualClient {
         return frame;
     }
 
+    // GT controllers need not receive a translucent TESR callback. Complete that layer only if missing.
+    static void finishLayers(float partial) {
+        long current = renderFrame();
+        for (Entry entry : ENTRIES.values()) {
+            if (entry.lastRenderFrame == current && entry.translucentFrame != current
+                && (entry.translucentMask & (entry.mask | entry.pendingMask | entry.restoringMask)) != 0)
+                MachineVisualRenderer.finishTranslucent(entry, partial);
+        }
+    }
+
     static Entry entry(MachineVisualHost host) {
         return ENTRIES.get(host);
     }
@@ -574,7 +584,9 @@ public final class MachineVisualClient {
             lastRenderFrame = Long.MIN_VALUE;
         double rotorSpeed, rotorTime;
         volatile int mask;
-        int candidateMask;
+        int candidateMask, pendingMask, translucentMask;
+        long translucentFrame = Long.MIN_VALUE;
+        final int[] layers = new int[8];
         long lastMotionGrant = Long.MIN_VALUE, lastCandidateScan = Long.MIN_VALUE, motionLeaseUntil,
             lastVisibleTick = Long.MIN_VALUE, lastWorkingMotion;
         int restoringMask;

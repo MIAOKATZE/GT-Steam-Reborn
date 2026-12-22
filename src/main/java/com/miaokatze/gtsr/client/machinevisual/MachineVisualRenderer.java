@@ -23,6 +23,7 @@ public final class MachineVisualRenderer {
 
     public static void render(MachineVisualHost host, double x, double y, double z, float partialTick) {
         com.miaokatze.gtsr.client.render.ClientRenderFrame.register();
+        if (!com.miaokatze.gtsr.client.render.ClientRenderFrame.primary()) return;
         MachineVisualClient.observe(host, 0);
         MachineVisualClient.Entry entry = MachineVisualClient.entry(host);
         if (entry == null) return;
@@ -31,11 +32,57 @@ public final class MachineVisualRenderer {
             return;
         }
         if (entry.retired) return;
-        entry.lastRenderFrame = MachineVisualClient.renderFrame();
+        int pass = Math.max(0, MinecraftForgeClient.getRenderPass());
+        long frame = MachineVisualClient.renderFrame();
+        if ((pass == 1 ? entry.translucentFrame : entry.lastRenderFrame) == frame) return;
+        renderLayer(entry, x, y, z, partialTick, pass);
+        if (pass == 1) entry.translucentFrame = frame;
+        else entry.lastRenderFrame = frame;
+    }
+
+    static void finishTranslucent(MachineVisualClient.Entry entry, float partialTick) {
+        net.minecraft.entity.Entity view = Minecraft.getMinecraft().renderViewEntity;
+        if (view == null || entry.retired || view.worldObj != entry.world) return;
+        double x = entry.originX - (view.lastTickPosX + (view.posX - view.lastTickPosX) * partialTick);
+        double y = entry.originY - (view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTick);
+        double z = entry.originZ - (view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partialTick);
+        renderLayer(entry, x, y, z, partialTick, 1);
+        entry.translucentFrame = MachineVisualClient.renderFrame();
+    }
+
+    static void bind(MachineVisualClient.Entry entry, int index, MachineVisualVisibility.CellEntry[] cells) {
+        MachineVisualVisibility.CellEntry[] old = entry.boundCells[index];
+        if (old != null) {
+            int i = 0;
+            while (i < cells.length && cells[i].block == old[i].block && cells[i].metadata == old[i].metadata) i++;
+            if (i == cells.length && (entry.pendingMask & 1 << index) != 0) return;
+        }
+        entry.boundCells[index] = cells;
+        entry.meshRevisions[index]++;
+        int layers = 0;
+        if (entry.definition.groups.get(index).mesh != null) layers = 1;
+        else for (MachineVisualVisibility.CellEntry cell : cells) {
+            if (cell.block.canRenderInPass(0)) layers |= 1;
+            if (cell.block.canRenderInPass(1)) layers |= 2;
+        }
+        entry.layers[index] = layers;
+        entry.translucentMask &= ~(1 << index);
+        if ((layers & 2) != 0) entry.translucentMask |= 1 << index;
+    }
+
+    static boolean prepared(MachineVisualClient.Entry entry, int index, MachineVisualVisibility.CellEntry[] binding) {
+        int layers = entry.layers[index];
+        return entry.meshCache != null && layers != 0 && binding == entry.boundCells[index]
+            && entry.meshCache.complete(index, entry.meshRevisions[index], layers, Minecraft.getMinecraft().gameSettings.ambientOcclusion);
+    }
+
+    private static void renderLayer(MachineVisualClient.Entry entry, double x, double y, double z, float partialTick,
+        int pass) {
+        MachineVisualHost host = entry.host;
         MachineVisualClient.renderCalls++;
         int ready = MachineVisualVisibility.ready(entry);
         int draw = entry.mask | entry.restoringMask;
-        if (draw == 0) {
+        if ((draw | entry.pendingMask) == 0) {
             clearMesh(entry);
             return;
         }
@@ -56,7 +103,7 @@ public final class MachineVisualRenderer {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
-            boolean transparentPass = MinecraftForgeClient.getRenderPass() == 1;
+            boolean transparentPass = pass == 1;
             GL11.glDepthMask(!transparentPass);
             if (transparentPass) {
                 GL11.glEnable(GL11.GL_BLEND);
@@ -65,13 +112,30 @@ public final class MachineVisualRenderer {
             GL11.glColor4f(1, 1, 1, 1);
             if (entry.meshCache == null) entry.meshCache = new MachineVisualMeshCache();
             entry.meshCache
-                .begin(MinecraftForgeClient.getRenderPass(), Minecraft.getMinecraft().gameSettings.ambientOcclusion);
+                .begin(pass, Minecraft.getMinecraft().gameSettings.ambientOcclusion);
             for (int index = 0; index < entry.definition.groups.size(); index++) {
                 int bit = 1 << index;
-                if ((draw & bit) == 0) continue;
+                if (((draw | entry.pendingMask) & bit) == 0 || (entry.layers[index] & (1 << pass)) == 0) continue;
                 MachineVisualDefinition.Group group = entry.definition.groups.get(index);
                 MachineVisualClearance.GroupGeometry geometry = entry.geometry.groups[index];
                 MachineVisualVisibility.CellEntry[] binding = entry.boundCells[index];
+                long revision = entry.meshRevisions[index];
+                if (((entry.pendingMask | entry.mask) & bit) != 0 && !entry.meshCache.ready(pass, index, revision)) {
+                    MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
+                        if (group.mesh != null) ReviewedRotorRenderer.draw(entry, group, binding);
+                        else drawGroup(entry, binding, pass, true);
+                    });
+                    if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
+                    if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
+                    if (result == MachineVisualMeshCache.Result.EMPTY) MachineVisualClient.motionMeshEmpty++;
+                }
+                if ((draw & bit) == 0) continue;
+                if ((ready & bit) == 0 || !prepared(entry, index, binding)) {
+                    // Partial installation, retirement or reload: only replace cells already absent from terrain.
+                    GL11.glDisable(GL11.GL_CULL_FACE);
+                    drawGroup(entry, binding, pass, false);
+                    continue;
+                }
                 GL11.glPushMatrix();
                 try {
                     if (animating && (ready & bit) != 0) {
@@ -95,16 +159,7 @@ public final class MachineVisualRenderer {
                     boolean meshReady = group.mesh != null && (ready & bit) != 0 && (entry.restoringMask & bit) == 0;
                     if (entry.definition.id.startsWith("reviewed_") && !meshReady) GL11.glEnable(GL11.GL_CULL_FACE);
                     else GL11.glDisable(GL11.GL_CULL_FACE);
-                    long revision = entry.meshRevisions[index] * 2 + (meshReady ? 1 : 0);
-                    MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
-                        if (meshReady) ReviewedRotorRenderer.draw(entry, group, binding);
-                        else drawGroup(entry, binding);
-                    });
-                    if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
-                    if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
-                    if (result == MachineVisualMeshCache.Result.EMPTY) MachineVisualClient.motionMeshEmpty++;
                     if (entry.meshCache.replay(index, revision)) MachineVisualClient.motionMeshReplays++;
-                    else drawGroup(entry, binding);
                 } finally {
                     GL11.glPopMatrix();
                 }
@@ -124,17 +179,17 @@ public final class MachineVisualRenderer {
         }
     }
 
-    private static void drawGroup(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding) {
-        RenderBlocks blocks = new NativeGroupBlocks(entry, binding);
+    private static void drawGroup(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding, int pass, boolean full) {
+        RenderBlocks blocks = new NativeGroupBlocks(entry, binding, full);
         blocks.renderAllFaces = true;
         Tessellator tessellator = Tessellator.instance;
         boolean batch = false;
         try {
             for (MachineVisualVisibility.CellEntry cell : binding) {
                 int px = cell.x, py = cell.y, pz = cell.z;
-                if (!cell.uploaded || !cell.uploadedHidden) continue;
+                if (!full && (!cell.uploaded || !cell.uploadedHidden)) continue;
                 Block block = cell.block;
-                if (!block.canRenderInPass(Math.max(0, MinecraftForgeClient.getRenderPass()))) continue;
+                if (!block.canRenderInPass(pass)) continue;
                 if (!batch) {
                     tessellator.startDrawingQuads();
                     tessellator.setTranslation(
@@ -158,11 +213,11 @@ public final class MachineVisualRenderer {
         private final java.util.Map<String, MachineVisualVisibility.CellEntry> solids = new java.util.HashMap<>();
         private final boolean reviewed;
 
-        NativeGroupBlocks(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding) {
+        NativeGroupBlocks(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding, boolean full) {
             super(entry.world);
             reviewed = entry.definition.id.startsWith("reviewed_");
             for (MachineVisualVisibility.CellEntry cell : binding)
-                if (cell.uploaded && cell.uploadedHidden) solids.put(cell.key, cell);
+                if (full || cell.uploaded && cell.uploadedHidden) solids.put(cell.key, cell);
         }
 
         private boolean covered(Block block, double x, double y, double z, int dx, int dy, int dz) {

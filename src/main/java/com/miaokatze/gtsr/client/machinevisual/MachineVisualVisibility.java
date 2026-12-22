@@ -118,8 +118,6 @@ public final class MachineVisualVisibility {
             CellEntry built = decision.getKey();
             CellEntry current = CELLS.get(built.key);
             if (current == null || current.owner.world != built.owner.world) continue;
-            if (!current.uploaded || current.uploadedHidden != decision.getValue().hidden)
-                current.owner.meshRevisions[Integer.numberOfTrailingZeros(current.groupBit)]++;
             current.uploadedHidden = decision.getValue().hidden;
             current.uploadedEpoch = decision.getValue().epoch;
             current.uploaded = true;
@@ -205,8 +203,6 @@ public final class MachineVisualVisibility {
 
     private static void acknowledgeAbsence(CellEntry cell) {
         REVISION.incrementAndGet();
-        if (!cell.uploaded || cell.uploadedHidden)
-            cell.owner.meshRevisions[Integer.numberOfTrailingZeros(cell.groupBit)]++;
         cell.uploadedHidden = false;
         cell.uploaded = true;
         cell.uploadedEpoch = cell.owner.maskEpochs[Integer.numberOfTrailingZeros(cell.groupBit)];
@@ -437,19 +433,32 @@ public final class MachineVisualVisibility {
         mask = entry.entrance.filter(mask, old, index -> {
             CellEntry[] binding = bindGroup(entry, index);
             if (binding == null) return false;
-            entry.boundCells[index] = binding;
+            MachineVisualRenderer.bind(entry, index, binding);
             return true;
         });
+        int waiting = entry.pendingMask;
+        entry.pendingMask = mask & ~old;
+        if (entry.meshCache != null) {
+            for (int dropped = waiting & ~mask; dropped != 0; dropped &= dropped - 1)
+                entry.meshCache.invalidate(Integer.numberOfTrailingZeros(dropped));
+        }
+        // A deferred batch may try again without withdrawing the material request.
+        for (int pending = mask & ~old; pending != 0; pending &= pending - 1) {
+            int i = Integer.numberOfTrailingZeros(pending);
+            if (!MachineVisualRenderer.prepared(entry, i, entry.boundCells[i])) mask &= ~(1 << i);
+        }
         MachineVisualDefinition definition = entry.definition;
+        entry.pendingMask &= ~mask;
         if (old == mask) return;
         REVISION.incrementAndGet();
-        MachineVisualRenderer.clearMesh(entry);
         entry.mask = mask;
         entry.restoringMask |= old & ~mask;
         Map<Long, BitSet> invalidated = new HashMap<>();
         for (int i = 0; i < definition.groups.size(); i++) {
             int bit = 1 << i;
             if (((mask ^ old) & bit) == 0) continue;
+            // Proxy meshes cull only same-group faces. Chunk neighbour dependencies are tracked separately.
+            if ((old & bit) != 0 && entry.meshCache != null) entry.meshCache.invalidate(i);
             entry.maskEpochs[i]++;
             entry.neighbourUploads.remove(bit);
             if ((mask & bit) != 0) {
@@ -674,6 +683,8 @@ public final class MachineVisualVisibility {
     /** Retired controllers have no TESR callback; fill only their still-hidden original world cells. */
     @SubscribeEvent
     public void restoreRetired(RenderWorldLastEvent event) {
+        if (!com.miaokatze.gtsr.client.render.ClientRenderFrame.primary()) return;
+        MachineVisualClient.finishLayers(event.partialTicks);
         if (CELLS.isEmpty()) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.renderViewEntity == null) return;

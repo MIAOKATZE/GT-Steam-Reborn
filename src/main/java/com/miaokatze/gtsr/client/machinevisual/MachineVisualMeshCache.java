@@ -86,6 +86,11 @@ final class MachineVisualMeshCache {
         return mesh != null && mesh.revision == revision;
     }
 
+    boolean complete(int group, long revision, int layers, int ao) {
+        return ambientOcclusion == ao && layers != 0 && ((layers & 1) == 0 || ready(0, group, revision))
+            && ((layers & 2) == 0 || ready(1, group, revision));
+    }
+
     Result prepare(int group, long revision, Runnable commands) {
         long key = key(pass, group);
         Mesh mesh = groups.get(key);

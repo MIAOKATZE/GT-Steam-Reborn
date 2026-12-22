@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GLContext;
 
 /** Zero-dependency reflection guard for Iris/Angelica shadow passes and active shader packs. */
-final class SingularityShaderCompat {
+public final class SingularityShaderCompat {
 
     private static final String[] IRIS_API_CLASSES = { "net.irisshaders.iris.api.v0.IrisApi",
         "net.coderbot.iris.api.v0.IrisApi" };
@@ -63,7 +63,7 @@ final class SingularityShaderCompat {
         }
     }
 
-    static boolean isRenderingShadowPass() {
+    public static boolean isRenderingShadowPass() {
         ensureInitialized();
         if (irisGetInstance != null && irisIsShadowPass != null) {
             try {
