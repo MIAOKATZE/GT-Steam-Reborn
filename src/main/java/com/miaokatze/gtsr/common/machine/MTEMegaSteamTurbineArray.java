@@ -77,6 +77,7 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.RenderOverlay;
@@ -91,6 +92,8 @@ import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.misc.GTStructureChannels;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 
 @IMetaTileEntity.SkipGenerateDescription
@@ -159,7 +162,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         return MegaSteamTurbinePolicy.powerMultiplier(mSingularityMode);
     }
 
-    private final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
+    private final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
     private final List<MTEOverpressureTurbineInputHatch> mOverpressureInputs = new ArrayList<>();
     private final List<MTESteamCoolingHatch> mSteamCoolingHatches = new ArrayList<>();
     private final List<MTEPressureSteamCoolingHatch> mPressureCoolingHatches = new ArrayList<>();
@@ -179,11 +182,14 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
         PressureSteamInput("GTSR.HatchElement.PressureSteamInput",
             MTEMegaSteamTurbineArray::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class,
-            MTEHatchHighPressureSteamInput.class) {
+            MTEHatchCustomFluidBaseDebug.class, MTEHatchInputDebug.class, MTEHatchHighPressureSteamInput.class) {
 
             @Override
             public long count(MTEMegaSteamTurbineArray t) {
-                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t);
+                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t)
+                    + t.mInputHatches.stream()
+                        .filter(MTEHatchInputDebug.class::isInstance)
+                        .count();
             }
         },
 
@@ -578,7 +584,9 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) return true;
         if (aTileEntity == null) return false;
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
-        if (mte instanceof MTEHatchPressureSteamInput hatch) {
+        if (mte instanceof MTEHatchInputDebug) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(mte);
+        if (hatch != null) {
             hatch.updateTexture(aBaseCasingIndex);
             addIfSmartInput(hatch);
             mPressureSteamInputs.add(hatch);
@@ -842,7 +850,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             SteamType type = classifyFluid(fs);
             if (type != SteamType.NONE) availableTypes.add(type);
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack fs = hatch.getFluid();
             if (fs != null && fs.amount > 0) {
                 SteamType type = classifyFluid(fs);
@@ -1133,7 +1141,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             total += GTSRHatchFluidAccess.probeFluidAmountFromDuals(mDualInputHatches, fluid, required - total);
             if (total >= required) return total;
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack fluid = hatch.getFluid();
             if (classifyFluid(fluid) == type) total += Math.min(required - total, fluid.amount);
             if (total >= required) return total;
@@ -1157,7 +1165,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             remaining -= GTSRHatchFluidAccess.depleteFluidFromDuals(mDualInputHatches, fluid, remaining);
             if (remaining <= 0) return true;
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack fs = hatch.getFluid();
             if (fs != null && classifyFluid(fs) == type) {
                 int canDrain = (int) Math.min(fs.amount, remaining);
@@ -1396,7 +1404,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     private void updateAllHatchTextures() {
         int textureIndex = getCasingTextureIndex();
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             hatch.updateTexture(textureIndex);
         }
         for (MTEOverpressureTurbineInputHatch hatch : mOverpressureInputs) {

@@ -182,7 +182,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
                 .addElement(
                     'C',
                     GTStructureUtility.buildHatchAdder(MTEIsotopeSource.class)
-                        .atLeast(InputBus, OutputBus, InputHatch, OutputHatch, Energy.or(ExoticEnergy))
+                        .atLeast(InputBus, OutputBus, InputHatch, OutputHatch, Energy.or(ExoticEnergy), Maintenance)
                         .casingIndex(casing.textureId)
                         .hint(1)
                         .buildAndChain(casing.asElement()));
@@ -196,6 +196,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
         coil = null;
         hatchTier = 0;
         if (!checkPiece(mName, 4, top(), 0, errors)) return;
+        checkHasMaintenanceHatch(errors);
         checkExoticAndNormalEnergyHatches(errors);
         checkHasInputBus(errors);
         checkHasInputHatch(errors);
@@ -212,7 +213,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
 
     @Override
     public boolean getDefaultHasMaintenanceChecks() {
-        return false;
+        return true;
     }
 
     @Override
@@ -499,7 +500,11 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
             .addInfo(StatCollector.translateToLocal("gtsr.source.coil"))
             .addInfo(StatCollector.translateToLocal("gtsr.source.medium"))
             .beginStructureBlock(9, top() + 2, 9, false)
-            .addCasing(isProton() ? "≤238" : "≤210", casing, false)
+            .addCasing(
+                isProton() ? "238" : "210",
+                StatCollector.translateToLocalFormatted("gtsr.source.casing_slots", casing),
+                false)
+            .addMaintenanceHatch("1+", casing, 1)
             .addEnergyHatch("1+", casing, 1)
             .addInputBus("1+", casing, 1)
             .addInputHatch("1+", casing, 1)

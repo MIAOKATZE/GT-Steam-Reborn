@@ -19,6 +19,8 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 
+import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.common.tileentities.machines.MTEHatchInputME;
@@ -135,7 +137,7 @@ public final class EntanglementInputs {
 
     public static long stored(MTEHatch hatch, FluidStack probe) {
         if (probe == null) return 0;
-        FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+        FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
         if (tanks == null || tanks.length == 0) return 0;
         boolean isMeHatch = hatch instanceof MTEHatchInputME;
         long amount = 0;
@@ -166,7 +168,7 @@ public final class EntanglementInputs {
             if (hatch == null) continue;
             IGregTechTileEntity base = hatch.getBaseMetaTileEntity();
             if (base == null) continue;
-            FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+            FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
             if (tanks == null || tanks.length == 0) continue;
 
             Arrays.fill(kindAmountsScratch, 0, kindCount, 0L);

@@ -179,6 +179,7 @@ final class TestLabStructure {
             for (int batch = 0; !site.buildTick(); batch++)
                 if (batch > 10) throw new IllegalStateException(site.describe());
             for (ItemList port : java.util.Arrays.asList(
+                ItemList.Hatch_Maintenance,
                 ItemList.Hatch_Energy_IV,
                 ItemList.Hatch_Input_Bus_IV,
                 ItemList.Hatch_Output_Bus_IV,

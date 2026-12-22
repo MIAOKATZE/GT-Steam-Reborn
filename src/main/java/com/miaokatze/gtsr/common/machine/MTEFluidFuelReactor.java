@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.ExoticEnergy;
+import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.Textures.BlockIcons.*;
 
 import java.io.BufferedReader;
@@ -174,7 +175,13 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
                 .addShape(mName, shape())
                 .addElement('T', ofBlock(GameRegistry.findBlock("chisel", "tyrian"), 14))
                 .addElement('G', ofBlock(GameRegistry.findBlock("bartworks", "BW_TieredGlass"), 2))
-                .addElement('C', Casings.StableTitaniumMachineCasing.asElement())
+                .addElement(
+                    'C',
+                    GTStructureUtility.buildHatchAdder(MTEFluidFuelReactor.class)
+                        .atLeast(Maintenance)
+                        .casingIndex(Casings.StableTitaniumMachineCasing.textureId)
+                        .hint(8)
+                        .buildAndChain(Casings.StableTitaniumMachineCasing.asElement()))
                 .addElement('D', Casings.TitaniumPipeCasing.asElement())
                 .addElement('F', GTStructureUtility.ofFrame(Materials.Titanium))
                 .addElement('S', ofBlock(ReactorCasings.block, 0))
@@ -204,6 +211,7 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
         returned.clear();
         spent.clear();
         if (!checkPiece(mName, 27, 43, 15, errors)) return;
+        checkHasMaintenanceHatch(errors);
         checkExoticAndNormalEnergyHatches(errors);
         checkHasInputHatch(errors);
         checkHasOutputHatch(errors);
@@ -211,7 +219,7 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
 
     @Override
     public boolean getDefaultHasMaintenanceChecks() {
-        return false;
+        return true;
     }
 
     @Override
@@ -422,7 +430,8 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
             lEUt = 0;
             return;
         }
-        mEfficiency = 10000;
+        doRandomMaintenanceDamage();
+        mEfficiency = getCurrentEfficiency(getControllerSlot());
         visuals.advanced(tick);
         lEUt = -cycle.recipe.mEUt;
         mMaxProgresstime = setting.duration(cycle.profile(cooling));
@@ -501,6 +510,7 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
             .addInfo(StatCollector.translateToLocal("gtsr.reactor.mode"))
             .addInfo(StatCollector.translateToLocal("gtsr.reactor.media"))
             .beginStructureBlock(56, 45, 56, false)
+            .addMaintenanceHatch("1+", Casings.StableTitaniumMachineCasing.getLocalizedName(), 8)
             .addEnergyHatch("1", "", 1)
             .addInputHatch("1", StatCollector.translateToLocal("gtsr.reactor.feed"), 2)
             .addInputHatch("1", StatCollector.translateToLocal("gtsr.reactor.water"), 3)

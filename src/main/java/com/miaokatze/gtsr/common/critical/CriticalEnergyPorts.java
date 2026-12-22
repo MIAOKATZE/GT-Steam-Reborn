@@ -17,6 +17,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 
+import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalOutputBusME;
@@ -101,7 +102,7 @@ public final class CriticalEnergyPorts {
                 } catch (GridAccessException ignored) { /* Offline stocking views offer no inputs. */ }
             } else if (!(hatch instanceof IRecipeProcessingAwareHatch)) {
                 Map<GTUtility.FluidId, Input> types = new LinkedHashMap<>();
-                for (FluidTankInfo tank : hatch.getTankInfo(ForgeDirection.UNKNOWN)) {
+                for (FluidTankInfo tank : GTSRHatchFluidAccess.inputTanks(hatch)) {
                     if (tank == null || tank.fluid == null || tank.fluid.amount <= 0) continue;
                     GTUtility.FluidId key = GTUtility.FluidId.create(tank.fluid);
                     Input source = types.get(key);
@@ -326,7 +327,7 @@ public final class CriticalEnergyPorts {
             }
             if (!commit && !(hatch instanceof MTEHatchInputME)) {
                 long present = 0;
-                for (FluidTankInfo tank : hatch.getTankInfo(ForgeDirection.UNKNOWN))
+                for (FluidTankInfo tank : GTSRHatchFluidAccess.inputTanks(hatch))
                     if (tank != null && tank.fluid != null && tank.fluid.isFluidEqual(fluid))
                         present = Math.addExact(present, tank.fluid.amount);
                 return Math.min(present, wanted);

@@ -30,6 +30,7 @@ import appeng.me.helpers.AENetworkProxy;
 import appeng.util.Platform;
 import appeng.util.item.AEFluidStack;
 import gregtech.api.metatileentity.implementations.MTEHatch;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.util.GTUtility;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gregtech.common.tileentities.machines.IDualInputInventory;
@@ -162,7 +163,37 @@ public final class GTSRHatchFluidAccess {
         return consume && best != null ? best.extract(available, true) : available;
     }
 
+    /** GT's Debug Input Hatch exposes all phantom slots via getFluidList(), but only the first via getFluid(). */
+    public static FluidTankInfo[] inputTanks(MTEHatch hatch) {
+        if (!(hatch instanceof MTEHatchInputDebug debug)) return hatch.getTankInfo(ForgeDirection.UNKNOWN);
+        FluidStack[] slots = debug.getFluidList();
+        FluidTankInfo[] tanks = new FluidTankInfo[slots.length];
+        for (int slot = 0; slot < slots.length; slot++) {
+            FluidStack fluid = debugFluid(slots, slot);
+            if (fluid != null) tanks[slot] = new FluidTankInfo(fluid, Integer.MAX_VALUE);
+        }
+        return tanks;
+    }
+
+    /** Match the GT recipe view without exposing a phantom stack to mutation or billing a duplicate twice. */
+    public static FluidStack debugFluid(FluidStack[] slots, int slot) {
+        FluidStack fluid = slots[slot];
+        if (fluid == null) return null;
+        for (int i = 0; i < slot; i++) {
+            if (fluid.isFluidEqual(slots[i])) return null;
+        }
+        return new FluidStack(fluid, Integer.MAX_VALUE);
+    }
+
+    private static boolean supplies(MTEHatchInputDebug debug, FluidStack identity) {
+        for (FluidStack fluid : debug.getFluidList()) {
+            if (fluid != null && fluid.isFluidEqual(identity)) return true;
+        }
+        return false;
+    }
+
     private static long probeOrdinaryFluidAmount(MTEHatch hatch, FluidStack identity, long amount) {
+        if (hatch instanceof MTEHatchInputDebug debug) return supplies(debug, identity) ? amount : 0;
         FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
         if (tanks == null) return 0;
         long available = 0;
@@ -198,6 +229,7 @@ public final class GTSRHatchFluidAccess {
                 return 0;
             }
         }
+        if (hatch instanceof MTEHatchInputDebug debug && !supplies(debug, want)) return 0;
         FluidStack real = hatch.drain(ForgeDirection.UNKNOWN, want.copy(), true);
         if (real == null || !real.isFluidEqual(want)) return 0;
         return Math.max(0, Math.min(want.amount, real.amount));
@@ -315,6 +347,7 @@ public final class GTSRHatchFluidAccess {
                 return 0;
             }
         }
+        if (hatch instanceof MTEHatchInputDebug debug) return supplies(debug, identity) ? remaining : 0;
         long drained = 0;
         FluidStack chunk = null;
         while (remaining > 0) {

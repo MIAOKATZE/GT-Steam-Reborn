@@ -61,6 +61,7 @@ import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
+import gregtech.api.casing.Casings;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IHatchElement;
@@ -435,7 +436,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
             shape.addTo(builder);
         } else {
             builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
-            // 原生自动建造每类仓默认放一个后回退外壳；世界校验仍保留现行可选仓集合。
+            // 原生自动建造每类仓默认放一个后回退外壳；维护仓数量由 checkMachine 校验。
             // 只有真实洁净不锈钢机械方块计入最低外壳数。
         }
         return builder
@@ -466,7 +467,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         mCasingCount = 0;
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        // 保留现行缺仓接受集合；四类仓室没有独立的全局数量断言。
+        checkHasMaintenanceHatch(errors);
         int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
         if (mCasingCount < requiredCasings) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
         mChipCacheInitialized = false;
@@ -569,7 +570,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     private FuelScan scanFuels() {
         FuelScan scan = new FuelScan();
         for (MTEHatch hatch : GTUtility.validMTEList(mInputHatches)) {
-            FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+            FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
             if (tanks == null) continue;
             for (FluidTankInfo tank : tanks) {
                 if (tank == null || tank.fluid == null || tank.fluid.amount <= 0) continue;
@@ -809,7 +810,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         mLastHeatCap = capTarget;
 
         mMaxProgresstime = batchTicks;
-        mEfficiency = 10000;
+        mEfficiency = getCurrentEfficiency(getControllerSlot());
         mEfficiencyIncrease = 10000;
         return CheckRecipeResultRegistry.SUCCESSFUL;
     }
@@ -1209,7 +1210,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.TCDS_CONTROLLER)) {
             tt.beginStructureBlock(12, 11, 28, false)
                 .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.ctrl"))
-                .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_maintenance"))
+                .addMaintenanceHatch("1+", Casings.CleanStainlessSteelMachineCasing.getLocalizedName(), 1)
                 .addMufflerHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_muffler"))
                 .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_input"), 1)
                 .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_output"), 1)

@@ -15,6 +15,7 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.structure.MachineShape.PieceSummary;
 import com.miaokatze.gtsr.common.structure.MachineShape.Summary;
 
+import gregtech.api.casing.Casings;
 import gregtech.api.util.MultiblockTooltipBuilder;
 
 /** Shared native structure page and GT deprecation marker for the transition. */
@@ -72,14 +73,23 @@ public final class ControllerTooltips {
                         .b(),
                 first.offsets()
                     .c()));
-        for (String line : StatCollector.translateToLocal(
+        String[] instructions = StatCollector.translateToLocal(
             STRUCTURE + revision.name()
                 .toLowerCase(Locale.ROOT))
-            .split("\\|")) {
-            tooltip.addStructureInfo(EnumChatFormatting.GRAY + line);
-        }
+            .split("[|]");
+        tooltip.addStructureInfo(EnumChatFormatting.GRAY + instructions[0]);
         addPorts(tooltip, revision, summary);
+        for (String part : new String[] { "pipe", "gear_box", "firebox", "frame" }) {
+            if (count(last, part) > 0) {
+                tooltip.addCasing(
+                    range(first, last, part),
+                    StatCollector.translateToLocal("gtsr.tooltip.shared." + part),
+                    false);
+            }
+        }
         addWindows(tooltip, revision, first);
+        for (int i = 1; i < instructions.length; i++)
+            tooltip.addStructureInfo(EnumChatFormatting.GRAY + instructions[i]);
         int airMin = count(first, "air");
         int airMax = count(last, "air");
         if (airMax > 0) line(tooltip, "air", range(airMin, airMax));
@@ -116,21 +126,33 @@ public final class ControllerTooltips {
         PieceSummary last = summary.maximum();
         int firstPorts = count(first, "port");
         int lastPorts = count(last, "port");
+        String minimum = range(
+            GTSRStructureUtility.minimumCasings(firstPorts),
+            GTSRStructureUtility.minimumCasings(lastPorts));
         if (revision == ControllerRevision.STEAM_HUB_ARRAY || revision == ControllerRevision.WATER_HUB_ARRAY) {
             line(tooltip, "hub_slots", range(first, last, "port:A"), range(first, last, "port:C"));
             line(tooltip, "hub_layers", summary.minLength(), summary.maxLength());
-        } else {
-            line(tooltip, "ports_count", range(firstPorts, lastPorts));
-            if (revision == ControllerRevision.MEGA_STEAM_TURBINE_ARRAY) {
-                line(tooltip, "turbine_rings", summary.minLength(), summary.maxLength());
-            }
+            line(tooltip, "retained_casings", minimum);
+            return;
         }
-        switch (revision) {
-            case HEAVY_STEAM_TURBINE, KINETIC_PROCESSING_ARRAY, MEGA_STEAM_TURBINE_ARRAY -> {}
-            default -> line(
-                tooltip,
-                "retained_casings",
-                range(GTSRStructureUtility.minimumCasings(firstPorts), GTSRStructureUtility.minimumCasings(lastPorts)));
+        String name = switch (revision) {
+            case TCDS_CONTROLLER -> Casings.CleanStainlessSteelMachineCasing.getLocalizedName();
+            case SPACETIME_CALIBRATION -> Casings.LuVMachineCasing.getLocalizedName();
+            case CRITICAL_SINGULARITY_COMPRESSOR, DENSE_STATE_MANIPULATOR -> Casings.AdvancedRhodiumPlatedPalladiumMachineCasing
+                .getLocalizedName();
+            case MEGA_STEAM_TURBINE_ARRAY -> StatCollector.translateToLocal(STRUCTURE + "voltage_casing");
+            case AMMONIA_PLANT -> StatCollector.translateToLocal(STRUCTURE + "both_casings");
+            default -> StatCollector.translateToLocal("gtsr.tooltip.shared.casing");
+        };
+        String label = switch (revision) {
+            case HEAVY_STEAM_TURBINE, KINETIC_PROCESSING_ARRAY -> name;
+            case MEGA_STEAM_TURBINE_ARRAY -> StatCollector
+                .translateToLocalFormatted(STRUCTURE + "ports_count", name, "1");
+            default -> StatCollector.translateToLocalFormatted(STRUCTURE + "ports_count", name, minimum);
+        };
+        tooltip.addCasing(range(firstPorts, lastPorts), label, false);
+        if (revision == ControllerRevision.MEGA_STEAM_TURBINE_ARRAY) {
+            line(tooltip, "turbine_rings", summary.minLength(), summary.maxLength());
         }
     }
 

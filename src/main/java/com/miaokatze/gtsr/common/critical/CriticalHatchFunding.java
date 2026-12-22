@@ -13,6 +13,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 
+import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
+
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -95,15 +97,7 @@ public final class CriticalHatchFunding {
         for (MTEHatchInput hatch : hatches) {
             if (!hatch.isValid() || hatch instanceof IRecipeProcessingAwareHatch || seen.put(hatch, true) != null)
                 continue;
-            if (hatch instanceof gregtech.api.metatileentity.implementations.MTEHatchInputDebug debug) {
-                for (FluidStack fluid : debug.getFluidList()) if (fluid != null) {
-                    FluidStack copy = fluid.copy();
-                    copy.amount = Integer.MAX_VALUE;
-                    result.add(copy);
-                }
-                continue;
-            }
-            for (FluidTankInfo tank : hatch.getTankInfo(ForgeDirection.UNKNOWN)) {
+            for (FluidTankInfo tank : GTSRHatchFluidAccess.inputTanks(hatch)) {
                 if (tank != null && tank.fluid != null && tank.fluid.amount > 0) result.add(tank.fluid.copy());
             }
         }

@@ -57,6 +57,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
@@ -73,6 +74,8 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.MTEHatchCraftingInputME;
 import gregtech.common.tileentities.machines.MTEHatchCraftingInputSlave;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 
 /** Independent, non-stacking turbine. All conversion arithmetic lives in HeavySteamTurbineCycle. */
@@ -87,7 +90,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     public int mMaterialTier = -1;
     public int mGlassTier = -1;
     private final List<MTEHatchDynamoMulti> multiDynamos = new ArrayList<>();
-    private final List<MTEHatchPressureSteamInput> pressureInputs = new ArrayList<>();
+    private final List<MTEHatchCustomFluidBase> pressureInputs = new ArrayList<>();
     private final SteamFuelAccount steamAccount = new SteamFuelAccount();
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private final HeavySteamTurbineCycle.ReloadGuard reloadGuard = new HeavySteamTurbineCycle.ReloadGuard();
@@ -158,6 +161,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
                     MTEHatchCraftingInputME.class,
                     MTEHatchCraftingInputSlave.class,
                     MTEHatchPressureSteamInput.class,
+                    MTEHatchCustomFluidBaseDebug.class,
                     com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput.class);
         }
 
@@ -350,7 +354,8 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     private boolean addFuelHatch(IGregTechTileEntity tile, int texture) {
         if (tile == null) return false;
-        if (tile.getMetaTileEntity() instanceof MTEHatchPressureSteamInput hatch) {
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(tile.getMetaTileEntity());
+        if (hatch != null) {
             hatch.updateTexture(texture);
             return pressureInputs.add(hatch);
         }
@@ -439,7 +444,13 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         for (int i = 0, n = mInputHatches.size(); i < n; i++) {
             MTEHatchInput hatch = mInputHatches.get(i);
             if (hatch == null || !hatch.isValid()) continue;
-            if (hatch instanceof gregtech.api.metatileentity.implementations.MTEHatchMultiInput multi) {
+            if (hatch instanceof MTEHatchInputDebug debug) {
+                FluidStack[] slots = debug.getFluidList();
+                for (int slot = 0; slot < slots.length; slot++) {
+                    FluidStack fluid = GTSRHatchFluidAccess.debugFluid(slots, slot);
+                    if (fluid != null) storedFluidsScratch.add(fluid);
+                }
+            } else if (hatch instanceof gregtech.api.metatileentity.implementations.MTEHatchMultiInput multi) {
                 for (FluidStack f : multi.getStoredFluid()) {
                     if (f != null && f.amount > 0) storedFluidsScratch.add(f);
                 }
@@ -452,7 +463,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
             storedFluidsScratch.addAll(GTSRHatchFluidAccess.getDualFluidIdentities(mDualInputHatches));
         }
         for (int i = 0, n = pressureInputs.size(); i < n; i++) {
-            MTEHatchPressureSteamInput hatch = pressureInputs.get(i);
+            MTEHatchCustomFluidBase hatch = pressureInputs.get(i);
             if (hatch != null && hatch.isValid() && hatch.getFluid() != null && hatch.getFluid().amount > 0) {
                 storedFluidsScratch.add(hatch.getFluid());
             }

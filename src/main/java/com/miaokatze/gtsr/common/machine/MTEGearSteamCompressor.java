@@ -78,6 +78,7 @@ import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
@@ -91,6 +92,8 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCompressor>
@@ -141,7 +144,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     private int mGlassTier = -1;
     private int mSyncedEffectiveTier = -1;
 
-    private final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
+    private final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
     private final List<MTESteamCoolingHatch> mSteamCoolingHatches = new ArrayList<>();
     private final List<MTEPressureSteamCoolingHatch> mPressureCoolingHatches = new ArrayList<>();
 
@@ -149,11 +152,15 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     private enum GearSteamCompressorHatchElement implements IHatchElement<MTEGearSteamCompressor> {
 
         PressureSteamInput("GTSR.HatchElement.PressureSteamInput",
-            MTEGearSteamCompressor::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class) {
+            MTEGearSteamCompressor::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class,
+            MTEHatchCustomFluidBaseDebug.class, MTEHatchInputDebug.class) {
 
             @Override
             public long count(MTEGearSteamCompressor t) {
-                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t);
+                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t)
+                    + t.mInputHatches.stream()
+                        .filter(MTEHatchInputDebug.class::isInstance)
+                        .count();
             }
 
             @Override
@@ -437,7 +444,9 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) return true;
         if (aTileEntity == null) return false;
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
-        if (mte instanceof MTEHatchPressureSteamInput hatch) {
+        if (mte instanceof MTEHatchInputDebug) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(mte);
+        if (hatch != null) {
             hatch.updateTexture(aBaseCasingIndex);
             mPressureSteamInputs.add(hatch);
             return true;
@@ -551,7 +560,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             if (available >= maxNeeded) return maxNeeded;
         }
         for (int i = 0, n = mPressureSteamInputs.size(); i < n; i++) {
-            MTEHatchPressureSteamInput hatch = mPressureSteamInputs.get(i);
+            MTEHatchCustomFluidBase hatch = mPressureSteamInputs.get(i);
             FluidStack fs = hatch.getFluid();
             if (fs != null && GTModHandler.isAnySteam(fs) && fs.amount > 0) {
                 available += fs.amount;
@@ -590,7 +599,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             if (remaining <= 0) return true;
         }
         for (int i = 0, n = mPressureSteamInputs.size(); i < n; i++) {
-            MTEHatchPressureSteamInput hatch = mPressureSteamInputs.get(i);
+            MTEHatchCustomFluidBase hatch = mPressureSteamInputs.get(i);
             FluidStack fs = hatch.getFluid();
             if (fs != null && GTModHandler.isAnySteam(fs) && fs.amount > 0) {
                 int canDrain = (int) Math.min(remaining, fs.amount);
@@ -684,7 +693,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
 
     private void updateAllHatchTextures() {
         int textureIndex = getCasingTextureIndex();
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             hatch.updateTexture(textureIndex);
         }
         for (MTESteamCoolingHatch hatch : mSteamCoolingHatches) {

@@ -26,6 +26,7 @@ import gregtech.common.tileentities.machines.MTEHatchCraftingInputME;
 import gregtech.common.tileentities.machines.MTEHatchCraftingInputSlave;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusInput;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusOutput;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 /**
@@ -174,6 +175,7 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
     }, () -> ImmutableList.of(
         highPressureSteamInputHatchClass(),
         pressureSteamInputHatchClass(),
+        MTEHatchCustomFluidBaseDebug.class,
         MTEHatchInput.class,
         MTEHatchCraftingInputME.class,
         MTEHatchCraftingInputSlave.class)) {
@@ -191,7 +193,9 @@ public enum GTSRHatchElement implements IHatchElement<MTEMultiBlockBase> {
                 .count();
             if (t instanceof MTESteamMultiBlockBase<?>steamBase) {
                 count += steamBase.mSteamInputFluids.stream()
-                    .filter(pressureSteamInputHatchClass()::isInstance)
+                    .filter(
+                        hatch -> pressureSteamInputHatchClass().isInstance(hatch)
+                            || hatch instanceof MTEHatchCustomFluidBaseDebug)
                     .count();
             }
             return count + PipelessSteamSupport.count(t);

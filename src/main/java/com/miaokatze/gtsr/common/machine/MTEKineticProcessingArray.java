@@ -96,6 +96,7 @@ import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe;
 import gregtech.api.metatileentity.implementations.MTEHatch;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -121,6 +122,8 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 import gregtech.common.tileentities.machines.basic.MTEBoxinator;
 import gregtech.common.tileentities.machines.basic.MTEPotionBrewer;
 import gregtech.common.tileentities.machines.basic.MTERockBreaker;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticProcessingArray>
@@ -156,7 +159,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public int maxParallel = 0;
     private int mStackSize = 0;
 
-    private final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
+    private final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
     private final List<MTEPressureSteamCoolingHatch> mPressureCoolingHatches = new ArrayList<>();
 
     private static HatchElementBuilder<MTEKineticProcessingArray> ioConstructionHatches() {
@@ -180,11 +183,14 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
         PressureSteamInput("GTSR.HatchElement.PressureSteamInput",
             MTEKineticProcessingArray::addPressureSteamToMachineList, MTEHatchHighPressureSteamInput.class,
-            MTEHatchPressureSteamInput.class) {
+            MTEHatchPressureSteamInput.class, MTEHatchCustomFluidBaseDebug.class, MTEHatchInputDebug.class) {
 
             @Override
             public long count(MTEKineticProcessingArray t) {
-                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t);
+                return t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t)
+                    + t.mInputHatches.stream()
+                        .filter(MTEHatchInputDebug.class::isInstance)
+                        .count();
             }
         },
 
@@ -564,7 +570,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) return true;
         if (aTileEntity == null) return false;
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
-        if (mte instanceof MTEHatchPressureSteamInput hatch) {
+        if (mte instanceof MTEHatchInputDebug) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(mte);
+        if (hatch != null) {
             hatch.updateTexture(aBaseCasingIndex);
             addIfSmartInput(hatch);
             mPressureSteamInputs.add(hatch);
@@ -823,7 +831,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 .probeFluidAmountFromDuals(mDualInputHatches, superheatedProbe, required - total);
             if (total >= required) return true;
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack fs = hatch.getFluid();
             if (fs != null && GTModHandler.isSuperHeatedSteam(fs) && fs.amount > 0) {
                 total += fs.amount;
@@ -849,7 +857,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
             remaining -= GTSRHatchFluidAccess.depleteFluidFromDuals(mDualInputHatches, superheatedProbe, remaining);
         }
         if (remaining <= 0) return true;
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack fs = hatch.getFluid();
             if (fs != null && GTModHandler.isSuperHeatedSteam(fs) && fs.amount > 0) {
                 int canDrain = (int) Math.min(remaining, fs.amount);
@@ -1548,7 +1556,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
 
     private void updateAllHatchTextures() {
         int textureIndex = getCasingTextureIndex();
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             hatch.updateTexture(textureIndex);
         }
         for (MTEPressureSteamCoolingHatch hatch : mPressureCoolingHatches) {

@@ -20,6 +20,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import appeng.api.networking.IGrid;
@@ -41,6 +42,8 @@ import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBusCompressed;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBusDebug;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchMultiInput;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.util.GTUtility.FluidId;
@@ -162,7 +165,7 @@ public final class CenterHatchIO {
                     IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
                     if (tile != null) {
                         for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
-                            if (!bus.isValidSlot(s)) continue;
+                            if (!isSupplySlot(bus, s)) continue;
                             ItemStack stack = tile.getStackInSlot(s);
                             if (stack != null && stack.stackSize > 0 && !isVirtualCircuitStack(stack)) {
                                 hasPhysicalItem = true;
@@ -199,12 +202,12 @@ public final class CenterHatchIO {
                     hasDualOrAwareHatch = true;
                     break;
                 }
-                if (hatch instanceof MTEHatchMultiInput multi) {
-                    FluidStack[] stored = multi.getStoredFluid();
+                if (hatch instanceof MTEHatchMultiInput || hatch instanceof MTEHatchInputDebug) {
+                    FluidStack[] stored = multiFluids(hatch);
                     if (stored != null) {
                         for (int s = 0; s < stored.length; s++) {
                             FluidStack f = stored[s];
-                            if (f != null && f.amount > 0) {
+                            if (f != null && (hatch instanceof MTEHatchInputDebug || f.amount > 0)) {
                                 hasInputFluid = true;
                                 break;
                             }
@@ -432,7 +435,7 @@ public final class CenterHatchIO {
                     IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
                     if (tile == null) continue;
                     for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
-                        if (!bus.isValidSlot(s)) continue;
+                        if (!isSupplySlot(bus, s)) continue;
                         recordItemSlot(new PhysicalItemSlot(tile, s), itemSnapshots, itemStock, itemIdentity);
                     }
                 }
@@ -506,13 +509,13 @@ public final class CenterHatchIO {
                     }
                     continue;
                 }
-                if (hatch instanceof MTEHatchMultiInput multi) {
-                    FluidStack[] stored = multi.getStoredFluid();
+                if (hatch instanceof MTEHatchMultiInput || hatch instanceof MTEHatchInputDebug) {
+                    FluidStack[] stored = multiFluids(hatch);
                     if (stored != null) {
                         for (int s = 0; s < stored.length; s++) {
-                            if (stored[s] != null && stored[s].amount > 0) {
+                            if (stored[s] != null && (hatch instanceof MTEHatchInputDebug || stored[s].amount > 0)) {
                                 recordFluidSlot(
-                                    new MultiFluidSlot(multi, s),
+                                    new MultiFluidSlot(hatch, s),
                                     fluidIdentities,
                                     fluidAmounts,
                                     fluidStock,
@@ -695,7 +698,7 @@ public final class CenterHatchIO {
                     IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
                     if (tile == null) continue;
                     for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
-                        if (bus.isValidSlot(s)) addVisibleItem(result, tile.getStackInSlot(s));
+                        if (isSupplySlot(bus, s)) addVisibleItem(result, tile.getStackInSlot(s));
                     }
                 }
             }
@@ -774,7 +777,7 @@ public final class CenterHatchIO {
                     IGregTechTileEntity tile = bus.getBaseMetaTileEntity();
                     if (tile == null) continue;
                     for (int s = 0, slots = tile.getSizeInventory(); s < slots; s++) {
-                        if (bus.isValidSlot(s) && takePhysicalPackage(tile, s, expected)) return true;
+                        if (isSupplySlot(bus, s) && takePhysicalPackage(tile, s, expected)) return true;
                     }
                 }
             }
@@ -823,6 +826,11 @@ public final class CenterHatchIO {
         return false;
     }
 
+    // GT exposes Debug bus items at 0..15 and moves its physical configuration circuit to the last index.
+    private static boolean isSupplySlot(MTEHatchInputBus bus, int index) {
+        return bus instanceof MTEHatchInputBusDebug ? index < bus.getSizeInventory() - 1 : bus.isValidSlot(index);
+    }
+
     private static boolean takePhysicalPackage(IGregTechTileEntity te, int index, ItemStack expected) {
         if (te == null) return false;
         ItemStack current = te.getStackInSlot(index);
@@ -831,6 +839,7 @@ public final class CenterHatchIO {
             || !ItemStack.areItemStackTagsEqual(current, expected)) {
             return false;
         }
+        if (te.getMetaTileEntity() instanceof MTEHatchInputBusDebug) return true;
         ItemStack taken = te.decrStackSize(index, 1);
         return taken != null && taken.stackSize == 1
             && taken.isItemEqual(expected)
@@ -886,12 +895,12 @@ public final class CenterHatchIO {
                     if (populateMe) resolvedMe.add(hatch);
                     continue;
                 }
-                if (hatch instanceof MTEHatchMultiInput multi) {
-                    FluidStack[] stored = multi.getStoredFluid();
+                if (hatch instanceof MTEHatchMultiInput || hatch instanceof MTEHatchInputDebug) {
+                    FluidStack[] stored = multiFluids(hatch);
                     if (stored != null) {
                         for (int s = 0; s < stored.length; s++) {
-                            if (stored[s] != null && stored[s].amount > 0) {
-                                result.add(new FluidSupplySlot(new MultiFluidSlot(multi, s)));
+                            if (stored[s] != null && (hatch instanceof MTEHatchInputDebug || stored[s].amount > 0)) {
+                                result.add(new FluidSupplySlot(new MultiFluidSlot(hatch, s)));
                             }
                         }
                     }
@@ -1683,6 +1692,11 @@ public final class CenterHatchIO {
         @Override
         public int take(int count) {
             if (te == null || count <= 0) return 0;
+            if (owner instanceof MTEHatchInputBusDebug) {
+                if (te.getMetaTileEntity() != owner) return 0;
+                ItemStack offered = get();
+                return offered == null ? 0 : Math.max(0, Math.min(count, offered.stackSize));
+            }
             ItemStack taken = te.decrStackSize(index, count);
             return taken == null ? 0 : taken.stackSize;
         }
@@ -1690,6 +1704,7 @@ public final class CenterHatchIO {
         @Override
         public boolean restore(ItemStack expected, int count) {
             if (expected == null || count <= 0) return true;
+            if (owner instanceof MTEHatchInputBusDebug) return true;
             if (te == null || te.getMetaTileEntity() != owner || !(owner instanceof MTEHatch hatch) || !hatch.isValid())
                 return false;
             ItemStack live = get();
@@ -1943,20 +1958,26 @@ public final class CenterHatchIO {
         }
     }
 
+    private static FluidStack[] multiFluids(MTEHatchInput hatch) {
+        return hatch instanceof MTEHatchInputDebug debug ? debug.getFluidList()
+            : ((MTEHatchMultiInput) hatch).getStoredFluid();
+    }
+
     private static final class MultiFluidSlot implements FluidSlot {
 
-        private final MTEHatchMultiInput multi;
+        private final MTEHatchInput multi;
         private final int tankIndex;
 
-        MultiFluidSlot(MTEHatchMultiInput multi, int tankIndex) {
+        MultiFluidSlot(MTEHatchInput multi, int tankIndex) {
             this.multi = multi;
             this.tankIndex = tankIndex;
         }
 
         private FluidStack get() {
             if (!multi.isValid()) return null;
-            FluidStack[] stored = multi.getStoredFluid();
+            FluidStack[] stored = multiFluids(multi);
             if (stored == null || tankIndex < 0 || tankIndex >= stored.length) return null;
+            if (multi instanceof MTEHatchInputDebug) return GTSRHatchFluidAccess.debugFluid(stored, tankIndex);
             FluidStack contents = stored[tankIndex];
             if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
                 && PipelessSteamSupport.isSupplyHatch(multi)) return null;
@@ -1983,6 +2004,7 @@ public final class CenterHatchIO {
         @Override
         public boolean restore(FluidStack expected, long count) {
             if (expected == null || count <= 0L) return true;
+            if (multi instanceof MTEHatchInputDebug) return true;
             if (!multi.isValid() || count > Integer.MAX_VALUE) return false;
             FluidStack copy = expected.copy();
             copy.amount = (int) count;

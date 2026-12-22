@@ -110,6 +110,17 @@ public final class ReviewedStructureContracts {
             if (rule.role.contains(":") && !rule.decorated) symbols.put(rule.role.charAt(rule.role.length() - 1), rule);
         }
         MachineShape shape = MachineShape.of(data.id);
+        if (data.id.equals("air-compressor-new")) {
+            require(
+                shape.count("main", "pipe") == 18 && shape.count("main", "frame") == 32,
+                "Native and decorative parts");
+        }
+        if (data.id.equals("thermo-chemical-dense-steam-generator-dev")) {
+            require(
+                shape.count("main", "pipe") == 237 && shape.count("main", "gear_box") == 30
+                    && shape.count("main", "firebox") == 48,
+                "Stainless steel parts");
+        }
         StructureDefinition.Builder<Machine> builder = StructureDefinition.builder();
         IStructureElement<Machine> glassElement = null;
         if (data.glass != null && data.glass.grades.length > 1) {

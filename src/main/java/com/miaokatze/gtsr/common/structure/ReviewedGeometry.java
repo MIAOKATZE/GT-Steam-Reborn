@@ -21,6 +21,7 @@ import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.MachineShape.PieceSummary;
+import com.miaokatze.gtsr.common.workeffects.FireboxEffects;
 
 /** Sparse, normalized geometry produced by tools/export_reviewed_structures.mjs. */
 final class ReviewedGeometry {
@@ -55,6 +56,7 @@ final class ReviewedGeometry {
                     || geometry.rules.length == 0) {
                     throw new IOException("Invalid reviewed geometry header");
                 }
+                for (Rule rule : geometry.rules) rule.component = rule.componentKey();
                 for (int i = 0; i < geometry.pieces.length; i++) {
                     Piece piece = geometry.pieces[i];
                     if (!piece.name.equals(geometry.pieceName(i + 1))) throw new IOException("Invalid piece order");
@@ -108,7 +110,9 @@ final class ReviewedGeometry {
                     || run[2] >= rules.length) {
                     throw new IOException("Invalid geometry run for " + name);
                 }
-                String role = rules[run[2]].role;
+                Rule rule = rules[run[2]];
+                String role = rule.role;
+                if (rule.component != null) counts.merge(rule.component, run[1], Integer::sum);
                 counts.merge(role, run[1], Integer::sum);
                 if (role.startsWith("port:")) counts.merge("port", run[1], Integer::sum);
                 previousEnd = run[0] + run[1];
@@ -163,6 +167,25 @@ final class ReviewedGeometry {
         BlockState block;
         boolean decorated;
         Selection selection;
+        private transient String component;
+
+        // Native and decorative cells can use the same part. Count the exported template once, before tier selection.
+        private String componentKey() {
+            if (block == null) return null;
+            if (FireboxEffects.isFireboxRegistry(block.registry, block.meta)) return "firebox";
+            return switch (block.registry) {
+                case "gregtech:gt.blockcasings2" -> switch (block.meta) {
+                        case 12, 13, 14, 15 -> "pipe";
+                        case 2, 3, 4 -> "gear_box";
+                        default -> null;
+                    };
+                case "gtsr:StainlessSteelPipeCasing" -> "pipe";
+                case "gtsr:StainlessSteelGearbox" -> "gear_box";
+                case "gtsr:StainlessSteelFirebox" -> "firebox";
+                case "gregtech:gt.blockframes", "gregtech:bw.frames" -> "frame";
+                default -> null;
+            };
+        }
 
     }
 

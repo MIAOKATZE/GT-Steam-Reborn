@@ -48,4 +48,23 @@ class SteamComponentSpriteCtmTest {
         BufferedImage shortSheet = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
         assertNull(SteamComponentSprite.composeGridImages(shortSheet, detail16, 2, 2, Shape.GEARBOX, 0xFFFFFF));
     }
+
+    @Test
+    void connectedPipesKeepEveryTexelOfThePipeSheetInsteadOfRepeatingTheIsolatedBore() {
+        BufferedImage detail = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int size : new int[] { 16, 32 }) {
+            BufferedImage sheet = new BufferedImage(size * 2, size * 2, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < sheet.getHeight(); y++) {
+                for (int x = 0; x < sheet.getWidth(); x++) {
+                    sheet.setRGB(x, y, 0xff000000 | ((x + 3 * y) & 255) * 0x010101);
+                }
+            }
+            BufferedImage[] tiles = SteamComponentSprite.composeGridImages(sheet, detail, 2, 2, Shape.PIPE, 0x808080);
+            for (int y = 0; y < sheet.getHeight(); y++) {
+                for (int x = 0; x < sheet.getWidth(); x++) {
+                    assertEquals(sheet.getRGB(x, y), tiles[2 * (y / size) + x / size].getRGB(x % size, y % size));
+                }
+            }
+        }
+    }
 }

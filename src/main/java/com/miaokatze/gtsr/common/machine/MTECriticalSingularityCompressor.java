@@ -52,6 +52,7 @@ import bartworks.system.material.Werkstoff;
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
+import gregtech.api.casing.Casings;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.recipe.RecipeMap;
@@ -569,7 +570,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
                 withRedstoneHatch(
                     ofChain(
                         buildHatchAdder(MTECriticalSingularityCompressor.class)
-                            .atLeast(SingularityHatchElement.SteamInput)
+                            .atLeast(SingularityHatchElement.SteamInput, gregtech.api.enums.HatchElement.Maintenance)
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),
@@ -642,6 +643,11 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     }
 
     @Override
+    public boolean getDefaultHasMaintenanceChecks() {
+        return true;
+    }
+
+    @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         PipelessSteamSupport.clear(this);
         mCasingCount = 0;
@@ -650,6 +656,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        checkHasMaintenanceHatch(errors);
         if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -692,7 +699,10 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)) {
             tt.beginStructureBlock(27, 21, 27, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
+                .addCasingInfoMin(
+                    Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(),
+                    MIN_CASINGS,
+                    false)
                 .addOtherStructurePart(
                     StatCollector.translateToLocal("gtsr.tooltip.critical_singularity_compressor.steam_input_hatch"),
                     StatCollector.translateToLocal(keyPrefix + "steam_input"),
@@ -705,7 +715,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
             for (String row : GTSplit.splitLocalized(keyPrefix + "tier1_blocks"))
                 tt.addStructureInfo(EnumChatFormatting.DARK_PURPLE + row);
             tt.addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
+                .addMaintenanceHatch("1+", Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(), 1);
         }
         return tt.toolTipFinisher();
     }

@@ -48,6 +48,7 @@ import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
+import gregtech.api.casing.Casings;
 import gregtech.api.enums.HatchElement;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IHatchElement;
@@ -283,7 +284,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             stopWithState(6);
             return;
         }
-        if (getRepairStatus() != getIdealStatus()) {
+        if (getRepairStatus() != getIdealStatus() || !doRandomMaintenanceDamage()) {
             stopWithState(4);
             return;
         }
@@ -711,7 +712,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SPACETIME_CALIBRATION)) {
             tt.beginStructureBlock(43, 46, 9, false)
                 .addController(StatCollector.translateToLocal("gtsr.spacetime.controller"))
-                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings.6.name"), MIN_CASINGS, false)
+                .addCasingInfoMin(Casings.LuVMachineCasing.getLocalizedName(), MIN_CASINGS, false)
                 .addEnergyHatch(StatCollector.translateToLocal("gtsr.spacetime.energy"), 1)
                 .addMaintenanceHatch(StatCollector.translateToLocal("gtsr.spacetime.maintenance"), 1)
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.spacetime.materials"))

@@ -29,7 +29,12 @@ public final class CriticalChemicalCircuit {
         int selected = MISSING;
         Set<MTEHatchInputBus> seen = Collections.newSetFromMap(new IdentityHashMap<MTEHatchInputBus, Boolean>());
         for (MTEHatchInputBus bus : busses) {
-            if (bus == null || !bus.isValid() || !seen.add(bus) || bus instanceof MTEHatchInputBusDebug) continue;
+            if (bus == null || !bus.isValid() || !seen.add(bus)) continue;
+            if (bus instanceof MTEHatchInputBusDebug debug) {
+                selected = merge(selected, debug.getStackInSlot(debug.getSizeInventory() - 1), true);
+                if (selected < 0) return selected;
+                continue;
+            }
             if (bus instanceof MTEHatchInputBusME) {
                 // GT205's dedicated circuit slot is a zero-size config; the manual slot holds real items.
                 // Read those two native slots directly, never slots[].config or virtual getStackInSlot.

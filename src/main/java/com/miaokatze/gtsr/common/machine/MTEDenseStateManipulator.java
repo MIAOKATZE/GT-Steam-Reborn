@@ -52,6 +52,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
+import gregtech.api.casing.Casings;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
@@ -316,7 +317,8 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                 'E',
                 withRedstoneHatch(
                     ofChain(
-                        buildHatchAdder(MTEDenseStateManipulator.class).atLeast(SingularityHatchElement.SteamInput)
+                        buildHatchAdder(MTEDenseStateManipulator.class)
+                            .atLeast(SingularityHatchElement.SteamInput, gregtech.api.enums.HatchElement.Maintenance)
                             .casingIndex(casingIndex)
                             .hint(1)
                             .build(),
@@ -390,6 +392,11 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     }
 
     @Override
+    public boolean getDefaultHasMaintenanceChecks() {
+        return true;
+    }
+
+    @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         PipelessSteamSupport.clear(this);
         mCasingCount = 0;
@@ -398,6 +405,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
+        checkHasMaintenanceHatch(errors);
         if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -461,7 +469,10 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.DENSE_STATE_MANIPULATOR)) {
             tt.beginStructureBlock(30, 11, 21, false)
                 .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.6.name"), MIN_CASINGS, false)
+                .addCasingInfoMin(
+                    Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(),
+                    MIN_CASINGS,
+                    false)
                 .addOtherStructurePart(
                     StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.steam_input_hatch"),
                     StatCollector.translateToLocal(keyPrefix + "steam_input"),
@@ -489,7 +500,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                     EnumChatFormatting.DARK_PURPLE
                         + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks_2"))
                 .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.dense_ports"))
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
+                .addMaintenanceHatch("1+", Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(), 1);
         }
         return tt.toolTipFinisher();
     }
@@ -625,7 +636,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         FluidStack request = FluidRegistry.getFluidStack(DENSE_FLUID_NAMES[grade], 1);
         if (request == null) return 0;
         for (gregtech.api.metatileentity.implementations.MTEHatch hatch : getSteamInputHatches()) {
-            FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+            FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
             if (tanks == null) continue;
             for (FluidTankInfo tank : tanks) {
                 if (tank != null && tank.fluid != null && tank.fluid.isFluidEqual(request)) amount += tank.fluid.amount;

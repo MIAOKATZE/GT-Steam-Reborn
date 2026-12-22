@@ -21,9 +21,16 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchPressureSteamInput extends MTEHatchCustomFluidBase {
+
+    /** GT++ registers its dedicated Debug Steam Hatch as a sibling of our pressure hatch. */
+    public static MTEHatchCustomFluidBase steamInput(IMetaTileEntity tile) {
+        if (tile instanceof MTEHatchPressureSteamInput pressure) return pressure;
+        return tile instanceof MTEHatchCustomFluidBaseDebug debug ? debug : null;
+    }
 
     private static final int DEFAULT_CAPACITY = 512_000;
 

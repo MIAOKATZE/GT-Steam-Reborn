@@ -65,6 +65,7 @@ import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -83,6 +84,8 @@ import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.blocks.BlockCasings2;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.tileentities.machines.IDualInputHatch;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMartinFurnace>
@@ -147,10 +150,10 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public double mFurnaceTemperature = 0.0d;
-    private final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
+    private final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
     public boolean mAirSupplyOK = true;
 
-    void addPressureSteamInput(MTEHatchPressureSteamInput hatch) {
+    void addPressureSteamInput(MTEHatchCustomFluidBase hatch) {
         addIfSmartInput(hatch);
         mPressureSteamInputs.add(hatch);
     }
@@ -159,7 +162,9 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) return true;
         if (aTileEntity == null) return false;
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
-        if (mte instanceof MTEHatchPressureSteamInput hatch) {
+        if (mte instanceof MTEHatchInputDebug) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(mte);
+        if (hatch != null) {
             addPressureSteamInput(hatch);
             return true;
         }
@@ -246,7 +251,8 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                 return ImmutableList.of();
             }
         },
-        PressureSteamInput(MTESiemensMartinFurnace::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class) {
+        PressureSteamInput(MTESiemensMartinFurnace::addPressureSteamToMachineList, MTEHatchPressureSteamInput.class,
+            MTEHatchCustomFluidBaseDebug.class, MTEHatchInputDebug.class) {
 
             @Override
             public List<Class<? extends IMetaTileEntity>> mteBlacklist() {
@@ -285,7 +291,10 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                 case InputBus -> t.mInputBusses.size() + t.mDualInputHatches.size();
                 case InputHatch -> t.mInputHatches.size();
                 case OutputBus -> t.mOutputBusses.size();
-                case PressureSteamInput -> t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t);
+                case PressureSteamInput -> t.mPressureSteamInputs.size() + PipelessSteamSupport.count(t)
+                    + t.mInputHatches.stream()
+                        .filter(MTEHatchInputDebug.class::isInstance)
+                        .count();
             };
         }
 
@@ -646,7 +655,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
             int drained = GTSRHatchFluidAccess.drainFluidExact(hatch, new FluidStack(superheated, remaining));
             remaining -= drained;
         }
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             if (remaining <= 0) break;
             FluidStack drained = hatch.drain(remaining, false);
             if (drained == null || drained.amount <= 0
@@ -679,7 +688,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         if (superheated == null) return false;
         FluidStack want = new FluidStack(superheated, amount);
         int totalAvailable = 0;
-        for (MTEHatchPressureSteamInput hatch : mPressureSteamInputs) {
+        for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
             FluidStack drained = hatch.drain(amount, false);
             if (drained != null && drained.amount > 0
                 && drained.getFluid() != null

@@ -9,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.isotope.Beam;
@@ -20,6 +21,7 @@ import com.miaokatze.gtsr.common.isotope.SingularityLeadTile;
 import com.miaokatze.gtsr.common.isotope.ThermalCycle.Setting;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
+import com.miaokatze.gtsr.common.machine.base.MTESingularityModeMachineBase;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalOutputME;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualSpace;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -28,7 +30,10 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchEnergyDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBusDebug;
+import gregtech.api.metatileentity.implementations.MTEHatchInputDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchMultiInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -112,10 +117,40 @@ final class TestLabIsotopeIndustry implements TestLabTask {
         return port;
     }
 
-    private void form() {
+    private void form() throws Exception {
+        if (!machine.getDefaultHasMaintenanceChecks() || TestLabStructure.checkStructure(machine, tile))
+            throw new IllegalStateException("Expected an incomplete structure without maintenance");
+        TestLabMachineTask.supplyMaintenance(install(ItemList.Hatch_AutoMaintenance));
         if (!TestLabStructure.checkStructure(machine, tile))
             throw new IllegalStateException(structure.describe() + " " + structure.diagnoseFailure());
         tile.enableWorking();
+    }
+
+    private void checkDebugInputs(MTEHatchInputBusDebug bus, MTEHatchInputDebug tank) {
+        if (!machine.mInputBusses.contains(bus) || !machine.mInputHatches.contains(tank)
+            || !machine.mEnergyHatches.contains(energy.getMetaTileEntity()))
+            throw new IllegalStateException("Debug port binding");
+        ItemStack sample = GTSRItemList.SteamEntangledSingularity.get(1);
+        bus.finiteMode = true;
+        bus.stackSizeParseAs = 3;
+        bus.phantomHolder.setStackInSlot(0, sample);
+        ItemStack paid = MTESingularityModeMachineBase.extractBusStack(bus, 0, sample, 5);
+        if (paid == null || paid.stackSize != 3 || bus.getStackInSlot(0).stackSize != 3)
+            throw new IllegalStateException("Debug input bus must retain its virtual supply");
+        bus.phantomHolder.setStackInSlot(0, null);
+        FluidStack fluid = Beam.NEUTRON.supply(100, 1);
+        var slots = tank.getFluidList();
+        slots[0] = gregtech.api.enums.Materials.Water.getFluid(1);
+        slots[15] = fluid.copy();
+        fluid.amount = 731;
+        if (GTSRHatchFluidAccess.probeFluidAmount(tank, fluid) == null
+            || GTSRHatchFluidAccess.drainFluidExact(tank, fluid) != 731
+            || slots[15].amount != 1
+            || slots[0].amount != 1)
+            throw new IllegalStateException("Debug fluid supply must include the last configured fluid");
+        slots[0] = slots[15] = null;
+        if (GTSRHatchFluidAccess.drainFluidExact(tank, fluid) != 0)
+            throw new IllegalStateException("Stale Debug supply");
     }
 
     public TestLabReport.Result tick(WorldServer world, int tick) throws Exception {
@@ -132,7 +167,8 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             start = tick;
         }
         if (phase == 8) return tick - start >= 20 ? completed : null;
-        if (energy != null) ((BaseMetaTileEntity) energy).setStoredEU(energy.getEUCapacity());
+        if (energy != null && !(energy.getMetaTileEntity() instanceof MTEHatchEnergyDebug))
+            ((BaseMetaTileEntity) energy).setStoredEU(energy.getEUCapacity());
         if (phase == 0) {
             if (tick < 5) return null;
             // Advance the native clock to each boundary, then let real world ticks replace the items.
@@ -168,7 +204,10 @@ final class TestLabIsotopeIndustry implements TestLabTask {
         }
         if (phase == 2) {
             if (!structure.buildTick()) return null;
-            energy = install(ItemList.Hatch_Energy_IV);
+            energy = install(ItemList.DebugEnergyHatch);
+            ((MTEHatchEnergyDebug) energy.getMetaTileEntity()).setVoltageTier(5);
+            var debugBus = (MTEHatchInputBusDebug) install(ItemList.Hatch_Input_Bus_Debug).getMetaTileEntity();
+            var debugTank = (MTEHatchInputDebug) install(ItemList.Hatch_Input_Debug).getMetaTileEntity();
             var input = install(ItemList.Hatch_Input_Bus_IV);
             output = install(ItemList.Hatch_Output_Bus_IV);
             medium = (MTEHatchInput) install(ItemList.Hatch_Input_IV).getMetaTileEntity();
@@ -176,6 +215,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
             removed = 0;
             install(ItemList.Hatch_Output_IV);
             form();
+            checkDebugInputs(debugBus, debugTank);
             sourceBus = (IInventory) input;
             sourceBus.setInventorySlotContents(0, GTSRItemList.SteamEntangledSingularity.get(1));
             start = tick;
@@ -301,7 +341,7 @@ final class TestLabIsotopeIndustry implements TestLabTask {
                 .cold();
             helium.amount = (int) expectedCoolant;
             if (coolant.fill(helium, true) != helium.amount) throw new IllegalStateException("Rejected helium");
-            GTSteamReborn.LOG.info("[GTSR] reactor formed with 38 ports, no debit without coolant");
+            GTSteamReborn.LOG.info("[GTSR] reactor formed with 39 ports, no debit without coolant");
             auditNodes("formed");
             phase = 6;
             start = tick;

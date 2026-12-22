@@ -32,6 +32,7 @@ import appeng.util.item.AEItemStack;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBusDebug;
 import gregtech.api.util.GTUtility;
 import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 
@@ -203,6 +204,15 @@ public abstract class MTESingularityModeMachineBase<T extends MTESingularityMode
     /** Native stocking slots are virtual: debit AE now without changing their deferred debit view. */
     public static ItemStack extractBusStack(MTEHatchInputBus bus, int slot, ItemStack stack, int amount) {
         if (amount <= 0) return null;
+        if (bus instanceof MTEHatchInputBusDebug debug) {
+            if (slot < 0 || slot >= debug.getSizeInventory() - 1) return null;
+            ItemStack offered = debug.getStackInSlot(slot);
+            if (offered == null || offered.stackSize <= 0
+                || !offered.isItemEqual(stack)
+                || !ItemStack.areItemStackTagsEqual(offered, stack)) return null;
+            offered.stackSize = Math.min(amount, offered.stackSize);
+            return offered;
+        }
         if (bus instanceof MTEHatchInputBusME me && slot < MTEHatchInputBusME.SLOT_COUNT) {
             if (me.getClass() == MTEHatchCriticalInputBusME.class) {
                 LongItemSource source = ((MTEHatchCriticalInputBusME) me).getLongInputSource(slot);

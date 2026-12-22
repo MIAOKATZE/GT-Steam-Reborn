@@ -517,11 +517,13 @@ final class TestLabMachineTask implements TestLabTask {
                 expected = "SteamEntangledSingularity";
                 break;
             case CRITICAL_SINGULARITY_COMPRESSOR:
+                add(nativeId(ItemList.Hatch_AutoMaintenance.get(1)), true, "automatic maintenance", null);
                 busOutput(true);
                 expectedItems.add(GTSRItemList.CriticalSteamEntangledSingularity.get(1));
                 expected = "CriticalSteamEntangledSingularity";
                 break;
             case DENSE_STATE_MANIPULATOR:
+                add(nativeId(ItemList.Hatch_AutoMaintenance.get(1)), true, "automatic maintenance", null);
                 busInput(true);
                 busOutput(false);
                 output(true);
@@ -718,16 +720,20 @@ final class TestLabMachineTask implements TestLabTask {
         if (!candidates.isEmpty()) recipe = candidates.get(0);
     }
 
+    static void supplyMaintenance(IGregTechTileEntity port) {
+        ItemStack[] costs = MTEHatchMaintenance.getAutoMaintenanceInputs();
+        IInventory inventory = (IInventory) port;
+        if (costs.length > inventory.getSizeInventory())
+            throw new IllegalStateException("Auto-maintenance supplies exceed actual hatch inventory");
+        for (int slot = 0; slot < costs.length; slot++)
+            if (costs[slot] != null) inventory.setInventorySlotContents(slot, costs[slot].copy());
+    }
+
     private void seedInputs() throws Exception {
         for (IGregTechTileEntity port : ports) {
             if (!(port.getMetaTileEntity() instanceof MTEHatchMaintenance)
                 || !((MTEHatchMaintenance) port.getMetaTileEntity()).mAuto) continue;
-            ItemStack[] costs = MTEHatchMaintenance.getAutoMaintenanceInputs();
-            IInventory inventory = (IInventory) port;
-            if (costs.length > inventory.getSizeInventory())
-                throw new IllegalStateException("Auto-maintenance supplies exceed actual hatch inventory");
-            for (int slot = 0; slot < costs.length; slot++)
-                if (costs[slot] != null) inventory.setInventorySlotContents(slot, costs[slot].copy());
+            supplyMaintenance(port);
             setup += " maintenance=real_autorepair_consumables;";
         }
         if (recipe != null) {

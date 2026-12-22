@@ -67,6 +67,8 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusInput;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSteamBusOutput;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 
 /** Shared processing logic and steam plumbing for the singularity machines. */
 public abstract class MTESingularityMachineBase extends MTESingularityModeMachineBase<MTESingularityMachineBase>
@@ -123,7 +125,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     /** 维度撕裂程度（%）：>100 维度撕裂爆炸链（仅 CESS 实装） */
     public double mTear = 0.0d;
 
-    protected final List<MTEHatchPressureSteamInput> mPressureSteamInputs = new ArrayList<>();
+    protected final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
 
     protected MTESingularityMachineBase(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -218,7 +220,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     protected enum SingularityHatchElement implements IHatchElement<MTESingularityMachineBase> {
 
         SteamInput("GTSR.HatchElement.SteamInput", MTESingularityMachineBase::addSteamInputToMachineList,
-            MTEHatchInput.class, MTEHatchPressureSteamInput.class) {
+            MTEHatchInput.class, MTEHatchPressureSteamInput.class, MTEHatchCustomFluidBaseDebug.class) {
 
             @Override
             public long count(MTESingularityMachineBase t) {
@@ -327,7 +329,8 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
         if (mte == null) return false;
         if (mte instanceof MTEHatchInput) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
-        if (mte instanceof MTEHatchPressureSteamInput hatch) {
+        MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(mte);
+        if (hatch != null) {
             hatch.updateTexture(aBaseCasingIndex);
             return mPressureSteamInputs.add(hatch);
         }
@@ -404,7 +407,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
     }
 
     protected final void startCycle() {
-        mEfficiency = 10000;
+        mEfficiency = getCurrentEfficiency(getControllerSlot());
         mEfficiencyIncrease = 10000;
         mOutputItems = emptyItemStackArray;
         mMaxProgresstime = CYCLE_LENGTH;
@@ -449,7 +452,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         for (FluidStack request : gradeProbeStacks(grade, includeDense, false)) {
             if (request == null) continue;
             for (MTEHatch hatch : getSteamInputHatches()) {
-                FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+                FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
                 if (tanks == null) continue;
                 for (FluidTankInfo tank : tanks) {
                     if (tank != null && tank.fluid != null && tank.fluid.isFluidEqual(request))
@@ -638,7 +641,7 @@ public abstract class MTESingularityMachineBase extends MTESingularityModeMachin
         }
         boolean present = false;
         for (MTEHatch hatch : getSteamInputHatches()) {
-            FluidTankInfo[] tanks = hatch.getTankInfo(ForgeDirection.UNKNOWN);
+            FluidTankInfo[] tanks = GTSRHatchFluidAccess.inputTanks(hatch);
             if (tanks == null) continue;
             for (FluidTankInfo tank : tanks) {
                 if (tank != null && tank.fluid != null && tank.fluid.isFluidEqual(probe)) {

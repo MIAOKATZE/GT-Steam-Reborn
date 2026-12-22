@@ -422,7 +422,9 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
             IIcon baseIcon, String casingTexture, Shape shape, int materialColor) {
             if (!AVAILABLE) return;
             try {
-                JsonObject ctmJson = readCasingCtmMetadata(manager, casingTexture);
+                JsonObject ctmJson = readCasingCtmMetadata(
+                    manager,
+                    shape == Shape.PIPE ? detailTextureName(shape) : casingTexture);
                 if (ctmJson == null) return;
 
                 Object config = configCtor.newInstance(ctmJson);
@@ -498,7 +500,11 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
                             manager,
                             toBlockTextureLocation(new ResourceLocation(altTexture)));
                         if (casingAlt.getWidth() == casingAlt.getHeight()) {
-                            BufferedImage composedAlt = compose(detailBase, casingAlt, shape, materialColor);
+                            BufferedImage composedAlt = composeConnectedTile(
+                                detailBase,
+                                casingAlt,
+                                shape,
+                                materialColor);
                             String altSpriteName = iconName + "_alt";
                             IIcon altIcon = registerTileSprite(atlas, altSpriteName, composedAlt);
                             if (altIcon != null) {
@@ -575,6 +581,21 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    // A connected pipe sheet already contains the complete run, including corners and capped faces.
+    // Stamping the isolated bore onto these cells breaks both the joints and MyCTMLib's alternate face.
+    private static BufferedImage composeConnectedTile(BufferedImage detail, BufferedImage tile, Shape shape,
+        int color) {
+        if (shape != Shape.PIPE) return compose(detail, tile, shape, color);
+        int size = tile.getWidth();
+        BufferedImage result = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                result.setRGB(x, y, pipeMetal(tile.getRGB(x, y), color));
+            }
+        }
+        return result;
+    }
+
     /** Pre-composes all grid tiles before any atlas mutation so invalid sheets fail with zero orphan sprites. */
     static BufferedImage[] composeGridImages(BufferedImage casingSheet, BufferedImage detailBase, int cols, int rows,
         Shape shape, int materialColor) {
@@ -590,7 +611,7 @@ public final class SteamComponentSprite extends TextureAtlasSprite {
             for (int col = 0; col < cols; col++) {
                 int idx = row * cols + col;
                 BufferedImage casingTile = casingSheet.getSubimage(col * tileSize, row * tileSize, tileSize, tileSize);
-                tiles[idx] = compose(detailBase, casingTile, shape, materialColor);
+                tiles[idx] = composeConnectedTile(detailBase, casingTile, shape, materialColor);
             }
         }
         return tiles;

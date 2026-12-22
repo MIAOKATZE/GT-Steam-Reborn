@@ -2703,7 +2703,7 @@
           },
           {
             "type": "line",
-            "text": "§6Setup§r: Requires at least an IV energy hatch, full maintenance, intact structure, and all covered chunks kept loaded."
+            "text": "§6Setup§r: Requires LuV or higher for every energy hatch, full maintenance, intact structure, and all covered chunks kept loaded."
           },
           {
             "type": "divider"
@@ -2733,7 +2733,7 @@
           },
           {
             "type": "line",
-            "text": "30,720 EU/t warm-up, 15,360 EU/t upkeep; needs ≥IV energy hatch and full chunk loading."
+            "text": "30,720 EU/t warm-up, 15,360 EU/t upkeep; needs LuV or higher on every energy hatch and full chunk loading."
           },
           {
             "type": "line",
@@ -2804,7 +2804,7 @@
           },
           {
             "type": "line",
-            "text": "§7No maintenance hatch required."
+            "text": "§7Install at least one maintenance hatch.§r"
           },
           {
             "type": "line",

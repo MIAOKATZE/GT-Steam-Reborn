@@ -96,6 +96,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import gregtech.common.tileentities.machines.MTEHatchInputME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME;
 import gregtech.common.tileentities.machines.outputme.MTEHatchOutputME;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 import io.netty.buffer.ByteBuf;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
@@ -585,6 +586,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private static boolean isSteamPort(MTEHatch hatch) {
         Class<?> type = hatch.getClass();
         return type == MTEHatchHighPressureSteamInput.class || type == MTEHatchPressureSteamInput.class
+            || type == MTEHatchCustomFluidBaseDebug.class
             || type == MTESteamInputHatchGeneric.class
             || type == MTEOverpressureTurbineInputHatch.class
             || PipelessSteamSupport.isSupplyHatch(hatch);
