@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL11;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.client.render.ClientRenderFrame;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
+import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.TileEntityCriticalRenderAnchor;
 
@@ -75,6 +76,7 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
     @cpw.mods.fml.common.eventhandler.SubscribeEvent
     public void worldUnloaded(net.minecraftforge.event.world.WorldEvent.Unload event) {
         if (!event.world.isRemote) return;
+        CriticalLoomProxyVisibility.unload(event.world);
         try {
             onResourceManagerReload(null);
         } finally {
@@ -214,20 +216,19 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             constructionMode = controller.getConstructionVisualMode();
             // Real cells remain in chunk rendering until every material pass of their rigid group
             // has an uploaded replacement. The shared first-upload budget cannot make a group vanish.
-            java.util.Set<String> pending = new java.util.HashSet<>();
-            prepareGroups(nativeMeshes.get(loomSlug), activeGroups, pending);
+            boolean primary = ClientRenderFrame.primary();
+            Set<String> prepared = new java.util.HashSet<>(), pending = new java.util.HashSet<>();
+            if (loomReady) prepareGroups(nativeMeshes.get(loomSlug), activeGroups, prepared, pending, primary);
             if (installation) {
-                prepareGroups(nativeMeshes.get(baseSlug), activeGroups, pending);
-                prepareGroups(nativeMeshes.get(slug), activeGroups, pending);
-                if (controller.hasPhysicalPlugins())
-                    prepareGroups(nativeMeshes.getPlugins(controller), activeGroups, pending);
+                prepareGroups(nativeMeshes.get(baseSlug), activeGroups, prepared, pending, primary);
+                prepareGroups(nativeMeshes.get(slug), activeGroups, prepared, pending, primary);
+                if (geometryReady && controller.hasInstalledPlugins() && controller.hasPhysicalPlugins())
+                    prepareGroups(nativeMeshes.getPlugins(controller), activeGroups, prepared, pending, primary);
             }
-            if (!pending.isEmpty()) {
-                java.util.Set<String> uploaded = new java.util.HashSet<>(activeGroups);
-                uploaded.removeAll(pending);
-                activeGroups = java.util.Collections.unmodifiableSet(uploaded);
-            }
-            com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility.publishVisibleGroups(anchor, activeGroups);
+            prepared.removeAll(pending);
+            if (primary) CriticalLoomProxyVisibility.publishVisibleGroups(anchor, prepared);
+            prepared.retainAll(CriticalLoomProxyVisibility.ready(anchor));
+            activeGroups = prepared;
             if (loomReady) renderModel(loomSlug, buildPhase, constructionSeconds, constructionMode);
             if (installation) {
                 renderModel(baseSlug, phase, seconds, design ? machineMode : hasBatch ? "build" : "idle");
@@ -235,7 +236,8 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             }
             if (installation && geometryReady && controller.hasInstalledPlugins())
                 renderPlugins(controller, phase, seconds);
-            if (installation && complete && controller.isGeometryValidated()) {
+            if (primary) CriticalLoomProxyVisibility.drawn(anchor, activeGroups, ClientRenderFrame.id());
+            if (installation && complete && controller.isGeometryValidated() && primary) {
                 double dx = cameraX - controller.getRegionSize() * .5,
                     dy = cameraY - controller.getRegionHeight() * .55, dz = cameraZ - controller.getRegionSize() * .5;
                 double distanceSquared = dx * dx + dy * dy + dz * dz;
@@ -260,6 +262,48 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             GL11.glPopMatrix();
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousLightX, previousLightY);
+        }
+    }
+
+    /** Render only omissions that are still installed and not covered by this frame's TESR. */
+    @cpw.mods.fml.common.eventhandler.SubscribeEvent
+    public void restore(net.minecraftforge.client.event.RenderWorldLastEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.renderViewEntity == null || !ClientRenderFrame.primary()) return;
+        if (!CriticalLoomProxyVisibility.needsFallback(mc.theWorld, ClientRenderFrame.id())) return;
+        net.minecraft.entity.Entity eye = mc.renderViewEntity;
+        double x = eye.lastTickPosX + (eye.posX - eye.lastTickPosX) * event.partialTicks;
+        double y = eye.lastTickPosY + (eye.posY - eye.lastTickPosY) * event.partialTicks;
+        double z = eye.lastTickPosZ + (eye.posZ - eye.lastTickPosZ) * event.partialTicks;
+        net.minecraft.client.renderer.culling.Frustrum camera = new net.minecraft.client.renderer.culling.Frustrum();
+        camera.setPosition(x, y, z);
+        List<CriticalLoomProxyVisibility.Cell> cells = CriticalLoomProxyVisibility.fallback(
+            mc.theWorld, ClientRenderFrame.id(), camera::isBoundingBoxInFrustum);
+        if (cells.isEmpty()) return;
+        net.minecraft.client.renderer.RenderBlocks renderer = new net.minecraft.client.renderer.RenderBlocks(mc.theWorld);
+        net.minecraft.client.renderer.Tessellator tess = net.minecraft.client.renderer.Tessellator.instance;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        try {
+            mc.getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glColor4f(1, 1, 1, 1);
+            tess.startDrawingQuads();
+            tess.setTranslation(-x, -y, -z);
+            try {
+                for (CriticalLoomProxyVisibility.Cell cell : cells) {
+                    if (!mc.theWorld.blockExists(cell.x, cell.y, cell.z)
+                        || mc.theWorld.getBlock(cell.x, cell.y, cell.z) != cell.voxel.block
+                        || mc.theWorld.getBlockMetadata(cell.x, cell.y, cell.z) != cell.voxel.metadata) continue;
+                    CriticalMaterialRenderer.renderStatic(mc.theWorld, cell.x, cell.y, cell.z, cell.voxel.block, renderer);
+                }
+            } finally {
+                tess.setTranslation(0, 0, 0);
+                tess.draw();
+            }
+        } finally {
+            GL11.glPopAttrib();
         }
     }
 
@@ -317,9 +361,13 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         renderNativeMeshes(model, phase, seconds, mode);
     }
 
-    static void prepareGroups(List<CriticalMeshCache.Mesh> model, Set<String> candidates, Set<String> pending) {
-        for (CriticalMeshCache.Mesh mesh : model)
-            if (candidates.contains(mesh.visibilityKey) && !mesh.prepare()) pending.add(mesh.visibilityKey);
+    static void prepareGroups(List<CriticalMeshCache.Mesh> model, Set<String> candidates, Set<String> prepared,
+        Set<String> pending, boolean primary) {
+        for (CriticalMeshCache.Mesh mesh : model) {
+            if (!candidates.contains(mesh.visibilityKey)) continue;
+            if (mesh.albedo != null || primary && mesh.prepare()) prepared.add(mesh.visibilityKey);
+            else pending.add(mesh.visibilityKey);
+        }
     }
 
     private void renderNativeMeshes(List<CriticalMeshCache.Mesh> model, double phase, double seconds, String mode) {
@@ -343,7 +391,7 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             GL11.glAlphaFunc(GL11.GL_GREATER, pass == 1 ? .5F : .01F);
             for (CriticalMeshCache.Mesh mesh : pass == 2 ? nativeBlended : model) {
                 if (mesh.pass != pass || activeGroups != null && !activeGroups.contains(mesh.visibilityKey)) continue;
-                if (!mesh.prepare()) continue;
+                if (mesh.albedo == null && (!ClientRenderFrame.primary() || !mesh.prepare())) continue;
                 GL11.glPushMatrix();
                 try {
                     double[] transform = nativePose(mesh, phase, seconds, mode);

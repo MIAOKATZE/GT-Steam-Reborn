@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
+import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.critical.CriticalMaterials;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
@@ -91,8 +92,15 @@ public final class CriticalMaterialRenderer implements ISimpleBlockRenderingHand
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int id,
         RenderBlocks renderer) {
         // A single material can be static here and moving elsewhere; only the owner index selects TESR cells.
-        if (block instanceof CriticalMaterials.MaterialBlock && CriticalMaterials.isAnimatedAt(world, x, y, z))
+        if (block instanceof CriticalMaterials.MaterialBlock && CriticalLoomProxyVisibility.suppress(
+            world instanceof net.minecraft.world.World real ? real
+                : net.minecraft.client.Minecraft.getMinecraft().theWorld,
+            x, y, z, block, world.getBlockMetadata(x, y, z)))
             return false;
+        return renderStatic(world, x, y, z, block, renderer);
+    }
+
+    static boolean renderStatic(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer) {
         if (block instanceof CriticalMaterials.MaterialBlock material && material.materialId.startsWith("v2_")) {
             return renderV2(world, x, y, z, material);
         }

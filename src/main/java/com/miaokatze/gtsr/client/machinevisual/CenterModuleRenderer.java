@@ -72,7 +72,7 @@ final class CenterModuleRenderer implements AutoCloseable {
                 if (part.meshes[layer] == null) {
                     String key = part.key + ':' + layer;
                     if (!CACHE.contains(key)) {
-                        if (compilesRemaining == 0 || !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild())
+                        if (compilesRemaining == 0 || !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(true))
                             continue;
                         compilesRemaining--;
                     }

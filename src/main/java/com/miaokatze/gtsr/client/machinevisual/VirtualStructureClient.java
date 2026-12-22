@@ -41,6 +41,7 @@ public final class VirtualStructureClient {
     private World world;
     private Object connection;
     private long session;
+    private long lastRender = Long.MIN_VALUE;
 
     private VirtualStructureClient() {}
 
@@ -120,6 +121,9 @@ public final class VirtualStructureClient {
         Minecraft mc = Minecraft.getMinecraft();
         Entity eye = mc.renderViewEntity == null ? mc.thePlayer : mc.renderViewEntity;
         if (world == null || world != mc.theWorld || eye == null || entries.isEmpty()) return;
+        long frame = com.miaokatze.gtsr.client.render.ClientRenderFrame.id();
+        if (frame == lastRender || !com.miaokatze.gtsr.client.render.ClientRenderFrame.primary()) return;
+        lastRender = frame;
         double cx = eye.lastTickPosX + (eye.posX - eye.lastTickPosX) * event.partialTicks;
         double cy = eye.lastTickPosY + (eye.posY - eye.lastTickPosY) * event.partialTicks;
         double cz = eye.lastTickPosZ + (eye.posZ - eye.lastTickPosZ) * event.partialTicks;

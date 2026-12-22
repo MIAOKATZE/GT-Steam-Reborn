@@ -23,6 +23,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -85,22 +86,30 @@ public final class MachineVisualVisibility {
 
     public static void beginBuild(Object task, World world) {
         BuildReceipt receipt = BUILDS.get(task);
-        if (receipt != null && receipt.world == world && receipt.session == session) BUILD.set(receipt);
+        if (receipt != null && receipt.world == world && receipt.session == session) {
+            BUILD.set(receipt);
+            if (receipt.critical != null) CriticalLoomProxyVisibility.beginBuild(receipt.critical);
+        }
     }
 
     public static void endBuild() {
+        BuildReceipt receipt = BUILD.get();
+        if (receipt != null && receipt.critical != null) CriticalLoomProxyVisibility.endBuild();
         BUILD.remove();
     }
 
     public static void beginSection(Object task, World world, Object renderer, int x, int y, int z) {
-        if (world == null || targets.isEmpty()) return;
+        if (world == null || targets.isEmpty() && !CriticalLoomProxyVisibility.hasOwners()) return;
         long id = section(x, y, z);
         Object generation = session;
         Map<String, Target> snapshot = targets.get(id);
-        if (snapshot == null) return;
+        CriticalLoomProxyVisibility.Build critical = CriticalLoomProxyVisibility.hasOwners()
+            ? CriticalLoomProxyVisibility.capture(world, x, y, z) : null;
+        if (snapshot == null && critical == null) return;
         BuildReceipt receipt = new BuildReceipt(world, renderer, id);
         if (generation != receipt.session) return;
-        for (Target target : snapshot.values()) {
+        receipt.critical = critical;
+        if (snapshot != null) for (Target target : snapshot.values()) {
             if (target.cell.owner.world == world)
                 receipt.cells.put(target.cell.key, new CellDecision(target.cell, target.hide, target.epoch));
         }
@@ -109,7 +118,7 @@ public final class MachineVisualVisibility {
 
     /** Reject unrelated world geometry before constructing position keys or allocating a build scope. */
     public static boolean mayOwn(int x, int y, int z) {
-        return x >= minX - 1
+        return CriticalLoomProxyVisibility.mayOwn(x, y, z) || x >= minX - 1
             && x <= maxX + 1
             && y >= minY - 1
             && y <= maxY + 1
@@ -146,11 +155,15 @@ public final class MachineVisualVisibility {
         if (receipt == null) {
             // Angelica emits native empty sections without executing a meshing task. A pre-admission
             // full build can also have no decisions. Both install unsuppressed terrain.
-            if (known == null || !targets.containsKey(id)) return;
+            if (known == null || !targets.containsKey(id) && !CriticalLoomProxyVisibility.hasOwners()) return;
             receipt = new BuildReceipt(known.world, renderer, id);
         } else if (known == null) {
             SECTIONS.put(renderer, new SectionState(receipt.world, null, x >> 4, y >> 4, z >> 4));
         }
+        if (receipt.critical != null) CriticalLoomProxyVisibility.installed(receipt.critical, renderer);
+        else if (CriticalLoomProxyVisibility.hasOwners())
+            CriticalLoomProxyVisibility.installedStatic(receipt.world, renderer, x, y, z);
+        if (receipt.cells.isEmpty() && !targets.containsKey(id) && receipt.critical != null) return;
         committedOutputs++;
         REVISION.incrementAndGet();
         boolean recovered = false;
@@ -206,7 +219,7 @@ public final class MachineVisualVisibility {
     public static void sectionPresent(World world, Object manager, Object section, int x, int y, int z) {
         SectionState state = SECTIONS.get(section);
         if (state == null) {
-            if (!targets.containsKey(section(x, y, z))) return;
+            if (!targets.containsKey(section(x, y, z)) && !CriticalLoomProxyVisibility.mayOwn(x, y, z)) return;
             SECTIONS.put(section, new SectionState(world, manager, x >> 4, y >> 4, z >> 4));
         } else if (state.world == world && !state.retired) state.bindManager(manager);
     }
@@ -224,6 +237,7 @@ public final class MachineVisualVisibility {
         if (!state.retired) rendererRetirementAcks++;
         state.bindManager(manager);
         state.retired = true;
+        CriticalLoomProxyVisibility.disposed(world, section);
         long id = section(state.x << 4, state.y << 4, state.z << 4);
         for (Target target : targets.getOrDefault(id, Collections.emptyMap()).values()) {
             CellEntry cell = target.cell;
@@ -269,6 +283,7 @@ public final class MachineVisualVisibility {
             requeue(cancelled.renderer);
             SectionState known = SECTIONS.get(cancelled.renderer);
             if (known != null && known.retired) continue;
+            if (cancelled.critical != null) CriticalLoomProxyVisibility.cancelled(cancelled.critical);
             for (CellDecision decision : cancelled.cells.values()) {
                 CellEntry cell = decision.cell;
                 if (!decision.requested || CELLS.get(cell.key) != cell) continue;
@@ -848,6 +863,7 @@ public final class MachineVisualVisibility {
     private static final class BuildReceipt {
 
         final World world;
+        CriticalLoomProxyVisibility.Build critical;
         final Object session = MachineVisualVisibility.session;
         final Object renderer;
         final long section;

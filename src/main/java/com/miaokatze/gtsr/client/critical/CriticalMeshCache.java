@@ -256,9 +256,24 @@ final class CriticalMeshCache {
         boolean prepare() {
             if (source == null) return albedo != null;
             if (!com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild()) return false;
+            try {
+                return upload();
+            } catch (RuntimeException failure) {
+                source = null;
+                com.miaokatze.gtsr.main.GTSteamReborn.LOG.error(
+                    "Keeping native blocks for failed critical mesh {}", visibilityKey, failure);
+                return false;
+            }
+        }
+
+        private boolean upload() {
             ClientMesh color = compileList(source, false);
             try {
                 ClientMesh glow = compileList(source, true);
+                if (color.empty() || glow != null && glow.empty()) {
+                    if (glow != null) glow.close();
+                    throw new IllegalStateException("Empty critical material layer");
+                }
                 albedo = color;
                 emission = glow;
                 source = null;
