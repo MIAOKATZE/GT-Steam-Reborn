@@ -1038,30 +1038,10 @@ public final class CriticalVisualProfileFixture {
         diagnostic.put("contextVerifiedCurrent", true);
         diagnostic.put("clientTicks", clientTicks);
         try {
-            Path image = output.resolve("screenshots/critical-failure.png");
-            require(!Files.exists(image), "Preserve an existing failure image");
-            Class<?> gl = type("org.lwjgl.opengl.GL11");
-            boolean attributes = false, pixelStore = false;
-            try {
-                call(gl, "glPushAttrib", 1048575);
-                attributes = true;
-                call(gl, "glPushClientAttrib", 1);
-                pixelStore = true;
-                Object message = call(
-                    type("net.minecraft.util.ScreenShotHelper"),
-                    "saveScreenshot|func_148259_a",
-                    output.toFile(),
-                    "critical-failure.png",
-                    field(mc, "displayWidth|field_71443_c"),
-                    field(mc, "displayHeight|field_71440_d"),
-                    call(mc, "getFramebuffer|func_147110_a"));
-                diagnostic.put("nativeScreenshotMessage", String.valueOf(message));
-                diagnostic.put("screenshot", image.toString());
-                diagnostic.put("screenshotSaved", Files.isRegularFile(image) && Files.size(image) > 0);
-            } finally {
-                if (pixelStore) call(gl, "glPopClientAttrib");
-                if (attributes) call(gl, "glPopAttrib");
-            }
+            // Reflective legacy GL11 calls bypass the host's core-profile emulation.
+            // Queue readback through the same end-of-frame helper as successful captures.
+            hooks.screenshot("critical-failure");
+            diagnostic.put("screenshotRequested", true);
         } catch (Throwable error) {
             diagnostic.put("screenshotError", unwrap(error).toString());
         }
