@@ -425,7 +425,11 @@ public final class CriticalVisualProfileFixture {
         }
     }
 
+    private int motionFrames;
+
     public void render(boolean start) {
+        if (!start && !sampling && stage == 2 && settle >= 6 && motionFrames < 20)
+            hooks.screenshot("critical-motion-" + (100 + motionFrames++));
         if (!start) runPendingRenderWork();
         if (!sampling) return;
         long now = System.nanoTime();
@@ -766,8 +770,8 @@ public final class CriticalVisualProfileFixture {
         Object registration = ((Map<?, ?>) field(type(COMMON + "CriticalLoomProxyVisibility"), "ANCHORS")).get(anchor);
         if (registration == null) return false;
         lastRegistration = registration;
-        Set<?> groups = (Set<?>) field(registration, "activeGroups");
-        Set<?> expectedGroups = ((Map<?, ?>) field(registration, "groupChunks")).keySet();
+        Set<?> groups = (Set<?>) call(type(COMMON + "CriticalLoomProxyVisibility"), "ready", anchor);
+        Set<?> expectedGroups = ((Map<?, ?>) field(registration, "groups")).keySet();
         if (expectedGroups.isEmpty() || !groups.containsAll(expectedGroups)) return false;
         String mainSlug = String.valueOf(call(type(COMMON + "CriticalGeometry"), "visualMachineSlug", visual));
         String model = mainSlug + ':';
@@ -1168,8 +1172,20 @@ public final class CriticalVisualProfileFixture {
     /** Finite existing section bounds only. No voxel iteration, block matching or chunk requests. */
     private static void registrationDiagnostic(Map<String, Object> result, Object registration, Object mapping,
         Object clientWorld) throws Exception {
-        Map<?, ?> coverage = (Map<?, ?>) field(registration, "groupChunks");
-        Set<?> active = (Set<?>) field(registration, "activeGroups");
+        Map<?, ?> coverage = (Map<?, ?>) field(registration, "groups");
+        Map<?, ?> keys = (Map<?, ?>) field(registration, "keys");
+        Map<?, ?> requests = (Map<?, ?>) field(registration, "active");
+        Set<Object> active = new LinkedHashSet<Object>();
+        Map<String, Object> incomplete = new LinkedHashMap<String, Object>();
+        for (Map.Entry<?, ?> entry : requests.entrySet()) {
+            Object group = entry.getValue();
+            int hidden = ((Set<?>) field(group, "hidden")).size();
+            int required = ((Number) field(group, "required")).intValue();
+            Set<?> waiting = (Set<?>) field(group, "waiting");
+            if (waiting.isEmpty() && hidden == required) active.add(entry.getKey());
+            else incomplete.put(String.valueOf(entry.getKey()), Arrays.asList(hidden, required, waiting.size()));
+        }
+        result.put("hiddenRequiredWaiting", incomplete);
         List<String> missing = sortedStrings(coverage.keySet());
         missing.removeAll(sortedStrings(active));
         result.put("activeGroups", sortedStrings(active));
@@ -1184,15 +1200,15 @@ public final class CriticalVisualProfileFixture {
         Map<String, Boolean> chunks = new LinkedHashMap<String, Boolean>();
         Map<String, Object> absentByGroup = new LinkedHashMap<String, Object>();
         int visited = 0;
-        cachedSections: for (Map.Entry<?, ?> group : coverage.entrySet()) {
+        cachedSections: for (Map.Entry<?, ?> group : keys.entrySet()) {
             Set<String> absent = new LinkedHashSet<String>();
-            for (Object section : ((Map<?, ?>) group.getValue()).values()) {
+            for (Object section : (Set<?>) group.getValue()) {
                 if (++visited > 16384) {
                     result.put("coverageDiagnosticTruncated", true);
                     break cachedSections;
                 }
-                int[] bounds = (int[]) section;
-                int x = bounds[0] >> 4, z = bounds[2] >> 4;
+                long packed = ((Number) section).longValue();
+                int x = (int) (packed >> 38), z = (int) (packed << 26 >> 38);
                 String key = x + "," + z;
                 Boolean loaded = chunks.get(key);
                 if (loaded == null) {
@@ -1230,6 +1246,8 @@ public final class CriticalVisualProfileFixture {
             "nativeLightQueries",
             "particlesDrawn"))
             result.put(name, ((Number) field(type(CLIENT + "CriticalRenderMetrics"), name)).longValue());
+        for (String name : Arrays.asList("capturedUploads", "capturedBytes", "liveCaptures", "liveCaptureBytes"))
+            result.put(name, ((Number) field(type("com.miaokatze.gtsr.client.render.ClientMesh"), name)).longValue());
         return result;
     }
 
