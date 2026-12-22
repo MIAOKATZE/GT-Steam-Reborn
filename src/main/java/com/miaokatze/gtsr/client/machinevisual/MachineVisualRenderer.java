@@ -22,7 +22,6 @@ public final class MachineVisualRenderer {
     private MachineVisualRenderer() {}
 
     public static void render(MachineVisualHost host, double x, double y, double z, float partialTick) {
-        com.miaokatze.gtsr.client.render.ClientRenderFrame.register();
         if (!com.miaokatze.gtsr.client.render.ClientRenderFrame.primary()) return;
         MachineVisualClient.observe(host, 0);
         MachineVisualClient.Entry entry = MachineVisualClient.entry(host);

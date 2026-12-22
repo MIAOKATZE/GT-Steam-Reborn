@@ -14,6 +14,9 @@ import com.miaokatze.miaokatzecore.client.preview.PreviewRenderScope;
 public final class ClientMesh implements AutoCloseable {
 
     private static final ClientMeshCache<CaptureKey> CAPTURES = new ClientMeshCache<>();
+    /** Count physical uploads once, even when many machines lease identical captured data. */
+    public static long capturedUploads, capturedBytes, liveCaptures, liveCaptureBytes;
+    private int captureBytes;
     private IVertexArrayObject mesh;
     private ClientMeshCache<CaptureKey>.Lease captureLease;
 
@@ -55,6 +58,17 @@ public final class ClientMesh implements AutoCloseable {
         this.mesh = mesh;
     }
 
+    private static ClientMesh upload(DirectTessellator tess) {
+        int bytes = tess.getWriteBuffer().limit();
+        ClientMesh result = new ClientMesh(tess.uploadToVBO(VertexBufferType.IMMUTABLE));
+        result.captureBytes = bytes;
+        capturedUploads++;
+        capturedBytes += bytes;
+        liveCaptures++;
+        liveCaptureBytes += bytes;
+        return result;
+    }
+
     private ClientMesh(ClientMeshCache<CaptureKey>.Lease captureLease) {
         this.captureLease = captureLease;
     }
@@ -90,7 +104,7 @@ public final class ClientMesh implements AutoCloseable {
                 : new ClientMesh(
                     CAPTURES.acquire(
                         new CaptureKey(tess),
-                        () -> new ClientMesh(tess.uploadToVBO(VertexBufferType.IMMUTABLE))));
+                        () -> upload(tess)));
         } catch (RuntimeException | Error failure) {
             primary = failure;
             throw failure;
@@ -142,6 +156,11 @@ public final class ClientMesh implements AutoCloseable {
         if (lease != null) lease.close();
         IVertexArrayObject owned = mesh;
         mesh = null;
+        if (captureBytes != 0) {
+            liveCaptures--;
+            liveCaptureBytes -= captureBytes;
+            captureBytes = 0;
+        }
         if (owned != null) owned.delete();
     }
 

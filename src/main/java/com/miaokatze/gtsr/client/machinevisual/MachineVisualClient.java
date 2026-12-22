@@ -42,7 +42,7 @@ public final class MachineVisualClient {
     private static final java.util.concurrent.atomic.AtomicLong NONCES = new java.util.concurrent.atomic.AtomicLong(
         new java.security.SecureRandom().nextLong());
     private static World world;
-    private static long tick, pausedAt, frame, observationSequence;
+    private static long tick, pausedAt, observationSequence;
     public static long framesReceived, framesRejected, subscriptionRequests, renderCalls, renderedCubes;
     /** Completed Tessellator submissions and their returned byte counts; these are not GPU timer measurements. */
     public static long motionSubmissions, motionSubmittedBytes, restorationSubmissions, restorationSubmittedBytes;
@@ -70,6 +70,7 @@ public final class MachineVisualClient {
         FMLCommonHandler.instance()
             .bus()
             .register(new MachineVisualClient());
+        com.miaokatze.gtsr.client.render.ClientRenderFrame.register();
         MachineVisualVisibility.register();
         ((net.minecraft.client.resources.IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager()).registerReloadListener(manager -> {
@@ -144,7 +145,7 @@ public final class MachineVisualClient {
     }
 
     static long renderFrame() {
-        return frame;
+        return com.miaokatze.gtsr.client.render.ClientRenderFrame.id();
     }
 
     // GT controllers need not receive a translucent TESR callback. Complete that layer only if missing.
@@ -163,11 +164,6 @@ public final class MachineVisualClient {
 
     private static long now() {
         return pausedAt != 0 ? pausedAt : System.nanoTime();
-    }
-
-    @SubscribeEvent
-    public void renderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) frame++;
     }
 
     @SubscribeEvent
