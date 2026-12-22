@@ -248,8 +248,7 @@ def run(args):
             client_command[1:1] = [f'-Xmx{host.HEAP_GIB}G', *common,
                                    '-Dgtsr.graphTcp.port=' + str(port)]
             host.require_memory()
-            client = subprocess.Popen(client_command, cwd=client_root, stdout=client_log, stderr=subprocess.STDOUT,
-                                      startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW)
+            client = host.launch_private_desktop(client_command, cwd=client_root, stdout=client_log, startup=startup)
             stack.callback(lambda: receipt['cleanup'].update(clientForcedStop=host.stop_owned_process(
                 client, lambda: host.write(evidence / 'stop.json', {'runId': run_id}), timeout=30)))
             client_owner['child'] = host.identity(client.pid)

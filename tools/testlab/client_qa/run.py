@@ -169,7 +169,7 @@ def main():
             desktop_name='GTSR-owned-'+a.run+'-'+str(os.getpid())
             user32,desktop,startup=host.create_private_desktop(desktop_name)
             receipt['hiddenDesktop']=dict(name=desktop_name,switched=False,scope='Owned separate desktop from window creation; real GL, never SwitchDesktop')
-            proc=subprocess.Popen(cmd,cwd=FIXTURE,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW,startupinfo=startup)
+            proc=host.launch_private_desktop(cmd,cwd=FIXTURE,stdout=log,startup=startup)
             client_identity=host.identity(proc.pid)
             (result/'pid.json').write_text(json.dumps(dict(pid=proc.pid,identity=client_identity,ownerRunner=os.getpid(),hostRunId=a.owner_host_run)),encoding='utf-8')
             print('OWNED CLIENT',proc.pid,'candidate',receipt['candidateSHA256'],flush=True)
