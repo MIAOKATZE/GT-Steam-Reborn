@@ -185,3 +185,12 @@ tasks.register('verifyModelPack') {
         MiaoPack.check(Files.readString(output) == MiaoPack.manifest(ns, version, groups), 'candidate differs from installed pack')
     }
 }
+
+// Previews must not overwrite the ordinary or replacement archives used for distribution.
+def previewLibs = build.resolve('miaomodel/libs').toFile()
+if (mode != 'pack') {
+    tasks.withType(AbstractArchiveTask).configureEach {
+        if (name in ['jar', 'testlabJar', 'reobfJar', 'reobfTestlabJar', 'sourcesJar'])
+            destinationDirectory.set(previewLibs)
+    }
+}

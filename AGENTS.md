@@ -13,7 +13,6 @@
 - Save compatibility: bounded to `>= v2.1.0` (no pre-2.1.0 shims).
 
 ## MiaoModel
-- `model/assets/` holds the author files. Each `modelpack/<group>/assets/` tree and the source tree use the same JAR-relative paths and license designations in NOTICE.md and LICENSES/asset-scope.json. Critical source hashes retain their historical `src/main/resources/` prefix.
-- Pack mode validates the checked-in pack. Without the model directory, source archives omit author files and checks skip source comparisons. Run `./gradlew verifyModelPack` with sources to compare rebuilt resources.
-- Preview with `./gradlew processResources -Pmiaomodel.mode=dev -Pmodels=weapon,dc-10`. Select encounter, critical, weapon or comma-separated active model stems. Unselected files come from the installed pack.
-- `./gradlew prepareModelPack -Pmiaomodel.mode=rebuild` forces a candidate under `build/miaomodel/`. Only `updateModelPack` publishes it. Override the roots with `-Pmiaomodel.sourceDir=...` and `-Pmiaomodel.packDir=...`.
+- Author files in `model/` and compiled `modelpack/<group>/` share JAR-relative licence rules. Keep the historic `src/main/resources/` prefix for critical hashes.
+- Pack builds work without sources. With sources run `./gradlew verifyModelPack`. Preview JARs stay in `build/miaomodel/libs`.
+- Use `-Pmiaomodel.mode=dev -Pmodels=weapon,dc-10` for previews or `rebuild` for a forced compile. Only `updateModelPack` writes back. See gradle.properties for roots.
