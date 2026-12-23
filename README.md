@@ -1,575 +1,607 @@
-简体中文 · [English](./README.en.md)
+English · [简体中文](./README.zh-CN.md)
 
 <p align="center">
   <a href="README/GTSR.png"><img src="README/GTSR.png" width="640" alt="GT-Steam-Reborn GTSR"></a>
 </p>
 
 <h1 align="center">GT-Steam-Reborn</h1>
-<p align="center"><strong><em>GTNH 蒸汽时代全周期扩展模组 · 蒸汽工业、跨维度枢纽、联合链路、同位素奇点与繁荣维度</em></strong></p>
+<p align="center"><strong><em>Full-Progression Steam Era Expansion for GTNH · Steam Industry, Cross-Dimensional Hubs, Joint Processing, Isotope Singularities &amp; the Prosperity Dimension</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="代码许可 AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
+  <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
-  <img alt="GTSR 最新版本" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Steam-Reborn?label=GTSR&amp;color=green">
+  <img alt="GTSR Latest Release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Steam-Reborn?label=GTSR&amp;color=green">
 </p>
 
 <p align="center">
-  <a href="https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest">下载最新版</a> ·
-  <a href="https://miaokatze.com/guide/gtsr">中文 Wiki</a> ·
-  <a href="README/FEATURES.md">详细操作与机制手册</a> ·
-  <a href="#power">蒸汽发电</a> ·
-  <a href="#network">枢纽物流</a> ·
-  <a href="#process">联合链路</a> ·
-  <a href="#singularity">奇点与同位素</a> ·
-  <a href="#prosperity">繁荣维度</a> ·
-  <a href="#critical">临界工程</a>
+  <a href="https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest">Latest Release</a> ·
+  <a href="https://miaokatze.com/en/guide/gtsr">Wiki</a> ·
+  <a href="README/FEATURES.md">Reference (Chinese)</a> ·
+  <a href="#power">Steam Power</a> ·
+  <a href="#network">Hubs</a> ·
+  <a href="#process">Joint Processing</a> ·
+  <a href="#singularity">Singularities &amp; Isotopes</a> ·
+  <a href="#prosperity">Prosperity</a> ·
+  <a href="#critical">Critical Engineering</a>
 </p>
 
-## 基本信息
+## Basic Information
 
-| 项目 | 说明 |
+| Item | Details |
 | --- | --- |
-| **当前版本** | `v2.2.51` |
-| **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
-| **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
-| **安装要求** | **客户端与服务端均需安装**普通运行包（勿放入 `-dev.jar` / `-sources.jar`） |
-| **必需前置** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.22+** |
-| **可选联动** | **BetterQuesting**（101 题中英双语完整任务线）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
-| **操作指南** | 具体搭建、仓室规则与进阶玩法见 [中文 Wiki](https://miaokatze.com/guide/gtsr) 与 [玩家详细指南](README/FEATURES.md) |
+| **Source version** | [`v2.2.68`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.68) |
+| **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
+| **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
+| **Environment** | Client and server |
+| **Required Dependency** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** |
+| **Optional Integrations** | **BetterQuesting** (101 bilingual quests), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---
 
-## 蒸汽基础与强化加工机器
+## Steam Foundations &amp; Reinforced Processing
 
 <p align="center">
-  <a href="README/renders/MTELargeCokeOven-T1.png"><img src="README/renders/MTELargeCokeOven-T1.png" width="15%" alt="青铜级大型焦炉"></a>
-  <a href="README/renders/MTELargeCokeOven-T2.png"><img src="README/renders/MTELargeCokeOven-T2.png" width="15%" alt="钢级大型焦炉"></a>
-  <a href="README/renders/MTELargeCokeOven-T3.png"><img src="README/renders/MTELargeCokeOven-T3.png" width="15%" alt="铝级大型焦炉"></a>
-  <a href="README/renders/MTELargeCokeOven-T4.png"><img src="README/renders/MTELargeCokeOven-T4.png" width="15%" alt="不锈钢级大型焦炉"></a>
-  <a href="README/renders/MTELargeCokeOven-T5.png"><img src="README/renders/MTELargeCokeOven-T5.png" width="15%" alt="钛级大型焦炉"></a>
-  <a href="README/renders/MTELargeCokeOven-T6.png"><img src="README/renders/MTELargeCokeOven-T6.png" width="15%" alt="钨钢级大型焦炉"></a><br>
-  <em>大型焦炉 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTELargeCokeOven-T1.png"><img src="README/renders/MTELargeCokeOven-T1.png" width="15%" alt="Bronze Large Coke Oven"></a>
+  <a href="README/renders/MTELargeCokeOven-T2.png"><img src="README/renders/MTELargeCokeOven-T2.png" width="15%" alt="Steel Large Coke Oven"></a>
+  <a href="README/renders/MTELargeCokeOven-T3.png"><img src="README/renders/MTELargeCokeOven-T3.png" width="15%" alt="Aluminium Large Coke Oven"></a>
+  <a href="README/renders/MTELargeCokeOven-T4.png"><img src="README/renders/MTELargeCokeOven-T4.png" width="15%" alt="Stainless Steel Large Coke Oven"></a>
+  <a href="README/renders/MTELargeCokeOven-T5.png"><img src="README/renders/MTELargeCokeOven-T5.png" width="15%" alt="Titanium Large Coke Oven"></a>
+  <a href="README/renders/MTELargeCokeOven-T6.png"><img src="README/renders/MTELargeCokeOven-T6.png" width="15%" alt="Tungstensteel Large Coke Oven"></a><br>
+  <em>Large Coke Oven · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTELargeSteamFurnace-T1.png"><img src="README/renders/MTELargeSteamFurnace-T1.png" width="15%" alt="青铜级大型蒸汽熔炉"></a>
-  <a href="README/renders/MTELargeSteamFurnace-T2.png"><img src="README/renders/MTELargeSteamFurnace-T2.png" width="15%" alt="钢级大型蒸汽熔炉"></a>
-  <a href="README/renders/MTELargeSteamFurnace-T3.png"><img src="README/renders/MTELargeSteamFurnace-T3.png" width="15%" alt="铝级大型蒸汽熔炉"></a>
-  <a href="README/renders/MTELargeSteamFurnace-T4.png"><img src="README/renders/MTELargeSteamFurnace-T4.png" width="15%" alt="不锈钢级大型蒸汽熔炉"></a>
-  <a href="README/renders/MTELargeSteamFurnace-T5.png"><img src="README/renders/MTELargeSteamFurnace-T5.png" width="15%" alt="钛级大型蒸汽熔炉"></a>
-  <a href="README/renders/MTELargeSteamFurnace-T6.png"><img src="README/renders/MTELargeSteamFurnace-T6.png" width="15%" alt="钨钢级大型蒸汽熔炉"></a><br>
-  <em>大型蒸汽熔炉 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTELargeSteamFurnace-T1.png"><img src="README/renders/MTELargeSteamFurnace-T1.png" width="15%" alt="Bronze Large Steam Furnace"></a>
+  <a href="README/renders/MTELargeSteamFurnace-T2.png"><img src="README/renders/MTELargeSteamFurnace-T2.png" width="15%" alt="Steel Large Steam Furnace"></a>
+  <a href="README/renders/MTELargeSteamFurnace-T3.png"><img src="README/renders/MTELargeSteamFurnace-T3.png" width="15%" alt="Aluminium Large Steam Furnace"></a>
+  <a href="README/renders/MTELargeSteamFurnace-T4.png"><img src="README/renders/MTELargeSteamFurnace-T4.png" width="15%" alt="Stainless Steel Large Steam Furnace"></a>
+  <a href="README/renders/MTELargeSteamFurnace-T5.png"><img src="README/renders/MTELargeSteamFurnace-T5.png" width="15%" alt="Titanium Large Steam Furnace"></a>
+  <a href="README/renders/MTELargeSteamFurnace-T6.png"><img src="README/renders/MTELargeSteamFurnace-T6.png" width="15%" alt="Tungstensteel Large Steam Furnace"></a><br>
+  <em>Large Steam Furnace · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-**大型焦炉（T1–T6）** 与**大型蒸汽熔炉（T1–T6）** 提供青铜至钨钢六档并行焦化与冶炼，蒸汽熔炉支持过热蒸汽四倍加速。
+**Large Coke Ovens (T1–T6)** and **Large Steam Furnaces (T1–T6)** scale parallel coking and smelting across six material tiers, with 4× superheated steam overclocking on steam furnaces.
 
 <p align="center">
-  <a href="README/renders/MTEReinforcedBrickBlastFurnace.png"><img src="README/renders/MTEReinforcedBrickBlastFurnace.png" height="240" alt="加固砖高炉"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTESiemensMartinFurnace.png"><img src="README/renders/MTESiemensMartinFurnace.png" height="240" alt="平炉"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTEAmmoniaPlant.png"><img src="README/renders/MTEAmmoniaPlant.png" height="240" alt="制氨工厂"></a><br>
-  <em>加固砖高炉 · 平炉 · 制氨工厂</em>
+  <a href="README/renders/MTEReinforcedBrickBlastFurnace.png"><img src="README/renders/MTEReinforcedBrickBlastFurnace.png" height="240" alt="Reinforced Brick Blast Furnace"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTESiemensMartinFurnace.png"><img src="README/renders/MTESiemensMartinFurnace.png" height="240" alt="Siemens-Martin Furnace"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEAmmoniaPlant.png"><img src="README/renders/MTEAmmoniaPlant.png" height="240" alt="Ammonia Plant"></a><br>
+  <em>Reinforced Brick Blast Furnace · Siemens-Martin Furnace · Ammonia Plant</em>
 </p>
 
-**加固砖高炉**不靠蒸汽即可炼铁且炉温越高并行越高；**平炉**以过热蒸汽高效炼钢；**制氨工厂**支持 7 档催化剂并将反应余热回收为过热蒸汽。
+**Reinforced Brick Blast Furnace** smelts iron without steam and scales parallelism with heat; **Siemens-Martin Furnace** refines steel using superheated steam; **Ammonia Plant** pairs 7-tier catalysts with waste-heat superheated steam recovery.
 
 <p align="center">
-  <a href="README/renders/MTEKineticProcessingArray.png"><img src="README/renders/MTEKineticProcessingArray.png" width="18%" alt="钢级动力加工阵列"></a>
-  <a href="README/renders/MTEKineticProcessingArray-T2.png"><img src="README/renders/MTEKineticProcessingArray-T2.png" width="18%" alt="铝级动力加工阵列"></a>
-  <a href="README/renders/MTEKineticProcessingArray-T3.png"><img src="README/renders/MTEKineticProcessingArray-T3.png" width="18%" alt="不锈钢级动力加工阵列"></a>
-  <a href="README/renders/MTEKineticProcessingArray-T4.png"><img src="README/renders/MTEKineticProcessingArray-T4.png" width="18%" alt="钛级动力加工阵列"></a>
-  <a href="README/renders/MTEKineticProcessingArray-T5.png"><img src="README/renders/MTEKineticProcessingArray-T5.png" width="18%" alt="钨钢级动力加工阵列"></a><br>
-  <em>动力加工阵列 · 钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTEKineticProcessingArray.png"><img src="README/renders/MTEKineticProcessingArray.png" width="18%" alt="Steel Kinetic Processing Array"></a>
+  <a href="README/renders/MTEKineticProcessingArray-T2.png"><img src="README/renders/MTEKineticProcessingArray-T2.png" width="18%" alt="Aluminium Kinetic Processing Array"></a>
+  <a href="README/renders/MTEKineticProcessingArray-T3.png"><img src="README/renders/MTEKineticProcessingArray-T3.png" width="18%" alt="Stainless Steel Kinetic Processing Array"></a>
+  <a href="README/renders/MTEKineticProcessingArray-T4.png"><img src="README/renders/MTEKineticProcessingArray-T4.png" width="18%" alt="Titanium Kinetic Processing Array"></a>
+  <a href="README/renders/MTEKineticProcessingArray-T5.png"><img src="README/renders/MTEKineticProcessingArray-T5.png" width="18%" alt="Tungstensteel Kinetic Processing Array"></a><br>
+  <em>Kinetic Processing Array · Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-**动力加工阵列（T1–T5）** 覆盖钢至钨钢五档，集成了多类基础蒸汽加工能力并带有动态机械构件。
+**Kinetic Processing Arrays (T1–T5)** consolidate core steam processing lines from Steel through Tungstensteel with animated mechanical parts.
 
 <p align="center">
-  <a href="README/renders/MTEAirCompressor-T1.png"><img src="README/renders/MTEAirCompressor-T1.png" width="15%" alt="青铜级空气压缩机"></a>
-  <a href="README/renders/MTEAirCompressor-T2.png"><img src="README/renders/MTEAirCompressor-T2.png" width="15%" alt="钢级空气压缩机"></a>
-  <a href="README/renders/MTEAirCompressor-T3.png"><img src="README/renders/MTEAirCompressor-T3.png" width="15%" alt="铝级空气压缩机"></a>
-  <a href="README/renders/MTEAirCompressor-T4.png"><img src="README/renders/MTEAirCompressor-T4.png" width="15%" alt="不锈钢级空气压缩机"></a>
-  <a href="README/renders/MTEAirCompressor-T5.png"><img src="README/renders/MTEAirCompressor-T5.png" width="15%" alt="钛级空气压缩机"></a>
-  <a href="README/renders/MTEAirCompressor-T6.png"><img src="README/renders/MTEAirCompressor-T6.png" width="15%" alt="钨钢级空气压缩机"></a><br>
-  <em>空气压缩机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTEAirCompressor-T1.png"><img src="README/renders/MTEAirCompressor-T1.png" width="15%" alt="Bronze Air Compressor"></a>
+  <a href="README/renders/MTEAirCompressor-T2.png"><img src="README/renders/MTEAirCompressor-T2.png" width="15%" alt="Steel Air Compressor"></a>
+  <a href="README/renders/MTEAirCompressor-T3.png"><img src="README/renders/MTEAirCompressor-T3.png" width="15%" alt="Aluminium Air Compressor"></a>
+  <a href="README/renders/MTEAirCompressor-T4.png"><img src="README/renders/MTEAirCompressor-T4.png" width="15%" alt="Stainless Steel Air Compressor"></a>
+  <a href="README/renders/MTEAirCompressor-T5.png"><img src="README/renders/MTEAirCompressor-T5.png" width="15%" alt="Titanium Air Compressor"></a>
+  <a href="README/renders/MTEAirCompressor-T6.png"><img src="README/renders/MTEAirCompressor-T6.png" width="15%" alt="Tungstensteel Air Compressor"></a><br>
+  <em>Air Compressor · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEAtmosphericCentrifuge-T1.png"><img src="README/renders/MTEAtmosphericCentrifuge-T1.png" width="15%" alt="青铜级大气离心机"></a>
-  <a href="README/renders/MTEAtmosphericCentrifuge-T2.png"><img src="README/renders/MTEAtmosphericCentrifuge-T2.png" width="15%" alt="钢级大气离心机"></a>
-  <a href="README/renders/MTEAtmosphericCentrifuge-T3.png"><img src="README/renders/MTEAtmosphericCentrifuge-T3.png" width="15%" alt="铝级大气离心机"></a>
-  <a href="README/renders/MTEAtmosphericCentrifuge-T4.png"><img src="README/renders/MTEAtmosphericCentrifuge-T4.png" width="15%" alt="不锈钢级大气离心机"></a>
-  <a href="README/renders/MTEAtmosphericCentrifuge-T5.png"><img src="README/renders/MTEAtmosphericCentrifuge-T5.png" width="15%" alt="钛级大气离心机"></a>
-  <a href="README/renders/MTEAtmosphericCentrifuge-T6.png"><img src="README/renders/MTEAtmosphericCentrifuge-T6.png" width="15%" alt="钨钢级大气离心机"></a><br>
-  <em>大气离心机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T1.png"><img src="README/renders/MTEAtmosphericCentrifuge-T1.png" width="15%" alt="Bronze Atmospheric Centrifuge"></a>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T2.png"><img src="README/renders/MTEAtmosphericCentrifuge-T2.png" width="15%" alt="Steel Atmospheric Centrifuge"></a>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T3.png"><img src="README/renders/MTEAtmosphericCentrifuge-T3.png" width="15%" alt="Aluminium Atmospheric Centrifuge"></a>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T4.png"><img src="README/renders/MTEAtmosphericCentrifuge-T4.png" width="15%" alt="Stainless Steel Atmospheric Centrifuge"></a>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T5.png"><img src="README/renders/MTEAtmosphericCentrifuge-T5.png" width="15%" alt="Titanium Atmospheric Centrifuge"></a>
+  <a href="README/renders/MTEAtmosphericCentrifuge-T6.png"><img src="README/renders/MTEAtmosphericCentrifuge-T6.png" width="15%" alt="Tungstensteel Atmospheric Centrifuge"></a><br>
+  <em>Atmospheric Centrifuge · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-**空气压缩机（T1–T6）** 按所在维度抽取主世界空气、下界空气或繁荣维度枯竭气息；**大气离心机（T1–T6）** 负责分馏提取常规气体与稀有组分。
+**Air Compressors (T1–T6)** harvest dimension-specific atmospheres (Overworld air, Nether air, Prosperity Depleted Breath) for fractionation in **Atmospheric Centrifuges (T1–T6)**.
 
 ---
 
-## 供水、产汽与蒸汽压缩
+## Water, Geothermal, Solar &amp; Mechanical Compression
 
 <p align="center">
-  <a href="README/renders/MTESteamFluidDrill-T1.png"><img src="README/renders/MTESteamFluidDrill-T1.png" width="15%" alt="青铜级蒸汽流体钻井"></a>
-  <a href="README/renders/MTESteamFluidDrill-T2.png"><img src="README/renders/MTESteamFluidDrill-T2.png" width="15%" alt="钢级蒸汽流体钻井"></a>
-  <a href="README/renders/MTESteamFluidDrill-T3.png"><img src="README/renders/MTESteamFluidDrill-T3.png" width="15%" alt="铝级蒸汽流体钻井"></a>
-  <a href="README/renders/MTESteamFluidDrill-T4.png"><img src="README/renders/MTESteamFluidDrill-T4.png" width="15%" alt="不锈钢级蒸汽流体钻井"></a>
-  <a href="README/renders/MTESteamFluidDrill-T5.png"><img src="README/renders/MTESteamFluidDrill-T5.png" width="15%" alt="钛级蒸汽流体钻井"></a>
-  <a href="README/renders/MTESteamFluidDrill-T6.png"><img src="README/renders/MTESteamFluidDrill-T6.png" width="15%" alt="钨钢级蒸汽流体钻井"></a><br>
-  <em>蒸汽流体钻井 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTESteamFluidDrill-T1.png"><img src="README/renders/MTESteamFluidDrill-T1.png" width="15%" alt="Bronze Steam Fluid Drill"></a>
+  <a href="README/renders/MTESteamFluidDrill-T2.png"><img src="README/renders/MTESteamFluidDrill-T2.png" width="15%" alt="Steel Steam Fluid Drill"></a>
+  <a href="README/renders/MTESteamFluidDrill-T3.png"><img src="README/renders/MTESteamFluidDrill-T3.png" width="15%" alt="Aluminium Steam Fluid Drill"></a>
+  <a href="README/renders/MTESteamFluidDrill-T4.png"><img src="README/renders/MTESteamFluidDrill-T4.png" width="15%" alt="Stainless Steel Steam Fluid Drill"></a>
+  <a href="README/renders/MTESteamFluidDrill-T5.png"><img src="README/renders/MTESteamFluidDrill-T5.png" width="15%" alt="Titanium Steam Fluid Drill"></a>
+  <a href="README/renders/MTESteamFluidDrill-T6.png"><img src="README/renders/MTESteamFluidDrill-T6.png" width="15%" alt="Tungstensteel Steam Fluid Drill"></a><br>
+  <em>Steam Fluid Drill · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T1.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T1.png" width="15%" alt="青铜级大型地热蒸汽锅炉"></a>
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T2.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T2.png" width="15%" alt="钢级大型地热蒸汽锅炉"></a>
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T3.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T3.png" width="15%" alt="铝级大型地热蒸汽锅炉"></a>
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T4.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T4.png" width="15%" alt="不锈钢级大型地热蒸汽锅炉"></a>
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T5.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T5.png" width="15%" alt="钛级大型地热蒸汽锅炉"></a>
-  <a href="README/renders/MTELargeGeothermalSteamBoiler-T6.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T6.png" width="15%" alt="钨钢级大型地热蒸汽锅炉"></a><br>
-  <em>大型地热蒸汽锅炉 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T1.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T1.png" width="15%" alt="Bronze Large Geothermal Steam Boiler"></a>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T2.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T2.png" width="15%" alt="Steel Large Geothermal Steam Boiler"></a>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T3.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T3.png" width="15%" alt="Aluminium Large Geothermal Steam Boiler"></a>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T4.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T4.png" width="15%" alt="Stainless Steel Large Geothermal Steam Boiler"></a>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T5.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T5.png" width="15%" alt="Titanium Large Geothermal Steam Boiler"></a>
+  <a href="README/renders/MTELargeGeothermalSteamBoiler-T6.png"><img src="README/renders/MTELargeGeothermalSteamBoiler-T6.png" width="15%" alt="Tungstensteel Large Geothermal Steam Boiler"></a><br>
+  <em>Large Geothermal Steam Boiler · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-**蒸汽流体钻井（T1–T6）** 无电抽取地下水、岩浆与油气；**大型地热蒸汽锅炉（T1–T6）** 以岩浆产汽，安装地热过热芯片后可直接输出过热蒸汽。
+**Steam Fluid Drills (T1–T6)** pump water, lava, and oil veins without electricity; **Large Geothermal Steam Boilers (T1–T6)** turn lava into steam and upgrade to superheated steam with the Geothermal Overheat Chip.
 
 <p align="center">
-  <a href="README/renders/MTELargeSolarOverpressureArray-T1.png"><img src="README/renders/MTELargeSolarOverpressureArray-T1.png" width="30%" alt="金与青铜大型太阳能超压阵列"></a>
-  <a href="README/renders/MTELargeSolarOverpressureArray-T2.png"><img src="README/renders/MTELargeSolarOverpressureArray-T2.png" width="30%" alt="镍与钢大型太阳能超压阵列"></a>
-  <a href="README/renders/MTELargeSolarOverpressureArray-T3.png"><img src="README/renders/MTELargeSolarOverpressureArray-T3.png" width="30%" alt="银与钢大型太阳能超压阵列"></a><br>
-  <em>大型太阳能超压阵列 · 金与青铜、镍与钢、银与钢</em>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T1.png"><img src="README/renders/MTELargeSolarOverpressureArray-T1.png" width="30%" alt="Gold & Bronze Solar Array"></a>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T2.png"><img src="README/renders/MTELargeSolarOverpressureArray-T2.png" width="30%" alt="Nickel & Steel Solar Array"></a>
+  <a href="README/renders/MTELargeSolarOverpressureArray-T3.png"><img src="README/renders/MTELargeSolarOverpressureArray-T3.png" width="30%" alt="Silver & Steel Solar Array"></a><br>
+  <em>Large Solar Overpressure Array · Gold/Bronze, Nickel/Steel, Silver/Steel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEGearSteamCompressor-T1.png"><img src="README/renders/MTEGearSteamCompressor-T1.png" height="240" alt="青铜级自驱式机械蒸汽压缩机"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTEGearSteamCompressor-T2.png"><img src="README/renders/MTEGearSteamCompressor-T2.png" height="240" alt="钢级自驱式机械蒸汽压缩机"></a><br>
-  <em>自驱式机械蒸汽压缩机 · 青铜、钢</em>
+  <a href="README/renders/MTEGearSteamCompressor-T1.png"><img src="README/renders/MTEGearSteamCompressor-T1.png" height="240" alt="Bronze Steam Compressor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEGearSteamCompressor-T2.png"><img src="README/renders/MTEGearSteamCompressor-T2.png" height="240" alt="Steel Steam Compressor"></a><br>
+  <em>Self-Driven Mechanical Steam Compressor · Bronze, Steel</em>
 </p>
 
-**大型太阳能超压阵列（T1–T3）** 利用屋顶阳光集热产汽（银与钢档位支持过热蒸汽）；**自驱式机械蒸汽压缩机（T1–T2）** 无需供电即可将普通蒸汽压缩升级为过热蒸汽并副产蒸馏水。
+**Large Solar Overpressure Arrays (T1–T3)** harvest rooftop sunlight up to superheated steam; **Self-Driven Mechanical Steam Compressors (T1–T2)** compress standard steam into superheated steam with distilled water byproduct and zero EU cost.
 
 ---
 
 <a id="power"></a>
 
-## 蒸汽发电体系
+## Steam Power Generation
 
-### 重型蒸汽轮机
+### Heavy Steam Turbine
 
 <p align="center">
-  <a href="README/renders/MTEHeavySteamTurbine-T1.png"><img src="README/renders/MTEHeavySteamTurbine-T1.png" width="15%" alt="青铜级重型蒸汽轮机"></a>
-  <a href="README/renders/MTEHeavySteamTurbine-T2.png"><img src="README/renders/MTEHeavySteamTurbine-T2.png" width="15%" alt="钢级重型蒸汽轮机"></a>
-  <a href="README/renders/MTEHeavySteamTurbine-T3.png"><img src="README/renders/MTEHeavySteamTurbine-T3.png" width="15%" alt="铝级重型蒸汽轮机"></a>
-  <a href="README/renders/MTEHeavySteamTurbine-T4.png"><img src="README/renders/MTEHeavySteamTurbine-T4.png" width="15%" alt="不锈钢级重型蒸汽轮机"></a>
-  <a href="README/renders/MTEHeavySteamTurbine-T5.png"><img src="README/renders/MTEHeavySteamTurbine-T5.png" width="15%" alt="钛级重型蒸汽轮机"></a>
-  <a href="README/renders/MTEHeavySteamTurbine-T6.png"><img src="README/renders/MTEHeavySteamTurbine-T6.png" width="15%" alt="钨钢级重型蒸汽轮机"></a><br>
-  <em>重型蒸汽轮机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTEHeavySteamTurbine-T1.png"><img src="README/renders/MTEHeavySteamTurbine-T1.png" width="15%" alt="Bronze Heavy Steam Turbine"></a>
+  <a href="README/renders/MTEHeavySteamTurbine-T2.png"><img src="README/renders/MTEHeavySteamTurbine-T2.png" width="15%" alt="Steel Heavy Steam Turbine"></a>
+  <a href="README/renders/MTEHeavySteamTurbine-T3.png"><img src="README/renders/MTEHeavySteamTurbine-T3.png" width="15%" alt="Aluminium Heavy Steam Turbine"></a>
+  <a href="README/renders/MTEHeavySteamTurbine-T4.png"><img src="README/renders/MTEHeavySteamTurbine-T4.png" width="15%" alt="Stainless Steel Heavy Steam Turbine"></a>
+  <a href="README/renders/MTEHeavySteamTurbine-T5.png"><img src="README/renders/MTEHeavySteamTurbine-T5.png" width="15%" alt="Titanium Heavy Steam Turbine"></a>
+  <a href="README/renders/MTEHeavySteamTurbine-T6.png"><img src="README/renders/MTEHeavySteamTurbine-T6.png" width="15%" alt="Tungstensteel Heavy Steam Turbine"></a><br>
+  <em>Heavy Steam Turbine · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-青铜至钨钢六档材质，支持多安动力仓输出与可视化动态转子窗口；100% 效率下基准发电量由 **256 EU/t** 一路跃升至 **32,768 EU/t**。
+Six tiers from Bronze to Tungstensteel with multi-amp dynamo support and visible spinning rotors—scaling baseline output at 100% efficiency from **256 EU/t** up to **32,768 EU/t**.
 
-### 巨型蒸汽轮机机组
-
-<p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" width="720" alt="钨钢级巨型蒸汽轮机机组五组环段"></a><br>
-  <em>钨钢级巨型蒸汽轮机机组 · 五组环段，UHV 机械壳</em>
-</p>
+### Mega Steam Turbine Array
 
 <p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" width="720" alt="钢制单环与钨钢五环同尺度对照"></a><br>
-  <em>同尺度对照 · 钢制单环与钨钢五环机组长度相差 48 格</em>
-</p>
-
-双列轴向可扩展巨型蒸汽电厂：支持钢、铝、不锈钢、钛、钨钢五档材质与 **1–5 组环段**自由加长（每多一组加长 12 格），兼容普通、过热、超临界蒸汽及三者的致密态。
-
-<p align="center">
-  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="640" alt="钨钢五环机组双转子特写"></a><br>
-  <em>双列动态转子正面特写</em>
+  <a href="README/renders/high-pressure-steam.webp"><img src="README/renders/high-pressure-steam.webp" width="22%" alt="High-Pressure Steam Hatch"></a>
+  <a href="README/renders/high-pressure-cooling.webp"><img src="README/renders/high-pressure-cooling.webp" width="22%" alt="High-Pressure Fluid Cooling Hatch"></a><br>
+  <em>High-Pressure Steam Hatch · High-Pressure Fluid Cooling Hatch</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/turbine-meter-zh.png"><img src="README/ui/turbine-meter-zh.png" width="460" alt="巨型蒸汽轮机实时仪表界面"></a><br>
-  <em>实时运行仪表 · 耗汽量、发电功率与综合效率一目了然</em>
+  <a href="README/renders/MTEMegaSteamTurbineArray-UHV.png"><img src="README/renders/MTEMegaSteamTurbineArray-UHV.png" width="720" alt="Tungstensteel Mega Steam Turbine Array (5 Rings)"></a><br>
+  <em>Tungstensteel Mega Steam Turbine Array · 5 Ring Sections, UHV Casings</em>
 </p>
 
-配备双列可视化转子、实时耗汽/发电/效率仪表以及蒸汽轮机循环超限芯片。
+<p align="center">
+  <a href="README/renders/MTEMegaSteamTurbineArray-compare.png"><img src="README/renders/MTEMegaSteamTurbineArray-compare.png" width="720" alt="1-Ring Steel vs 5-Ring Tungstensteel Scale Comparison"></a><br>
+  <em>Scale Comparison · 1-Ring Steel vs. 5-Ring Tungstensteel (48-block length difference)</em>
+</p>
+
+Expandable dual-rotor power plant spanning five material tiers (Steel to Tungstensteel) and **1–5 axial ring sections** (+12 blocks per section), accepting standard, superheated, supercritical, and dense steam variants.
+
+<p align="center">
+  <a href="README/renders/MTEMegaSteamTurbineArray-rotor.png"><img src="README/renders/MTEMegaSteamTurbineArray-rotor.png" width="640" alt="Dual Rotor Front Close-Up"></a><br>
+  <em>Dual-Rotor Front Close-Up</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/turbine-meter-zh.png"><img src="README/ui/turbine-meter-zh.png" width="460" alt="Mega Steam Turbine Metering UI"></a><br>
+  <em>Live Metering UI · Steam Flow, EU/t Output &amp; Efficiency</em>
+</p>
+
+Equipped with dual animated rotors, real-time consumption/output metering, and Cycle Overlimit Chip support.
 
 ---
 
 <a id="network"></a>
 
-## 跨维度存储枢纽与远程作业
+## Cross-Dimensional Storage Hubs &amp; Remote Operations
 
-### 蒸汽枢纽阵列 & 蓄水枢纽阵列
+### Steam Hub Array &amp; Water Hub Array
 
 <p align="center">
-  <a href="README/renders/MTESteamHubArray-T1.png"><img src="README/renders/MTESteamHubArray-T1.png" width="15%" alt="青铜蒸汽枢纽阵列"></a>
-  <a href="README/renders/MTESteamHubArray-T2.png"><img src="README/renders/MTESteamHubArray-T2.png" width="15%" alt="钢蒸汽枢纽阵列"></a>
-  <a href="README/renders/MTESteamHubArray-T3.png"><img src="README/renders/MTESteamHubArray-T3.png" width="15%" alt="铝蒸汽枢纽阵列"></a>
-  <a href="README/renders/MTESteamHubArray-T4.png"><img src="README/renders/MTESteamHubArray-T4.png" width="15%" alt="不锈钢蒸汽枢纽阵列"></a>
-  <a href="README/renders/MTESteamHubArray-T5.png"><img src="README/renders/MTESteamHubArray-T5.png" width="15%" alt="钛蒸汽枢纽阵列"></a>
-  <a href="README/renders/MTESteamHubArray-T6.png"><img src="README/renders/MTESteamHubArray-T6.png" width="15%" alt="钨钢蒸汽枢纽阵列"></a><br>
-  <em>蒸汽枢纽阵列 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTESteamHubArray-T1.png"><img src="README/renders/MTESteamHubArray-T1.png" width="15%" alt="Bronze Steam Hub Array"></a>
+  <a href="README/renders/MTESteamHubArray-T2.png"><img src="README/renders/MTESteamHubArray-T2.png" width="15%" alt="Steel Steam Hub Array"></a>
+  <a href="README/renders/MTESteamHubArray-T3.png"><img src="README/renders/MTESteamHubArray-T3.png" width="15%" alt="Aluminium Steam Hub Array"></a>
+  <a href="README/renders/MTESteamHubArray-T4.png"><img src="README/renders/MTESteamHubArray-T4.png" width="15%" alt="Stainless Steel Steam Hub Array"></a>
+  <a href="README/renders/MTESteamHubArray-T5.png"><img src="README/renders/MTESteamHubArray-T5.png" width="15%" alt="Titanium Steam Hub Array"></a>
+  <a href="README/renders/MTESteamHubArray-T6.png"><img src="README/renders/MTESteamHubArray-T6.png" width="15%" alt="Tungstensteel Steam Hub Array"></a><br>
+  <em>Steam Hub Array · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEWaterHubArray-T1.png"><img src="README/renders/MTEWaterHubArray-T1.png" width="15%" alt="青铜蓄水枢纽阵列"></a>
-  <a href="README/renders/MTEWaterHubArray-T2.png"><img src="README/renders/MTEWaterHubArray-T2.png" width="15%" alt="钢蓄水枢纽阵列"></a>
-  <a href="README/renders/MTEWaterHubArray-T3.png"><img src="README/renders/MTEWaterHubArray-T3.png" width="15%" alt="铝蓄水枢纽阵列"></a>
-  <a href="README/renders/MTEWaterHubArray-T4.png"><img src="README/renders/MTEWaterHubArray-T4.png" width="15%" alt="不锈钢蓄水枢纽阵列"></a>
-  <a href="README/renders/MTEWaterHubArray-T5.png"><img src="README/renders/MTEWaterHubArray-T5.png" width="15%" alt="钛蓄水枢纽阵列"></a>
-  <a href="README/renders/MTEWaterHubArray-T6.png"><img src="README/renders/MTEWaterHubArray-T6.png" width="15%" alt="钨钢蓄水枢纽阵列"></a><br>
-  <em>蓄水枢纽阵列 · 青铜、钢、铝、不锈钢、钛、钨钢（支持任意流体）</em>
+  <a href="README/renders/MTEWaterHubArray-T1.png"><img src="README/renders/MTEWaterHubArray-T1.png" width="15%" alt="Bronze Water Hub Array"></a>
+  <a href="README/renders/MTEWaterHubArray-T2.png"><img src="README/renders/MTEWaterHubArray-T2.png" width="15%" alt="Steel Water Hub Array"></a>
+  <a href="README/renders/MTEWaterHubArray-T3.png"><img src="README/renders/MTEWaterHubArray-T3.png" width="15%" alt="Aluminium Water Hub Array"></a>
+  <a href="README/renders/MTEWaterHubArray-T4.png"><img src="README/renders/MTEWaterHubArray-T4.png" width="15%" alt="Stainless Steel Water Hub Array"></a>
+  <a href="README/renders/MTEWaterHubArray-T5.png"><img src="README/renders/MTEWaterHubArray-T5.png" width="15%" alt="Titanium Water Hub Array"></a>
+  <a href="README/renders/MTEWaterHubArray-T6.png"><img src="README/renders/MTEWaterHubArray-T6.png" width="15%" alt="Tungstensteel Water Hub Array"></a><br>
+  <em>Water Hub Array · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel (Supports Any Fluid)</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/hub-zh.png"><img src="README/ui/hub-zh.png" width="680" alt="存储枢纽节点监控界面"></a><br>
-  <em>枢纽终端面板 · 实时查看各绑定节点储量、限速、方向与坐标</em>
+  <a href="README/ui/hub-zh.png"><img src="README/ui/hub-zh.png" width="680" alt="Hub Terminal Node Monitoring UI"></a><br>
+  <em>Hub Terminal · Live Storage, Transfer Rate Caps, Direction &amp; Coordinates</em>
 </p>
 
-各提供青铜至钨钢六档。**蒸汽枢纽阵列**负责全局蒸汽存储与调度，**蓄水枢纽阵列**可存储任意单一流体。安装枢纽奇点芯片或强化奇点芯片后，可跨越区块与维度向绑定的缓存节点、奇点仓室双向高速传输，并支持终端远程限速、调容与安全传送。
-
-### 奇点钻井枢纽与远程采掘节点
+Six tiers each from Bronze to Tungstensteel. **Steam Hub Arrays** centralize base-wide steam distribution while **Water Hub Arrays** store any single fluid. Upgraded with Singularity Chips, they link cross-dimensionally to cache nodes and singularity hatches with per-node rate limits, capacity caps, and safe teleportation.
 
 <p align="center">
-  <a href="README/renders/MTESingularityDrillingHub.png"><img src="README/renders/MTESingularityDrillingHub.png" height="290" alt="奇点钻井枢纽"></a><br>
-  <em>奇点钻井枢纽</em>
+  <a href="README/renders/hub-bronze.webp"><img src="README/renders/hub-bronze.webp" width="15%" alt="Bronze"></a>
+  <a href="README/renders/hub-steel.webp"><img src="README/renders/hub-steel.webp" width="15%" alt="Steel"></a>
+  <a href="README/renders/hub-aluminium.webp"><img src="README/renders/hub-aluminium.webp" width="15%" alt="Aluminium"></a>
+  <a href="README/renders/hub-stainlesssteel.webp"><img src="README/renders/hub-stainlesssteel.webp" width="15%" alt="Stainless steel"></a>
+  <a href="README/renders/hub-titanium.webp"><img src="README/renders/hub-titanium.webp" width="15%" alt="Titanium"></a>
+  <a href="README/renders/hub-tungstensteel.webp"><img src="README/renders/hub-tungstensteel.webp" width="15%" alt="Tungstensteel"></a><br>
+  <em>Hub storage units · Bronze, steel, aluminium, stainless steel, titanium and tungstensteel</em>
+</p>
+
+Steam and water hubs share six tiers of storage units, from bronze to tungstensteel. Each tier increases the capacity of both arrays.
+
+### Singularity Drilling Hub &amp; Remote Worker Nodes
+
+<p align="center">
+  <a href="README/renders/MTESingularityDrillingHub.png"><img src="README/renders/MTESingularityDrillingHub.png" height="290" alt="Singularity Drilling Hub"></a><br>
+  <em>Singularity Drilling Hub</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/RemoteWorkerNodes.png"><img src="README/renders/RemoteWorkerNodes.png" height="150" alt="奇点采矿节点与奇点钻井节点"></a><br>
-  <em>奇点采矿节点 · 奇点钻井节点</em>
+  <a href="README/renders/RemoteWorkerNodes.png"><img src="README/renders/RemoteWorkerNodes.png" height="150" alt="Singularity Mining & Drilling Nodes"></a><br>
+  <em>Singularity Mining Node · Singularity Drilling Node</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/drilling-zh.png"><img src="README/ui/drilling-zh.png" width="680" alt="奇点钻井枢纽终端界面"></a><br>
-  <em>远程作业监控 · 一键启停、调档、回传钻管与状态追踪</em>
+  <a href="README/ui/drilling-zh.png"><img src="README/ui/drilling-zh.png" width="680" alt="Singularity Drilling Hub Terminal UI"></a><br>
+  <em>Remote Worker Control · Start/Stop, Tier Upgrades &amp; Pipe Recovery</em>
 </p>
 
-以过热蒸汽驱动的跨维度远程采矿/钻井中枢：通过**奇点采矿节点（5 级升级）** 与**奇点钻井节点（4 级升级）** 自带远程区块加载，将散落各维度的矿石与地下流体直接回传主基地枢纽输出口。
+Superheated-steam cross-dimensional resource harvesting center pairing **Singularity Mining Nodes (5 upgrade tiers)** and **Singularity Drilling Nodes (4 upgrade tiers)** with built-in remote chunk loading.
 
 ---
 
 <a id="process"></a>
 
-## 地壳采掘与联合链路集成中心
+## Crust Excavation &amp; Joint Processing Center
 
-### 地壳蒸汽掘进机 · 地壳物质聚合器 · 地脉蒸汽热解机
+### Crust Steam Borer · Crust Matter Aggregator · Vein Steam Pyrolyzer
 
 <p align="center">
-  <a href="README/renders/MTECrustSteamBorer.png"><img src="README/renders/MTECrustSteamBorer.png" width="15%" alt="青铜级地壳蒸汽掘进机"></a>
-  <a href="README/renders/MTECrustSteamBorer-T2.png"><img src="README/renders/MTECrustSteamBorer-T2.png" width="15%" alt="钢级地壳蒸汽掘进机"></a>
-  <a href="README/renders/MTECrustSteamBorer-T3.png"><img src="README/renders/MTECrustSteamBorer-T3.png" width="15%" alt="铝级地壳蒸汽掘进机"></a>
-  <a href="README/renders/MTECrustSteamBorer-T4.png"><img src="README/renders/MTECrustSteamBorer-T4.png" width="15%" alt="不锈钢级地壳蒸汽掘进机"></a>
-  <a href="README/renders/MTECrustSteamBorer-T5.png"><img src="README/renders/MTECrustSteamBorer-T5.png" width="15%" alt="钛级地壳蒸汽掘进机"></a>
-  <a href="README/renders/MTECrustSteamBorer-T6.png"><img src="README/renders/MTECrustSteamBorer-T6.png" width="15%" alt="钨钢级地壳蒸汽掘进机"></a><br>
-  <em>地壳蒸汽掘进机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTECrustSteamBorer.png"><img src="README/renders/MTECrustSteamBorer.png" width="15%" alt="Bronze Crust Steam Borer"></a>
+  <a href="README/renders/MTECrustSteamBorer-T2.png"><img src="README/renders/MTECrustSteamBorer-T2.png" width="15%" alt="Steel Crust Steam Borer"></a>
+  <a href="README/renders/MTECrustSteamBorer-T3.png"><img src="README/renders/MTECrustSteamBorer-T3.png" width="15%" alt="Aluminium Crust Steam Borer"></a>
+  <a href="README/renders/MTECrustSteamBorer-T4.png"><img src="README/renders/MTECrustSteamBorer-T4.png" width="15%" alt="Stainless Steel Crust Steam Borer"></a>
+  <a href="README/renders/MTECrustSteamBorer-T5.png"><img src="README/renders/MTECrustSteamBorer-T5.png" width="15%" alt="Titanium Crust Steam Borer"></a>
+  <a href="README/renders/MTECrustSteamBorer-T6.png"><img src="README/renders/MTECrustSteamBorer-T6.png" width="15%" alt="Tungstensteel Crust Steam Borer"></a><br>
+  <em>Crust Steam Borer · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTECrustMatterAggregator.png"><img src="README/renders/MTECrustMatterAggregator.png" width="18%" alt="钢级地壳物质聚合器"></a>
-  <a href="README/renders/MTECrustMatterAggregator-T2.png"><img src="README/renders/MTECrustMatterAggregator-T2.png" width="18%" alt="铝级地壳物质聚合器"></a>
-  <a href="README/renders/MTECrustMatterAggregator-T3.png"><img src="README/renders/MTECrustMatterAggregator-T3.png" width="18%" alt="不锈钢级地壳物质聚合器"></a>
-  <a href="README/renders/MTECrustMatterAggregator-T4.png"><img src="README/renders/MTECrustMatterAggregator-T4.png" width="18%" alt="钛级地壳物质聚合器"></a>
-  <a href="README/renders/MTECrustMatterAggregator-T5.png"><img src="README/renders/MTECrustMatterAggregator-T5.png" width="18%" alt="钨钢级地壳物质聚合器"></a><br>
-  <em>地壳物质聚合器 · 钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTECrustMatterAggregator.png"><img src="README/renders/MTECrustMatterAggregator.png" width="18%" alt="Steel Crust Matter Aggregator"></a>
+  <a href="README/renders/MTECrustMatterAggregator-T2.png"><img src="README/renders/MTECrustMatterAggregator-T2.png" width="18%" alt="Aluminium Crust Matter Aggregator"></a>
+  <a href="README/renders/MTECrustMatterAggregator-T3.png"><img src="README/renders/MTECrustMatterAggregator-T3.png" width="18%" alt="Stainless Steel Crust Matter Aggregator"></a>
+  <a href="README/renders/MTECrustMatterAggregator-T4.png"><img src="README/renders/MTECrustMatterAggregator-T4.png" width="18%" alt="Titanium Crust Matter Aggregator"></a>
+  <a href="README/renders/MTECrustMatterAggregator-T5.png"><img src="README/renders/MTECrustMatterAggregator-T5.png" width="18%" alt="Tungstensteel Crust Matter Aggregator"></a><br>
+  <em>Crust Matter Aggregator · Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T1.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T1.png" width="15%" alt="青铜级地脉蒸汽热解机"></a>
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T2.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T2.png" width="15%" alt="钢级地脉蒸汽热解机"></a>
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T3.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T3.png" width="15%" alt="铝级地脉蒸汽热解机"></a>
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T4.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T4.png" width="15%" alt="不锈钢级地脉蒸汽热解机"></a>
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T5.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T5.png" width="15%" alt="钛级地脉蒸汽热解机"></a>
-  <a href="README/renders/MTEVeinSteamPyrolyzer-T6.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T6.png" width="15%" alt="钨钢级地脉蒸汽热解机"></a><br>
-  <em>地脉蒸汽热解机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T1.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T1.png" width="15%" alt="Bronze Vein Steam Pyrolyzer"></a>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T2.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T2.png" width="15%" alt="Steel Vein Steam Pyrolyzer"></a>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T3.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T3.png" width="15%" alt="Aluminium Vein Steam Pyrolyzer"></a>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T4.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T4.png" width="15%" alt="Stainless Steel Vein Steam Pyrolyzer"></a>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T5.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T5.png" width="15%" alt="Titanium Vein Steam Pyrolyzer"></a>
+  <a href="README/renders/MTEVeinSteamPyrolyzer-T6.png"><img src="README/renders/MTEVeinSteamPyrolyzer-T6.png" width="15%" alt="Tungstensteel Vein Steam Pyrolyzer"></a><br>
+  <em>Vein Steam Pyrolyzer · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
 
-**地壳蒸汽掘进机（T1–T6）** 按所在维度产出对应矿脉矿石；**地壳物质聚合器（T1–T5）** 支持跨维度定向聚合采矿；**地脉蒸汽热解机（T1–T6）** 可将流体反向回注地下，补充已有矿脉流体储量并支持三档热解芯片升级。
+**Crust Steam Borers (T1–T6)** extract dimension-specific ores; **Crust Matter Aggregators (T1–T5)** target cross-dimensional veins; **Vein Steam Pyrolyzers (T1–T6)** re-inject fluids underground to replenish existing fluid veins with T1–T3 upgrade chips.
 
-### 联合链路集成中心
-
-<p align="center">
-  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="580" alt="联合链路集成中心青铜主塔与第一扇区"></a><br>
-  <em>青铜主塔与第一扇区</em>
-</p>
+### Joint Link Integration Center
 
 <p align="center">
-  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" width="720" alt="联合链路集成中心钨钢六扇区全景"></a><br>
-  <em>钨钢主塔与六个完整合拢扇区</em>
+  <a href="README/renders/mineral-integration-center.png"><img src="README/renders/mineral-integration-center.png" width="580" alt="Bronze Tower and First Sector"></a><br>
+  <em>Bronze Central Tower &amp; First Sector</em>
 </p>
 
 <p align="center">
-  <a href="README/items/orecenter-crusher-3.webp"><img src="README/items/orecenter-crusher-3.webp" height="64" alt="粉碎机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/orecenter-washer-3.webp"><img src="README/items/orecenter-washer-3.webp" height="64" alt="洗矿机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/orecenter-centrifuge-3.webp"><img src="README/items/orecenter-centrifuge-3.webp" height="64" alt="离心机拓展模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/orecenter-dryer-3.webp"><img src="README/items/orecenter-dryer-3.webp" height="64" alt="蒸馏与脱水模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/orecenter-electrolyzer-3.webp"><img src="README/items/orecenter-electrolyzer-3.webp" height="64" alt="电解与搅拌模块包 III 级"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/orecenter-extractor-3.webp"><img src="README/items/orecenter-extractor-3.webp" height="64" alt="流体提取与浸洗模块包 III 级"></a><br>
-  <em>粉碎、洗矿、离心、蒸馏与脱水、电解与搅拌、流体提取与浸洗 · III 级拓展模块包</em>
+  <a href="README/renders/mineral-integration-center-T6.png"><img src="README/renders/mineral-integration-center-T6.png" width="720" alt="Full Six-Sector Tungstensteel Ring"></a><br>
+  <em>Tungstensteel Central Tower with Six Completed Sectors</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/process-graphs-zh.png"><img src="README/ui/process-graphs-zh.png" width="720" alt="联合链路集成中心图谱编排界面"></a><br>
-  <em>可视化加工图谱 · 多工序串联、实时性能与投入产出统计</em>
+  <a href="README/items/orecenter-crusher-3.webp"><img src="README/items/orecenter-crusher-3.webp" height="64" alt="Crusher Module Pack III"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-washer-3.webp"><img src="README/items/orecenter-washer-3.webp" height="64" alt="Washer Module Pack III"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-centrifuge-3.webp"><img src="README/items/orecenter-centrifuge-3.webp" height="64" alt="Centrifuge Module Pack III"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-dryer-3.webp"><img src="README/items/orecenter-dryer-3.webp" height="64" alt="Distillation & Dehydration Module Pack III"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-electrolyzer-3.webp"><img src="README/items/orecenter-electrolyzer-3.webp" height="64" alt="Electrolysis & Mixing Module Pack III"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/orecenter-extractor-3.webp"><img src="README/items/orecenter-extractor-3.webp" height="64" alt="Fluid Extraction & Bathing Module Pack III"></a><br>
+  <em>Tier III Expansion Module Packs · Crushing, Washing, Centrifuging, Distillation, Electrolysis &amp; Extraction</em>
 </p>
 
-环形多工序一站式加工巨构：支持青铜、钢、钛、钨钢四档主塔与六扇区扩展，通过 **12 种加工模块、4 种增幅模块（并行/速度/产物/节汽）与 1 种物流模块**在可视化图谱内编排矿物处理、石化、冶金与化工全流程。
+<p align="center">
+  <a href="README/ui/process-graphs-zh.png"><img src="README/ui/process-graphs-zh.png" width="720" alt="Process Graph Editor UI"></a><br>
+  <em>Visual Process Graphs · Multi-Step Chaining, Live Performance &amp; Throughput Stats</em>
+</p>
+
+Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel towers with up to six sectors. Combine **12 processing modules, 4 booster modules (parallel/speed/yield/steam-saving), and 1 logistics module** in a visual graph editor for ore processing, petrochemistry, metallurgy, and chemistry.
 
 ---
 
 <a id="singularity"></a>
 
-## 致密蒸汽、奇点科技与同位素核能双机
+## Dense Steam, Singularity Tech &amp; Isotope Processing
 
-### 热化学致密蒸汽发生系统 & 致密态蒸汽操控装置
+### Thermochemical Dense Steam Generator &amp; Dense State Manipulator
 
 <p align="center">
-  <a href="README/renders/MTEThermochemicalDenseSteamGenerator.png"><img src="README/renders/MTEThermochemicalDenseSteamGenerator.png" height="280" alt="热化学致密蒸汽发生系统"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTEDenseStateManipulator.png"><img src="README/renders/MTEDenseStateManipulator.png" height="280" alt="致密态蒸汽操控装置"></a><br>
-  <em>热化学致密蒸汽发生系统 · 致密态蒸汽操控装置</em>
+  <a href="README/renders/MTEThermochemicalDenseSteamGenerator.png"><img src="README/renders/MTEThermochemicalDenseSteamGenerator.png" height="280" alt="Thermochemical Dense Steam Generator"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTEDenseStateManipulator.png"><img src="README/renders/MTEDenseStateManipulator.png" height="280" alt="Dense State Manipulator"></a><br>
+  <em>Thermochemical Dense Steam Generator · Dense State Manipulator</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/tcds-efficiency-zh.png"><img src="README/ui/tcds-efficiency-zh.png" width="680" alt="TCDS 流量效率试算终端"></a><br>
-  <em>流量终端 · 实时试算燃料流量与燃烧效率曲线</em>
+  <a href="README/ui/tcds-efficiency-zh.png"><img src="README/ui/tcds-efficiency-zh.png" width="680" alt="TCDS Flow Efficiency Curve Terminal"></a><br>
+  <em>Flow Terminal · Real-Time Combustion Efficiency Curve</em>
 </p>
 
-**热化学致密蒸汽发生系统（TCDS）** 可同时燃烧燃气与燃油，内置流量效率曲线终端并支持 1000:1 致密蒸汽直出；**致密态蒸汽操控装置**以蒸汽纠缠奇点或临界奇点驱动普通/过热/超临界蒸汽与其 1000:1 致密形态之间的双向压缩与解压。
+**Thermochemical Dense Steam Generator (TCDS)** co-fires gas and liquid fuels with a live flow-efficiency terminal and direct 1000:1 dense steam output; **Dense State Manipulator** compresses and decompresses standard, superheated, and supercritical steam at 1000:1 using entangled or critical singularities.
 
-### 蒸汽奇点纠缠装置 & 临界纠缠奇点稳定装置
-
-<p align="center">
-  <a href="README/renders/MTESteamSingularityEntangler.png"><img src="README/renders/MTESteamSingularityEntangler.png" height="280" alt="蒸汽奇点纠缠装置"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTECriticalSingularityCompressor.png"><img src="README/renders/MTECriticalSingularityCompressor.png" height="280" alt="临界纠缠奇点稳定装置"></a><br>
-  <em>蒸汽奇点纠缠装置 · 临界纠缠奇点稳定装置</em>
-</p>
+### Steam Singularity Entangler &amp; Critical Singularity Stabilizer
 
 <p align="center">
-  <a href="README/ui/entangler-zh.png"><img src="README/ui/entangler-zh.png" width="680" alt="蒸汽奇点纠缠装置状态界面"></a><br>
-  <em>蒸汽奇点纠缠装置 · 热量、超限与失稳实时读数</em>
+  <a href="README/renders/MTESteamSingularityEntangler.png"><img src="README/renders/MTESteamSingularityEntangler.png" height="280" alt="Steam Singularity Entangler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTECriticalSingularityCompressor.png"><img src="README/renders/MTECriticalSingularityCompressor.png" height="280" alt="Critical Singularity Stabilizer"></a><br>
+  <em>Steam Singularity Entangler · Critical Singularity Stabilizer</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/stabilizer-zh.png"><img src="README/ui/stabilizer-zh.png" width="680" alt="临界纠缠奇点稳定装置状态界面"></a><br>
-  <em>临界纠缠奇点稳定装置 · 热量、超限、失稳与维度撕裂四项监控</em>
+  <a href="README/ui/entangler-zh.png"><img src="README/ui/entangler-zh.png" width="680" alt="Steam Singularity Entangler Status UI"></a><br>
+  <em>Steam Singularity Entangler · Heat, Overlimit &amp; Instability Telemetry</em>
 </p>
-
-**蒸汽奇点纠缠装置**消耗普通/过热/超临界蒸汽蓄热凝结**蒸汽纠缠奇点**（支持最高 500% 超限运行）；**临界纠缠奇点稳定装置**消耗致密蒸汽家族凝结**临界蒸汽纠缠奇点**，并引入失稳与维度撕裂双重指标管控。
-
-### 同位素奇点核能双机（NEW）
 
 <p align="center">
-  <a href="README/renders/MTEIsotopeSource.png"><img src="README/renders/MTEIsotopeSource.png" height="280" alt="奇点约束中子源"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTEFluidFuelReactor.png"><img src="README/renders/MTEFluidFuelReactor.png" height="280" alt="奇点约束流态燃料反应堆"></a><br>
-  <em>奇点约束中子源 · 奇点约束流态燃料反应堆</em>
+  <a href="README/ui/stabilizer-zh.png"><img src="README/ui/stabilizer-zh.png" width="680" alt="Critical Singularity Stabilizer Status UI"></a><br>
+  <em>Critical Singularity Stabilizer · Four-Axis Telemetry Including Dimensional Tearing</em>
 </p>
 
-全新同位素燃料制备与热力学循环产汽体系，横跨 **钍、铀、钚、硅岩、超能硅岩、泰伯利亚** 六大同位素家族：
+**Steam Singularity Entangler** condenses non-dense steam into **Steam Entangled Singularities** with up to 500% overlimit tuning; **Critical Singularity Stabilizer** condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
 
-- **奇点约束中子源**：采用清洁不锈钢外壳与加热线圈结构，以蒸汽奇点/临界奇点驱动中子通量场，对六大核燃料家族进行奇点辐照活化，产出受限液态燃料、临界受限燃料与同位素悬液，并配套专属视觉状态与中子源终端。
-- **奇点约束流态燃料反应堆**：56 × 45 × 56 巨型核能产汽反应堆，引入**重型辐射屏蔽壳体**、**奇点约束器**与**钛合金轴承座**三类专用结构方块及动态机械视觉；支持在反应堆终端内连续调节**热容（MJ）** 与**压强（MPa）** 运行点，自动结算暖机曲线、冷却剂循环与高通量蒸汽产出，并将乏燃料与废气送入闭环后处理（滤饼、萃取物与同位素回收）。
+### Nuclear Industry and Isotopes
+
+<p align="center">
+  <img src="README/renders/isotope-materials.png" width="84%" alt="Powders, suspensions and confined fuels from six isotope families">
+</p>
+
+Neutron and proton sources provide two irradiation paths across six fuel families — **thorium, uranium, plutonium, naquadah, naquadria and Tiberium**.
+The fluid fuel reactor generates steam, spent fuel yields recoverable isotopes, and the decay warehouse handles radioactive items and fluids.
+
+<p align="center">
+  <a href="README/renders/MTEIsotopeSource.png"><img src="README/renders/MTEIsotopeSource.png" width="35%" alt="Singularity-Confined Neutron Source"></a>
+  <a href="README/renders/MTEProtonSource.webp"><img src="README/renders/MTEProtonSource.webp" width="35%" alt="Singularity-Confined Proton Source"></a><br>
+  <em>Singularity-Confined Neutron Source · Singularity-Confined Proton Source</em>
+</p>
+
+<p align="center">
+  <a href="README/renders/MTEFluidFuelReactor.png"><img src="README/renders/MTEFluidFuelReactor.png" width="35%" alt="Singularity-Confined Fluid Fuel Reactor"></a>
+  <a href="README/renders/MTEDecayWarehouse.webp"><img src="README/renders/MTEDecayWarehouse.webp" width="35%" alt="Singularity-Altered Radioactive Decay Warehouse"></a><br>
+  <em>Singularity-Confined Fluid Fuel Reactor · Singularity-Altered Radioactive Decay Warehouse</em>
+</p>
+
+<p align="center">
+  <a href="README/renders/reactor-shielding.webp"><img src="README/renders/reactor-shielding.webp" width="18%" alt="Heavy Radiation Shielding"></a>
+  <a href="README/renders/reactor-confinement.webp"><img src="README/renders/reactor-confinement.webp" width="18%" alt="Singularity Confinement Unit"></a>
+  <a href="README/renders/reactor-bearing.webp"><img src="README/renders/reactor-bearing.webp" width="18%" alt="Titanium Alloy Bearing Housing"></a><br>
+  <em>Heavy Radiation Shielding · Singularity Confinement Unit · Titanium Alloy Bearing Housing</em>
+</p>
 
 ---
 
 <a id="prosperity"></a>
 
-## 繁荣时代：探索维度、六流体产线与便携武器
+## Age of Prosperity: Dimension, Six Fluid Lines &amp; Portable Weapons
 
-### 时空校准与繁荣维度
+### Spacetime Calibration &amp; Exploration
 
 <p align="center">
-  <a href="README/Prosperity-Landscape.png"><img src="README/Prosperity-Landscape.png" width="760" alt="繁荣维度暮色奇观"></a><br>
-  <em>繁荣维度 · 暮色下悬空的断裂环形巨构</em>
+  <a href="README/Prosperity-Landscape.png"><img src="README/Prosperity-Landscape.png" width="760" alt="Prosperity Dimension Landscape"></a><br>
+  <em>Age of Prosperity · Fractured Ring Megastructures at Dusk</em>
 </p>
 
 <p align="center">
-  <a href="README/Prosperity-Ruins.png"><img src="README/Prosperity-Ruins.png" width="760" alt="繁荣维度机械遗址"></a><br>
-  <em>机械遗址 · 守卫列队与可互动机关遭遇</em>
+  <a href="README/Prosperity-Ruins.png"><img src="README/Prosperity-Ruins.png" width="760" alt="Prosperity Mechanical Ruins"></a><br>
+  <em>Mechanical Ruins · Guardian Formations &amp; Interactive Encounters</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/Spacetime-Singularity-Altar.png"><img src="README/renders/Spacetime-Singularity-Altar.png" height="280" alt="时空奇点祭坛"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTESpacetimeSingularityCalibration.png"><img src="README/renders/MTESpacetimeSingularityCalibration.png" height="280" alt="时空奇点校准工程"></a><br>
-  <em>时空奇点祭坛 · 时空奇点校准工程</em>
+  <a href="README/renders/Spacetime-Singularity-Altar.png"><img src="README/renders/Spacetime-Singularity-Altar.png" height="280" alt="Spacetime Singularity Altar"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MTESpacetimeSingularityCalibration.png"><img src="README/renders/MTESpacetimeSingularityCalibration.png" height="280" alt="Spacetime Singularity Calibration Engineering"></a><br>
+  <em>Spacetime Singularity Altar · Spacetime Singularity Calibration Engineering</em>
 </p>
 
-通过**时空奇点祭坛**与**时空奇点校准工程**进入独立探索维度——**繁荣时代**，配套**时空锚定信标**与**测绘罗盘**。维度涵盖草原、森林、荒漠、沼泽与**枯竭河床**五大群系，散布着可互动机械遗址与独立遭遇战。
+Enter the **Prosperity** dimension via the **Spacetime Singularity Altar** and **Spacetime Singularity Calibration Engineering**, equipped with the **Spacetime Anchor Beacon** and **Survey Compass**, spanning five biomes (Plains, Forest, Desert, Swamp, and **Dry Riverbed**) filled with mechanical ruins and encounters.
 
 <p align="center">
-  <a href="README/ui/journal-zh.png"><img src="README/ui/journal-zh.png" width="660" alt="繁荣时代历史书界面"></a><br>
-  <em>《繁荣时代历史》 · 随探索进度解锁纪年故事与奖励</em>
+  <a href="README/ui/journal-zh.png"><img src="README/ui/journal-zh.png" width="660" alt="History of the Age of Prosperity Journal UI"></a><br>
+  <em>History of the Age of Prosperity · Chronicle Pages &amp; Progression Rewards</em>
 </p>
 
 <p align="center">
-  <a href="README/items/lore-brass_chronicle.webp"><img src="README/items/lore-brass_chronicle.webp" height="60" alt="黄铜纪年片"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-bridge_pass.webp"><img src="README/items/lore-bridge_pass.webp" height="60" alt="断桥通行令"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-broken_edict.webp"><img src="README/items/lore-broken_edict.webp" height="60" alt="断诏"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-cold_furnace_ember.webp"><img src="README/items/lore-cold_furnace_ember.webp" height="60" alt="熄炉余烬"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-cracked_sighting_lens.webp"><img src="README/items/lore-cracked_sighting_lens.webp" height="60" alt="裂弦观测镜"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-foundry_heart_fragment.webp"><img src="README/items/lore-foundry_heart_fragment.webp" height="60" alt="铸造炉心残片"></a><br>
-  <a href="README/items/lore-resonant_clapper.webp"><img src="README/items/lore-resonant_clapper.webp" height="60" alt="共振钟舌"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-webbed_shuttle.webp"><img src="README/items/lore-webbed_shuttle.webp" height="60" alt="织网梭芯"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-old_crown.webp"><img src="README/items/lore-old_crown.webp" height="60" alt="旧日王冠"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-rail_repair_token.webp"><img src="README/items/lore-rail_repair_token.webp" height="60" alt="轨修工具签"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-sky_ritual_foil.webp"><img src="README/items/lore-sky_ritual_foil.webp" height="60" alt="天庭仪式薄片"></a>&nbsp;&nbsp;
-  <a href="README/items/lore-pump_valve_core.webp"><img src="README/items/lore-pump_valve_core.webp" height="60" alt="旧泵阀芯"></a><br>
-  <em>繁荣时代 12 件史料信物</em>
+  <a href="README/items/lore-brass_chronicle.webp"><img src="README/items/lore-brass_chronicle.webp" height="60" alt="Brass Chronicle"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-bridge_pass.webp"><img src="README/items/lore-bridge_pass.webp" height="60" alt="Bridge Pass"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-broken_edict.webp"><img src="README/items/lore-broken_edict.webp" height="60" alt="Broken Edict"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-cold_furnace_ember.webp"><img src="README/items/lore-cold_furnace_ember.webp" height="60" alt="Cold Furnace Ember"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-cracked_sighting_lens.webp"><img src="README/items/lore-cracked_sighting_lens.webp" height="60" alt="Cracked Sighting Lens"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-foundry_heart_fragment.webp"><img src="README/items/lore-foundry_heart_fragment.webp" height="60" alt="Foundry Heart Fragment"></a><br>
+  <a href="README/items/lore-resonant_clapper.webp"><img src="README/items/lore-resonant_clapper.webp" height="60" alt="Resonant Clapper"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-webbed_shuttle.webp"><img src="README/items/lore-webbed_shuttle.webp" height="60" alt="Webbed Shuttle"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-old_crown.webp"><img src="README/items/lore-old_crown.webp" height="60" alt="Old Crown"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-rail_repair_token.webp"><img src="README/items/lore-rail_repair_token.webp" height="60" alt="Rail Repair Token"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-sky_ritual_foil.webp"><img src="README/items/lore-sky_ritual_foil.webp" height="60" alt="Sky Ritual Foil"></a>&nbsp;&nbsp;
+  <a href="README/items/lore-pump_valve_core.webp"><img src="README/items/lore-pump_valve_core.webp" height="60" alt="Pump Valve Core"></a><br>
+  <em>12 Relics of the Age of Prosperity</em>
 </p>
 
-探索遗址可收集 **12 件史料信物**并解锁 **《繁荣时代历史》** 纪年书页与进度奖励。
+Collect **12 historical relics** across ruins to unlock chronicle chapters and progression rewards inside the **History of the Age of Prosperity** journal.
 
-### 六条流体工业线
+### Six Fluid Processing Lines
 
-- **荒原叹息**：冷凝、蒸馏与矿物母液，主产工业酸类与酸气伴生矿物。
-- **浓稠油污**：热化、脱硫、重整与分馏，产出燃料与有机化工原料。
-- **金属风沙**：湿捕集、滤饼与稀资源支线，回收钽铁矿、铂族金属、稀土与镓钼铟。
-- **枯竭气息**：净化、分馏与残渣处理，提取气体与微量金属。
-- **三途余汽**：凝液蒸馏产出氟与氢氟酸、含矿支线回收萤石，有机支线结合真菌悬液产出邻苯二甲酸、丁醇、乙酸、乙醇与黄腐酸。
-- **至暗泥泞**：均质与植物净液支线，主产肥料、纤维与生物质。
+- **Wasteland Sigh**: Acid synthesis and acid-associated mineral liquors.
+- **Thick Oil Sludge**: Thermal cracking, desulfurization, reforming, and organic petrochemicals.
+- **Metallic Sandstorm**: Wet capture, filter cakes, and rare-resource chains yielding Tantalite, Platinum Group Metals, Rare Earths, Ga/Mo/In, and Boric Acid.
+- **Depleted Breath**: Gas fractionation and trace-metal residues.
+- **Stygian Vapor**: Fluorine &amp; hydrofluoric acid distillation, Fluorite recovery, and fungal organic synthesis (phthalic acid, butanol, acetic acid, ethanol, fulvic acid).
+- **Abyssal Mire**: Homogenization and botanical filtrates for fertilizers, fibers, and biomass.
 
-### 便携武器体系
+### Portable Weapons
 
 <p align="center">
-  <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12 转膛机枪"></a>
-  <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20 便携机炮"></a>
-  <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04 便携榴弹发射器"></a>
-  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="107工程-奇点控制器"></a><br>
-  <em>LM12 · T20 · QLZ04 · 107 工程-奇点控制器</em>
+  <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12"></a>
+  <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20"></a>
+  <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04"></a>
+  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="Project 107 Singularity Controller"></a><br>
+  <em>LM12 · T20 · QLZ04 · Project 107 Singularity Controller</em>
 </p>
 
-包含 **LM12 转膛机枪（LV）**、**T20 便携机炮（MV）**、**QLZ04 便携榴弹发射器（HV）** 与 **107 工程-奇点控制器（EV）** 四款多模式便携武器，配套普通/LuV 自恢复拟态弹药包、自定义 HUD 以及穿甲、燃烧、空尖、弹药节约与 107 专属五种奇点附魔（破坏、扩散、持续、撕裂、淬灭）。
+Four multi-mode portable weapons—**LM12 Rotary Machine Gun (LV)**, **T20 Portable Autocannon (MV)**, **QLZ04 Portable Grenade Launcher (HV)**, and **Project 107 Singularity Controller (EV)**—with standard and self-regenerating LuV Mimetic ammo packs, custom HUD telemetry, standard weapon enchantments, and five exclusive singularity enchantments for Project 107.
 
 ---
 
 <a id="critical"></a>
 
-## 临界工程与拟态织机
+## Critical Engineering &amp; Mimetic Loom
 
 <p align="center">
-  <a href="README/renders/critical-solar.png"><img src="README/renders/critical-solar.png" height="380" alt="维度辐照耦合锅炉"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/critical-turbine.png"><img src="README/renders/critical-turbine.png" height="380" alt="超临界蒸汽脉冲动力核心"></a><br>
-  <em>维度辐照耦合锅炉 · 超临界蒸汽脉冲动力核心</em>
+  <a href="README/renders/critical-solar.png"><img src="README/renders/critical-solar.png" height="380" alt="Dimensional Irradiation Coupled Boiler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/critical-turbine.png"><img src="README/renders/critical-turbine.png" height="380" alt="Supercritical Steam Pulse Power Core"></a><br>
+  <em>Dimensional Irradiation Coupled Boiler · Supercritical Steam Pulse Power Core</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/critical-battery.png"><img src="README/renders/critical-battery.png" height="380" alt="多相热化学反应核心"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/critical-sun.png"><img src="README/renders/critical-sun.png" height="380" alt="人工恒星约束核心"></a><br>
-  <em>多相热化学反应核心 · 人工恒星约束核心</em>
+  <a href="README/renders/critical-battery.png"><img src="README/renders/critical-battery.png" height="380" alt="Multiphase Thermochemical Reaction Core"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/critical-sun.png"><img src="README/renders/critical-sun.png" height="380" alt="Artificial Star Confinement Core"></a><br>
+  <em>Multiphase Thermochemical Reaction Core · Artificial Star Confinement Core</em>
 </p>
 
-四座后期超级临界巨构：**维度辐照耦合锅炉**（双路径产汽与粉末辐照，维持维度永夜）、**超临界蒸汽脉冲动力核心**（整批混合吞吐六种蒸汽直供团队无线电网）、**多相热化学反应核心**（2–9 组分多相燃料精准配比反应）与**人工恒星约束核心**（点火维持热态并高速执行原生聚变配方）。
+Four endgame critical megastructures: **Dimensional Irradiation Coupled Boiler** (dual-path steam &amp; powder irradiation with perpetual night), **Supercritical Steam Pulse Power Core** (mixed six-steam batch power directly to the team wireless EU grid), **Multiphase Thermochemical Reaction Core** (2–9 component multiphase fuel combustion), and **Artificial Star Confinement Core** (ignited high-throughput native fusion).
 
-### 拟态织机
-
-<p align="center">
-  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="640" alt="拟态织机全景"></a><br>
-  <em>拟态织机 · 临界巨构专属建造、修复与拆除工程母机</em>
-</p>
+### Mimetic Loom
 
 <p align="center">
-  <a href="README/ui/loom-pouring-zh.png"><img src="README/ui/loom-pouring-zh.png" width="660" alt="拟态织机地基灌注进度"></a><br>
-  <em>地基灌注监视 · 1,024 细格实时计时与供料进度</em>
+  <a href="README/renders/critical-loom.png"><img src="README/renders/critical-loom.png" width="640" alt="Mimetic Loom Overview"></a><br>
+  <em>Mimetic Loom · Automated Foundation Pouring, Tiered Assembly &amp; Repair</em>
 </p>
 
 <p align="center">
-  <a href="README/ui/loom-body-zh.png"><img src="README/ui/loom-body-zh.png" width="660" alt="拟态织机主体施工进度"></a><br>
-  <em>分层施工监视 · 底座、主体与设备阶段进度一目了然</em>
+  <a href="README/ui/loom-pouring-zh.png"><img src="README/ui/loom-pouring-zh.png" width="660" alt="Foundation Pouring Progress UI"></a><br>
+  <em>Foundation Pouring · 1,024 Sub-Cell Grid &amp; Real-Time Timers</em>
 </p>
 
-临界巨构由**拟态织机**负责全自动地基灌注、逐层搭建、结构修复与安全拆除。
+<p align="center">
+  <a href="README/ui/loom-body-zh.png"><img src="README/ui/loom-body-zh.png" width="660" alt="Body Assembly Monitor UI"></a><br>
+  <em>Body Construction Monitor · Stage-by-Stage Block Progress</em>
+</p>
+
+The **Mimetic Loom** automates foundation pouring, staged assembly, structural repair, and safe dismantling for all critical megastructures.
 
 ---
 
-## 单方块节点、专用仓室与临界 ME 接口
+## Single-Block Nodes, Dedicated Hatches &amp; Critical ME Ports
 
 <p align="center">
-  <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="三档蒸汽缓存节点"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" height="130" alt="三档通用流体缓存节点"></a><br>
-  <em>蒸汽缓存节点 · 通用流体缓存节点</em>
+  <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="Steam Cache Nodes"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" height="130" alt="Universal Fluid Cache Nodes"></a><br>
+  <em>Steam Cache Nodes · Universal Fluid Cache Nodes</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/SingularitySteamHatches.png"><img src="README/renders/SingularitySteamHatches.png" height="145" alt="奇点蒸汽仓室"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/SingularityFluidHatches.png"><img src="README/renders/SingularityFluidHatches.png" height="145" alt="奇点流体仓室"></a><br>
-  <em>奇点蒸汽仓室 · 奇点流体仓室（橙色输入，紫色输出）</em>
+  <a href="README/renders/SingularitySteamHatches.png"><img src="README/renders/SingularitySteamHatches.png" height="145" alt="Singularity Steam Hatches"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/SingularityFluidHatches.png"><img src="README/renders/SingularityFluidHatches.png" height="145" alt="Singularity Fluid Hatches"></a><br>
+  <em>Singularity Steam Hatches · Singularity Fluid Hatches (Orange Input, Purple Output)</em>
 </p>
 
-提供普通/强化/超压三档蒸汽与通用流体缓存节点，以及橙色输入/紫色输出的奇点蒸汽与奇点流体仓室。
+Standard, Reinforced, and Overpressure cache nodes for steam and universal fluids, paired with color-coded Singularity Input (orange) and Output (purple) hatches.
 
 <p align="center">
-  <a href="README/renders/SteamHatches.png"><img src="README/renders/SteamHatches.png" height="125" alt="蒸汽与枢纽仓室"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/PressureSteamHatches.png"><img src="README/renders/PressureSteamHatches.png" height="125" alt="耐压蒸汽仓室"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/CoolingHatches.png"><img src="README/renders/CoolingHatches.png" height="125" alt="蒸汽冷却仓室"></a><br>
-  <em>蒸汽/枢纽仓室 · 耐压蒸汽仓室 · 冷却仓室</em>
+  <a href="README/renders/SteamHatches.png"><img src="README/renders/SteamHatches.png" height="125" alt="Steam & Hub Hatches"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/PressureSteamHatches.png"><img src="README/renders/PressureSteamHatches.png" height="125" alt="Pressure Steam Hatches"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CoolingHatches.png"><img src="README/renders/CoolingHatches.png" height="125" alt="Steam Cooling Hatches"></a><br>
+  <em>Steam/Hub Hatches · Pressure Steam Hatches · Cooling Hatches</em>
 </p>
 
 <p align="center">
-  <a href="README/renders/OverpressureTurbineHatch.png"><img src="README/renders/OverpressureTurbineHatch.png" height="135" alt="巨型超压蒸汽输入仓"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" height="135" alt="巨型空气输入仓"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" height="135" alt="蒸馏水仓"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="红石仓"></a><br>
-  <em>巨型超压蒸汽输入仓 · 巨型空气输入仓 · 蒸馏水仓 · 红石信号仓</em>
+  <a href="README/renders/OverpressureTurbineHatch.png"><img src="README/renders/OverpressureTurbineHatch.png" height="135" alt="Mega Overpressure Steam Input Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" height="135" alt="Mega Air Input Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" height="135" alt="Distilled Water Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="Redstone Signal Hatch"></a><br>
+  <em>Mega Overpressure Steam Hatch · Mega Air Hatch · Distilled Water Hatch · Redstone Signal Hatch</em>
 </p>
 
-覆盖蒸汽/枢纽进出仓、耐压蒸汽仓、冷却与耐压冷却仓、巨型超压蒸汽输入仓、巨型空气输入仓、蒸馏水仓，以及可按效率/输出/消耗/运行状态输出信号的**红石信号仓**。
+Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatches, Mega Overpressure Steam Input Hatch, Mega Air Input Hatch, Distilled Water Hatch, and programmable **Redstone Signal Hatch**.
 
 <p align="center">
-  <a href="README/renders/CriticalMEInputHatch.png"><img src="README/renders/CriticalMEInputHatch.png" height="135" alt="临界存储输入仓（ME）"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/CriticalMEInputBus.png"><img src="README/renders/CriticalMEInputBus.png" height="135" alt="临界存储输入总线（ME）"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/CriticalMEOutputHatch.png"><img src="README/renders/CriticalMEOutputHatch.png" height="135" alt="临界存储输出仓（ME）"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/CriticalMEOutputBus.png"><img src="README/renders/CriticalMEOutputBus.png" height="135" alt="临界存储输出总线（ME）"></a><br>
-  <em>UHV 临界 ME 仓室 · 存储输入仓 · 存储输入总线 · 存储输出仓 · 存储输出总线</em>
+  <a href="README/renders/CriticalMEInputHatch.png"><img src="README/renders/CriticalMEInputHatch.png" height="135" alt="Critical ME Input Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEInputBus.png"><img src="README/renders/CriticalMEInputBus.png" height="135" alt="Critical ME Input Bus"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEOutputHatch.png"><img src="README/renders/CriticalMEOutputHatch.png" height="135" alt="Critical ME Output Hatch"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/CriticalMEOutputBus.png"><img src="README/renders/CriticalMEOutputBus.png" height="135" alt="Critical ME Output Bus"></a><br>
+  <em>UHV Critical ME Ports · Input Hatch · Input Bus · Output Hatch · Output Bus</em>
 </p>
 
-**UHV 临界 ME 仓室**支持逐槽长整型上限与离线产物缓存，并向下兼容普通多方块机器。
+**UHV Critical ME Ports** support per-slot `long` input limits, offline output buffering, and full compatibility with standard multiblocks.
 
 ---
 
-## 终端、芯片、催化剂与任务线
+## Terminal, Upgrade Chips, Catalysts &amp; Questline
 
 <p align="center">
-  <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="机器终端"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/SteamEntangledSingularity.webp"><img src="README/items/SteamEntangledSingularity.webp" height="64" alt="蒸汽纠缠奇点"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/HubSingularityChip.webp"><img src="README/items/HubSingularityChip.webp" height="64" alt="枢纽奇点升级芯片"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/items/ReinforcedHubSingularityChip.webp"><img src="README/items/ReinforcedHubSingularityChip.webp" height="64" alt="强化奇点枢纽升级芯片"></a><br>
-  <em>机器终端 · 蒸汽纠缠奇点 · 两种枢纽奇点升级芯片</em>
+  <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="Machine Terminal"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/SteamEntangledSingularity.webp"><img src="README/items/SteamEntangledSingularity.webp" height="64" alt="Steam Entangled Singularity"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/HubSingularityChip.webp"><img src="README/items/HubSingularityChip.webp" height="64" alt="Hub Singularity Chip"></a>&nbsp;&nbsp;&nbsp;
+  <a href="README/items/ReinforcedHubSingularityChip.webp"><img src="README/items/ReinforcedHubSingularityChip.webp" height="64" alt="Reinforced Hub Singularity Chip"></a><br>
+  <em>Machine Terminal · Steam Entangled Singularity · Hub Singularity Chips</em>
 </p>
 
-**机器终端**记忆最近访问的 **32 台机器**，支持跨维度远程查看与调控枢纽、节点及各类专用终端；**枢纽奇点芯片**与**强化奇点芯片**解锁枢纽跨维度节点绑定与容量倍率。
+**Machine Terminal** tracks your 32 most recently visited machines for cross-dimensional monitoring and hub control; **Hub Singularity Chips** unlock cross-dimensional node linking and capacity multipliers.
 
 <p align="center">
-  <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="蒸汽轮机循环超限芯片"></a>&nbsp;&nbsp;
-  <a href="README/items/GeothermalOverheatChip.webp"><img src="README/items/GeothermalOverheatChip.webp" height="60" alt="地热过热芯片"></a>&nbsp;&nbsp;
-  <a href="README/items/RareGasSeparationChip.webp"><img src="README/items/RareGasSeparationChip.webp" height="60" alt="稀有气体分离芯片"></a>&nbsp;&nbsp;
-  <a href="README/items/TcdsBoostChip.webp"><img src="README/items/TcdsBoostChip.webp" height="60" alt="致密蒸汽芯片"></a>&nbsp;&nbsp;
-  <a href="README/items/VeinPyrolyzerChip_T1.webp"><img src="README/items/VeinPyrolyzerChip_T1.webp" height="60" alt="地脉热解机芯片 T1"></a>&nbsp;&nbsp;
-  <a href="README/items/VeinPyrolyzerChip_T2.webp"><img src="README/items/VeinPyrolyzerChip_T2.webp" height="60" alt="地脉热解机芯片 T2"></a>&nbsp;&nbsp;
-  <a href="README/items/VeinPyrolyzerChip_T3.webp"><img src="README/items/VeinPyrolyzerChip_T3.webp" height="60" alt="地脉热解机芯片 T3"></a><br>
-  <em>轮机超限、地热过热、稀有气体、致密蒸汽与地脉热解芯片（T1–T3）</em>
+  <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="Turbine Overlimit Chip"></a>&nbsp;&nbsp;
+  <a href="README/items/GeothermalOverheatChip.webp"><img src="README/items/GeothermalOverheatChip.webp" height="60" alt="Geothermal Overheat Chip"></a>&nbsp;&nbsp;
+  <a href="README/items/RareGasSeparationChip.webp"><img src="README/items/RareGasSeparationChip.webp" height="60" alt="Rare Gas Separation Chip"></a>&nbsp;&nbsp;
+  <a href="README/items/TcdsBoostChip.webp"><img src="README/items/TcdsBoostChip.webp" height="60" alt="Dense Steam Chip"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T1.webp"><img src="README/items/VeinPyrolyzerChip_T1.webp" height="60" alt="Vein Pyrolyzer Chip T1"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T2.webp"><img src="README/items/VeinPyrolyzerChip_T2.webp" height="60" alt="Vein Pyrolyzer Chip T2"></a>&nbsp;&nbsp;
+  <a href="README/items/VeinPyrolyzerChip_T3.webp"><img src="README/items/VeinPyrolyzerChip_T3.webp" height="60" alt="Vein Pyrolyzer Chip T3"></a><br>
+  <em>Turbine, Geothermal, Rare Gas, Dense Steam &amp; Vein Pyrolyzer Chips (T1–T3)</em>
 </p>
 
-配套轮机循环超限、地热过热、稀有气体分离、致密蒸汽直出与三档地脉热解升级芯片。
+Dedicated upgrade chips for Turbine Overlimit, Geothermal Overheat, Rare Gas Separation, TCDS Dense Steam, and Vein Pyrolyzers (T1–T3).
 
 <p align="center">
-  <a href="README/items/AmmoniaCatalystNickel.webp"><img src="README/items/AmmoniaCatalystNickel.webp" height="60" alt="镍基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystPlatinum.webp"><img src="README/items/AmmoniaCatalystPlatinum.webp" height="60" alt="铂基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystUranium.webp"><img src="README/items/AmmoniaCatalystUranium.webp" height="60" alt="铀基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystOsmium.webp"><img src="README/items/AmmoniaCatalystOsmium.webp" height="60" alt="锇基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystFeCo.webp"><img src="README/items/AmmoniaCatalystFeCo.webp" height="60" alt="铁钴基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystRuthenium.webp"><img src="README/items/AmmoniaCatalystRuthenium.webp" height="60" alt="钌基催化剂"></a>&nbsp;&nbsp;
-  <a href="README/items/AmmoniaCatalystQuantum.webp"><img src="README/items/AmmoniaCatalystQuantum.webp" height="60" alt="量子基催化剂"></a><br>
-  <em>7 档制氨催化剂 · 镍、铂、铀、锇、铁钴、钌、量子</em>
+  <a href="README/items/AmmoniaCatalystNickel.webp"><img src="README/items/AmmoniaCatalystNickel.webp" height="60" alt="Nickel Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystPlatinum.webp"><img src="README/items/AmmoniaCatalystPlatinum.webp" height="60" alt="Platinum Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystUranium.webp"><img src="README/items/AmmoniaCatalystUranium.webp" height="60" alt="Uranium Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystOsmium.webp"><img src="README/items/AmmoniaCatalystOsmium.webp" height="60" alt="Osmium Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystFeCo.webp"><img src="README/items/AmmoniaCatalystFeCo.webp" height="60" alt="Fe-Co Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystRuthenium.webp"><img src="README/items/AmmoniaCatalystRuthenium.webp" height="60" alt="Ruthenium Catalyst"></a>&nbsp;&nbsp;
+  <a href="README/items/AmmoniaCatalystQuantum.webp"><img src="README/items/AmmoniaCatalystQuantum.webp" height="60" alt="Quantum Catalyst"></a><br>
+  <em>7 Ammonia Catalysts · Nickel to Quantum</em>
 </p>
 
-制氨工厂配备从镍基到量子基共 7 档催化剂；同时模组内置 **BetterQuesting 101 题双语任务线**，串联青铜基地、跨维度枢纽、联合链路、繁荣远征与临界工程全流程。
+Seven tiers of Ammonia Plant catalysts from Nickel to Quantum, paired with **101 bilingual BetterQuesting quests** spanning Bronze foundations through Prosperity exploration and Critical Engineering.
 
 ---
 
-## 许可与致谢
+## License &amp; Credits
 
-代码采用 [AGPLv3](LICENSE) 及[合理附加条款](AGPL-ADDITIONAL-TERMS.zh-CN.md)，指定独立素材采用 [CC BY-NC-ND 4.0](ASSET-LICENSE.zh-CN.md)。两项许可自 v2.1.37 起分别适用，既有有效授权不受影响。[署名、第三方例外与合规声明](NOTICE.zh-CN.md) · [素材范围](LICENSES/asset-scope.json)
+Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.1.37; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
 
-部分结构图使用了 [Modernity-GTNH](https://github.com/ModernityGTNH/Modernity-GTNH) 材质包，特别感谢其作者带来的出色视觉体验！[材质包下载](https://github.com/ModernityGTNH/Modernity-GTNH/releases)
+Selected structure renders use the [Modernity-GTNH](https://github.com/ModernityGTNH/Modernity-GTNH) resource pack—special thanks to its author for the outstanding visuals! [Download Resource Pack](https://github.com/ModernityGTNH/Modernity-GTNH/releases)
 
-感谢 GTNH 团队、MyCTMLib 的作者和所有参与测试的玩家。
+Thanks to the GTNH team, the author of MyCTMLib, and all playtesters.
