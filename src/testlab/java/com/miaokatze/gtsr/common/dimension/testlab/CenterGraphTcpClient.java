@@ -981,7 +981,12 @@ public final class CenterGraphTcpClient {
         String sanitized = CenterAdmissionFault
             .sanitizeSummaryCode("java.lang.RuntimeException: raw_secret\n\tat Foo.bar(Foo.java:10)");
         CenterGraphTcpFixture.require(
-            label != null && label.startsWith("Fault:")
+            net.minecraft.util.StatCollector.canTranslate(summaryCode)
+                && net.minecraft.util.StatCollector
+                    .translateToLocalFormatted(
+                        "gtsr.ore_center.status.pill.fault",
+                        net.minecraft.util.StatCollector.translateToLocal(summaryCode))
+                    .equals(label)
                 && !label.contains("Exception")
                 && !label.contains("java.")
                 && (tooltip == null || (!tooltip.contains("\tat ") && !tooltip.contains("Exception")))
@@ -991,6 +996,14 @@ public final class CenterGraphTcpClient {
                 && !sanitized.contains("RuntimeException")
                 && !sanitized.contains("Foo.java"),
             "Live quarantine banner or fault summary leaked raw stacktrace: label=" + label + ", code=" + summaryCode);
+        Method diagnostic = opText.getDeclaredMethod("nativeDiagnosticLine", NBTTagCompound.class);
+        diagnostic.setAccessible(true);
+        String nativeLine = (String) diagnostic.invoke(null, liveTerminal);
+        CenterGraphTcpFixture.require(
+            nativeLine.contains(net.minecraft.util.StatCollector.translateToLocal(summaryCode))
+                && !nativeLine.contains("Exception")
+                && !nativeLine.contains("java."),
+            "Controller and terminal must display the same translated fault");
         verifiedFaultBanner = true;
     }
 

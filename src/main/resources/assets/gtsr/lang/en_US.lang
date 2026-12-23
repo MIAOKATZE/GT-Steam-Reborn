@@ -4704,7 +4704,7 @@ gtsr.structurelib.channel.ore_center_sectors.desc=Integrated Process Center sect
 gtsr.ore_center.structure.tier=Master channel: 1 bronze, 2 steel, 3 aluminium, 4 stainless steel, 5 titanium, 6 tungsten steel.
 gtsr.ore_center.structure.sectors=ore_center_sectors sets 1–6 sectors. Default: 1.
 gtsr.ore_center.structure.required_ports=At least one item input bus and one item output bus.
-gtsr.ore_center.structure.optional_ports=Accepts steam hatches, coolers, standard and multi-amp energy hatches, and ME ports.
+gtsr.ore_center.structure.optional_ports=Supports standard and multi-amp Energy Hatches, Laser Targets, steam hatches, coolers and ME ports.
 gtsr.ore_center.structure.pipeless_supply=GTNL Pipeless Steam and Pipeless Jetstream Hatches can supply steam.
 item.ore_integration_module.shell-1.name=Bronze Module Crate Shell I
 item.ore_integration_module.crusher-1.name=Crusher Expansion Module Pack I
@@ -4913,12 +4913,12 @@ gtsr.ore_center.graph.calc.row.0=Fixed processing period
 gtsr.ore_center.graph.calc.row.1=Batch steam
 gtsr.ore_center.graph.calc.row.2=Batch energy
 gtsr.ore_center.graph.calc.row.3=Input power
-gtsr.ore_center.graph.calc.row.4=Base P / used / idle
+gtsr.ore_center.graph.calc.row.4=Powered / used / idle
 gtsr.ore_center.graph.calc.formula.0=Unbatched machine time=max(10,ceil(t)); standard short batch window=200t, using raw t for capacity
 gtsr.ore_center.graph.calc.formula.1=Batch steam = processing + upkeep. Dense steam reduces this by 20% before density conversion.
 gtsr.ore_center.graph.calc.formula.2=Each module sets its processing EU rate. Upkeep is based on the planned time.
-gtsr.ore_center.graph.calc.formula.3=Size the power input for the actual peak demand per tick.
-gtsr.ore_center.graph.calc.formula.4=Base P keeps host, logistics and parallel boosts; batching does not increase P
+gtsr.ore_center.graph.calc.formula.3=Input power is the combined rating of all energy inputs.
+gtsr.ore_center.graph.calc.formula.4=Power and machine capacity limit parallelism. Batch mode adds serial runs.
 gtsr.ore_center.graph.source=Inventory / NEI
 gtsr.ore_center.graph.source.return=Back to Properties
 gtsr.ore_center.graph.source.pack=Inventory
@@ -4985,7 +4985,7 @@ gtsr.ore_center.graph.terminal.trial_blocked_module=Blocked: missing required mo
 gtsr.ore_center.graph.terminal.trial_blocked_fluid=Blocked: missing required recipe fluid (%s).
 gtsr.ore_center.graph.terminal.trial_blocked_heat=Blocked: insufficient coil heat capacity (%s K required).
 gtsr.ore_center.graph.terminal.trial_blocked_chain_target=Blocked: cross-chain handoff target is unavailable or disabled.
-gtsr.ore_center.graph.terminal.trial_blocked_energy=Blocked: insufficient energy supply.
+gtsr.ore_center.graph.terminal.trial_blocked_energy=Requires %s EU/t. Available power is %s EU/t.
 gtsr.ore_center.graph.terminal.trial_working=Estimating from current modules and live recipes...
 gtsr.ore_center.graph.terminal.trial_ready=Estimate uses current modules and available fluids. Chance outputs vary between batches.
 
@@ -5006,7 +5006,7 @@ gtsr.wand.debug.build_ports=The shell is built and module packages are installed
 gtsr.ore_center.status.overview=Tier %s · Sectors %s/6 · Modules %s · Graphs %s
 gtsr.ore_center.status.progress=Progress %s/%s ticks · Supply %s EU/t
 gtsr.ore_center.status.steam=Steam %s mB/t · %s mB/batch · %s
-gtsr.ore_center.status.energy=Power %s EU/t · %s EU/batch
+gtsr.ore_center.status.energy=Power %s / %s EU/t
 gtsr.ore_center.status.speed=Speed · %s %s mB/batch
 gtsr.ore_center.status.parallel=Parallel · %s %s mB/batch
 gtsr.ore_center.status.yield=Primary · %s %s mB/batch
@@ -5102,6 +5102,16 @@ gtsr.ore_center.status.pill.quarantined=Quarantined fault (%s)
 gtsr.ore_center.status.native.formed=Formed
 
 # Phase II IdleReason diagnostics (19 states)
+gtsr.ore_center.idle.heat=Insufficient heat
+gtsr.ore_center.idle.stored_energy=Energy buffer depleted
+gtsr.ore_center.idle.steam_interrupted=Steam supply interrupted
+gtsr.ore_center.idle.cooling=Condensate output blocked
+gtsr.ore_center.idle.item_output=Item output blocked
+gtsr.ore_center.idle.fluid_output=Fluid output blocked
+gtsr.ore_center.idle.no_energy_port=No energy input
+gtsr.ore_center.idle.energy_port_rejected=Energy input rejected
+gtsr.ore_center.idle.logistics=No working logistics module
+gtsr.ore_center.graph.status.running_locked=Batch in progress · Read only
 gtsr.ore_center.idle.running=Running
 gtsr.ore_center.idle.disabled=Machine disabled
 gtsr.ore_center.idle.incomplete_structure=Structure incomplete
@@ -5189,7 +5199,7 @@ gtsr.ore_center.graph.calc.formula.10=ceil(batch total EU / batch ticks)
 gtsr.ore_center.graph.calc.formula.11=Live bills show physical steam. Estimates without a selected fuel show steam equivalent.
 gtsr.ore_center.graph.calc.chains=Chains: actual roots / weight / ticks (scroll to view)
 gtsr.ore_center.graph.calc.chain=%s / %s roots / %s%% / %s t
-gtsr.ore_center.status.capacity=Base P %s / used %s / idle %s
+gtsr.ore_center.status.capacity=Parallel %s · Powered %s · Used %s
 gtsr.ore_center.status.weighted=Single-ore time %s t / B=%s
 gtsr.ore_center.status.processing=Processing %s EU / %s L steam eq.
 gtsr.ore_center.status.maintenance=Maintenance %s EU / %s L steam eq.
@@ -5203,7 +5213,7 @@ gtsr.ore_center.graph.calc.formula.13=Doses = ceil(ores loaded / P). Each dose c
 gtsr.ore_center.graph.calc.formula.14=Short B200 window=200t; custom target=min(200,B*max(1,t)); capacity never uses the 10t floor
 gtsr.ore_center.graph.calc.batched=Fixed-window batching B=%s
 gtsr.ore_center.graph.calc.ordinary=Ordinary processing
-gtsr.ore_center.graph.terminal.trial_retry=Retrying a smaller load within the batch capacity...
+gtsr.ore_center.graph.terminal.trial_retry=Adjusting for power and batch capacity…
 gtsr.ore_center.graph.terminal.trial_retry_failed=Trial could not finish; retry with fewer ores.
 gtsr.ore_center.status.batch_window=Fixed batch %s t / load up to %s
 gtsr.ore_center.status.ordinary_window=Ordinary %s t / load up to %s

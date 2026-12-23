@@ -16,12 +16,12 @@ import net.minecraft.nbt.NBTTagCompound;
 class CenterGraphPreviewEnvironmentPropertyTest {
 
     private static final String[] TRACKED_KEYS = { "Tier", "Voltage", "Power", "Formed", "Sectors", "Modules", "Grades",
-        "Fluids" };
+        "Fluids", "BatchMode", "ConfiguredBatchModifier", "SteamSpeedTenths" };
 
     @Property(tries = 200)
     void sameEnvironmentIgnoresProgressNoiseButDetectsTrackedKeyChanges(@ForAll int tier, @ForAll long voltage,
         @ForAll boolean formed, @ForAll int sectors, @ForAll long progressA, @ForAll long progressB,
-        @ForAll @IntRange(min = 0, max = 7) int mutatedIndex) {
+        @ForAll @IntRange(min = 0, max = 10) int mutatedIndex) {
         NBTTagCompound before = snapshot(tier, voltage, formed, sectors, progressA);
         NBTTagCompound noisyAfter = snapshot(tier, voltage, formed, sectors, progressB);
         noisyAfter.setLong("SteamLedger", progressA ^ progressB);

@@ -449,7 +449,8 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         outputs.add(port(world, -5, 0, 0, ItemList.Hatch_Output_Bus_UV.get(1)));
         outputs.add(port(world, 1, 0, 0, ItemList.Hatch_Output_Bus_UV.get(1)));
         port(world, -3, 0, 0, ItemList.Hatch_Output_UV.get(1));
-        energy = port(world, -6, 0, 0, ItemList.Hatch_Energy_UV.get(1));
+        // Limit the dedicated fixture to two LuV amps. The 960 offered ores must be split before debit.
+        energy = port(world, -6, 0, 0, (actor == null ? ItemList.Hatch_Energy_LuV : ItemList.Hatch_Energy_UV).get(1));
         steam = (MTEHatchInput) port(world, 7, 0, 0, GTSRItemList.OverpressureTurbineInputHatch.get(1))
             .getMetaTileEntity();
         for (int i = 0; i < SUPPLY_OFFSETS.length; i++) {
@@ -587,6 +588,17 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         waitSince = tick;
         NBTTagCompound batch = new NBTTagCompound();
         center.saveNBTData(batch);
+        NBTTagCompound live = center.operationStatus();
+        require(
+            live.getLong("EnergyPeak") <= live.getLong("Power")
+                && live.getInteger("UsedParallel") <= live.getInteger("PowerParallel")
+                && live.getBoolean("GraphLocked"),
+            "Batch exceeded supply or exposed a writable graph");
+        if (actor == null && batchDebits.isEmpty()) {
+            require(
+                live.getInteger("PowerParallel") < live.getInteger("TotalParallel") && !inventory(input).isEmpty(),
+                "Power-limited run must leave excess stock in the bus");
+        }
         int density = 1_250;
         require(
             center.operationStatus()
@@ -675,6 +687,8 @@ final class TestLabCenterPresetLoad implements TestLabTask {
         detail.put("bonuses", bonuses);
         detail.put("steamLitres", expectedSteam);
         detail.put("energyEU", expectedEU);
+        detail.put("inputEUt", center.getMaxInputEu());
+        detail.put("batches", batchDebits.size());
         detail.put("waterLitres", water);
         detail.put("boostLitres", reagents.clone());
         detail.put(

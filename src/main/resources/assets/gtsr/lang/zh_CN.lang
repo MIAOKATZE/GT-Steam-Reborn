@@ -4700,7 +4700,7 @@ gtsr.structurelib.channel.ore_center_sectors.desc=「矿物处理 石化 冶金 
 gtsr.ore_center.structure.tier=主信道 1 青铜、2 钢、3 铝、4 不锈钢、5 钛、6 钨钢。
 gtsr.ore_center.structure.sectors=子信道 ore_center_sectors 选 1–6 个扇区，默认 1 扇。
 gtsr.ore_center.structure.required_ports=物品输入总线、物品输出总线各至少 1 个。
-gtsr.ore_center.structure.optional_ports=可用蒸汽仓、冷却仓、普通及多安能源仓，支持 ME 仓口。
+gtsr.ore_center.structure.optional_ports=支持普通能源仓、多安能源仓、激光靶仓、蒸汽仓、冷却仓和 ME 仓口。
 gtsr.ore_center.structure.pipeless_supply=可选 GTNL 无管蒸汽仓和无管喷流仓供汽。
 item.ore_integration_module.shell-1.name=青铜模块箱壳 I 级
 item.ore_integration_module.crusher-1.name=粉碎机拓展模块包 I 级
@@ -4909,12 +4909,12 @@ gtsr.ore_center.graph.calc.row.0=本次固定周期
 gtsr.ore_center.graph.calc.row.1=批次蒸汽
 gtsr.ore_center.graph.calc.row.2=批次耗电
 gtsr.ore_center.graph.calc.row.3=进线功率
-gtsr.ore_center.graph.calc.row.4=基础 P / 已用 / 空闲
+gtsr.ore_center.graph.calc.row.4=供电可用 / 已用 / 空闲
 gtsr.ore_center.graph.calc.formula.0=未合批机器耗时=max(10,ceil(t))；标准短配方合批默认200t，容量仍按原理论t计算
 gtsr.ore_center.graph.calc.formula.1=批次蒸汽 = 加工等效汽 + 维持等效汽。致密汽先减 20%，再按密度折算实扣。
 gtsr.ore_center.graph.calc.formula.2=加工电量按模块系数计费，维持电量按计算时长单列。
-gtsr.ore_center.graph.calc.formula.3=进线功率按实际批次的每刻峰值计算。
-gtsr.ore_center.graph.calc.formula.4=基础P沿用主机、物流与并行增幅；合批容量不会提高P
+gtsr.ore_center.graph.calc.formula.3=进线功率为所有能源仓的额定输入功率之和。
+gtsr.ore_center.graph.calc.formula.4=可用并行受机器上限与供电能力限制。合批只增加每批处理量。
 gtsr.ore_center.graph.source=物品栏 / NEI
 gtsr.ore_center.graph.source.return=返回工序属性
 gtsr.ore_center.graph.source.pack=物品栏
@@ -4981,7 +4981,7 @@ gtsr.ore_center.graph.terminal.trial_blocked_module=试算阻断：缺少必需�
 gtsr.ore_center.graph.terminal.trial_blocked_fluid=试算阻断：缺少配方所需流体（%s）。
 gtsr.ore_center.graph.terminal.trial_blocked_heat=试算阻断：炉温热容不足（需要 %s K）。
 gtsr.ore_center.graph.terminal.trial_blocked_chain_target=试算阻断：跨链交接目标链路不可用或已禁用。
-gtsr.ore_center.graph.terminal.trial_blocked_energy=试算阻断：能源仓供电功率不足。
+gtsr.ore_center.graph.terminal.trial_blocked_energy=供电不足，需要 %s EU/t，可用 %s EU/t。
 gtsr.ore_center.graph.terminal.trial_working=正在按实际配方和现有模块试算……
 gtsr.ore_center.graph.terminal.trial_ready=试算使用当前模块和可用流体。带概率的产物每批会变化。
 
@@ -5002,7 +5002,7 @@ gtsr.wand.debug.build_ports=主体已建好，模块包已安装。请补齐空�
 gtsr.ore_center.status.overview=等级 %s · 扇区 %s/6 · 模块 %s · 图谱 %s
 gtsr.ore_center.status.progress=进度 %s/%s tick · 供电上限 %s EU/t
 gtsr.ore_center.status.steam=蒸汽 %s mB/t · %s mB/批 · %s
-gtsr.ore_center.status.energy=电力 %s EU/t · %s EU/批
+gtsr.ore_center.status.energy=用电 %s / %s EU/t
 gtsr.ore_center.status.speed=速度 · %s %s mB/批
 gtsr.ore_center.status.parallel=并行 · %s %s mB/批
 gtsr.ore_center.status.yield=主产物 · %s %s mB/批
@@ -5104,6 +5104,16 @@ gtsr.ore_center.status.native.diagnostic=诊断：%s
 gtsr.ore_center.status.native.diagnostic_detail=诊断：%s（%s）
 
 # Phase II IdleReason diagnostics (19 states)
+gtsr.ore_center.idle.heat=配方温度不足
+gtsr.ore_center.idle.stored_energy=能源仓储电不足
+gtsr.ore_center.idle.steam_interrupted=蒸汽供应中断
+gtsr.ore_center.idle.cooling=冷却水输出受阻
+gtsr.ore_center.idle.item_output=物品输出受阻
+gtsr.ore_center.idle.fluid_output=流体输出受阻
+gtsr.ore_center.idle.no_energy_port=缺少能源仓
+gtsr.ore_center.idle.energy_port_rejected=能源仓接入失败
+gtsr.ore_center.idle.logistics=缺少可用物流模块
+gtsr.ore_center.graph.status.running_locked=批次未完成，图谱只读
 gtsr.ore_center.idle.running=运行中
 gtsr.ore_center.idle.disabled=机器已禁用
 gtsr.ore_center.idle.incomplete_structure=结构未成型
@@ -5185,7 +5195,7 @@ gtsr.ore_center.graph.calc.formula.10=⌈整批总 EU / 整批 tick⌉
 gtsr.ore_center.graph.calc.formula.11=运行账单按该批汽种给出实际用量。未选汽种的试算显示等效汽量。
 gtsr.ore_center.graph.calc.chains=各链：实际原矿数 · 权重 · 单矿工时（滚轮查看）
 gtsr.ore_center.graph.calc.chain=%s · %s 件 · %s%% · %s t
-gtsr.ore_center.status.capacity=基础P %s · 已用 %s · 空闲 %s
+gtsr.ore_center.status.capacity=并行上限 %s · 供电 %s · 已用 %s
 gtsr.ore_center.status.weighted=单矿工时 %s t · B=%s
 gtsr.ore_center.status.processing=加工 %s EU · %s L 等效汽
 gtsr.ore_center.status.maintenance=维持 %s EU · %s L 等效汽
@@ -5199,7 +5209,7 @@ gtsr.ore_center.graph.calc.formula.13=实际批剂数 = ⌈实际投入原矿 ÷
 gtsr.ore_center.graph.calc.formula.14=短配方标准B200窗口200t；自定义目标=min(200,B×max(1,t))，不以10t校准值计算容量
 gtsr.ore_center.graph.calc.batched=固定合批 B=%s
 gtsr.ore_center.graph.calc.ordinary=普通加工
-gtsr.ore_center.graph.terminal.trial_retry=正在按合批容量缩小试算来料…
+gtsr.ore_center.graph.terminal.trial_retry=正在按供电和批次容量调整试算量…
 gtsr.ore_center.graph.terminal.trial_retry_failed=试算未完成，请减少原矿数量重试。
 gtsr.ore_center.status.batch_window=固定合批 %s t · 可装 %s 件
 gtsr.ore_center.status.ordinary_window=普通周期 %s t · 可装 %s 件

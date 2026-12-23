@@ -59,6 +59,7 @@ public final class CenterPlanner {
         public final List<ItemStack> consumed, outputs;
         public final List<ItemStack> bonuses;
         public final List<FluidStack> consumedFluids, outputFluids;
+        public final int effectiveTicks, powerParallel;
         public final int ticks, parallel, capacity, roots, chargedRounds, batchModifier;
         public final boolean batched;
         public final double weightedTicks;
@@ -94,6 +95,8 @@ public final class CenterPlanner {
             this.ticks = ticks;
             this.roots = plan.rootPaid;
             this.parallel = plan.parallelLimit();
+            this.powerParallel = plan.powerParallel();
+            this.effectiveTicks = CenterPhase2Logic.steamDuration(ticks, plan.steamSpeedTenths);
             this.capacity = plan.capacity;
             this.batched = plan.batched;
             this.batchModifier = plan.batchRounds;
@@ -663,7 +666,8 @@ public final class CenterPlanner {
         private boolean dagValid = true;
         private List<CenterGraph> orderedConfigured;
         private int graphIndex, nodeIndex, inputIndex, deferredIndex, workLimit, admissionLimit, parallel;
-        private int capacity, capacityRetry;
+        private int capacity, capacityRetry, paidFluidRoots, rootUnit = 1, powerLimit = Integer.MAX_VALUE;
+        private long requiredPower;
         private boolean batched;
         private boolean queueMode;
         private int executions, rootPaid, proposedRoots, proposedFluidRoots;
@@ -1109,9 +1113,18 @@ public final class CenterPlanner {
             return parallel;
         }
 
+        int powerParallel() {
+            return Math.min(parallelLimit(), powerLimit);
+        }
+
+        public long requiredPower() {
+            return requiredPower;
+        }
+
         int smallerRootLimit() {
             if (capacityRetry > 0) return capacityRetry;
-            return workLimitReached && proposedRoots > 1 ? proposedRoots / 2 : 0;
+            int offered = Math.max(rootPaid, proposedRoots);
+            return workLimitReached && offered > 1 ? offered / 2 : 0;
         }
 
         int executions() {
@@ -1271,11 +1284,6 @@ public final class CenterPlanner {
                 finished = true;
                 return true;
             }
-            if (queueMode && proposedRoots > 0 && proposedRoots < parallelLimit()) {
-                queueWaiting = true;
-                finished = true;
-                return true;
-            }
             if (!fastPathChecked && !failed && graphIndex == 0 && nodeIndex == 0) {
                 fastPathChecked = true;
                 if (tryCompiledFastPath()) {
@@ -1351,11 +1359,7 @@ public final class CenterPlanner {
                 recordingChain = false;
                 recordingStepInputs.clear();
             }
-            boolean requireItemQueueThreshold = queueMode && proposedRoots > 0;
-            if (failed || rootPaid < (requireItemQueueThreshold ? parallelLimit() : 1)) {
-                if (requireItemQueueThreshold && rootPaid < parallelLimit()) {
-                    queueWaiting = true;
-                }
+            if (failed || rootPaid == 0) {
                 finished = true;
                 return true;
             }
@@ -1578,7 +1582,7 @@ public final class CenterPlanner {
             boolean hasRemainder = !lot.incoming && (lot.quantity > nativeQuantity || itemStocks[0].stackSize > 0);
             if (lot.incoming) {
                 merge(consumed, lot.stack, paid);
-                payRoots(lot.origin, paid);
+                payRoots(lot.origin, paid, Math.max(1, paid / times));
                 proposedRoots -= Math.toIntExact(lot.quantity - paid);
             } else if (lot.quantity > nativeQuantity) {
                 // Keep a recipe-input remainder together with the unsliced quantity. Each native call
@@ -1729,7 +1733,10 @@ public final class CenterPlanner {
             int times = 0;
             if (recipe != null) {
                 int remainingWork = workLimit - executions;
-                int maxRuns = Math.min(admissionLimit, remainingWork + 1);
+                // Only incoming fluid recipes compete with item roots for admission.
+                int room = lot.incoming ? admissionLimit - proposedRoots - paidFluidRoots : admissionLimit;
+                if (room <= 0) return;
+                int maxRuns = Math.min(room, remainingWork + 1);
                 int lo = 0;
                 int hi = Math.max(1, maxRuns);
                 while (lo < hi) {
@@ -1758,7 +1765,8 @@ public final class CenterPlanner {
                     }
                     mergeFluid(consumedFluids, lot.stack, paidFluid);
                 }
-                payRoots(lot.origin, times);
+                paidFluidRoots += times;
+                payRoots(lot.origin, times, 1);
             } else if (lot.quantity > nativeFluidQty) {
                 lot.quantity -= paidFluid;
                 work.fluidInput.get(nodeIndex)
@@ -2050,7 +2058,9 @@ public final class CenterPlanner {
             return 1 + (rootPaid - 1) / parallelLimit();
         }
 
-        private void payRoots(Origin origin, int amount) {
+        private void payRoots(Origin origin, int amount, int unit) {
+            if (rootPaid == 0) rootUnit = unit;
+            else if (rootUnit != unit) rootUnit = 1;
             rootPaid += amount;
             origin.roots += amount;
             weightedTicks += origin.path * amount;
@@ -2113,8 +2123,26 @@ public final class CenterPlanner {
             long energy = Math.addExact(processingEnergy, maintenanceEnergy);
             // Do not stretch a recipe's fixed time to hide insufficient supply.
             int effectiveDuration = CenterPhase2Logic.steamDuration(ticks, steamSpeedTenths);
-            if (!ignoreEnergy && maxEUt < ceilDivide(energy, effectiveDuration)) {
-                blockedByEnergy = true;
+            // Estimate only the variable part. Every retry is billed again before any external debit.
+            requiredPower = ceilDivide(energy, effectiveDuration);
+            if (!ignoreEnergy) {
+                double budget = (double) maxEUt * effectiveDuration - maintenanceEnergy;
+                int affordable = budget < 0 ? 0
+                    : recipeEU > 0 ? (int) Math.floor(budget * rootPaid / recipeEU) : capacity;
+                powerLimit = Math.min(capacity, Math.max(0, affordable)) / rootUnit * rootUnit;
+                if (maxEUt < requiredPower) {
+                    blockedByEnergy = true;
+                    if (rootPaid > rootUnit) {
+                        capacityRetry = Math.max(rootUnit, Math.min(rootPaid - rootUnit, powerLimit));
+                    }
+                    return null;
+                }
+                powerLimit = Math.max(rootPaid, powerLimit);
+            }
+            // A smaller retry can change the ore mix and lower its average cost. Do not wait for
+            // more roots than the controller admitted for this attempt. Stock never sets this limit.
+            if (queueMode && proposedRoots > 0 && rootPaid < Math.min(rootLimit, powerParallel())) {
+                queueWaiting = true;
                 return null;
             }
             if (!settleBoosts()) {
@@ -2435,7 +2463,7 @@ public final class CenterPlanner {
                 .next();
             int paidRoots = (int) eval.executedRoots;
             merge(consumed, entryLot.stack, paidRoots);
-            payRoots(entryLot.origin, paidRoots);
+            payRoots(entryLot.origin, paidRoots, Math.toIntExact(plan.rootUnit()));
             proposedRoots -= Math.toIntExact(entryLot.quantity - paidRoots);
             for (Map.Entry<ItemId, Long> e : eval.consumedItems.entrySet()) {
                 if (e.getKey()

@@ -61,7 +61,7 @@ final class CenterTerminalPages {
     private ItemStack trialSampleSnapshot;
     private NBTTagCompound trialStateSnapshot;
     private int trialQuantity, trialRootLimit;
-    private long trialRevision = -1;
+    private long trialRevision = -1, trialEnvironment;
     private String trialStatus;
     private Object[] trialStatusArgs = new Object[0];
     private final TextFieldWidget batchSize = CenterGraphGui.field("calc_batch_size", 7);
@@ -609,7 +609,7 @@ final class CenterTerminalPages {
         } else if (session.blockedByMissingModule()) {
             String mod = session.missingModuleName();
             trialStatus = "terminal.trial_blocked_module";
-            trialStatusArgs = new Object[] { mod.isEmpty() ? "?" : mod };
+            trialStatusArgs = new Object[] { mod.isEmpty() ? "?" : CenterOperationText.moduleName(mod) };
         } else if (session.blockedByHeat()) {
             trialStatus = "terminal.trial_blocked_heat";
             trialStatusArgs = new Object[] { session.requiredHeat() };
@@ -622,7 +622,7 @@ final class CenterTerminalPages {
             trialStatusArgs = new Object[0];
         } else if (session.blockedByEnergy()) {
             trialStatus = "terminal.trial_blocked_energy";
-            trialStatusArgs = new Object[0];
+            trialStatusArgs = new Object[] { session.requiredPower(), trialStateSnapshot.getLong("Power") };
         } else {
             trialStatus = "terminal.trial_missing";
             trialStatusArgs = new Object[0];
@@ -633,6 +633,7 @@ final class CenterTerminalPages {
         resetTrial();
         trialRequested = true;
         CenterGraph trialGraph = calculationGraph();
+        trialEnvironment = sync.previewRevision();
         trialRevision = sync.snapshot()
             .revision();
         int quantity;
@@ -691,10 +692,10 @@ final class CenterTerminalPages {
         CenterPlanner.Batch batch = trialRequested ? trialBatch : null;
         if (row >= 6 && row <= 9 && batch == null && !state.getBoolean("BillBreakdownKnown"))
             return tr("calc.legacy_bill");
-        int time = batch != null ? batch.ticks : state.getInteger("Duration");
+        int time = batch != null ? batch.effectiveTicks : state.getInteger("Duration");
         long energy = batch != null ? batch.energy : state.getLong("Energy");
         long steam = batch != null ? batch.steam : CenterOperationText.steamUnits(state);
-        int parallel = batch != null ? batch.parallel : state.getInteger("TotalParallel");
+        int parallel = batch != null ? batch.powerParallel : state.getInteger("PowerParallel");
         int used = batch != null ? Math.min(batch.roots, parallel) : state.getInteger("UsedParallel");
         return switch (row) {
             case 0 -> (trialRequested ? Integer.toString(time) : state.getInteger("Elapsed") + " / " + time) + " t";
@@ -1283,8 +1284,8 @@ final class CenterTerminalPages {
         @Override
         public void onUpdate() {
             super.onUpdate();
-            if (trialRequested && sync.snapshot()
-                .revision() != trialRevision) resetTrial();
+            if (trialRequested && (sync.snapshot()
+                .revision() != trialRevision || trialEnvironment != sync.previewRevision())) resetTrial();
             if (trialJob != null && trialJob.advance(4, 200_000)) {
                 trialBatch = trialJob.batch();
                 if (trialBatch != null) {

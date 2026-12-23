@@ -219,7 +219,10 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                             .getItemDamage())
                     .getMetaTileEntity();
                 IGregTechTileEntity energy = place(world, -6, ItemList.Hatch_Energy_LV);
+                IGregTechTileEntity laser = TestLabFixtures
+                    .machine(world, x + 6, y, z, gregtech.api.enums.MetaTileEntityIDs.IV256AtLaserTargetHatch.ID);
                 hatches = Arrays.asList(
+                    laser,
                     input,
                     output,
                     ordinaryInput.getBaseMetaTileEntity(),
@@ -233,6 +236,10 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
             } else if (phase == 11 && elapsedTicks >= checkHatchesAt
                 && formedAtTier(CASING_TIER_ORDER[expectedCasingTier])) {
                     checkHatchTextures(world, CASING_TIER_ORDER[expectedCasingTier]);
+                    NBTTagCompound supply = center.operationStatus();
+                    require(
+                        supply.getLong("Voltage") == 8192L && supply.getLong("Power") == 8192L * 256 + 64,
+                        "LV and IV laser inputs must add power but not voltage: " + supply.getLong("Power"));
                     ItemStack tower = GTSRItemList.OreIntegrationCenter
                         .get(expectedCasingTier == 5 ? 1 : expectedCasingTier + 2);
                     center.construct(tower, false);
@@ -307,6 +314,7 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                             requestBatch(elapsedTicks);
                         } else
                     if (phase == 3 && paidBatchCheckpointReady(elapsedTicks)) {
+                        verifyGraphLock();
                         blockOutputsForCheckpoint();
                         require(input.getStackInSlot(0) == null, "Paid copper remains in real input bus");
                         require(quantity(output, product) == 0, "Outputs appeared before recipe completion");
@@ -341,6 +349,12 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                         require(
                             center.batchProgress() == checkpoint.getInteger("CenterElapsed"),
                             "Discontinuous steam advanced progress");
+                        verifyGraphLock();
+                        require(
+                            "gtsr.ore_center.idle.steam_interrupted".equals(
+                                center.operationStatus()
+                                    .getString("IdleReasonKey")),
+                            "Interrupted steam must be visible in both terminals");
                         center.loadNBTData(checkpoint);
                         CenterGraph restored = center.graphSnapshot()
                             .get(0);
@@ -553,6 +567,15 @@ final class TestLabIntegrationCenterMachine implements TestLabTask {
                 "Hatch at X offset " + (hatch.getXCoord() - x) + " had casing " + actual + ", expected " + casing);
         }
         hatchTexturesByTier.put(tier, casing);
+    }
+
+    private void verifyGraphLock() {
+        long revision = center.graphRevision();
+        require(
+            center.operationStatus()
+                .getBoolean("GraphLocked") && !center.setGraphs(center.graphSnapshot())
+                && center.graphRevision() == revision,
+            "Active or suspended batch accepted a graph edit");
     }
 
     private void requestBatch(int elapsedTicks) {

@@ -131,10 +131,6 @@ public final class CenterParallelBalanceContracts {
             if (session.batch() != null) return session;
             int nextLimit = session.smallerRootLimit();
             if (nextLimit <= 0) return session;
-            if (queue && nextLimit < session.parallelLimit()) {
-                if (rootLimit <= session.parallelLimit()) return session;
-                nextLimit = session.parallelLimit();
-            }
             check(nextLimit < rootLimit, "controller-style batch retries monotonically reduce the root limit");
             rootLimit = nextLimit;
         }
@@ -679,6 +675,33 @@ public final class CenterParallelBalanceContracts {
             session(graph, items(stack(ore, 10)), modules(graph, 1), 1, 1, 1, false, enough).batch(),
             "sufficient average native power");
         check(exact.ticks == ample.ticks, "power admission never stretches the weighted process duration");
+        for (boolean queue : new boolean[] { false, true }) {
+            CenterPlanner.Batch limited = require(
+                session(graph, items(stack(ore, 100000)), modules(graph, 1), 1, 1, 1, queue, enough).batch(),
+                "backlog must run at the sustainable width");
+            check(
+                limited.roots == 10 && limited.powerParallel == 10 && limited.energy == exact.energy,
+                "only the affordable roots are billed, even in queue mode");
+            check(
+                limited.ticks == exact.ticks && limited.parallel > limited.powerParallel,
+                "supply does not change the machine rating or duration");
+        }
+        check(
+            session(graph, items(stack(ore, 9)), modules(graph, 1), 1, 1, 1, true, enough).queueWaiting(),
+            "queue still waits below the sustainable width");
+        for (int width : new int[] { 1, 2, 3, 9, 17, 64, 239, 959 }) {
+            CenterPlanner.Batch sample = batch(graph, items(stack(ore, width)), 1, 1);
+            long budget = (sample.energy + sample.ticks - 1) / sample.ticks;
+            for (int offered : new int[] { width, width + 1, 100000 }) {
+                CenterPlanner.Batch paid = require(
+                    session(graph, items(stack(ore, offered)), modules(graph, 1), 1, 1, 1, true, budget).batch(),
+                    "one excess item must not stall the queue");
+                check(
+                    paid.roots == width && paid.energy <= budget * paid.effectiveTicks
+                        && paid.consumed.get(0).stackSize == width,
+                    "power boundary preserves excess input");
+            }
+        }
         Item shortOre = item("electric_batched", true);
         recipe(CenterProcess.THERMAL_CENTRIFUGE, shortOre, 50, 8, stack(output, 1));
         CenterPlanner.Batch shortBatch = batch(

@@ -126,8 +126,8 @@ public final class CenterGraphPreview {
 
     /** Progress and ledger traffic do not invalidate a recipe preview. Called on received snapshots, not drawing. */
     public static boolean sameEnvironment(NBTTagCompound before, NBTTagCompound after) {
-        for (String key : new String[] { "Tier", "Voltage", "Power", "Formed", "Sectors", "Modules", "Grades",
-            "Fluids" }) {
+        for (String key : new String[] { "Tier", "Voltage", "Power", "Formed", "Sectors", "Modules", "Grades", "Fluids",
+            "BatchMode", "ConfiguredBatchModifier", "SteamSpeedTenths" }) {
             if (!Objects.equals(before.getTag(key), after.getTag(key))) return false;
         }
         return true;
@@ -251,7 +251,11 @@ public final class CenterGraphPreview {
             state.getBoolean("BatchMode")
                 ? Math
                     .max(2, state.hasKey("ConfiguredBatchModifier") ? state.getInteger("ConfiguredBatchModifier") : 128)
-                : 1);
+                : 1,
+            null,
+            0L,
+            null,
+            state.getInteger("SteamSpeedTenths"));
     }
 
     public List<Product> products(int node) {

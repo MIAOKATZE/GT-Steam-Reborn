@@ -13,7 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -451,13 +450,13 @@ public final class CenterGraphGui {
     private static final class AutoCommitField extends TextFieldWidget {
 
         private final Runnable commit;
-        private final BooleanSupplier isBusy;
+        private final CenterGraphSync sync;
         private boolean wasFocused;
         private boolean pendingCommit;
 
-        AutoCommitField(String key, int maxLength, BooleanSupplier isBusy, Runnable commit) {
+        AutoCommitField(String key, int maxLength, CenterGraphSync sync, Runnable commit) {
             this.commit = commit;
-            this.isBusy = isBusy;
+            this.sync = sync;
             name("center_graph_" + key).background(CriticalGuiStyle.CARD)
                 .setMaxLength(maxLength);
         }
@@ -473,6 +472,11 @@ public final class CenterGraphGui {
         @Override
         public void onUpdate() {
             super.onUpdate();
+            if (sync.graphLocked()) {
+                wasFocused = pendingCommit = false;
+                if (isFocused()) getContext().removeFocus();
+                return;
+            }
             boolean focused = isFocused();
             if (focused) {
                 pendingCommit = false;
@@ -480,7 +484,7 @@ public final class CenterGraphGui {
                 pendingCommit = true;
             }
             wasFocused = focused;
-            if (pendingCommit && !focused && !isBusy.getAsBoolean()) {
+            if (pendingCommit && !focused && !sync.isWaiting()) {
                 pendingCommit = false;
                 commit.run();
             }
@@ -488,9 +492,10 @@ public final class CenterGraphGui {
 
         @Override
         public Result onKeyPressed(char character, int keyCode) {
+            if (sync.graphLocked()) return Result.SUCCESS;
             if (isFocused() && (keyCode == 28 || keyCode == 156)) {
                 wasFocused = false;
-                if (isBusy.getAsBoolean()) {
+                if (sync.isWaiting()) {
                     pendingCommit = true;
                 } else {
                     pendingCommit = false;
@@ -545,15 +550,11 @@ public final class CenterGraphGui {
 
         private Editor(CenterGraphSync sync) {
             this.sync = sync;
-            this.name = new AutoCommitField("name", 32, sync::isWaiting, this::commitName);
-            this.priority = new AutoCommitField("priority", 11, sync::isWaiting, this::commitPriority);
-            this.rules = new AutoCommitField("rules", TEXT_LIMIT, sync::isWaiting, this::commitRules);
-            this.itemAuxInput = new AutoCommitField("item_aux_input", TEXT_LIMIT, sync::isWaiting, () -> commitAux(0));
-            this.fluidAuxInput = new AutoCommitField(
-                "fluid_aux_input",
-                TEXT_LIMIT,
-                sync::isWaiting,
-                () -> commitAux(1));
+            this.name = new AutoCommitField("name", 32, sync, this::commitName);
+            this.priority = new AutoCommitField("priority", 11, sync, this::commitPriority);
+            this.rules = new AutoCommitField("rules", TEXT_LIMIT, sync, this::commitRules);
+            this.itemAuxInput = new AutoCommitField("item_aux_input", TEXT_LIMIT, sync, () -> commitAux(0));
+            this.fluidAuxInput = new AutoCommitField("fluid_aux_input", TEXT_LIMIT, sync, () -> commitAux(1));
             this.tabs = new Tabs(this);
             this.stepList = new StepListWidget();
             this.stepList.name("center_chain_steps");
@@ -1131,7 +1132,7 @@ public final class CenterGraphGui {
                     .top(70)
                     .bottom(22));
             detail.child(button("preset_apply", () -> tr("preset.apply"), () -> {
-                if (!preset.importable() || !snapshot.writable()) return;
+                if (!preset.importable() || !snapshot.writable() || sync.graphLocked()) return;
                 if (snapshot.graphs()
                     .size() + preset.chainCount() > snapshot.capacity()) {
                     sync.setStatus("status.capacity");
@@ -1362,7 +1363,13 @@ public final class CenterGraphGui {
             return count;
         }
 
+        private boolean locked;
+
         private void update() {
+            if (locked != sync.graphLocked()) {
+                locked = sync.graphLocked();
+                refresh();
+            }
             long imported = sync.takeImportedGraph();
             CenterGraphSync.Snapshot next = sync.snapshot();
             if (imported > 0) {
@@ -1392,7 +1399,7 @@ public final class CenterGraphGui {
                 graph = snapshot.graphs()
                     .get(0);
             graphId = graph == null ? -1 : graph.id;
-            boolean switchedGraph = previousId != graphId;
+            boolean switchedGraph = locked || previousId != graphId;
             if (switchedGraph) {
                 confirmDelete = false;
                 name.clearPendingCommit();

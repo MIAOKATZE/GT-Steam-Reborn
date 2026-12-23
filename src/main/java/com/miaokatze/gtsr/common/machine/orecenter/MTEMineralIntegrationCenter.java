@@ -213,7 +213,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private boolean plannedBatchMode;
     private boolean queueMode;
     private boolean awaitingStructureReview;
-    private int queueParallel;
+    private int queueParallel, powerParallel;
+    private boolean energyPortRejected;
+    private String idleSubreason = "";
+    private IdleReason stalled;
+    private String stallReason = "";
     private CenterStructure.DebugBuild debugBuild;
     private boolean debugIgnoreFluids, debugIgnoreEnergy;
     private int selectedSlot, totalTicks, elapsed, steamKind, plannedTier = -1, plannedMask;
@@ -547,6 +551,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     private void bindHatches(IGregTechTileEntity te) {
         kernel.wakeUp();
         clearHatches();
+        planningRootLimit = maxPlanningRoots();
+        energyPortRejected = false;
         steamHatches.clear();
         coolingHatches.clear();
         structure.collectHatches(te, (hatch, casingTexture) -> {
@@ -563,7 +569,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     return;
                 }
                 if (port instanceof MTEHatchEnergyMulti) {
-                    addMultiAmpEnergyInputToMachineList(hatch, casingTexture);
+                    if (!addExoticEnergyInputToMachineList(hatch, casingTexture)) energyPortRejected = true;
                     return;
                 }
             }
@@ -783,6 +789,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private void clearPlannerBlockers() {
+        idleSubreason = "";
         lastBlockedByEnergyTier = false;
         lastBlockedByEnergy = false;
         lastBlockedBySteam = false;
@@ -793,7 +800,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         lastQueueWaiting = false;
         lastOutputBlocked = false;
         lastIdleRequiredEut = 0L;
-        lastIdleAvailableEut = maxEnergyHatchEuPerTick();
+        lastIdleAvailableEut = 0L;
         lastIdleDetail = "";
     }
 
@@ -816,17 +823,22 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 + " ("
                 + lastIdleAvailableEut
                 + " EU/t)";
-        } else if (lastBlockedByMissingModule && !session.missingModuleName()
-            .isEmpty()) {
-                lastIdleDetail = session.missingModuleName();
-            } else if (session.blockedByHeat()) {
-                lastIdleDetail = "Heat >= " + session.requiredHeat() + " K (max " + session.heatCapacity() + " K)";
-            } else if (lastBlockedByMissingFluid) {
-                lastIdleDetail = !session.missingFluidName()
-                    .isEmpty() ? session.missingFluidName() : "Missing recipe fluid";
-            } else if (lastBlockedByChainTarget) {
-                lastIdleDetail = "Handoff target unavailable";
-            }
+        } else if (lastBlockedByEnergy) {
+            lastIdleRequiredEut = session.requiredPower();
+            lastIdleAvailableEut = getMaxInputEu();
+        } else if (lastBlockedByMissingModule) {
+            lastIdleDetail = session.missingModuleName();
+        } else if (session.blockedByHeat()) {
+            idleSubreason = "heat";
+            lastIdleDetail = session.requiredHeat() + " K > " + session.heatCapacity() + " K";
+        } else if (lastBlockedByMissingFluid) {
+            lastIdleDetail = session.missingFluidName();
+        }
+    }
+
+    private void stall(IdleReason reason, String detail) {
+        stalled = reason;
+        stallReason = detail;
     }
 
     private IdleReason resolveCurrentIdleReason() {
@@ -834,7 +846,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         boolean running = elapsed < totalTicks;
         boolean allowed = te != null && te.isAllowedToWork();
         boolean formed = mMachine && te != null && structure.isExecutionReady(te);
-        boolean maintenance = admissionFault != null || isModuleMigrationPending();
+        if (admissionFault != null) return IdleReason.MAINTENANCE_REQUIRED;
+        if (running && !formed && (te == null || !te.isActive())) return IdleReason.INCOMPLETE_STRUCTURE;
+        if (running && stalled != null) return stalled;
+        boolean maintenance = isModuleMigrationPending();
         boolean ports = hasRequiredPorts();
         int sectors = te != null ? structure.sectorMask(te) : 0;
         int activeModules = 0;
@@ -872,6 +887,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 lastBlockedByChainTarget,
                 lastBlockedByMissingFluid,
                 lastNoMatchingGraph));
+        if (lastIdleReason == IdleReason.NO_INPUTS && "logistics".equals(idleSubreason))
+            return IdleReason.MISSING_MODULE_FOR_STEP;
         return lastIdleReason;
     }
 
@@ -1134,10 +1151,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         NBTTagCompound tag = new NBTTagCompound();
         tag.setBoolean("ModuleMigrationPending", isModuleMigrationPending());
         if (isModuleMigrationPending()) tag.setString("ModuleMigrationProblem", moduleMigrationProblem());
+        tag.setBoolean("GraphLocked", graphEditLocked());
         tag.setBoolean("QueueMode", queueMode);
         tag.setBoolean("BatchMode", isBatchModeEnabled());
         tag.setInteger("ConfiguredBatchModifier", isBatchModeEnabled() ? getMaxBatchSize() : 1);
-        tag.setInteger("QueueParallel", queueParallel);
+        tag.setInteger("QueueParallel", Math.min(queueParallel, powerParallel));
         int sectors = structure.sectorMask(te);
         tag.setInteger("Tier", structure.tier(te));
         tag.setInteger("Sectors", sectors);
@@ -1195,11 +1213,21 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         Fluid steamFluid = steam.resolveFluid();
         if (steamFluid != null) tag.setString("SteamFluid", steamFluid.getName());
         tag.setLong("Power", getMaxInputEu());
-        tag.setLong("Voltage", getMaxInputVoltage());
-        tag.setLong("MaxEnergyHatchEuPerTick", maxEnergyHatchEuPerTick());
+        long voltage = maxEnergyHatchEuPerTick();
+        tag.setLong("Voltage", voltage);
+        tag.setLong("MaxEnergyHatchEuPerTick", voltage);
         IdleReason reason = resolveCurrentIdleReason();
         tag.setString("IdleReason", reason.name());
-        tag.setString("IdleReasonKey", reason.translationKey);
+        String detailKey = "";
+        if (graphEditLocked() && reason == stalled) detailKey = stallReason;
+        else if ((reason == IdleReason.INSUFFICIENT_ENERGY_HATCH_TIER || reason == IdleReason.INSUFFICIENT_ENERGY)
+            && voltage == 0) detailKey = energyPortRejected ? "energy_port_rejected" : "no_energy_port";
+        else if (reason == IdleReason.OUTPUT_FULL && !graphEditLocked()) {
+            if (!pendingItems.isEmpty()) detailKey = "item_output";
+            else if (!pendingFluids.isEmpty()) detailKey = "fluid_output";
+        } else if (reason == IdleReason.NO_VALID_RECIPE || reason == IdleReason.MISSING_MODULE_FOR_STEP
+            || reason == IdleReason.INSUFFICIENT_STEAM) detailKey = idleSubreason;
+        tag.setString("IdleReasonKey", detailKey.isEmpty() ? reason.translationKey : IdleReason.KEY_PREFIX + detailKey);
         tag.setLong("IdleRequiredEut", lastIdleRequiredEut);
         tag.setLong("IdleAvailableEut", lastIdleAvailableEut);
         tag.setString("IdleDetail", lastIdleDetail);
@@ -1216,8 +1244,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private void writeBillDetails(NBTTagCompound tag, String prefix) {
-        int parallel = totalTicks > elapsed ? batchParallel : Math.max(queueParallel, batchParallel);
-        int used = Math.min(batchRoots, parallel);
+        int parallel = totalTicks > elapsed ? batchParallel : queueParallel;
+        int used = totalTicks > elapsed ? Math.min(batchRoots, parallel) : 0;
+        tag.setInteger(prefix + "PowerParallel", powerParallel);
         tag.setInteger(prefix + "TotalParallel", parallel);
         tag.setInteger(prefix + "UsedParallel", used);
         tag.setInteger(prefix + "IdleParallel", Math.max(0, parallel - used));
@@ -1253,6 +1282,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         NBTTagList fluids = new NBTTagList();
         List<CenterHatchIO.FluidSupplySlot> fluidSupply = CenterHatchIO
             .readFluidSupply(mInputHatches, mDualInputHatches, collectMeFluidSources());
+        tag.setInteger("SteamSpeedTenths", maxAcceptedSteamSpeedTenths(tag.getInteger("Tier"), fluidSupply));
         for (int i = 0, n = fluidSupply.size(); i < n; i++) {
             FluidStack fluid = fluidSupply.get(i)
                 .get();
@@ -1285,10 +1315,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         return true;
     }
 
-    /** Used by the server-side graph editor. Existing batches keep their saved result. */
+    /** Includes an unfinished batch waiting for fuel, power or cooling. */
+    public boolean graphEditLocked() {
+        return elapsed < totalTicks;
+    }
+
     public boolean setGraphs(List<CenterGraph> config) {
         IGregTechTileEntity te = getBaseMetaTileEntity();
-        if (te == null || te.isClientSide()
+        if (graphEditLocked() || te == null
+            || te.isClientSide()
             || config.size() > CenterGraph.MAX_GRAPHS
             || config.stream()
                 .filter(g -> g.enabled && g.fallback())
@@ -1375,14 +1410,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     /** Only registered presets may allocate a linked bundle. Ordinary edits must still reference known IDs. */
     public boolean importGraphPreset(EntityPlayer player, long expectedRevision, CenterPresets.Preset preset,
         String[] names) {
-        if (!canEditGraphs(player) || expectedRevision != graphRevision
+        if (graphEditLocked() || !canEditGraphs(player)
+            || expectedRevision != graphRevision
             || !preset.importable()
             || graphs.size() + preset.chainCount() > graphCapacity()) return false;
         return setGraphs(preset.appendTo(graphs, nextGraphId, names));
     }
 
     public boolean applyGraphEdit(EntityPlayer player, long expectedRevision, List<CenterGraph> edit) {
-        if (!canEditGraphs(player) || expectedRevision != graphRevision) return false;
+        if (graphEditLocked() || !canEditGraphs(player) || expectedRevision != graphRevision) return false;
         Set<Long> known = new HashSet<>();
         for (CenterGraph graph : graphs) known.add(graph.id);
         if (edit.stream()
@@ -1693,7 +1729,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         if (scannedModules > 0) {
             CenterTickTiming.recordOps(te, 0, scannedModules, 0, 0, 0, 0, 0);
         }
+        clearPlannerBlockers();
+        queueParallel = powerParallel = 0;
         if (logistics == 0) {
+            lastHadAnyInput = false;
+            idleSubreason = "logistics";
             lastOutputBlocked = false;
             kernel.backoff()
                 .onIdle(tick);
@@ -1766,18 +1806,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     for (int attempt = 0; attempt < 4; attempt++) {
                         session = planSingleTick(te, liveGraphs, snapshot, counts, tier, mask, meFluidSources);
                         queueParallel = session.parallelLimit();
+                        powerParallel = session.powerParallel();
                         int retryLimit = session.smallerRootLimit();
-                        int queueLimit = Math.max(1, session.parallelLimit());
                         if (retryLimit <= 0) break;
-                        if (queueMode && retryLimit < queueLimit) {
-                            if (planningRootLimit > queueLimit) {
-                                planningRootLimit = queueLimit;
-                                continue;
-                            }
-                            planningRootLimit = maxPlanningRoots();
-                            lastOutputBlocked = false;
-                            return false;
-                        }
                         planningRootLimit = retryLimit;
                     }
                     if (session == null || session.smallerRootLimit() > 0) {
@@ -1786,7 +1817,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     }
                     CenterPlanner.Batch batch = session.batch();
                     if (batch == null) {
-                        if (queueMode) planningRootLimit = maxPlanningRoots();
+                        planningRootLimit = maxPlanningRoots();
                         lastOutputBlocked = false;
                         recordPlannerDiagnostics(session);
                         resolveCurrentIdleReason();
@@ -2062,6 +2093,8 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         int duration = steamDuration(batch.ticks, fuel);
         if (!debugIgnoreEnergy && SteamWorkBudget.peak(batch.energy, duration, 1) > getMaxInputEu()) {
             lastBlockedByEnergy = true;
+            lastIdleRequiredEut = SteamWorkBudget.peak(batch.energy, duration, 1);
+            lastIdleAvailableEut = getMaxInputEu();
             return false;
         }
         CenterBatchOutput.Prepared prepared = new CenterBatchOutput.Prepared(batch.outputs);
@@ -2094,7 +2127,9 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         System.arraycopy(batch.boostFluids, 0, boostFluids, 0, boostFluids.length);
         batchModules = batch.usedModules;
         batchRounds = batch.chargedRounds;
+        stalled = null;
         batchParallel = batch.parallel;
+        powerParallel = batch.powerParallel;
         batchRoots = batch.roots;
         batchCapacity = batch.capacity;
         batchModifier = batch.batchModifier;
@@ -2449,7 +2484,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             long charge = SteamWorkBudget.peak(batch.steam, duration, 1);
             int divisor = steamDivisor(fuel, true);
             long needed = account.required(fuel, charge, divisor);
-            if (!SteamWorkBudget.hasCoolingRoom(account, fuel, charge, divisor, coolingHatches)) continue;
+            if (!SteamWorkBudget.hasCoolingRoom(account, fuel, charge, divisor, coolingHatches)) {
+                idleSubreason = "cooling";
+                continue;
+            }
             if (needed > Integer.MAX_VALUE) continue;
             if (needed == 0) return i;
             int remaining = (int) needed;
@@ -2609,6 +2647,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private void payTick(IGregTechTileEntity te) {
+        stall(IdleReason.INSUFFICIENT_STEAM, "steam_interrupted");
         if (baseWorkTicks > 0) {
             payAcceleratedTick(te);
             return;
@@ -2667,7 +2706,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                             .getStoredEU());
                 }
             }
-            if (stored < eu) return;
+            if (stored < eu) {
+                stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
+                return;
+            }
             if (unpaidSteam > 0) {
                 // ME power can disappear between simulation and extraction. Keep actual payments for this work tick.
                 try {
@@ -2702,7 +2744,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     return;
                 }
             }
-            if (workingSteamCredit < steamDebit || eu > 0 && !drainEnergyInput(eu)) return;
+            if (workingSteamCredit < steamDebit) return;
+            if (eu > 0 && !drainEnergyInput(eu)) {
+                stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
+                return;
+            }
+            stalled = null;
             workingSteamCredit -= steamDebit;
             if (!coolingHatches.isEmpty()) coolingSteam += (long) steam * density;
             elapsed++;
@@ -2773,10 +2820,16 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 drainCooling(te);
                 if (admissionFault != null) return;
                 hasCoolingRoom = SteamWorkBudget.hasCoolingRoom(steamAccount, fuel, steam, divisor, coolingHatches);
-                if (!hasCoolingRoom) return;
+                if (!hasCoolingRoom) {
+                    stall(IdleReason.INSUFFICIENT_STEAM, "cooling");
+                    return;
+                }
             }
             long unpaidEnergy = Math.max(0, eu - workingEnergyCredit);
-            if (!hasEnergyTwoLists(unpaidEnergy)) return;
+            if (!hasEnergyTwoLists(unpaidEnergy)) {
+                stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
+                return;
+            }
             long needed = steamAccount.required(fuel, steam, divisor);
             if (needed > Integer.MAX_VALUE) return;
             if (needed > 0) {
@@ -2864,8 +2917,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 workingEnergyCredit += takeEnergyTwoLists(unpaidEnergy);
             }
             boolean collectCooling = !coolingHatches.isEmpty();
-            if (workingEnergyCredit < eu || steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling))
+            if (workingEnergyCredit < eu) {
+                stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
                 return;
+            }
+            if (steam > 0 && !steamAccount.spend(fuel, steam, divisor, collectCooling)) return;
+            stalled = null;
             workingEnergyCredit -= eu;
             elapsed++;
             visual.advanced(te.getTimer());
@@ -3468,6 +3525,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             boostFluids[i] = i < fluidCosts.length ? Math.max(0, fluidCosts[i]) : 0;
         energyTotal = Math.max(0, tag.getLong("CenterEnergy"));
         batchParallel = Math.max(0, Math.min(CenterPlanner.MAX_ROOTS, tag.getInteger("CenterTotalParallel")));
+        powerParallel = tag.hasKey("CenterPowerParallel") ? tag.getInteger("CenterPowerParallel") : batchParallel;
         batchRoots = Math.max(0, Math.min(CenterPlanner.MAX_BATCH_ROOTS, tag.getInteger("CenterBatchRoots")));
         batchCapacity = tag.hasKey("CenterBatchCapacity")
             ? Math.max(0, Math.min(CenterPlanner.MAX_BATCH_ROOTS, tag.getInteger("CenterBatchCapacity")))

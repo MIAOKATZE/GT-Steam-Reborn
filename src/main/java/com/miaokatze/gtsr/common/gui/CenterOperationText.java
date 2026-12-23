@@ -43,6 +43,16 @@ final class CenterOperationText {
 
     private CenterOperationText() {}
 
+    static String moduleName(String key) {
+        String translation = "gtsr.ore_center.graph.assembly.short." + key;
+        return StatCollector.canTranslate(translation) ? StatCollector.translateToLocal(translation) : key;
+    }
+
+    private static String diagnosticDetail(NBTTagCompound state) {
+        String detail = state.getString("IdleDetail");
+        return "MISSING_MODULE_FOR_STEP".equals(state.getString("IdleReason")) ? moduleName(detail) : detail;
+    }
+
     static StatusPill statusPill(NBTTagCompound state) {
         if (state == null || state.hasNoTags()) {
             return new StatusPill(
@@ -80,7 +90,7 @@ final class CenterOperationText {
                 StatusPill.RED_TEXT);
         }
         if (state.getBoolean("PaymentFault")) {
-            String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
+            String stage = CenterGraphGui.faultSummary(state);
             String faultId = state.hasKey("FaultId") ? state.getString("FaultId") : "";
             String prefix = faultId.length() >= 8 ? faultId.substring(0, 8) : faultId;
             String detail = prefix.isEmpty() ? stage : stage + " #" + prefix;
@@ -93,7 +103,7 @@ final class CenterOperationText {
         }
         String idleReason = state.hasKey("IdleReason") ? state.getString("IdleReason") : "";
         String idleReasonKey = state.hasKey("IdleReasonKey") ? state.getString("IdleReasonKey") : "";
-        String idleDetail = state.hasKey("IdleDetail") ? state.getString("IdleDetail") : "";
+        String idleDetail = diagnosticDetail(state);
         long idleRequiredEut = state.hasKey("IdleRequiredEut") ? state.getLong("IdleRequiredEut") : 0L;
         long idleAvailableEut = state.hasKey("IdleAvailableEut") ? state.getLong("IdleAvailableEut") : 0L;
         if (!idleReason.isEmpty() && !"NONE".equalsIgnoreCase(idleReason) && !"RUNNING".equalsIgnoreCase(idleReason)) {
@@ -187,16 +197,16 @@ final class CenterOperationText {
                 + EnumChatFormatting.RESET;
         }
         if (state.getBoolean("PaymentFault")) {
-            String stage = state.hasKey("FaultStage") ? state.getString("FaultStage") : "LEGACY";
+            String stage = CenterGraphGui.faultSummary(state);
             String faultId = state.hasKey("FaultId") ? state.getString("FaultId") : "";
             String prefix = faultId.length() >= 8 ? faultId.substring(0, 8) : faultId;
             String detail = prefix.isEmpty() ? stage : stage + " #" + prefix;
-            return EnumChatFormatting.YELLOW + local("native.diagnostic", EnumChatFormatting.RED + "Fault: " + detail)
+            return EnumChatFormatting.YELLOW + local("native.diagnostic", EnumChatFormatting.RED + detail)
                 + EnumChatFormatting.RESET;
         }
         String rawReason = state.hasKey("IdleReason") ? state.getString("IdleReason") : "";
         String reasonKey = state.hasKey("IdleReasonKey") ? state.getString("IdleReasonKey") : "";
-        String detail = state.hasKey("IdleDetail") ? state.getString("IdleDetail") : "";
+        String detail = diagnosticDetail(state);
         long requiredEut = state.hasKey("IdleRequiredEut") ? state.getLong("IdleRequiredEut") : 0L;
         long availableEut = state.hasKey("IdleAvailableEut") ? state.getLong("IdleAvailableEut") : 0L;
         if (rawReason.isEmpty()) {
@@ -252,12 +262,15 @@ final class CenterOperationText {
                 white + format(peak(state, "SteamPeak", steamUnits)),
                 format(steamUnits),
                 (nativeGui ? EnumChatFormatting.AQUA.toString() : "") + fluidName(state.getString("SteamFluid")));
-            case 3 -> yellow + local("energy", white + format(peak(state, "EnergyPeak", energy)), format(energy));
+            case 3 -> yellow + local(
+                "energy",
+                white + format(duration > 0 ? peak(state, "EnergyPeak", energy) : 0),
+                format(state.getLong("Power")));
             case 8 -> yellow + local(
                 "capacity",
-                white + format(state.getInteger("TotalParallel")),
-                format(state.getInteger("UsedParallel")),
-                format(state.getInteger("IdleParallel")));
+                white + (state.getInteger("TotalParallel") == 0 ? "—" : format(state.getInteger("TotalParallel"))),
+                state.getInteger("TotalParallel") == 0 ? "—" : format(state.getInteger("PowerParallel")),
+                format(state.getInteger("UsedParallel")));
             case 9 -> yellow + local(
                 "weighted",
                 white + String.format(Locale.ROOT, "%.6f", state.getDouble("WeightedTicks")),

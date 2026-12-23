@@ -136,7 +136,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     private volatile long importedGraph = -1;
     private long sentRevision = -1, incomingRevision;
     private int sentCapacity = -1, incomingCapacity, incomingCount;
-    private boolean sentWritable, incomingWritable;
+    private boolean lastLocked, sentWritable, incomingWritable;
     private int nextCapacityPoll;
     private final List<CenterGraph> incoming = new ArrayList<>();
     private NBTTagCompound sentTerminal;
@@ -185,7 +185,12 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
         return snapshot;
     }
 
+    boolean graphLocked() {
+        return terminal().getBoolean("GraphLocked");
+    }
+
     String status() {
+        if (graphLocked() && !waiting && !status.startsWith("status.fault")) return "status.running_locked";
         return status;
     }
 
@@ -225,6 +230,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
 
     void edit(Action action, Snapshot base, long graph, int a, int b, String text) {
         if (waiting) return;
+        if (!isTerminalAction(action) && graphLocked()) return;
         if (!base.writable()) {
             setStatus("status.read_only");
             return;
@@ -281,7 +287,8 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     @Override
     public void detectAndSendChanges(boolean init) {
         EntityPlayer p = resolvedPlayer();
-        if (init || --nextStatePoll <= 0) {
+        if (init || lastLocked != machine.graphEditLocked() || --nextStatePoll <= 0) {
+            lastLocked = machine.graphEditLocked();
             nextStatePoll = 10;
             sendTerminal(init);
         }
@@ -453,6 +460,10 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
             return;
         }
         Action action = ACTIONS[opcode];
+        if (faultOnly && action != Action.CLEAR_FAULT && action != Action.WRITEOFF_FAULT) {
+            sendRejectReceipt(action, RES_READ_ONLY, "status.read_only");
+            return;
+        }
         long revision = buffer.readLong(), graph = buffer.readLong();
         int a = buffer.readInt(), b = buffer.readInt();
         String text = buffer.readStringFromBuffer(MAX_TEXT);
@@ -556,7 +567,7 @@ final class CenterGraphSync extends SyncHandler<CenterGraphSync> {
     }
 
     private int apply(Action action, long revision, long id, int a, int b, String text) {
-        if (!machine.canEditGraphs(player)) return RES_READ_ONLY;
+        if (machine.graphEditLocked() || !machine.canEditGraphs(player)) return RES_READ_ONLY;
         if (machine.graphRevision() != revision) return RES_STALE;
         try {
             if (action == Action.PRESET_BUNDLE) {
