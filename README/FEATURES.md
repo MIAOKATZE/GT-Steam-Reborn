@@ -1,6 +1,6 @@
 # GTSR 玩家详细指南
 
-[返回 README](../README.zh-CN.md) · [Wiki](https://miaokatze.com/guide/gtsr)
+[返回 README](../README.md) · [Wiki](https://miaokatze.com/guide/gtsr)
 
 本文补充首页画廊后的操作与供给规则。配方和用料可以在 NEI 和控制器的结构页查看。
 
