@@ -31,13 +31,15 @@ import gregtech.api.util.GTUtility;
 
 public final class ReactorRecipes {
 
+    private static final int ASSEMBLY_CIRCUIT = 24;
+
     private ReactorRecipes() {}
 
     private static final class Assembly {
 
         String id;
         IsotopeRecipes.Port[] inputs;
-        int amount, ticks, circuit;
+        int amount, ticks;
     }
 
     private static final class Fuel {
@@ -147,10 +149,9 @@ public final class ReactorRecipes {
                     .next()));
     }
 
-    private static void controller(GTSRItemList output, int circuit, long voltage, int seconds, int solder,
-        Object... parts) {
+    private static void controller(GTSRItemList output, long voltage, int seconds, int solder, Object... parts) {
         Object[] inputs = java.util.Arrays.copyOf(parts, parts.length + 1);
-        inputs[parts.length] = GTUtility.getIntegratedCircuit(circuit);
+        inputs[parts.length] = GTUtility.getIntegratedCircuit(ASSEMBLY_CIRCUIT);
         if (inputs.length > 9 || GTValues.RA.stdBuilder()
             .itemInputs(inputs)
             .fluidInputs(Materials.SolderingAlloy.getMolten(solder))
@@ -182,10 +183,8 @@ public final class ReactorRecipes {
             c.cold();
             c.warm();
         }
-        // Restore the two paused controllers and keep all six selectors in one assembler range.
         controller(
             GTSRItemList.SingularityNeutronSource,
-            18,
             TierEU.RECIPE_HV,
             30,
             576,
@@ -197,7 +196,6 @@ public final class ReactorRecipes {
             GTSRItemList.SteamEntangledSingularity.get(2));
         controller(
             GTSRItemList.SingularityProtonSource,
-            19,
             TierEU.RECIPE_EV,
             60,
             1152,
@@ -210,7 +208,6 @@ public final class ReactorRecipes {
             GTSRItemList.SteamEntangledSingularity.get(4));
         controller(
             GTSRItemList.SingularityFluidFuelReactor,
-            20,
             TierEU.RECIPE_EV,
             120,
             2304,
@@ -224,7 +221,7 @@ public final class ReactorRecipes {
             GTSRItemList.SteamEntangledSingularity.get(8));
         for (Assembly a : DATA.assembly) {
             List<ItemStack> items = new ArrayList<>();
-            items.add(GTUtility.getIntegratedCircuit(a.circuit));
+            items.add(GTUtility.getIntegratedCircuit(ASSEMBLY_CIRCUIT));
             var builder = GTValues.RA.stdBuilder()
                 .duration(a.ticks)
                 .eut(TierEU.RECIPE_EV);

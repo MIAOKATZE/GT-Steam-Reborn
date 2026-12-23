@@ -30,8 +30,7 @@
         }
       ],
       "ticks": 400,
-      "amount": 16,
-      "circuit": 21
+      "amount": 16
     },
     {
       "id": "constraint",
@@ -68,8 +67,7 @@
         }
       ],
       "ticks": 600,
-      "amount": 8,
-      "circuit": 22
+      "amount": 8
     },
     {
       "id": "crown_casting",
@@ -106,8 +104,7 @@
         }
       ],
       "ticks": 400,
-      "amount": 16,
-      "circuit": 23
+      "amount": 16
     }
   ],
   "cooling": [

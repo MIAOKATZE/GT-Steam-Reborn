@@ -31,27 +31,29 @@ public final class IsotopeRegistryChecks {
         if (count != expected) throw new IllegalStateException("Assembler registrations: " + output + " = " + count);
     }
 
-    private static void verifyController(ItemStack output, int selector, int voltage, int seconds, int solder) {
+    private static void verifyAssembly(ItemStack output, int voltage, int seconds, int fluidAmount) {
         verifyAssembler(output, 1);
         var r = RecipeMaps.assemblerRecipes.getAllRecipes()
             .stream()
             .filter(recipe -> output.isItemEqual(recipe.mOutputs[0]))
             .findFirst()
             .orElseThrow(IllegalStateException::new);
-        ItemStack circuit = gregtech.api.util.GTUtility.getIntegratedCircuit(selector);
+        ItemStack circuit = gregtech.api.util.GTUtility.getIntegratedCircuit(24);
         if (r.mHidden || r.mEUt != voltage
             || r.mDuration != 20 * seconds
             || r.mInputs.length > 9
             || r.mFluidInputs.length != 1
-            || r.mFluidInputs[0].amount != solder
+            || r.mFluidInputs[0].amount != fluidAmount
             || java.util.Arrays.stream(r.mInputs)
-                .noneMatch(circuit::isItemEqual))
-            throw new IllegalStateException("Incorrect controller assembly " + output);
+                .filter(circuit::isItemEqual)
+                .count() != 1)
+            throw new IllegalStateException("Incorrect assembly " + output);
         ItemStack[] bill = java.util.Arrays.stream(r.mInputs)
             .map(ItemStack::copy)
             .toArray(ItemStack[]::new);
         int slot = 0;
         while (!circuit.isItemEqual(bill[slot])) slot++;
+        if (bill[slot].stackSize != 0) throw new IllegalStateException("Consumed circuit " + output);
         bill[slot].stackSize = 1;
         if (RecipeMaps.assemblerRecipes.findRecipeQuery()
             .items(bill)
@@ -65,7 +67,7 @@ public final class IsotopeRegistryChecks {
                 .voltage(voltage / 4)
                 .caching(false)
                 .find() == r)
-            throw new IllegalStateException("Controller lookup or tier mismatch " + output);
+            throw new IllegalStateException("Assembly lookup or tier mismatch " + output);
         var insufficient = r.mFluidInputs[0].copy();
         insufficient.amount--;
         if (RecipeMaps.assemblerRecipes.findRecipeQuery()
@@ -73,24 +75,26 @@ public final class IsotopeRegistryChecks {
             .fluids(insufficient)
             .voltage(voltage)
             .caching(false)
-            .find() == r) throw new IllegalStateException("Controller accepted insufficient solder " + output);
-        bill[slot] = gregtech.api.util.GTUtility.getIntegratedCircuit(17);
+            .find() == r) throw new IllegalStateException("Assembly accepted insufficient fluid " + output);
+        bill[slot] = gregtech.api.util.GTUtility.getIntegratedCircuit(23);
         bill[slot].stackSize = 1;
         if (RecipeMaps.assemblerRecipes.findRecipeQuery()
             .items(bill)
             .fluids(r.mFluidInputs)
             .voltage(voltage)
             .caching(false)
-            .find() == r) throw new IllegalStateException("Controller accepted incorrect selector " + output);
+            .find() == r) throw new IllegalStateException("Assembly accepted incorrect selector " + output);
     }
 
     public static void verify() {
-        verifyController(GTSRItemList.SingularityNeutronSource.get(1), 18, 480, 30, 576);
-        verifyController(GTSRItemList.SingularityProtonSource.get(1), 19, 1920, 60, 1152);
+        verifyAssembly(GTSRItemList.SingularityNeutronSource.get(1), 480, 30, 576);
+        verifyAssembly(GTSRItemList.SingularityProtonSource.get(1), 1920, 60, 1152);
         verifyAssembler(GTSRItemList.DecayWarehouse.get(1), 1);
-        verifyController(GTSRItemList.SingularityFluidFuelReactor.get(1), 20, 1920, 120, 2304);
+        verifyAssembly(GTSRItemList.SingularityFluidFuelReactor.get(1), 1920, 120, 2304);
         verifyAssembler(IsotopeMaterials.item(SingularityLeadBox.KEY, 0, 1), 1);
-        for (int meta = 0; meta < 3; meta++) verifyAssembler(new ItemStack(ReactorCasings.block, 1, meta), 1);
+        verifyAssembly(new ItemStack(ReactorCasings.block, 1, 0), 1920, 20, 2304);
+        verifyAssembly(new ItemStack(ReactorCasings.block, 1, 1), 1920, 30, 1152);
+        verifyAssembly(new ItemStack(ReactorCasings.block, 1, 2), 1920, 20, 2000);
         var entries = IsotopeMaterials.read("recipes", IsotopeRecipes.Entry[].class);
         long expectedActivation = java.util.Arrays.stream(entries)
             .filter(e -> "activation".equals(e.map))

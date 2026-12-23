@@ -137,12 +137,11 @@ class IsotopeContracts(unittest.TestCase):
         self.assertEqual(sum(not r.get("legacy") for r in rows), 1145)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
-        self.assertEqual({a["id"] for a in read("reactor")["assembly"]}, {"shield", "constraint", "crown_casting"})
         self.assertEqual({r["id"] for r in rows if r["map"] == "assemblerRecipes"}, {
             "gtsr:isotope/device-box", "gtsr:isotope/device-decay-warehouse", "gtsr:isotope/r4-anchor",
             "gtsr:stellar/p2-crit-stellar-anchor", "gtsr:assembler/r6-synth-critical-singularity"})
-        self.assertEqual([(a["circuit"], a["amount"], a["ticks"]) for a in read("reactor")["assembly"]],
-                         [(21, 16, 400), (22, 8, 600), (23, 16, 400)])
+        self.assertEqual([(a["id"], a["amount"], a["ticks"]) for a in read("reactor")["assembly"]],
+                         [("shield", 16, 400), ("constraint", 8, 600), ("crown_casting", 16, 400)])
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation", "proton", "fusionRecipes", "decay")],
                          [24, 58, 209, 65, 82, 145])
