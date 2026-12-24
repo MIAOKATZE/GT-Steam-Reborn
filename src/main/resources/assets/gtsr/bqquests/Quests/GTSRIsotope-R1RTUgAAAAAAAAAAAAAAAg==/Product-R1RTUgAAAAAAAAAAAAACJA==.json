@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recover ordinary thorium from the solids. Centrifuge §319 core blend dusts§r with separate outputs for thorium, uranium and core fines.",
+      "desc:8": "§3Centrifuging§r coarse thorium residue recovers thorium dust and uranium-238. The fines can be processed further.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

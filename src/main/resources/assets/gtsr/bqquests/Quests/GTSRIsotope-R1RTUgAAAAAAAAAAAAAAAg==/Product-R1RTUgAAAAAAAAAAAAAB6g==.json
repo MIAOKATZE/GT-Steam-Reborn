@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Let neptunium-235 decay into uranium-235. Fission a portion to recover §3molybdenum-99 and xenon-134§r.",
+      "desc:8": "Neptunium decay supplies uranium-235 for fuel. Its §3fission products§r also include molybdenum and xenon.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

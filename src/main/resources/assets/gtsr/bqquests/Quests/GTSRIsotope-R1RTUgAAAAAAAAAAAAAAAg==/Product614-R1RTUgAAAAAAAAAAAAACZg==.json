@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Try seeding your Carbon Nanites first. You can make the powder with carbon-12, carbon-13 and silicon-28.\n\nAdd §3eight matching seed powders§r to the Nano Forge to raise the yield from 64 to §2128 nanites§r per batch.",
+      "desc:8": "Carbon Nanites are a good place to try §3nanite substrates§r. A matching substrate lets the Nano Forge produce more nanites from the same charge.\n\n§cSubstrates are radioactive. Wear protection when carrying them.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

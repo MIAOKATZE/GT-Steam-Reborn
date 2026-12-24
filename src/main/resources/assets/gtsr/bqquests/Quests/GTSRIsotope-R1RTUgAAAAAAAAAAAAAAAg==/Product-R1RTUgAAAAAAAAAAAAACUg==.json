@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Irradiate tungsten-186 at §2650–700 MeV§r for tungsten-187. Collect it before sending it to the warehouse for rhenium-187.",
+      "desc:8": "Neutron capture on tungsten-186 produces tungsten-187. Its §3decay§r supplies rhenium-187.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

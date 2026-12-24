@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect §2twenty iron dusts§r and keep the sixteen nickel cakes. The next pass yields §2eight nickel dusts§r and leaves the manganese feed.",
+      "desc:8": "Magnetic separation removes iron from the Metal Grit cake first. A second pass recovers §3nickel dust§r from the nickel cake.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

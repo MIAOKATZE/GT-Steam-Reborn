@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Prime titanium with §3Sm-154§r. Fuse 48 mB of primed titanium with 32 mB of Duranium for §216 mB of Tritanium§r. Split the upstream Duranium supply.",
+      "desc:8": "With Duranium available, primed titanium provides a §3fusion route to Tritanium§r alongside the lutetium target route.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

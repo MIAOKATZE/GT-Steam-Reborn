@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Every eight buckets of thorium concentrate return uranium-235 and §3one radium-226§r. Store the radium separately while recycling the thorium.",
+      "desc:8": "Recovering uranium-235 from thorium concentrate also yields §3radium-226§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

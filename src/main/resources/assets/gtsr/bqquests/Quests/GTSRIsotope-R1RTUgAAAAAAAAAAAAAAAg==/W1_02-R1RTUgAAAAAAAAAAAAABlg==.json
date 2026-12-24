@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Stay at §230 to 200 MeV§r and supply 20 mB of heavy water per second. Higher bands switch to deuterium, tritium and finally helium-3.",
+      "desc:8": "The neutron source uses heavy water at low energies. Higher settings require §3deuterium, tritium or helium-3§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ten buckets of plutonium concentrate guarantee one plutonium-238. For a small batch, §3decay americium-242m§r in the warehouse.",
+      "desc:8": "Plutonium concentrate is a steady source of §3plutonium-238§r. Metastable americium decay supplements it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

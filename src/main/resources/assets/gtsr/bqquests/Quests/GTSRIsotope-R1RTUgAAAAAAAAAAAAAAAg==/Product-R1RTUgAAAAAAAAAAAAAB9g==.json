@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Give neon-22 a separate outlet when distilling neon feed. Nuclear silver takes §3neon-21§r instead. Top up its supply from uranium salt recovery.",
+      "desc:8": "Neon distillation separates §3neon-22§r alongside neon-20. Irradiating the latter supplies neon-21.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

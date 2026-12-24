@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A batch yields §2ten copper and six tin dusts§r. Save the tin left over from bronze production for solder.",
+      "desc:8": "Acid washing the non-ferrous cake supplies §3copper and tin§r for bronze production.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

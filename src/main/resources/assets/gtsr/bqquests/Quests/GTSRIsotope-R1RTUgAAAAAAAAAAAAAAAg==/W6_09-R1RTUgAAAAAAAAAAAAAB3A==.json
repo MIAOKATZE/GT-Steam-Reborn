@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Assemble one critical technetium-99m, one critical americium-242m and a Steam Entangled Singularity. Collect §2four Critical Steam Entangled Singularities§r.",
+      "desc:8": "Critical technetium and americium upgrade ordinary steam singularities to §3critical singularities§r, supplementing the stabilizer.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

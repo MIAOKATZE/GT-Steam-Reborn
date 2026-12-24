@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Combine §32,500 L of polyol blend§r with 500 L of distilled water in a Large Chemical Reactor. One run fills three IC2 coolant cells.",
+      "desc:8": "The Large Chemical Reactor combines the polyol blend with distilled water to turn a slurry byproduct into §3IC2 Coolant§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

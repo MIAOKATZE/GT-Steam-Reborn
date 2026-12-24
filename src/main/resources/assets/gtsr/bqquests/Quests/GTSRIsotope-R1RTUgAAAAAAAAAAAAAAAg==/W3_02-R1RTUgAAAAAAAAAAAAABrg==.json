@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Capture neutrons with molybdenum-96 to get 97, 98 and 99 in turn. §6Stop at molybdenum-99§r and let decay do the next step.",
+      "desc:8": "Successive neutron captures turn recovered molybdenum-96 into §3molybdenum-99§r. Its decay supplies technetium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

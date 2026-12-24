@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect §23,200 L of argon and 1,400 L of helium§r per run. Save the remaining 200 L of trace gases for xenon.",
+      "desc:8": "The noble gas concentrate supplies §3argon and helium§r. Neon, krypton and xenon stay in the trace fraction.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

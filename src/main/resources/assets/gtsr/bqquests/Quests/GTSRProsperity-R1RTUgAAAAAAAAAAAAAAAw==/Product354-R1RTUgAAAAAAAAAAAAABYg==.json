@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each batch of mixed acids yields §2300 L of acetic acid§r. A small buffer tank keeps the tower running between transfers to your chemical line.",
+      "desc:8": "Further distillation of the mixed acids left after hydrochloric acid recovery yields §3acetic acid§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

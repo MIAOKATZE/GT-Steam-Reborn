@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Supply isotope suspension to the naquadah reactor. Every 64 buckets of spent suspension give §339,500 mB of coarse slurry§r. All three metals follow this stream.",
+      "desc:8": "Separate the §3spent suspension§r from the Naquadah reactor. Platinum and palladium stay in the cake, while titanium follows the refined solution.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

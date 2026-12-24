@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "One run gives you §27,500 L of hydrochloric acid§r. Supply the filter cake washers first and pipe the surplus home. Keep the mixed acids for another distillation.",
+      "desc:8": "Distilling the raw acids from condensed Waste Sigh supplies §3hydrochloric acid§r for washing mineral cake.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

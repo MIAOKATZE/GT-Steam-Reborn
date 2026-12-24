@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Stay at §2220–260 MeV§r and pass titanium-51 through the neutron source again. Transfer titanium-52 to the decay warehouse.",
+      "desc:8": "Irradiating titanium-51 before it decays produces §3titanium-52§r, the start of the chromium decay chain.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your drill reaches steel tier, §6right-click§r the controller with a screwdriver to cycle between §3water, distilled water, brine, and lava§r.\n\nTwo catches: brine and lava cost §54× the steam per batch§r compared to water; §6connect the new tank§r before switching, as the change waits for the current batch to finish and resets efficiency.",
+      "desc:8": "A steel well can also pump §3distilled water, salt water and lava§r. The latter two need more steam.\n\nRight-click the controller with a screwdriver to change products. The switch takes effect after the current batch and resets efficiency.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Switch Steel Drill Modes",
+      "name:8": "Pumping Lava from the Well",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distil degassed plutonium fuel for §3100 mB of krypton-84§r per batch. Ten batches supply one run of bound titanium.",
+      "desc:8": "Distillation of degassed plutonium fuel recovers §3krypton-84§r for Nucleobound Titanium fusion.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

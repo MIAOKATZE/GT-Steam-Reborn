@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Load molybdenum-100 and set §238 to 72 MeV§r. If the terminal stops at 35 MeV, upgrade the energy hatch first.",
+      "desc:8": "Proton irradiation of molybdenum-100 produces §3technetium-99m§r. Converting it to its critical state before it decays preserves it for critical singularities.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

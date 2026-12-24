@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recover §2one gold dust§r by leaching. Centrifuge the ten remaining cakes and store the acidic osmium solution separately.",
+      "desc:8": "Leach the platinum-group cake to recover §3gold§r. The remaining solids go to the centrifuge.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

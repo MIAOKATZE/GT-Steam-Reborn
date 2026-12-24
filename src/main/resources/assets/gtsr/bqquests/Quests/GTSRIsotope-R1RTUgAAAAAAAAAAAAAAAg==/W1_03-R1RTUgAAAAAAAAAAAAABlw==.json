@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each lithium-6 target yields 1,000 mB each of tritium and helium-4. Give §3each gas its own outlet§r before increasing parallel runs.",
+      "desc:8": "Lithium-6 is a common target for tritium production. The §3helium-4§r byproduct also feeds thorium suspensions and fusion.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

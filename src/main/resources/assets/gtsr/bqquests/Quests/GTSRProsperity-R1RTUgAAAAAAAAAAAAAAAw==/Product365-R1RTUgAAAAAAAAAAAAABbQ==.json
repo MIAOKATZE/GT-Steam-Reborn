@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each run yields §21,500 L of methanol and 500 L of acetic acid§r. Two runs fill four cells without a remainder.",
+      "desc:8": "Distill the alcohol fraction from the aqueous plant stream again for §3methanol and acetic acid§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

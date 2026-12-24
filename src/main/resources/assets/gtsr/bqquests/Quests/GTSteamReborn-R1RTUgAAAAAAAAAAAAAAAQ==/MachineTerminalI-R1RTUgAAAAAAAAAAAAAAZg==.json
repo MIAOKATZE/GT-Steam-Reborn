@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "One handheld tool ties the whole mid-to-late mod together—meet the §3Machine Terminal§r early (crafted with §58 steel plates§r around §51 Steam Entangled Singularity§r).\n\n§6§l1. Dedicated UIs§r: §6Right-click§r supported GTSR controllers and hubs—singularity machines, hubs and caches, Integration Center, Aggregator, Mimetic Loom, and critical plants—to open their management screens.\n§6§l2. Remote history§r: §6Right-click§r the air to browse your latest §532§r opened machines and manage loaded targets even across dimensions (keep holding the same terminal while operating).\n\n§oYou can't craft it in Bronze yet—keep it in mind until your first singularity arrives.§r",
+      "desc:8": "How much steam is left in that distant hub? Right-click its controller with the §3Machine Terminal§r to check its status and available settings.\n\nHistory lets you reopen loaded machines across dimensions. Keep holding the same terminal while you work.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

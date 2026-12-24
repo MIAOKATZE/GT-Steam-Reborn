@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distil degassed thorium fuel. Provide outlets for helium-4, fluorine-19, nitrogen-14 and argon-38. Keep §3500 mB of fluorine-19§r for uranium conditioning.",
+      "desc:8": "The §3fluorine-19§r recovered from spent thorium fuel goes into uranium suspensions. The same distillation line recovers helium and argon isotopes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

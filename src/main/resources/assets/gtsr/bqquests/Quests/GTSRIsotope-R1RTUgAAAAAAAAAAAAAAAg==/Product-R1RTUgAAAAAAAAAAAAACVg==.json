@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay spare copper-64 from the alloy line into §3nickel-64§r. Centrifuging 16 buckets of nickel feed also supplies one dust.",
+      "desc:8": "Copper-64 decay and nickel slurry separation both supply §3nickel-64§r for cobalt extraction from plutonium residue.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

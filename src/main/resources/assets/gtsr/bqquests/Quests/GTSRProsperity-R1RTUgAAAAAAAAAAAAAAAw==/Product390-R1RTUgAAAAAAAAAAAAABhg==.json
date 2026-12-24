@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Leaching yields §2two gallium dusts§r. Centrifuge the eight cakes for §2two molybdenum dusts§r. Set aside the indium residue.",
+      "desc:8": "Leach §3gallium§r from the cake, then centrifuge the solids for molybdenum. The indium-bearing cake continues downstream.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

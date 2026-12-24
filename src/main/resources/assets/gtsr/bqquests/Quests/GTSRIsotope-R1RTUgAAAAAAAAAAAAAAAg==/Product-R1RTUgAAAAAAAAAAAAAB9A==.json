@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distil neon feed for neon-20. Irradiate a bucket with neutrons. Its neon-21 supplies §3two bronze melts§r or one batch of nucleosilver.",
+      "desc:8": "Neutron irradiation converts neon-20 to §3neon-21§r. Uranium salt recovery and oxygen fusion also supply it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

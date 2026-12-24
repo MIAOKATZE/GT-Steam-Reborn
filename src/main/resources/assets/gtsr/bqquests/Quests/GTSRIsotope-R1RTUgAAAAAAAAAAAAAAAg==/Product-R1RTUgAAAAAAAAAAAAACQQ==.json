@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Titanium feed gives two titanium-50. For more, irradiate titanium-49 with neutrons or use §218–34 MeV protons§r on vanadium dust.",
+      "desc:8": "Titanium-50 comes from separation or irradiation of titanium-49 or vanadium. A §3vanadium target§r helps when titanium is scarce.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

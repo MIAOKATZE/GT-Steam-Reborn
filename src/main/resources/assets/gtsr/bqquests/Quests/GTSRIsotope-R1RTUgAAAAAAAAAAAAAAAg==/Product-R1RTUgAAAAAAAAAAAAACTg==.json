@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay hafnium-181 for tantalum. For bulk supply, a batch of naquadah sediment slurry returns §312 tantalum and 12 tungsten dusts§r.",
+      "desc:8": "Hafnium-181 decay supplies tantalum dust. §3Settled Naquadah slurry§r is another steady source.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

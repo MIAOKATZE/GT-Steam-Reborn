@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A standard batch takes 110 buckets of fuel and 150 of salt. Divert some naquadria from fuel production §3to make Tiberium§r.",
+      "desc:8": "Naquadria feeds the reactor and the route to §3Tiberium§r. Reprocessing supplies platinum and rare-earth isotopes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

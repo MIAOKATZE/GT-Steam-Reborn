@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "One batch gives 19 recovered core dusts and §2eight buckets of concentrate§r. The liquid carries thorium isotopes, uranium-235 and radium-226.",
+      "desc:8": "The coarse fraction supplies thorium. The liquid concentrate carries §3uranium-235 and radium-226§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

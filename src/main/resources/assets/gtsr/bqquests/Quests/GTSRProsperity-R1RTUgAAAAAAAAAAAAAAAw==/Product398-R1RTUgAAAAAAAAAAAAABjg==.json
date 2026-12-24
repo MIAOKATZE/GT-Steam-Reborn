@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each batch of nonmetal concentrate returns §2one cell of sulfuric acid§r, half a cell of diluted acid and half a cell of chlorine. Two batches fill a chlorine cell.",
+      "desc:8": "Recover §3sulfuric acid and chlorine§r from the nonmetal concentrate to supply upstream leaching.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

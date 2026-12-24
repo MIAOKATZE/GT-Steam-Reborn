@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "For a few radioactive dusts, use a §3singularity lead box§r to wait for decay. Send continuous feeds and fluids to the warehouse.",
+      "desc:8": "A §3Singularity Lead Box§r speeds up decay for small amounts of dust. Move to the warehouse for continuous inputs or radioactive fluids.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

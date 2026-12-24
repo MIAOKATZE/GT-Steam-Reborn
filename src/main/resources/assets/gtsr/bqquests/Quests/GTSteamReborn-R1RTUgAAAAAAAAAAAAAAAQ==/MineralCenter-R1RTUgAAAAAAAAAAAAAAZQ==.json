@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With 3 singularities saved, replace sprawling ore lines with the all-in-one §3Integrated Process Center§r:\n§6§l1. Build the tower§r: Follow the projection for a §6bronze tower and one sector§r (controller costs §53 Steam Entangled Singularities§r).\n§6§l2. Connect inputs and outputs§r: Connect §3item and fluid inputs and outputs§r. A fluid-capable dual input hatch handles both inputs.\n§6§l3. Feed steam§r: Start the bronze tower on §3regular steam§r, then head right to install crushing and washing.\n\nUpgrade to titanium for Grade II modules and tungstensteel for Grade III; steel towers and up take superheated steam or better, while tungstensteel takes supercritical or dense supercritical steam.",
+      "desc:8": "Is ore processing taking over the factory? Link crushing, washing and later stages in one §3processing graph§r. Start with a single ore line and add sectors as needed.\n\n§6Short on power?§r The center scales down parallel operation.\n§6Changing the route?§r Wait for the batch to finish. You can still inspect the graph during a steam outage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

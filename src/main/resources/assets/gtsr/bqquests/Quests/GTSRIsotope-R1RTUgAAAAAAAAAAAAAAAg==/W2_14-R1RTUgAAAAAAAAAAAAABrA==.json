@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Set 4.5 MJ/K for superheated steam or 8 MJ/K for supercritical steam. Drain the old line before reaching §210 MPa gauge§r for dense steam.",
+      "desc:8": "The reactor supplies several grades of steam. §3Heat capacity§r sets the grade, while pressure affects steam density.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

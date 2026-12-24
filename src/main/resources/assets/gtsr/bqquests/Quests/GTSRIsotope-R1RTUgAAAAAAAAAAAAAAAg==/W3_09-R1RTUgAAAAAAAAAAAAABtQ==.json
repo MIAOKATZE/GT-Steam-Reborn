@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Combine naquadah dust and uranium-238 before irradiation. Prepare the next machine before making §3excited naquadah§r.",
+      "desc:8": "Neutrons turn the mixed uranium and Naquadah target into §3excited Naquadah§r. It can undergo proton irradiation or decay.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

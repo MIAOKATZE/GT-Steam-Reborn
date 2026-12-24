@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distill the oxygenated cut for §6one full cell of acetone§r per run. Blend in the 300 L from aromatic oxidation as a supplement.",
+      "desc:8": "The oxygenated fraction is the main source of §3acetone§r from Thick Grease. Aromatic reforming supplements it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

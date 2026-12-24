@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "If hafnium-178m2 decays, recover hafnium-178. Two more neutron captures make §3hafnium-180 for the proton source§r.",
+      "desc:8": "Hafnium-178m2 relaxes into §3hafnium-178§r, which can rejoin the neutron capture chain leading to hafnium-180.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

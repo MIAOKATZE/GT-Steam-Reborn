@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Blend §3seven titanium dusts with Ti-48§r. Irradiate the target and laser engrave each activated powder into §2one Astral Titanium dust§r.",
+      "desc:8": "Titanium separation supplies targets for Astral Titanium. The boiler activates the dust and the §3Laser Engraver§r finishes it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

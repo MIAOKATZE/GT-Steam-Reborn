@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Heading into the Prosperity Ruins unarmed is asking for trouble—start with the §3LM12§r in an §3LV Assembler§r set to §6circuit 24§r.\n\nIt uses §57.62 mm ammo packs§r; look up the matching LV refill recipe in NEI and pack one along.",
+      "desc:8": "Getting ready to explore the ruins? The §3LM12§r is your first portable weapon. Bring matching ammunition packs.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Craft Your Starter LM12",
+      "name:8": "Your First Portable Weapon",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

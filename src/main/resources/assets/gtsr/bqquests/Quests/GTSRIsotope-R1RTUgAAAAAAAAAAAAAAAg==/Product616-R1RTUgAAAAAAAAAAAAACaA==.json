@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Keep europium-151 and europium-153 separate for this powder. You can get the zinc-68 from zinc isotope separation.\n\nAdd §3eight matching seed powders§r to the Nano Forge to raise the yield from 64 to §2128 nanites§r per batch.",
+      "desc:8": "The substrate for Glowstone Nanites uses §3both europium isotopes§r from separation, along with zinc-68 from the zinc line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge the separated cake for §2eight tantalite dusts§r and three silicon dioxide dusts. Buffer the next batch in a separate bus.",
+      "desc:8": "Centrifuging the cake yields §3tantalite dust§r for tantalum extraction, alongside silica.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

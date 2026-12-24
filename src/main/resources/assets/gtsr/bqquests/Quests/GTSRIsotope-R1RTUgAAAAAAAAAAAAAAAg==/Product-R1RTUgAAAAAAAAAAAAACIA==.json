@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect half a bucket each of oxygen-17 and oxygen-18 per distillation. Let oxygen-17 capture a neutron for oxygen-18 or §3fuse it with helium-4§r.",
+      "desc:8": "Oxygen-17 can capture a neutron to replenish oxygen-18 or go into §3fusion§r for neon-21.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

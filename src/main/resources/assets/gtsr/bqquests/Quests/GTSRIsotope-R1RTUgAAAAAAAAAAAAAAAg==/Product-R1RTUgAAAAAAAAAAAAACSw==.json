@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge 12 buckets of hafnium leachate for §2four hafnium-180§r. Melt one for fusion and irradiate the rest.",
+      "desc:8": "Hafnium-180 from leachate feeds §3rhenium fusion§r or further neutron irradiation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

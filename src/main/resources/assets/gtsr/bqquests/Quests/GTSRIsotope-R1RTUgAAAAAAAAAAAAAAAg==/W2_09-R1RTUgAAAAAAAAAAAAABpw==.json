@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Strip spent thorium fuel with helium. Collect degassed fuel, off-gas and §3molybdenum-96 dust§r. Send the dust to the neutron source for technetium.",
+      "desc:8": "Degassing spent thorium fuel yields §3molybdenum-96§r, the starting target for neutron production of molybdenum-99. The off-gas goes to distillation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

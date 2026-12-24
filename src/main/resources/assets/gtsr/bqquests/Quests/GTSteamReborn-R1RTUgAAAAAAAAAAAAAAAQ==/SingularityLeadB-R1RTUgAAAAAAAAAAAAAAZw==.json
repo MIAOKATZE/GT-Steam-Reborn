@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Waiting for a little molybdenum-99 to decay? A §3Singularity Lead Box§r will do nicely. It has 60 slots, and isotopes inside decay §2ten times as fast§r as usual.",
+      "desc:8": "Waiting on a little molybdenum-99? A §3Singularity Lead Box§r speeds up dust decay without a full warehouse.\n\nConsider the warehouse once you have a continuous supply or need to process radioactive fluids.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

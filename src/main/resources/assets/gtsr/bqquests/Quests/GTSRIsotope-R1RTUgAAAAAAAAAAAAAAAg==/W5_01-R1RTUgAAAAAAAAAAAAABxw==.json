@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay beryllium-10 into boron-10. Reserve a share for §3fine-grained boron steel§r and irradiate the rest to recover lithium-7.",
+      "desc:8": "Beryllium-10 decays into §3boron-10§r, linking thorium fuel recovery to boron processing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

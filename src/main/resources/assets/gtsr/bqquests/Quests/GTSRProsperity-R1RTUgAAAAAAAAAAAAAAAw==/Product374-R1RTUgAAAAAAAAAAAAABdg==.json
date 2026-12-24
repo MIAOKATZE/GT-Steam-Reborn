@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distill the clarified fungal liquor twice for §23,000 L of butanol§r. Collect the ethanol in a separate tank.",
+      "desc:8": "Clarify the liquid from fungal suspension processing, then distill it to separate §3butanol and ethanol§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

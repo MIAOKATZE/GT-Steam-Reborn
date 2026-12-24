@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay osmium-191 into iridium dust. If you also need osmium-192, §6divert some osmium-191§r to the neutron source first.",
+      "desc:8": "The decay warehouse turns osmium-191 into §3iridium dust§r, supplementing mined iridium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

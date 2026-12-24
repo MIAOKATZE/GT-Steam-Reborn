@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Silver-109 has two similar neutron recipes. Look for §3silver-110m§r in the output. Ordinary silver-110 cannot substitute for it.",
+      "desc:8": "Activating silver-109 can yield different nuclear states. Only §3silver-110m§r follows the critical-state route to anchor crystals.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

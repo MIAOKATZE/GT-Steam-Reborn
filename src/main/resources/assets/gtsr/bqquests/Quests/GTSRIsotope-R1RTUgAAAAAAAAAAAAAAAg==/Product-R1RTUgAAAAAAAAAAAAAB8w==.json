@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Mix twelve buckets of oxygen and one of distilled water in a large chemical reactor. Distillation yields §3half a bucket of oxygen-18§r and as much oxygen-17.",
+      "desc:8": "Oxygen separation supplies §3oxygen-17§r for fusion and oxygen-18 for proton irradiation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

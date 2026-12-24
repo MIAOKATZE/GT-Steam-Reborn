@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use §217–32 MeV protons§r on one bucket of oxygen-18 for a bucket of fluorine-18. Each bronze melt uses a quarter of that.",
+      "desc:8": "Proton irradiation turns oxygen-18 into §3fluorine-18§r for compound smelting of Iridescent Bronze.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Degassing recovers §2200 L of helium§r per run. Five runs fill a cell. Send the solids on to acid washing.",
+      "desc:8": "§3Thermal degassing§r recovers helium from mineral cake before acid washing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

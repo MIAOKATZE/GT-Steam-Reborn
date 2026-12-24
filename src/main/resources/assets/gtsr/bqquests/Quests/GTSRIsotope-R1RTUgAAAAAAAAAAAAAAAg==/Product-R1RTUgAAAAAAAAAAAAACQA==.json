@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Capture a neutron on titanium-48 at §2220–260 MeV§r to make titanium-49. The 620–780 MeV knockout recipe turns another titanium-48 into titanium-47.",
+      "desc:8": "Neutron capture on titanium-48 yields titanium-49. Further irradiation supplies §3titanium-50§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

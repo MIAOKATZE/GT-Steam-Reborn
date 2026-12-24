@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Irradiate platinum-196 again in the same band for an §380% chance of platinum-197§r. Transfer it to the decay warehouse.",
+      "desc:8": "Further neutron capture on platinum-196 can yield §3platinum-197§r, which decays into gold.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

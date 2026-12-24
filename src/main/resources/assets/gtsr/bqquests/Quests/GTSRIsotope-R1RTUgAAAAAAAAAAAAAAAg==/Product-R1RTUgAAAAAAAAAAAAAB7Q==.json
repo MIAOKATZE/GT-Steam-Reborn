@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recover thorium-234 by dehydrating thorium concentrate. Combine two each of thorium-234 and thorium-232 with §2four boron-10 dusts§r for eight primer dusts.",
+      "desc:8": "Thorium-234 from concentrate joins thorium-232 in the §3base dust§r for fuel production.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

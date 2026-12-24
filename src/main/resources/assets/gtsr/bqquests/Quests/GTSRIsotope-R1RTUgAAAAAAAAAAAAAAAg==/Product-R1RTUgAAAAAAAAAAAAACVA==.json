@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use 820–960 MeV neutrons on holmium-166m for a §395% chance of terbium dust§r. Reserve separate targets for dysprosium and terbium.",
+      "desc:8": "The same holmium-166m target yields dysprosium with protons or §3terbium dust§r with neutrons.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Neutron capture on polonium-209 yields polonium-210, then alpha decay gives lead-206. The combined cycle has §3an 80% recovery chance§r.",
+      "desc:8": "Neutron irradiation of polonium-209 forms polonium-210. Alpha decay then recovers §3lead-206§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

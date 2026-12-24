@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each run guarantees §2twelve uranium and eight lead dusts§r. Treat uranium-235 and plutonium as bonuses when sizing the line.",
+      "desc:8": "Acid-leached cake supplies §3uranium dust§r from the Metal Grit line. It also yields lead and occasionally uranium-235.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

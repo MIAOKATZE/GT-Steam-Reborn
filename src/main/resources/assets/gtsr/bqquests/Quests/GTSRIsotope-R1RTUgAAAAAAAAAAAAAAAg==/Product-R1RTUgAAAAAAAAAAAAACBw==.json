@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bombard gold with protons to get platinum-195 directly. If you have §3mercury-194 left over§r, recover platinum in the neutron source instead.",
+      "desc:8": "Gold dust serves as a proton target for §3platinum-195§r before your Naquadria reactor comes online.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

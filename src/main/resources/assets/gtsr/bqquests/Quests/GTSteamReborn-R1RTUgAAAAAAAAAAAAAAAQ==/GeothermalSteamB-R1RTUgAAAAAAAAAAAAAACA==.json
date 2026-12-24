@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Have a steady lava pump? A §3geothermal boiler§r is a workhorse early steam source. Feed lava and water from separate buffer tanks—as heat climbs, output rises, turning §51 L of water§r into §2160 L of steam§r. Use §3distilled water§r to avoid scale buildup.\n\nAfter a dry shutdown, refill water first, then restart it in the GUI or with a soft mallet.",
+      "desc:8": "Have a steady supply of Nether lava? Feed lava and water to the §3geothermal boiler§r. Steam output rises as the boiler heats up, and distilled water prevents scaling.\n\n§cAfter a water shortage, refill before restarting.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Plan a Geothermal Boiler",
+      "name:8": "Lava and Geothermal Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

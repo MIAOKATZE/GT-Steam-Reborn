@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want superheated steam before steel boilers? Split spare regular steam into a §3Gear Steam Compressor§r: every §54 L of regular steam§r compresses into §21 L of superheated steam§r plus distilled water.\n\nAt bronze tier it consumes §56,400 L/s§r and outputs §21,600 L/s§r of superheated steam with §230 L/s§r of distilled water. Pipe both outlets and leave room for distilled water.",
+      "desc:8": "Have more regular steam than you can use? The §3Mechanical Steam Compressor§r converts the surplus into superheated steam and recovers distilled water.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Learn Mechanical Compression",
+      "name:8": "Superheated Steam from Surplus Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

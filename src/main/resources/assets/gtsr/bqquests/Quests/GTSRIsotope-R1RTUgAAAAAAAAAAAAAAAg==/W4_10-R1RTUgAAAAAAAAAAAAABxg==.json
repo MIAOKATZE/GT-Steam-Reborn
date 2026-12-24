@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Add 32 buckets of thorium suspension to the standard thorium feed for a boosted run. Reserve an outlet for §3the spent suspension§r.",
+      "desc:8": "Thorium boron suspension increases §3steam output§r. Its spent form is a source of zirconium and other isotopes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

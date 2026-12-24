@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate hafnium-178 from feed. Choose §3hafnium-172§r in the proton source and keep it for tungsten–rhenium.",
+      "desc:8": "Proton irradiation of hafnium-178 supplies §3hafnium-172§r for Dense Tungsten Rhenium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

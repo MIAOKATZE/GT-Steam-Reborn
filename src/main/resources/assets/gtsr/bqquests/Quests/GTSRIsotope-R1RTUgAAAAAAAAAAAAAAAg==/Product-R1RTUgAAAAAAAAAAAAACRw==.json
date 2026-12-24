@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The second decay converts vanadium-52 to §3ordinary chrome dust§r. A batch of boron steel takes 11 dusts plus chromium-53 separately.",
+      "desc:8": "The decay chain from titanium-52 runs through vanadium-52 and ends in §3chromium dust§r for metallurgy.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

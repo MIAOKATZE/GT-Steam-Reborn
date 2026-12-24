@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fission uranium-238 at §2820–980 MeV§r. Alongside molybdenum-100, collect a bucket of xenon-136 for dense nuclear osmium.",
+      "desc:8": "Uranium-238 fission yields §3xenon-136§r alongside molybdenum-100. Tiberium off-gas is another source.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

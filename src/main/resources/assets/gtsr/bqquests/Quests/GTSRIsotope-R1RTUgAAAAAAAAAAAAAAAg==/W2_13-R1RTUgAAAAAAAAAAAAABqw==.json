@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge 32 buckets of spent suspension for §346 sediment dusts§r. Two more centrifuge passes separate zirconium-97 from the isotope filter cake.",
+      "desc:8": "The settled solids from thorium suspension contain §3zirconium-97§r. The remaining isotope cake is also worth processing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

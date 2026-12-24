@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with thorium fuel. Feed fuel, blanket salt and coolant separately. Provide outlets for §3spent fuel and spent salt§r before startup.",
+      "desc:8": "The reactor supplies §3steam§r and rare isotopes. Your choice of fuel determines what you can recover from the spent fuel.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

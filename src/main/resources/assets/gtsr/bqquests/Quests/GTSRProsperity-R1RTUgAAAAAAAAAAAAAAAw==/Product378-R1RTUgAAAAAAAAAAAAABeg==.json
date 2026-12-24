@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "You get §2160 L of neon§r per batch of trace gases. Give neon, krypton and xenon their own tanks so a full output doesn't stall the tower.",
+      "desc:8": "Distill the trace noble gas fraction for §3neon§r. It can then feed neon isotope separation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

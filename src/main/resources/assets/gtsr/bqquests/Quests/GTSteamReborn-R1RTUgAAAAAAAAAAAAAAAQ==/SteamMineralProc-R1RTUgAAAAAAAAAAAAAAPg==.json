@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With crushing running, use a §6free P slot§r to wash ore straight into §2purified crushed ore§r: put the §3Ore Washer Expansion Module Pack I§r in the item input bus, then open Assembly & Status, pick Washer in the free P slot, and click §6Confirm Installation§r (§cthis consumes the pack§r).\n\n§6§lDefault route§r: Washing runs right after crushing, taking §51,000 L water or 200 L distilled water§r per ore through a separate hatch from steam. Still getting crushed ore? Check water. Nothing coming out? Check output space.\n§6§lCustom graph§r: Wire Macerator primary → Ore Washer → Shared output bus and set it Enabled; pick an ore in Validation, then pick that graph in Calculations and click §6Estimate§r.",
+      "desc:8": "A §3washer expansion module§r lets the Integrated Process Center process crushed ore into purified ore.\n\nLink washing after crushing in the graph and supply water to the line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Add Washing After Crushing",
+      "name:8": "From Crushing to Washing",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

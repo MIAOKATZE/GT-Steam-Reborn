@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Titanium-51 decays to §3vanadium dust§r in the warehouse. Collect it after the first irradiation when vanadium is the goal.",
+      "desc:8": "Vanadium dust from titanium-51 decay is useful in metallurgy and §3metastable oganesson§r production.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

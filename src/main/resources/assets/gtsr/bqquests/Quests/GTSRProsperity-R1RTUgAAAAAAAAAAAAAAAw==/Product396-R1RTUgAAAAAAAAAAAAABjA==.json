@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge the natural thorium cake separately for §2twelve thorium and eight lead dusts§r. Share a lead buffer with the uranium line.",
+      "desc:8": "Centrifuge the natural thorium cake for §3thorium dust§r. Its lead byproduct can share storage with the uranium line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

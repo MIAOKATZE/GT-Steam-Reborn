@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "At 220–260 MeV, titanium-50 has a 94% chance to become titanium-51. Decay it for vanadium or §3capture another neutron§r for chromium.",
+      "desc:8": "Titanium-51 is where the routes split. Decay gives §3vanadium dust§r, while further irradiation leads to chromium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

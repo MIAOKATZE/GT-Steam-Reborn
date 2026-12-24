@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each batch yields §24,600 L of nitrogen and 1,400 L of oxygen§r. Connect the bulk outlets before collecting the noble fraction.",
+      "desc:8": "Separate §3nitrogen and oxygen§r from the purified gas. The remaining noble gas concentrate goes to distillation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

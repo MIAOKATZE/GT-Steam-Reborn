@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Leaching two trace cakes releases §3arsenic dust§r. Boron and barium stay in the solids. Reserve a separate buffer for that residue.",
+      "desc:8": "Acid washing extracts §3arsenic§r from trace cake. Boron and barium remain in the solids.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

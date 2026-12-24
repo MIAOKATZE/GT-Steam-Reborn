@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Besides making steam, the boiler can process targets by §3stellar irradiation§r. Supply coolant and activator, then load the input bus. If a target has several recipes, fit the circuit shown in NEI.\n\n§cWhile main power is on, the entire dimension stays dark.§r",
+      "desc:8": "Alongside steam production, this boiler uses §3stellar irradiation§r to stabilize metastable isotopes and activate target dusts.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

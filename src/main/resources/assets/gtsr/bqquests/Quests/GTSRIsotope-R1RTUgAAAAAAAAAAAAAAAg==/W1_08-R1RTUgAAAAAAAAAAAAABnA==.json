@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Wash and deoxygenate hydrogen in the large chemical reactor. Dry the gas and §3cool it with liquid nitrogen§r to supply the beam.",
+      "desc:8": "Every energy setting on the proton source uses high-purity hydrogen. Purification, drying and cooling prepare the gas for §3proton beams§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge §3200 L of carbon-rich bottoms§r for six carbon dusts. Keep the two mineral cakes. A second run completes the next batch.",
+      "desc:8": "Centrifuge the heavy liquid from cracking to recover §3carbon dust§r. The petrochemical cake can be separated further.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

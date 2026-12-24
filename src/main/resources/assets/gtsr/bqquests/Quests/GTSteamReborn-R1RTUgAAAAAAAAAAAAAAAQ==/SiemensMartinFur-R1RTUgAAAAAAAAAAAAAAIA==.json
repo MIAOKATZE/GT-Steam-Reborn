@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lLose steam or air mid-run and the entire batch vanishes.§r\n\nGive your finished Siemens-Martin Furnace §6separate buffer tanks§r for superheated steam and regular air. Watch the steam tank hold §56,000 L/s§r through preheat to 100%—if it drains, expand steam or pipes before loading a single ingot.\n\nRun a small trial batch while watching air hold §51,000 L/s§r. Scale up only when both tanks stay rock-steady.",
+      "desc:8": "Steam demand peaks during warm-up. Once smelting starts, the furnace also draws air. A §3buffer tank§r on each line reveals which supply is falling behind.\n\n§cAn interruption to either supply costs the entire batch.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test Both Open Hearth Buffers",
+      "name:8": "Keeping the Furnace Supplied",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Standard uranium runs need 70 buckets of fuel. Blanket demand doubles to §260 buckets per batch§r. Expand the salt buffer before switching.",
+      "desc:8": "Uranium fuel links uranium recovery with §3plutonium production§r. Its spent fuel also yields oxygen isotopes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

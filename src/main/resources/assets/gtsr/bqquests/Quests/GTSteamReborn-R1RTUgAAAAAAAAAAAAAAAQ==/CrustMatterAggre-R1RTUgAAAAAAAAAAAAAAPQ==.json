@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Match the aggregator casings, pipes, gearboxes and frames. Steel, aluminium, stainless steel, titanium and tungstensteel multiply draws and costs by §51, 2, 4, 8 and 16§r respectively.\n\nStart with §6one dimension module§r. With 1, 2, 3 or 4 modules you get §21, 2, 3 or 4 times the draws§r and pay §51, 2, 4 or 7 times§r the steam and directional UU. Both modes apply the material multiplier last.",
+      "desc:8": "Want ores from another dimension without leaving your base? Fit the corresponding §3dimension module§r and the aggregator uses steam to mine from that dimension's ore pool.\n\nChoose the output in the Machine Terminal. Keep ore blocks for storage or send crushed ore straight to an ore washer.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test One Dimension Slot First",
+      "name:8": "Crust Matter Aggregator",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

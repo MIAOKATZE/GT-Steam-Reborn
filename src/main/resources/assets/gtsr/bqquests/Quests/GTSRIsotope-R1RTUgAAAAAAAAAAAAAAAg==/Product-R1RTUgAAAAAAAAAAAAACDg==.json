@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate cadmium-114 and irradiate it with neutrons. §3Seal one cadmium-115m§r immediately. Keep a second portion for indium.",
+      "desc:8": "Neutron activation of cadmium-114 yields §3cadmium-115m§r. It can be stabilized or left to decay into indium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

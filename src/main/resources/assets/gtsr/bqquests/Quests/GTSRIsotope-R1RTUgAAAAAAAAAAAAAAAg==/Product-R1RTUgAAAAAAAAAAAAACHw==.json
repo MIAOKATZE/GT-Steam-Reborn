@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recover argon-38 by distilling degassed thorium fuel. One bucket feeds a fusion batch with §3864 mB of resonant crystalline gold master alloy§r.",
+      "desc:8": "Distillation of degassed thorium fuel supplies §3argon-38§r for Resonant Crystalline Gold fusion.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

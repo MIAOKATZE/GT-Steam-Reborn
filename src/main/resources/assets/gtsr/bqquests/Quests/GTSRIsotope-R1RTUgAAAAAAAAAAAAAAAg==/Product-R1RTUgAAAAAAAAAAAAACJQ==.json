@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "One batch returns §3eight thorium dusts§r, four uranium-238 and seven core fines. Send the thorium back to fuel preparation.",
+      "desc:8": "Recovered thorium dust goes back into §3thorium fuel§r, reducing the demand for fresh ore.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Reserve one palladium-107 dust and one regular palladium dust for §3the platinum–iridium alloy§r. Irradiate the other with protons for silver-108m.",
+      "desc:8": "Palladium-107 can decay or undergo proton activation into §3silver-108m§r for platinum and palladium refining.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

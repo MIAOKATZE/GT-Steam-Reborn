@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Uranium fines and silver-108m yield one platinum alongside the palladium. Use §3ruthenium-102 and half a bucket of hydrochloric acid§r instead for two platinum dusts.",
+      "desc:8": "Uranium fuel processing yields §3platinum-palladium fines§r. You can focus on platinum or recover both metals with silver-108m.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Capture a neutron on rhenium-186 before it decays to obtain §3rhenium-187§r. Decaying tungsten-187 gives the same product.",
+      "desc:8": "Rhenium-186 can capture a neutron before it decays to yield §3rhenium-187§r. Tungsten-187 decay offers another route.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

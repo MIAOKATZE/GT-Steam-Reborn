@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "At §240 L of krypton§r per run, twenty-five batches of trace gases fill one cell.",
+      "desc:8": "Distilling the trace fraction recovers §3krypton§r alongside neon for further noble gas processing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

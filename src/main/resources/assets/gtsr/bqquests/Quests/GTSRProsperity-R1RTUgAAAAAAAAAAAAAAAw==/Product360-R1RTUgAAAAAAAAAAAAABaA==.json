@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The aromatic conversion feed yields §2100 L of methanol§r per batch. Buffer ten runs for one cell and pipe acetone separately.",
+      "desc:8": "Reforming aromatics with water opens a route to §3methanol§r recovery alongside acetone.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

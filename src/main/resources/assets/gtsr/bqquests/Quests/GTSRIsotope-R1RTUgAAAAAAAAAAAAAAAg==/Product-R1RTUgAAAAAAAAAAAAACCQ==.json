@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Irradiate xenon-130 with neutrons. Distilling degassed naquadria fuel also supplies §3both xenon-130 and xenon-131§r.",
+      "desc:8": "Neutron capture on xenon-130 yields §3xenon-131§r. Spent Naquadria fuel offers another source.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

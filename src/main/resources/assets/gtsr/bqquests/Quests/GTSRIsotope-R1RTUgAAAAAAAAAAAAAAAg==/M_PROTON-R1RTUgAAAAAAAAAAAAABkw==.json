@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "All six bands use high-purity hydrogen. Insert a Steam Entangled Singularity and check the §3energy ceiling§r before picking a recipe.",
+      "desc:8": "The proton source runs on high-purity hydrogen. It processes metastable targets from the neutron source on the way to §3Tritanium and Neutronium§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

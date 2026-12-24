@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "For a quick refill, centrifuge four carbon-silica cakes for §2two boron dusts§r. Share the output chest with the acid route.",
+      "desc:8": "Plant carbon-silicon cake also yields §3boron§r by centrifuging, supplementing the Waste Sigh leaching line.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

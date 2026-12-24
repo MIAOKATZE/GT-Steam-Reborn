@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use §2160–270 MeV protons§r on indium-115m to make indium-111. Tin-112 is an alternative target when all the isomer stock is reserved.",
+      "desc:8": "Indium-115m serves as a proton target for indium-111. Use §3tin-112§r instead when the anchor line needs the indium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

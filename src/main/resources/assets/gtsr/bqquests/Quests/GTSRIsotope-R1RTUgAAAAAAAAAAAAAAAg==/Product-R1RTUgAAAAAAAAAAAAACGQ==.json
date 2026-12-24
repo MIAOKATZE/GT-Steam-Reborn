@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate osmium-184 during naquadria spent fuel recovery. Keep §3osmium-192 and ordinary osmium§r in separate slots too.",
+      "desc:8": "Refining spent Naquadria fuel yields §3osmium-184§r, the isotope needed for Ultradense Osmium Iridium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

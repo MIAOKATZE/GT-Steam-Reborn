@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "For plutonium, make neptunium-239. For thorium, make uranium-236. Both use §3uranium-238 targets§r at different neutron energies.",
+      "desc:8": "Uranium-238 can replenish two fuels. §3Neptunium-239§r decays into plutonium, while uranium-236 leads to thorium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

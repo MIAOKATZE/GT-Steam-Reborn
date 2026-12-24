@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each batch releases §350 L of radon§r. Reserve an empty output hatch and collect one full cell over twenty runs.",
+      "desc:8": "Radioactive cake produces a little §3radon§r alongside the solids. The centrifuge needs a fluid outlet to collect it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

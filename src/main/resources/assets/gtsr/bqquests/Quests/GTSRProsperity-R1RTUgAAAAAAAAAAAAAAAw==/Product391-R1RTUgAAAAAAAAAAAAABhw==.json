@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recover §2two indium dusts§r, then treat six cells of effluent for one graphite dust, §35,800 L of distilled water§r and 200 L of boric acid.",
+      "desc:8": "Indium processing leaves §3graphite and water§r in the waste stream. Recycling the water reduces demand at the wet capture stage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

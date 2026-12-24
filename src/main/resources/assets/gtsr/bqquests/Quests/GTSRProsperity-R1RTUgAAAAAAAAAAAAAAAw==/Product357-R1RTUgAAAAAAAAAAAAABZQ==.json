@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Wait for twenty residues before starting the centrifuge. Collect §2eight boron and four barium dusts§r and return the silica to glass production.",
+      "desc:8": "Centrifuge the leach residue for §3boron and barium§r. The silica byproduct can feed glass production.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

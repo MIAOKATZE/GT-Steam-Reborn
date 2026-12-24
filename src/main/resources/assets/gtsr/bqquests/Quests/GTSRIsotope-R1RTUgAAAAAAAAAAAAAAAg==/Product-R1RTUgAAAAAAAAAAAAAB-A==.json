@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distil 1,500 mB of third-stage off-gas at a time. Save the §3100 mB of xenon-136§r for dense nuclear osmium. Store carbon monoxide and ozone separately.",
+      "desc:8": "Tiberium off-gas supplies §3xenon-136§r without a dedicated uranium fission run.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

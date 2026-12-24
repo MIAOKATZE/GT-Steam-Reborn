@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A batch of plutonium concentrate gives §3three plutonium-241§r. Alternatively, irradiate plutonium-239 at 440–520 MeV for a 50% chance per target.",
+      "desc:8": "Recovering §3plutonium-241§r from spent salt frees the neutron source for other targets.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay rhenium-186 in the warehouse. Surplus rhenium-188 can join it. Both decay into §3osmium dust§r.",
+      "desc:8": "Both rhenium-186 and rhenium-188 yield §3osmium dust§r in the decay warehouse.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Melt tin-124 and fuse it with oxygen-16 from the same distillation. Pair 144 mB of tin-124 with §3one bucket of oxygen-16§r to obtain molten cerium.",
+      "desc:8": "Fusion of tin-124 and oxygen-16 from distillation supplies §3cerium§r alongside rare-earth processing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

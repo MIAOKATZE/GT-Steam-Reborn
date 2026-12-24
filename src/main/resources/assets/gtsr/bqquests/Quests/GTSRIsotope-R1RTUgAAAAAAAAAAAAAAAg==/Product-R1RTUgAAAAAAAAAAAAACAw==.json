@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay silver-108m for palladium dust. For two at once, react it with §3uranium platinum–palladium fines and a bucket of salt water§r in a large chemical reactor.",
+      "desc:8": "Silver-108m decays into palladium dust. Processing it with §3platinum-palladium fines§r recovers both metals.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

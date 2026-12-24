@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge the mixed cake for §2six metallic platinum and two metallic palladium powders§r. Refine them separately and leach the residue in nitric acid.",
+      "desc:8": "Centrifuge the mixed cake to separate §3platinum and palladium§r. Each metal powder still needs refining.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

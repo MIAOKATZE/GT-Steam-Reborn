@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Dehydrate 23 portions of spent thorium filter cake. The §3two zirconium-93 dusts§r supply two batches of titanium alloy.",
+      "desc:8": "§3Chemical dehydration§r recovers zirconium-93 from the filter cake left by spent thorium suspension.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

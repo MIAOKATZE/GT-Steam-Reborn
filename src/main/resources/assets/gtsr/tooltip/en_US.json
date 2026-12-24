@@ -3971,19 +3971,51 @@
           },
           {
             "type": "line",
-            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
+            "text": "Fit at least one dimension module to choose the ore pool. Changes apply next batch."
           },
           {
             "type": "line",
-            "text": "1/2/3/4 modules give ×1/2/3/4 draws and cost ×1/2/4/7 steam and targeted UU."
+            "text": "Duplicate modules count. A second module uses less steam than upgrading from steel to aluminium."
           },
           {
             "type": "line",
             "text": "Match the material of the casings, pipes, gearboxes and frames."
           },
           {
-            "type": "line",
-            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws ×1/2/4/8/16 and steam/UU ×1/4/16/64/128."
+            "type": "table",
+            "title": "Casing upgrades · same modules",
+            "columns": [
+              "Material",
+              "Ore rolls",
+              "Steam & directional UU"
+            ],
+            "rows": [
+              [
+                "Steel",
+                "×1",
+                "×1"
+              ],
+              [
+                "Aluminium",
+                "×2",
+                "×4"
+              ],
+              [
+                "Stainless steel",
+                "×4",
+                "×16"
+              ],
+              [
+                "Titanium",
+                "×8",
+                "×64"
+              ],
+              [
+                "Tungstensteel",
+                "×16",
+                "×128"
+              ]
+            ]
           },
           {
             "type": "table",
@@ -4007,7 +4039,7 @@
           },
           {
             "type": "heat",
-            "title": "Draws with steel and one module",
+            "title": "Ore rolls per cycle · steel, one module",
             "rowTitle": "Steam grade",
             "columnTitle": "Singularity",
             "rows": [
@@ -4068,7 +4100,11 @@
           },
           {
             "type": "line",
-            "text": "Use the terminal or screwdriver [right:Right-click] to switch modes. The machine stops and clears its active singularity."
+            "text": "Switch modes in the Machine Terminal or [right:Right-click] the controller with a screwdriver."
+          },
+          {
+            "type": "line",
+            "text": "Switching modes stops the machine and clears the active singularity. Both ore lists are saved."
           },
           {
             "type": "line",
@@ -4083,15 +4119,119 @@
           },
           {
             "type": "line",
-            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
+            "text": "Fit at least one dimension module to choose the ore pool. Changes apply next batch."
           },
           {
             "type": "line",
             "text": "Match the material of the casings, pipes, gearboxes and frames."
           },
           {
+            "type": "table",
+            "title": "Casing upgrades · same modules",
+            "columns": [
+              "Material",
+              "Ore rolls",
+              "Steam & directional UU"
+            ],
+            "rows": [
+              [
+                "Steel",
+                "×1",
+                "×1"
+              ],
+              [
+                "Aluminium",
+                "×2",
+                "×4"
+              ],
+              [
+                "Stainless steel",
+                "×4",
+                "×16"
+              ],
+              [
+                "Titanium",
+                "×8",
+                "×64"
+              ],
+              [
+                "Tungstensteel",
+                "×16",
+                "×128"
+              ]
+            ]
+          },
+          {
+            "type": "table",
+            "title": "Extra modules · same casing",
+            "columns": [
+              "Modules",
+              "Ore rolls",
+              "Steam & directional UU"
+            ],
+            "rows": [
+              [
+                "1",
+                "×1",
+                "×1"
+              ],
+              [
+                "2",
+                "×2",
+                "×2"
+              ],
+              [
+                "3",
+                "×3",
+                "×4"
+              ],
+              [
+                "4",
+                "×4",
+                "×7"
+              ],
+              [
+                "5",
+                "×5",
+                "×11"
+              ],
+              [
+                "8",
+                "×8",
+                "×29"
+              ],
+              [
+                "12",
+                "×12",
+                "×67"
+              ],
+              [
+                "16",
+                "×16",
+                "×121"
+              ],
+              [
+                "20",
+                "×20",
+                "×191"
+              ],
+              [
+                "25",
+                "×25",
+                "×301"
+              ]
+            ]
+          },
+          {
             "type": "line",
-            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws ×1/2/4/8/16 and steam/UU ×1/4/16/64/128."
+            "text": "Two modules in steel give as many rolls as one in aluminium at half the steam cost."
+          },
+          {
+            "type": "line",
+            "text": "Multiply the two tables’ factors. Only directional mode uses UU-Matter."
+          },
+          {
+            "type": "divider"
           },
           {
             "type": "table",
@@ -4115,7 +4255,7 @@
           },
           {
             "type": "heat",
-            "title": "Draws with steel and one module",
+            "title": "Ore rolls per cycle · steel, one module",
             "rowTitle": "Steam grade",
             "columnTitle": "Singularity",
             "rows": [
@@ -4156,111 +4296,84 @@
           },
           {
             "type": "table",
-            "title": "Ore form and Fortune",
+            "title": "Ore output",
             "columns": [
-              "Setting",
-              "Ore form and Fortune multiplier"
+              "Output",
+              "Base cost",
+              "Fortune"
             ],
             "rows": [
               [
-                "Raw / crushed / purified",
-                "×1 / ×2 / ×3"
-              ],
-              [
-                "Every 2 Fortune levels above III",
-                "+0.5 to this multiplier, up to +3 at XV"
-              ],
-              [
-                "No / entangled / critical singularity",
-                "Fortune cap VII / XI / XV"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "Fortune rolls on crushed and purified ores."
-          },
-          {
-            "type": "divider"
-          },
-          {
-            "type": "table",
-            "title": "Module count, draws and cost",
-            "columns": [
-              "Modules n",
-              "Ore draws",
-              "Steam and directional UU"
-            ],
-            "rows": [
-              [
-                "1",
+                "Ore blocks",
                 "×1",
-                "×1"
+                "No effect"
               ],
               [
-                "2",
+                "Raw ore",
                 "×2",
-                "×2"
+                "Applies to mined drops"
               ],
               [
-                "3",
+                "Crushed ore",
                 "×3",
-                "×4"
-              ],
-              [
-                "4",
-                "×4",
-                "×7"
-              ],
-              [
-                "25",
-                "×25",
-                "×301"
+                "Crushes the mined drops"
               ]
             ]
-          },
-          {
-            "type": "line",
-            "text": "For n modules, draws ×n and steam and targeted UU ×[1 + n(n − 1)/2]. Apply material last."
           },
           {
             "type": "table",
-            "title": "Filter and directional modes",
+            "title": "Fortune limits",
             "columns": [
-              "Cost or rule",
-              "Filter",
-              "Directional"
+              "Singularity",
+              "Maximum level"
             ],
             "rows": [
               [
-                "Ores",
-                "Unfiltered ores",
-                "Selected, unfiltered ores"
+                "None",
+                "VII"
               ],
               [
-                "Ore selection multiplier",
-                "1 + [filtered weight + 2.5k(k − 1)] ÷ 100",
-                "1 + 25 ÷ S"
+                "Entangled",
+                "XI"
               ],
               [
-                "Steam multiplier",
-                "Form/Fortune × plugins × selection",
-                "3 × form/Fortune × plugins × selection"
-              ],
-              [
-                "[fluid:ic2uumatter|UU-Matter] (L/s)",
-                "—",
-                "Form/Fortune × plugins × selection"
+                "Critical",
+                "XV"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "k is the number of filtered ores. S sums the three lowest aimed weights, or all if fewer."
+            "text": "Every two Fortune levels above III add 0.5 to the base cost multiplier."
+          },
+          {
+            "type": "table",
+            "title": "Ore selection",
+            "columns": [
+              "Mode",
+              "Output",
+              "Cost"
+            ],
+            "rows": [
+              [
+                "Filter",
+                "All ores except excluded ones",
+                "Excluding more ores costs more steam"
+              ],
+              [
+                "Directional",
+                "Selected ores that pass the filter",
+                "Rarer targets need more steam and UU"
+              ]
+            ]
           },
           {
             "type": "line",
-            "text": "Use the terminal or screwdriver [right:Right-click] to switch modes. The machine stops and clears its active singularity."
+            "text": "Switch modes in the Machine Terminal or [right:Right-click] the controller with a screwdriver."
+          },
+          {
+            "type": "line",
+            "text": "Switching modes stops the machine and clears the active singularity. Both ore lists are saved."
           },
           {
             "type": "line",
@@ -4275,11 +4388,11 @@
           },
           {
             "type": "line",
-            "text": "Fit at least one dimension module. Repeats count. Changes apply next batch."
+            "text": "Fit at least one dimension module to choose the ore pool. Changes apply next batch."
           },
           {
             "type": "line",
-            "text": "1/2/3/4 modules give ×1/2/3/4 draws and cost ×1/2/4/7 steam and targeted UU."
+            "text": "Duplicate modules count. More modules give more ore rolls per cycle and use more steam."
           },
           {
             "type": "line",
@@ -4287,15 +4400,15 @@
           },
           {
             "type": "line",
-            "text": "Steel, aluminium, stainless steel, titanium and tungstensteel scale draws ×1/2/4/8/16 and steam/UU ×1/4/16/64/128."
-          },
-          {
-            "type": "line",
             "text": "Filter to skip ores. Aim for specific ores in directional mode, which also uses [fluid:ic2uumatter|UU-Matter]."
           },
           {
             "type": "line",
-            "text": "Each singularity lasts 200 s. Switching modes via terminal or screwdriver [right:Right-click] stops the machine and clears the active singularity; the ore list is kept."
+            "text": "Each singularity lasts 200 seconds."
+          },
+          {
+            "type": "line",
+            "text": "Switching modes stops the machine and clears the active singularity. Both ore lists are saved."
           },
           {
             "type": "line",

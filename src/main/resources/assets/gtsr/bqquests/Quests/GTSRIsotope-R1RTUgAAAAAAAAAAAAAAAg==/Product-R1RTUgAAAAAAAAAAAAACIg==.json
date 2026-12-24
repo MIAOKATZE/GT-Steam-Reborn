@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Store the gas separately. Steam treatment of 26 buckets of thorium–uranium salt yields §222 buckets of core residue§r, enough for one separation.",
+      "desc:8": "Steam treatment of concentrated thorium salts leaves §3residual core salt§r for fuel and isotope recovery.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Leave a separate output for §2four neptunium-238§r when recovering titanium. Plutonium concentrate adds one more per batch.",
+      "desc:8": "Titanium recovery from refined Naquadah solution also yields §3neptunium-238§r. Plutonium concentrate supplies it too.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

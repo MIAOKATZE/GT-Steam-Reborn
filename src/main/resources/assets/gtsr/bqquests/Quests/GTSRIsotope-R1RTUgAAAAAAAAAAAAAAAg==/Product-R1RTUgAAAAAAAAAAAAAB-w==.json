@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge lead feed for lead-206. Irradiate some for lead-207. §2Store lead-208 separately§r so none is used up as a target.",
+      "desc:8": "Neutron capture converts §3lead-206§r separated from ordinary lead into lead-207.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

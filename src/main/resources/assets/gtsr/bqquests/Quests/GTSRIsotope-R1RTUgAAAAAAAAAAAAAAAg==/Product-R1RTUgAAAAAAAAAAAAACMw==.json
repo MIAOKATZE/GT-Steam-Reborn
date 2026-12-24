@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Every 18 buckets of naquadah extract give two iridium-191. Keep one for iridium targets and use the other to §3make osmium-190§r.",
+      "desc:8": "Iridium-191 from refined Naquadah solution feeds metastable iridium production or converts to §3osmium-190§r under proton irradiation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

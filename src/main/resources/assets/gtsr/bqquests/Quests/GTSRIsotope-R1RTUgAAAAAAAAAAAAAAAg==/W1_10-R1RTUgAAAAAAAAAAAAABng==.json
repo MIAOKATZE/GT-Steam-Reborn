@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Prepare copper feed with brine. Centrifuge for six copper-63 and four copper-65 dusts. For the lightweight alloy, §6irradiate copper-63 with neutrons§r.",
+      "desc:8": "Copper separation supplies §3Six-Phased Copper nanite substrates§r. Neutron capture can also turn copper-63 into copper-64.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

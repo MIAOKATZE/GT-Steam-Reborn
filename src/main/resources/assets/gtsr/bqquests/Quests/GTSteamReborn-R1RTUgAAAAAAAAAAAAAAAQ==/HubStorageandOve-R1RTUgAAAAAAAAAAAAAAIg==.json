@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lOverflow Input destroys excess fluid.§r\nBefore building your hub, learn its storage scaling and overflow switches: add storage units for base volume, fit a §3Hub Singularity Upgrade Chip§r for §25×§r capacity, or a §3Reinforced Hub Singularity Upgrade Chip§r in a tungstensteel hub for §220×§r.\n\n§6Right-click§r the controller with a screwdriver for Overflow Input, or an output hatch for Overflow Output—which opens only at §590%§r full.",
+      "desc:8": "Add storage units to expand a hub, or fit a §3singularity upgrade chip§r if space is tight.\n\n§cOverflow input destroys excess fluid.§r For valuable products, let upstream machines stop when the hub fills up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Set Hub Capacity & Overflow",
+      "name:8": "Hub Capacity and Overflow",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge ten washed indium cakes for §2four indium and six borax dusts§r. Keep unwashed residue separate.",
+      "desc:8": "Centrifuge the acid-washed cake to separate §3indium and borax§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

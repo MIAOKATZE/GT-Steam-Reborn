@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Process spent blanket salt with distilled water. Replenish the reclaimed mix and return it to the inlet. §3Stable spent salt§r uses a different recipe.",
+      "desc:8": "Regenerating spent salt returns it to the §3blanket loop§r and reduces lithium demand. Stable spent salt from critical recipes has a separate recovery route.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

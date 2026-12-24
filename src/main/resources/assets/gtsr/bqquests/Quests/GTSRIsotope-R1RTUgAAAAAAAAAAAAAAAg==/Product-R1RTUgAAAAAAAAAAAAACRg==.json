@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Titanium-52 first decays to §3vanadium-52§r. Feed that isotope back into the warehouse to obtain chromium dust.",
+      "desc:8": "Vanadium-52 from titanium-52 is still radioactive. Further decay in the warehouse yields §3chromium dust§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

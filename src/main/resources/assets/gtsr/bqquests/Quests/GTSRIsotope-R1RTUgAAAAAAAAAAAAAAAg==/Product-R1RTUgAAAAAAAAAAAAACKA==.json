@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate 46 coarse dusts into 32 heavy dusts. The next pass gives §3three zirconium-97§r alongside 23 filter cakes for lutetium and iridium.",
+      "desc:8": "The heavy fraction of spent thorium suspension yields §3zirconium-97§r. The remaining cake supplies lutetium and iridium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

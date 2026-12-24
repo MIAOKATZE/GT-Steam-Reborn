@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Centrifuge the cake for §2three scheelite dusts and one antimony dust§r. Feed the scheelite into tungsten refining.",
+      "desc:8": "Centrifuging the cake yields §3scheelite§r and antimony dust. Refine the scheelite further to recover tungsten.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

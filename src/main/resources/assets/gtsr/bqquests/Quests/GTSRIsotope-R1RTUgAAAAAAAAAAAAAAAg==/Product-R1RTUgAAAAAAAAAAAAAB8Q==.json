@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Neutron capture turns copper-63 into copper-64. Reserve one per batch of lightweight alloy or iridescent bronze. Let the surplus decay into §3nickel-64§r.",
+      "desc:8": "Neutron capture turns copper-63 into §3copper-64§r, used in both Lightweight Zinc Magnesium Aluminium and Iridescent Bronze.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

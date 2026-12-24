@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Molybdenum-99 decays to technetium-99, which can decay again. §6Split off the first product§r before routing the rest back.",
+      "desc:8": "Technetium-99 from molybdenum-99 decay is itself radioactive. The warehouse can continue the chain to §3ruthenium dust§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

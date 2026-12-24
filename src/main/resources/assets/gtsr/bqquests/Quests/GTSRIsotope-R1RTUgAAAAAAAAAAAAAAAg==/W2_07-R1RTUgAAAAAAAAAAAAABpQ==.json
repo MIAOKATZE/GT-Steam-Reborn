@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A standard batch takes 120 buckets of fuel and 180 of salt. Process one full batch and check §6which tanks keep filling§r before continuous operation.",
+      "desc:8": "Tiberium reprocessing supplies §3lutetium-177m§r for Tritanium and xenon-136, which is also available from uranium fission.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

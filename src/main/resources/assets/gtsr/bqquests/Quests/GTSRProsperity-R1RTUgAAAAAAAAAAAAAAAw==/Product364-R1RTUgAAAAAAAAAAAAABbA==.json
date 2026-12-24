@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Two batches of the aqueous fraction yield §23,000 L of glycerol§r. Send the alcohol cut to a second tower and collect ammonia and distilled water separately.",
+      "desc:8": "Distilling the aqueous plant fraction from Umbral Mire recovers §3glycerol§r. Its alcohol fraction supplies methanol and acetic acid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

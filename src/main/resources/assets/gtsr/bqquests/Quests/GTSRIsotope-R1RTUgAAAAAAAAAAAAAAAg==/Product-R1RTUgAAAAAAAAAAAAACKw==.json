@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate 26 buckets of residue into 16 core blend dusts. Centrifuge the batch for §3eight uranium-238 and two uranium-235§r plus six core fines.",
+      "desc:8": "Centrifuging coarse uranium residue separates §3uranium-235 and uranium-238§r for fuel and neutron irradiation.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

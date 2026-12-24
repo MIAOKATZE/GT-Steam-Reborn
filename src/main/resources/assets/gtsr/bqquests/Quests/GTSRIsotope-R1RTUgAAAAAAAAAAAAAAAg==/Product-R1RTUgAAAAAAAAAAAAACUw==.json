@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Send holmium-166m to the proton source at §2420–620 MeV§r for dysprosium. Separate the portion reserved for stellar anchors.",
+      "desc:8": "Proton irradiation of holmium-166m recovers §3dysprosium dust§r. Stellar anchors also need some of that holmium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

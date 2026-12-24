@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect §2six rutile and two chrome dusts§r from the centrifuge. Process the remaining cakes for tungsten and gallium.",
+      "desc:8": "Centrifuge the cake for chromium and §3rutile§r to feed titanium production. The tungsten-antimony cake can be processed further.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

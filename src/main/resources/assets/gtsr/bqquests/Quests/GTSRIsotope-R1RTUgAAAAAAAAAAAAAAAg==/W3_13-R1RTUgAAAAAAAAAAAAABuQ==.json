@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feed lutetium-177m straight from the neutron source to the proton source. Set up both machines before making §3the short-lived target§r.",
+      "desc:8": "Lutetium-177m is an intermediate for §3Tritanium§r. Proton irradiation and natural decay lead to different products.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

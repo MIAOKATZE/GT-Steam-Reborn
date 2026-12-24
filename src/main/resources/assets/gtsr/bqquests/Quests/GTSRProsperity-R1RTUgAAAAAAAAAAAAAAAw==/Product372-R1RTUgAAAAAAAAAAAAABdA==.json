@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Sift twelve washed cakes. Keep outlets open for §3cinnabar and redstone§r and save the phosphate residue for separation.",
+      "desc:8": "Sift the washed cake for §3cinnabar and redstone§r. The phosphate residue goes to the centrifuge.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

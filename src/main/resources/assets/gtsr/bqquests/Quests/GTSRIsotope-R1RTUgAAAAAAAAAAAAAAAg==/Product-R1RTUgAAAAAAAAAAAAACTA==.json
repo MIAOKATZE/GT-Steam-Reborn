@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Irradiate hafnium-180 with neutrons or use §255–95 MeV protons§r on tungsten-186. Both routes supply hafnium-181 to the same warehouse.",
+      "desc:8": "Neutron irradiation of hafnium-180 and proton irradiation of tungsten-186 both yield §3hafnium-181§r, which decays into tantalum.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

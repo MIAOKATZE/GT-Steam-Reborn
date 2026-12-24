@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your chosen multiblock is built, run one clean trial batch to verify output:\n§6§l1. Steel§r: Finish one run in the Reinforced Brick Blast Furnace and §2check the steel§r.\n§6§l2. Coke§r: Complete a Large Coke Oven cycle and confirm both coke and §2creosote§r.\n§6§l3. Ore§r: §6Leave open bus slots§r on the Crust Steam Borer and run one cycle in the Overworld or Nether to inspect local ores.",
+      "desc:8": "With a steady steam supply, choose the next machine to suit your workshop.\n\n§6Steel§r comes from the Reinforced Brick Blast Furnace.\n§6Coke§r and creosote come from the Large Coke Oven.\n§6Ores§r depend on where you run the steam miner. The Overworld and Nether have different deposits.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Shakedown Your New Machine",
+      "name:8": "Steel, Coke or Ore?",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Supply 2,500 mB of distilled water for §2ten cobalt dusts and four zinc-64§r. Decaying iron-59 also provides cobalt if nickel-64 runs low.",
+      "desc:8": "Plutonium residue yields zinc-64 alongside cobalt. §3Iron-59 decay§r provides cobalt when nickel is scarce.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The feed supplies 46, 48 and 50. Turn two titanium-48 into 47 and 49 on separate runs. Keep one of each and use §3spare titanium-50§r for vanadium.",
+      "desc:8": "Separation supplies the even-mass titanium isotopes. Titanium-48 is the starting point for §3titanium-47 and titanium-49§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Each run consumes 144 mB of mercury-194. Neutron capture and two electron captures give a combined §365% chance of platinum-195§r.",
+      "desc:8": "Neutron capture on mercury-194 opens an electron capture chain that recovers §3platinum§r from surplus mercury.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

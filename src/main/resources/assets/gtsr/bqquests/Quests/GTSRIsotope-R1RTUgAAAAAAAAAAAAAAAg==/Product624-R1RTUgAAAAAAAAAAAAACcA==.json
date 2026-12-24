@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Critical singularities and Eternity seed powder both need stabilized technetium and americium. Split the supply before it reaches the assembler.\n\nAdd §3eight matching seed powders§r to the Nano Forge to raise the yield from 1 to §29 nanites§r per batch.",
+      "desc:8": "Critical singularities and Eternity substrates share §3critical technetium and americium§r. Keep some available for the Nano Forge.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

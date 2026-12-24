@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Supply 95 buckets of naquadah fuel and 120 of salt per standard cycle. Check the §6coolant return rate§r as the core heats up.",
+      "desc:8": "A Naquadah reactor's §3spent suspension§r is a source of platinum, palladium and titanium. The precious metals stay in the cake and titanium follows the liquid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

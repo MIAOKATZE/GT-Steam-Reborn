@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Combine lithium-7 fluoride, sodium fluoride and anhydrous potassium fluoride, then supply helium. All six fuels need §3the FLiNaK blanket§r.",
+      "desc:8": "All reactor fuels use §3blanket salt§r. Lithium separation supplies the lithium, and spent salt can be regenerated.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

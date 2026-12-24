@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Save some Infinity Catalyst for your next project. Assemble a matrix from biocells, §3Si-28 and Sn-120§r and feed it to a tier 7 Chemical Plant.\n\nYou still get §240,320 mB of Mutated Living Solder§r per batch, using half the Infinity Catalyst Dust and a quarter of the tin and bismuth plasma.",
+      "desc:8": "A cell matrix prepared with silicon and tin isotopes cuts the §3Infinity Catalyst and plasma§r needed for Mutated Living Solder in the Chemical Plant.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

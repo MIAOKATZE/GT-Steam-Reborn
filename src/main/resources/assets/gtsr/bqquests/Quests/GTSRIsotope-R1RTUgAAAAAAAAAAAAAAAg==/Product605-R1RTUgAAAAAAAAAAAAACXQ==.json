@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Replace one of the eight tungsten dusts with §3W-184§r. Keep the other ingredients and mix on circuit 6 for §227 Tairitsu dusts§r.",
+      "desc:8": "Separated §3tungsten-184§r replaces some ordinary tungsten in the Mixer to raise the yield of Tairitsu.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

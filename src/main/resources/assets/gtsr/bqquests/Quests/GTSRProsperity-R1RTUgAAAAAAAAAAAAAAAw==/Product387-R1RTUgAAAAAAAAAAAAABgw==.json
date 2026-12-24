@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The same batch also yields §2six lead and eight zinc dusts§r. Route zinc to brass and lead to batteries.",
+      "desc:8": "The same non-ferrous cake supplies lead and zinc. Pair the zinc with recovered copper to §3make brass§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

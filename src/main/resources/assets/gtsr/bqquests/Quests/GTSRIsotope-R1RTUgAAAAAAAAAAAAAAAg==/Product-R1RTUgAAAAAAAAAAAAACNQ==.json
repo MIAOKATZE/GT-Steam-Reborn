@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use protons to convert iridium-191 into osmium-190. A neutron pass at 820–980 MeV then gives a §325% chance of osmium-191§r.",
+      "desc:8": "Osmium-190 derived from iridium-191 captures a neutron to form §3osmium-191§r. Decay returns iridium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

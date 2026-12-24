@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Separate 48 plutonium auxiliary dusts for §332 residue dusts§r. Send the batch to a large chemical reactor with two nickel-64 dusts.",
+      "desc:8": "The filter residue from plutonium processing feeds §3cobalt extraction§r. This chemical route also uses a nickel isotope.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

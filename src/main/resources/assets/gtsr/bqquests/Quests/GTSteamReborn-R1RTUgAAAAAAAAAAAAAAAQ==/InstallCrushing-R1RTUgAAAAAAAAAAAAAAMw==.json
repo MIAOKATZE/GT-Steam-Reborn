@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With the bronze tower built, fit crushing and logistics in sector 1 for your first ore run:\n§6§l1. Load the packs§r: Place one Grade I §3Crusher§r and one §3Logistics§r Expansion Module Pack in the item input bus.\n§6§l2. Install§r: §6Right-click§r the controller with a §3Machine Terminal§r, open Assembly & Status, select Crusher in P and Logistics in L, and click §6Confirm Installation§r (§cthis consumes each pack§r).\n§6§l3. Test run§r: Feed regular steam and a small batch of ore, then collect §2crushed ore§r from the output bus.",
+      "desc:8": "Start with §3crushing§r for your first ore line.\n\nInstall a crusher in a §6processing slot§r to turn ore into crushed ore. A §6logistics slot§r takes the module that moves materials.\n\nPlace the module packs in the input bus and confirm installation in the Machine Terminal.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Install Grade I Crushing",
+      "name:8": "Your First Ore Processing Line",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

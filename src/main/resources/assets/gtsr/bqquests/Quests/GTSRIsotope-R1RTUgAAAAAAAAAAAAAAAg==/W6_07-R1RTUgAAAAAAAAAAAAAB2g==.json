@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "High-flux irradiation turns naquadah directly into naquadria. §6Reserve the reactor share§r before a second pass converts it to Tiberium.",
+      "desc:8": "Stellar irradiation converts Naquadah directly into §3Naquadria§r, freeing up the particle sources. Further irradiation yields Tiberium.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

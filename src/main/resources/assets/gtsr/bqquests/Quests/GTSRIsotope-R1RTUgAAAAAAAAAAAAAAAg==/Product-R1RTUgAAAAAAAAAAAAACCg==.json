@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Decay scandium-48 for titanium. For eight dusts at once, treat 46 naquadah auxiliary residues with one scandium-47 and §2four buckets of distilled water§r.",
+      "desc:8": "Scandium-48 decay supplies small amounts of titanium. A §3Naquadah reactor§r provides a steady supply through reprocessing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
