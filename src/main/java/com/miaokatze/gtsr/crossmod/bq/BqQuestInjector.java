@@ -103,7 +103,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 10;
+    private static final int DEFINITION_REVISION = 11;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
@@ -348,6 +348,7 @@ public final class BqQuestInjector {
                     lineSpec.get("lineFile")
                         .getAsString()));
             line.setProperty(NativeProps.NAME, definition.getProperty(NativeProps.NAME));
+            line.setProperty(NativeProps.ICON, definition.getProperty(NativeProps.ICON));
             line.setProperty(NativeProps.DESC, definition.getProperty(NativeProps.DESC));
         }
         // Existing foreign/custom lines are get-or-create only; do not reorder another pack.
@@ -419,7 +420,7 @@ public final class BqQuestInjector {
 
     /**
      * 前排有序规则（注入收尾、保存定义之前执行一次）。
-     * 按常量表序扫描 QuestLineDatabase.INSTANCE.keySet()，UUID 高 32 位命中库内
+     * 按常量表序扫描 QuestLineDatabase.INSTANCE.keySet()，UUID 命名空间命中库内
      * 已存在线者依存在线序位 i（命中才递增，缺线无空洞）setOrderIndex(lineId, i)；
      * setOrderIndex 为 remove+clamp-insert（QuestLineDatabase.java:84-87），幂等收敛，
      * 最后执行者定最终序。禁用 setOrderedEntries（其首行整库 clear）。
@@ -429,19 +430,15 @@ public final class BqQuestInjector {
      */
     private static int applyFrontOrder() {
         int applied = 0;
-        int i = 0;
+        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
         for (long high : FRONT_ORDER_UUID_HIGH) {
-            UUID lineId = null;
-            for (UUID id : QuestLineDatabase.INSTANCE.keySet()) {
-                if ((id.getMostSignificantBits() >>> 32) == high) {
-                    lineId = id;
-                    break;
-                }
-            }
-            if (lineId != null) {
-                QuestLineDatabase.INSTANCE.setOrderIndex(lineId, i);
-                i++;
-                applied++;
+            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
+                .stream()
+                .filter(id -> id.getMostSignificantBits() == (high << 32))
+                .sorted()
+                .collect(Collectors.toList());
+            for (UUID chapter : chapters) {
+                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
             }
         }
         return applied;

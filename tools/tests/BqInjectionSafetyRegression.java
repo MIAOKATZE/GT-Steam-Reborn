@@ -81,6 +81,18 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.inject();
         check("idempotent native database", QuestDatabase.INSTANCE.get(QUEST)==live && line.size()==1);
 
+        UUID[] ordered = { LINE, new UUID(HIGH, 2), new UUID(HIGH, 3),
+            new UUID(0x4754574E00000000L, 1), new UUID(0x4754495400000000L, 1) };
+        for (int i = ordered.length - 1; i > 0; --i) {
+            QuestLineDatabase.INSTANCE.put(ordered[i], new QuestLine());
+            QuestLineDatabase.INSTANCE.setOrderIndex(ordered[i], 0);
+        }
+        for (int pass = 0; pass < 2; ++pass) {
+            BqQuestInjector.inject();
+            for (int i = 0; i < ordered.length; ++i)
+                check("chapter slot " + i + " on pass " + pass, QuestLineDatabase.INSTANCE.getOrderIndex(ordered[i]) == i);
+        }
+
         reset(); QuestInstance foreign=seed(FOREIGN, line); JsonObject empty=index();spec(empty).add("entries",new JsonArray());writeIndex(empty);BqQuestInjector.inject();
         check("explicit empty removes stale owned quest", QuestDatabase.INSTANCE.get(QUEST)==null && line.get(QUEST)==null);
         check("explicit empty preserves foreign quest and entry", QuestDatabase.INSTANCE.get(FOREIGN)==foreign && line.get(FOREIGN)!=null);
@@ -293,6 +305,7 @@ public final class BqInjectionSafetyRegression {
         delivered.setProperty(NativeProps.NAME, "new chapter");
         delivered.setProperty(NativeProps.DESC, "new description");
         delivered.setProperty(NativeProps.BG_SIZE, 64);
+        delivered.setProperty(NativeProps.ICON, new betterquesting.api.utils.BigItemStack(net.minecraft.init.Items.apple, 1));
         NBTTagCompound chapter = delivered.writeToNBT(new NBTTagCompound());
         NBTConverter.UuidValueType.QUEST_LINE.writeId(LINE, chapter);
         write("line.json", NBTConverter.NBTtoJSON_Compound(chapter, new JsonObject(), true));
@@ -301,7 +314,8 @@ public final class BqInjectionSafetyRegression {
         check("definition attestation waits for LOWEST world save", subscribe != null
             && subscribe.priority() == cpw.mods.fml.common.eventhandler.EventPriority.LOWEST);
         BqQuestInjector.inject();
-        check("same-version revision bump refreshes only chapter text and preserves its existing nodes",
+        check("chapter icon refreshed", line.getProperty(NativeProps.ICON).getBaseStack().getItem() == net.minecraft.init.Items.apple);
+        check("same-version revision bump refreshes chapter text and preserves its existing nodes",
             QuestLineDatabase.INSTANCE.get(LINE) == line && "new chapter".equals(line.getProperty(NativeProps.NAME))
                 && "new description".equals(line.getProperty(NativeProps.DESC)) && line.getProperty(NativeProps.BG_SIZE) == 512
                 && line.get(FOREIGN) != null && QuestDatabase.INSTANCE.get(FOREIGN) == foreign && line.get(QUEST).getPosX() == 12);
@@ -345,7 +359,7 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
         check("exact native database readback publishes version, definition revision and controller offset",
-            published.get("definitionRevision").getAsInt() == 10 && "test-new".equals(published.get("version").getAsString())
+            published.get("definitionRevision").getAsInt() == 11 && "test-new".equals(published.get("version").getAsString())
                 && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();
