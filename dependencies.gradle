@@ -85,6 +85,12 @@ dependencies {
     compileOnly("com.github.GTNewHorizons:BetterQuesting:3.8.96-GTNH:dev") { transitive = false }
     // Native fluid contracts exercise BQ's real NBT retrieval matching, not a placeholder matcher.
     testCompileOnly("com.github.GTNewHorizons:BetterQuesting:3.8.96-GTNH:dev") { transitive = false }
+    // Werkstoff tool profiles reuse TGregworks IDs. TConstruct remains optional at runtime.
+    compileOnly("com.github.GTNewHorizons:TinkersConstruct:1.14.123-GTNH:dev") { transitive = false }
+    testCompileOnly("com.github.GTNewHorizons:TinkersConstruct:1.14.123-GTNH:dev") { transitive = false }
+    compileOnly("TGregworks:TGregworks:1.7.10-GTNH-1.0.34:deobf") { transitive = false }
+    testCompileOnly("TGregworks:TGregworks:1.7.10-GTNH-1.0.34:deobf") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Mantle:0.5.4:dev") { transitive = false }
     // Official GTNH item-load migration API; no custom world scanner or registry allocator.
     compileOnly("com.github.GTNewHorizons:Postea:1.2.9:dev") { transitive = false }
     testCompileOnly("com.github.GTNewHorizons:Postea:1.2.9:dev") { transitive = false }
@@ -99,7 +105,7 @@ dependencies {
 }
 
 // Prefer the matching local Core build unless a distribution repository was explicitly requested.
-def resolveLocalCoreJar = { String explicitProp, String exactName ->
+def resolveLocalCoreJar = { String explicitProp, String coreVersion, String classifier ->
     def explicit = providers.gradleProperty(explicitProp).orNull
     if (explicit != null) {
         def explicitFile = file(explicit)
@@ -111,19 +117,23 @@ def resolveLocalCoreJar = { String explicitProp, String exactName ->
     if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
         return null
     }
-    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
-    if (!siblingLibs.isDirectory()) {
-        return null
-    }
-    def exact = new File(siblingLibs, exactName)
-    return exact.isFile() ? exact : null
+    // Use the same indexed assembly for both variants, even while the next Core tag is pending.
+    def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${coreVersion}.txt")
+    def stem = providers.fileContents(index).asText.orNull?.trim()
+    def base = "miaokatzecore-v${coreVersion}"
+    if (stem != null && (!(stem ==~ /[A-Za-z0-9_.+-]+/) || !(stem == base || stem.startsWith(base + '-'))))
+        throw new GradleException("Invalid Core index ${index.asFile}. Run assemble in MIAOKATZE-Core.")
+    def artifact = file("../MIAOKATZE-Core/build/libs/${stem ?: base}-${classifier}.jar")
+    if (stem != null && !artifact.isFile())
+        throw new GradleException("Missing indexed Core JAR ${artifact}. Run assemble in MIAOKATZE-Core.")
+    return artifact.isFile() ? artifact : null
 }
 
 dependencies {
     def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.22")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
-        "miaokatzecore-v${coreVersion}-dev.jar"
+        coreVersion, "dev"
     )
     if (coreDevJar != null) {
         api(files(coreDevJar))
@@ -133,7 +143,7 @@ dependencies {
 
     def resolvedCoreTestlabDevJar = resolveLocalCoreJar(
         "miaokatzeCoreTestlabDevJar",
-        "miaokatzecore-v${coreVersion}-testlab-dev.jar"
+        coreVersion, "testlab-dev"
     )
     def testlabCore = resolvedCoreTestlabDevJar != null
         ? project.files(resolvedCoreTestlabDevJar)

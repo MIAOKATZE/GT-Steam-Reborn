@@ -321,6 +321,10 @@ dependencies {
     // Same Java-17 multi-release shim used by tools/tests/turbine_restart/run.py.
     add(portableRecipeContractRuntime.name, "xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:1.3.5:downgraded-8")
 }
+// GT links its optional interfaces while reflecting on controller seats and its Java 8 shim during overclocking.
+tasks.named<Test>("test") {
+    classpath += sourceSets["main"].compileClasspath + portableRecipeContractRuntime + centerNativeInventoryContractRuntime
+}
 sourceSets["test"].compileClasspath += neiGroupingContractRuntime
 val verifyPortableWeaponRecipeContracts = tasks.register<JavaExec>("verifyPortableWeaponRecipeContracts") {
     group = "verification"

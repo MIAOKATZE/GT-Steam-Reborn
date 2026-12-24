@@ -5,13 +5,15 @@ package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 
 /** Read-only catalog; old chapter IDs survive independently of tab ordering. */
 public final class JournalCatalog {
 
-    private static final List<JournalEntry> ALL = new ArrayList<JournalEntry>();
+    private static final EnumMap<JournalTab, List<JournalEntry>> BY_TAB = new EnumMap<>(JournalTab.class);
     static {
+        List<JournalEntry> ALL = new ArrayList<>();
         ALL.add(new JournalEntry(JournalTab.BIOMES, "steppe", "lore.entry.biomes.steppe", 2, 0));
         ALL.add(new JournalEntry(JournalTab.BIOMES, "forest", "lore.entry.biomes.forest", 2, 0));
         ALL.add(new JournalEntry(JournalTab.BIOMES, "wastes", "lore.entry.biomes.wastes", 2, 0));
@@ -64,6 +66,68 @@ public final class JournalCatalog {
                 "lore.entry.structures.subsided_factory",
                 2,
                 64));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "fiction_expansion_project",
+                "lore.entry.structures.fiction_expansion_project",
+                7,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "pressure_registry",
+                "lore.entry.structures.pressure_registry",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "recovery_exchange",
+                "lore.entry.structures.recovery_exchange",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "weft_memory_hall",
+                "lore.entry.structures.weft_memory_hall",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(JournalTab.STRUCTURES, "canal_tollhouse", "lore.entry.structures.canal_tollhouse", 2, 0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "signal_lensworks",
+                "lore.entry.structures.signal_lensworks",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(JournalTab.STRUCTURES, "oath_checkpoint", "lore.entry.structures.oath_checkpoint", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.STRUCTURES, "ash_name_vault", "lore.entry.structures.ash_name_vault", 2, 0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "resonance_exchange",
+                "lore.entry.structures.resonance_exchange",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "roadbed_testyard",
+                "lore.entry.structures.roadbed_testyard",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.STRUCTURES,
+                "anchor_calibration_house",
+                "lore.entry.structures.anchor_calibration_house",
+                2,
+                0));
         ALL.add(new JournalEntry(JournalTab.STRUCTURES, "boiler_shrine", "lore.entry.structures.boiler_shrine", 2, 1));
         ALL.add(new JournalEntry(JournalTab.STRUCTURES, "weaving_mill", "lore.entry.structures.weaving_mill", 2, 2));
         ALL.add(new JournalEntry(JournalTab.STRUCTURES, "sniper_watch", "lore.entry.structures.sniper_watch", 2, 4));
@@ -151,13 +215,26 @@ public final class JournalCatalog {
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "foundry_subsidence", "lore.chapter.foundry_subsidence", 3, 96));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sky_court", "lore.chapter.sky_court", 3, 128));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "hanging_great_tree", "lore.chapter.hanging_great_tree", 5, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "expansion", "lore.chapter.expansion", 3, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "antimeme", "lore.chapter.antimeme", 3, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sentence", "lore.chapter.sentence", 3, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "homecoming", "lore.chapter.homecoming", 3, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "foundry", "lore.weakness.foundry", 4, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "hive", "lore.weakness.hive", 4, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "king", "lore.weakness.king", 4, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "antimeme", "lore.weakness.antimeme", 5, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "court", "lore.weakness.court", 7, 0));
+        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "rules", "lore.weakness.rules", 3, 0));
+        for (JournalTab tab : JournalTab.values()) {
+            List<JournalEntry> selected = new ArrayList<>();
+            for (JournalEntry entry : ALL) if (entry.tab == tab) selected.add(entry);
+            BY_TAB.put(tab, Collections.unmodifiableList(selected));
+        }
     }
 
     private JournalCatalog() {}
 
     public static List<JournalEntry> entries(JournalTab tab) {
-        List<JournalEntry> selected = new ArrayList<JournalEntry>();
-        for (JournalEntry entry : ALL) if (entry.tab == tab) selected.add(entry);
-        return Collections.unmodifiableList(selected);
+        return BY_TAB.get(tab);
     }
 }

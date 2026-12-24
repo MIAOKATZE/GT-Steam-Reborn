@@ -69,8 +69,8 @@ public final class HistoryEvents {
         EntityPlayerMP player = (EntityPlayerMP) event.source.getEntity();
         if (!echo.isEntityAlive() || echo.isApparition()
             || echo.isNightSpawn()
-            || !echo.getKind()
-                .hasBossBar()
+            || !(echo.isCourtBattle() || echo.getKind()
+                .hasBossBar())
             || !valid(player, echo.worldObj)) return;
         participated(echo, player.getUniqueID());
     }
@@ -81,8 +81,8 @@ public final class HistoryEvents {
         EntityOldEcho echo = event.entity;
         if (!prosperity(echo.worldObj) || echo.isApparition()
             || echo.isNightSpawn()
-            || !echo.getKind()
-                .hasBossBar())
+            || !(echo.isCourtBattle() || echo.getKind()
+                .hasBossBar()))
             return;
         NBTTagCompound participants = echo.getEntityData()
             .getCompoundTag(PARTICIPANTS);
@@ -166,8 +166,10 @@ public final class HistoryEvents {
         for (Object object : world.loadedEntityList) {
             if (!(object instanceof EntityOldEcho)) continue;
             EntityOldEcho echo = (EntityOldEcho) object;
-            if (!echo.isEntityAlive() || !echo.getKind()
-                .isRitual()) continue;
+            if (!echo.isEntityAlive() || echo.isCourtBattle()
+                || !echo.getKind()
+                    .isRitual())
+                continue;
             if (apparitions == null) apparitions = new ArrayList<>();
             apparitions.add(echo);
         }
@@ -237,6 +239,7 @@ public final class HistoryEvents {
     public static boolean witnessRitual(EntityPlayerMP player, EntityOldEcho apparition) {
         if (apparition == null || !valid(player, apparition.worldObj)
             || !apparition.isEntityAlive()
+            || apparition.isCourtBattle()
             || !apparition.getKind()
                 .isRitual()
             || player.getDistanceSqToEntity(apparition) > 128 * 128

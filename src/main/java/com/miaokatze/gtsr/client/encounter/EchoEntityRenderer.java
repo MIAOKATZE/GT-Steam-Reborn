@@ -35,8 +35,9 @@ public final class EchoEntityRenderer extends Render {
         try (GlScope scope = new GlScope()) {
             GL11.glTranslated(x, y, z);
             boolean mimetic = echo.isMimeticBattle();
+            boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
-            // The stationary eye tracks its target through EntityLookHelper and the native head-look packet.
+            // The eye uses EntityLookHelper. The court uses faceEntity, which updates body yaw.
             if (mimetic) facing = echo.prevRotationYawHead
                 + MathHelper.wrapAngleTo180_float(echo.rotationYawHead - echo.prevRotationYawHead) * partial;
             GL11.glRotatef(180 - facing, 0, 1, 0);
@@ -44,8 +45,9 @@ public final class EchoEntityRenderer extends Render {
             RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
             String clip = echo.getVisualClip();
             double tick = echo.getVisualTicks(partial);
-            if (mimetic) {
-                float scale = echo.height / 40F;
+            if (mimetic || court) {
+                // Match the suspended body to its server hitbox. The articulated rim extends beyond it.
+                float scale = echo.height / (court ? 45.5F : 40F);
                 GL11.glScalef(scale, scale, scale);
             } else if (echo.isApparition()) {
                 // Pivot the 40-unit rig about its center. Local -Z now looks down at the starter.
@@ -69,12 +71,12 @@ public final class EchoEntityRenderer extends Render {
                         clip = BossRigMotion.industrialClip(foundry, skill);
                         tick = echo.getSkillTicks() + partial;
                     }
-                } else if (mimetic && echo.isExposed()) {
+                } else if ((mimetic || court) && echo.isExposed()) {
                     clip = "exposed";
                     tick = echo.getSkillTicks() + partial;
                 } else if (echo.getKind() == EchoKind.DO02 && echo.getDemonstrationStage() == 1) {
                     clip = "projection";
-                } else if (echo.getKind() == EchoKind.DO01) {
+                } else if (echo.getKind() == EchoKind.DO01 && !court) {
                     // The ritual's 120-frame assembly is compressed into the 80-tick spawn window.
                     tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
                 }
@@ -90,10 +92,10 @@ public final class EchoEntityRenderer extends Render {
                 mimetic && echo.isExposed() ? EXPOSED_EYE : asset.texture);
         }
         Minecraft mc = Minecraft.getMinecraft();
-        if (!echo.isApparition() && !echo.getKind()
-            .isRitual() && mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {
+        if (!echo.isApparition() && (echo.isCourtBattle() || !echo.getKind()
+            .isRitual()) && mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {
             try (GlScope scope = new GlScope()) {
-                func_147906_a(entity, echo.getCommandSenderName(), x, y, z, 32);
+                func_147906_a(entity, EchoBossStyle.name(echo.getKind().code, echo.isMajorBoss()), x, y, z, 32);
             }
         }
     }

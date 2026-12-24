@@ -146,14 +146,16 @@ public final class EchoRosterContracts {
         while (names.find()) referenced.add(
             "assets/gtsr/sounds/" + names.group(1)
                 .replaceFirst("^gtsr:", "") + ".ogg");
-        check(referenced.size() == 168, "Active sound payload closure");
+        check(referenced.size() == 201, "Active sound payload closure");
         for (String name : referenced) {
             check(!inactive.contains(name), "No event consumes retired OGG " + name);
             check(Files.isRegularFile(resources.resolve(name)), "Referenced OGG exists " + name);
         }
         for (String name : inactive) check(Files.isRegularFile(resources.resolve(name)), "Retired author OGG retained");
         System.out.println(
-            "ECHO_ROSTER PASS checks=" + checks() + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg=168");
+            "ECHO_ROSTER PASS checks=" + checks()
+                + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg="
+                + referenced.size());
     }
 
     private static void verifyBossHud(Path root) throws IOException {
@@ -162,15 +164,25 @@ public final class EchoRosterContracts {
         for (String status : Arrays.asList(
             "throne",
             "guard",
-            "cage",
+            "steps",
             "reviving",
             "recovering",
             "cleared",
             "shift",
             "shield",
             "armor",
-            "interrupt")) keys.add("echo.bar." + status);
-        for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02")) {
+            "anchored",
+            "singularity",
+            "convulsion",
+            "resistance",
+            "scar",
+            "provoked",
+            "tracking",
+            "sentence",
+            "danger.1",
+            "danger.2",
+            "danger.3")) keys.add("echo.bar." + status);
+        for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02", "do-01")) {
             String frame = "dc-10".equals(code) ? "silent_king_frame" : code + "_boss_frame";
             java.awt.image.BufferedImage image = ImageIO.read(
                 root.resolve("textures/gui/" + frame + ".png")
@@ -180,22 +192,13 @@ public final class EchoRosterContracts {
                 .getPixels(0, 0, 256, 40, (int[]) null);
             check(silhouettes.add(Arrays.hashCode(alpha)), "Distinct HUD silhouette " + code);
             keys.add("echo.name." + code);
-            String prefix = "echo.bar." + code;
-            keys.add(prefix + ".open");
-            for (int i = 1; i <= 4; i++) keys.add(prefix + ".phase." + i);
-            for (int i = 1; i <= ("do-02".equals(code) ? 6 : 7); i++) {
-                keys.add("echo.skill." + code + "." + i);
-                if ("dc-08".equals(code) && (i == 1 || i == 5)) continue;
-                keys.add(prefix + ".cast." + i);
-            }
+            int skills = code.startsWith("do-") ? 8 : 10;
+            for (int i = 1; i <= skills; i++) keys.add("echo.skill." + code + "." + i);
         }
         keys.add("gtsr.fiction.apparition");
-        keys.add("echo.skill.dc-02.8");
-        keys.add("echo.warning.di-11.ring");
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired() || !kind.code.startsWith("di-")) continue;
             keys.add("echo.name." + kind.code);
-            keys.add("echo.warning." + kind.code);
             int skills = AuthoredEchoAbilities.profile(kind)
                 .getAsJsonArray("skills")
                 .size();
@@ -212,6 +215,8 @@ public final class EchoRosterContracts {
                 int split = line.indexOf('=');
                 if (split < 0) continue;
                 String key = line.substring(0, split);
+                if (key.startsWith("echo.bar.") || key.startsWith("echo.warning."))
+                    check(keys.contains(key), "Obsolete boss guidance " + key);
                 if (keys.contains(key)) check(
                     pending.remove(key) && !line.substring(split + 1)
                         .trim()

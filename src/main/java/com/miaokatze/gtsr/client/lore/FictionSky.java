@@ -18,7 +18,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class FictionSky {
 
     private static WorldClient bound;
-    private static int phase;
+    private static int phase, hits;
     private static long serial = -1, expires;
     private static boolean tinted;
 
@@ -26,9 +26,13 @@ public final class FictionSky {
 
     private static void reset() {
         bound = null;
-        phase = 0;
+        phase = hits = 0;
         serial = -1;
         expires = 0;
+    }
+
+    public static int courtHits(World world) {
+        return phase == 3 && purple(world) ? hits : 0;
     }
 
     public static boolean restored(World world) {
@@ -72,6 +76,7 @@ public final class FictionSky {
                 if (message.serial < serial) return;
                 boolean wasPurple = purple(receiving), wasRestored = restored(receiving);
                 phase = message.phase;
+                hits = message.hits;
                 serial = message.serial;
                 expires = System.currentTimeMillis() + 3000;
                 boolean nowPurple = purple(receiving);

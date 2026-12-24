@@ -4,9 +4,12 @@
 package com.miaokatze.gtsr.common.dimension.prosperity;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRWorldProviderBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -20,6 +23,23 @@ import cpw.mods.fml.relauncher.SideOnly;
  * isSurfaceWorld=true 继承基类。ChunkGenerator 经 def 工厂 = {@link ChunkProviderProsperityRuins}。
  */
 public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
+
+    @Override
+    public int getRespawnDimension(EntityPlayerMP player) {
+        return FictionTimeline.confined(worldObj) ? dimensionId : super.getRespawnDimension(player);
+    }
+
+    @Override
+    public ChunkCoordinates getSpawnPoint() {
+        ChunkCoordinates arena = FictionTimeline.arenaSpawn(worldObj);
+        return arena != null ? arena : super.getSpawnPoint();
+    }
+
+    @Override
+    public ChunkCoordinates getRandomizedSpawnPoint() {
+        ChunkCoordinates arena = FictionTimeline.arenaSpawn(worldObj);
+        return arena != null ? arena : super.getRandomizedSpawnPoint();
+    }
 
     /** 微暖橙雾色（锈橙暖调；S7 艺术轮可调）。 */
     private static final double FOG_R = 0.72D, FOG_G = 0.55D, FOG_B = 0.38D;

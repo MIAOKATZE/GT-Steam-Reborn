@@ -23,7 +23,9 @@ public final class ProsperityNativeFluids {
     private ProsperityNativeFluids() {}
 
     public static Fluid register(Materials material, boolean gas, int temperature) {
-        return register(material, gas, temperature, null);
+        // Keep cells, NEI and machine windows on the same tinted GT still icon.
+        ResourceLocation texture = new ResourceLocation("gtsr", "fluids/prosperity/" + material.mName);
+        return register(material, gas, temperature, texture);
     }
 
     public static Fluid register(Materials material, boolean gas, int temperature, ResourceLocation texture) {

@@ -82,6 +82,28 @@
       "weight": 1,
       "movement_lock": true,
       "events": []
+    },
+    {
+      "id": "footfall_rewind",
+      "name": "足迹回溯",
+      "clip": "blind_spot",
+      "duration": 100,
+      "cooldown": 160,
+      "range": 44,
+      "weight": 1,
+      "movement_lock": true,
+      "events": []
+    },
+    {
+      "id": "causal_paradox",
+      "name": "因果悖论",
+      "clip": "final_erasure",
+      "duration": 120,
+      "cooldown": 160,
+      "range": 44,
+      "weight": 1,
+      "movement_lock": true,
+      "events": []
     }
   ],
   "ambient": [
@@ -111,6 +133,7 @@
     "hitbox_height": 8,
     "tracking_range": 192,
     "render_distance": 256,
-    "combat_hitbox_width": 6.5
+    "combat_hitbox_width": 10,
+    "combat_hitbox_height": 12
   }
 }

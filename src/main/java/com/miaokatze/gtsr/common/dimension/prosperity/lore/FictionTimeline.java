@@ -11,11 +11,50 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
-/** Persistent world authority. A completed site never creates another presentation or reward. */
+/** Permanent archival evidence and the one live encounter in this dimension are independent. */
 public final class FictionTimeline extends WorldSavedData {
 
     private static final String KEY = "gtsr.fictionDemonstration";
     private boolean worldCompleted;
+    FictionBattle battle;
+    boolean legacyPending;
+
+    public boolean fighting() {
+        return battle != null;
+    }
+
+    /** An override for this provider only. Never change vanilla's shared overworld WorldInfo. */
+    public static net.minecraft.util.ChunkCoordinates arenaSpawn(World world) {
+        if (world == null || world.isRemote
+            || world.perWorldStorage == null
+            || !(world.provider instanceof com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins))
+            return null;
+        FictionBattle active = get(world).battle;
+        return active == null ? null : active.spawnPoint();
+    }
+
+    public static boolean confined(World world) {
+        return world != null && !world.isRemote
+            && world.perWorldStorage != null
+            && world.provider instanceof com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins
+            && get(world).fighting();
+    }
+
+    /** One trigger per paid shot. Misses still count. Field pulses and shrapnel do not re-arm pursuit. */
+    public static void firedInArena(World world) {
+        if (confined(world)) get(world).battle.provoke();
+    }
+
+    public static void recordStrike(com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho echo) {
+        if (confined(echo.worldObj)) get(echo.worldObj).battle.recordStrike(echo);
+    }
+
+    void finish() {
+        battle = null;
+        worldCompleted = true;
+        markDirty();
+    }
+
     public final Map<String, NBTTagCompound> sites = new LinkedHashMap<>();
 
     public FictionTimeline() {
@@ -35,36 +74,19 @@ public final class FictionTimeline extends WorldSavedData {
         return data;
     }
 
-    public static int elapsed(NBTTagCompound site, long now) {
-        long elapsed = Math.max(site.getInteger("elapsed"), Math.max(0L, now - site.getLong("start")));
-        return (int) Math.min(440L, elapsed);
-    }
-
-    public static int elapsed(NBTTagCompound site, long now, long wall) {
-        int ticks = elapsed(site, now);
-        long began = site.getLong("startWall");
-        if (began > 0 && wall >= began) ticks = Math.max(ticks, (int) Math.min(440L, (wall - began) / 50));
-        return ticks;
-    }
-
-    public static int phase(int elapsed) {
-        return elapsed >= 440 ? 4 : elapsed >= 200 ? 3 : elapsed >= 120 ? 2 : 1;
-    }
-
     public boolean blue() {
         return worldCompleted();
     }
 
-    /** Legacy completed site records are also authoritative world completion evidence. */
     public boolean worldCompleted() {
-        if (worldCompleted) return true;
-        for (NBTTagCompound site : sites.values()) if (site.getBoolean("complete")) return true;
-        return false;
+        return !fighting() && worldCompleted;
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         worldCompleted = tag.getBoolean("worldCompleted");
+        legacyPending = false;
+        battle = tag.hasKey("battle", 10) ? FictionBattle.load(tag.getCompoundTag("battle")) : null;
         sites.clear();
         NBTTagList list = tag.getTagList("sites", 10);
         for (int i = 0; i < list.tagCount(); i++) {
@@ -73,16 +95,19 @@ public final class FictionTimeline extends WorldSavedData {
             if (!id.isEmpty()) {
                 int elapsed = Math.max(0, Math.min(440, site.getInteger("elapsed")));
                 site.setInteger("elapsed", elapsed);
-                if (elapsed >= 440) site.setBoolean("complete", true);
+                if (elapsed >= 440 && !site.getBoolean("combat")) site.setBoolean("complete", true);
+                if (site.getBoolean("complete")) worldCompleted = true;
+                else if (!site.getBoolean("combat")) legacyPending = true;
                 sites.put(id, site);
             }
         }
-        worldCompleted = worldCompleted();
+        legacyPending &= !worldCompleted && battle == null;
     }
 
     @Override
     public void writeToNBT(NBTTagCompound tag) {
-        worldCompleted = worldCompleted();
+        if (battle != null) tag.setTag("battle", battle.save());
+        else tag.removeTag("battle");
         tag.setBoolean("worldCompleted", worldCompleted);
         NBTTagList list = new NBTTagList();
         for (NBTTagCompound site : sites.values()) list.appendTag(site.copy());

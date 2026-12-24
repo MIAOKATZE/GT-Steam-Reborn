@@ -23,6 +23,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -67,6 +68,7 @@ import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.ExoticEnergyInputHelper;
+import gregtech.api.util.GTUtility;
 import gregtech.api.util.IGTHatchAdder;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
@@ -87,7 +89,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     // C includes the two marked utility-port positions; all remain interchangeable.
     private static final int MIN_CASINGS = minimumCasings(824);
     private int mCasingCount;
-    private boolean corePositionKnown;
+    private boolean corePositionKnown, replaceCore;
     private int coreX, coreY, coreZ;
     private int guiState;
     private boolean lastPublishedVisible;
@@ -96,7 +98,10 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     private boolean portalActive;
     private boolean mChunksChecked;
     private boolean mCachedChunksLoaded;
-    private int mBatchedMaintainTicks;
+    private long setting, availablePower;
+    private SpacetimeProduction.Rate rate;
+    private List<FluidStack> outputs;
+    private boolean outputBlocked;
 
     public MTESpacetimeCalibration(int id, String name, String localizedName) {
         super(id, name, localizedName);
@@ -194,6 +199,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     @Override
     public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         mCasingCount = 0;
+        availablePower = 0;
+        rate = null;
+        outputBlocked = false;
         Offsets offsets = mainOffsets();
         boolean footprintLoaded = chunksLoaded();
         mCachedChunksLoaded = footprintLoaded;
@@ -207,8 +215,10 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             || (mEnergyHatches.isEmpty() && mExoticEnergyHatches.isEmpty())
             || mMaintenanceHatches.isEmpty()
             || getExoticAndNormalEnergyHatchList().stream()
-                .anyMatch(hatch -> hatch.maxEUInput() < 32768)) {
+                .anyMatch(hatch -> hatch.maxEUInput() < SpacetimeProduction.LUV)) {
             if (errors.isEmpty()) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+        } else {
+            availablePower = ExoticEnergyInputHelper.getTotalEuMulti(getExoticAndNormalEnergyHatchList());
         }
     }
 
@@ -260,8 +270,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         if (!tile.isServerSide()) return;
         if (GtsrStructureRecovery.isRecovering(this)) {
             if (tile.isActive()) tile.setActive(false);
+            if (portalActive || guiState == 8) shutdownCoreForUnload();
             portalActive = false;
-            mBatchedMaintainTicks = 0;
+            guiState = 3;
             return;
         }
         if (!mMachine) {
@@ -288,21 +299,15 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             stopWithState(4);
             return;
         }
-        if ((!corePositionKnown || coarseTick) && !ensureCore()) {
+        if (SpacetimeProduction.producing(setting)) {
+            if (!outputBlocked || coarseTick) produce(tile, coarseTick);
+            return;
+        }
+        if ((!corePositionKnown || replaceCore || coarseTick) && !ensureCore()) {
             stopWithState(7);
             return;
         }
-        if (preheatTicks < 600) {
-            mBatchedMaintainTicks = 0;
-            if (!drainEnergyInput(30720)) {
-                stopWithState(5);
-                return;
-            }
-        } else if (mBatchedMaintainTicks > 0) {
-            mBatchedMaintainTicks--;
-        } else if (drainEnergyInput(15360L * 20L)) {
-            mBatchedMaintainTicks = 19;
-        } else if (!drainEnergyInput(15360L)) {
+        if (!drainEnergyInput(preheatTicks < 600 ? 30720 : 15360)) {
             stopWithState(5);
             return;
         }
@@ -323,11 +328,76 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             publish(portalActive, coreCentre());
     }
 
+    private void produce(IGregTechTileEntity tile, boolean coarseTick) {
+        if (rate == null) {
+            rate = SpacetimeProduction.rate(setting, availablePower);
+            outputs = rate.outputs(setting);
+        }
+        if (outputs.isEmpty()) {
+            stopWithState(10);
+            return;
+        }
+        if (rate.litres == 0) {
+            stopWithState(5);
+            return;
+        }
+        // Do not commit a partially filled transaction, even if the controller allows voiding.
+        var transaction = SpacetimeProduction.reserve(outputs, getOutputHatches());
+        outputBlocked = transaction == null;
+        if (outputBlocked) {
+            stopWithState(9);
+            return;
+        }
+        var hatches = getExoticAndNormalEnergyHatchList();
+        if (storedEnergy(hatches) < rate.cost) {
+            stopWithState(5);
+            return;
+        }
+        boolean starting = guiState != 8;
+        if ((starting || coarseTick || !corePositionKnown) && !ensureCore()) {
+            stopWithState(7);
+            return;
+        }
+        TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
+        if (core == null) {
+            stopWithState(7);
+            return;
+        }
+        if (!ExoticEnergyInputHelper.drainEnergy(rate.cost, hatches)) {
+            stopWithState(5);
+            return;
+        }
+        transaction.commit();
+        if (starting || coarseTick) core.updateCalibration(tile, getExtendedFacing().getDirection(), 0, true);
+        guiState = 8;
+        if (!tile.isActive()) tile.setActive(true);
+    }
+
+    public long setting() {
+        return setting;
+    }
+
+    public long availablePower() {
+        return availablePower;
+    }
+
+    public void configure(long next) {
+        IGregTechTileEntity tile = getBaseMetaTileEntity();
+        if (tile == null || !tile.isServerSide() || !SpacetimeProduction.valid(next) || setting == next) return;
+        if (SpacetimeProduction.producing(setting) != SpacetimeProduction.producing(next)) {
+            deactivate();
+            // An unloaded core retains its previous mode's visual even across a world save.
+            replaceCore = corePositionKnown;
+        }
+        setting = next;
+        rate = null;
+        outputBlocked = false;
+        guiState = 0;
+        tile.markDirty();
+    }
+
     private void stopWithState(int state) {
-        if (!corePositionKnown && preheatTicks == 0
-            && !portalActive
-            && !lastPublishedVisible
-            && mBatchedMaintainTicks == 0) {
+        if (!corePositionKnown && preheatTicks == 0 && !portalActive && !lastPublishedVisible) {
             IGregTechTileEntity tile = getBaseMetaTileEntity();
             if (tile != null && tile.isServerSide() && tile.isActive()) tile.setActive(false);
             guiState = state;
@@ -341,6 +411,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     public boolean validatePortalForTravel() {
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile == null || !tile.isServerSide()) return false;
+        if (!isPortalActive()) return false;
         checkStructure(true, tile);
         if (GtsrStructureRecovery.isRecovering(this)) return false;
         checkMaintenance();
@@ -383,7 +454,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         }
         preheatTicks = 0;
         portalActive = false;
-        mBatchedMaintainTicks = 0;
+        guiState = 0;
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile != null && tile.isServerSide()) {
             if (tile.isActive()) tile.setActive(false);
@@ -469,7 +540,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         public boolean matchesHatch(IMetaTileEntity mte) {
             if (mte instanceof MTEHatch energy
                 && (energy instanceof MTEHatchEnergy || ExoticEnergyInputHelper.isExoticEnergyInput(mte)))
-                return this == Energy && energy.maxEUInput() >= 32768;
+                return this == Energy && energy.maxEUInput() >= SpacetimeProduction.LUV;
             if (mte instanceof MTEHatchMaintenance) return this == Maintenance;
             if (mte instanceof MTEHatchSteamBusInput || mte instanceof MTEHatchSteamBusOutput) return false;
             if (mte instanceof IDualInputHatch || mte instanceof MTEHatchInputBus) return this == InputBus;
@@ -533,16 +604,14 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             .getBlock(x, y, z) != BlocksGTSR.spacetimeSingularity) return null;
         TileEntity tile = owner.getWorld()
             .getTileEntity(x, y, z);
-        return tile instanceof TileSpacetimeSingularity && ((TileSpacetimeSingularity) tile).ownedBy(owner)
-            ? (TileSpacetimeSingularity) tile
-            : null;
+        return tile instanceof TileSpacetimeSingularity core && core.isManagedBy(owner) ? core : null;
     }
 
     private boolean ensureCore() {
         Vec3 centre = coreCentre();
         int x = (int) Math.floor(centre.xCoord), y = (int) Math.floor(centre.yCoord),
             z = (int) Math.floor(centre.zCoord);
-        if (corePositionKnown && (coreX != x || coreY != y || coreZ != z)) {
+        if (corePositionKnown && (replaceCore || coreX != x || coreY != y || coreZ != z)) {
             deactivate();
             if (corePositionKnown) return false;
         }
@@ -553,7 +622,8 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
                 return false;
             TileEntity placed = world.getTileEntity(x, y, z);
             if (!(placed instanceof TileSpacetimeSingularity core)) return false;
-            if (ControllerRevision.isNew(mName)) core.setVisualPreset(SingularityPreset.CALIBRATOR_PHASE);
+            if (SpacetimeProduction.producing(setting)) core.setVisualPreset(SingularityPreset.STABLE_WELL);
+            else if (ControllerRevision.isNew(mName)) core.setVisualPreset(SingularityPreset.CALIBRATOR_PHASE);
             core.updateCalibration(getBaseMetaTileEntity(), getExtendedFacing().getDirection(), 0, false);
             if (ownedCore(x, y, z) == null) return false;
         }
@@ -588,6 +658,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         if (owner != null && owner.getWorld()
             .blockExists(coreX, coreY, coreZ)) {
             corePositionKnown = false;
+            replaceCore = false;
             owner.markDirty();
         }
     }
@@ -613,14 +684,16 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     public boolean isPortalActive() {
-        return portalActive;
+        return portalActive && !SpacetimeProduction.producing(setting);
     }
 
     @Override
     public void saveNBTData(NBTTagCompound nbt) {
         super.saveNBTData(nbt);
+        SpacetimeProduction.save(nbt, setting);
         nbt.setInteger("SpacetimePreheatTicks", preheatTicks);
         nbt.setBoolean("SpacetimeCoreKnown", corePositionKnown);
+        nbt.setBoolean("SpacetimeReplaceCore", replaceCore);
         nbt.setInteger("SpacetimeCoreX", coreX);
         nbt.setInteger("SpacetimeCoreY", coreY);
         nbt.setInteger("SpacetimeCoreZ", coreZ);
@@ -629,11 +702,17 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     @Override
     public void loadNBTData(NBTTagCompound nbt) {
         super.loadNBTData(nbt);
+        setting = SpacetimeProduction.load(nbt);
+        rate = null;
+        outputBlocked = false;
+        guiState = 0;
         corePositionKnown = nbt.getBoolean("SpacetimeCoreKnown");
+        replaceCore = corePositionKnown && nbt.getBoolean("SpacetimeReplaceCore");
         coreX = nbt.getInteger("SpacetimeCoreX");
         coreY = nbt.getInteger("SpacetimeCoreY");
         coreZ = nbt.getInteger("SpacetimeCoreZ");
-        preheatTicks = Math.max(0, Math.min(600, nbt.getInteger("SpacetimePreheatTicks")));
+        preheatTicks = SpacetimeProduction.producing(setting) ? 0
+            : Math.max(0, Math.min(600, nbt.getInteger("SpacetimePreheatTicks")));
         portalActive = false;
     }
 
@@ -650,6 +729,7 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     public long getEnergyCostForGui() {
+        if (SpacetimeProduction.producing(setting)) return guiState == 8 && rate != null ? rate.cost : 0;
         return preheatTicks == 0 ? 0 : portalActive ? 15360 : 30720;
     }
 
@@ -660,22 +740,33 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     public long getStoredEnergyForGui() {
+        return storedEnergy(getExoticAndNormalEnergyHatchList());
+    }
+
+    private static long storedEnergy(List<MTEHatch> hatches) {
         long stored = 0;
-        for (MTEHatch hatch : getExoticAndNormalEnergyHatchList()) stored += hatch.getBaseMetaTileEntity()
-            .getStoredEU();
+        for (MTEHatch hatch : hatches) stored = GTUtility.addSafe(
+            stored,
+            hatch.getBaseMetaTileEntity()
+                .getStoredEU());
         return stored;
     }
 
     public long getEnergyCapacityForGui() {
         long capacity = 0;
-        for (MTEHatch hatch : getExoticAndNormalEnergyHatchList()) capacity += hatch.getBaseMetaTileEntity()
-            .getEUCapacity();
+        for (MTEHatch hatch : getExoticAndNormalEnergyHatchList()) capacity = GTUtility.addSafe(
+            capacity,
+            hatch.getBaseMetaTileEntity()
+                .getEUCapacity());
         return capacity;
     }
 
     @Override
     public boolean drainEnergyInput(long energy) {
-        return energy <= 0 || ExoticEnergyInputHelper.drainEnergy(energy, getExoticAndNormalEnergyHatchList());
+        if (energy <= 0) return true;
+        List<MTEHatch> hatches = getExoticAndNormalEnergyHatchList();
+        // The GT helper drains each hatch in turn, even when the total is insufficient.
+        return storedEnergy(hatches) >= energy && ExoticEnergyInputHelper.drainEnergy(energy, hatches);
     }
 
     @Override

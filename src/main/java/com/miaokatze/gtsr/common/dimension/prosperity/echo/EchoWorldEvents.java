@@ -112,6 +112,12 @@ public final class EchoWorldEvents {
         spawnNight(world, players, nightMobs);
     }
 
+    @SubscribeEvent(priority = cpw.mods.fml.common.eventhandler.EventPriority.LOWEST)
+    public void protectRuins(net.minecraftforge.event.world.ExplosionEvent.Detonate event) {
+        if (event.world.provider instanceof WorldProviderProsperityRuins) event.getAffectedBlocks()
+            .clear();
+    }
+
     private void fadeAtSunrise(WorldServer world, EntityOldEcho echo) {
         echo.setAttackTarget(null);
         echo.getNavigator()

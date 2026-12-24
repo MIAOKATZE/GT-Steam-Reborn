@@ -52,7 +52,7 @@ public final class EncounterEntityRenderer extends Render {
                     clip = "exposed";
                 } else if (skill != 0) {
                     clip = BossRigMotion.kingClip(skill);
-                    time = king.getSkillTicks() + partial;
+                    time = RoyalSkillVisual.poseTime(skill, king.getSkillTicks() + partial);
                 } else if (king.getMeteorTicks() >= 0) {
                     clip = "crown_gaze";
                     time = king.getMeteorTicks() + partial;
@@ -94,7 +94,11 @@ public final class EncounterEntityRenderer extends Render {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {
             try (GlScope scope = new GlScope()) {
-                func_147906_a(entity, entity.getCommandSenderName(), x, y, z, 32);
+                String label = entity instanceof EntitySilentKing king
+                    && king.getEncounterState() == EntitySilentKing.DORMANT
+                        ? net.minecraft.util.StatCollector.translateToLocal("echo.name.throne")
+                        : EchoBossStyle.name(code, entity instanceof EntitySilentKing);
+                func_147906_a(entity, label, x, y, z, 32);
             }
         }
     }

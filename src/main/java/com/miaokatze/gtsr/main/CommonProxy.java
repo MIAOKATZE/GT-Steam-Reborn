@@ -362,6 +362,8 @@ public class CommonProxy {
     public void postInit(FMLPostInitializationEvent event) {
         com.miaokatze.gtsr.loader.RequiredRegistration
             .run("postInit", "isotope-decays", com.miaokatze.gtsr.common.isotope.IsotopeMaterials::registerDecays);
+        com.miaokatze.gtsr.loader.RequiredRegistration
+            .run("postInit", "alloy-tools", com.miaokatze.gtsr.common.isotope.IsotopeMaterials::configureAlloyTools);
         // Issue #196: Deferred Prosperity biome allocation (postInit runs after all mods' preInit/init,
         // so GT++ ToxicEverglades ID 199 and other hardcoded biome IDs are already claimed).
         if (this.prosperityDef != null) {

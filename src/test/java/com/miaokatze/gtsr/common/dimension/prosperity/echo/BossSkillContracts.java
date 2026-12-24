@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import static com.miaokatze.gtsr.ContractSupport.allocate;
 import static com.miaokatze.gtsr.ContractSupport.check;
 import static com.miaokatze.gtsr.ContractSupport.get;
 import static com.miaokatze.gtsr.ContractSupport.invoke;
@@ -12,6 +13,7 @@ import java.util.UUID;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 
 /** Run the actual server timelines against a loaded flat arena. No client clocks or rendering mocks. */
@@ -43,13 +45,21 @@ public final class BossSkillContracts {
     public static void verify() throws Exception {
         for (EchoKind kind : new EchoKind[] { EchoKind.DC02, EchoKind.DC08 }) {
             for (int phase = 1; phase <= 4; phase++) new BossSkillContracts(kind, phase).opener();
-            for (int id = 1; id <= 7; id++) {
+            for (int id = 1; id <= 10; id++) {
                 for (int mode = 0; mode <= 2; mode++) new BossSkillContracts(kind, 4).industrial(id, mode);
                 new BossSkillContracts(kind, 3).abort(id);
+                if (id >= 8) {
+                    new BossSkillContracts(kind, 4).reload(id);
+                    new BossSkillContracts(kind, 4).escape(id);
+                }
             }
         }
         new BossSkillContracts(EchoKind.DC08, 3).intercept();
-        new BossSkillContracts(EchoKind.DC08, 4).interrupt();
+        for (int id : new int[] { 1, 5, 8 }) new BossSkillContracts(EchoKind.DC08, 4).interrupt(id);
+        new BossSkillContracts(EchoKind.DC08, 4).choir();
+        new BossSkillContracts(EchoKind.DC08, 4).sharedPods();
+        new BossSkillContracts(EchoKind.DC02, 3).reflectedRail();
+        new BossSkillContracts(EchoKind.DC08, 3).broodShift();
         new BossSkillContracts(EchoKind.DC02, 1).footwork();
         for (int phase = 1; phase <= 4; phase++) {
             new BossSkillContracts(EchoKind.DC02, phase).perimeter(false);
@@ -61,11 +71,11 @@ public final class BossSkillContracts {
             new BossSkillContracts(kind, 2).reflected(true);
         }
         new BossSkillContracts(EchoKind.DC08, 2).crossingProjectile();
-        for (int id = 1; id <= 6; id++)
+        for (int id = 1; id <= 8; id++)
             for (int mode = 0; mode <= 2; mode++) new BossSkillContracts(EchoKind.DO02, 4).mirror(id, mode);
         check(MimeticCombat.facing(0, 1, 0) && !MimeticCombat.facing(0, 1, 180), "gaze north and south");
         check(MimeticCombat.facing(1, 0, -90) && !MimeticCombat.facing(1, 0, 90), "gaze east and west");
-        System.out.println("BOSS TIMELINE PASS 14 industrial and 6 mirror skills, counterplay and interruption");
+        System.out.println("BOSS TIMELINE PASS 20 industrial and 8 mirror skills, counterplay and interruption");
     }
 
     private boolean hive() {
@@ -74,13 +84,15 @@ public final class BossSkillContracts {
 
     private void opener() throws Exception {
         int phase = boss.getCombatPhase();
-        int first = phase == 2 ? 6 : phase == 3 ? 7 : phase == 4 && !hive() ? 5 : 1;
+        int first = phase == 2 ? 6 : phase == 3 ? 7 : phase == 4 ? (hive() ? 8 : 10) : 1;
         set(combat, "cooldown", 0);
         combat.tick(player);
         check(boss.getSkillId() == first, "opener " + boss.getKind() + "/" + phase);
         check(EchoIndustrialCombat.unlocked(hive(), phase, 6) == (phase >= 2), "tier 2");
         check(EchoIndustrialCombat.unlocked(hive(), phase, 7) == (phase >= 3), "tier 3");
-        check(!EchoIndustrialCombat.unlocked(hive(), phase, 8), "status is not a cast");
+        for (int id = 8; id <= 10; id++)
+            check(EchoIndustrialCombat.unlocked(hive(), phase, id) == (phase >= id - 6), "phase gate " + id);
+        check(!EchoIndustrialCombat.unlocked(hive(), phase, 11), "undeclared skill");
     }
 
     private void prepare(int id) throws Exception {
@@ -110,12 +122,12 @@ public final class BossSkillContracts {
         prepare(id);
         int[] at = (int[]) get(combat, "strikes");
         CombatGeometry[] area = (CombatGeometry[]) get(combat, "warnings");
-        int first = id == 6 ? 36 : id == 7 ? 50 : !hive() && id == 2 ? 30 : 40;
+        int first = id == 6 || id == 10 ? 36 : id == 7 ? 50 : id >= 8 || !hive() && id == 2 ? 30 : 40;
         check(at[0] == first, "first frame " + id);
         if (mode == 0) stand(area[0]);
         if (mode == 1) player.setPosition(54, 40, 48);
         if (mode == 2) player.capabilities.isCreativeMode = true;
-        int end = id == 6 ? 96 : id == 7 ? 112 : first + 44;
+        int end = id == 10 ? 128 : id >= 8 ? 104 : id == 6 ? 96 : id == 7 ? 112 : first + 44;
         for (int t = 1; t <= end; t++) {
             combat.tickTimers();
             combat.tick(player);
@@ -177,8 +189,8 @@ public final class BossSkillContracts {
         check(world.loadedEntityList.size() == 1, "no add from a sealed egg");
     }
 
-    private void interrupt() throws Exception {
-        prepare(1);
+    private void interrupt(int id) throws Exception {
+        prepare(id);
         player.setPosition(7.5, 40, 7.5);
         DamageSource source = DamageSource.causePlayerDamage(player);
         check(boss.contact(source, false) && !boss.contact(source, true), "melee at a visible corner of the hive");
@@ -236,17 +248,165 @@ public final class BossSkillContracts {
         check(!boss.arenaStep(25, 0, 22), "leash");
     }
 
+    private void reload(int id) throws Exception {
+        prepare(id);
+        advance(29);
+        NBTTagCompound n = new NBTTagCompound();
+        boss.writeEntityToNBT(n);
+        EntityOldEcho restored = new EntityOldEcho(world);
+        restored.readEntityFromNBT(n);
+        check(restored.getSkillId() == 0 && !restored.isExposed(), "reload drops active cast " + id);
+        check(restored.getAnnouncedSkill() == id, "last announcement preserved");
+        EchoIndustrialCombat next = (EchoIndustrialCombat) get(restored, "industrialCombat");
+        check((int) get(next, "lastSkill") == id && (int) get(next, "warningCount") == 0, "rotation restored");
+        for (int t = 0; t < 34; t++) {
+            next.tickTimers();
+            next.tick(player);
+        }
+        check(damage() == 0 && restored.getSkillId() == 0, "no unannounced strike on reload");
+    }
+
+    private void advance(int steps) {
+        for (int i = 0; i < steps; i++) {
+            combat.tickTimers();
+            combat.tick(player);
+        }
+    }
+
+    // Walk every tick between these waypoints. These paths start at the original aim point, stay inside
+    // the arena and require at most ordinary sprint speed, including the last-phase follow-up.
+    private void escape(int id) throws Exception {
+        prepare(id);
+        if (!hive()) {
+            if (id == 8)
+                walk(new double[][] { { 30, 0, 0 }, { 45, 0, 3.8 }, { 60, 0, 3.8 }, { 75, 3.8, 3.8 }, { 90, 5, 4 } });
+            if (id == 9) walk(new double[][] { { 60, 5.5, 0 }, { 76, 7.5, 0 } });
+            if (id == 10) walk(new double[][] { { 36, 6.6, 0 }, { 50, 6.6, 0 }, { 66, 5.4, 4 }, { 82, 6.2, 6.2 } });
+        } else {
+            if (id == 8) walk(new double[][] { { 30, 0, 0 }, { 45, 0, 4 }, { 60, 0, 8 }, { 75, 4, 8 }, { 90, 4, 4 } });
+            if (id == 9) walk(
+                new double[][] { { 30, 0, 1.5 }, { 46, 0, -1.5 }, { 62, -1.5, -1.5 }, { 78, 1.5, -1.5 },
+                    { 94, 1.5, -5.5 } });
+            if (id == 10) walk(new double[][] { { 36, 5.5, 0 }, { 108, 9, 0 } });
+        }
+        check(boss.posX != 0 || boss.posZ != 0, "mobile cast " + id);
+        check(damage() == 0, "sprint route " + boss.getKind() + "/" + id);
+        if (hive() && id == 8) check(world.loadedEntityList.size() == 1, "all five nests sealed");
+    }
+
+    private void walk(double[][] waypoints) {
+        int t = 0;
+        for (double[] point : waypoints) {
+            int steps = (int) point[0] - t;
+            double dx = (10 + point[1] - player.posX) / steps, dz = (point[2] - player.posZ) / steps;
+            check(Math.hypot(dx, dz) <= .28, "reachable waypoint");
+            for (int i = 0; i < steps; i++) {
+                player.setPosition(player.posX + dx, 40, player.posZ + dz);
+                advance(1);
+                t++;
+            }
+        }
+        while (boss.getSkillId() != 0 && t++ < 130) advance(1);
+        check(boss.getSkillId() == 0, "finished sprint");
+    }
+
+    private int children() {
+        int count = 0;
+        for (Object raw : world.loadedEntityList) if (raw instanceof EntityOldEcho) {
+            EntityOldEcho child = (EntityOldEcho) raw;
+            if (!child.isEntityAlive() || !child.isSummonedBy(boss)) continue;
+            check(child.summonsRemaining() == 0 && child.getAttackTarget() == player, "owned and focused");
+            count++;
+        }
+        return count;
+    }
+
+    private EntityPlayer partner() throws Exception {
+        EntityPlayer other = allocate(player.getClass());
+        invoke(other, "init", new Class<?>[] { EchoSquadArena.class }, world);
+        set(Entity.class, other, "entityUniqueID", UUID.randomUUID());
+        return other;
+    }
+
+    private void sharedPods() throws Exception {
+        EntityPlayer other = partner();
+        prepare(8);
+        other.setPosition(10, 40, 4);
+        advance(30);
+        check(damage() == 0 && (float) get(other, "damage") > 0, "shelter protects only the occupant");
+        advance(15);
+        check(children() == 0 && damage() > 0, "second player can seal the next egg");
+        advance(45);
+        check(boss.isExposed() && children() > 0, "team seals counted once per pod, remaining nests still hatch");
+    }
+
+    private void reflectedRail() throws Exception {
+        EntityPlayer other = partner();
+        prepare(8);
+        CombatGeometry[] areas = (CombatGeometry[]) get(combat, "warnings");
+        stand(areas[0]);
+        other.setPosition(10, 40, 6);
+        check(areas[1].contains(other.posX, other.posY, other.posZ), "partner stands in simultaneous rail");
+        set(player, "reflectToPhase", true);
+        advance(30);
+        check(boss.getPhaseLockTicks() > 0 && (float) get(other, "damage") == 0, "shift cancels sibling strike");
+    }
+
+    private void choir() throws Exception {
+        prepare(8);
+        player.setPosition(21, 40, -5);
+        advance(30);
+        check(children() == 1, "first hatchling");
+        advance(12);
+        check(children() == 6, "single wave before second pod");
+        advance(62);
+        check(children() == 30, "five tide waves");
+        prepare(1);
+        advance(84);
+        check(children() == 32, "combined cap");
+        prepare(5);
+        advance(84);
+        EntityOldEcho child = (EntityOldEcho) world.loadedEntityList.get(1);
+        check(child.isPotionActive(net.minecraft.potion.Potion.resistance), "blessed by hive");
+        player.setPosition(10, 40, 0);
+        prepare(10);
+        check((int) get(combat, "warningCount") == 7, "five linked singers between two pulses");
+        float before = damage();
+        advance(47);
+        child.setDead();
+        advance(1);
+        check(damage() == before, "defeated singer cannot strike");
+        advance(12);
+        check(damage() > before, "next living singer strikes");
+        boss.setDead();
+        check(children() == 0 && boss.getSkillId() == 0, "owner removal cancels the whole choir");
+    }
+
+    private void broodShift() throws Exception {
+        EntityOldEcho foreign = new EntityOldEcho(world);
+        foreign.initializeEcho(EchoKind.DR04, "", 5, 40, 0, false);
+        foreign.markSummoned(new EntityOldEcho(world), 1200);
+        world.spawnEntityInWorld(foreign);
+        prepare(1);
+        advance(61);
+        check(children() > 6, "second wave active");
+        boss.setHealth(0);
+        check(children() == 0 && foreign.isEntityAlive(), "phase shift removes only this brood");
+        check((int) get(combat, "broodCount") == 0, "queued hatchlings cleared");
+    }
+
     private void mirror(int id, int mode) throws Exception {
-        int[] ids = { 6, 4, 3, 5, 2, 1 };
+        int[] ids = { 8, 6, 4, 7, 3, 5, 2, 1 };
         set(mirror, "lastPhase", 4);
         int index = 0;
         while (ids[index] != id) index++;
         set(mirror, "cursor", index);
+        invoke(mirror, "record", new Class<?>[] { EntityPlayer.class }, player);
         set(mirror, "focus", player);
         invoke(mirror, "begin", new Class<?>[] {});
         check(boss.getSkillId() == id && boss.getAnnouncedSkill() == id, "mirror " + id);
-        int[] timing = { 0, 40, 42, 52, 40, 38, 54 };
-        int[] duration = { 0, 88, 96, 112, 100, 108, 116 };
+        int[] timing = { 0, 30, 32, 43, 40, 38, 54, 29, 29 };
+        int[] duration = { 0, 88, 96, 112, 100, 108, 116, 100, 120 };
         int[] at = (int[]) get(mirror, "impacts");
         check(at[0] == timing[id] && boss.mimeticDuration() == duration[id], "rig timing " + id);
         CombatGeometry[] marks = (CombatGeometry[]) get(mirror, "marks");

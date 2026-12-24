@@ -13,18 +13,20 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.IndustrialAwakening;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.MegaTreeAnchors;
 
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Server authority for progress and structure membership. */
 public final class EncounterProgress {
 
-    private final WeakHashMap<EntityPlayerMP, Boolean> activePlayers = new WeakHashMap<>();
+    private final WeakHashMap<EntityPlayerMP, Visit> visits = new WeakHashMap<>();
 
     public static final class FastPath {
 
@@ -50,47 +52,96 @@ public final class EncounterProgress {
         return d.contains(id, player.posX, player.posY, player.posZ) ? id : null;
     }
 
-    @SubscribeEvent
-    public void tick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)
-            || event.player.ticksExisted % 10 != 0) return;
-        EntityPlayerMP p = (EntityPlayerMP) event.player;
-        SceneBossSignal signal = null;
-        if (p.isEntityAlive() && !(p instanceof FakePlayer)
-            && p.worldObj.provider instanceof WorldProviderProsperityRuins) {
-            String id = encounterAt(p);
-            if (id != null) {
-                HistoryProgress.sceneEntered(p, id, "forgotten_lake_court");
-                signal = nativeScene(p.worldObj, id);
-            } else {
-                for (RemasterSite site : RemasterData.get(p.worldObj)
-                    .inChunk(MathHelper.floor_double(p.posX) >> 4, MathHelper.floor_double(p.posZ) >> 4)) {
-                    int kind = "subsided_factory".equals(site.prefab) ? 2
-                        : "fallen_foundry".equals(site.prefab) ? 3 : 0;
-                    if (kind == 0 || !RemasterRuntime.withinGeneratedSite(p, site)) continue;
-                    RemasterRuntime.BossStatus boss = RemasterRuntime.bossStatus(p.worldObj, site.id());
-                    if (boss == null) continue;
-                    signal = new SceneBossSignal();
-                    signal.kind = kind;
-                    signal.site = site.id();
-                    signal.code = boss.bossCode;
-                    signal.remaining = boss.remainingSpawners;
-                    signal.total = boss.totalSpawners;
-                    signal.state = boss.state;
-                    signal.entity = boss.entityId;
-                    signal.revivalTicks = boss.revivalTicks;
-                    signal.health = boss.health;
-                    signal.maxHealth = boss.maxHealth;
-                    break;
+    private static final class Visit {
+
+        private String court;
+        private RemasterSite site;
+        private IndustrialAwakening awakening;
+        private boolean grounded, sentScene;
+        private int x = Integer.MIN_VALUE, y, z;
+
+        void update(EntityPlayerMP player) {
+            int px = MathHelper.floor_double(player.posX), py = MathHelper.floor_double(player.posY),
+                pz = MathHelper.floor_double(player.posZ);
+            if (x != px || y != py || z != pz || player.ticksExisted % 10 == 0) {
+                x = px;
+                y = py;
+                z = pz;
+                court = encounterAt(player);
+                RemasterSite next = null;
+                if (court == null) for (RemasterSite candidate : RemasterData.get(player.worldObj)
+                    .inChunk(x >> 4, z >> 4)) {
+                        if ((RemasterRuntime.industrialBossSite(candidate)
+                            || "fiction_expansion_project".equals(candidate.prefab))
+                            && candidate.seed == player.worldObj.getSeed()
+                            && RemasterRuntime.withinGeneratedSite(player, candidate)) {
+                            next = candidate;
+                            break;
+                        }
+                    }
+                if (next == null || site == null
+                    || !next.id()
+                        .equals(site.id())) {
+                    site = next;
+                    awakening = RemasterRuntime.industrialBossSite(site) ? new IndustrialAwakening(site) : null;
                 }
             }
+            boolean lock = (court != null || site != null) && !player.capabilities.isCreativeMode;
+            if (lock != grounded) ArenaFlight.change(player, grounded = lock);
+            if (grounded) ArenaFlight.ground(player.capabilities);
+            if (awakening != null) awakening.tick(player);
         }
-        boolean activeNow = signal != null && signal.kind != 0;
-        boolean wasActive = activePlayers.containsKey(p);
-        if (!FastPath.shouldSendScenePacket(activeNow, wasActive)) return;
-        if (activeNow) activePlayers.put(p, Boolean.TRUE);
-        else activePlayers.remove(p);
-        EncounterNetwork.scene(p, signal != null ? signal : new SceneBossSignal());
+
+        SceneBossSignal snapshot(EntityPlayerMP player) {
+            if (court != null) {
+                HistoryProgress.sceneEntered(player, court, "forgotten_lake_court");
+                return nativeScene(player.worldObj, court);
+            }
+            if (awakening == null) return null;
+            RemasterRuntime.BossStatus boss = RemasterRuntime.bossStatus(player.worldObj, site.id());
+            if (boss == null) return null;
+            SceneBossSignal signal = new SceneBossSignal();
+            signal.kind = "subsided_factory".equals(site.prefab) ? 2 : 3;
+            signal.site = site.id();
+            signal.code = boss.bossCode;
+            signal.remaining = boss.remainingSteps;
+            signal.total = boss.totalSteps;
+            signal.state = boss.state;
+            signal.entity = boss.entityId;
+            signal.revivalTicks = boss.revivalTicks;
+            signal.health = boss.health;
+            signal.maxHealth = boss.maxHealth;
+            return signal;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void tick(TickEvent.PlayerTickEvent event) {
+        if (event.player.worldObj.isRemote) {
+            ArenaFlight.clientTick(event.player);
+            return;
+        }
+        if (!(event.player instanceof EntityPlayerMP) || event.player instanceof FakePlayer) return;
+        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        Visit visit = visits.get(player);
+        if (!player.isEntityAlive() || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)) {
+            if (visit == null) return;
+            visits.remove(player);
+            if (visit.grounded) ArenaFlight.change(player, false);
+            if (visit.sentScene) EncounterNetwork.scene(player, new SceneBossSignal());
+            return;
+        }
+        if (event.phase == TickEvent.Phase.START) {
+            if (visit != null && visit.grounded) ArenaFlight.ground(player.capabilities);
+            return;
+        }
+        if (visit == null) visits.put(player, visit = new Visit());
+        visit.update(player);
+        if (player.ticksExisted % 10 != 0) return;
+        SceneBossSignal signal = visit.snapshot(player);
+        if (!FastPath.shouldSendScenePacket(signal != null, visit.sentScene)) return;
+        visit.sentScene = signal != null;
+        EncounterNetwork.scene(player, signal != null ? signal : new SceneBossSignal());
     }
 
     /** Snapshot the native authority without changing its guard/proximity activation rules. */

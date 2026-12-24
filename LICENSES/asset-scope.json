@@ -22,7 +22,7 @@
     {
       "pattern": "assets/gtsr/models/weapons/*.obj",
       "license": "CC-BY-NC-ND-4.0",
-      "kind": "author-owned weapon artwork originating in GT-Outpost"
+      "kind": "GT-Outpost weapon artwork and original GT-Steam-Reborn models for Projects 1017 (singularity.obj) and 1225 (containment.obj)"
     },
     {
       "pattern": "assets/gtsr/models/weapons/*.weaponmesh",

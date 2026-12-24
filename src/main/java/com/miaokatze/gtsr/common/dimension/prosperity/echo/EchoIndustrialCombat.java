@@ -3,6 +3,10 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
@@ -10,22 +14,34 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 
 /** Server-owned industrial skill timelines; cooldowns persist independently of canceled casts. */
 final class EchoIndustrialCombat {
 
+    // Resume after the previous skill, skipping casts out of range or on cooldown.
+    private static final int[][] FOUNDRY = { { 1, 2 }, { 6, 8, 3, 2, 1 }, { 7, 9, 4, 8, 6, 2, 3, 1 },
+        { 10, 5, 9, 2, 8, 4, 7, 6, 3, 1 } };
+    private static final int[][] HIVE = { { 1, 2 }, { 6, 8, 5, 3, 1, 2 }, { 7, 9, 8, 5, 4, 6, 1, 3, 2 },
+        { 8, 10, 9, 7, 5, 6, 1, 4, 2, 3 } };
+    private static final int[] FOUNDRY_DELAY = { 0, 76, 132, 168, 190, 245, 220, 248, 208, 224, 310 };
+    private static final int[] HIVE_DELAY = { 0, 228, 76, 158, 172, 215, 186, 204, 234, 208, 280 };
+    private static final int[] FOUNDRY_DAMAGE = { 0, 13, 14, 14, 16, 19, 16, 18, 18, 20, 24 };
+    private static final int[] HIVE_DAMAGE = { 0, 9, 11, 12, 13, 10, 14, 13, 15, 14, 18 };
+    private static final int FOLLOW_WARNING = 20;
+
     private final EntityOldEcho owner;
-    private int cooldown = 80, serial, lastSkill;
-    private int exposed, interruptions, warningCount;
+    private int cooldown = 50, serial, lastSkill;
+    private int exposed, interruptions, warningCount, sealedEggs;
     private boolean chargeMissed, untouched;
-    private int seenSkills, sealedEggs;
-    private final CombatGeometry[] warnings = new CombatGeometry[6];
-    private final int[] strikes = new int[6];
-    private final int[] skillCooldown = new int[8];
+    private final CombatGeometry[] warnings = new CombatGeometry[10];
+    private final int[] strikes = new int[warnings.length];
+    private final int[] skillCooldown = new int[FOUNDRY_DELAY.length];
     private int bonesCooldown, bonesTicks;
-    private static final int[] FOUNDRY_DELAY = { 0, 96, 164, 224, 270, 375, 260, 300 };
-    private double x, y, z, ox, oz;
-    private int broodCount, broodIndex;
+    private double x, y, z, ox, oy, oz;
+    private int broodCount, broodIndex, wave;
+    private CombatGeometry nest;
+    private List<EntityOldEcho> singers;
 
     EchoIndustrialCombat(EntityOldEcho owner) {
         this.owner = owner;
@@ -49,10 +65,6 @@ final class EchoIndustrialCombat {
             .85F);
     }
 
-    boolean rangedImmune() {
-        return !hive() && bonesTicks > 0;
-    }
-
     void tickTimers() {
         if (cooldown > 0) cooldown--;
         for (int i = 1; i < skillCooldown.length; i++) if (skillCooldown[i] > 0) skillCooldown[i]--;
@@ -74,10 +86,12 @@ final class EchoIndustrialCombat {
 
     boolean canInterruptBrood() {
         int id = owner.getSkillId();
-        return (id == 1 || id == 5) && owner.getSkillTicks() < windup(id);
+        return (id == 1 || id == 5 || id == 8) && owner.getSkillTicks() < windup(id);
     }
 
     void damaged(DamageSource source, boolean ranged) {
+        if (EncounterDamage.explosion(source) || EncounterDamage.infinity(source) || EncounterDamage.radiation(source))
+            return;
         boolean contact = (exposed > 0 || hive()) && owner.contact(source, ranged);
         if (exposed > 0) {
             if (contact) {
@@ -89,7 +103,7 @@ final class EchoIndustrialCombat {
         }
         if (hive()) {
             if (canInterruptBrood() && contact && ++interruptions >= 2) {
-                cancel();
+                cancelCast();
                 openCore();
             }
         } else if (ranged && bonesCooldown == 0) {
@@ -97,55 +111,66 @@ final class EchoIndustrialCombat {
             bonesCooldown = 600;
             owner.getDataWatcher()
                 .updateObject(16, bonesTicks);
-            owner.announceSkill(8);
+            // Plating has its own status strip. It does not replace a simultaneous skill announcement.
         }
     }
 
     void enteredPhase() {
         lastSkill = 0;
         cooldown = 60;
-        java.util.Arrays.fill(skillCooldown, 0);
-        seenSkills = bonesTicks = 0;
+        Arrays.fill(skillCooldown, 0);
+        bonesTicks = 0;
         owner.getDataWatcher()
             .updateObject(16, 0);
     }
 
     void cancel() {
+        cancelCast();
+        // A leash reset, phase boundary or removal ends the brood. A melee interrupt only ends its cast.
+        if (hive()) for (EntityOldEcho child : liveBrood()) child.setDead();
+    }
+
+    private void finishCast() {
+        owner.skill(0, 0);
+        broodCount = broodIndex = wave = warningCount = interruptions = 0;
+        nest = null;
+        singers = null;
+    }
+
+    private void cancelCast() {
         boolean charging = !hive() && owner.getSkillId() == 2 && owner.getSkillTicks() < windup(2) + 24;
-        for (int i = 0; i < warningCount; i++) if (charging || strikes[i] > owner.getSkillTicks())
-            CombatEffects.send(owner, serial * 32 + i, 2, 0, palette(), warnings[i]);
+        for (int i = 0; i < warningCount; i++) if (charging || strikes[i] > owner.getSkillTicks()) signal(i, 2, 0);
         if (exposed > 0) owner.getDataWatcher()
             .updateObject(16, 0);
-        exposed = warningCount = interruptions = 0;
-        owner.skill(0, 0);
-        broodCount = broodIndex = 0;
+        exposed = 0;
+        finishCast();
     }
 
     static boolean unlocked(boolean hive, int phase, int skill) {
-        if (skill < 1 || skill > 7 || phase < 1 || phase > 4) return false;
-        if (skill > 5) return phase >= skill - 4;
-        return skill <= phase + 1 || hive && skill == 5 && phase >= 2;
+        if (phase < 1 || phase > 4) return false;
+        for (int id : (hive ? HIVE : FOUNDRY)[phase - 1]) if (id == skill) return true;
+        return false;
     }
 
-    private int skillDelay(int id) {
-        if (!hive()) return FOUNDRY_DELAY[id];
-        return id == 1 ? 490 - 60 * owner.getCombatPhase() : id == 2 ? 100 : id == 5 ? 320 : id >= 6 ? 260 : 205;
-    }
-
-    private int liveBrood(boolean bless) {
-        int count = 0;
-        for (Object raw : owner.worldObj
-            .getEntitiesWithinAABB(EntityOldEcho.class, owner.boundingBox.expand(40, 24, 40))) {
+    // Count only this owner's living brood, including children lured outside the current arena.
+    // Take one snapshot per wave/command, never a world scan per tick or per attempted spawn.
+    private List<EntityOldEcho> liveBrood() {
+        List<EntityOldEcho> children = new ArrayList<>();
+        for (Object raw : owner.worldObj.loadedEntityList) {
+            if (!(raw instanceof EntityOldEcho)) continue;
             EntityOldEcho child = (EntityOldEcho) raw;
-            if (!child.isEntityAlive() || !child.isSummonedBy(owner)) continue;
-            count++;
-            if (bless) {
-                child.addPotionEffect(new PotionEffect(Potion.resistance.id, 160, 1));
-                child.addPotionEffect(new PotionEffect(Potion.regeneration.id, 160, 1));
-                child.addPotionEffect(new PotionEffect(Potion.damageBoost.id, 160, 0));
-            }
+            if (child.isEntityAlive() && child.isSummonedBy(owner)) children.add(child);
         }
-        return count;
+        return children;
+    }
+
+    private void command() {
+        for (EntityOldEcho child : liveBrood()) {
+            child.addPotionEffect(new PotionEffect(Potion.resistance.id, 160, 1));
+            child.addPotionEffect(new PotionEffect(Potion.regeneration.id, 160, 1));
+            child.addPotionEffect(new PotionEffect(Potion.damageBoost.id, 160, 0));
+            child.setAttackTarget(owner.getAttackTarget());
+        }
     }
 
     // Match the front edge of the actual 24-step sweep. A stationary target outside that
@@ -161,7 +186,9 @@ final class EchoIndustrialCombat {
     }
 
     private boolean reaches(int id, EntityPlayer target, double distance) {
-        if (hive() || id == 1 || id == 7) return true;
+        if (hive()) return id != 5 || !liveBrood().isEmpty();
+        if (id == 1 || id >= 8) return true;
+        if (id == 7) return distance <= 42;
         if (Math.abs(target.posY - owner.posY) > 5) return false;
         if (id == 2) return canCharge(target, distance);
         return distance <= (id == 6 ? 25 : id == 5 ? 20 : id == 4 ? 17 : 16);
@@ -169,52 +196,53 @@ final class EchoIndustrialCombat {
 
     private int choose(EntityPlayer target) {
         int phase = owner.getCombatPhase();
-        // Teach each new pattern once. Later casts avoid immediate repeats when possible.
-        int opener = phase == 2 ? 6 : phase == 3 ? 7 : phase == 4 && !hive() ? 5 : 1;
+        int[] rotation = (hive() ? HIVE : FOUNDRY)[phase - 1];
         double distance = Math.hypot(target.posX - owner.posX, target.posZ - owner.posZ);
-        boolean charge = !hive() && skillCooldown[2] == 0 && reaches(2, target, distance);
-        if (lastSkill == 0 && phase == 1 && distance > 10 && charge) return 2;
-        if (lastSkill == 0 && skillCooldown[opener] == 0 && reaches(opener, target, distance)) return opener;
-        int available = 0, choice = 0, repeat = 0, newCount = 0, fresh = 0;
-        for (int id = 1; id < skillCooldown.length; id++) {
-            if (skillCooldown[id] > 0 || !unlocked(hive(), phase, id) || !reaches(id, target, distance)) continue;
-            if (hive() && id == 5 && liveBrood(false) == 0) continue;
-            if (id == lastSkill) {
-                repeat = id;
-                continue;
-            }
-            if ((seenSkills & 1 << id) == 0 && owner.getRNG()
-                .nextInt(++newCount) == 0) fresh = id;
-            if (owner.getRNG()
-                .nextInt(++available) == 0) choice = id;
+        if (!hive() && lastSkill == 0
+            && phase == 1
+            && distance > 10
+            && skillCooldown[2] == 0
+            && reaches(2, target, distance)) return 2;
+        int start = 0;
+        for (int i = 0; i < rotation.length; i++) if (rotation[i] == lastSkill) start = i + 1;
+        for (int i = 0; i < rotation.length; i++) {
+            int id = rotation[(start + i) % rotation.length];
+            if (skillCooldown[id] == 0 && reaches(id, target, distance)) return id;
         }
-        if (fresh != 0) return fresh;
-        if (charge && lastSkill != 2 && distance > 12) return 2;
-        return choice == 0 ? repeat : choice;
+        return 0;
     }
 
     private void warn(int at, CombatGeometry geometry) {
         strikes[warningCount] = at;
         warnings[warningCount] = geometry;
-        CombatEffects.send(owner, serial * 32 + warningCount, 0, at, palette(), geometry, owner.getSkillId(), 0);
+        // Show the opener immediately. Reveal follow-ups in order so the safe pockets stay readable.
+        if (at == windup(owner.getSkillId())) signal(warningCount, 0, at);
         warningCount++;
+    }
+
+    private void signal(int index, int stage, int duration) {
+        CombatEffects
+            .send(owner, serial * 32 + index, stage, duration, palette(), warnings[index], owner.getSkillId(), 0);
     }
 
     private boolean valid(EntityPlayer player) {
         return player.worldObj == owner.worldObj && player.isEntityAlive()
             && !player.capabilities.isCreativeMode
-            && !player.capabilities.disableDamage;
+            && !player.capabilities.disableDamage
+            && owner.withinArena(player.posX, player.posZ, 48);
     }
 
     private int windup(int id) {
-        return id == 6 ? 36 : id == 7 ? 50 : !hive() && id == 2 ? 30 : 40;
+        if (id == 6 || id == 10) return 36;
+        if (id == 7) return 50;
+        return id >= 8 || !hive() && id == 2 ? 30 : 40;
     }
 
     private CombatGeometry radial(double inner, double outer) {
         return new CombatGeometry(
             inner == 0 ? CombatGeometry.CIRCLE : CombatGeometry.RING,
             ox,
-            owner.posY,
+            oy,
             oz,
             0,
             0,
@@ -225,19 +253,19 @@ final class EchoIndustrialCombat {
     private void prepare(int id, EntityPlayer target) {
         int phase = owner.getCombatPhase();
         lastSkill = id;
-        seenSkills |= 1 << id;
         interruptions = warningCount = sealedEggs = 0;
         untouched = true;
-        cooldown = Math.max(endTick(id) + 10, (hive() ? 146 : 136) - phase * 12);
-        skillCooldown[id] = skillDelay(id);
+        cooldown = endTick(id) + 20 - phase * 4;
+        skillCooldown[id] = (hive() ? HIVE_DELAY : FOUNDRY_DELAY)[id];
         owner.skill(id, 0);
         owner.announceSkill(id);
         serial = (serial + 1) % 1000000;
         x = target.posX;
         z = target.posZ;
         y = CombatGeometry.groundY(owner.worldObj, x, target.posY, z);
-        if (!hive() && Math.abs(target.posY - y) > 5) y = target.posY;
+        if (Math.abs(target.posY - y) > 5) y = target.posY;
         ox = owner.posX;
+        oy = owner.posY;
         oz = owner.posZ;
         owner.getNavigator()
             .clearPathEntity();
@@ -249,19 +277,30 @@ final class EchoIndustrialCombat {
             dz = 0;
         }
         double ax = dx / length, az = dz / length;
-        if (id == 6 || id == 7) {
+        if (id >= 6) {
             if (hive()) broodPattern(id, ax, az);
             else forgePattern(id, ax, az);
             return;
         }
         if (hive()) {
-            if (id == 2) warn(delay, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 4, 0));
-            else if (id == 3) warn(delay, radial(7, 15));
-            else if (id == 4) warn(
-                delay,
-                new CombatGeometry(CombatGeometry.LINE, ox, owner.posY, oz, ox + ax * 22, oz + az * 22, 3, 0));
-            else warn(delay, radial(0, 6));
-            if (phase == 4 && id != 2) warn(delay + 26, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 4, 0));
+            if (id == 1) {
+                warn(delay, radial(0, 8));
+                warn(delay + 16, radial(8, 16));
+                warn(delay + 32, point(5));
+            } else if (id == 2) {
+                warn(delay, point(5.5));
+                warn(delay + 20, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 13, 5));
+            } else if (id == 3) {
+                warn(delay, radial(7, 18));
+                warn(delay + 20, radial(0, 8));
+            } else if (id == 4) {
+                warn(delay, MimeticCombat.axis(x, y, z, ax, az, 3.5));
+                warn(delay + 16, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
+            } else {
+                warn(delay, radial(0, 9));
+                warn(delay + 16, radial(9, 20));
+            }
+            if (phase == 4 && id >= 3) warn(delay + 36, point(5));
             sound(id == 1 || id == 5 ? "summon" : "launch");
             return;
         }
@@ -272,6 +311,7 @@ final class EchoIndustrialCombat {
                     warn(delay + 14, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 5, 0));
                 }
                 if (phase >= 2) warn(delay + 22, radial(10, 16));
+                if (phase >= 3) warn(delay + 36, point(4.5));
                 break;
             case 2:
                 chargeMissed = true;
@@ -285,11 +325,13 @@ final class EchoIndustrialCombat {
             case 3:
                 warn(delay, radial(0, 8));
                 warn(delay + 16, radial(8, 12));
-                warn(delay + 32, radial(12, 16));
+                warn(delay + 32, radial(12, 19));
+                if (phase >= 3) warn(delay + 42, radial(0, 9));
                 break;
             case 4:
                 warn(delay, new CombatGeometry(CombatGeometry.CONE, ox, owner.posY, oz, ox + ax, oz + az, 17, 0));
-                warn(delay + 24, new CombatGeometry(CombatGeometry.CONE, ox, owner.posY, oz, ox - ax, oz - az, 17, 0));
+                warn(delay + 16, new CombatGeometry(CombatGeometry.CONE, ox, oy, oz, ox - ax, oz - az, 20, 0));
+                warn(delay + 32, MimeticCombat.axis(ox, oy, oz, -az, ax, 4));
                 break;
             default:
                 warn(delay, radial(9, 20));
@@ -310,7 +352,13 @@ final class EchoIndustrialCombat {
     }
 
     private int endTick(int id) {
+        if (id == 10) return 128;
+        if (id >= 8) return 104;
         return id == 6 ? 96 : id == 7 ? 112 : windup(id) + 44;
+    }
+
+    private CombatGeometry point(double radius) {
+        return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, radius, 0);
     }
 
     private CombatGeometry press(double ax, double az, double offset) {
@@ -331,15 +379,52 @@ final class EchoIndustrialCombat {
             for (int side : new int[] { -1, 1 }) warn(36, press(ax, az, side * 10));
             for (int side : new int[] { -1, 1 }) warn(54, press(ax, az, side * 5));
             warn(72, press(ax, az, 0));
+            if (owner.getCombatPhase() >= 3) warn(86, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
             sound("vice");
-        } else {
+        } else if (id == 7) {
             // The cross at the old target stays fixed while the third pulse travels back to the furnace.
             warn(50, new CombatGeometry(CombatGeometry.LINE, ox, owner.posY, oz, ox + ax * 42, oz + az * 42, 3.4, 0));
             warn(
                 70,
                 new CombatGeometry(CombatGeometry.LINE, x - az * 19, y, z + ax * 19, x + az * 19, z - ax * 19, 3, 0));
             warn(90, new CombatGeometry(CombatGeometry.LINE, ox + ax * 42, owner.posY, oz + az * 42, ox, oz, 5, 0));
+            if (owner.getCombatPhase() == 4) warn(104, point(6));
             sound("overload");
+        } else if (id == 8) {
+            // The gap between the rails is crushed next. Cross one cooled rail before the transverse cut.
+            corridor(30, ax, az, 0, 1.7);
+            warn(45, MimeticCombat.axis(x, y, z, ax, az, 3.3));
+            corridor(60, -az, ax, 0, 1.7);
+            warn(75, MimeticCombat.axis(x, y, z, -az, ax, 3.3));
+            if (owner.getCombatPhase() == 4) warn(90, point(5.5));
+            sound("rail");
+        } else if (id == 9) {
+            // Pressure drops towards the captured target. A player near the seam can escape back over it.
+            for (int i = 0; i < 3; i++) {
+                int inner = 16 - 5 * i;
+                warn(
+                    30 + i * 15,
+                    new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, i == 0 ? 40 : inner + 6, inner));
+            }
+            warn(76, point(7));
+            if (owner.getCombatPhase() == 4) warn(91, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 24, 8));
+            sound("pressure");
+        } else {
+            // Two diagonal shears, then a reversing pair of shock fronts. The final cut follows the old axis.
+            warn(36, MimeticCombat.axis(x, y, z, ax - az, az + ax, 4.5));
+            warn(50, MimeticCombat.axis(x, y, z, ax + az, az - ax, 4.5));
+            warn(66, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 40, 7));
+            warn(82, point(8));
+            warn(98, MimeticCombat.axis(x, y, z, ax, az, 5));
+            warn(112, MimeticCombat.axis(x, y, z, -az, ax, 5));
+            sound("upheaval");
+        }
+    }
+
+    private void corridor(int at, double ax, double az, double offset, double halfGap) {
+        for (int side = -1; side <= 1; side += 2) {
+            double shift = offset + side * (13 + halfGap);
+            warn(at, MimeticCombat.axis(x - az * shift, y, z + ax * shift, ax, az, 13));
         }
     }
 
@@ -352,26 +437,48 @@ final class EchoIndustrialCombat {
                     new CombatGeometry(CombatGeometry.RING, ox - az * side, owner.posY, oz + ax * side, 0, 0, 16, 6));
             }
             warn(72, radial(0, 10));
+            if (owner.getCombatPhase() >= 3) warn(86, point(5));
             sound("wings");
-        } else {
-            // Holding the unshaded heart of a pod at rupture stops that egg from hatching.
-            for (int i = 0; i < 3; i++) {
-                double side = i == 1 ? 5 : i == 2 ? -5 : 0;
-                double px = x - az * side, pz = z + ax * side;
+        } else if (id == 7 || id == 8) {
+            // Split eggs alternate sides. The tide advances one pod at a time along a hooked route.
+            int count = id == 7 ? 3 : 5;
+            for (int i = 0; i < count; i++) {
+                double side = id == 7 ? (i == 1 ? 5 : i == 2 ? -5 : 0) : Math.min(i, 5 - i) * 4;
+                double along = id == 8 && i >= 3 ? 4 : 0;
+                double px = x - az * side + ax * along, pz = z + ax * side + az * along;
+                double py = CombatGeometry.groundY(owner.worldObj, px, y + 2, pz);
                 warn(
-                    50 + i * 20,
-                    new CombatGeometry(
-                        CombatGeometry.POINT,
-                        px,
-                        CombatGeometry.groundY(owner.worldObj, px, y + 2, pz),
-                        pz,
-                        0,
-                        0,
-                        5.25,
-                        2));
+                    windup(id) + i * (id == 7 ? 20 : 15),
+                    new CombatGeometry(CombatGeometry.POINT, px, py, pz, 0, 0, id == 7 ? 6 : 8, 2));
             }
-            sound("hatch");
+            sound(id == 8 ? "tide" : "hatch");
+        } else if (id == 9) {
+            // A three-block safe strip weaves left, right, then rotates a quarter turn before closing.
+            corridor(30, ax, az, 2, 1.5);
+            corridor(46, ax, az, -2, 1.5);
+            corridor(62, -az, ax, 2, 1.5);
+            corridor(78, -az, ax, -2, 1.5);
+            warn(94, point(5));
+            sound("snare");
+        } else {
+            // Each living singer anchors one crossing ray. Removing it silences only its own beat.
+            singers = liveBrood();
+            warn(36, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 34, 6));
+            for (int i = 0; i < Math.min(5, singers.size()); i++) {
+                EntityOldEcho singer = singers.get(i);
+                warn(48 + i * 12, MimeticCombat.axis(x, y, z, x - singer.posX, z - singer.posZ, 3));
+            }
+            warn(108, point(8));
+            sound("chorus");
         }
+    }
+
+    private void wave(CombatGeometry pod, int size) {
+        nest = pod;
+        broodIndex = 0;
+        wave++;
+        int cap = 8 + owner.getCombatPhase() * 6;
+        broodCount = Math.max(0, Math.min(size, cap - liveBrood().size()));
     }
 
     private void hatch(CombatGeometry pod) {
@@ -381,15 +488,11 @@ final class EchoIndustrialCombat {
             if (valid(p) && Math.abs(p.posY - pod.y) <= 2
                 && dx * dx + dz * dz < pod.inner * pod.inner
                 && owner.canEntityBeSeen(p)) {
-                if (++sealedEggs == 2) openCore();
+                sealedEggs++;
                 return;
             }
         }
-        if (liveBrood(false) < 12) {
-            broodCount = 1;
-            broodIndex = 0;
-            summonNext(pod);
-        }
+        wave(pod, owner.getSkillId() == 7 ? 3 : 2 + owner.getCombatPhase());
     }
 
     // A short tangent step keeps the joints cycling between attacks. Full-size body checks bound the arena.
@@ -400,7 +503,7 @@ final class EchoIndustrialCombat {
         double reach = hive() ? 13 : 7;
         double advance = Math.max(-.6, Math.min(1, (length - reach) * .35));
         double side = (serial % 2 == 0 ? -1 : 1) * (1 - Math.abs(advance) * .85);
-        double speed = (hive() ? .115 : .19) + .024 * owner.getCombatPhase();
+        double speed = (hive() ? .18 : .26) + .035 * owner.getCombatPhase();
         if (!owner.arenaStep(
             (dx * advance - dz * side) * speed / length,
             (dz * advance + dx * side) * speed / length,
@@ -426,33 +529,48 @@ final class EchoIndustrialCombat {
                     oz + front * dz / .65,
                     5.5,
                     0),
-                10,
+                damage(2),
                 1.1);
         }
         if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
         if (elapsed == 23 || moved <= .02) {
-            if (elapsed < 23) CombatEffects.send(owner, serial * 32, 2, 0, palette(), warnings[0], 2, 0);
+            if (elapsed < 23) signal(0, 2, 0);
             if (chargeMissed) openCore();
             owner.skill(2, windup(2) + 24);
         }
     }
 
+    private int damage(int id) {
+        return (hive() ? HIVE_DAMAGE : FOUNDRY_DAMAGE)[id] + 2 * (owner.getCombatPhase() - 1);
+    }
+
+    private boolean muted(int index) {
+        if (singers == null || index == 0 || index == warningCount - 1) return false;
+        EntityOldEcho singer = singers.get(index - 1);
+        return !singer.isEntityAlive() || owner.worldObj.getEntityByID(singer.getEntityId()) != singer;
+    }
+
     private void impact(int id, int index) {
-        CombatGeometry zone = warnings[index];
-        CombatEffects.send(owner, serial * 32 + index, 1, !hive() && id == 2 ? 24 : 12, palette(), zone, id, 0);
-        if (hive()) {
-            if (index == 0 && id == 1)
-                broodCount = Math.min(4 + owner.getCombatPhase(), Math.max(0, 12 - liveBrood(false)));
-            if (index == 0 && id == 5) liveBrood(true);
-            if (id == 7) hatch(zone);
-            untouched &= !hit(zone, id == 1 || id == 5 ? 6 : id >= 6 ? 10 : 8, id == 6 ? .9 : .55);
-            if (id == 6 && index + 1 == warningCount && untouched) openCore();
-            sound("impact");
-        } else if (id != 2) {
-            untouched &= !hit(zone, id == 5 ? 16 : id == 7 ? 15 : id >= 4 ? 13 : 11, id == 4 ? 1.3 : .6);
-            if (index + 1 == warningCount && untouched && id >= 3) openCore();
-            sound(id == 3 ? "stomp" : "slam");
+        if (muted(index)) {
+            signal(index, 2, 0);
+            return;
         }
+        CombatGeometry zone = warnings[index];
+        boolean charge = !hive() && id == 2;
+        signal(index, 1, charge ? 24 : 10);
+        if (charge) return;
+        if (hive()) {
+            if (id == 1) wave(null, 3 + owner.getCombatPhase());
+            if (index == 0 && id == 5) command();
+            if (id == 7 || id == 8) hatch(zone);
+        }
+        double knock = hive() ? (id == 6 ? .9 : .55) : (id == 4 ? 1.3 : .6);
+        boolean landed = hit(zone, damage(id), knock);
+        if (id != owner.getSkillId() || !owner.isEntityAlive()) return;
+        untouched &= !landed;
+        boolean avoided = untouched && (hive() ? id == 6 || id >= 9 : id >= 3);
+        if (index + 1 == warningCount && (avoided || sealedEggs >= 2)) openCore();
+        if (index == 0 || strikes[index - 1] != strikes[index]) sound(hive() ? "impact" : id == 3 ? "stomp" : "slam");
     }
 
     void tick(EntityPlayer target) {
@@ -469,24 +587,28 @@ final class EchoIndustrialCombat {
         }
         int ticks = owner.getSkillTicks() + 1;
         owner.skill(id, ticks);
-        for (int i = 0; i < warningCount; i++) if (ticks == strikes[i]) impact(id, i);
-        if (id != owner.getSkillId() || !owner.isEntityAlive()) return;
+        for (int i = 0; i < warningCount; i++) {
+            if (strikes[i] > windup(id) && ticks == strikes[i] - FOLLOW_WARNING && !muted(i))
+                signal(i, 0, FOLLOW_WARNING);
+            if (ticks != strikes[i]) continue;
+            impact(id, i);
+            if (id != owner.getSkillId() || !owner.isEntityAlive()) return;
+        }
         int elapsed = ticks - windup(id);
         if (elapsed < 0) return;
         if (!hive() && id == 2 && elapsed < 24) charge(elapsed);
+        // Mobile casts keep their original ground marks even while the boss circles or closes distance.
+        if (id >= 8 && elapsed < 48 && owner.getSkillId() == id) approach(target);
         if (hive()) {
-            if (id == 1 && elapsed % 3 == 0 && broodIndex < broodCount) summonNext(null);
-            if (elapsed % 12 == 0 && owner.canEntityBeSeen(target)) {
+            if (broodIndex < broodCount && elapsed % 2 == 0) summonNext(nest);
+            if (id >= 2 && id <= 4 && elapsed % 12 == 0 && owner.canEntityBeSeen(target)) {
                 int step = elapsed / 12;
-                if (id == 2 && step < (owner.getCombatPhase() >= 3 ? 3 : 2)) square(step);
+                if (id == 2 && step < (owner.getCombatPhase() >= 3 ? 3 : 2)) square();
                 if (id == 3 && step < 3) ring(step);
                 if (id == 4 && step < 4) mortar(step);
             }
         }
-        if (ticks >= endTick(id)) {
-            owner.skill(0, 0);
-            warningCount = broodCount = broodIndex = 0;
-        }
+        if (ticks >= endTick(id)) finishCast();
     }
 
     private void push(EntityPlayer p, double knock, double up) {
@@ -503,6 +625,8 @@ final class EchoIndustrialCombat {
             boolean accepted = BossCombatEffects.hit(owner, p, DamageSource.causeMobDamage(owner), damage);
             if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return accepted || landed;
             if (accepted) {
+                if (hive() && owner.getSkillId() == 9)
+                    p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20, 0));
                 push(p, knock, .25);
                 landed = true;
             }
@@ -515,17 +639,9 @@ final class EchoIndustrialCombat {
             .chunkExists(((int) Math.floor(px)) >> 4, ((int) Math.floor(pz)) >> 4);
     }
 
-    private void spore(double px, double py, double pz, int key) {
+    private void spore(double px, double py, double pz) {
         if (!loaded(px, pz)) return;
-        CombatEffects.send(
-            owner,
-            serial * 32 + 4 + key,
-            0,
-            12,
-            3,
-            new CombatGeometry(CombatGeometry.CIRCLE, px, py, pz, 0, 0, 2, 0),
-            owner.getSkillId(),
-            0);
+        // These are physical, interceptable bolts. Their impact time and position depend on the swept flight.
         EchoCombatProjectile.fire(
             owner,
             owner.posX,
@@ -534,16 +650,16 @@ final class EchoIndustrialCombat {
             px,
             py + .2,
             pz,
-            .8,
-            7,
+            1.05,
+            8 + owner.getCombatPhase(),
             2,
             0,
             3);
     }
 
-    private void square(int step) {
+    private void square() {
         for (int corner = 0; corner < 4; corner++)
-            spore(x + (corner % 2 == 0 ? -1.5 : 1.5), y, z + (corner < 2 ? -1.5 : 1.5), step * 4 + corner);
+            spore(x + (corner % 2 == 0 ? -1.5 : 1.5), y, z + (corner < 2 ? -1.5 : 1.5));
         sound("launch");
     }
 
@@ -552,11 +668,7 @@ final class EchoIndustrialCombat {
         double radius = 4 + step * 4;
         for (int i = 0; i < count; i++) {
             double a = (i + .5 * step) * Math.PI * 2 / count;
-            spore(
-                owner.posX + Math.cos(a) * radius,
-                owner.posY,
-                owner.posZ + Math.sin(a) * radius,
-                step * (5 + step) + i);
+            spore(owner.posX + Math.cos(a) * radius, owner.posY, owner.posZ + Math.sin(a) * radius);
         }
         sound("launch");
     }
@@ -569,8 +681,7 @@ final class EchoIndustrialCombat {
             spore(
                 owner.posX + Math.cos(a) * r - Math.sin(a) * offset,
                 owner.posY,
-                owner.posZ + Math.sin(a) * r + Math.cos(a) * offset,
-                step * 4 + side);
+                owner.posZ + Math.sin(a) * r + Math.cos(a) * offset);
         }
         sound("launch");
     }
@@ -578,12 +689,11 @@ final class EchoIndustrialCombat {
     private void summonNext(CombatGeometry egg) {
         int index = broodIndex++;
         for (int attempt = 0; attempt < 8; attempt++) {
-            double a = 2 * Math.PI * index / broodCount + attempt * .21;
-            double radius = egg == null ? 8 + attempt : attempt * .5;
+            double a = 2 * Math.PI * index / broodCount + attempt * .38 + wave * .87;
+            double radius = egg == null ? 7 + wave * 2 + attempt : 2.5 + attempt;
             double sx = (egg == null ? owner.posX : egg.x) + Math.cos(a) * radius;
             double sz = (egg == null ? owner.posZ : egg.z) + Math.sin(a) * radius;
-            if (!owner.worldObj.getChunkProvider()
-                .chunkExists(((int) Math.floor(sx)) >> 4, ((int) Math.floor(sz)) >> 4)) continue;
+            if (!owner.withinArena(sx, sz, 42) || !loaded(sx, sz)) continue;
             double sy = CombatGeometry.groundY(owner.worldObj, sx, (egg == null ? owner.posY : egg.y) + 3, sz);
             int bx = (int) Math.floor(sx), by = (int) Math.floor(sy - .01), bz = (int) Math.floor(sz);
             if (by < 0 || by > 254
@@ -594,34 +704,28 @@ final class EchoIndustrialCombat {
                 || !loaded(sx - 2, sz + 2)
                 || !loaded(sx + 2, sz - 2)) continue;
             EntityOldEcho child = new EntityOldEcho(owner.worldObj);
-            EchoKind kind = owner.getCombatPhase() >= 3 && index == 0 ? EchoKind.DR11
-                : index % 3 == 0 ? EchoKind.DR18 : index % 3 == 1 ? EchoKind.DR14 : EchoKind.DR04;
+            EchoKind kind = owner.getCombatPhase() >= 3 && index == 0 && wave % 2 == 1 ? EchoKind.DR11
+                : index % 4 == 0 ? EchoKind.DR09
+                    : index % 4 == 1 ? EchoKind.DR14 : index % 4 == 2 ? EchoKind.DR18 : EchoKind.DR04;
             child.initializeEcho(kind, "", sx, sy, sz, false);
             child.markSummoned(owner, 1200);
+            child.setAttackTarget(owner.getAttackTarget());
             if (owner.getCombatPhase() == 4) child.addPotionEffect(new PotionEffect(Potion.moveSpeed.id, 200, 0));
             if (!owner.worldObj.getCollidingBoundingBoxes(child, child.boundingBox)
                 .isEmpty() || !owner.worldObj.checkNoEntityCollision(child.boundingBox)
                 || owner.worldObj.isAnyLiquid(child.boundingBox)) continue;
             if (owner.worldObj.spawnEntityInWorld(child)) {
-                CombatEffects.send(
-                    owner,
-                    serial * 32 + 8 + index,
-                    1,
-                    16,
-                    palette(),
-                    new CombatGeometry(CombatGeometry.CIRCLE, sx, sy, sz, 0, 0, 1.5, 0),
-                    owner.getSkillId(),
-                    0);
-                sound("summon");
+                if (index == 0) sound("summon");
                 return;
             }
         }
     }
 
     void write(NBTTagCompound n) {
+        if (!owner.getKind()
+            .isHeavy()) return;
         n.setInteger("industrialCombatCooldown", cooldown);
         n.setInteger("industrialLastSkill", lastSkill);
-        n.setInteger("industrialSeen", seenSkills);
         n.setInteger("industrialCombatSerial", serial);
         for (int i = 1; i < skillCooldown.length; i++) n.setInteger("industrialSkillCooldown" + i, skillCooldown[i]);
         n.setInteger("industrialBonesCooldown", bonesCooldown);
@@ -630,17 +734,15 @@ final class EchoIndustrialCombat {
 
     void read(NBTTagCompound n) {
         cooldown = Math.max(35, Math.min(180, n.getInteger("industrialCombatCooldown")));
-        seenSkills = n.getInteger("industrialSeen") & 254;
-        lastSkill = Math.max(0, Math.min(7, n.getInteger("industrialLastSkill")));
+        lastSkill = Math.max(0, Math.min(skillCooldown.length - 1, n.getInteger("industrialLastSkill")));
         serial = Math.max(0, Math.min(999999, n.getInteger("industrialCombatSerial")));
         for (int i = 1; i < skillCooldown.length; i++)
             skillCooldown[i] = Math.max(0, Math.min(640, n.getInteger("industrialSkillCooldown" + i)));
         bonesCooldown = Math.max(0, Math.min(600, n.getInteger("industrialBonesCooldown")));
         bonesTicks = Math.max(0, Math.min(160, n.getInteger("industrialBonesTicks")));
-        exposed = warningCount = interruptions = 0;
+        exposed = 0;
         owner.getDataWatcher()
             .updateObject(16, bonesTicks);
-        owner.skill(0, 0);
-        broodCount = broodIndex = 0;
+        finishCast();
     }
 }

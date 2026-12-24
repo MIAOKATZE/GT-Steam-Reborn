@@ -134,11 +134,11 @@ public final class CombatEffects {
             if ((shape == CombatGeometry.LINE || shape == CombatGeometry.CHAIN)
                 && spanX * spanX + spanZ * spanZ > 128 * 128) return;
             valid = entity >= 0 && sequence >= 0
-                && skill <= 7
+                && skill <= 10
                 && direction <= 5
                 && stage <= 2
                 && duration <= 240
-                && palette < 4
+                && palette <= 4
                 && shape <= 5
                 && geometry.radius >= 0
                 && geometry.radius <= 64

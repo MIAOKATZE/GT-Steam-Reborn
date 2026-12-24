@@ -99,6 +99,7 @@ public final class ReviewedTooltipCatalogContract {
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
                 verifyIsotopePage(id, tiers, route);
+                if (id.equals("machine.SpacetimeCalibration")) check(route, id + " mode and output terminal");
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
@@ -172,7 +173,7 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 231 && machines == 79 && routes == 34 && curves == 26 && matrices == 2 && state.size() == 6,
+            ids.size() == 233 && machines == 79 && routes == 35 && curves == 26 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
@@ -214,7 +215,7 @@ public final class ReviewedTooltipCatalogContract {
             check(before.equals(tag), "hover mutated a binding");
         }
         System.out.println(
-            "PASS 231 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
+            "PASS 233 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
     }
 
     private static void verifyIsotopePage(String id, JsonObject tiers, boolean route) {
@@ -354,6 +355,7 @@ public final class ReviewedTooltipCatalogContract {
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
                 verifyIsotopePage(id, tiers, route);
+                if (id.equals("machine.SpacetimeCalibration")) check(route, id + " mode and output terminal");
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;

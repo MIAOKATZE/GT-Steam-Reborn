@@ -3,7 +3,7 @@
 
 package com.miaokatze.gtsr.main;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -22,8 +22,13 @@ public final class GTSRLateMixinLoader implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         // Probing this target in the early config poisons classic LaunchWrapper's negative resource cache.
-        return loadedMods.contains("personalspace")
-            ? Collections.singletonList("PersonalWorldProviderCriticalNightMixin")
-            : Collections.emptyList();
+        List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("personalspace")) mixins.add("PersonalWorldProviderCriticalNightMixin");
+        if (loadedMods.contains("IC2")) {
+            mixins.add("Ic2RuinsExplosionMixin");
+            mixins.add("Ic2RuinsReactorMixin");
+        }
+        if (loadedMods.contains("Avaritia")) mixins.add("InfinitySwordEncounterMixin");
+        return mixins;
     }
 }

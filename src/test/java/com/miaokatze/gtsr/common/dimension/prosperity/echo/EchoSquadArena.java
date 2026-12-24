@@ -60,7 +60,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 final class EchoSquadArena extends WorldServer {
 
     private Target victim;
-    private boolean wall, loaded, eastBlocked, missingNeighbor;
+    private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction;
     private TileRemasterNode starter;
     private int pathX, pathZ;
 
@@ -131,14 +131,35 @@ final class EchoSquadArena extends WorldServer {
         Map<String, RemasterBlock> registry = (Map<String, RemasterBlock>) get(RemasterBlocks.class, "REGISTRY");
         String key = "gtsr:fiction_starter";
         RemasterBlock previous = registry.put(key, new FictionPedestalBlock(true));
+        FictionCinematic encounter = new FictionCinematic();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(encounter);
         try {
             archive(site, registry);
             check(RemasterRuntime.valid(victim, starter), "physical starter matches authored tile");
             check(!MimeticCombat.challenge(victim, starter), "cannot challenge before the ending");
-            NBTTagCompound completed = new NBTTagCompound();
-            completed.setBoolean("worldCompleted", true);
-            FictionTimeline.get(this)
-                .readFromNBT(completed);
+            activateStarter("started");
+            FictionTimeline timeline = FictionTimeline.get(this);
+            check(timeline.fighting() && !timeline.worldCompleted(), "archiving witnesses starts combat");
+            check(FictionTimeline.arenaSpawn(this).posZ == 12, "temporary spawn on the plaza");
+            EntityOldEcho first = (EntityOldEcho) loadedEntityList.get(0);
+            check(first.isMimeticBattle(), "first archive summons the combat body");
+            finish(first);
+            check(
+                !timeline.fighting() && timeline.worldCompleted() && FictionTimeline.arenaSpawn(this) == null,
+                "a clean defeat releases the dimension");
+            check(
+                FictionCinematic.missingPedestals(this, site)
+                    .size() == 15,
+                "witness slots released");
+            for (int i = 0; i < 15; i++) check(
+                !RemasterData.get(this)
+                    .state(site.id())
+                    .hasKey("offering:witness-" + i),
+                "no ghost offering " + i);
+            check(!first.preventEntitySpawning, "corpse cannot obstruct a fragment invitation");
+            loadedEntityList.add(first);
+            invitation(site, registry);
+            loadedEntityList.remove(first);
             victim.inventory.mainInventory[0] = new ItemStack(Blocks.stone);
             activateStarter("summon");
             victim.inventory.mainInventory[0] = null;
@@ -159,15 +180,151 @@ final class EchoSquadArena extends WorldServer {
                 loadedEntityList.size() == 1 && boss.isMimeticBattle()
                     && boss.getHealth() == 999000
                     && boss.posX == 5.5
-                    && boss.posY == 40
+                    && boss.posY == 44
                     && boss.posZ == .5,
                 "one encounter at the east landing");
             victim.setPosition(20, 40, 0);
             check(!RemasterRuntime.activateNode(this, 0, 40, 0, victim), "no remote activation");
+            retaliation(encounter, timeline, boss);
         } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(encounter);
             if (previous == null) registry.remove(key);
             else registry.put(key, previous);
         }
+    }
+
+    private void finish(EntityOldEcho body) {
+        body.getDataWatcher()
+            .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
+        for (int step = body.getCombatPhase(); step < 4; step++) {
+            body.setHealth(0);
+            for (int tick = 0; tick < 60; tick++) body.tickPhaseTransition();
+        }
+        body.setHealth(0);
+        body.onDeath(DamageSource.generic);
+        check(!body.isEntityAlive(), "accepted defeat");
+        loadedEntityList.remove(body);
+    }
+
+    private void invitation(RemasterSite site, Map<String, RemasterBlock> registry) {
+        String key = "gtsr:fiction_witness_pedestal";
+        RemasterBlock previous = registry.put(key, new FictionPedestalBlock(false));
+        Item fragment = LoreRegistry.mimeticFragment;
+        TileRemasterNode core = starter;
+        try {
+            LoreRegistry.mimeticFragment = Items.emerald;
+            for (JsonObject node : RemasterRuntime.nodes(site)) {
+                if (!"witness-7".equals(
+                    node.get("id")
+                        .getAsString()))
+                    continue;
+                starter = new TileRemasterNode();
+                starter.initialize(site.id(), "witness-7", "memory");
+                int x = starter.xCoord = site.x + node.get("x")
+                    .getAsInt();
+                int y = starter.yCoord = site.y + node.get("y")
+                    .getAsInt();
+                int z = starter.zCoord = site.z + node.get("z")
+                    .getAsInt();
+                starter.setWorldObj(this);
+                victim.setPosition(x + 1, y, z);
+                victim.inventory.mainInventory[0] = new ItemStack(Items.book);
+                check(
+                    RemasterRuntime.activateNode(this, x, y, z, victim) && !FictionTimeline.confined(this),
+                    "a released slot rejects a witness");
+                ItemStack held = new ItemStack(Items.emerald, 2);
+                victim.inventory.mainInventory[0] = held;
+                check(
+                    RemasterRuntime.activateNode(this, x, y, z, victim) && FictionTimeline.confined(this),
+                    "invite the court");
+                check(
+                    RemasterRuntime.activateNode(this, x, y, z, victim) && loadedEntityList.size() == 2,
+                    "one live court beside the still dissolving corpse");
+                check(held == victim.getHeldItem() && held.stackSize == 2, "the invitation never consumes a fragment");
+                check(
+                    !FictionTimeline.get(this)
+                        .worldCompleted(),
+                    "the court restores restrictions");
+                EntityOldEcho court = (EntityOldEcho) loadedEntityList.get(1);
+                check(court.isCourtBattle() && court.posY == 46, "court floats above the starter");
+                finish(court);
+                check(
+                    FictionTimeline.get(this)
+                        .worldCompleted(),
+                    "optional court released");
+                return;
+            }
+            throw new AssertionError("missing pedestal");
+        } finally {
+            LoreRegistry.mimeticFragment = fragment;
+            if (previous == null) registry.remove(key);
+            else registry.put(key, previous);
+            starter = core;
+            victim.inventory.mainInventory[0] = null;
+            victim.setPosition(2, 40, 0);
+        }
+    }
+
+    private void retaliation(FictionCinematic encounter, FictionTimeline timeline, EntityOldEcho body) {
+        DamageSource blast = new DamageSource("nuke").setExplosion();
+        check(!body.reactorStrike(blast, 60, 10) && !body.hasReactorScar(), "protected birth is not a scar");
+        body.getDataWatcher()
+            .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
+        check(body.reactorStrike(blast, 25, 1) && body.hasReactorScar(), "nonlethal scar");
+        NBTTagCompound stored = new NBTTagCompound();
+        timeline.writeToNBT(stored);
+        NBTTagCompound saved = new NBTTagCompound();
+        body.writeToNBT(saved);
+        check(
+            stored.getCompoundTag("battle")
+                .getBoolean("reactorScar"),
+            "battle retains nuclear damage independently");
+        saved.removeTag("reactorScar");
+        loadedEntityList.remove(body);
+        timeline.readFromNBT(stored);
+        check(timeline.fighting() && !timeline.worldCompleted(), "reloading the battle restores confinement");
+        EntityOldEcho restored = new EntityOldEcho(this);
+        restored.readFromNBT(saved);
+        encounter.joined(new net.minecraftforge.event.entity.EntityJoinWorldEvent(restored, this));
+        spawnEntityInWorld(restored);
+        check(restored.hasReactorScar(), "battle restores the scar on an older entity snapshot");
+        EntityOldEcho duplicate = new EntityOldEcho(this);
+        duplicate.readFromNBT(saved);
+        net.minecraftforge.event.entity.EntityJoinWorldEvent join = new net.minecraftforge.event.entity.EntityJoinWorldEvent(
+            duplicate,
+            this);
+        encounter.joined(join);
+        check(join.isCanceled() && duplicate.isDead, "a duplicate chunk record cannot fork the battle");
+        finish(restored);
+        check(timeline.fighting() && !timeline.worldCompleted(), "a later non-nuclear kill still provokes the court");
+        timeline.writeToNBT(stored);
+        timeline.readFromNBT(stored);
+        cpw.mods.fml.common.gameevent.TickEvent.WorldTickEvent end = new cpw.mods.fml.common.gameevent.TickEvent.WorldTickEvent(
+            cpw.mods.fml.relauncher.Side.SERVER,
+            cpw.mods.fml.common.gameevent.TickEvent.Phase.END,
+            this);
+        for (int elapsed = 1; elapsed < 240; elapsed++) {
+            getWorldInfo().incrementTotalWorldTime(elapsed);
+            encounter.tick(end);
+            check(loadedEntityList.isEmpty() && timeline.fighting(), "sealed throughout the death animation");
+        }
+        courtObstruction = true;
+        getWorldInfo().incrementTotalWorldTime(240);
+        encounter.tick(end);
+        check(loadedEntityList.size() == 1, "one retaliating court");
+        EntityOldEcho court = (EntityOldEcho) loadedEntityList.get(0);
+        check(
+            court.isCourtBattle() && (court.posX != .5 || court.posY != 46 || court.posZ != .5)
+                && getCollidingBoundingBoxes(court, court.boundingBox).isEmpty(),
+            "a newly obstructed plaza cannot prevent retaliation");
+        NBTTagCompound relocated = new NBTTagCompound();
+        court.writeToNBT(relocated);
+        check(
+            court.posX == relocated.getDouble("ax") && court.posY == relocated.getDouble("ay")
+                && court.posZ == relocated.getDouble("az"),
+            "court's drift anchor follows the safe location");
+        finish(court);
+        check(timeline.worldCompleted() && !FictionTimeline.confined(this), "retaliation releases only on victory");
     }
 
     private void archive(RemasterSite site, Map<String, RemasterBlock> registry) {
@@ -494,7 +651,8 @@ final class EchoSquadArena extends WorldServer {
     public Block getBlock(int x, int y, int z) {
         if (getTileEntity(x, y, z) != null) return RemasterBlocks
             .get(starter.nodeId.startsWith("witness-") ? "gtsr:fiction_witness_pedestal" : "gtsr:fiction_starter");
-        if (eastBlocked && x == 5 && y == 42 && z == 0) return Blocks.stone;
+        if (courtObstruction && x == -5 && y == 47 && z == 0) return Blocks.stone;
+        if (eastBlocked && x == 5 && y == 46 && z == 0) return Blocks.stone;
         return y < 40 || wall && x == 0 ? Blocks.stone : Blocks.air;
     }
 
@@ -538,6 +696,7 @@ final class EchoSquadArena extends WorldServer {
         }
 
         private void init(EchoSquadArena arena) throws Exception {
+            entityUniqueID = java.util.UUID.randomUUID();
             worldObj = arena;
             dataWatcher = new DataWatcher(this);
             dataWatcher.addObject(0, (byte) 0);

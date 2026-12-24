@@ -3,13 +3,14 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
-/** Four fixed presentation tabs; no tab or entry selection grants server progression. */
+/** Presentation tabs; no tab or entry selection grants server progression. */
 public enum JournalTab {
 
     BIOMES("biomes"),
     ITEMS("items"),
     STRUCTURES("structures"),
-    CHAPTERS("chapters");
+    CHAPTERS("chapters"),
+    WEAKNESSES("weaknesses");
 
     public final String id;
 

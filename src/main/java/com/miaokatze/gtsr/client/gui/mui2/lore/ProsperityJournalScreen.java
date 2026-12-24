@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.util.StatCollector;
 
@@ -175,7 +176,9 @@ public final class ProsperityJournalScreen extends ModularScreen {
 
         public ModularPanel buildPanel() {
             UiSkin.Context skin = new UiSkin.Context(V8Skins.of(BuiltinSkins.INDUSTRIAL));
-            var font = Minecraft.getMinecraft().fontRenderer;
+            Minecraft mc = Minecraft.getMinecraft();
+            ScaledResolution viewport = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+            var font = mc.fontRenderer;
             var palette = skin.skin()
                 .palette();
             layout = new JournalLayout(
@@ -186,8 +189,8 @@ public final class ProsperityJournalScreen extends ModularScreen {
                 palette.textBody(),
                 palette.textTitle(),
                 palette.textShadowOnSurface(),
-                640,
-                360);
+                viewport.getScaledWidth(),
+                viewport.getScaledHeight());
             ModularPanel panel = layout.panel();
             skin.attachPanel(panel);
             panel.background(

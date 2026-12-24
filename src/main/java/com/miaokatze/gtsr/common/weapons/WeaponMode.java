@@ -23,6 +23,7 @@ public final class WeaponMode {
     }
 
     public static int interval(WeaponKind kind, int mode) {
+        if (kind == WeaponKind.CONTAINMENT && mode == ALTERNATE) return 4;
         return kind == WeaponKind.QLZ04 && mode == DRUM ? 4 : kind.interval;
     }
 

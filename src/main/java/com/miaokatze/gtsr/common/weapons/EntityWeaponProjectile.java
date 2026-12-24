@@ -11,14 +11,14 @@ import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
@@ -170,11 +170,13 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         double nearest = eye.squareDistanceTo(target);
         for (Object object : world.getEntitiesWithinAABBExcludingEntity(
             owner,
-            owner.boundingBox.addCoord(look.xCoord * 100, look.yCoord * 100, look.zCoord * 100)
-                .expand(1, 1, 1))) {
+            EncounterHitboxes.candidates(
+                owner.boundingBox.addCoord(look.xCoord * 100, look.yCoord * 100, look.zCoord * 100)
+                    .expand(1, 1, 1)))) {
             Entity entity = (Entity) object;
             if (entity.isDead || !(entity instanceof EntityLivingBase) || !entity.canBeCollidedWith()) continue;
-            MovingObjectPosition hit = entity.boundingBox.expand(.1, .1, .1)
+            MovingObjectPosition hit = EncounterHitboxes.attackBounds(entity)
+                .expand(.1, .1, .1)
                 .calculateIntercept(eye, end);
             if (hit != null && eye.squareDistanceTo(hit.hitVec) < nearest) {
                 target = hit.hitVec;
@@ -254,24 +256,25 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             }
             List<?> candidates = worldObj.getEntitiesWithinAABBExcludingEntity(
                 this,
-                boundingBox
-                    .addCoord(
-                        probeEnd.xCoord - start.xCoord,
-                        probeEnd.yCoord - start.yCoord,
-                        probeEnd.zCoord - start.zCoord)
-                    .expand(reach + .2, reach + .2, reach + .2));
+                EncounterHitboxes.candidates(
+                    boundingBox
+                        .addCoord(
+                            probeEnd.xCoord - start.xCoord,
+                            probeEnd.yCoord - start.yCoord,
+                            probeEnd.zCoord - start.zCoord)
+                        .expand(reach + .2, reach + .2, reach + .2)));
             for (Object object : candidates) {
                 Entity e = (Entity) object;
                 if (e.isDead || e == shooter
                     || (weapon != WeaponKind.SINGULARITY && !(e instanceof EntityLivingBase))
                     || !e.canBeCollidedWith()) continue;
+                AxisAlignedBB bounds = EncounterHitboxes.attackBounds(e);
                 Vec3 contact;
-                if (airburst) contact = proximityIntercept(e.boundingBox, start, probeEnd, 1.5);
+                if (airburst) contact = proximityIntercept(bounds, start, probeEnd, 1.5);
                 else {
-                    MovingObjectPosition intercept = e.boundingBox.expand(reach, reach, reach)
-                        .calculateIntercept(start, probeEnd);
-                    contact = e.boundingBox.expand(reach, reach, reach)
-                        .isVecInside(start) ? start : intercept == null ? null : intercept.hitVec;
+                    AxisAlignedBB expanded = bounds.expand(reach, reach, reach);
+                    MovingObjectPosition intercept = expanded.calculateIntercept(start, probeEnd);
+                    contact = expanded.isVecInside(start) ? start : intercept == null ? null : intercept.hitVec;
                 }
                 double distance = contact == null ? Double.MAX_VALUE : start.squareDistanceTo(contact);
                 if (distance <= nearest) {
@@ -305,19 +308,18 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             double radius = weapon == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 2.5 : 1) : 2;
             List<?> nearby = worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
-                AxisAlignedBB.getBoundingBox(
-                    at.xCoord - radius,
-                    at.yCoord - radius,
-                    at.zCoord - radius,
-                    at.xCoord + radius,
-                    at.yCoord + radius,
-                    at.zCoord + radius));
+                EncounterHitboxes.candidates(
+                    AxisAlignedBB.getBoundingBox(
+                        at.xCoord - radius,
+                        at.yCoord - radius,
+                        at.zCoord - radius,
+                        at.xCoord + radius,
+                        at.yCoord + radius,
+                        at.zCoord + radius)));
             for (Object o : nearby) {
                 EntityLivingBase e = (EntityLivingBase) o;
-                double dx = Math.max(e.boundingBox.minX, Math.min(at.xCoord, e.boundingBox.maxX)) - at.xCoord;
-                double dy = Math.max(e.boundingBox.minY, Math.min(at.yCoord, e.boundingBox.maxY)) - at.yCoord;
-                double dz = Math.max(e.boundingBox.minZ, Math.min(at.zCoord, e.boundingBox.maxZ)) - at.zCoord;
-                if (dx * dx + dy * dy + dz * dz <= radius * radius || e == hit.entityHit)
+                if (e == hit.entityHit
+                    || EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) <= radius * radius)
                     applyDamage(e, damage, penetration, fire, this, shooter);
             }
         } else if (hit.entityHit instanceof EntityLivingBase)
@@ -402,7 +404,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             child.shooterId = shooterId;
             child.shotEnchantments = shotEnchantments;
             child.critical = critical;
-            child.damage = 2;
+            child.damage = 4F * (damage / WeaponKind.QLZ04.damage);
             child.penetration = penetration;
             child.fire = fire;
             child.visualOrigin = Vec3.createVectorHelper(at.xCoord, at.yCoord, at.zCoord);
@@ -465,28 +467,19 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
      */
     public static boolean applyDamage(EntityLivingBase target, float damage, float penetration, int fire,
         Entity projectile, EntityLivingBase shooter) {
-        if (target == null || target.isDead || target.isEntityInvulnerable()) return false;
-        if (target instanceof EntityPlayer && shooter instanceof EntityPlayer && target != shooter) {
-            if (!((EntityPlayer) shooter).canAttackPlayer((EntityPlayer) target)) return false;
-            if (shooter instanceof EntityPlayerMP && !((EntityPlayerMP) shooter).mcServer.isPVPEnabled()) return false;
-        }
-        int prior = target.hurtResistantTime;
-        target.hurtResistantTime = 0;
-        float armor = Math.max(0, target.getTotalArmorValue() - Math.max(0, penetration));
-        DamageSource source = new WeaponDamageSource(
+        if (target == null) return false;
+        EntityWeaponProjectile shot = projectile instanceof EntityWeaponProjectile ? (EntityWeaponProjectile) projectile
+            : null;
+        WeaponDamageSource source = new WeaponDamageSource(
             "gtsr.portable",
             projectile,
             shooter,
-            projectile instanceof EntityWeaponProjectile
-                ? ((EntityWeaponProjectile) projectile).shotEnchantments.looting
-                : 0).setProjectile()
-                    .setDamageBypassesArmor();
-        boolean accepted;
-        try {
-            accepted = target.attackEntityFrom(source, Math.max(0, damage) * (25 - Math.min(20, armor)) / 25f);
-        } finally {
-            target.hurtResistantTime = prior;
-        }
+            shot == null ? 0 : shot.shotEnchantments.looting);
+        source.setProjectile()
+            .setDamageBypassesArmor();
+        if (shot != null && shot.weapon == WeaponKind.QLZ04) source.setExplosion();
+        float armor = Math.max(0, target.getTotalArmorValue() - Math.max(0, penetration));
+        boolean accepted = source.hit(target, Math.max(0, damage) * (25 - Math.min(20, armor)) / 25f);
         if (accepted && fire > 0) target.setFire(Math.min(3, fire) * 5);
         return accepted;
     }

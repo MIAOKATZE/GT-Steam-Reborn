@@ -3,13 +3,20 @@
 
 package com.miaokatze.gtsr.common.weapons;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.miaokatzecore.api.firearm.FirearmCatalog;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -18,19 +25,32 @@ import cpw.mods.fml.common.registry.GameRegistry;
 
 public final class PortableWeapons {
 
-    public static final Item[] weapons = new Item[4], ammo = new Item[3], mimicAmmo = new Item[3];
+    public static final Item[] weapons = new Item[WeaponKind.values().length];
+    public static final Item[] ammo = new Item[weapons.length], mimicAmmo = new Item[weapons.length];
     private static boolean initialized;
+    private static FirearmCatalog<Item, WeaponKind, WeaponKind, Void> catalog;
 
     public static void registerItems() {
         if (weapons[0] != null) return;
-        String[] w = { "PortableLM12", "PortableT20", "PortableQLZ04", "PortableSingularity" },
+        String[] w = { "PortableLM12", "PortableT20", "PortableQLZ04", "PortableSingularity", "PortableContainment" },
             a = { "Ammo762Pack", "Ammo20Pack", "Ammo35Pack" };
         for (WeaponKind k : WeaponKind.values()) {
             weapons[k.id] = new WeaponItem(k).setUnlocalizedName("gtsr." + w[k.id])
                 .setTextureName("gtsr:SteamEntangledSingularity");
-            if (k == WeaponKind.SINGULARITY) {
+            if (k == WeaponKind.CONTAINMENT) {
+                weapons[k.id].setTextureName("gtsr:PortableContainment");
+                ammo[k.id] = new AmmoItem(k, false).setUnlocalizedName("gtsr.ContainmentAmmo")
+                    .setTextureName("gtsr:ContainmentAmmo");
                 GameRegistry.registerItem(weapons[k.id], w[k.id]);
-                com.miaokatze.gtsr.common.api.enums.GTSRItemList.PortableSingularity.set(weapons[k.id]);
+                GameRegistry.registerItem(ammo[k.id], "ContainmentAmmo");
+                GTSRItemList.PortableContainment.set(weapons[k.id]);
+                GTSRItemList.ContainmentAmmo.set(ammo[k.id]);
+                continue;
+            }
+            if (k == WeaponKind.SINGULARITY) {
+                weapons[k.id].setTextureName("gtsr:PortableSingularity");
+                GameRegistry.registerItem(weapons[k.id], w[k.id]);
+                GTSRItemList.PortableSingularity.set(weapons[k.id]);
                 continue;
             }
             ammo[k.id] = new AmmoItem(k, false).setUnlocalizedName("gtsr." + a[k.id])
@@ -41,13 +61,59 @@ public final class PortableWeapons {
             mimicAmmo[k.id] = new AmmoItem(k, true).setUnlocalizedName("gtsr." + mimicName)
                 .setTextureName("gtsr:SteamEntangledSingularity");
             GameRegistry.registerItem(mimicAmmo[k.id], mimicName);
-            com.miaokatze.gtsr.common.api.enums.GTSRItemList.valueOf(mimicName)
+            GTSRItemList.valueOf(mimicName)
                 .set(mimicAmmo[k.id]);
-            com.miaokatze.gtsr.common.api.enums.GTSRItemList.valueOf(w[k.id])
+            GTSRItemList.valueOf(w[k.id])
                 .set(weapons[k.id]);
-            com.miaokatze.gtsr.common.api.enums.GTSRItemList.valueOf(a[k.id])
+            GTSRItemList.valueOf(a[k.id])
                 .set(ammo[k.id]);
         }
+        catalog = buildCatalog(
+            weapons,
+            ammo,
+            mimicAmmo,
+            GTSRItemList.SteamEntangledSingularity.getItem(),
+            GTSRItemList.CriticalSteamEntangledSingularity.getItem());
+    }
+
+    /** The existing Forge items are the catalog keys. No part, rail or auxiliary item is registered. */
+    static FirearmCatalog<Item, WeaponKind, WeaponKind, Void> buildCatalog(Item[] guns, Item[] packs, Item[] mimic,
+        Item singularity, Item critical) {
+        Map<Item, WeaponKind> firearms = new LinkedHashMap<>(), rounds = new LinkedHashMap<>();
+        for (WeaponKind kind : WeaponKind.values()) {
+            firearms.put(guns[kind.id], kind);
+            if (kind == WeaponKind.SINGULARITY) {
+                rounds.put(singularity, kind);
+                rounds.put(critical, kind);
+            } else {
+                rounds.put(packs[kind.id], kind);
+                if (mimic[kind.id] != null) rounds.put(mimic[kind.id], kind);
+            }
+        }
+        FirearmCatalog.Builder<Item, WeaponKind, WeaponKind, Void> builder = FirearmCatalog
+            .builder(firearms, rounds, Collections.emptyMap());
+        for (WeaponKind kind : WeaponKind.values()) {
+            if (mimic[kind.id] != null) builder.variant(packs[kind.id], mimic[kind.id]);
+        }
+        return builder.variant(singularity, critical)
+            .build();
+    }
+
+    public static FirearmCatalog<Item, WeaponKind, WeaponKind, Void> catalog() {
+        if (catalog == null) throw new IllegalStateException("Portable weapons have not been registered");
+        return catalog;
+    }
+
+    public static boolean matches(ItemStack stack, WeaponKind kind, int type) {
+        if (stack == null || stack.stackSize <= 0
+            || catalog().ammo()
+                .get(stack.getItem()) != kind)
+            return false;
+        if (kind == WeaponKind.SINGULARITY && stack.getItemDamage() != 0) return false;
+        Item base = kind == WeaponKind.SINGULARITY ? GTSRItemList.SteamEntangledSingularity.getItem() : ammo[kind.id];
+        if (type == 0) return stack.getItem() == base;
+        List<Item> options = catalog.rounds(base);
+        return type > 0 && type < options.size() && stack.getItem() == options.get(type);
     }
 
     public static void init() {
@@ -77,13 +143,26 @@ public final class PortableWeapons {
             1024,
             1,
             false);
+        EntityRegistry.registerModEntity(
+            EntityContainmentField.class,
+            "PortableContainmentField",
+            46,
+            Loader.instance()
+                .getIndexedModList()
+                .get(GTSteamReborn.MODID)
+                .getMod(),
+            160,
+            20,
+            false);
         FMLCommonHandler.instance()
             .bus()
             .register(new WeaponController());
     }
 
     public static WeaponKind kind(ItemStack s) {
-        return s != null && s.getItem() instanceof WeaponItem ? ((WeaponItem) s.getItem()).kind : null;
+        return s == null || catalog == null ? null
+            : catalog.guns()
+                .get(s.getItem());
     }
 
     public static WeaponKind ammoKind(ItemStack s) {
@@ -145,7 +224,7 @@ public final class PortableWeapons {
 
         @Override
         public void onUpdate(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean held) {
-            if (world.isRemote || !(entity instanceof EntityPlayer)) return;
+            if (kind == WeaponKind.CONTAINMENT || world.isRemote || !(entity instanceof EntityPlayer)) return;
             EntityPlayer player = (EntityPlayer) entity;
             long now = world.getTotalWorldTime();
             if (!mimic) {
@@ -192,8 +271,11 @@ public final class PortableWeapons {
             kind = k;
             this.mimic = mimic;
             setCreativeTab(gregtech.api.GregTechAPI.TAB_GREGTECH);
-            setMaxStackSize(1);
-            setMaxDamage(k.capacity);
+            if (k == WeaponKind.CONTAINMENT) setMaxStackSize(64);
+            else {
+                setMaxStackSize(1);
+                setMaxDamage(k.capacity);
+            }
         }
     }
 }

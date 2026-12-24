@@ -8,7 +8,24 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing
 /** World-space, server-authored gravity paths; callers retain the exact damage footprint underneath. */
 public final class RoyalSkillVisual {
 
+    // Reprise the articulated lifts and alternating cuts, with a final recovery frame in each clip.
+    private static final int[][] POSES = { { 24, 48, 24, 48, 44 }, { 32, 52, 32, 52, 72 }, { 42, 58, 74, 90, 74, 78 } };
+
     private RoyalSkillVisual() {}
+
+    public static double poseTime(int id, double tick) {
+        int index = id - EntitySilentKing.SKILL_THRONE;
+        if (index < 0 || index >= POSES.length) return tick;
+        int[] poses = POSES[index];
+        int start = 0, from = 0;
+        for (int beat = 0; beat < poses.length; beat++) {
+            int end = beat == poses.length - 1 ? start + 12 : EntitySilentKing.royalImpact(id, beat);
+            if (tick <= end) return from + (poses[beat] - from) * (tick - start) / (end - start);
+            from = poses[beat];
+            start = end;
+        }
+        return from;
+    }
 
     /** King chooses world-axis directions on the server; zero is the compatible upward fallback. */
     public static double[] direction(int id) {

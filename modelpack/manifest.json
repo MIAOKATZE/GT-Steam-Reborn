@@ -263,13 +263,13 @@
         "encounter": [
             {
                 "path": "assets/gtsr/liminal/dc-02/models/dc-02.rigmesh",
-                "sha256": "757e7f690ef9d8fd6d4f268d25d44d401850eb4e69f607dbd44170960294df1e",
-                "bytes": 108617
+                "sha256": "69685052958f66dd06c0b781402f8703c0610b70e46ddb2c53d98cc4a8cee032",
+                "bytes": 179580
             },
             {
                 "path": "assets/gtsr/liminal/dc-08/models/dc-08.rigmesh",
-                "sha256": "447fb0c7e401ac6131a51130468e8db4fa7d614aed375ce2874a45ff7e7d088b",
-                "bytes": 337081
+                "sha256": "624966c798eb7e5726fdc7f3cb9ef7e0160c9fc24b41e5061a6e7fbde16fe9de",
+                "bytes": 380876
             },
             {
                 "path": "assets/gtsr/liminal/dc-10/models/dc-10.mtl",
@@ -278,8 +278,8 @@
             },
             {
                 "path": "assets/gtsr/liminal/dc-10/models/dc-10.rigmesh",
-                "sha256": "511de318177020ccb6813129afc7735639f70ba9c948bcc113210e7c25e37a13",
-                "bytes": 316656
+                "sha256": "8d64b6f6577639d0eae9137fcd4c3067fa9c6ef3780c9796c1d09310d1692691",
+                "bytes": 377160
             },
             {
                 "path": "assets/gtsr/liminal/di-01/models/di-01.rigmesh",
@@ -333,13 +333,13 @@
             },
             {
                 "path": "assets/gtsr/liminal/do-01/models/do-01.rigmesh",
-                "sha256": "d03e99d45dd8ad3660b6340b83b7c0c6b30530ca365bba802bcd96a146468f0f",
-                "bytes": 579318
+                "sha256": "24106d63ff6dc8c8b1d737c6203008f95c66435c3ffef13a24fd7f442bc83d4d",
+                "bytes": 1045770
             },
             {
                 "path": "assets/gtsr/liminal/do-02/models/do-02.rigmesh",
-                "sha256": "ff68d7ea76966707d1c729b702723d0b25304f42a778d48a20ec6cce51a4d843",
-                "bytes": 98897
+                "sha256": "300496e0897d0792203da7d799dcc17b38363f6cc4f510f7afc4145f5313ae27",
+                "bytes": 242853
             },
             {
                 "path": "assets/gtsr/liminal/dr-01/models/dr-01.rigmesh",
@@ -419,6 +419,11 @@
                 "bytes": 1250
             },
             {
+                "path": "assets/gtsr/models/weapons/containment.weaponmesh",
+                "sha256": "9104adb692f0d2c3344d7e49b84526ade00e32e8f8583f6f3c934ee219984c67",
+                "bytes": 554081
+            },
+            {
                 "path": "assets/gtsr/models/weapons/lm12.weaponmesh",
                 "sha256": "a6780ffb24038cc2e49f8dcfd66d3348765c50de4794ff359cd14636cefb229d",
                 "bytes": 289317
@@ -437,6 +442,11 @@
                 "path": "assets/gtsr/models/weapons/qlz04_heat.weaponmesh",
                 "sha256": "02da3ef4341dae38a63ae332d1b7919675fc8ee2a0558abbf347edbceefda733",
                 "bytes": 3864
+            },
+            {
+                "path": "assets/gtsr/models/weapons/singularity.weaponmesh",
+                "sha256": "1c4697f5bf9aa44e691e9ee2512be20c5c5502575e4f9f817b29c8650d2e8957",
+                "bytes": 342451
             },
             {
                 "path": "assets/gtsr/models/weapons/t20.weaponmesh",

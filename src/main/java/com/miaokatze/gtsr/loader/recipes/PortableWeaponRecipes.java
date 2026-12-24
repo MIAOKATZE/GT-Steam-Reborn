@@ -12,6 +12,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
+import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import gregtech.api.enums.GTValues;
@@ -28,6 +29,13 @@ public final class PortableWeaponRecipes {
 
     // One selector for the portable family; configuration 3 also matches GT's empty schematic.
     private static final int PORTABLE_CONFIGURATION = 24;
+    // Stockpiled powders only. Short-lived dusts and mixed targets stay in their production chains.
+    private static final String[] COMMON = { "ca44", "cu63", "cu65", "fe56", "zn64", "ag107", "ag109", "zn68", "ga69",
+        "ge74", "si28", "ti48" };
+    private static final String[] RARE = { "sc45", "cd114", "mo100", "w182", "sm150", "dy158", "ta181", "re185" };
+    private static final String[] CRITICAL = { "ag110m_crit", "cd115m_crit", "in115m_crit", "ho166m_crit",
+        "ta180m_crit", "ir192m2_crit", "hf178m2_crit", "lu177m_crit", "tc99m_crit", "am242m_crit" };
+    private static final int EXPECTED_RECIPES = 11 + COMMON.length + RARE.length + CRITICAL.length;
     private static int registeredRecipeCount;
 
     private PortableWeaponRecipes() {}
@@ -93,7 +101,36 @@ public final class PortableWeaponRecipes {
         mimic("Mimic7.62mm", GTSRItemList.Ammo762Pack, GTSRItemList.MimicAmmo762Pack, moss, abyss);
         mimic("Mimic20mm", GTSRItemList.Ammo20Pack, GTSRItemList.MimicAmmo20Pack, moss, abyss);
         mimic("Mimic35mm", GTSRItemList.Ammo35Pack, GTSRItemList.MimicAmmo35Pack, moss, abyss);
+        add(
+            "1225",
+            GTSRItemList.PortableContainment,
+            TierEU.RECIPE_LuV,
+            1600,
+            null,
+            ore(OrePrefixes.plate, Materials.HSSS, 8),
+            ItemList.Field_Generator_LuV.get(2),
+            ItemList.Emitter_LuV.get(2),
+            ore(OrePrefixes.circuit, Materials.LuV, 4),
+            GTSRItemList.CriticalSteamEntangledSingularity.get(4));
+
+        containmentAmmo(COMMON, 4, 1);
+        containmentAmmo(RARE, 1, 2);
+        containmentAmmo(CRITICAL, 1, 4);
         GTSteamReborn.LOG.info("[GTSR-PortableRecipes] Registered " + registeredRecipeCount + " assembler recipes");
+    }
+
+    private static void containmentAmmo(String[] nuclides, int powder, int magazines) {
+        for (String nuclide : nuclides) {
+            String key = "nuclide_" + nuclide;
+            add(
+                "1225/" + key,
+                GTSRItemList.ContainmentAmmo.get(magazines),
+                TierEU.RECIPE_IV,
+                200,
+                null,
+                GTSRItemList.CriticalSteamEntangledSingularity.get(1),
+                IsotopeMaterials.item(key, 0, powder));
+        }
     }
 
     private static void ammo(String id, GTSRItemList output, Materials casing, Materials circuit, int charge, long eut,
@@ -140,9 +177,14 @@ public final class PortableWeaponRecipes {
 
     private static void add(String id, GTSRItemList output, long eut, int duration, FluidStack fluid,
         ItemStack... inputs) {
+        add(id, full(output), eut, duration, fluid, inputs);
+    }
+
+    private static void add(String id, ItemStack result, long eut, int duration, FluidStack fluid,
+        ItemStack... inputs) {
         if (inputs.length > 5) throw failure(id + " exceeds five ingredients plus the assembler selector");
         for (int i = 0; i < inputs.length; i++) require(inputs[i], id + " input " + i);
-        ItemStack result = full(output);
+        require(result, id + " output");
         Collection<GTRecipe> added = GTValues.RA.stdBuilder()
             .itemInputs(inputs)
             .circuit(PORTABLE_CONFIGURATION)
@@ -155,9 +197,10 @@ public final class PortableWeaponRecipes {
         registeredRecipeCount++;
     }
 
-    /** Checks successful registration receipts for all ten declarations, without inspecting the live recipe map. */
+    /** Checks successful registration receipts without inspecting the live recipe map. */
     public static void auditRegisteredRecipes() {
-        if (registeredRecipeCount != 10) throw failure("Expected 10 registrations, found " + registeredRecipeCount);
+        if (registeredRecipeCount != EXPECTED_RECIPES)
+            throw failure("Expected " + EXPECTED_RECIPES + " registrations, found " + registeredRecipeCount);
     }
 
     private static void require(ItemStack item, String name) {

@@ -14,6 +14,8 @@
     "MixinBlockCriticalProtection",
     "BlockMachinesCriticalProtectionMixin",
     "MixinEntityCriticalProtection",
+    "ProsperityExplosionMixin",
+    "WeaponDamageAccess",
     "WeaponLootingMixin",
     "WeaponLootingApplicabilityMixin",
     "MTESteamMultiBaseMixin",

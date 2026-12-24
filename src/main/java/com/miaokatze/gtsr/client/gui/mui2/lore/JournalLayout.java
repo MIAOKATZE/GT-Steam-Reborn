@@ -76,6 +76,7 @@ final class JournalLayout {
     private final MiaoSegmentedControl tabs;
     private final MiaoButton reading;
     private final TextWidget<?> position;
+    private String entryPosition = "";
     private boolean articleOnly;
     private int viewportWidth;
     private int viewportHeight;
@@ -107,6 +108,8 @@ final class JournalLayout {
         book = IKey.dynamic(session::bookTitle)
             .asWidget()
             .name("journal.title")
+            .color(selectedInk)
+            .shadow(rowShadow)
             .alignment(Alignment.CenterLeft);
         panel.child(book);
         List<String> sections = session.tabs();
@@ -125,13 +128,11 @@ final class JournalLayout {
                 articleOnly = !articleOnly;
                 resize(viewportWidth, viewportHeight);
             });
-        position = IKey.dynamic(
-            () -> (session.entries()
-                .indexOf(session.selectedEntry()) + 1) + " / "
-                + session.entries()
-                    .size())
+        position = IKey.dynamic(() -> entryPosition)
             .asWidget()
             .name("journal.entry-position")
+            .color(rowInk)
+            .shadow(rowShadow)
             .alignment(Alignment.Center);
         panel.child(reading)
             .child(position);
@@ -142,10 +143,10 @@ final class JournalLayout {
         title = IKey.dynamic(() -> "§l" + session.articleTitle())
             .asWidget()
             .name("journal.article-title")
+            .color(selectedInk)
+            .shadow(rowShadow)
             .alignment(Alignment.CenterLeft);
-        panel.child(
-            title.addTooltipLine(IKey.dynamic(session::articleTitle))
-                .tooltipAutoUpdate(true));
+        panel.child(title);
         appendix = button("journal.appendix", "", () -> { session.toggleAppendix(); }).label(session::appendixTitle);
         panel.child(appendix);
         body = new MiaoScrollList(skin);
@@ -166,12 +167,16 @@ final class JournalLayout {
     }
 
     public void resize(int width, int height) {
+        resize(width, height, true);
+    }
+
+    private void resize(int width, int height, boolean retainScroll) {
         viewportWidth = width;
         viewportHeight = height;
-        int w = Math.max(1, Math.min(490, width - 12));
-        int h = Math.max(1, Math.min(260, height - 12));
+        int w = Math.max(1, Math.min(570, width - 12));
+        int h = Math.max(1, Math.min(334, height - 12));
         panel.size(w, h);
-        directoryWidth = w >= 430 ? 134 : 104;
+        directoryWidth = w >= 430 ? 142 : 104;
         articleLeft = articleOnly ? SIDE : SIDE + directoryWidth + 7;
         articleWidth = w - SIDE - articleLeft;
         articleBottom = h - 28;
@@ -196,7 +201,7 @@ final class JournalLayout {
         appendix.pos(w - SIDE - 160, footer)
             .size(103, 17);
         refreshDirectory();
-        refreshArticle(true);
+        refreshArticle(retainScroll);
     }
 
     public boolean keyPressed(char key, int code) {
@@ -210,9 +215,10 @@ final class JournalLayout {
             List<String> ids = session.entries();
             int index = ids.indexOf(session.selectedEntry()) + (code == 200 ? -1 : 1);
             chooseEntry(ids.get(Math.max(0, Math.min(ids.size() - 1, index))));
-        } else if (key >= '1' && key <= '4') chooseTab(
-            session.tabs()
-                .get(key - '1'));
+        } else if (key >= '1' && key - '1' < session.tabs()
+            .size()) chooseTab(
+                session.tabs()
+                    .get(key - '1'));
         else return false;
         return true;
     }
@@ -246,6 +252,8 @@ final class JournalLayout {
         scrollRestore = retainScroll && body.isValid() ? body.getScrollArea()
             .getScrollY()
             .getScroll() : -1;
+        List<String> entries = session.entries();
+        entryPosition = (entries.indexOf(session.selectedEntry()) + 1) + " / " + entries.size();
         appendix.setEnabled(session.hasAppendix());
         int titleWidth = articleWidth - 4;
         int titleHeight = Math.max(15, textHeight("§l" + session.articleTitle(), titleWidth) + 4);
@@ -265,6 +273,8 @@ final class JournalLayout {
                 IKey.str(paragraph)
                     .asWidget()
                     .name("journal.paragraph." + i)
+                    .color(rowInk)
+                    .shadow(rowShadow)
                     .alignment(Alignment.TopLeft)
                     .pos(3, offset)
                     .size(width, textHeight));
@@ -286,6 +296,11 @@ final class JournalLayout {
     }
 
     void selectionChanged(boolean tabChanged) {
+        if (tabChanged && articleOnly) {
+            articleOnly = false;
+            resize(viewportWidth, viewportHeight, false);
+            return;
+        }
         if (tabChanged) refreshDirectory();
         refreshArticle(false);
         directoryRestoreUpdates = 2;
@@ -312,7 +327,6 @@ final class JournalLayout {
                 .variant(MiaoButton.Variant.ROW)
                 .selectedIf(() -> id.equals(session.selectedEntry()))
                 .action(() -> chooseEntry(id));
-            entry.tooltipBuilder(tooltip -> tooltip.addLine(IKey.str(title)));
             directoryRows.child(
                 entry.pos(3, top)
                     .size(width, height));

@@ -29,12 +29,18 @@ public final class FictionNetwork {
     }
 
     public static void send(EntityPlayerMP player, int phase, long serial) {
-        if (player.playerNetServerHandler != null) NETWORK.sendTo(new Sky(player, phase, serial), player);
+        if (player.playerNetServerHandler == null) return;
+        Sky sky = new Sky(player, phase, serial);
+        if (phase == 3) {
+            FictionBattle battle = FictionTimeline.get(player.worldObj).battle;
+            if (battle != null) sky.hits = battle.hits(player);
+        }
+        NETWORK.sendTo(sky, player);
     }
 
     public static final class Sky implements IMessage {
 
-        public int dimension, phase;
+        public int dimension, phase, hits;
         public UUID player;
         public long serial;
         public boolean valid;
@@ -56,17 +62,20 @@ public final class FictionNetwork {
             buf.writeLong(player.getLeastSignificantBits());
             buf.writeByte(phase);
             buf.writeLong(serial);
+            buf.writeByte(hits);
         }
 
         @Override
         public void fromBytes(ByteBuf buf) {
             valid = false;
-            if (buf.readableBytes() != 29) return;
+            if (buf.readableBytes() != 29 && buf.readableBytes() != 30) return;
             dimension = buf.readInt();
             player = new UUID(buf.readLong(), buf.readLong());
             phase = buf.readUnsignedByte();
             serial = buf.readLong();
-            valid = phase <= 4 && serial >= 0;
+            hits = buf.isReadable() ? buf.readUnsignedByte() : 0;
+            valid = phase <= 4 && serial >= 0
+                && hits < com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho.COURT_SENTENCE;
         }
     }
 

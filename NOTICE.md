@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | `assets/gtsr/textures/**` | CC-BY-NC-ND-4.0 | independent project artwork |
 | `assets/gtsr/sounds/**/*.ogg` | CC-BY-NC-ND-4.0 | project sound-effect and music production |
-| `assets/gtsr/models/weapons/*.obj` | CC-BY-NC-ND-4.0 | author-owned weapon artwork originating in GT-Outpost |
+| `assets/gtsr/models/weapons/*.obj` | CC-BY-NC-ND-4.0 | GT-Outpost weapon artwork and original GT-Steam-Reborn models for Projects 1017 (singularity.obj) and 1225 (containment.obj) |
 | `assets/gtsr/models/weapons/*.weaponmesh` | CC-BY-NC-ND-4.0 | compiled representation of the same weapon artwork |
 | `assets/gtsr/liminal/**/*.obj` | CC-BY-NC-ND-4.0 | creature and encounter artwork |
 | `assets/gtsr/liminal/**/*.mtl` | CC-BY-NC-ND-4.0 | artistic model material definitions |

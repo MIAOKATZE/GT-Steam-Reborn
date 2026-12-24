@@ -3,42 +3,32 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.portal;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
+import com.miaokatze.gtsr.common.items.HubTerminal;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 
-/** Server motion only, bounded work, collision checked, and no persistent flight capabilities. */
+/** Only the front approach captures players. Sneaking or flying always releases them. */
 public final class SpacetimeAttraction {
 
-    // Vanilla Entity equality reuses numeric IDs across respawn; contact is an exact actor lease.
-    private final Map<Entity, Integer> stages = new IdentityHashMap<>();
-    private final Map<EntityPlayerMP, Contact> contacts = new IdentityHashMap<>();
+    private static final String COOLDOWN = "gtsrSpacetimeCooldownUntil";
+    // A respawned player may reuse the old numeric entity ID.
+    private final Map<EntityPlayerMP, Approach> approaches = new IdentityHashMap<>();
     private World attractionWorld;
 
-    private static final class Contact {
+    private static final class Approach {
 
         final CoreTransferGate gate = new CoreTransferGate();
-        final double x, y, z;
-
-        Contact(EntityPlayerMP player) {
-            x = player.posX;
-            y = player.posY;
-            z = player.posZ;
-        }
+        boolean centred, raised, retained;
     }
 
     public void tick(MTESpacetimeCalibration machine, Vec3 centre) {
@@ -48,180 +38,119 @@ public final class SpacetimeAttraction {
         }
         attractionWorld = machine.getBaseMetaTileEntity()
             .getWorld();
+        long now = attractionWorld.getTotalWorldTime();
+        // Do not enumerate mobs, item stacks or XP orbs. The result is a snapshot, safe across dimension transfers.
         @SuppressWarnings("unchecked")
-        List<Entity> nearby = machine.getBaseMetaTileEntity()
-            .getWorld()
-            .getEntitiesWithinAABB(
-                Entity.class,
-                AxisAlignedBB.getBoundingBox(
-                    centre.xCoord - 32,
-                    centre.yCoord - 32,
-                    centre.zCoord - 32,
-                    centre.xCoord + 32,
-                    centre.yCoord + 32,
-                    centre.zCoord + 32));
-        nearby = new ArrayList<>(nearby);
-        nearby.sort(
-            Comparator.comparingInt((Entity e) -> e instanceof EntityPlayer ? 0 : 1)
-                .thenComparingDouble(e -> e.getDistanceSq(centre.xCoord, centre.yCoord, centre.zCoord)));
-        Set<Entity> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<EntityPlayerMP> nearby = attractionWorld.getEntitiesWithinAABB(
+            EntityPlayerMP.class,
+            AxisAlignedBB.getBoundingBox(
+                centre.xCoord - 16,
+                centre.yCoord - 26,
+                centre.zCoord - 16,
+                centre.xCoord + 16,
+                centre.yCoord + 3,
+                centre.zCoord + 16));
+        if (nearby.isEmpty()) {
+            releaseAll();
+            return;
+        }
+        AxisAlignedBB core = AxisAlignedBB.getBoundingBox(
+            centre.xCoord - .55,
+            centre.yCoord - .55,
+            centre.zCoord - .55,
+            centre.xCoord + .55,
+            centre.yCoord + .55,
+            centre.zCoord + .55);
         int processed = 0;
-        long now = machine.getBaseMetaTileEntity()
-            .getWorld()
-            .getTotalWorldTime();
-        for (Entity entity : nearby) {
+        for (EntityPlayerMP player : nearby) {
             if (processed >= 64) break;
-            if (entity.isDead || entity.worldObj != machine.getBaseMetaTileEntity()
-                .getWorld()
-                || entity.ridingEntity != null
-                || entity.riddenByEntity != null
-                || entity.isSneaking()
-                || (entity instanceof EntityPlayerMP && !SpacetimeTravel.eligible((EntityPlayerMP) entity))
-                || !intersectsSphere(entity.boundingBox, centre)) continue;
-            if (entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isCreativeMode
-                && ((EntityPlayer) entity).capabilities.isFlying) continue;
-            if (entity.getEntityData()
-                .getLong("gtsrSpacetimeCooldownUntil") > now) continue;
-            Vec3 local = machine.worldToLocal(entity.posX, entity.posY, entity.posZ);
-            // The front entry corridor intersects the spherical range; arbitrary side/back entities stay untouched.
-            double halfWidth = entity.width / 2.0;
-            if (Math.abs(local.xCoord - 23.5) > 4 + halfWidth || local.zCoord + halfWidth < machine.coreLocalZ() - 1
-                || local.zCoord - halfWidth > 17
-                || local.yCoord + entity.height < 1
-                || local.yCoord > 26) continue;
+            if (player instanceof FakePlayer || player.worldObj != attractionWorld
+                || player.isSneaking()
+                || player.capabilities.isFlying
+                || player.openContainer != player.inventoryContainer
+                || player.getHeldItem() != null && player.getHeldItem()
+                    .getItem() instanceof HubTerminal
+                || !SpacetimeTravel.eligible(player)
+                || player.getEntityData()
+                    .getLong(COOLDOWN) > now)
+                continue;
+            Vec3 local = machine.worldToLocal(player.posX, player.posY, player.posZ);
+            boolean touching = player.boundingBox.intersectsWith(core);
+            if (!touching && !inApproach(
+                local.xCoord,
+                local.yCoord,
+                local.zCoord,
+                machine.coreLocalZ(),
+                approaches.containsKey(player))) continue;
             processed++;
-            if (entity instanceof EntityPlayerMP && contacts.containsKey(entity)) {
-                Contact contact = contacts.get(entity);
-                AxisAlignedBB heldBox = entity.boundingBox.copy()
-                    .offset(contact.x - entity.posX, contact.y - entity.posY, contact.z - entity.posZ);
-                if (!entity.worldObj.getCollidingBoundingBoxes(entity, heldBox)
-                    .isEmpty()) continue;
-                retained.add(entity);
-                if (!machine.validatePortalForTravel()) return;
-                transferAtCore((EntityPlayerMP) entity, now, retained);
+            Approach path = approaches.computeIfAbsent(player, ignored -> new Approach());
+            if (touching) {
+                path.retained = true;
+                steer(player, 0, 0, 0);
+                // Revalidate at contact and on actual retries. Never pin or teleport a player who has stepped away.
+                path.gate.attempt(
+                    now,
+                    () -> machine.validatePortalForTravel()
+                        && SpacetimeTravel.enterProsperity(player, path.gate.reportFailure(now)),
+                    () -> {
+                        cooldown(player);
+                        approaches.remove(player);
+                    });
+                if (!machine.isPortalActive()) return;
                 continue;
             }
-            int stage = stages.getOrDefault(entity, local.yCoord >= 12 ? 2 : 0);
-            double tx = 23.5, ty, tz;
-            if (stage == 0) {
-                ty = local.yCoord;
-                tz = 13;
-                if (Math.abs(local.xCoord - tx) < .25 && Math.abs(local.zCoord - tz) < .25) stage = 1;
-            } else {
-                ty = 12;
-                tz = 13;
-            }
-            if (stage == 1) {
-                ty = 12;
-                tz = 13;
-                if (local.yCoord >= 11.9) stage = 2;
-            }
-            if (stage == 2) {
-                ty = 24.5;
-                tz = machine.coreLocalZ();
-            }
-            Vec3 target = machine.localToWorld(tx, ty, tz);
-            double dx = target.xCoord - entity.posX, dz = target.zCoord - entity.posZ;
-            double length = Math.hypot(dx, dz), scale = length > .16 ? .16 / length : 1;
+            // First clear the projecting lip of the base, then arc inward over it towards the centre.
+            path.centred |= Math.hypot(local.xCoord - 23.5, local.zCoord - 13) < .45;
+            path.raised |= local.yCoord >= 13;
+            double height = path.raised ? 24 : path.centred ? 13.5 : local.yCoord;
+            Vec3 target = machine.localToWorld(23.5, height, path.raised ? machine.coreLocalZ() : 13);
+            double dx = target.xCoord - player.posX, dz = target.zCoord - player.posZ;
+            double scale = .34 / Math.max(.8, Math.hypot(dx, dz));
             dx *= scale;
             dz *= scale;
-            double dy = Math.max(-.22, Math.min(.22, target.yCoord - entity.posY));
-            AxisAlignedBB actual = entity.boundingBox.copy()
-                .offset(dx, dy, dz);
-            AxisAlignedBB playerClearance = AxisAlignedBB.getBoundingBox(
-                entity.posX + dx - .3,
-                entity.posY + dy,
-                entity.posZ + dz - .3,
-                entity.posX + dx + .3,
-                entity.posY + dy + 1.8,
-                entity.posZ + dz + .3);
-            if (!entity.worldObj.getCollidingBoundingBoxes(entity, actual)
-                .isEmpty()
-                || !entity.worldObj.getCollidingBoundingBoxes(entity, playerClearance)
-                    .isEmpty())
-                continue;
-            // Swept box also catches a thin obstacle between the old and new boxes.
-            if (!entity.worldObj.getCollidingBoundingBoxes(entity, entity.boundingBox.addCoord(dx, dy, dz))
+            double dy = Math.max(-.32, Math.min(.42, (target.yCoord - player.posY) * .5));
+            if (!attractionWorld.getCollidingBoundingBoxes(player, player.boundingBox.addCoord(dx, dy, dz))
                 .isEmpty()) continue;
-            retained.add(entity);
-            stages.put(entity, stage);
-            if (entity instanceof EntityPlayer) {
-                EntityPlayer player = (EntityPlayer) entity;
-                if (!player.capabilities.isCreativeMode && player.capabilities.isFlying) {
-                    player.capabilities.isFlying = false;
-                    player.sendPlayerAbilities();
-                }
-            }
-            entity.motionX = dx;
-            entity.motionY = dy;
-            entity.motionZ = dz;
-            entity.fallDistance = 0;
-            entity.velocityChanged = true;
-            // Contact with the small core boundary, never teleport merely for entering the attraction sphere.
-            AxisAlignedBB core = AxisAlignedBB.getBoundingBox(
-                centre.xCoord - .55,
-                centre.yCoord - .55,
-                centre.zCoord - .55,
-                centre.xCoord + .55,
-                centre.yCoord + .55,
-                centre.zCoord + .55);
-            if (entity instanceof EntityPlayerMP && entity.boundingBox.intersectsWith(core)) {
-                // This may release and clear all tracked entities; stop this tick instead of continuing on stale state.
-                if (!machine.validatePortalForTravel()) return;
-                EntityPlayerMP player = (EntityPlayerMP) entity;
-                contacts.put(player, new Contact(player));
-                transferAtCore(player, now, retained);
-            }
+            path.retained = true;
+            steer(player, dx, dy, dz);
         }
-        stages.keySet()
-            .removeIf(entity -> {
-                if (retained.contains(entity)) return false;
-                release(entity);
-                contacts.remove(entity);
-                return true;
+        approaches.entrySet()
+            .removeIf(entry -> {
+                if (!entry.getValue().retained) {
+                    release(entry.getKey());
+                    return true;
+                }
+                entry.getValue().retained = false;
+                return false;
             });
     }
 
-    private void transferAtCore(EntityPlayerMP player, long now, Set<Entity> retained) {
-        Contact contact = contacts.get(player);
-        // Pin to the collision-checked contact position while synchronous discovery/transfer retries.
-        player.playerNetServerHandler
-            .setPlayerLocation(contact.x, contact.y, contact.z, player.rotationYaw, player.rotationPitch);
-        player.motionX = player.motionY = player.motionZ = 0;
+    static boolean inApproach(double x, double y, double z, double centreZ, boolean captured) {
+        return Math.abs(x - 23.5) <= 4 && y >= 0 && y <= 26 && z <= 17 && z >= (captured || y >= 13 ? centreZ - .5 : 9);
+    }
+
+    private static void steer(EntityPlayerMP player, double dx, double dy, double dz) {
+        player.motionX = dx;
+        player.motionY = dy;
+        player.motionZ = dz;
         player.fallDistance = 0;
         player.velocityChanged = true;
-        contact.gate
-            .attempt(now, () -> SpacetimeTravel.enterProsperity(player, contact.gate.reportFailure(now)), () -> {
-                player.getEntityData()
-                    .setLong("gtsrSpacetimeCooldownUntil", player.worldObj.getTotalWorldTime() + 60);
-                contacts.remove(player);
-                stages.remove(player);
-                retained.remove(player);
-            });
     }
 
     public void releaseAll() {
-        for (Entity entity : stages.keySet()) release(entity);
-        stages.clear();
-        contacts.clear();
+        if (approaches.isEmpty()) return;
+        for (EntityPlayerMP player : approaches.keySet()) release(player);
+        approaches.clear();
     }
 
-    private static boolean intersectsSphere(AxisAlignedBB box, Vec3 centre) {
-        double dx = Math.max(box.minX - centre.xCoord, Math.max(0, centre.xCoord - box.maxX));
-        double dy = Math.max(box.minY - centre.yCoord, Math.max(0, centre.yCoord - box.maxY));
-        double dz = Math.max(box.minZ - centre.zCoord, Math.max(0, centre.zCoord - box.maxZ));
-        return dx * dx + dy * dy + dz * dz <= 1024;
+    private void release(EntityPlayerMP player) {
+        if (player.worldObj != attractionWorld || player.isDead) return;
+        steer(player, 0, 0, 0);
+        cooldown(player);
     }
 
-    private void release(Entity entity) {
-        // A completed trip belongs to its destination; retiring a source lease must not alter it.
-        if (entity.worldObj != attractionWorld) return;
-        entity.motionX = 0;
-        entity.motionY = 0;
-        entity.motionZ = 0;
-        entity.fallDistance = 0;
-        entity.velocityChanged = true;
-        if (entity instanceof EntityPlayer && entity.worldObj != null) entity.getEntityData()
-            .setLong("gtsrSpacetimeCooldownUntil", entity.worldObj.getTotalWorldTime() + 60);
+    private static void cooldown(EntityPlayerMP player) {
+        player.getEntityData()
+            .setLong(COOLDOWN, player.worldObj.getTotalWorldTime() + 60);
     }
 }

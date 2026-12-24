@@ -323,7 +323,7 @@ public final class RigMeshDataContracts {
                     : Files.newInputStream(resources.resolve(code + "/models/rig_animation.json")));
         for (String clip : Arrays.asList("idle", "walk", "spawn", "attack", "death"))
             check(asset.hasClip(clip), code + " " + clip);
-        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-02")
+        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-01", "do-02")
             .contains(code);
         check(asset.hasClip("combat_forms") == boss, code + " combat form binding");
         for (Map.Entry<String, JsonElement> entry : asset.rig.getAsJsonObject("animations")
@@ -376,14 +376,44 @@ public final class RigMeshDataContracts {
             check(asset.hasClip("exposed"), code + " vulnerable posture");
             Set<String> actions = new LinkedHashSet<>();
             String[] eye = { "idle", "cognitive_erasure", "phase_excision", "gravity_inversion", "unremembered_bolt",
-                "mirror_echo", "witness_gaze" };
-            int count = code.equals("do-02") ? eye.length - 1 : 7;
+                "mirror_echo", "witness_gaze", "blind_spot", "final_erasure" };
+            String[] court = { "idle", "boundary_erasure", "gravity_fold", "edict_projection", "rift_storm",
+                "mirror_plane", "tidal_lock", "orbital_shear", "court_verdict" };
+            boolean hovering = code.startsWith("do-");
+            int count = hovering ? 8 : 7;
             for (int id = 1; id <= count; id++) {
                 String action = code.equals("do-02") ? eye[id]
-                    : code.equals("dc-10") ? BossRigMotion.kingClip(id)
-                        : BossRigMotion.industrialClip(code.equals("dc-02"), id);
+                    : code.equals("do-01") ? court[id]
+                        : code.equals("dc-10") ? BossRigMotion.kingClip(id)
+                            : BossRigMotion.industrialClip(code.equals("dc-02"), id);
                 check(asset.hasClip(action) && actions.add(action), code + " unique skill " + id);
                 check(asset.clipTime(action, 1.5) == 1.5, code + " synchronized skill " + id);
+            }
+            if (hovering) {
+                String part = code.equals("do-01") ? "reliquary__glow" : "aperture__glow";
+                String death = code.equals("do-01") ? "death" : "death_a";
+                check(asset.clipTime("spawn", 300) == 120 && asset.clipTime(death, 300) == 240, code + " life cycle");
+                if (code.equals("do-01")) {
+                    check(!asset.visible(part, "spawn", 110, -1), "Ritual excludes combat assembly");
+                    check(!asset.visible(part, "idle", 0, -1), "Ritual excludes hovering parts");
+                    check(
+                        asset.triangles <= RigAsset.number(asset.rig.getAsJsonObject("production"), "budget", 0),
+                        "Court triangle budget");
+                    for (String bone : asset.groups.keySet()) {
+                        if (!bone.startsWith("verdict_") && !bone.startsWith("ephemeris_")) continue;
+                        check(!asset.visible(bone, "idle", 0, -1), "Ritual excludes " + bone);
+                        check(asset.visible(bone, "court_verdict", 99, 180), "Final court formation " + bone);
+                        check(!asset.visible(bone, death, 240, 180), "Court dispersal " + bone);
+                    }
+                }
+                check(!asset.visible(part, "spawn", 0, 0), code + " assembly starts hidden");
+                check(asset.visible(part, "spawn", 120, 0), code + " assembly complete");
+                check(!asset.visible(part, death, 240, 180), code + " assembly fully dispersed");
+                for (int phase = 0; phase < 4; phase++) {
+                    for (String action : actions) check(
+                        asset.visible(part, action, 12, phase * BossVitality.SHIFT_TICKS),
+                        code + " combat assembly " + phase + " " + action);
+                }
             }
         }
         if (code.equals("dc-02")) {
@@ -399,6 +429,13 @@ public final class RigMeshDataContracts {
         }
         if (code.equals("dc-10")) check(!asset.visible("astrolabe_0", "spawn", 0, 0), "Dormant throne");
         if (code.equals("do-02")) {
+            for (String name : asset.groups.keySet()) {
+                check(
+                    name.matches(
+                        "root|body|aperture(__glow)?|shutter_[0-7](__glow)?"
+                            + "|cognition_[0-4](_(mass|membrane)_[0-3](__glow)?)?"),
+                    "Eye details must follow the original segmented ring " + name);
+            }
             check(asset.hasClip("projection"), "Independent story projection");
             check(!asset.visible("aperture__glow", "spawn", 0, -1), "Projection starts hidden");
             check(asset.visible("aperture__glow", "idle", 0, 120), "Third-form eye");

@@ -27,8 +27,19 @@ public final class SpacetimeBeaconSprite extends TextureAtlasSprite {
 
     private static final int FRAME_COUNT = 128;
 
+    private final boolean survey;
+
     public SpacetimeBeaconSprite(String name) {
+        this(name, false);
+    }
+
+    private SpacetimeBeaconSprite(String name, boolean survey) {
         super(name);
+        this.survey = survey;
+    }
+
+    public static SpacetimeBeaconSprite surveyCompass(String name) {
+        return new SpacetimeBeaconSprite(name, true);
     }
 
     @Override
@@ -39,7 +50,7 @@ public final class SpacetimeBeaconSprite extends TextureAtlasSprite {
     @Override
     public boolean load(IResourceManager manager, ResourceLocation location) {
         BufferedImage base = read(manager, location, "");
-        BufferedImage needle = read(manager, location, "_needle");
+        BufferedImage needle = survey ? base : read(manager, location, "_needle");
         width = base.getWidth();
         height = base.getHeight();
         if (width != height || needle.getWidth() != width || needle.getHeight() != height) {
@@ -49,6 +60,8 @@ public final class SpacetimeBeaconSprite extends TextureAtlasSprite {
         int[] pointer = needle.getRGB(0, 0, width, height, null, 0, width);
         List<int[][]> frames = new ArrayList<>(FRAME_COUNT);
         double center = width / 2D;
+        // The survey needle is painted inside a 10-pixel disc on the original 16-pixel dial.
+        double radius = width * 5D / 16;
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
             int[] pixels = dial.clone();
             double radians = frame * Math.PI * 2 / FRAME_COUNT;
@@ -57,6 +70,7 @@ public final class SpacetimeBeaconSprite extends TextureAtlasSprite {
                 for (int x = 0; x < width; x++) {
                     // Inverse nearest-neighbour rotation: PNG Y points down, so positive angles turn clockwise.
                     double dx = x + .5 - center, dy = y + .5 - center;
+                    if (survey && dx * dx + dy * dy > radius * radius) continue;
                     int sx = (int) Math.floor(center + dx * cos + dy * sin);
                     int sy = (int) Math.floor(center - dx * sin + dy * cos);
                     if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
@@ -121,14 +135,19 @@ public final class SpacetimeBeaconSprite extends TextureAtlasSprite {
         return true;
     }
 
+    int frame(float bearing) {
+        // The survey needle starts northeast, the beacon needle points straight up.
+        float angle = survey ? bearing - 45 : bearing;
+        return Math.floorMod(Math.round(angle * FRAME_COUNT / 360F), FRAME_COUNT);
+    }
+
     @Override
     public void updateAnimation() {
         if (getFrameCount() == 0) return;
         Minecraft mc = Minecraft.getMinecraft();
-        boolean charging = mc.thePlayer != null
+        boolean charging = !survey && mc.thePlayer != null
             && SpacetimeBeaconRenderer.charging(mc.thePlayer, mc.thePlayer.getHeldItem());
-        float angle = BeaconNavigationClient.angle(charging);
-        int next = Math.floorMod(Math.round(angle * FRAME_COUNT / 360F), FRAME_COUNT);
+        int next = survey && !BeaconNavigationClient.surveyPinned() ? 0 : frame(BeaconNavigationClient.angle(charging));
         if (next == frameCounter) return;
         frameCounter = next;
         TextureUtil.uploadTextureMipmap(getFrameTextureData(next), width, height, originX, originY, false, false);

@@ -22,6 +22,7 @@ import net.minecraftforge.common.config.Configuration;
 
 import com.gtnewhorizons.postea.api.ItemStackReplacementManager;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.miaokatzecore.api.firearm.Modifiers;
 
 import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.ConfigCategories;
@@ -160,6 +161,7 @@ public final class WeaponEnchantments extends Enchantment {
         }
         if (known.isEmpty()) return;
         for (WeaponKind kind : WeaponKind.values()) {
+            if (kind == WeaponKind.CONTAINMENT) continue; // No previous item with these numeric enchantments.
             String name = registryName(kind);
             ItemStackReplacementManager
                 .addTransformationHandler(name, (original, stack) -> transformLegacy(original, stack, kind, known));
@@ -180,6 +182,8 @@ public final class WeaponEnchantments extends Enchantment {
                 return "gtsr:PortableQLZ04";
             case SINGULARITY:
                 return "gtsr:PortableSingularity";
+            case CONTAINMENT:
+                return "gtsr:PortableContainment";
             default:
                 throw new IllegalArgumentException("Unknown portable weapon");
         }
@@ -227,6 +231,7 @@ public final class WeaponEnchantments extends Enchantment {
     @Override
     public boolean canApply(ItemStack s) {
         WeaponKind kind = PortableWeapons.kind(s);
+        if (kind == WeaponKind.CONTAINMENT) return category >= 5 && category <= 7;
         return kind != null
             && (category == 3 || (category >= 4 ? kind == WeaponKind.SINGULARITY : kind != WeaponKind.SINGULARITY));
     }
@@ -250,11 +255,13 @@ public final class WeaponEnchantments extends Enchantment {
     public static float damage(WeaponKind k, ItemStack s) {
         int ap = level(s, piercing), fire = ap == 0 ? level(s, incendiary) : 0,
             hp = ap == 0 && fire == 0 ? level(s, hollowPoint) : 0;
-        return k.damage * (1 + .05f * (ap + fire) + .25f * hp);
+        return (float) new Modifiers(k.damage).add(0, .05 * (ap + fire) + .25 * hp, 1)
+            .value();
     }
 
     public static float penetration(WeaponKind k, ItemStack s) {
         int ap = level(s, piercing), hp = ap == 0 && level(s, incendiary) == 0 ? level(s, hollowPoint) : 0;
-        return k.armorPenetration * (1 + .2f * ap - .1f * hp);
+        return (float) new Modifiers(k.armorPenetration).add(0, .2 * ap - .1 * hp, 1)
+            .value();
     }
 }

@@ -14,16 +14,12 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 /** Portable carry hardware and ammunition cases, shared by inventory and world renders. */
 final class WeaponMeshes {
 
-    static void carryHandle(WeaponKind kind) {
+    static void carryHandle() {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         box(-.065, .12, -.05, .065, .34, .02, .14F, .17F, .18F);
         box(-.065, .12, .48, .065, .34, .55, .14F, .17F, .18F);
         box(-.075, .30, -.05, .075, .38, .55, .22F, .25F, .25F);
-        if (kind == WeaponKind.SINGULARITY) {
-            box(-.22, -.14, -.65, .22, .19, -.4, .2F, .22F, .25F);
-            box(-.14, .05, -.68, .14, .12, -.66, .66F, .45F, .9F);
-        }
         GL11.glPopAttrib();
     }
 

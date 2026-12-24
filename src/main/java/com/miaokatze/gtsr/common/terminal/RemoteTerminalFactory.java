@@ -14,8 +14,10 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.gui.MTECriticalMachineTerminalGui;
+import com.miaokatze.gtsr.common.gui.SpacetimeTerminal;
 import com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen;
 import com.miaokatze.gtsr.common.gui.mui2.TcdsTerminalPanel;
+import com.miaokatze.gtsr.common.gui.mui2.V9MachineUi;
 import com.miaokatze.gtsr.common.gui.mui2.entanglement.EntanglementTerminalPanel;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalFactory;
 import com.miaokatze.gtsr.common.gui.mui2.hub.HubTerminalPanel;
@@ -23,6 +25,7 @@ import com.miaokatze.gtsr.common.gui.mui2.inventory.AggregatorConfigPanel;
 import com.miaokatze.gtsr.common.gui.mui2.worker.RemoteWorkerNodePanel;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
+import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.machine.tcds.MTEThermoChemicalDenseSteamGenerator;
@@ -90,6 +93,8 @@ public final class RemoteTerminalFactory implements UIFactory<RemoteTerminalGuiD
         return switch (data.terminalKind) {
             case CRITICAL -> new MTECriticalMachineTerminalGui((MTECriticalMachine) machine)
                 .build(data, manager, settings);
+            case CALIBRATION -> SpacetimeTerminal
+                .build(data, (MTESpacetimeCalibration) machine, manager, () -> data.canUseRemote(data.getPlayer()));
             case TCDS -> TcdsTerminalPanel.build(data, (MTEThermoChemicalDenseSteamGenerator) machine, manager);
             case CLUSTER -> ModularPanel.defaultPanel("remote_terminal_denied");
             case AGGREGATOR -> AggregatorConfigPanel.build(data, (MTECrustMatterAggregator) machine, manager, settings);
@@ -114,6 +119,12 @@ public final class RemoteTerminalFactory implements UIFactory<RemoteTerminalGuiD
     @Override
     public ModularScreen createScreen(RemoteTerminalGuiData data, ModularPanel panel) {
         return switch (data.terminalKind) {
+            case CALIBRATION -> {
+                var screen = new ModularScreen("gtsr", panel);
+                V9MachineUi.industrial()
+                    .attachScreen(screen);
+                yield screen;
+            }
             case CRITICAL, AGGREGATOR -> new ModularScreen("gtsr", panel);
             case ENTANGLEMENT -> new BoundedTerminalScreen("gtsr", panel, 620, 340);
             case CLUSTER -> new ModularScreen("gtsr", panel);

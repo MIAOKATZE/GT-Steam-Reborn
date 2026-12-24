@@ -40,6 +40,8 @@ import net.minecraftforge.client.model.ModelFormatException;
 import net.minecraftforge.client.model.obj.GroupObject;
 import net.minecraftforge.client.model.obj.WavefrontObject;
 
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 /** Runs with actual patched Minecraft/Forge classes, replacing only the Tessellator sink for event recording. */
@@ -74,7 +76,7 @@ public final class WeaponModelContracts {
                     .sorted()
                     .collect(Collectors.toList());
             }
-            check(sources.size() == 9, "all nine shipped weapon/heat/projectile/casing models");
+            check(sources.size() == 11, "all eleven shipped weapon/heat/projectile/casing models");
             int comparisons = 0;
             check(
                 ForgeWeaponModel.class.getMethod("renderAll")
@@ -86,6 +88,31 @@ public final class WeaponModelContracts {
                 WeaponModelData data = ForgeWeaponModel.capture(legacy, sha256(sourceBytes));
                 byte[] binary = encode(data);
                 WeaponModelData decoded = WeaponModelData.readCompiled(new ByteArrayInputStream(binary));
+                if (source.endsWith("containment.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.CONTAINMENT,
+                        "body",
+                        "cell",
+                        "core",
+                        "rotor",
+                        "wing0",
+                        "wing1",
+                        "wing2",
+                        "wing3");
+                }
+                if (source.endsWith("singularity.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.SINGULARITY,
+                        "body",
+                        "barrel",
+                        "crown",
+                        "keel",
+                        "voidcore",
+                        "horizon",
+                        "critical");
+                }
                 check(Arrays.equals(binary, encode(decoded)), "deterministic codec " + source);
                 check(Arrays.equals(sha256(sourceBytes), decoded.sourceSha256()), "source hash " + source);
                 ForgeWeaponModel restored = new ForgeWeaponModel(decoded);
@@ -104,7 +131,7 @@ public final class WeaponModelContracts {
                         + " allSha256="
                         + hex(sha256(record(legacy::renderAll, recorder))));
             }
-            check(comparisons == 696, "696 shipped model draw calls");
+            check(comparisons == 755, "755 shipped model draw calls");
             bulletLifecycle(models, recorder);
             fixtures(recorder);
             loading(recorder);
@@ -115,6 +142,29 @@ public final class WeaponModelContracts {
         } finally {
             replaceTessellator(original);
         }
+    }
+
+    private static void assembly(WeaponModelData model, WeaponKind kind, String... names) {
+        List<String> parts = new ArrayList<>(Arrays.asList(names));
+        for (WeaponModelData.Group group : model.groups)
+            check(!group.faces.isEmpty() && parts.remove(group.name), "unique " + kind + " part " + group.name);
+        check(parts.isEmpty(), "missing " + kind + " parts " + parts);
+        // The front of the mesh must surround the point used by the projectile and beam.
+        Vec3 muzzle = WeaponPose.localMuzzle(kind);
+        float front = Float.POSITIVE_INFINITY;
+        for (float[] position : model.positions) front = Math.min(front, position[2]);
+        check(Math.abs(front - muzzle.zCoord) < 1E-6, kind + " muzzle plane");
+        double x = 0, y = 0;
+        int points = 0;
+        for (float[] position : model.positions) {
+            if (position[2] != front) continue;
+            x += position[0];
+            y += position[1];
+            points++;
+        }
+        check(
+            points > 0 && Math.abs(x / points - muzzle.xCoord) < 1E-6 && Math.abs(y / points - muzzle.yCoord) < 1E-6,
+            kind + " axis");
     }
 
     private static void bulletLifecycle(Path models, RecordingTessellator recorder) throws Exception {

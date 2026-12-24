@@ -107,12 +107,12 @@ public final class BossCombatContracts {
             boolean expected = kind == EchoKind.DC02 || kind == EchoKind.DC08;
             check(BossCombatEffects.isBoss(echo) == expected, "story apparition and non-boss exclusion " + kind);
             echo.battle = true;
-            expected |= kind == EchoKind.DO02;
+            expected |= kind == EchoKind.DO02 || kind == EchoKind.DO01;
             check(BossCombatEffects.isBoss(echo) == expected, "exact boss roster " + kind);
             FixturePlayer target = player();
             check(BossCombatEffects.hit(echo, target, DamageSource.generic, 2), "physical accepted " + kind);
             equal(expected ? 94 : 98, target.getHealth(), "physical multiplier " + kind);
-            check(target.isPotionActive(potion) == expected, "potion restricted to four bosses " + kind);
+            check(target.isPotionActive(potion) == expected, "potion restricted to five bosses " + kind);
         }
         FixturePlayer target = player();
         check(BossCombatEffects.hit(king, target, DamageSource.magic, 3), "magic accepted");
@@ -310,8 +310,8 @@ public final class BossCombatContracts {
         private boolean battle;
 
         @Override
-        public boolean isMimeticBattle() {
-            return kind == EchoKind.DO02 && battle;
+        public String getEncounterId() {
+            return !battle ? "ritual" : kind == EchoKind.DO01 ? "court:fixture" : "mimetic:fixture";
         }
 
         private EchoAttacker() {

@@ -35,7 +35,7 @@ public enum EchoKind {
     DI12("di-12", "蚀渊鳐", 160, 4.225F, 1.807F, BattleStyle.AUTHORED, "attack"),
     DI14("di-14", "裂口花", 180, 2.079F, 5.000F, BattleStyle.AUTHORED, "attack"),
     DI15("di-15", "引线傀儡", 100, 1.450F, 3.800F, BattleStyle.AUTHORED, "attack"),
-    DO02("do-02", "拟模因实体", BossVitality.MIMETIC, 4.000F, 8.000F, BattleStyle.CONTROLLED, "cognitive_erasure"),
+    DO02("do-02", "逆模因实体", BossVitality.MIMETIC, 4.000F, 8.000F, BattleStyle.CONTROLLED, "cognitive_erasure"),
     DR02("dr-02", "护盾蛀虫", 20, 0.650F, 0.282F, BattleStyle.AUTHORED, "attack"),
     DR04("dr-04", "灰蚀蛆簇", 12, 0.750F, 0.500F, BattleStyle.AUTHORED, "brood_bite"),
     DR06("dr-06", "缝织蟎", 16, 0.650F, 0.128F, BattleStyle.AUTHORED, "attack"),

@@ -44,18 +44,22 @@ public final class CombatEffectsClient
     private static final net.minecraft.util.ResourceLocation SIGIL = new net.minecraft.util.ResourceLocation(
         "gtsr:textures/fx/echo_attack_sigil.png");
     private static final float[][] COLORS = { { .75F, .43F, .22F }, { .25F, .66F, .51F }, { .95F, .68F, .23F },
-        { .57F, .37F, .85F } };
+        { .57F, .37F, .85F }, { .28F, .74F, 1F } };
 
     private static final class Visual {
 
         final CombatEffects.Signal signal;
         final Style boss;
-        final int skill;
+        final int skill, duration;
         int left;
 
-        Visual(CombatEffects.Signal s, Entity source) {
+        Visual(CombatEffects.Signal s, Entity source, Visual prior) {
             signal = s;
             left = s.duration;
+            // Reprojection moves the same strike. Only the remaining time changes.
+            duration = s.stage == 0 && s.palette == 4 && s.direction == 1 && prior != null && prior.signal.stage == 0
+                ? Math.max(prior.duration, left)
+                : left;
             if (source instanceof EntitySilentKing) {
                 boss = Style.ROYAL;
                 skill = s.skill != 0 ? s.skill : isMeteor(s.sequence) ? 3 : ((EntitySilentKing) source).getSkillId();
@@ -63,7 +67,8 @@ public final class CombatEffectsClient
                 EntityOldEcho echo = (EntityOldEcho) source;
                 EchoKind kind = echo.getKind();
                 boss = kind == EchoKind.DC02 ? Style.FOUNDRY
-                    : kind == EchoKind.DC08 ? Style.HIVE : kind == EchoKind.DO02 ? Style.MIRROR : null;
+                    : kind == EchoKind.DC08 ? Style.HIVE
+                        : kind == EchoKind.DO02 ? Style.MIRROR : kind == EchoKind.DO01 ? Style.COURT : null;
                 skill = s.skill != 0 ? s.skill : echo.getSkillId();
             } else {
                 boss = null;
@@ -160,7 +165,7 @@ public final class CombatEffectsClient
                 if (s.stage == 2 && s.duration == 0) active.remove(key);
                 else {
                     if (active.size() >= 128 && !active.containsKey(key)) return;
-                    active.put(key, new Visual(s, e));
+                    active.put(key, new Visual(s, e, old));
                 }
             }
         });
@@ -196,7 +201,7 @@ public final class CombatEffectsClient
             if (budget <= 0 || v.boss == Style.ROYAL && v.skill == 4) continue;
             CombatGeometry g = v.signal.geometry;
             if (mc.thePlayer.getDistanceSq(g.x, g.y, g.z) > 64 * 64) continue;
-            int age = v.signal.duration - v.left;
+            int age = v.duration - v.left;
             boolean warning = v.signal.stage == 0, impact = v.signal.stage == 1 || (v.signal.stage == 2 && age < 8);
             if (warning ? age % 6 != 0 : impact ? age % 2 != 0 : age % 6 != 0) continue;
             float[] col = COLORS[v.signal.palette];
@@ -239,7 +244,7 @@ public final class CombatEffectsClient
     private static final net.minecraft.util.ResourceLocation[] SEALS = {
         new net.minecraft.util.ResourceLocation("gtsr:textures/fx/echo_foundry_sigil.png"), SIGIL,
         new net.minecraft.util.ResourceLocation("gtsr:textures/fx/echo_king_sigil.png"),
-        new net.minecraft.util.ResourceLocation("gtsr:textures/fx/echo_hive_sigil.png") };
+        new net.minecraft.util.ResourceLocation("gtsr:textures/fx/echo_hive_sigil.png"), SIGIL };
 
     @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
@@ -264,7 +269,7 @@ public final class CombatEffectsClient
                 double distance = mc.thePlayer.getDistanceSq(g.x, g.y, g.z);
                 if (distance > 128 * 128 || verticesLeft < 1800) continue;
                 int segments = distance > 48 * 48 ? 16 : 48;
-                double age = Math.max(0, v.signal.duration - v.left + p);
+                double age = Math.max(0, v.duration - v.left + p);
                 boolean warning = v.signal.stage == 0;
                 double flash = warning ? 0 : v.signal.stage == 1 ? Math.max(0, 1 - age / 10) : Math.max(0, 1 - age / 8);
                 double fade = warning ? 1 : Math.max(0, v.left / (double) Math.max(1, v.signal.duration));
@@ -315,14 +320,14 @@ public final class CombatEffectsClient
             double d = Math.min(mc.thePlayer.getDistanceSqToEntity(source), mc.thePlayer.getDistanceSq(g.x, g.y, g.z));
             if (d > 128 * 128 || verticesLeft < BossFieldMesh.COMPACT_LIMIT) continue;
             boolean compact = d > 52 * 52 || verticesLeft < BossFieldMesh.LIMIT || active.size() > 8;
-            double age = Math.max(0, s.duration - v.left + partial);
+            double age = Math.max(0, v.duration - v.left + partial);
             mesh.build(
                 v.boss,
                 g,
                 v.skill,
                 s.stage,
                 age,
-                s.duration,
+                v.duration,
                 compact,
                 (source.boundingBox.maxX - source.boundingBox.minX) * .5,
                 (source.boundingBox.maxZ - source.boundingBox.minZ) * .5);

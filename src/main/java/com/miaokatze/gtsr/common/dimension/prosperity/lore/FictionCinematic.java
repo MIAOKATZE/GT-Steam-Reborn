@@ -4,7 +4,10 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -13,19 +16,21 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.event.world.WorldEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoDeathEvent;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/** Reading and collection create a world presentation, never a fight or a block-changing ritual. */
+/** The physical archive starts a persistent encounter. Only a confirmed boss death releases the dimension. */
 public final class FictionCinematic {
 
     public static final String[] REQUIRED = { "future_pressure_witness", "future_recovery_witness",
@@ -67,6 +72,17 @@ public final class FictionCinematic {
         if (!java.util.Arrays.asList(REQUIRED)
             .contains(relic)) return false;
         RemasterData data = RemasterData.get(player.worldObj);
+        FictionTimeline timeline = FictionTimeline.get(player.worldObj);
+        if (timeline.fighting()) return notify(player, "gtsr.mimetic.active");
+        if (data.flag(tile.siteId, "pedestalsReleased")) {
+            if (!data.flag(tile.siteId, "courtInvitation")) return notify(player, "gtsr.court.sealed");
+            if (player.getHeldItem() == null || player.getHeldItem().stackSize <= 0
+                || player.getHeldItem()
+                    .getItem() != LoreRegistry.mimeticFragment)
+                return notify(player, "gtsr.court.invitation");
+            // This is a key, not another deposit. The stack never leaves the player's hand.
+            return begin(player, owner, true);
+        }
         if (data.flag(tile.siteId, "witness:" + tile.nodeId)) {
             showWitness(player, owner, relic, "gtsr.fiction.pedestal_filled");
             return true;
@@ -123,11 +139,6 @@ public final class FictionCinematic {
         return missing;
     }
 
-    /** The projection faces the archive floor, inside the open space below the first ring. */
-    public static int demonstrationY(RemasterSite site) {
-        return site.y + 16;
-    }
-
     /** Runtime must first prove the real generated reading tile and persist its story-read flag. */
     public static boolean read(EntityPlayerMP player, RemasterSite site, String nodeId) {
         if (site == null || !"fiction_expansion_project".equals(site.prefab)
@@ -149,6 +160,7 @@ public final class FictionCinematic {
         if ("core-story-reading".equals(nodeId))
             player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.reading"));
         FictionTimeline timeline = FictionTimeline.get(world);
+        if (timeline.fighting()) return notify(player, "gtsr.mimetic.active");
         if (timeline.worldCompleted() && "core-story-reading".equals(nodeId))
             player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic.summon"));
         if (!timeline.worldCompleted()) {
@@ -180,36 +192,123 @@ public final class FictionCinematic {
                     .setChatStyle(new net.minecraft.util.ChatStyle().setBold(true)));
             return false;
         }
-        NBTTagCompound record = new NBTTagCompound();
-        record.setString("id", site.id());
-        record.setLong("start", world.getTotalWorldTime());
-        record.setLong("startWall", System.currentTimeMillis());
-        record.setInteger("x", center[0]);
-        record.setInteger("y", demonstrationY(site));
-        record.setInteger("z", center[2]);
-        record.setString(
-            "reader",
-            player.getUniqueID()
-                .toString());
-        timeline.sites.put(site.id(), record);
-        timeline.markDirty();
+        if (!"core-story-reading".equals(nodeId)) return notify(player, "gtsr.fiction.return_to_center");
+        if (!begin(player, site, false) || !timeline.fighting()) return false;
         HistoryProgress.fictionArchived(player);
-        sync(world, timeline, 1);
-        player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.apparition"));
         return true;
     }
 
-    private static EntityOldEcho entity(World world, String id) {
-        for (Object raw : world.loadedEntityList) if (raw instanceof EntityOldEcho) {
-            EntityOldEcho echo = (EntityOldEcho) raw;
-            if (echo.isApparition() && id.equals(echo.getEncounterId()) && !echo.isDead) return echo;
-        }
-        return null;
+    private static boolean notify(EntityPlayer player, String key) {
+        player.addChatMessage(new ChatComponentTranslation(key));
+        return true;
     }
 
-    private static void sync(World world, FictionTimeline data, int phase) {
+    /** Called only after the validated core or witness interaction. Never trust coordinates from the client. */
+    public static boolean begin(EntityPlayer player, RemasterSite site, boolean court) {
+        if (site == null || !"fiction_expansion_project".equals(site.prefab)
+            || !server(player.worldObj)
+            || !(player instanceof EntityPlayerMP)
+            || player instanceof FakePlayer
+            || !player.isEntityAlive()) return false;
+        WorldServer world = (WorldServer) player.worldObj;
+        FictionTimeline data = FictionTimeline.get(world);
+        if (data.fighting()) return notify(player, "gtsr.mimetic.active");
+        if (player.capabilities.isCreativeMode || player.capabilities.disableDamage)
+            return notify(player, "gtsr.fiction.combat_mode");
+        int[] center = null;
+        for (com.google.gson.JsonObject node : RemasterRuntime.nodes(site))
+            if ("core-story-reading".equals(RemasterRuntime.string(node, "id", ""))) {
+                center = RemasterRuntime.nodePosition(world, site, node);
+                break;
+            }
+        if (center == null) return false;
+        if (!start(
+            world,
+            data,
+            site,
+            center,
+            court,
+            player.getUniqueID()
+                .toString()))
+            return notify(player, "gtsr.mimetic.blocked");
+        return notify(player, court ? "gtsr.court.started" : "gtsr.mimetic.started");
+    }
+
+    private static boolean start(WorldServer world, FictionTimeline data, RemasterSite site, int[] center,
+        boolean court, String reader) {
+        FictionBattle battle = new FictionBattle(site, center[0], center[1], center[2], court);
+        if (court) battle.loadPlaza(world);
+        if (data.fighting()) return false;
+        for (Object raw : world.loadedEntityList) {
+            if (!(raw instanceof EntityOldEcho)) continue;
+            EntityOldEcho echo = (EntityOldEcho) raw;
+            if (echo.isEntityAlive() && echo.isFinalBattle()) return false;
+        }
+        // EntityJoinWorldEvent fires inside spawnEntityInWorld. It must see our reservation.
+        data.battle = battle;
+        boolean spawned = false;
+        try {
+            spawned = battle.spawn(world);
+            if (!spawned) return false;
+        } finally {
+            if (!spawned) data.battle = null;
+        }
+        NBTTagCompound record = data.sites.computeIfAbsent(site.id(), key -> new NBTTagCompound());
+        record.setString("id", site.id());
+        record.setBoolean("combat", true);
+        if (!record.getBoolean("complete") || !record.hasKey("reader", 8)) record.setString("reader", reader);
+        data.markDirty();
+        battle.gather(world, true);
+        sync(world, battle.sky());
+        return true;
+    }
+
+    private static void sync(World world, int phase) {
         for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP)
             FictionNetwork.send((EntityPlayerMP) raw, phase, world.getTotalWorldTime());
+    }
+
+    @SubscribeEvent
+    public void victory(EchoDeathEvent event) {
+        EntityOldEcho echo = event.entity;
+        if (!echo.isFinalBattle() || !server(echo.worldObj)) return;
+        World world = echo.worldObj;
+        FictionTimeline timeline = FictionTimeline.get(world);
+        FictionBattle battle = timeline.battle;
+        if (battle == null || !battle.owns(echo)) return;
+        // A lethal nuclear strike publishes the death callback before attackEntityFrom returns.
+        echo.preventEntitySpawning = false;
+        if (echo.isMimeticBattle()
+            && (battle.scarred() || echo.hasReactorScar() || EncounterDamage.nuclear(event.source))) {
+            battle.retaliate(world);
+            timeline.markDirty();
+            sync(world, battle.sky());
+            return;
+        }
+        NBTTagCompound record = timeline.sites.computeIfAbsent(battle.site, key -> new NBTTagCompound());
+        record.setString("id", battle.site);
+        record.setBoolean("complete", true);
+        record.setInteger("elapsed", 440);
+        if (echo.isMimeticBattle()) record.setBoolean("normalVictory", true);
+        RemasterData data = RemasterData.get(world);
+        if (data.site(battle.site) != null) {
+            NBTTagCompound state = data.state(battle.site);
+            for (int i = 0; i < REQUIRED.length; i++) {
+                data.flag(battle.site, "witness:witness-" + i, false);
+                state.removeTag("offering:witness-" + i);
+            }
+            data.flag(battle.site, "pedestalsReleased", true);
+            if (echo.isMimeticBattle()) data.flag(battle.site, "courtInvitation", true);
+        }
+        timeline.finish();
+        for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP && !(raw instanceof FakePlayer)) {
+            EntityPlayerMP player = (EntityPlayerMP) raw;
+            FictionBattle.binding(player)
+                .removeTag(FictionBattle.BINDING);
+            HistoryProgress.fictionFinished(player);
+            notify(player, echo.isCourtBattle() ? "gtsr.court.released" : "gtsr.court.invitation");
+        }
+        sync(world, 4);
     }
 
     /** Pure-Java zero-idle gating helper (zero MC/GT {@code <clinit>} dependency). */
@@ -236,95 +335,160 @@ public final class FictionCinematic {
         World world = event.world;
         if (event.phase != TickEvent.Phase.END || !server(world)) return;
         FictionTimeline timeline = FictionTimeline.get(world);
+        if (world.playerEntities.isEmpty()) return;
         long now = world.getTotalWorldTime();
-        boolean hasPlayers = !world.playerEntities.isEmpty();
-        boolean sitesEmpty = timeline.sites.isEmpty();
-        if (sitesEmpty) {
-            if (FastPath.shouldSyncPeriodic(hasPlayers, now)) sync(world, timeline, timeline.blue() ? 4 : 0);
-            return;
-        }
-        boolean completed = timeline.worldCompleted();
-        boolean allComplete = true;
-        if (completed) {
-            for (NBTTagCompound record : timeline.sites.values()) {
-                if (!record.getBoolean("complete")) {
-                    allComplete = false;
-                    break;
-                }
-            }
-        }
-        if (!FastPath.shouldRunFullTick(false, completed, allComplete, now)) return;
-        int phase = timeline.blue() ? 4 : 0;
+        if (timeline.fighting()) timeline.battle.tick((WorldServer) world, timeline);
+        if (!FastPath.shouldSyncPeriodic(true, now)) return;
+        if (timeline.legacyPending) resumeArchive((WorldServer) world, timeline);
+        sync(world, timeline.fighting() ? timeline.battle.sky() : timeline.blue() ? 4 : 0);
+    }
+
+    /** Active presentations in an older save must no longer time out into a victory. */
+    private static void resumeArchive(WorldServer world, FictionTimeline timeline) {
         for (NBTTagCompound record : timeline.sites.values()) {
-            String id = record.getString("id");
-            // Old saves can contain a later pending site after a completed world; never revive that presentation.
-            if (completed) {
-                if (!record.getBoolean("complete")) {
-                    record.setBoolean("complete", true);
-                    record.setInteger("elapsed", 440);
-                    timeline.markDirty();
-                }
-                EntityOldEcho remaining = entity(world, id);
-                if (remaining != null) remaining.setDead();
-                continue;
+            if (record.getBoolean("complete")) continue;
+            RemasterSite site = RemasterData.get(world)
+                .site(record.getString("id"));
+            if (site == null) continue;
+            int[] center = { record.getInteger("x"), site.y + 1, record.getInteger("z") };
+            if (!world.getChunkProvider()
+                .chunkExists(center[0] >> 4, center[2] >> 4)) return;
+            for (Object raw : world.loadedEntityList) if (raw instanceof EntityOldEcho) {
+                EntityOldEcho old = (EntityOldEcho) raw;
+                if (old.isApparition() && site.id()
+                    .equals(old.getEncounterId())) old.setDead();
             }
-            int elapsed = FictionTimeline.elapsed(record, now, System.currentTimeMillis());
-            record.setInteger("elapsed", elapsed);
-            timeline.markDirty();
-            EntityOldEcho echo = entity(world, id);
-            if (elapsed >= 440) {
-                record.setBoolean("complete", true);
-                if (echo != null) echo.setDead();
-                phase = Math.max(phase, 4);
-                for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP) {
-                    EntityPlayerMP player = (EntityPlayerMP) raw;
-                    if (player.getUniqueID()
-                        .toString()
-                        .equals(record.getString("reader"))) {
-                        HistoryProgress.fictionFinished(player);
-                        player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic.summon"));
-                    }
-                }
-                sync(world, timeline, 4);
-                continue;
-            }
-            phase = FictionTimeline.phase(elapsed);
-            int x = record.getInteger("x"), y = record.getInteger("y"), z = record.getInteger("z");
-            if (world.getChunkProvider()
-                .chunkExists(x >> 4, z >> 4)) {
-                if (echo == null) {
-                    echo = new EntityOldEcho(world);
-                    echo.initializeEcho(EchoKind.DO02, id, x + .5, y, z + .5, false);
-                    echo.restoreDemonstrationTimeline(elapsed);
-                    world.spawnEntityInWorld(echo);
-                } else echo.restoreDemonstrationTimeline(elapsed);
-            }
-        }
-        if (FastPath.shouldSyncPeriodic(hasPlayers, now)) sync(world, timeline, phase);
-        // Recover the completion award after reconnect; it never supplies items or replays the entity.
-        if (hasPlayers) {
-            for (NBTTagCompound record : timeline.sites.values()) if (record.getBoolean("complete"))
-                for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP) {
-                    EntityPlayerMP player = (EntityPlayerMP) raw;
-                    if (player.getUniqueID()
-                        .toString()
-                        .equals(record.getString("reader"))) HistoryProgress.fictionFinished(player);
-                }
+            if (start(world, timeline, site, center, false, record.getString("reader"))) timeline.legacyPending = false;
+            return;
         }
     }
 
     @SubscribeEvent
-    public void unload(WorldEvent.Unload event) {
+    public void joined(net.minecraftforge.event.entity.EntityJoinWorldEvent event) {
         if (!server(event.world)) return;
-        FictionTimeline timeline = FictionTimeline.get(event.world);
-        // Persist the remaining presentation. Offline wall time reaches blue without replaying the birth.
-        for (NBTTagCompound record : timeline.sites.values()) {
-            record.setInteger(
-                "elapsed",
-                FictionTimeline.elapsed(record, event.world.getTotalWorldTime(), System.currentTimeMillis()));
-            EntityOldEcho echo = entity(event.world, record.getString("id"));
-            if (echo != null) echo.setDead();
+        if (event.entity instanceof EntityPlayerMP) {
+            queue((EntityPlayerMP) event.entity);
+            return;
         }
-        timeline.markDirty();
+        if (!(event.entity instanceof EntityOldEcho)) return;
+        EntityOldEcho echo = (EntityOldEcho) event.entity;
+        if (!echo.isFinalBattle() || !echo.isEntityAlive()) return;
+        FictionTimeline data = FictionTimeline.get(event.world);
+        if (data.fighting()) {
+            if (data.battle.owns(echo) && !data.battle.duplicate(echo)) data.battle.adopt(echo);
+            else discard(event, echo);
+            return;
+        }
+        // Only optional fights saved by the old schema can legitimately lack a world record.
+        if (!echo.legacyDuel() || !data.worldCompleted()) {
+            discard(event, echo);
+            return;
+        }
+        String id = echo.getEncounterId()
+            .substring(MimeticCombat.PREFIX.length());
+        RemasterSite site = RemasterData.get(event.world)
+            .site(id);
+        if (site == null || !"fiction_expansion_project".equals(site.prefab)) {
+            discard(event, echo);
+            return;
+        }
+        for (com.google.gson.JsonObject node : RemasterRuntime.nodes(site))
+            if ("core-story-reading".equals(RemasterRuntime.string(node, "id", ""))) {
+                int[] center = RemasterRuntime.nodePosition(event.world, site, node);
+                data.battle = new FictionBattle(site, center[0], center[1], center[2], false);
+                data.battle.adopt(echo);
+                data.markDirty();
+                return;
+            }
+        discard(event, echo);
+    }
+
+    private static void discard(net.minecraftforge.event.entity.EntityJoinWorldEvent event, EntityOldEcho echo) {
+        echo.setDead();
+        event.setCanceled(true);
+    }
+
+    // FML can publish a respawn before the connection points to the replacement player.
+    // Never move a player inside a dimension callback or a movement packet handler.
+    private final Map<UUID, EntityPlayerMP> arrivals = new HashMap<>();
+
+    private void queue(EntityPlayer player) {
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer) return;
+        if (server(player.worldObj)) {
+            FictionTimeline timeline = FictionTimeline.get(player.worldObj);
+            if (timeline.fighting()) timeline.battle.bind((EntityPlayerMP) player);
+            else if (!timeline.worldCompleted()) return;
+        } else if (!FictionBattle.binding(player)
+            .hasKey(FictionBattle.BINDING, 8)) return;
+        arrivals.put(player.getUniqueID(), (EntityPlayerMP) player);
+    }
+
+    @SubscribeEvent
+    public void loggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        queue(event.player);
+    }
+
+    @SubscribeEvent
+    public void changed(PlayerEvent.PlayerChangedDimensionEvent event) {
+        queue(event.player);
+    }
+
+    @SubscribeEvent
+    public void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        queue(event.player);
+    }
+
+    @SubscribeEvent
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player instanceof EntityPlayerMP) arrivals.remove(event.player.getUniqueID());
+    }
+
+    @SubscribeEvent
+    public void reconcile(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || arrivals.isEmpty()) return;
+        List<EntityPlayerMP> batch = new ArrayList<>(arrivals.values());
+        arrivals.clear();
+        for (EntityPlayerMP player : batch) {
+            if (player.playerNetServerHandler == null || !player.isEntityAlive()
+                || player.playerNetServerHandler.playerEntity != player
+                || !player.playerNetServerHandler.netManager.isChannelOpen()) continue;
+            reconcile(player);
+        }
+    }
+
+    private void reconcile(EntityPlayerMP player) {
+        NBTTagCompound saved = FictionBattle.binding(player);
+        boolean local = server(player.worldObj);
+        WorldServer world;
+        if (local) world = (WorldServer) player.worldObj;
+        else {
+            if (!saved.hasKey(FictionBattle.BINDING, 8)) return;
+            int id = com.miaokatze.gtsr.config.Config.prosperityDimId;
+            if (!net.minecraftforge.common.DimensionManager.isDimensionRegistered(id)) return;
+            if (net.minecraftforge.common.DimensionManager.getWorld(id) == null)
+                net.minecraftforge.common.DimensionManager.initDimension(id);
+            world = net.minecraftforge.common.DimensionManager.getWorld(id);
+            if (!server(world)) return;
+        }
+        FictionTimeline timeline = FictionTimeline.get(world);
+        if (timeline.fighting() && (local || timeline.battle.bound(saved))) {
+            timeline.battle.confine(world, player, true);
+            // A blocked arrival will be retried with the same lease. Visiting the arena will
+            // itself publish a dimension-change callback, which does not require a second move.
+            if (player.worldObj == world) arrivals.remove(player.getUniqueID());
+            else arrivals.put(player.getUniqueID(), player);
+            return;
+        }
+        saved.removeTag(FictionBattle.BINDING);
+        if (local && timeline.worldCompleted()) {
+            String id = player.getUniqueID()
+                .toString();
+            for (NBTTagCompound record : timeline.sites.values())
+                if (record.getBoolean("complete") && id.equals(record.getString("reader"))) {
+                    HistoryProgress.fictionArchived(player);
+                    HistoryProgress.fictionFinished(player);
+                    return;
+                }
+        }
     }
 }

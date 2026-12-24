@@ -13,7 +13,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
-import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 
 /** Test the walkable surface of the shipped slices, including the rock between excavated factory floors. */
 final class RemasterArenaContracts {
@@ -151,6 +150,20 @@ final class RemasterArenaContracts {
         }
     }
 
+    /** Cover the entire swept hitbox, including diagonal drift along the edge of the court. */
+    private void flightVolume(int origin, int halfWidth, int height, int drift) {
+        int span = halfWidth + drift;
+        for (int x = -span; x <= span; x++) for (int z = -span; z <= span; z++) {
+            double dx = Math.max(0, Math.abs(x) - halfWidth - .5);
+            double dz = Math.max(0, Math.abs(z) - halfWidth - .5);
+            if (dx * dx + dz * dz > drift * drift) continue;
+            for (int y = 0; y < height; y++) {
+                int cell = origin + x + row * z + y * layer;
+                check(cells[cell] == AIR, "Obstructed flight path " + x + "/" + y + "/" + z);
+            }
+        }
+    }
+
     /** Trace unobstructed floor paths from the recessed lights, including the outer player lanes. */
     private void checkHiveLighting(int feet) {
         BitSet lit = new BitSet();
@@ -233,19 +246,14 @@ final class RemasterArenaContracts {
             RemasterCatalog.get("fiction_expansion_project", 0));
         project.access();
         JsonObject challenge = project.plan.metadata.getAsJsonObject("challenge");
-        int feet = project.index(challenge.getAsJsonArray("feet"));
-        project.arena(feet, EchoKind.DO02, 2);
-        project.authoredDisk(feet - project.layer - 5, 27, true);
-        RemasterSite archive = new RemasterSite("fiction_expansion_project", 0, 42, 60, 73, 91, "natural-prefab");
-        int projection = FictionCinematic.demonstrationY(archive) - archive.y;
-        check(projection == 16, "Archive eye must face the player below the innermost ring");
-        for (int y = projection - 3; y <= projection + 11; y++) {
-            int center = feet - 5 + (y - 1) * project.layer;
-            for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) {
-                int cell = center + x + z * project.row;
-                check(project.cells[cell] == AIR, "Projection clipped by the archive " + cell);
-            }
-        }
+        int eye = project.index(challenge.getAsJsonArray("feet"));
+        int court = project.index(
+            challenge.getAsJsonObject("court")
+                .getAsJsonArray("feet"));
+        check(eye == project.index(83, 5, 78) && court == project.index(78, 7, 78), "Floating encounter anchors");
+        project.authoredDisk(project.index(78, 0, 78), 27, true);
+        project.flightVolume(eye, 5, 12, 6);
+        project.flightVolume(court, 7, 18, 7);
         RemasterPrefab saved = RemasterCatalog.savedFactory();
         savedCages(saved);
         RemasterArenaContracts old = new RemasterArenaContracts(saved);

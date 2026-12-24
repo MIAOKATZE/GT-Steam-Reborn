@@ -23,6 +23,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.render.ClientDisplayList;
+import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
@@ -47,15 +48,16 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         PortableWeaponPlayerPose.register();
         for (WeaponKind kind : WeaponKind.values()) {
             MinecraftForgeClient.registerItemRenderer(PortableWeapons.weapons[kind.id], renderer);
-            if (kind.id < PortableWeapons.ammo.length) {
+            if (PortableWeapons.ammo[kind.id] != null)
                 MinecraftForgeClient.registerItemRenderer(PortableWeapons.ammo[kind.id], renderer);
+            if (PortableWeapons.mimicAmmo[kind.id] != null)
                 MinecraftForgeClient.registerItemRenderer(PortableWeapons.mimicAmmo[kind.id], renderer);
-            }
         }
         RenderingRegistry
             .registerEntityRenderingHandler(EntityWeaponProjectile.class, new PortableProjectileRenderer());
         RenderingRegistry
             .registerEntityRenderingHandler(EntityWeaponSingularity.class, new PortableSingularityRenderer());
+        RenderingRegistry.registerEntityRenderingHandler(EntityContainmentField.class, new ContainmentFieldRenderer());
     }
 
     @Override
@@ -65,6 +67,9 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     }
 
     public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
+        if (type == ItemRenderType.INVENTORY && (PortableWeapons.kind(stack) == WeaponKind.CONTAINMENT
+            || PortableWeapons.kind(stack) == WeaponKind.SINGULARITY
+            || PortableWeapons.ammoKind(stack) == WeaponKind.CONTAINMENT)) return false;
         return PortableWeapons.kind(stack) != null || PortableWeapons.ammoKind(stack) != null;
     }
 
@@ -109,7 +114,9 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 GL11.glTranslatef(0, .22F, 0);
             }
             bind(kind.modelKey);
-            if (ammo) {
+            if (ammo && kind == WeaponKind.CONTAINMENT) {
+                ContainmentModel.drawCell();
+            } else if (ammo) {
                 WeaponMeshes.ammoPack(kind, stack.getItem() == PortableWeapons.mimicAmmo[kind.id]);
             } else {
                 drawWeapon(kind, player, partial, reload);
@@ -178,16 +185,18 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     }
 
     private static void drawWeapon(WeaponKind kind, EntityPlayer player, float partial, float reload) {
-        if (kind == WeaponKind.SINGULARITY && reload > 0) {
-            Vec3 offset = WeaponPose.singularityReloadBody(reload);
-            GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
+        if (kind == WeaponKind.CONTAINMENT) {
+            ContainmentModel.draw(player, partial, reload);
+            return;
+        }
+        if (kind == WeaponKind.SINGULARITY) {
+            SingularityModel.draw(player, partial, reload);
+            return;
         }
         Snapshot state = player == null ? null : PortableWeaponClient.snapshot(player);
         boolean drum = kind == WeaponKind.QLZ04 && state != null && state.mode == 2;
-        String meshKey = kind == WeaponKind.SINGULARITY ? "t20" : kind.modelKey;
         for (String part : PARTS) {
             if ("grip".equals(part) || "stock".equals(part) || "support_hand".equals(part)) continue;
-            if (kind == WeaponKind.SINGULARITY && ("belt".equals(part) || "magazine".equals(part))) continue;
             GL11.glPushMatrix();
             try {
                 if ("barrel".equals(part) && kind == WeaponKind.LM12) {
@@ -205,40 +214,28 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                     Vec3 offset = WeaponPose.attachmentOffset(kind, part, reload);
                     GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
                 }
-                if ("charging_handle".equals(part))
-                    GL11.glTranslatef(0, 0, reload > .7F ? (float) Math.sin((reload - .7F) / .3F * Math.PI) * .18F : 0);
-                if (kind == WeaponKind.SINGULARITY && "barrel".equals(part)) {
-                    float charge = player == null ? 0 : PortableWeaponClient.chargeProgress(player, partial);
-                    if (charge > 0) {
-                        double time = player.worldObj.getTotalWorldTime() + partial;
-                        GL11.glTranslated(
-                            Math.sin(time * 2.7) * .012 * charge,
-                            Math.sin(time * 3.9) * .01 * charge,
-                            Math.cos(time * 2.1) * .006 * charge);
-                    }
-                    Vec3 shake = WeaponPose.singularityReloadBarrel(reload);
-                    GL11.glTranslated(shake.xCoord, shake.yCoord, shake.zCoord);
-                    GL11.glTranslatef(0, .076875F, 0);
-                    GL11.glScalef(1.7F, 1.7F, 1);
-                    GL11.glTranslatef(0, -.076875F, 0);
-                }
+                if ("charging_handle".equals(part)) GL11.glTranslatef(
+                    0,
+                    0,
+                    reload > .7F ? (float) Math.sin((reload - .7F) / .3F * Math.PI) * .18F
+                        : reload > 0 ? 0 : PortableWeaponClient.boltTravel(player, kind, partial) * .075F);
                 // Imported clips/belts occupy +X (right). Their feed is on the left for this carried weapon.
                 // Translate first, then mirror only this attachment so its travel never crosses the receiver.
                 if ("belt".equals(part) || "magazine".equals(part)) GL11.glScalef(-1, 1, 1);
                 if (drum && "magazine".equals(part)) WeaponMeshes.drumMagazine();
-                else part(meshKey, part);
+                else part(kind.modelKey, part);
                 if ("barrel".equals(part) && player != null) renderHeat(kind, player);
             } finally {
                 GL11.glPopMatrix();
             }
         }
-        WeaponMeshes.carryHandle(kind);
+        WeaponMeshes.carryHandle();
     }
 
     private static void renderHeat(WeaponKind kind, EntityPlayer player) {
         Snapshot snapshot = PortableWeaponClient.snapshot(player);
         float h = snapshot == null ? 0 : Math.max(0, Math.min(1, snapshot.heat));
-        if (h <= 0 || kind == WeaponKind.SINGULARITY || kind == WeaponKind.QLZ04) return;
+        if (h <= 0 || kind == WeaponKind.QLZ04) return;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             Minecraft.getMinecraft()
@@ -259,7 +256,6 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     }
 
     static void bind(String key) {
-        if ("singularity".equals(key)) key = "t20";
         Minecraft.getMinecraft()
             .getTextureManager()
             .bindTexture(new ResourceLocation("gtsr", "textures/weapons/" + key + ".png"));

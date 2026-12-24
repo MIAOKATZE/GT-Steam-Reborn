@@ -19,13 +19,15 @@ public final class BossFieldContracts {
             new CombatGeometry(CombatGeometry.RING, -12, 84, 6, 0, 0, 16, 12),
             new CombatGeometry(CombatGeometry.LINE, -44, 84, -12, 42, 4, 1.3, 0),
             new CombatGeometry(CombatGeometry.CONE, -12, 84, 6, -6, -8, 17, 0),
-            new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 4, 0) };
-        for (Style style : Style.values()) for (int skill = 1; skill <= 7; skill++)
+            new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 4, 0),
+            new CombatGeometry(CombatGeometry.RING, -12, 84, 6, 0, 0, 46, 15),
+            new CombatGeometry(CombatGeometry.CHAIN, -44, 84, -12, 42, 4, 5, 0) };
+        for (Style style : Style.values()) for (int skill = 1; skill <= 10; skill++)
             for (CombatGeometry g : footprints) for (int step = 0; step < 8; step++) {
                 boolean compact = (step & 1) != 0;
                 int stage = step / 4, age = step % 4 < 2 ? 1 : 38;
                 mesh.build(style, g, skill, stage, age, 40, compact, 3, 4);
-                mesh.flight(2, 94, 6, 44 + age, step % 5 + 1);
+                mesh.flight(2, 94, 6, 44 + age, style == Style.COURT ? 1 : step % 5 + 1);
                 check(
                     mesh.solid > 0 && mesh.solid % 3 == 0 && mesh.size > mesh.solid && mesh.size % 3 == 0,
                     "missing floor or cast triangles");
@@ -45,7 +47,8 @@ public final class BossFieldContracts {
                     } else {
                         // Probe a tiny step toward an interior point to allow floating-point boundary error.
                         double u = g.x, v = g.z;
-                        if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CONE) {
+                        if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN
+                            || g.shape == CombatGeometry.CONE) {
                             u += (g.tx - g.x) * .5;
                             v += (g.tz - g.z) * .5;
                         }
@@ -59,6 +62,16 @@ public final class BossFieldContracts {
                     }
                 }
             }
+        mesh.build(Style.COURT, footprints[2], 4, 0, 12, 52, false, 2, 2);
+        int fixed = mesh.size;
+        mesh.flight(2, 94, 6, 0, 0);
+        check(mesh.size == fixed, "stationary strike has tracking brackets");
+        mesh.flight(2, 94, 6, 0, 1);
+        check(mesh.size > fixed, "moving strike lacks tracking brackets");
+        mesh.build(Style.MIRROR, footprints[4], 7, 0, 12, 29, false, 2, 2);
+        int rewind = mesh.size;
+        mesh.build(Style.MIRROR, footprints[4], 8, 0, 12, 29, false, 2, 2);
+        check(mesh.size > rewind, "forecast missing its second hand");
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
         check(mesh.size == 0, "impact lingers beyond its server duration");
     }

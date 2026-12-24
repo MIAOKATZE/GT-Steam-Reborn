@@ -46,9 +46,9 @@
       "name": "meridian",
       "parent": "body",
       "pivot": [
-        -0.7013157580529158,
-        21.920124623103955,
-        -1.0492294373042481
+        0,
+        22.75,
+        0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -60,9 +60,9 @@
       "name": "meridian_stratum_0",
       "parent": "meridian",
       "pivot": [
-        20.887483021628896,
-        20.815066736087616,
-        6.808450712062444
+        30.008430304,
+        21.213969537,
+        10.922175408
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -74,9 +74,9 @@
       "name": "meridian_stratum_1",
       "parent": "meridian",
       "pivot": [
-        -9.766654680504002,
-        40.95025081607243,
-        -4.348742968611292
+        -12.600821102,
+        49.201875408,
+        -4.586323809
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -88,9 +88,9 @@
       "name": "meridian_stratum_2",
       "parent": "meridian",
       "pivot": [
-        -10.062911192608903,
-        4.50876802013581,
-        -4.456571520725001
+        -13.012617654,
+        -1.451785678,
+        -4.736205496
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -102,9 +102,9 @@
       "name": "horizon",
       "parent": "body",
       "pivot": [
-        0.18443746872332478,
-        20.148618169551472,
-        0.9437153229422931
+        0,
+        22.75,
+        0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -116,9 +116,9 @@
       "name": "horizon_stratum_0",
       "parent": "horizon",
       "pivot": [
-        20.63159090784113,
-        30.475445622817677,
-        6.669382069913139
+        25.354470265,
+        35.555266042,
+        7.099826766
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -130,9 +130,9 @@
       "name": "horizon_stratum_1",
       "parent": "horizon",
       "pivot": [
-        -21.33343598321276,
-        14.665364409695172,
-        7.359778533859202
+        -26.68216308,
+        15.950765338,
+        7.955918382
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -144,9 +144,9 @@
       "name": "horizon_stratum_2",
       "parent": "horizon",
       "pivot": [
-        1.2115691036593719,
-        14.992912087580468,
-        -11.880594114187797
+        1.273643227,
+        16.356924458,
+        -15.902143702
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -158,9 +158,9 @@
       "name": "fold_axis",
       "parent": "body",
       "pivot": [
-        -2.472822211605397,
-        23.580911923309408,
-        0.1686812495130827
+        0,
+        22.75,
+        0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -172,9 +172,9 @@
       "name": "fold_axis_stratum_0",
       "parent": "fold_axis",
       "pivot": [
-        6.853287156173432,
-        37.20629243817713,
-        -9.792589240154136
+        12.403725459,
+        40.871756085,
+        -13.248489751
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -186,9 +186,9 @@
       "name": "fold_axis_stratum_1",
       "parent": "fold_axis",
       "pivot": [
-        -6.277931421045583,
-        28.9563624783107,
-        14.441351184298922
+        -5.060795249,
+        29.899349238,
+        18.982651013
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -200,9 +200,9 @@
       "name": "fold_axis_stratum_2",
       "parent": "fold_axis",
       "pivot": [
-        -7.682371317660175,
-        3.828690211835963,
-        -5.601669487335192
+        -6.928700311,
+        -3.520454876,
+        -7.67456648
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -340,9 +340,9 @@
       "name": "meridian_stratum_0__glow",
       "parent": "meridian_stratum_0",
       "pivot": [
-        20.887483021628896,
-        20.815066736087616,
-        6.808450712062444
+        30.008430304,
+        21.213969537,
+        10.922175408
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -354,9 +354,9 @@
       "name": "meridian_stratum_1__glow",
       "parent": "meridian_stratum_1",
       "pivot": [
-        -9.766654680504002,
-        40.95025081607243,
-        -4.348742968611292
+        -12.600821102,
+        49.201875408,
+        -4.586323809
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -368,9 +368,9 @@
       "name": "meridian_stratum_2__glow",
       "parent": "meridian_stratum_2",
       "pivot": [
-        -10.062911192608903,
-        4.50876802013581,
-        -4.456571520725001
+        -13.012617654,
+        -1.451785678,
+        -4.736205496
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -382,9 +382,9 @@
       "name": "horizon_stratum_0__glow",
       "parent": "horizon_stratum_0",
       "pivot": [
-        20.63159090784113,
-        30.475445622817677,
-        6.669382069913139
+        25.354470265,
+        35.555266042,
+        7.099826766
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -396,9 +396,9 @@
       "name": "horizon_stratum_1__glow",
       "parent": "horizon_stratum_1",
       "pivot": [
-        -21.33343598321276,
-        14.665364409695172,
-        7.359778533859202
+        -26.68216308,
+        15.950765338,
+        7.955918382
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -410,9 +410,9 @@
       "name": "horizon_stratum_2__glow",
       "parent": "horizon_stratum_2",
       "pivot": [
-        1.2115691036593719,
-        14.992912087580468,
-        -11.880594114187797
+        1.273643227,
+        16.356924458,
+        -15.902143702
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -424,9 +424,9 @@
       "name": "fold_axis_stratum_0__glow",
       "parent": "fold_axis_stratum_0",
       "pivot": [
-        6.853287156173432,
-        37.20629243817713,
-        -9.792589240154136
+        12.403725459,
+        40.871756085,
+        -13.248489751
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -438,9 +438,9 @@
       "name": "fold_axis_stratum_1__glow",
       "parent": "fold_axis_stratum_1",
       "pivot": [
-        -6.277931421045583,
-        28.9563624783107,
-        14.441351184298922
+        -5.060795249,
+        29.899349238,
+        18.982651013
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -452,9 +452,9 @@
       "name": "fold_axis_stratum_2__glow",
       "parent": "fold_axis_stratum_2",
       "pivot": [
-        -7.682371317660175,
-        3.828690211835963,
-        -5.601669487335192
+        -6.928700311,
+        -3.520454876,
+        -7.67456648
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -490,6 +490,543 @@
       "min": -360,
       "max": 360,
       "emissive_uv_key": "charge"
+    },
+    {
+      "name": "manifestation",
+      "parent": "body",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "visible": 0
+    },
+    {
+      "name": "reliquary",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "reliquary__glow",
+      "parent": "reliquary",
+      "pivot": [
+        0,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "zenith",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "zenith__glow",
+      "parent": "zenith",
+      "pivot": [
+        0,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_0",
+      "parent": "manifestation",
+      "pivot": [
+        15.95,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_0__glow",
+      "parent": "archon_0",
+      "pivot": [
+        15.95,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_1",
+      "parent": "manifestation",
+      "pivot": [
+        11.278353,
+        34.028353,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_1__glow",
+      "parent": "archon_1",
+      "pivot": [
+        11.278353,
+        34.028353,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_2",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        38.7,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_2__glow",
+      "parent": "archon_2",
+      "pivot": [
+        0,
+        38.7,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_3",
+      "parent": "manifestation",
+      "pivot": [
+        -11.278353,
+        34.028353,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_3__glow",
+      "parent": "archon_3",
+      "pivot": [
+        -11.278353,
+        34.028353,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_4",
+      "parent": "manifestation",
+      "pivot": [
+        -15.95,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_4__glow",
+      "parent": "archon_4",
+      "pivot": [
+        -15.95,
+        22.75,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_5",
+      "parent": "manifestation",
+      "pivot": [
+        -11.278353,
+        11.471647,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_5__glow",
+      "parent": "archon_5",
+      "pivot": [
+        -11.278353,
+        11.471647,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_6",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        6.8,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_6__glow",
+      "parent": "archon_6",
+      "pivot": [
+        0,
+        6.8,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "archon_7",
+      "parent": "manifestation",
+      "pivot": [
+        11.278353,
+        11.471647,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "archon_7__glow",
+      "parent": "archon_7",
+      "pivot": [
+        11.278353,
+        11.471647,
+        0
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "ephemeris_west",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        22.75,
+        3
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "ephemeris_west__glow",
+      "parent": "ephemeris_west",
+      "pivot": [
+        0,
+        22.75,
+        3
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_west_0",
+      "parent": "manifestation",
+      "pivot": [
+        -30.8,
+        32.4,
+        -7.35
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_west_0__glow",
+      "parent": "verdict_west_0",
+      "pivot": [
+        -30.8,
+        32.4,
+        -7.35
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_west_1",
+      "parent": "manifestation",
+      "pivot": [
+        -28.09,
+        23.19,
+        -9.25
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_west_1__glow",
+      "parent": "verdict_west_1",
+      "pivot": [
+        -28.09,
+        23.19,
+        -9.25
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_west_2",
+      "parent": "manifestation",
+      "pivot": [
+        -25.38,
+        13.98,
+        -11.15
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_west_2__glow",
+      "parent": "verdict_west_2",
+      "pivot": [
+        -25.38,
+        13.98,
+        -11.15
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "ephemeris_east",
+      "parent": "manifestation",
+      "pivot": [
+        0,
+        22.75,
+        3
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "ephemeris_east__glow",
+      "parent": "ephemeris_east",
+      "pivot": [
+        0,
+        22.75,
+        3
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_east_0",
+      "parent": "manifestation",
+      "pivot": [
+        30.8,
+        32.4,
+        -7.35
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_east_0__glow",
+      "parent": "verdict_east_0",
+      "pivot": [
+        30.8,
+        32.4,
+        -7.35
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_east_1",
+      "parent": "manifestation",
+      "pivot": [
+        28.09,
+        23.19,
+        -9.25
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_east_1__glow",
+      "parent": "verdict_east_1",
+      "pivot": [
+        28.09,
+        23.19,
+        -9.25
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "verdict_east_2",
+      "parent": "manifestation",
+      "pivot": [
+        25.38,
+        13.98,
+        -11.15
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "verdict_east_2__glow",
+      "parent": "verdict_east_2",
+      "pivot": [
+        25.38,
+        13.98,
+        -11.15
+      ],
+      "axis": "+Z",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -520,7 +1057,31 @@
         {"group": "space_fold_5", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [78, 117], [127, 144], [201, 324], [240, 360]]},
         {"group": "parallax_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [72, -31], [148, 26], [240, 0]]},
         {"group": "parallax_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [80, 31], [156, -26], [240, 0]]},
-        {"group": "parallax_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [88, -31], [164, 26], [240, 0]]}
+        {"group": "parallax_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [88, -31], [164, 26], [240, 0]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [240, 360]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [240, 180]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, 1.8], [122, 0], [190, -1.8], [240, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, -1.8], [122, 0], [190, 1.8], [240, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, 1.8], [122, 0], [190, -1.8], [240, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, -1.8], [122, 0], [190, 1.8], [240, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, 1.8], [122, 0], [190, -1.8], [240, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, -1.8], [122, 0], [190, 1.8], [240, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, 1.8], [122, 0], [190, -1.8], [240, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [47, -1.8], [122, 0], [190, 1.8], [240, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [56, -6], [124, -1], [190, 5], [240, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [36, -4], [101, 0], [180, 4], [240, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [62, 1.58], [160, -1.53], [240, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [50, -4], [112, 0], [192, 4], [240, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [76, 1.58], [174, -1.53], [240, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [64, -4], [123, 0], [204, 4], [240, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [90, 1.58], [188, -1.53], [240, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [56, 6], [124, 1], [190, -5], [240, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [36, 4], [101, 0], [180, -4], [240, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [62, 1.58], [160, -1.53], [240, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [50, 4], [112, 0], [192, -4], [240, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [76, 1.58], [174, -1.53], [240, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [64, 4], [123, 0], [204, -4], [240, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [90, 1.58], [188, -1.53], [240, 0]]}
       ]
     },
     "walk": {
@@ -643,152 +1204,261 @@
         {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, -8.857532267762405], [93, -8.857532267762405], [104, -0.6643149200821804], [120, 0]], "axis": "+X"},
         {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 5.314519360657443], [93, 5.314519360657443], [104, 0.3985889520493082], [120, 0]], "axis": "+Y"},
         {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 8.857532267762405], [93, 8.857532267762405], [104, 0.6643149200821804], [120, 0]], "axis": "+Z"},
-        {"group": "ecliptic", "channel": "visible", "axis": "+Z", "keys": [[0.0, 0.0], [62.0, 1.0]]}
+        {"group": "ecliptic", "channel": "visible", "axis": "+Z", "keys": [[0.0, 0.0], [62.0, 1.0]]},
+        {"group": "reliquary", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [6, 1], [120, 1]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+Y", "keys": [[0, 181], [45, 275], [120, 360]]},
+        {"group": "zenith", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [18, 1], [120, 1]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, -145], [84, -11], [120, 0]]},
+        {"group": "archon_0", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [36, 1], [120, 1]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 95], [36, 91], [109, -6], [120, 0]]},
+        {"group": "archon_1", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [42, 1], [120, 1]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, -95], [42, -91], [109, 6], [120, 0]]},
+        {"group": "archon_2", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [48, 1], [120, 1]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 95], [48, 91], [109, -6], [120, 0]]},
+        {"group": "archon_3", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [54, 1], [120, 1]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, -95], [54, -91], [109, 6], [120, 0]]},
+        {"group": "archon_4", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [60, 1], [120, 1]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 95], [60, 91], [109, -6], [120, 0]]},
+        {"group": "archon_5", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [66, 1], [120, 1]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, -95], [66, -91], [109, 6], [120, 0]]},
+        {"group": "archon_6", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [72, 1], [120, 1]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 95], [72, 91], [109, -6], [120, 0]]},
+        {"group": "archon_7", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [78, 1], [120, 1]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, -95], [78, -91], [109, 6], [120, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 2.7], [48, 3.46], [78, 1.4], [106, 0.52], [120, 0]]},
+        {"group": "ephemeris_west", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [22, 1], [120, 1]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, -64], [36, -61], [101, 5], [120, 0]]},
+        {"group": "verdict_west_0", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [52, 1], [120, 1]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [55, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, -53], [56, -51], [108, 4], [120, 0]]},
+        {"group": "verdict_west_1", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [66, 1], [120, 1]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [69, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, -53], [70, -51], [108, 4], [120, 0]]},
+        {"group": "verdict_west_2", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [80, 1], [120, 1]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [83, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, -53], [84, -51], [108, 4], [120, 0]]},
+        {"group": "ephemeris_east", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [32, 1], [120, 1]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 64], [36, 61], [101, -5], [120, 0]]},
+        {"group": "verdict_east_0", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [52, 1], [120, 1]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [55, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 53], [56, 51], [108, -4], [120, 0]]},
+        {"group": "verdict_east_1", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [66, 1], [120, 1]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [69, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 53], [70, 51], [108, -4], [120, 0]]},
+        {"group": "verdict_east_2", "channel": "visible", "axis": "+Z", "keys": [[0, 0], [80, 1], [120, 1]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Y", "keys": [[0, 7.54], [83, 7.41], [106, -0.78], [120, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 53], [84, 51], [108, -4], [120, 0]]}
       ]
     },
     "death": {
       "loop": false,
-      "frames": 160,
+      "frames": 240,
       "speed": 1.0,
       "tracks": [
-        {"group": "meridian_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "meridian_stratum_0", "channel": "visible", "keys": [[0, 1], [112.0, 0], [160, 0]]},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.5201900489019992], [96, 5.201900489019993], [160, 14.565321369255978]], "axis": "+X"},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.0048309731101638395], [96, -0.0483097311016384], [160, -0.1352672470845875]], "axis": "+Y"},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.18933369396180788], [96, 1.8933369396180788], [160, 5.301343430930621]], "axis": "+Z"},
-        {"group": "meridian_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "meridian_stratum_1", "channel": "visible", "keys": [[0, 1], [114.47058823529412, 0], [160, 0]]},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.19907569358839083], [96, -1.9907569358839081], [160, -5.574119420474943]], "axis": "+X"},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.511455798171498], [96, 5.114557981714979], [160, 14.320762348801942]], "axis": "+Y"},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.07245762683207332], [96, -0.7245762683207332], [160, -2.028813551298053]], "axis": "+Z"},
-        {"group": "meridian_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "meridian_stratum_2", "channel": "visible", "keys": [[0, 1], [116.94117647058823, 0], [160, 0]]},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.24422373449515664], [96, -2.442237344951566], [160, -6.838264565864385]], "axis": "+X"},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.488796049655693], [96, -4.88796049655693], [160, -13.686289390359404]], "axis": "+Y"},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.08889016985756897], [96, -0.8889016985756896], [160, -2.4889247560119308]], "axis": "+Z"},
-        {"group": "horizon_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "horizon_stratum_0", "channel": "visible", "keys": [[0, 1], [119.41176470588235, 0], [160, 0]]},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.42936471730259723], [96, 4.293647173025972], [160, 12.022212084472724]], "axis": "+X"},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.2639336980511421], [96, 2.63933698051142], [160, 7.390143545431978]], "axis": "+Y"},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.22902666987883386], [96, 2.2902666987883387], [160, 6.412746756607348]], "axis": "+Z"},
-        {"group": "horizon_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "horizon_stratum_1", "channel": "visible", "keys": [[0, 1], [121.88235294117646, 0], [160, 0]]},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.4847438788602216], [96, -4.847438788602215], [160, -13.572828608086203]], "axis": "+X"},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.07500838254659004], [96, -0.7500838254659004], [160, -2.100234711304521]], "axis": "+Y"},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.25664252843667634], [96, 2.5664252843667636], [160, 7.185990796226938]], "axis": "+Z"},
-        {"group": "horizon_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "horizon_stratum_2", "channel": "visible", "keys": [[0, 1], [124.3529411764706, 0], [160, 0]]},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.05623632295770387], [96, 0.5623632295770388], [160, 1.5746170428157082]], "axis": "+X"},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.20041229718870432], [96, -2.0041229718870435], [160, -5.611544321283721]], "axis": "+Y"},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.5129723774852036], [96, -5.129723774852037], [160, -14.363226569585702]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "fold_axis_stratum_0", "channel": "visible", "keys": [[0, 1], [126.82352941176471, 0], [160, 0]]},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.2714005921971295], [96, 2.714005921971295], [160, 7.5992165815196255]], "axis": "+X"},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.32595253576733096], [96, 3.25952535767331], [160, 9.126671001485269]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.3557596603452578], [96, -3.5575966034525783], [160, -9.96127048966722]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "fold_axis_stratum_1", "channel": "visible", "keys": [[0, 1], [129.2941176470588, 0], [160, 0]]},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.149929881583141], [96, -1.4992988158314098], [160, -4.198036684327947]], "axis": "+X"},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.15542283881976562], [96, 1.5542283881976564], [160, 4.351839486953438]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.509738211956637], [96, 5.097382119566371], [160, 14.272669934785839]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "fold_axis_stratum_2", "channel": "visible", "keys": [[0, 1], [131.76470588235293, 0], [160, 0]]},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.10808256234721018], [96, -1.0808256234721019], [160, -3.026311745721885]], "axis": "+X"},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.5023104978014024], [96, -5.023104978014024], [160, -14.064693938439266]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.20608395488743841], [96, -2.0608395488743843], [160, -5.770350736848276]], "axis": "+Z"},
-        {"group": "space_fold_0", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "space_fold_0", "channel": "visible", "keys": [[0, 1], [134.23529411764707, 0], [160, 0]]},
-        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+Z"},
-        {"group": "space_fold_1", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "space_fold_1", "channel": "visible", "keys": [[0, 1], [136.7058823529412, 0], [160, 0]]},
-        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+Z"},
-        {"group": "space_fold_2", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "space_fold_2", "channel": "visible", "keys": [[0, 1], [139.1764705882353, 0], [160, 0]]},
-        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+Z"},
-        {"group": "space_fold_3", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "space_fold_3", "channel": "visible", "keys": [[0, 1], [141.64705882352942, 0], [160, 0]]},
-        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+Z"},
-        {"group": "space_fold_4", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "space_fold_4", "channel": "visible", "keys": [[0, 1], [144.11764705882354, 0], [160, 0]]},
-        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+Z"},
-        {"group": "space_fold_5", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "space_fold_5", "channel": "visible", "keys": [[0, 1], [146.58823529411765, 0], [160, 0]]},
-        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+X"},
-        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+Z"},
-        {"group": "parallax_fold_0", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "parallax_fold_0", "channel": "visible", "keys": [[0, 1], [149.05882352941177, 0], [160, 0]]},
-        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+X"},
-        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+Z"},
-        {"group": "parallax_fold_1", "channel": "rotate", "keys": [[0, 0], [28, 11], [96, 68], [160, 132]], "axis": "+X"},
-        {"group": "parallax_fold_1", "channel": "visible", "keys": [[0, 1], [151.52941176470588, 0], [160, 0]]},
-        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+X"},
-        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+Z"},
-        {"group": "parallax_fold_2", "channel": "rotate", "keys": [[0, 0], [28, -11], [96, -68], [160, -132]], "axis": "+X"},
-        {"group": "parallax_fold_2", "channel": "visible", "keys": [[0, 1], [154.0, 0], [160, 0]]},
-        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [28, 0.5535957667351503], [96, -5.535957667351504], [160, -15.500681468584208]], "axis": "+X"},
-        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [28, -0.3321574600410902], [96, 3.321574600410902], [160, 9.300408881150526]], "axis": "+Y"},
-        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [28, -0.5535957667351503], [96, 5.535957667351504], [160, 15.500681468584208]], "axis": "+Z"},
-        {"group": "ecliptic", "channel": "visible", "axis": "+Z", "keys": [[0.0, 1.0], [71.0, 0.0]]}
+        {"group": "meridian_stratum_0", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "meridian_stratum_0", "channel": "visible", "keys": [[0, 1], [168, 0], [240, 0]]},
+        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.5201900489019992], [144, 5.201900489019993], [240, 14.565321369255978]], "axis": "+X"},
+        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [42, 0.0048309731101638395], [144, -0.0483097311016384], [240, -0.1352672470845875]], "axis": "+Y"},
+        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.18933369396180788], [144, 1.8933369396180788], [240, 5.301343430930621]], "axis": "+Z"},
+        {"group": "meridian_stratum_1", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "meridian_stratum_1", "channel": "visible", "keys": [[0, 1], [171.705882, 0], [240, 0]]},
+        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [42, 0.19907569358839083], [144, -1.9907569358839081], [240, -5.574119420474943]], "axis": "+X"},
+        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [42, -0.511455798171498], [144, 5.114557981714979], [240, 14.320762348801942]], "axis": "+Y"},
+        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [42, 0.07245762683207332], [144, -0.7245762683207332], [240, -2.028813551298053]], "axis": "+Z"},
+        {"group": "meridian_stratum_2", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "meridian_stratum_2", "channel": "visible", "keys": [[0, 1], [175.411765, 0], [240, 0]]},
+        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.24422373449515664], [144, -2.442237344951566], [240, -6.838264565864385]], "axis": "+X"},
+        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.488796049655693], [144, -4.88796049655693], [240, -13.686289390359404]], "axis": "+Y"},
+        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.08889016985756897], [144, -0.8889016985756896], [240, -2.4889247560119308]], "axis": "+Z"},
+        {"group": "horizon_stratum_0", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "horizon_stratum_0", "channel": "visible", "keys": [[0, 1], [179.117647, 0], [240, 0]]},
+        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.42936471730259723], [144, 4.293647173025972], [240, 12.022212084472724]], "axis": "+X"},
+        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.2639336980511421], [144, 2.63933698051142], [240, 7.390143545431978]], "axis": "+Y"},
+        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.22902666987883386], [144, 2.2902666987883387], [240, 6.412746756607348]], "axis": "+Z"},
+        {"group": "horizon_stratum_1", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "horizon_stratum_1", "channel": "visible", "keys": [[0, 1], [182.823529, 0], [240, 0]]},
+        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [42, 0.4847438788602216], [144, -4.847438788602215], [240, -13.572828608086203]], "axis": "+X"},
+        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [42, 0.07500838254659004], [144, -0.7500838254659004], [240, -2.100234711304521]], "axis": "+Y"},
+        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [42, -0.25664252843667634], [144, 2.5664252843667636], [240, 7.185990796226938]], "axis": "+Z"},
+        {"group": "horizon_stratum_2", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "horizon_stratum_2", "channel": "visible", "keys": [[0, 1], [186.529412, 0], [240, 0]]},
+        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [42, -0.05623632295770387], [144, 0.5623632295770388], [240, 1.5746170428157082]], "axis": "+X"},
+        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.20041229718870432], [144, -2.0041229718870435], [240, -5.611544321283721]], "axis": "+Y"},
+        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.5129723774852036], [144, -5.129723774852037], [240, -14.363226569585702]], "axis": "+Z"},
+        {"group": "fold_axis_stratum_0", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "fold_axis_stratum_0", "channel": "visible", "keys": [[0, 1], [190.235294, 0], [240, 0]]},
+        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.2714005921971295], [144, 2.714005921971295], [240, 7.5992165815196255]], "axis": "+X"},
+        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [42, -0.32595253576733096], [144, 3.25952535767331], [240, 9.126671001485269]], "axis": "+Y"},
+        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [42, 0.3557596603452578], [144, -3.5575966034525783], [240, -9.96127048966722]], "axis": "+Z"},
+        {"group": "fold_axis_stratum_1", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "fold_axis_stratum_1", "channel": "visible", "keys": [[0, 1], [193.941176, 0], [240, 0]]},
+        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [42, 0.149929881583141], [144, -1.4992988158314098], [240, -4.198036684327947]], "axis": "+X"},
+        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [42, -0.15542283881976562], [144, 1.5542283881976564], [240, 4.351839486953438]], "axis": "+Y"},
+        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [42, -0.509738211956637], [144, 5.097382119566371], [240, 14.272669934785839]], "axis": "+Z"},
+        {"group": "fold_axis_stratum_2", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "fold_axis_stratum_2", "channel": "visible", "keys": [[0, 1], [197.647059, 0], [240, 0]]},
+        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.10808256234721018], [144, -1.0808256234721019], [240, -3.026311745721885]], "axis": "+X"},
+        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.5023104978014024], [144, -5.023104978014024], [240, -14.064693938439266]], "axis": "+Y"},
+        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [42, 0.20608395488743841], [144, -2.0608395488743843], [240, -5.770350736848276]], "axis": "+Z"},
+        {"group": "space_fold_0", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "space_fold_0", "channel": "visible", "keys": [[0, 1], [201.352941, 0], [240, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+Z"},
+        {"group": "space_fold_1", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "space_fold_1", "channel": "visible", "keys": [[0, 1], [205.058824, 0], [240, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+Z"},
+        {"group": "space_fold_2", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "space_fold_2", "channel": "visible", "keys": [[0, 1], [208.764706, 0], [240, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+Z"},
+        {"group": "space_fold_3", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "space_fold_3", "channel": "visible", "keys": [[0, 1], [212.470588, 0], [240, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+Z"},
+        {"group": "space_fold_4", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "space_fold_4", "channel": "visible", "keys": [[0, 1], [216.176471, 0], [240, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+Z"},
+        {"group": "space_fold_5", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "space_fold_5", "channel": "visible", "keys": [[0, 1], [219.882353, 0], [240, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+X"},
+        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+Z"},
+        {"group": "parallax_fold_0", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "parallax_fold_0", "channel": "visible", "keys": [[0, 1], [223.588235, 0], [240, 0]]},
+        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+X"},
+        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "parallax_fold_0", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+Z"},
+        {"group": "parallax_fold_1", "channel": "rotate", "keys": [[0, 0], [42, 11], [144, 68], [240, 132]], "axis": "+X"},
+        {"group": "parallax_fold_1", "channel": "visible", "keys": [[0, 1], [227.294118, 0], [240, 0]]},
+        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+X"},
+        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "parallax_fold_1", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+Z"},
+        {"group": "parallax_fold_2", "channel": "rotate", "keys": [[0, 0], [42, -11], [144, -68], [240, -132]], "axis": "+X"},
+        {"group": "parallax_fold_2", "channel": "visible", "keys": [[0, 1], [231, 0], [240, 0]]},
+        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [42, 0.5535957667351503], [144, -5.535957667351504], [240, -15.500681468584208]], "axis": "+X"},
+        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [42, -0.3321574600410902], [144, 3.321574600410902], [240, 9.300408881150526]], "axis": "+Y"},
+        {"group": "parallax_fold_2", "channel": "translate", "keys": [[0, 0], [42, -0.5535957667351503], [144, 5.535957667351504], [240, 15.500681468584208]], "axis": "+Z"},
+        {"group": "ecliptic", "channel": "visible", "axis": "+Z", "keys": [[0.0, 1.0], [106.5, 0.0]]},
+        {"group": "reliquary", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [236, 0], [240, 0]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [137, -210], [240, -801]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [120, -42], [237, 281]]},
+        {"group": "zenith", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [198, 0], [240, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [127, 93], [229, 357]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [125, 0], [230, -16]]},
+        {"group": "archon_0", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [144, 0], [240, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, 15], [202, 334], [240, 368]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, 17], [240, 19]]},
+        {"group": "archon_1", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [151, 0], [240, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, -15], [202, -334], [240, -368]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, -17], [240, -19]]},
+        {"group": "archon_2", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [158, 0], [240, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, 15], [202, 334], [240, 368]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, 17], [240, 19]]},
+        {"group": "archon_3", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [165, 0], [240, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, -15], [202, -334], [240, -368]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, -17], [240, -19]]},
+        {"group": "archon_4", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [172, 0], [240, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, 15], [202, 334], [240, 368]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, 17], [240, 19]]},
+        {"group": "archon_5", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [179, 0], [240, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, -15], [202, -334], [240, -368]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, -17], [240, -19]]},
+        {"group": "archon_6", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [186, 0], [240, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, 15], [202, 334], [240, 368]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, 17], [240, 19]]},
+        {"group": "archon_7", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [193, 0], [240, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [79, -15], [202, -334], [240, -368]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [79, 0], [202, -17], [240, -19]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [58, 0.14], [105, 1.7], [148, 4.06], [220, 5.81], [240, 6.34]]},
+        {"group": "ephemeris_west", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [156, 0], [240, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [50, 28], [147, -108], [201, -179], [240, -180]]},
+        {"group": "verdict_west_0", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [130, 0], [240, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, 16], [132, -113], [240, -181]]},
+        {"group": "verdict_west_1", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [142, 0], [240, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, 16], [132, -113], [240, -181]]},
+        {"group": "verdict_west_2", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [154, 0], [240, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, 16], [132, -113], [240, -181]]},
+        {"group": "ephemeris_east", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [164, 0], [240, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [50, -28], [147, 108], [201, 179], [240, 180]]},
+        {"group": "verdict_east_0", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [130, 0], [240, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, -16], [132, 113], [240, 181]]},
+        {"group": "verdict_east_1", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [142, 0], [240, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, -16], [132, 113], [240, 181]]},
+        {"group": "verdict_east_2", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [154, 0], [240, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [52, 2.41], [152, 10.49], [240, 24]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, -16], [132, 113], [240, 181]]}
       ]
     },
     "boundary_erasure": {
       "loop": false,
-      "frames": 88,
+      "frames": 84,
       "speed": 1.0,
       "tracks": [
-        {"group": "meridian_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, 18], [40, 29], [54, 29], [88, 0]], "axis": "+Z"},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 1.2484561173647981], [40, 3.953444371655194], [54, 3.953444371655194], [88, 0]], "axis": "+X"},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.011594335464393216], [40, -0.036715395637245185], [54, -0.036715395637245185], [88, 0]], "axis": "+Y"},
-        {"group": "meridian_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.4544008655083389], [40, 1.43893607410974], [54, 1.43893607410974], [88, 0]], "axis": "+Z"},
-        {"group": "meridian_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, -18], [40, -29], [54, -29], [88, 0]], "axis": "+Z"},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.47778166461213795], [40, -1.5129752712717703], [54, -1.5129752712717703], [88, 0]], "axis": "+X"},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 1.2274939156115952], [40, 3.8870640661033846], [54, 3.8870640661033846], [88, 0]], "axis": "+Y"},
-        {"group": "meridian_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.17389830439697596], [40, -0.5506779639237572], [54, -0.5506779639237572], [88, 0]], "axis": "+Z"},
-        {"group": "meridian_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, 18], [40, 29], [54, 29], [88, 0]], "axis": "+Z"},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.5861369627883758], [40, -1.8561003821631903], [54, -1.8561003821631903], [88, 0]], "axis": "+X"},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -1.1731105191736633], [40, -3.714849977383267], [54, -3.714849977383267], [88, 0]], "axis": "+Y"},
-        {"group": "meridian_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.21333640765816547], [40, -0.675565290917524], [54, -0.675565290917524], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, -18], [40, -29], [54, -29], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 1.0304753215262332], [40, 3.2631718514997385], [54, 3.2631718514997385], [88, 0]], "axis": "+X"},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.6334408753227408], [40, 2.0058961051886794], [54, 2.0058961051886794], [88, 0]], "axis": "+Y"},
-        {"group": "horizon_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.5496640077092012], [40, 1.7406026910791372], [54, 1.7406026910791372], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, 18], [40, 29], [54, 29], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -1.1633853092645317], [40, -3.684053479337684], [54, -3.684053479337684], [88, 0]], "axis": "+X"},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.1800201181118161], [40, -0.5700637073540843], [54, -0.5700637073540843], [88, 0]], "axis": "+Y"},
-        {"group": "horizon_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.6159420682480232], [40, 1.9504832161187402], [54, 1.9504832161187402], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, -18], [40, -29], [54, -29], [88, 0]], "axis": "+Z"},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, 0.13496717509848927], [40, 0.4273960544785494], [54, 0.4273960544785494], [88, 0]], "axis": "+X"},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.4809895132528903], [40, -1.5231334586341527], [54, -1.5231334586341527], [88, 0]], "axis": "+Y"},
-        {"group": "horizon_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -1.2311337059644887], [40, -3.8985900688875477], [54, -3.8985900688875477], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_0", "channel": "rotate", "keys": [[0, 0], [28, 18], [40, 29], [54, 29], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.6513614212731107], [40, 2.062644500698184], [54, 2.062644500698184], [88, 0]], "axis": "+X"},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, 0.7822860858415943], [40, 2.4772392718317153], [54, 2.4772392718317153], [88, 0]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_0", "channel": "translate", "keys": [[0, 0], [28, -0.8538231848286187], [40, -2.703773418623959], [54, -2.703773418623959], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_1", "channel": "rotate", "keys": [[0, 0], [28, -18], [40, -29], [54, -29], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, -0.3598317157995383], [40, -1.1394671000318715], [54, -1.1394671000318715], [88, 0]], "axis": "+X"},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 0.3730148131674375], [40, 1.1812135750302188], [54, 1.1812135750302188], [88, 0]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_1", "channel": "translate", "keys": [[0, 0], [28, 1.223371708695929], [40, 3.874010410870442], [54, 3.874010410870442], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_2", "channel": "rotate", "keys": [[0, 0], [28, 18], [40, 29], [54, 29], [88, 0]], "axis": "+Z"},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.25939814963330443], [40, -0.8214274738387973], [54, -0.8214274738387973], [88, 0]], "axis": "+X"},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -1.2055451947233657], [40, -3.8175597832906574], [54, -3.8175597832906574], [88, 0]], "axis": "+Y"},
-        {"group": "fold_axis_stratum_2", "channel": "translate", "keys": [[0, 0], [28, -0.4946014917298522], [40, -1.5662380571445318], [54, -1.5662380571445318], [88, 0]], "axis": "+Z"},
-        {"group": "parallax_fold_0", "channel": "rotate", "keys": [[0, 0], [28, 35], [40, 74], [54, 74], [88, 0]], "axis": "+Y"},
-        {"group": "parallax_fold_1", "channel": "rotate", "keys": [[0, 0], [28, -35], [40, -74], [54, -74], [88, 0]], "axis": "+Y"},
-        {"group": "parallax_fold_2", "channel": "rotate", "keys": [[0, 0], [28, 35], [40, 74], [54, 74], [88, 0]], "axis": "+Y"},
-        {"group": "ecliptic", "channel": "rotate", "axis": "+X", "keys": [[0.0, 0.0], [32.0, 0.0], [36.0, 74.0], [39.0, 42.18], [88.0, 0.0]]}
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 5.22], [52, -25.52], [62, -29], [67, 3.77], [84, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [23, 1.62], [52, -7.92], [62, -9], [67, 1.17], [84, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [23, -0.063], [52, 0.308], [62, 0.35], [67, -0.0455], [84, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [23, -3.42], [52, 16.72], [62, 19], [67, -2.47], [84, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, -4], [52, -198], [64, -347], [84, -360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 0], [52, 0], [62, 0], [67, 0], [84, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, -4], [52, 198], [64, 347], [84, 360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [23, -11.16], [52, 54.56], [62, 62], [67, -8.06], [84, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, -4], [52, -198], [64, -347], [84, -360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -8.64], [52, 42.24], [62, 48], [67, -6.24], [84, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0.302132], [52, -1.477092], [62, -1.678514], [67, 0.218207], [84, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 8.64], [52, -42.24], [62, -48], [67, 6.24], [84, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -0.24792], [52, 1.212055], [62, 1.377335], [67, -0.179054], [84, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -8.64], [52, 42.24], [62, 48], [67, -6.24], [84, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0.373878], [52, -1.82785], [62, -2.077103], [67, 0.270023], [84, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 8.64], [52, -42.24], [62, -48], [67, 6.24], [84, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -0.295751], [52, 1.445894], [62, 1.643061], [67, -0.213598], [84, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -8.64], [52, 42.24], [62, 48], [67, -6.24], [84, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0.134725], [52, -0.658656], [62, -0.748473], [67, 0.097301], [84, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 8.64], [52, -42.24], [62, -48], [67, 6.24], [84, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -0.104428], [52, 0.510538], [62, 0.580157], [67, -0.07542], [84, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [53, 64], [64, -5], [84, 0]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [20, 2], [57, 5], [65, -1], [84, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 26.1], [51, 90], [62, 86.4], [84, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 13.05], [51, 45], [62, 43.2], [84, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, 0], [51, 0], [62, 0], [84, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -13.05], [51, -45], [62, -43.2], [84, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -26.1], [51, -90], [62, -86.4], [84, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -39.15], [51, -135], [62, -129.6], [84, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -52.2], [51, -180], [62, -172.8], [84, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -65.25], [51, -225], [62, -216], [84, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [56, -6], [64, 1.74], [84, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [52, -50], [64, 4], [84, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 4.75], [45, -25], [63, -20.75], [69, 3.25], [84, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [52, 2.88], [64, -7.44], [84, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 4.75], [49, -25], [63, -20.75], [69, 3.25], [84, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [52, 2.88], [64, -7.44], [84, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 4.75], [53, -25], [63, -20.75], [69, 3.25], [84, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [52, 2.88], [64, -7.44], [84, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [52, 50], [64, -4], [84, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -4.75], [45, 25], [63, 20.75], [69, -3.25], [84, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [52, 2.88], [64, -7.44], [84, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -4.75], [49, 25], [63, 20.75], [69, -3.25], [84, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [52, 2.88], [64, -7.44], [84, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -4.75], [53, 25], [63, 20.75], [69, -3.25], [84, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [52, 2.88], [64, -7.44], [84, 0]]}
       ]
     },
     "attack": {
@@ -840,32 +1510,62 @@
     },
     "gravity_fold": {
       "loop": false,
-      "frames": 104,
+      "frames": 92,
       "speed": 1.0,
       "tracks": [
-        {"group": "space_fold_0", "channel": "rotate", "keys": [[0, 0], [30, 32], [48, 77], [70, 77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [30, 0.6643149200821804], [48, 2.3251022202876315], [70, 2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "space_fold_1", "channel": "rotate", "keys": [[0, 0], [30, -32], [48, -77], [70, -77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [30, -0.6643149200821804], [48, -2.3251022202876315], [70, -2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "space_fold_2", "channel": "rotate", "keys": [[0, 0], [30, 32], [48, 77], [70, 77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [30, 0.6643149200821804], [48, 2.3251022202876315], [70, 2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "space_fold_3", "channel": "rotate", "keys": [[0, 0], [30, -32], [48, -77], [70, -77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [30, -0.6643149200821804], [48, -2.3251022202876315], [70, -2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "space_fold_4", "channel": "rotate", "keys": [[0, 0], [30, 32], [48, 77], [70, 77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [30, 0.6643149200821804], [48, 2.3251022202876315], [70, 2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "space_fold_5", "channel": "rotate", "keys": [[0, 0], [30, -32], [48, -77], [70, -77], [104, 0]], "axis": "+X"},
-        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [30, -0.6643149200821804], [48, -2.3251022202876315], [70, -2.3251022202876315], [104, 0]], "axis": "+Z"},
-        {"group": "meridian", "channel": "rotate", "keys": [[0, 0], [30, 12], [48, 26], [70, 26], [104, 0]], "axis": "+Z"},
-        {"group": "horizon", "channel": "rotate", "keys": [[0, 0], [30, -12], [48, -26], [70, -26], [104, 0]], "axis": "+Z"},
-        {"group": "fold_axis", "channel": "rotate", "keys": [[0, 0], [30, 12], [48, 26], [70, 26], [104, 0]], "axis": "+Z"},
-        {"group": "horizon", "channel": "rotate", "keys": [[0, 0], [30, -18], [48, -76], [70, -76], [104, 0]], "axis": "+X"},
-        {"group": "fold_axis", "channel": "rotate", "keys": [[0, 0], [30, -16], [48, -68], [70, -68], [104, 0]], "axis": "+Y"},
-        {"group": "horizon", "channel": "translate", "keys": [[0, 0], [30, -0.8857532267762406], [48, -4.4287661338812025], [70, -4.4287661338812025], [104, 0]], "axis": "+Z"},
-        {"group": "fold_axis", "channel": "translate", "keys": [[0, 0], [30, 0.6643149200821804], [48, 3.321574600410902], [70, 3.321574600410902], [104, 0]], "axis": "+Z"},
-        {"group": "parallax_fold_0", "channel": "rotate", "keys": [[0, 0], [30, 25], [48, 96], [70, 96], [104, 0]], "axis": "+Y"},
-        {"group": "parallax_fold_1", "channel": "rotate", "keys": [[0, 0], [30, -25], [48, -96], [70, -96], [104, 0]], "axis": "+Y"},
-        {"group": "parallax_fold_2", "channel": "rotate", "keys": [[0, 0], [30, 25], [48, 96], [70, 96], [104, 0]], "axis": "+Y"},
-        {"group": "ecliptic", "channel": "rotate", "axis": "+X", "keys": [[0.0, 0.0], [46.0, 0.0], [50.0, 74.0], [53.0, 42.18], [104.0, 0.0]]}
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -7.02], [60, 34.32], [70, 39], [75, -5.07], [92, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [25, 0.72], [60, -3.52], [70, -4], [75, 0.52], [92, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [25, -0.468], [60, 2.288], [70, 2.6], [75, -0.338], [92, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [25, -15.12], [60, 73.92], [70, 84], [75, -10.92], [92, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 4], [60, 198], [72, 347], [92, 360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -7.38], [60, 36.08], [70, 41], [75, -5.33], [92, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, 4], [60, -198], [72, -347], [92, -360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [25, -10.44], [60, 51.04], [70, 58], [75, -7.54], [92, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, 4], [60, 198], [72, 347], [92, 360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -10.08], [60, 49.28], [70, 56], [75, -7.28], [92, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, 0.302132], [60, -1.477092], [70, -1.678514], [75, 0.218207], [92, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 10.08], [60, -49.28], [70, -56], [75, 7.28], [92, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, -0.24792], [60, 1.212055], [70, 1.377335], [75, -0.179054], [92, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -10.08], [60, 49.28], [70, 56], [75, -7.28], [92, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, 0.373878], [60, -1.82785], [70, -2.077103], [75, 0.270023], [92, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 10.08], [60, -49.28], [70, -56], [75, 7.28], [92, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, -0.295751], [60, 1.445894], [70, 1.643061], [75, -0.213598], [92, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -10.08], [60, 49.28], [70, 56], [75, -7.28], [92, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, 0.134725], [60, -0.658656], [70, -0.748473], [75, 0.097301], [92, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 10.08], [60, -49.28], [70, -56], [75, 7.28], [92, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [25, -0.104428], [60, 0.510538], [70, 0.580157], [75, -0.07542], [92, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [61, 48], [72, -5], [92, 0]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0.0, 0.0], [20, 2], [65, 7], [73, -1], [92, 0.0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 24.65], [59, 85], [70, 81.6], [92, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [64, 4], [72, -1.16], [92, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -24.65], [59, -85], [70, -81.6], [92, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [64, -4], [72, 1.16], [92, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 24.65], [59, 85], [70, 81.6], [92, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [64, 4], [72, -1.16], [92, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -24.65], [59, -85], [70, -81.6], [92, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [64, -4], [72, 1.16], [92, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 24.65], [59, 85], [70, 81.6], [92, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [64, 4], [72, -1.16], [92, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -24.65], [59, -85], [70, -81.6], [92, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [64, -4], [72, 1.16], [92, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 24.65], [59, 85], [70, 81.6], [92, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [64, 4], [72, -1.16], [92, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -24.65], [59, -85], [70, -81.6], [92, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [64, -4], [72, 1.16], [92, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [60, -33], [72, 4], [92, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -7.98], [53, 42], [71, 34.86], [77, -5.46], [92, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [60, 2.88], [72, -7.44], [92, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -7.98], [57, 42], [71, 34.86], [77, -5.46], [92, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [60, 2.88], [72, -7.44], [92, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -7.98], [61, 42], [71, 34.86], [77, -5.46], [92, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [60, 2.88], [72, -7.44], [92, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [60, 33], [72, -4], [92, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 7.98], [53, -42], [71, -34.86], [77, 5.46], [92, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [60, 2.88], [72, -7.44], [92, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 7.98], [57, -42], [71, -34.86], [77, 5.46], [92, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [60, 2.88], [72, -7.44], [92, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 7.98], [61, -42], [71, -34.86], [77, 5.46], [92, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [60, 2.88], [72, -7.44], [92, 0]]}
       ]
     },
     "edict_projection": {
@@ -873,33 +1573,497 @@
       "frames": 96,
       "speed": 1.0,
       "tracks": [
-        {"group": "space_fold_0", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "space_fold_1", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "space_fold_2", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "space_fold_3", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "space_fold_4", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "space_fold_5", "channel": "rotate", "keys": [[0, 0], [28, -58], [40, -72], [44, -53], [48, -72], [52, -53], [56, -72], [64, -53], [96, 0]], "axis": "+X"},
-        {"group": "meridian", "channel": "translate", "keys": [[0, 0], [28, -1.2179106868173308], [40, -1.992944760246541], [44, 0.7750340734292104], [48, -1.992944760246541], [52, 0.7750340734292104], [56, -1.992944760246541], [64, 0.7750340734292104], [96, 0]], "axis": "+Z"},
-        {"group": "horizon", "channel": "translate", "keys": [[0, 0], [28, -1.2179106868173308], [40, -1.992944760246541], [44, 0.7750340734292104], [48, -1.992944760246541], [52, 0.7750340734292104], [56, -1.992944760246541], [64, 0.7750340734292104], [96, 0]], "axis": "+Z"},
-        {"group": "fold_axis", "channel": "translate", "keys": [[0, 0], [28, -1.2179106868173308], [40, -1.992944760246541], [44, 0.7750340734292104], [48, -1.992944760246541], [52, 0.7750340734292104], [56, -1.992944760246541], [64, 0.7750340734292104], [96, 0]], "axis": "+Z"},
-        {"group": "ecliptic", "channel": "rotate", "axis": "+X", "keys": [[0.0, 0.0], [40.0, 0.0], [44.0, 74.0], [47.0, 42.18], [96.0, 0.0]]}
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 8.82], [64, -43.12], [74, -49], [79, 6.37], [96, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [26, 0.72], [64, -3.52], [74, -4], [79, 0.52], [96, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, -0.72], [64, 3.52], [74, 4], [79, -0.52], [96, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, -7.92], [64, 38.72], [74, 44], [79, -5.72], [96, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, -4], [64, -198], [76, -347], [96, -360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -2.16], [64, 10.56], [74, 12], [79, -1.56], [96, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, -4], [64, 198], [76, 347], [96, 360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [26, -13.32], [64, 65.12], [74, 74], [79, -9.62], [96, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, -4], [64, -198], [76, -347], [96, -360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0.0, 0.0], [26, -11.52], [64, 56.32], [74, 64], [79, -8.32], [96, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 11.52], [64, -56.32], [74, -64], [79, 8.32], [96, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -11.52], [64, 56.32], [74, 64], [79, -8.32], [96, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 11.52], [64, -56.32], [74, -64], [79, 8.32], [96, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -11.52], [64, 56.32], [74, 64], [79, -8.32], [96, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 11.52], [64, -56.32], [74, -64], [79, 8.32], [96, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, 0.27], [64, -1.32], [74, -1.5], [79, 0.195], [96, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [65, 34], [76, -5], [96, 0]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [20, 2], [69, 4], [77, -1], [96, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 26.1], [63, 90], [74, 86.4], [96, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 13.05], [63, 45], [74, 43.2], [96, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -13.05], [63, -45], [74, -43.2], [96, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -26.1], [63, -90], [74, -86.4], [96, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -39.15], [63, -135], [74, -129.6], [96, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -52.2], [63, -180], [74, -172.8], [96, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -65.25], [63, -225], [74, -216], [96, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [29, 2.0526], [68, 3.11], [76, -3.44], [96, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [64, -25], [76, 4], [96, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 6.27], [57, -33], [75, -27.39], [81, 4.29], [96, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 6.27], [61, -33], [75, -27.39], [81, 4.29], [96, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 6.27], [65, -33], [75, -27.39], [81, 4.29], [96, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [64, 25], [76, -4], [96, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -6.27], [57, 33], [75, 27.39], [81, -4.29], [96, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -6.27], [61, 33], [75, 27.39], [81, -4.29], [96, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -6.27], [65, 33], [75, 27.39], [81, -4.29], [96, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [64, 2.88], [76, -7.44], [96, 0]]}
       ]
     },
     "rift_storm": {
       "loop": false,
-      "frames": 120,
+      "frames": 96,
       "speed": 1.0,
       "tracks": [
-        {"group": "meridian", "channel": "rotate", "keys": [[0, 0], [24, 14], [40, 65], [60, 158], [80, 255], [104, 346], [120, 360]], "axis": "+Z"},
-        {"group": "horizon", "channel": "rotate", "keys": [[0, 0], [24, -14], [40, -65], [60, -158], [80, -255], [104, -346], [120, -360]], "axis": "+Y"},
-        {"group": "fold_axis", "channel": "rotate", "keys": [[0, 0], [24, 14], [40, 65], [60, 158], [80, 255], [104, 346], [120, 360]], "axis": "+X"},
-        {"group": "space_fold_0", "channel": "translate", "keys": [[0, 0], [24, 1.660787300205451], [40, -1.660787300205451], [60, 1.660787300205451], [80, -1.660787300205451], [104, 0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "space_fold_1", "channel": "translate", "keys": [[0, 0], [24, -1.660787300205451], [40, 1.660787300205451], [60, -1.660787300205451], [80, 1.660787300205451], [104, -0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "space_fold_2", "channel": "translate", "keys": [[0, 0], [24, 1.660787300205451], [40, -1.660787300205451], [60, 1.660787300205451], [80, -1.660787300205451], [104, 0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "space_fold_3", "channel": "translate", "keys": [[0, 0], [24, -1.660787300205451], [40, 1.660787300205451], [60, -1.660787300205451], [80, 1.660787300205451], [104, -0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "space_fold_4", "channel": "translate", "keys": [[0, 0], [24, 1.660787300205451], [40, -1.660787300205451], [60, 1.660787300205451], [80, -1.660787300205451], [104, 0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "space_fold_5", "channel": "translate", "keys": [[0, 0], [24, -1.660787300205451], [40, 1.660787300205451], [60, -1.660787300205451], [80, 1.660787300205451], [104, -0.4428766133881203], [120, 0]], "axis": "+Z"},
-        {"group": "ecliptic", "channel": "rotate", "axis": "+X", "keys": [[0.0, 0.0], [56.0, 0.0], [60.0, 74.0], [63.0, 42.18], [120.0, 0.0]]}
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, -10.62], [64, 51.92], [74, 59], [79, -7.67], [96, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [26, 0.72], [64, -3.52], [74, -4], [79, 0.52], [96, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [26, -0.216], [64, 1.056], [74, 1.2], [79, -0.156], [96, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, -13.68], [64, 66.88], [74, 76], [79, -9.88], [96, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 4], [64, 198], [76, 347], [96, 360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 7.92], [64, -38.72], [74, -44], [79, 5.72], [96, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, 4], [64, -198], [76, -347], [96, -360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [26, 0], [64, 0], [74, 0], [79, 0], [96, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, 4], [64, 198], [76, 347], [96, 360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+X", "keys": [[0.0, 0.0], [26, -12.96], [64, 63.36], [74, 72], [79, -9.36], [96, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, 0.302132], [64, -1.477092], [74, -1.678514], [79, 0.218207], [96, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, 12.96], [64, -63.36], [74, -72], [79, 9.36], [96, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, -0.24792], [64, 1.212055], [74, 1.377335], [79, -0.179054], [96, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, -12.96], [64, 63.36], [74, 72], [79, -9.36], [96, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, 0.373878], [64, -1.82785], [74, -2.077103], [79, 0.270023], [96, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, 12.96], [64, -63.36], [74, -72], [79, 9.36], [96, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, -0.295751], [64, 1.445894], [74, 1.643061], [79, -0.213598], [96, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, -12.96], [64, 63.36], [74, 72], [79, -9.36], [96, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, 0.134725], [64, -0.658656], [74, -0.748473], [79, 0.097301], [96, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [26, 12.96], [64, -63.36], [74, -72], [79, 9.36], [96, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [26, -0.104428], [64, 0.510538], [74, 0.580157], [79, -0.07542], [96, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [21, 15], [65, 85], [76, -5], [96, 0]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [20, 2], [69, 3], [77, -1], [96, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.96], [68, 6], [76, -1.74], [96, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [68, -6], [76, 1.74], [96, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.96], [68, 6], [76, -1.74], [96, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [68, -6], [76, 1.74], [96, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.96], [68, 6], [76, -1.74], [96, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [68, -6], [76, 1.74], [96, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.96], [68, 6], [76, -1.74], [96, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [26, 0], [63, 0], [74, 0], [96, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -3.96], [68, -6], [76, 1.74], [96, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [64, -41], [76, 4], [96, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -3.04], [57, 16], [75, 13.28], [81, -2.08], [96, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -3.04], [61, 16], [75, 13.28], [81, -2.08], [96, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -3.04], [65, 16], [75, 13.28], [81, -2.08], [96, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [64, 41], [76, -4], [96, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 3.04], [57, -16], [75, -13.28], [81, 2.08], [96, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 3.04], [61, -16], [75, -13.28], [81, 2.08], [96, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [64, 2.88], [76, -7.44], [96, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 3.04], [65, -16], [75, -13.28], [81, 2.08], [96, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [64, 2.88], [76, -7.44], [96, 0]]}
+      ]
+    },
+    "combat_forms": {
+      "loop": false,
+      "frames": 180,
+      "speed": 1,
+      "tracks": [
+        {"group": "manifestation", "channel": "visible", "axis": "+Z", "keys": [[0, 1], [180, 1]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 3.6], [44, 46.575], [60, 45], [70, 48.6], [104, 91.575], [120, 90], [130, 97.2], [164, 183.15], [180, 180]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, -3], [10, -3.16], [44, -5.07], [60, -5], [70, -4.92], [104, -3.965], [120, -4], [130, -4.48], [164, -10.21], [180, -10]]},
+        {"group": "reliquary", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 1.12], [44, 14.49], [60, 14], [70, 16.16], [104, 41.945], [120, 41], [130, 36.84], [164, -12.82], [180, -11]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [10, 3.84], [44, 49.68], [60, 48], [70, 51.36], [104, 91.47], [120, 90], [130, 96], [164, 167.625], [180, 165]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 0.96], [44, 12.42], [60, 12], [70, 17.04], [104, 77.205], [120, 75], [130, 63.56], [164, -73.005], [180, -68]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -4.16], [44, -53.82], [60, -52], [70, -40.96], [104, 90.83], [120, 86], [130, 89.12], [164, 126.365], [180, 125]]},
+        {"group": "ecliptic", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 7.2], [44, 93.15], [60, 90], [70, 92.56], [104, 123.12], [120, 122], [130, 131.44], [164, 244.13], [180, 240]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -2.56], [44, -33.12], [60, -32], [70, -39.04], [104, -123.08], [120, -120], [130, -121.2], [164, -135.525], [180, -135]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Y", "keys": [[0, -16], [10, -14.72], [44, 0.56], [60, 0], [70, -3.36], [104, -43.47], [120, -42], [130, -36.72], [164, 26.31], [180, 24]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+X", "keys": [[0, 3], [10, -4.76], [44, -97.395], [60, -94], [70, -82.64], [104, 52.97], [120, 48], [130, 41.2], [164, -39.975], [180, -37]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, -0.3828], [44, -4.952475], [60, -4.785], [70, -4.1526], [104, 3.396675], [120, 3.12], [130, 3.1944], [164, 4.08255], [180, 4.05]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [60, 0], [70, 0.0992], [104, 1.2834], [120, 1.24], [130, 1.6408], [164, 6.42535], [180, 6.25]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, 0.512], [44, 6.624], [60, 6.4], [70, 5.496], [104, -5.2955], [120, -4.9], [130, -5.068], [164, -7.0735], [180, -7]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 3.04], [44, 39.33], [60, 38], [70, 42.16], [104, 91.82], [120, 90], [130, 86.32], [164, 42.39], [180, 44]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 0.72], [44, 9.315], [60, 9], [70, 9.32], [104, 13.14], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, 0.225567], [44, 2.918274], [60, 2.819588], [70, 2.344421], [104, -3.327886], [120, -3.12], [130, -2.740668], [164, 1.787604], [180, 1.621647]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, 0.207522], [44, 2.684812], [60, 2.594021], [70, 2.2873], [104, -1.374191], [120, -1.24], [130, -0.943068], [164, 2.601554], [180, 2.471647]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, -0.512], [44, -6.624], [60, -6.4], [70, -5.496], [104, 5.2955], [120, 4.9], [130, 3.788], [164, -9.4865], [180, -9]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -3.04], [44, -39.33], [60, -38], [70, -31.36], [104, 47.905], [120, 45], [130, 42.92], [164, 18.09], [180, 19]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, -0.72], [44, -9.315], [60, -9], [70, -7.24], [104, 13.77], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, 0], [44, 0], [60, 0], [70, 0.2496], [104, 3.2292], [120, 3.12], [130, 3.3184], [164, 5.6868], [180, 5.6]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, -0.33176], [44, -4.292145], [60, -4.147], [70, -3.71604], [104, 1.428545], [120, 1.24], [130, 1.2768], [164, 1.7161], [180, 1.7]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, 0.512], [44, 6.624], [60, 6.4], [70, 5.496], [104, -5.2955], [120, -4.9], [130, -5.388], [164, -11.2135], [180, -11]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 3.04], [44, 39.33], [60, 38], [70, 34.96], [104, -1.33], [120, 0], [130, -0.72], [164, -9.315], [180, -9]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 0.72], [44, 9.315], [60, 9], [70, 9.32], [104, 13.14], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, -0.225567], [44, -2.918274], [60, -2.819588], [70, -2.843621], [104, -3.130514], [120, -3.12], [130, -2.416132], [164, 5.986296], [180, 5.678353]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, 0.207522], [44, 2.684812], [60, 2.594021], [70, 2.2873], [104, -1.374191], [120, -1.24], [130, -0.631068], [164, 6.638054], [180, 6.371647]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, -0.512], [44, -6.624], [60, -6.4], [70, -5.496], [104, 5.2955], [120, 4.9], [130, 3.628], [164, -11.5565], [180, -11]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -3.04], [44, -39.33], [60, -38], [70, -38.56], [104, -45.245], [120, -45], [130, -44.28], [164, -35.685], [180, -36]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, -0.72], [44, -9.315], [60, -9], [70, -7.24], [104, 13.77], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, 0.3828], [44, 4.952475], [60, 4.785], [70, 4.6518], [104, 3.061725], [120, 3.12], [130, 3.1144], [164, 3.04755], [180, 3.05]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, 0], [44, 0], [60, 0], [70, 0.0992], [104, 1.2834], [120, 1.24], [130, 2.2408], [164, 14.18785], [180, 13.75]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, 0.512], [44, 6.624], [60, 6.4], [70, 5.496], [104, -5.2955], [120, -4.9], [130, -5.228], [164, -9.1435], [180, -9]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 3.04], [44, 39.33], [60, 38], [70, 27.76], [104, -94.48], [120, -90], [130, -87.92], [164, -63.09], [180, -64]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 0.72], [44, 9.315], [60, 9], [70, 9.32], [104, 13.14], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, -0.225567], [44, -2.918274], [60, -2.819588], [70, -2.843621], [104, -3.130514], [120, -3.12], [130, -3.568132], [164, -8.917704], [180, -8.721647]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, -0.207522], [44, -2.684812], [60, -2.594021], [70, -2.4857], [104, -1.192609], [120, -1.24], [130, 0.261468], [164, 18.185246], [180, 17.528353]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, -0.512], [44, -6.624], [60, -6.4], [70, -5.496], [104, 5.2955], [120, 4.9], [130, 3.948], [164, -7.4165], [180, -7]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -3.04], [44, -39.33], [60, -38], [70, -45.76], [104, -138.395], [120, -135], [130, -131.32], [164, -87.39], [180, -89]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, -0.72], [44, -9.315], [60, -9], [70, -7.24], [104, 13.77], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, 0], [44, 0], [60, 0], [70, 0.2496], [104, 3.2292], [120, 3.12], [130, 1.8304], [164, -13.5642], [180, -13]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, 0.33176], [44, 4.292145], [60, 4.147], [70, 3.91444], [104, 1.138255], [120, 1.24], [130, 1.2368], [164, 1.1986], [180, 1.2]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, 0.512], [44, 6.624], [60, 6.4], [70, 5.496], [104, -5.2955], [120, -4.9], [130, -5.228], [164, -9.1435], [180, -9]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 3.04], [44, 39.33], [60, 38], [70, 20.56], [104, -187.63], [120, -180], [130, -191.28], [164, -325.935], [180, -321]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, 0.72], [44, 9.315], [60, 9], [70, 9.32], [104, 13.14], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+X", "keys": [[0, 0], [10, 0.225567], [44, 2.918274], [60, 2.819588], [70, 2.344421], [104, -3.327886], [120, -3.12], [130, -2.732668], [164, 1.891104], [180, 1.721647]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [10, -0.207522], [44, -2.684812], [60, -2.594021], [70, -2.4857], [104, -1.192609], [120, -1.24], [130, -1.418532], [164, -3.549754], [180, -3.471647]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, -0.512], [44, -6.624], [60, -6.4], [70, -5.496], [104, 5.2955], [120, 4.9], [130, 3.788], [164, -9.4865], [180, -9]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -3.04], [44, -39.33], [60, -38], [70, -52.96], [104, -231.545], [120, -225], [130, -242.52], [164, -451.665], [180, -444]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [10, -0.72], [44, -9.315], [60, -9], [70, -7.24], [104, 13.77], [120, 13], [130, 11], [164, -12.875], [180, -12]]},
+        {"group": "ephemeris_west", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, -0.48], [44, -6.21], [60, -6], [70, -5.52], [104, 0.21], [120, 0], [130, -0.16], [164, -2.07], [180, -2]]},
+        {"group": "ephemeris_west", "channel": "translate", "axis": "+Y", "keys": [[0, 0.5], [10, 0.556], [44, 1.2245], [60, 1.2], [70, 1.4128], [104, 3.9531], [120, 3.86], [130, 3.66], [164, 1.2725], [180, 1.36]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, -13], [10, -8.68], [44, 42.89], [60, 41], [70, 33.56], [104, -55.255], [120, -52], [130, -48.24], [164, -3.355], [180, -5]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+X", "keys": [[0, 16], [10, 15.36], [44, 7.72], [60, 8], [70, 5.12], [104, -29.26], [120, -28], [130, -27.2], [164, -17.65], [180, -18]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, -2.16], [44, -27.945], [60, -27], [70, -23.56], [104, 17.505], [120, 16], [130, 14.24], [164, -6.77], [180, -6]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+X", "keys": [[0, 6.5], [10, 6.364], [44, 4.7405], [60, 4.8], [70, 4.9088], [104, 6.2076], [120, 6.16], [130, 6.8472], [164, 15.05065], [180, 14.75]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Y", "keys": [[0, 6.11], [10, 6.0092], [44, 4.8059], [60, 4.85], [70, 4.6044], [104, 1.67255], [120, 1.78], [130, 2.6424], [164, 12.9373], [180, 12.56]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -1.332], [44, -4.1015], [60, -4], [70, -2.9512], [104, 9.56885], [120, 9.11], [130, 8.0204], [164, -4.9867], [180, -4.51]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Y", "keys": [[0, -23], [10, -19.08], [44, 27.715], [60, 26], [70, 22.08], [104, -24.715], [120, -23], [130, -20.68], [164, 7.015], [180, 6]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 158], [10, 147.6], [44, 23.45], [60, 28], [70, 32.48], [104, 85.96], [120, 84], [130, 78.64], [164, 14.655], [180, 17]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+X", "keys": [[0, -3.21], [10, -2.886], [44, 0.98175], [60, 0.84], [70, 1.1024], [104, 4.2348], [120, 4.12], [130, 3.964], [164, 2.10175], [180, 2.17]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Y", "keys": [[0, 4.16], [10, 4.0792], [44, 3.11465], [60, 3.15], [70, 2.8804], [104, -0.33795], [120, -0.22], [130, 1.0088], [164, 15.6776], [180, 15.14]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -0.9544], [44, 0.7837], [60, 0.72], [70, 1.0072], [104, 4.43565], [120, 4.31], [130, 3.678], [164, -3.8665], [180, -3.59]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Y", "keys": [[0, -23], [10, -19.08], [44, 27.715], [60, 26], [70, 22.08], [104, -24.715], [120, -23], [130, -20.68], [164, 7.015], [180, 6]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 178], [10, 170], [44, 74.5], [60, 78], [70, 79.04], [104, 91.455], [120, 91], [130, 87.24], [164, 42.355], [180, 44]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+X", "keys": [[0, -4.12], [10, -4.04], [44, -3.085], [60, -3.12], [70, -2.704], [104, 2.262], [120, 2.08], [130, 1.3248], [164, -7.6904], [180, -7.36]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0.47], [10, 0.5484], [44, 1.4843], [60, 1.45], [70, 1.1564], [104, -2.34845], [120, -2.22], [130, -0.9056], [164, 14.78505], [180, 14.21]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -0.5768], [44, 5.6689], [60, 5.44], [70, 4.9656], [104, -0.69755], [120, -0.49], [130, -0.6644], [164, -2.7463], [180, -2.67]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Y", "keys": [[0, -23], [10, -19.08], [44, 27.715], [60, 26], [70, 22.08], [104, -24.715], [120, -23], [130, -20.68], [164, 7.015], [180, 6]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 201], [10, 195.16], [44, 125.445], [60, 128], [70, 125.6], [104, 96.95], [120, 98], [130, 95.84], [164, 70.055], [180, 71]]},
+        {"group": "ephemeris_east", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [10, 0.48], [44, 6.21], [60, 6], [70, 5.52], [104, -0.21], [120, 0], [130, 0.16], [164, 2.07], [180, 2]]},
+        {"group": "ephemeris_east", "channel": "translate", "axis": "+Y", "keys": [[0, 0.5], [10, 0.556], [44, 1.2245], [60, 1.2], [70, 1.4128], [104, 3.9531], [120, 3.86], [130, 3.66], [164, 1.2725], [180, 1.36]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 13], [10, 8.68], [44, -42.89], [60, -41], [70, -33.56], [104, 55.255], [120, 52], [130, 48.24], [164, 3.355], [180, 5]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+X", "keys": [[0, -16], [10, -14.08], [44, 8.84], [60, 8], [70, 5.12], [104, -29.26], [120, -28], [130, -24.32], [164, 19.61], [180, 18]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10, 2.16], [44, 27.945], [60, 27], [70, 23.56], [104, -17.505], [120, -16], [130, -14.24], [164, 6.77], [180, 6]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+X", "keys": [[0, -6.5], [10, -6.364], [44, -4.7405], [60, -4.8], [70, -4.9088], [104, -6.2076], [120, -6.16], [130, -6.8472], [164, -15.05065], [180, -14.75]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Y", "keys": [[0, 6.11], [10, 6.0092], [44, 4.8059], [60, 4.85], [70, 4.6044], [104, 1.67255], [120, 1.78], [130, 2.6424], [164, 12.9373], [180, 12.56]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -1.332], [44, -4.1015], [60, -4], [70, -2.9512], [104, 9.56885], [120, 9.11], [130, 8.0204], [164, -4.9867], [180, -4.51]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Y", "keys": [[0, 23], [10, 19.08], [44, -27.715], [60, -26], [70, -22.08], [104, 24.715], [120, 23], [130, 20.68], [164, -7.015], [180, -6]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, -158], [10, -147.6], [44, -23.45], [60, -28], [70, -32.48], [104, -85.96], [120, -84], [130, -78.64], [164, -14.655], [180, -17]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+X", "keys": [[0, 3.21], [10, 2.886], [44, -0.98175], [60, -0.84], [70, -1.1024], [104, -4.2348], [120, -4.12], [130, -3.964], [164, -2.10175], [180, -2.17]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Y", "keys": [[0, 4.16], [10, 4.0792], [44, 3.11465], [60, 3.15], [70, 2.8804], [104, -0.33795], [120, -0.22], [130, 1.0088], [164, 15.6776], [180, 15.14]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -0.9544], [44, 0.7837], [60, 0.72], [70, 1.0072], [104, 4.43565], [120, 4.31], [130, 3.678], [164, -3.8665], [180, -3.59]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Y", "keys": [[0, 23], [10, 19.08], [44, -27.715], [60, -26], [70, -22.08], [104, 24.715], [120, 23], [130, 20.68], [164, -7.015], [180, -6]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, -178], [10, -170], [44, -74.5], [60, -78], [70, -79.04], [104, -91.455], [120, -91], [130, -87.24], [164, -42.355], [180, -44]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+X", "keys": [[0, 4.12], [10, 4.04], [44, 3.085], [60, 3.12], [70, 2.704], [104, -2.262], [120, -2.08], [130, -1.3248], [164, 7.6904], [180, 7.36]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Y", "keys": [[0, 0.47], [10, 0.5484], [44, 1.4843], [60, 1.45], [70, 1.1564], [104, -2.34845], [120, -2.22], [130, -0.9056], [164, 14.78505], [180, 14.21]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, -1.1], [10, -0.5768], [44, 5.6689], [60, 5.44], [70, 4.9656], [104, -0.69755], [120, -0.49], [130, -0.6644], [164, -2.7463], [180, -2.67]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Y", "keys": [[0, 23], [10, 19.08], [44, -27.715], [60, -26], [70, -22.08], [104, 24.715], [120, 23], [130, 20.68], [164, -7.015], [180, -6]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, -201], [10, -195.16], [44, -125.445], [60, -128], [70, -125.6], [104, -96.95], [120, -98], [130, -95.84], [164, -70.055], [180, -71]]}
+      ]
+    },
+    "exposed": {
+      "loop": false,
+      "frames": 48,
+      "speed": 1,
+      "tracks": [
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [9, -8], [38, -8], [48, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, 57], [37, 57], [48, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, -57], [37, -57], [48, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, 57], [37, 57], [48, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, -57], [37, -57], [48, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, 57], [37, 57], [48, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, -57], [37, -57], [48, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, 57], [37, 57], [48, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [7, -57], [37, -57], [48, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [9, 64], [35, 64], [48, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, 33], [36, 33], [48, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, 33], [36, 33], [48, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, 33], [36, 33], [48, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [9, -64], [35, -64], [48, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, -33], [36, -33], [48, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, -33], [36, -33], [48, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [8, -33], [36, -33], [48, 0]]}
+      ]
+    },
+    "mirror_plane": {
+      "loop": false,
+      "frames": 100,
+      "speed": 1,
+      "tracks": [
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 12.42], [68, -60.72], [78, -69], [83, 8.97], [100, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [27, 0.72], [68, -3.52], [78, -4], [83, 0.52], [100, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [27, -0.0792], [68, 0.3872], [78, 0.44], [83, -0.0572], [100, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [27, -16.2], [68, 79.2], [78, 90], [83, -11.7], [100, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, -4], [68, -198], [80, -347], [100, -360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -16.2], [68, 79.2], [78, 90], [83, -11.7], [100, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, -4], [68, 198], [80, 347], [100, 360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [27, 0], [68, 0], [78, 0], [83, 0], [100, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, -4], [68, -198], [80, -347], [100, -360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -14.4], [68, 70.4], [78, 80], [83, -10.4], [100, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.302132], [68, -1.477092], [78, -1.678514], [83, 0.218207], [100, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 14.4], [68, -70.4], [78, -80], [83, 10.4], [100, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -0.24792], [68, 1.212055], [78, 1.377335], [83, -0.179054], [100, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -14.4], [68, 70.4], [78, 80], [83, -10.4], [100, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.373878], [68, -1.82785], [78, -2.077103], [83, 0.270023], [100, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 14.4], [68, -70.4], [78, -80], [83, 10.4], [100, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -0.295751], [68, 1.445894], [78, 1.643061], [83, -0.213598], [100, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -14.4], [68, 70.4], [78, 80], [83, -10.4], [100, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.134725], [68, -0.658656], [78, -0.748473], [83, 0.097301], [100, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 14.4], [68, -70.4], [78, -80], [83, 10.4], [100, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -0.104428], [68, 0.510538], [78, 0.580157], [83, -0.07542], [100, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 15], [69, 64], [80, -5], [100, 0]]},
+        {"group": "zenith", "channel": "translate", "axis": "+X", "keys": [[0, 0], [20, 2], [73, 8], [81, -1], [100, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 8.7], [67, 30], [78, 28.8], [100, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.98], [72, 3], [80, -0.87], [100, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 8.7], [67, 30], [78, 28.8], [100, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.98], [72, 3], [80, -0.87], [100, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 8.7], [67, 30], [78, 28.8], [100, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.98], [72, 3], [80, -0.87], [100, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 8.7], [67, 30], [78, 28.8], [100, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.98], [72, 3], [80, -0.87], [100, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -8.7], [67, -30], [78, -28.8], [100, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.98], [72, -3], [80, 0.87], [100, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -8.7], [67, -30], [78, -28.8], [100, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.98], [72, -3], [80, 0.87], [100, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -8.7], [67, -30], [78, -28.8], [100, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.98], [72, -3], [80, 0.87], [100, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -8.7], [67, -30], [78, -28.8], [100, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.98], [72, -3], [80, 0.87], [100, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [68, -83], [80, 4], [100, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 7.6], [61, -40], [79, -33.2], [85, 5.2], [100, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 7.6], [65, -40], [79, -33.2], [85, 5.2], [100, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 7.6], [69, -40], [79, -33.2], [85, 5.2], [100, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [68, 83], [80, -4], [100, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -7.6], [61, 40], [79, 33.2], [85, -5.2], [100, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -7.6], [65, 40], [79, 33.2], [85, -5.2], [100, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -7.6], [69, 40], [79, 33.2], [85, -5.2], [100, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [68, 2.88], [80, -7.44], [100, 0]]}
+      ]
+    },
+    "tidal_lock": {
+      "loop": false,
+      "frames": 100,
+      "speed": 1,
+      "tracks": [
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -14.22], [68, 69.52], [78, 79], [83, -10.27], [100, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [27, 0.72], [68, -3.52], [78, -4], [83, 0.52], [100, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [27, -0.3204], [68, 1.5664], [78, 1.78], [83, -0.2314], [100, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [27, -5.94], [68, 29.04], [78, 33], [83, -4.29], [100, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 4], [68, 198], [80, 347], [100, 360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 22.5], [68, -110], [78, -125], [83, 16.25], [100, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, 4], [68, -198], [80, -347], [100, -360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [27, -15.48], [68, 75.68], [78, 86], [83, -11.18], [100, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, 4], [68, 198], [80, 347], [100, 360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.84], [68, 77.44], [78, 88], [83, -11.44], [100, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -0.88122], [68, 4.308185], [78, 4.895665], [83, -0.636436], [100, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.84], [68, -77.44], [78, -88], [83, 11.44], [100, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.723101], [68, -3.53516], [78, -4.017227], [83, 0.522239], [100, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.84], [68, 77.44], [78, 88], [83, -11.44], [100, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -1.090479], [68, 5.33123], [78, 6.058216], [83, -0.787568], [100, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.84], [68, -77.44], [78, -88], [83, 11.44], [100, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.862607], [68, -4.21719], [78, -4.792261], [83, 0.622994], [100, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.84], [68, 77.44], [78, 88], [83, -11.44], [100, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, -0.392948], [68, 1.92108], [78, 2.183046], [83, -0.283796], [100, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.84], [68, -77.44], [78, -88], [83, 11.44], [100, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [27, 0.304582], [68, -1.48907], [78, -1.692125], [83, 0.219976], [100, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [69, 93], [80, 182], [100, 180]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [20, 2], [73, 6], [81, -1], [100, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.95], [67, -55], [78, -52.8], [100, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.32], [72, -2], [80, 0.58], [100, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.871], [78, -6.8585], [100, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.95], [67, 55], [78, 52.8], [100, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.32], [72, 2], [80, -0.58], [100, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.030104], [78, -4.849692], [100, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.95], [67, -55], [78, -52.8], [100, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.32], [72, -2], [80, 0.58], [100, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0], [78, 0], [100, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.95], [67, 55], [78, 52.8], [100, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.32], [72, 2], [80, -0.58], [100, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.030104], [78, 4.849692], [100, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.95], [67, -55], [78, -52.8], [100, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.32], [72, -2], [80, 0.58], [100, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.871], [78, 6.8585], [100, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.95], [67, 55], [78, 52.8], [100, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.32], [72, 2], [80, -0.58], [100, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.030104], [78, 4.849692], [100, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, -15.95], [67, -55], [78, -52.8], [100, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -1.32], [72, -2], [80, 0.58], [100, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0], [78, 0], [100, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [27, 15.95], [67, 55], [78, 52.8], [100, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 1.32], [72, 2], [80, -0.58], [100, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.030104], [78, -4.849692], [100, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [68, -48], [80, 4], [100, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -4.18], [61, 22], [79, 18.26], [85, -2.86], [100, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -4.18], [65, 22], [79, 18.26], [85, -2.86], [100, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -4.18], [69, 22], [79, 18.26], [85, -2.86], [100, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [68, 48], [80, -4], [100, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 4.18], [61, -22], [79, -18.26], [85, 2.86], [100, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 4.18], [65, -22], [79, -18.26], [85, 2.86], [100, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [68, 2.88], [80, -7.44], [100, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 4.18], [69, -22], [79, -18.26], [85, 2.86], [100, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [68, 2.88], [80, -7.44], [100, 0]]}
+      ]
+    },
+    "orbital_shear": {
+      "loop": false,
+      "frames": 110,
+      "speed": 1,
+      "tracks": [
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 16.02], [78, -78.32], [88, -89], [93, 11.57], [110, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [30, 0.72], [78, -3.52], [88, -4], [93, 0.52], [110, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [30, -0.2556], [78, 1.2496], [88, 1.42], [93, -0.1846], [110, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [30, -15.84], [78, 77.44], [88, 88], [93, -11.44], [110, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, -4], [78, -198], [90, -347], [110, -360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 14.94], [78, -73.04], [88, -83], [93, 10.79], [110, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, -4], [78, 198], [90, 347], [110, 360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [30, -25.74], [78, 125.84], [88, 143], [93, -18.59], [110, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, -4], [78, -198], [90, -347], [110, -360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -17.28], [78, 84.48], [88, 96], [93, -12.48], [110, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, 0.302132], [78, -1.477092], [88, -1.678514], [93, 0.218207], [110, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 17.28], [78, -84.48], [88, -96], [93, 12.48], [110, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, -0.24792], [78, 1.212055], [88, 1.377335], [93, -0.179054], [110, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -17.28], [78, 84.48], [88, 96], [93, -12.48], [110, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, 0.373878], [78, -1.82785], [88, -2.077103], [93, 0.270023], [110, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 17.28], [78, -84.48], [88, -96], [93, 12.48], [110, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, -0.295751], [78, 1.445894], [88, 1.643061], [93, -0.213598], [110, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -17.28], [78, 84.48], [88, 96], [93, -12.48], [110, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, 0.134725], [78, -0.658656], [88, -0.748473], [93, 0.097301], [110, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 17.28], [78, -84.48], [88, -96], [93, 12.48], [110, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [30, -0.104428], [78, 0.510538], [88, 0.580157], [93, -0.07542], [110, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [79, 132], [90, 182], [110, 180]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [20, 2], [83, 2], [91, -1], [110, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 33.64], [77, 116], [88, 111.36], [110, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [82, 4], [90, -1.16], [110, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -33.64], [77, -116], [88, -111.36], [110, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [82, -4], [90, 1.16], [110, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 33.64], [77, 116], [88, 111.36], [110, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [82, 4], [90, -1.16], [110, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -33.64], [77, -116], [88, -111.36], [110, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [82, -4], [90, 1.16], [110, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 33.64], [77, 116], [88, 111.36], [110, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [82, 4], [90, -1.16], [110, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -33.64], [77, -116], [88, -111.36], [110, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [82, -4], [90, 1.16], [110, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 33.64], [77, 116], [88, 111.36], [110, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 2.64], [82, 4], [90, -1.16], [110, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, -33.64], [77, -116], [88, -111.36], [110, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [82, -4], [90, 1.16], [110, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [78, -72], [90, 4], [110, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 9.12], [71, -48], [89, -39.84], [95, 6.24], [110, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [78, 2.88], [90, -7.44], [110, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 9.12], [75, -48], [89, -39.84], [95, 6.24], [110, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [78, 2.88], [90, -7.44], [110, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 9.12], [79, -48], [89, -39.84], [95, 6.24], [110, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [78, 2.88], [90, -7.44], [110, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [78, 72], [90, -4], [110, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -9.12], [71, 48], [89, 39.84], [95, -6.24], [110, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [78, 2.88], [90, -7.44], [110, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -9.12], [75, 48], [89, 39.84], [95, -6.24], [110, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [78, 2.88], [90, -7.44], [110, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -9.12], [79, 48], [89, 39.84], [95, -6.24], [110, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [78, 2.88], [90, -7.44], [110, 0]]}
+      ]
+    },
+    "court_verdict": {
+      "loop": false,
+      "frames": 120,
+      "speed": 1,
+      "tracks": [
+        {"group": "reliquary", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -17.82], [88, 87.12], [98, 99], [103, -12.87], [120, 0]]},
+        {"group": "reliquary", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [32, 1.44], [88, -7.04], [98, -8], [103, 1.04], [120, 0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [32, -0.36], [88, 1.76], [98, 2], [103, -0.26], [120, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [32, -22.14], [88, 108.24], [98, 123], [103, -15.99], [120, 0]]},
+        {"group": "meridian", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 4], [88, 198], [100, 347], [120, 360]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -20.88], [88, 102.08], [98, 116], [103, -15.08], [120, 0]]},
+        {"group": "horizon", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [19, 4], [88, -198], [100, -347], [120, -360]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [32, -13.86], [88, 67.76], [98, 77], [103, -10.01], [120, 0]]},
+        {"group": "fold_axis", "channel": "rotate", "axis": "+X", "keys": [[0, 0], [19, 4], [88, 198], [100, 347], [120, 360]]},
+        {"group": "space_fold_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -18.72], [88, 91.52], [98, 104], [103, -13.52], [120, 0]]},
+        {"group": "space_fold_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, 0.302132], [88, -1.477092], [98, -1.678514], [103, 0.218207], [120, 0]]},
+        {"group": "space_fold_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 18.72], [88, -91.52], [98, -104], [103, 13.52], [120, 0]]},
+        {"group": "space_fold_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, -0.24792], [88, 1.212055], [98, 1.377335], [103, -0.179054], [120, 0]]},
+        {"group": "space_fold_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -18.72], [88, 91.52], [98, 104], [103, -13.52], [120, 0]]},
+        {"group": "space_fold_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, 0.373878], [88, -1.82785], [98, -2.077103], [103, 0.270023], [120, 0]]},
+        {"group": "space_fold_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 18.72], [88, -91.52], [98, -104], [103, 13.52], [120, 0]]},
+        {"group": "space_fold_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, -0.295751], [88, 1.445894], [98, 1.643061], [103, -0.213598], [120, 0]]},
+        {"group": "space_fold_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -18.72], [88, 91.52], [98, 104], [103, -13.52], [120, 0]]},
+        {"group": "space_fold_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, 0.134725], [88, -0.658656], [98, -0.748473], [103, 0.097301], [120, 0]]},
+        {"group": "space_fold_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 18.72], [88, -91.52], [98, -104], [103, 13.52], [120, 0]]},
+        {"group": "space_fold_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [32, -0.104428], [88, 0.510538], [98, 0.580157], [103, -0.07542], [120, 0]]},
+        {"group": "zenith", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 15], [89, 172], [100, 182], [120, 180]]},
+        {"group": "zenith", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [20, 2], [93, 11], [101, -1], [120, 0]]},
+        {"group": "archon_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_0", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.871], [98, -6.8585], [120, 0]]},
+        {"group": "archon_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_1", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.030104], [98, -4.849692], [120, 0]]},
+        {"group": "archon_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_2", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0], [98, 0], [120, 0]]},
+        {"group": "archon_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_3", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.030104], [98, 4.849692], [120, 0]]},
+        {"group": "archon_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_4", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.871], [98, 6.8585], [120, 0]]},
+        {"group": "archon_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_5", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, -2.030104], [98, 4.849692], [120, 0]]},
+        {"group": "archon_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_6", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 0], [98, 0], [120, 0]]},
+        {"group": "archon_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 52.2], [87, 180], [98, 172.8], [120, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, -2.64], [92, -4], [100, 1.16], [120, 0]]},
+        {"group": "archon_7", "channel": "translate", "axis": "+X", "keys": [[0, 0], [23, 2.030104], [98, -4.849692], [120, 0]]},
+        {"group": "ephemeris_west", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, 14], [88, -81], [100, 4], [120, 0]]},
+        {"group": "verdict_west_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, 14.06], [81, -74], [99, -61.42], [105, 9.62], [120, 0]]},
+        {"group": "verdict_west_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [88, 2.88], [100, -12], [120, 0]]},
+        {"group": "verdict_west_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, 14.06], [85, -74], [99, -61.42], [105, 9.62], [120, 0]]},
+        {"group": "verdict_west_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [88, 2.88], [100, -12], [120, 0]]},
+        {"group": "verdict_west_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 14.06], [89, -74], [99, -61.42], [105, 9.62], [120, 0]]},
+        {"group": "verdict_west_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [88, 2.88], [100, -12], [120, 0]]},
+        {"group": "ephemeris_east", "channel": "rotate", "axis": "+Y", "keys": [[0, 0], [21, -14], [88, 81], [100, -4], [120, 0]]},
+        {"group": "verdict_east_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [17, -14.06], [81, 74], [99, 61.42], [105, -9.62], [120, 0]]},
+        {"group": "verdict_east_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, 3.7], [88, 2.88], [100, -12], [120, 0]]},
+        {"group": "verdict_east_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [21, -14.06], [85, 74], [99, 61.42], [105, -9.62], [120, 0]]},
+        {"group": "verdict_east_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [29, 3.7], [88, 2.88], [100, -12], [120, 0]]},
+        {"group": "verdict_east_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, -14.06], [89, 74], [99, 61.42], [105, -9.62], [120, 0]]},
+        {"group": "verdict_east_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 3.7], [88, 2.88], [100, -12], [120, 0]]}
       ]
     }
   },
@@ -932,15 +2096,15 @@
         0
       ],
       [
-        28,
+        42,
         1
       ],
       [
-        96,
+        144,
         2
       ],
       [
-        160,
+        240,
         2
       ]
     ],
@@ -968,15 +2132,19 @@
         0
       ],
       [
-        28,
+        25,
         1
       ],
       [
-        54,
-        0
+        57,
+        2
       ],
       [
-        88,
+        74,
+        1
+      ],
+      [
+        84,
         0
       ]
     ],
@@ -986,15 +2154,19 @@
         0
       ],
       [
-        30,
+        28,
         1
       ],
       [
-        70,
-        0
+        65,
+        2
       ],
       [
-        104,
+        82,
+        1
+      ],
+      [
+        92,
         0
       ]
     ],
@@ -1004,12 +2176,16 @@
         0
       ],
       [
-        28,
+        29,
         1
       ],
       [
-        64,
-        0
+        69,
+        2
+      ],
+      [
+        86,
+        1
       ],
       [
         96,
@@ -1022,15 +2198,19 @@
         0
       ],
       [
-        24,
+        29,
         1
       ],
       [
-        104,
-        0
+        69,
+        2
       ],
       [
-        120,
+        86,
+        1
+      ],
+      [
+        96,
         0
       ]
     ],
@@ -1051,6 +2231,116 @@
         120,
         0
       ]
+    ],
+    "exposed": [
+      [
+        0,
+        0
+      ],
+      [
+        14,
+        1
+      ],
+      [
+        21,
+        2
+      ],
+      [
+        38,
+        1
+      ],
+      [
+        48,
+        0
+      ]
+    ],
+    "mirror_plane": [
+      [
+        0,
+        0
+      ],
+      [
+        30,
+        1
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        90,
+        1
+      ],
+      [
+        100,
+        0
+      ]
+    ],
+    "tidal_lock": [
+      [
+        0,
+        0
+      ],
+      [
+        30,
+        1
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        90,
+        1
+      ],
+      [
+        100,
+        0
+      ]
+    ],
+    "orbital_shear": [
+      [
+        0,
+        0
+      ],
+      [
+        33,
+        1
+      ],
+      [
+        83,
+        2
+      ],
+      [
+        100,
+        1
+      ],
+      [
+        110,
+        0
+      ]
+    ],
+    "court_verdict": [
+      [
+        0,
+        0
+      ],
+      [
+        36,
+        1
+      ],
+      [
+        93,
+        2
+      ],
+      [
+        110,
+        1
+      ],
+      [
+        120,
+        0
+      ]
     ]
   },
   "emissive_groups": [
@@ -1063,7 +2353,25 @@
     "fold_axis_stratum_0__glow",
     "fold_axis_stratum_1__glow",
     "fold_axis_stratum_2__glow",
-    "ecliptic__glow"
+    "ecliptic__glow",
+    "reliquary__glow",
+    "zenith__glow",
+    "archon_0__glow",
+    "archon_1__glow",
+    "archon_2__glow",
+    "archon_3__glow",
+    "archon_4__glow",
+    "archon_5__glow",
+    "archon_6__glow",
+    "archon_7__glow",
+    "ephemeris_west__glow",
+    "verdict_west_0__glow",
+    "verdict_west_1__glow",
+    "verdict_west_2__glow",
+    "ephemeris_east__glow",
+    "verdict_east_0__glow",
+    "verdict_east_1__glow",
+    "verdict_east_2__glow"
   ],
   "emissive_uv_offsets": {
     "cold_light__emissive": [

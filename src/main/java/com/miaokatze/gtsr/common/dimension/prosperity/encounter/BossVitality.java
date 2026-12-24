@@ -3,16 +3,17 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
-/** One layer and four equal phases for the four endgame encounters. */
+/** One layer and four equal phases for the endgame encounters. */
 public final class BossVitality {
 
     public static final int LAYER = 1000;
-    public static final int FOUNDRY = 50 * LAYER;
-    public static final int HIVE = 80 * LAYER;
-    public static final int KING = 120 * LAYER;
+    public static final int FOUNDRY = 100 * LAYER;
+    public static final int HIVE = 160 * LAYER;
+    public static final int KING = 240 * LAYER;
     public static final int MIMETIC = 999 * LAYER;
+    public static final int COURT = 9999 * LAYER;
     public static final int SHIFT_TICKS = 60;
-    public static final float RANGED_CAP = 30F;
+    public static final float RANGED_CAP = 20F;
 
     private BossVitality() {}
 
@@ -38,6 +39,7 @@ public final class BossVitality {
     /** King saves before v5 had an unequal first phase. Preserve progress within that phase. */
     public static float migrateKing(float oldHealth, int schema) {
         if (!(oldHealth > 0)) return 0;
+        if (schema >= 5) return Math.min(KING, schema == 5 ? oldHealth * 2 : oldHealth);
         float old = schema == 0 ? oldHealth * 3 : oldHealth;
         if (schema < 4) old = old > 1500 ? 2400 + (old - 1500) * .4F : old * 1.6F;
         return Math.min(KING, old > 2400 ? KING * .75F + (old - 2400) * (KING / 2400F) : old * (KING / 3200F));

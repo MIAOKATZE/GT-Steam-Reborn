@@ -23,6 +23,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.config.Config;
 
 import ic2.api.item.ElectricItem;
@@ -34,7 +35,17 @@ public final class SpacetimeTravel {
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
     private static final java.util.Set<UUID> TRANSFERRING = new java.util.HashSet<>();
 
+    private static final int[][] LANDING_OFFSETS = landingOffsets();
+
     private SpacetimeTravel() {}
+
+    private static int[][] landingOffsets() {
+        java.util.List<int[]> offsets = new java.util.ArrayList<>();
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dy = -4; dy <= 4; dy++) for (int dz = -4; dz <= 4; dz++) offsets.add(new int[] { dx, dy, dz });
+        offsets.sort(java.util.Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1] + o[2] * o[2]));
+        return offsets.toArray(new int[offsets.size()][]);
+    }
 
     public static void init() {
         AnchorIntent.init();
@@ -98,6 +109,10 @@ public final class SpacetimeTravel {
 
     public static boolean recall(EntityPlayerMP p, ItemStack stack) {
         if (!eligible(p)) return false;
+        if (FictionTimeline.confined(p.worldObj)) {
+            message(p, "confined");
+            return false;
+        }
         if (!stack.hasTagCompound() || !stack.getTagCompound()
             .hasKey("gtsrAnchor", 10)) {
             message(p, "unmarked");
@@ -233,6 +248,8 @@ public final class SpacetimeTravel {
     }
 
     private static double[] findProsperityLanding(WorldServer world, EntityPlayerMP player) {
+        net.minecraft.util.ChunkCoordinates arena = FictionTimeline.arenaSpawn(world);
+        if (arena != null) return safeLanding(world, player, arena.posX + .5, arena.posY, arena.posZ + .5);
         java.util.List<int[]> columns = new java.util.ArrayList<>();
         for (int x = -32; x <= 32; x++) for (int z = -32; z <= 32; z++) {
             if (x * x + z * z <= 32 * 32) columns.add(new int[] { x, z });
@@ -294,19 +311,32 @@ public final class SpacetimeTravel {
         return DimensionManager.getWorld(dim);
     }
 
+    /** Use the same collision, lava and headroom checks as anchor travel, without charging or changing an anchor. */
+    public static boolean returnToArena(EntityPlayerMP player, WorldServer world, int x, int y, int z, long deadline) {
+        if (!FictionTimeline.confined(world) || player.playerNetServerHandler == null || !player.isEntityAlive())
+            return false;
+        if (player.ridingEntity != null) player.mountEntity(null);
+        if (player.riddenByEntity != null) player.riddenByEntity.mountEntity(null);
+        if (!eligible(player)) return false;
+        double[] landing = safeLanding(world, player, x + .5, y, z + .5, deadline);
+        if (landing == null) return false;
+        move(player, world, landing, player.rotationYaw, player.rotationPitch);
+        return true;
+    }
+
     static double[] safeLanding(WorldServer w, EntityPlayerMP player, double x, double y, double z) {
+        return safeLanding(w, player, x, y, z, System.nanoTime() + 250000000L);
+    }
+
+    private static double[] safeLanding(WorldServer w, EntityPlayerMP player, double x, double y, double z,
+        long deadline) {
         int bx = MathHelper.floor_double(x), by = MathHelper.floor_double(y), bz = MathHelper.floor_double(z);
         // Include one-block hazard margin; no more than four chunks for this eleven-block footprint.
         for (int cx = (bx - 5) >> 4; cx <= (bx + 5) >> 4; cx++)
             for (int cz = (bz - 5) >> 4; cz <= (bz + 5) >> 4; cz++) {
                 w.theChunkProviderServer.loadChunk(cx, cz);
             }
-        long deadline = System.nanoTime() + 250000000L;
-        java.util.List<int[]> offsets = new java.util.ArrayList<>();
-        for (int dx = -4; dx <= 4; dx++)
-            for (int dy = -4; dy <= 4; dy++) for (int dz = -4; dz <= 4; dz++) offsets.add(new int[] { dx, dy, dz });
-        offsets.sort(java.util.Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1] + o[2] * o[2]));
-        for (int[] o : offsets) {
+        for (int[] o : LANDING_OFFSETS) {
             if (System.nanoTime() > deadline) return null;
             double px = x + o[0], py = y + o[1], pz = z + o[2];
             if (safe(w, player, px, py, pz)) return new double[] { px, py, pz };
@@ -361,7 +391,12 @@ public final class SpacetimeTravel {
         if (!eligible(p)) throw new IllegalStateException("Player cannot transfer");
         if (!TRANSFERRING.add(p.getUniqueID())) throw new IllegalStateException("Transfer in progress");
         try {
-            if (p.dimension != w.provider.dimensionId) MinecraftServer.getServer()
+            // Forge's 1.7.10 teleporter skips destination insertion when leaving the End.
+            if (p.dimension == 1 && p.dimension != w.provider.dimensionId) {
+                if (!gregtech.api.util.GTUtility
+                    .moveEntityToDimensionAtCoords(p, w.provider.dimensionId, point[0], point[1], point[2]))
+                    throw new IllegalStateException("Failed to leave the End");
+            } else if (p.dimension != w.provider.dimensionId) MinecraftServer.getServer()
                 .getConfigurationManager()
                 .transferPlayerToDimension(p, w.provider.dimensionId, new ExactTeleporter(w, point, yaw, pitch));
             p.playerNetServerHandler.setPlayerLocation(point[0], point[1], point[2], yaw, pitch);

@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0-entity",
   "canonical_code": "DO-02",
-  "name": "拟模因实体",
+  "name": "逆模因实体",
   "units": "block; OBJ vertices and pivots already in blocks; do not scale by 1/16",
   "up_axis": "+Y",
   "forward_axis": "-Z",
@@ -46,9 +46,9 @@
       "name": "cognition_0",
       "parent": "body",
       "pivot": [
-        0.3201008850055784,
-        19.8844797065874,
-        -8.361438478406328
+        0.447821138,
+        19.83838711,
+        -8.821317595
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -60,9 +60,9 @@
       "name": "cognition_0_mass_0",
       "parent": "cognition_0",
       "pivot": [
-        -0.04226609931502465,
-        35.429952157881914,
-        -5.860716469275212
+        -0.059130273,
+        41.586503069,
+        -6.183055875
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -74,9 +74,9 @@
       "name": "cognition_0_membrane_0",
       "parent": "cognition_0_mass_0",
       "pivot": [
-        -0.04226609931502465,
-        35.429952157881914,
-        -5.860716469275212
+        -0.059130273,
+        41.586503069,
+        -6.183055875
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -88,9 +88,9 @@
       "name": "cognition_0_mass_1",
       "parent": "cognition_0",
       "pivot": [
-        -15.087555288808371,
-        21.453799195299343,
-        -6.473286621763628
+        -21.107489849,
+        22.033865074,
+        -6.829317386
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -102,9 +102,9 @@
       "name": "cognition_0_membrane_1",
       "parent": "cognition_0_mass_1",
       "pivot": [
-        -15.087555288808371,
-        21.453799195299343,
-        -6.473286621763628
+        -21.107489849,
+        22.033865074,
+        -6.829317386
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -116,9 +116,9 @@
       "name": "cognition_0_mass_2",
       "parent": "cognition_0",
       "pivot": [
-        -4.717791023915484,
-        5.010574684965793,
-        -10.18112949307936
+        -6.600189642,
+        -0.970206016,
+        -10.741091615
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -130,9 +130,9 @@
       "name": "cognition_0_membrane_2",
       "parent": "cognition_0_mass_2",
       "pivot": [
-        -4.717791023915484,
-        5.010574684965793,
-        -10.18112949307936
+        -6.600189642,
+        -0.970206016,
+        -10.741091615
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -144,9 +144,9 @@
       "name": "cognition_0_mass_3",
       "parent": "cognition_0",
       "pivot": [
-        15.856356011416182,
-        20.45906386680902,
-        -9.923714132383575
+        22.18304206,
+        20.64223035,
+        -10.46951841
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -158,9 +158,9 @@
       "name": "cognition_0_membrane_3",
       "parent": "cognition_0_mass_3",
       "pivot": [
-        15.856356011416182,
-        20.45906386680902,
-        -9.923714132383575
+        22.18304206,
+        20.64223035,
+        -10.46951841
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -172,9 +172,9 @@
       "name": "cognition_1",
       "parent": "body",
       "pivot": [
-        -1.0101990378510706,
-        21.119758206382855,
-        -4.37053870983638
+        -1.401146065,
+        21.553104632,
+        -4.610918339
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -186,9 +186,9 @@
       "name": "cognition_1_mass_0",
       "parent": "cognition_1",
       "pivot": [
-        -4.29451738279019,
-        35.4556501702859,
-        -7.307827832269397
+        -5.95649561,
+        41.436986786,
+        -7.709758363
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -200,9 +200,9 @@
       "name": "cognition_1_membrane_0",
       "parent": "cognition_1_mass_0",
       "pivot": [
-        -4.29451738279019,
-        35.4556501702859,
-        -7.307827832269397
+        -5.95649561,
+        41.436986786,
+        -7.709758363
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -214,9 +214,9 @@
       "name": "cognition_1_mass_1",
       "parent": "cognition_1",
       "pivot": [
-        -15.705333782454945,
-        19.770415163408508,
-        -5.964783578200749
+        -21.783297956,
+        19.681565832,
+        -6.292846675
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -228,9 +228,9 @@
       "name": "cognition_1_membrane_1",
       "parent": "cognition_1_mass_1",
       "pivot": [
-        -15.705333782454945,
-        19.770415163408508,
-        -5.964783578200749
+        -21.783297956,
+        19.681565832,
+        -6.292846675
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -242,9 +242,9 @@
       "name": "cognition_1_mass_2",
       "parent": "cognition_1",
       "pivot": [
-        -3.135887394324955,
-        6.393743463053351,
-        -2.0389730758471125
+        -4.349475816,
+        1.128122183,
+        -2.151116595
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -256,9 +256,9 @@
       "name": "cognition_1_membrane_2",
       "parent": "cognition_1_mass_2",
       "pivot": [
-        -3.135887394324955,
-        6.393743463053351,
-        -2.0389730758471125
+        -4.349475816,
+        1.128122183,
+        -2.151116595
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -270,9 +270,9 @@
       "name": "cognition_1_mass_3",
       "parent": "cognition_1",
       "pivot": [
-        13.401957322342685,
-        24.570718736280142,
-        -3.18214708766084
+        18.588514806,
+        26.339586887,
+        -3.357165177
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -284,9 +284,9 @@
       "name": "cognition_1_membrane_3",
       "parent": "cognition_1_mass_3",
       "pivot": [
-        13.401957322342685,
-        24.570718736280142,
-        -3.18214708766084
+        18.588514806,
+        26.339586887,
+        -3.357165177
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -298,9 +298,9 @@
       "name": "cognition_2",
       "parent": "body",
       "pivot": [
-        0.3201008850055784,
-        19.8844797065874,
-        -0.3796389412664328
+        0.440138717,
+        19.841159597,
+        -0.400519083
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -312,9 +312,9 @@
       "name": "cognition_2_mass_0",
       "parent": "cognition_2",
       "pivot": [
-        -0.9547042595662735,
-        33.870662998147104,
-        2.5215151935585123
+        -1.312718357,
+        39.072161622,
+        2.660198529
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -326,9 +326,9 @@
       "name": "cognition_2_membrane_0",
       "parent": "cognition_2_mass_0",
       "pivot": [
-        -0.9547042595662735,
-        33.870662998147104,
-        2.5215151935585123
+        -1.312718357,
+        39.072161622,
+        2.660198529
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -340,9 +340,9 @@
       "name": "cognition_2_mass_1",
       "parent": "cognition_2",
       "pivot": [
-        -13.685031515623635,
-        20.497557641074042,
-        1.7446642744870036
+        -18.816918334,
+        20.684141756,
+        1.84062081
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -354,9 +354,9 @@
       "name": "cognition_2_membrane_1",
       "parent": "cognition_2_mass_1",
       "pivot": [
-        -13.685031515623635,
-        20.497557641074042,
-        1.7446642744870036
+        -18.816918334,
+        20.684141756,
+        1.84062081
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -368,9 +368,9 @@
       "name": "cognition_2_mass_2",
       "parent": "cognition_2",
       "pivot": [
-        -3.765704424576536,
-        6.22598055833097,
-        -2.4496121922653473
+        -5.177843584,
+        1.060723268,
+        -2.584340863
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -382,9 +382,9 @@
       "name": "cognition_2_membrane_2",
       "parent": "cognition_2_mass_2",
       "pivot": [
-        -3.765704424576536,
-        6.22598055833097,
-        -2.4496121922653473
+        -5.177843584,
+        1.060723268,
+        -2.584340863
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -396,9 +396,9 @@
       "name": "cognition_2_mass_3",
       "parent": "cognition_2",
       "pivot": [
-        14.340506369483633,
-        21.37976462869958,
-        -2.096304600367403
+        19.718196258,
+        21.897176364,
+        -2.211601353
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -410,9 +410,9 @@
       "name": "cognition_2_membrane_3",
       "parent": "cognition_2_mass_3",
       "pivot": [
-        14.340506369483633,
-        21.37976462869958,
-        -2.096304600367403
+        19.718196258,
+        21.897176364,
+        -2.211601353
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -424,9 +424,9 @@
       "name": "cognition_3",
       "parent": "body",
       "pivot": [
-        -1.0101990378510706,
-        21.119758206382855,
-        3.611260827303515
+        -1.376901289,
+        21.526230435,
+        3.809880173
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -438,9 +438,9 @@
       "name": "cognition_3_mass_0",
       "parent": "cognition_3",
       "pivot": [
-        -5.082402931390833,
-        33.652912493805374,
-        0.28787381362087955
+        -6.927315195,
+        38.608919729,
+        0.303706873
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -452,9 +452,9 @@
       "name": "cognition_3_membrane_0",
       "parent": "cognition_3_mass_0",
       "pivot": [
-        -5.082402931390833,
-        33.652912493805374,
-        0.28787381362087955
+        -6.927315195,
+        38.608919729,
+        0.303706873
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -466,9 +466,9 @@
       "name": "cognition_3_mass_1",
       "parent": "cognition_3",
       "pivot": [
-        -14.143400839612246,
-        18.91658269026967,
-        1.9529948671346113
+        -19.277455344,
+        18.523302207,
+        2.060409585
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -480,9 +480,9 @@
       "name": "cognition_3_membrane_1",
       "parent": "cognition_3_mass_1",
       "pivot": [
-        -14.143400839612246,
-        18.91658269026967,
-        1.9529948671346113
+        -19.277455344,
+        18.523302207,
+        2.060409585
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -494,9 +494,9 @@
       "name": "cognition_3_mass_2",
       "parent": "cognition_3",
       "pivot": [
-        -2.2404145387188046,
-        7.773766291925261,
-        6.248838989388714
+        -3.053685016,
+        3.335643456,
+        6.592525134
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -508,9 +508,9 @@
       "name": "cognition_3_membrane_2",
       "parent": "cognition_3_mass_2",
       "pivot": [
-        -2.2404145387188046,
-        7.773766291925261,
-        6.248838989388714
+        -3.053685016,
+        3.335643456,
+        6.592525134
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -522,9 +522,9 @@
       "name": "cognition_3_mass_3",
       "parent": "cognition_3",
       "pivot": [
-        11.699541426706212,
-        25.353989511567267,
-        4.769244488792746
+        15.946474965,
+        27.297487704,
+        5.031552936
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -536,9 +536,9 @@
       "name": "cognition_3_membrane_3",
       "parent": "cognition_3_mass_3",
       "pivot": [
-        11.699541426706212,
-        25.353989511567267,
-        4.769244488792746
+        15.946474965,
+        27.297487704,
+        5.031552936
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -550,9 +550,9 @@
       "name": "cognition_4",
       "parent": "body",
       "pivot": [
-        0.3201008850055784,
-        19.8844797065874,
-        7.60216059587346
+        0.432456296,
+        19.843932084,
+        8.020279429
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -564,9 +564,9 @@
       "name": "cognition_4_mass_0",
       "parent": "cognition_4",
       "pivot": [
-        -0.8406493040338149,
-        32.206954350930545,
-        10.657083306596022
+        -1.13571721,
+        36.491595328,
+        11.243222888
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -578,9 +578,9 @@
       "name": "cognition_4_membrane_0",
       "parent": "cognition_4_mass_0",
       "pivot": [
-        -0.8406493040338149,
-        32.206954350930545,
-        10.657083306596022
+        -1.13571721,
+        36.491595328,
+        11.243222888
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -592,9 +592,9 @@
       "name": "cognition_4_mass_1",
       "parent": "cognition_4",
       "pivot": [
-        -11.998521994391018,
-        20.562618473067012,
-        9.9879621443166
+        -16.210003214,
+        20.760097557,
+        10.537300062
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -606,9 +606,9 @@
       "name": "cognition_4_membrane_1",
       "parent": "cognition_4_mass_1",
       "pivot": [
-        -11.998521994391018,
-        20.562618473067012,
-        9.9879621443166
+        -16.210003214,
+        20.760097557,
+        10.537300062
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -620,9 +620,9 @@
       "name": "cognition_4_mass_2",
       "parent": "cognition_4",
       "pivot": [
-        -3.785911585928979,
-        7.907290286228681,
-        5.580053515983891
+        -5.114766553,
+        3.662749177,
+        5.886956459
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -634,9 +634,9 @@
       "name": "cognition_4_membrane_2",
       "parent": "cognition_4_mass_2",
       "pivot": [
-        -3.785911585928979,
-        7.907290286228681,
-        5.580053515983891
+        -5.114766553,
+        3.662749177,
+        5.886956459
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -648,9 +648,9 @@
       "name": "cognition_4_mass_3",
       "parent": "cognition_4",
       "pivot": [
-        12.690091580111828,
-        21.27270572238494,
-        5.68412116477643
+        17.144313725,
+        21.719425431,
+        5.996747829
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -662,9 +662,9 @@
       "name": "cognition_4_membrane_3",
       "parent": "cognition_4_mass_3",
       "pivot": [
-        12.690091580111828,
-        21.27270572238494,
-        5.68412116477643
+        17.144313725,
+        21.719425431,
+        5.996747829
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -676,9 +676,9 @@
       "name": "cognition_0_mass_0__glow",
       "parent": "cognition_0_mass_0",
       "pivot": [
-        -0.04226609931502465,
-        35.429952157881914,
-        -5.860716469275212
+        -0.059130273,
+        41.586503069,
+        -6.183055875
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -690,9 +690,9 @@
       "name": "cognition_1_mass_1__glow",
       "parent": "cognition_1_mass_1",
       "pivot": [
-        -15.705333782454945,
-        19.770415163408508,
-        -5.964783578200749
+        -21.783297956,
+        19.681565832,
+        -6.292846675
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -704,9 +704,9 @@
       "name": "cognition_2_mass_2__glow",
       "parent": "cognition_2_mass_2",
       "pivot": [
-        -3.765704424576536,
-        6.22598055833097,
-        -2.4496121922653473
+        -5.177843584,
+        1.060723268,
+        -2.584340863
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -718,9 +718,9 @@
       "name": "cognition_3_mass_3__glow",
       "parent": "cognition_3_mass_3",
       "pivot": [
-        11.699541426706212,
-        25.353989511567267,
-        4.769244488792746
+        15.946474965,
+        27.297487704,
+        5.031552936
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -732,9 +732,9 @@
       "name": "cognition_4_mass_0__glow",
       "parent": "cognition_4_mass_0",
       "pivot": [
-        -0.8406493040338149,
-        32.206954350930545,
-        10.657083306596022
+        -1.13571721,
+        36.491595328,
+        11.243222888
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -748,7 +748,7 @@
       "pivot": [
         0.0,
         20.0,
-        -8.0
+        -8.688
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -762,7 +762,7 @@
       "pivot": [
         0.0,
         20.0,
-        -8.0
+        -8.688
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -776,8 +776,8 @@
       "parent": "aperture",
       "pivot": [
         0.0,
-        27.42,
-        -9.05
+        31.6498,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -790,8 +790,8 @@
       "parent": "shutter_0",
       "pivot": [
         0.0,
-        27.42,
-        -9.05
+        31.6498,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -804,9 +804,9 @@
       "name": "shutter_1",
       "parent": "aperture",
       "pivot": [
-        5.24673,
-        25.24673,
-        -9.05
+        8.237649823,
+        28.237649823,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -818,9 +818,9 @@
       "name": "shutter_1__glow",
       "parent": "shutter_1",
       "pivot": [
-        5.24673,
-        25.24673,
-        -9.05
+        8.237649823,
+        28.237649823,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -833,9 +833,9 @@
       "name": "shutter_2",
       "parent": "aperture",
       "pivot": [
-        7.42,
+        11.6498,
         20.0,
-        -9.05
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -847,9 +847,9 @@
       "name": "shutter_2__glow",
       "parent": "shutter_2",
       "pivot": [
-        7.42,
+        11.6498,
         20.0,
-        -9.05
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -862,9 +862,9 @@
       "name": "shutter_3",
       "parent": "aperture",
       "pivot": [
-        5.24673,
-        14.75327,
-        -9.05
+        8.237649823,
+        11.762350177,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -876,9 +876,9 @@
       "name": "shutter_3__glow",
       "parent": "shutter_3",
       "pivot": [
-        5.24673,
-        14.75327,
-        -9.05
+        8.237649823,
+        11.762350177,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -892,8 +892,8 @@
       "parent": "aperture",
       "pivot": [
         0.0,
-        12.58,
-        -9.05
+        8.3502,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -906,8 +906,8 @@
       "parent": "shutter_4",
       "pivot": [
         0.0,
-        12.58,
-        -9.05
+        8.3502,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -920,9 +920,9 @@
       "name": "shutter_5",
       "parent": "aperture",
       "pivot": [
-        -5.24673,
-        14.75327,
-        -9.05
+        -8.237649823,
+        11.762350177,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -934,9 +934,9 @@
       "name": "shutter_5__glow",
       "parent": "shutter_5",
       "pivot": [
-        -5.24673,
-        14.75327,
-        -9.05
+        -8.237649823,
+        11.762350177,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -949,9 +949,9 @@
       "name": "shutter_6",
       "parent": "aperture",
       "pivot": [
-        -7.42,
+        -11.6498,
         20.0,
-        -9.05
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -963,9 +963,9 @@
       "name": "shutter_6__glow",
       "parent": "shutter_6",
       "pivot": [
-        -7.42,
+        -11.6498,
         20.0,
-        -9.05
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -978,9 +978,9 @@
       "name": "shutter_7",
       "parent": "aperture",
       "pivot": [
-        -5.24673,
-        25.24673,
-        -9.05
+        -8.237649823,
+        28.237649823,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -992,9 +992,9 @@
       "name": "shutter_7__glow",
       "parent": "shutter_7",
       "pivot": [
-        -5.24673,
-        25.24673,
-        -9.05
+        -8.237649823,
+        28.237649823,
+        -9.8283
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -1437,92 +1437,92 @@
     },
     "death_a": {
       "loop": false,
-      "frames": 140,
+      "frames": 240,
       "speed": 1.0,
       "tracks": [
-        {"group": "cognition_0_mass_0", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_0_mass_0", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -3.6488226455496657], [140, -6.385439629711915]], "axis": "+Y"},
-        {"group": "cognition_0_mass_0", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 0.3455028269757285], [140, 0.5758380449595475]], "axis": "+X"},
-        {"group": "cognition_0_mass_0", "channel": "visible", "keys": [[0, 1], [104, 0], [140, 0]]},
-        {"group": "cognition_0_mass_1", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_0_mass_1", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -3.6488226455496657], [140, -6.385439629711915]], "axis": "+Y"},
-        {"group": "cognition_0_mass_1", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -2.828120590658481], [140, -4.713534317764134]], "axis": "+X"},
-        {"group": "cognition_0_mass_1", "channel": "visible", "keys": [[0, 1], [110, 0], [140, 0]]},
-        {"group": "cognition_0_mass_2", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_0_mass_2", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -3.6488226455496657], [140, -6.385439629711915]], "axis": "+Y"},
-        {"group": "cognition_0_mass_2", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -0.4434958653067848], [140, -0.7391597755113081]], "axis": "+X"},
-        {"group": "cognition_0_mass_2", "channel": "visible", "keys": [[0, 1], [116, 0], [140, 0]]},
-        {"group": "cognition_0_mass_3", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_0_mass_3", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -3.6488226455496657], [140, -6.385439629711915]], "axis": "+Y"},
-        {"group": "cognition_0_mass_3", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 2.8311412675141114], [140, 4.7185687791901865]], "axis": "+X"},
-        {"group": "cognition_0_mass_3", "channel": "visible", "keys": [[0, 1], [122, 0], [140, 0]]},
-        {"group": "cognition_1_mass_0", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_1_mass_0", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.104925476243373], [140, -6.841542460405623]], "axis": "+Y"},
-        {"group": "cognition_1_mass_0", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -0.19736857851123762], [140, -0.32894763085206274]], "axis": "+X"},
-        {"group": "cognition_1_mass_0", "channel": "visible", "keys": [[0, 1], [110, 0], [140, 0]]},
-        {"group": "cognition_1_mass_1", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_1_mass_1", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.104925476243373], [140, -6.841542460405623]], "axis": "+Y"},
-        {"group": "cognition_1_mass_1", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -2.8083045564318674], [140, -4.680507594053113]], "axis": "+X"},
-        {"group": "cognition_1_mass_1", "channel": "visible", "keys": [[0, 1], [116, 0], [140, 0]]},
-        {"group": "cognition_1_mass_2", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_1_mass_2", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.104925476243373], [140, -6.841542460405623]], "axis": "+Y"},
-        {"group": "cognition_1_mass_2", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 0.09874444170151742], [140, 0.164574069502529]], "axis": "+X"},
-        {"group": "cognition_1_mass_2", "channel": "visible", "keys": [[0, 1], [122, 0], [140, 0]]},
-        {"group": "cognition_1_mass_3", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_1_mass_3", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.104925476243373], [140, -6.841542460405623]], "axis": "+Y"},
-        {"group": "cognition_1_mass_3", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 2.8018589613562908], [140, 4.669764935593817]], "axis": "+X"},
-        {"group": "cognition_1_mass_3", "channel": "visible", "keys": [[0, 1], [128, 0], [140, 0]]},
-        {"group": "cognition_2_mass_0", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_2_mass_0", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.561028306937082], [140, -7.2976452910993315]], "axis": "+Y"},
-        {"group": "cognition_2_mass_0", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 0.19691557994496317], [140, 0.32819263324160525]], "axis": "+X"},
-        {"group": "cognition_2_mass_0", "channel": "visible", "keys": [[0, 1], [116, 0], [140, 0]]},
-        {"group": "cognition_2_mass_1", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_2_mass_1", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.561028306937082], [140, -7.2976452910993315]], "axis": "+Y"},
-        {"group": "cognition_2_mass_1", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -2.8224704917073975], [140, -4.704117486178996]], "axis": "+X"},
-        {"group": "cognition_2_mass_1", "channel": "visible", "keys": [[0, 1], [122, 0], [140, 0]]},
-        {"group": "cognition_2_mass_2", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_2_mass_2", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.561028306937082], [140, -7.2976452910993315]], "axis": "+Y"},
-        {"group": "cognition_2_mass_2", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -0.2950734442312498], [140, -0.4917890737187497]], "axis": "+X"},
-        {"group": "cognition_2_mass_2", "channel": "visible", "keys": [[0, 1], [128, 0], [140, 0]]},
-        {"group": "cognition_2_mass_3", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_2_mass_3", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -4.561028306937082], [140, -7.2976452910993315]], "axis": "+Y"},
-        {"group": "cognition_2_mass_3", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 2.822900433116387], [140, 4.704834055193977]], "axis": "+X"},
-        {"group": "cognition_2_mass_3", "channel": "visible", "keys": [[0, 1], [104, 0], [140, 0]]},
-        {"group": "cognition_3_mass_0", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_3_mass_0", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.01713113763079], [140, -7.7537481217930395]], "axis": "+Y"},
-        {"group": "cognition_3_mass_0", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -0.3918483442510098], [140, -0.6530805737516829]], "axis": "+X"},
-        {"group": "cognition_3_mass_0", "channel": "visible", "keys": [[0, 1], [122, 0], [140, 0]]},
-        {"group": "cognition_3_mass_1", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_3_mass_1", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.01713113763079], [140, -7.7537481217930395]], "axis": "+Y"},
-        {"group": "cognition_3_mass_1", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -2.763817029672431], [140, -4.606361716120718]], "axis": "+X"},
-        {"group": "cognition_3_mass_1", "channel": "visible", "keys": [[0, 1], [128, 0], [140, 0]]},
-        {"group": "cognition_3_mass_2", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_3_mass_2", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.01713113763079], [140, -7.7537481217930395]], "axis": "+Y"},
-        {"group": "cognition_3_mass_2", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 0.2943047541226044], [140, 0.49050792353767386]], "axis": "+X"},
-        {"group": "cognition_3_mass_2", "channel": "visible", "keys": [[0, 1], [104, 0], [140, 0]]},
-        {"group": "cognition_3_mass_3", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_3_mass_3", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.01713113763079], [140, -7.7537481217930395]], "axis": "+Y"},
-        {"group": "cognition_3_mass_3", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 2.7540201025672353], [140, 4.5900335042787255]], "axis": "+X"},
-        {"group": "cognition_3_mass_3", "channel": "visible", "keys": [[0, 1], [110, 0], [140, 0]]},
-        {"group": "cognition_4_mass_0", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_4_mass_0", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.473233968324498], [140, -8.209850952486747]], "axis": "+Y"},
-        {"group": "cognition_4_mass_0", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 0.2446753691571335], [140, 0.4077922819285559]], "axis": "+X"},
-        {"group": "cognition_4_mass_0", "channel": "visible", "keys": [[0, 1], [128, 0], [140, 0]]},
-        {"group": "cognition_4_mass_1", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_4_mass_1", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.473233968324498], [140, -8.209850952486747]], "axis": "+Y"},
-        {"group": "cognition_4_mass_1", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -2.8056248713424052], [140, -4.676041452237342]], "axis": "+X"},
-        {"group": "cognition_4_mass_1", "channel": "visible", "keys": [[0, 1], [104, 0], [140, 0]]},
-        {"group": "cognition_4_mass_2", "channel": "rotate", "keys": [[0, 0], [32, 9], [96, 72], [140, 130]], "axis": "+Z"},
-        {"group": "cognition_4_mass_2", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.473233968324498], [140, -8.209850952486747]], "axis": "+Y"},
-        {"group": "cognition_4_mass_2", "channel": "translate", "keys": [[0, 0], [32, 0], [96, -0.34212807609161455], [140, -0.5702134601526909]], "axis": "+X"},
-        {"group": "cognition_4_mass_2", "channel": "visible", "keys": [[0, 1], [110, 0], [140, 0]]},
-        {"group": "cognition_4_mass_3", "channel": "rotate", "keys": [[0, 0], [32, -9], [96, -72], [140, -130]], "axis": "+Z"},
-        {"group": "cognition_4_mass_3", "channel": "translate", "keys": [[0, 0.0], [32, 0.13683084920811248], [96, -5.473233968324498], [140, -8.209850952486747]], "axis": "+Y"},
-        {"group": "cognition_4_mass_3", "channel": "translate", "keys": [[0, 0], [32, 0], [96, 2.806907453265579], [140, 4.6781790887759644]], "axis": "+X"},
-        {"group": "cognition_4_mass_3", "channel": "visible", "keys": [[0, 1], [116, 0], [140, 0]]},
-        {"group": "aperture", "channel": "visible", "axis": "+Z", "keys": [[0.0, 1.0], [74.2, 0.0], [140.0, 0.0]]},
-        {"group": "aperture", "channel": "rotate", "axis": "+Z", "keys": [[0.0, 0.0], [74.2, 252.0], [140.0, 360.0]]},
-        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [32, 0], [64, 1.25], [105, 1.5], [120, 0], [140, 0]]}
+        {"group": "cognition_0_mass_0", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_0_mass_0", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -3.6488226455496657], [240, -6.385439629711915]], "axis": "+Y"},
+        {"group": "cognition_0_mass_0", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 0.3455028269757285], [240, 0.5758380449595475]], "axis": "+X"},
+        {"group": "cognition_0_mass_0", "channel": "visible", "keys": [[0, 1], [178.285714, 0], [240, 0]]},
+        {"group": "cognition_0_mass_1", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_0_mass_1", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -3.6488226455496657], [240, -6.385439629711915]], "axis": "+Y"},
+        {"group": "cognition_0_mass_1", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -2.828120590658481], [240, -4.713534317764134]], "axis": "+X"},
+        {"group": "cognition_0_mass_1", "channel": "visible", "keys": [[0, 1], [188.571429, 0], [240, 0]]},
+        {"group": "cognition_0_mass_2", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_0_mass_2", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -3.6488226455496657], [240, -6.385439629711915]], "axis": "+Y"},
+        {"group": "cognition_0_mass_2", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -0.4434958653067848], [240, -0.7391597755113081]], "axis": "+X"},
+        {"group": "cognition_0_mass_2", "channel": "visible", "keys": [[0, 1], [198.857143, 0], [240, 0]]},
+        {"group": "cognition_0_mass_3", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_0_mass_3", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -3.6488226455496657], [240, -6.385439629711915]], "axis": "+Y"},
+        {"group": "cognition_0_mass_3", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 2.8311412675141114], [240, 4.7185687791901865]], "axis": "+X"},
+        {"group": "cognition_0_mass_3", "channel": "visible", "keys": [[0, 1], [209.142857, 0], [240, 0]]},
+        {"group": "cognition_1_mass_0", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_1_mass_0", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.104925476243373], [240, -6.841542460405623]], "axis": "+Y"},
+        {"group": "cognition_1_mass_0", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -0.19736857851123762], [240, -0.32894763085206274]], "axis": "+X"},
+        {"group": "cognition_1_mass_0", "channel": "visible", "keys": [[0, 1], [188.571429, 0], [240, 0]]},
+        {"group": "cognition_1_mass_1", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_1_mass_1", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.104925476243373], [240, -6.841542460405623]], "axis": "+Y"},
+        {"group": "cognition_1_mass_1", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -2.8083045564318674], [240, -4.680507594053113]], "axis": "+X"},
+        {"group": "cognition_1_mass_1", "channel": "visible", "keys": [[0, 1], [198.857143, 0], [240, 0]]},
+        {"group": "cognition_1_mass_2", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_1_mass_2", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.104925476243373], [240, -6.841542460405623]], "axis": "+Y"},
+        {"group": "cognition_1_mass_2", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 0.09874444170151742], [240, 0.164574069502529]], "axis": "+X"},
+        {"group": "cognition_1_mass_2", "channel": "visible", "keys": [[0, 1], [209.142857, 0], [240, 0]]},
+        {"group": "cognition_1_mass_3", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_1_mass_3", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.104925476243373], [240, -6.841542460405623]], "axis": "+Y"},
+        {"group": "cognition_1_mass_3", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 2.8018589613562908], [240, 4.669764935593817]], "axis": "+X"},
+        {"group": "cognition_1_mass_3", "channel": "visible", "keys": [[0, 1], [219.428571, 0], [240, 0]]},
+        {"group": "cognition_2_mass_0", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_2_mass_0", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.561028306937082], [240, -7.2976452910993315]], "axis": "+Y"},
+        {"group": "cognition_2_mass_0", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 0.19691557994496317], [240, 0.32819263324160525]], "axis": "+X"},
+        {"group": "cognition_2_mass_0", "channel": "visible", "keys": [[0, 1], [198.857143, 0], [240, 0]]},
+        {"group": "cognition_2_mass_1", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_2_mass_1", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.561028306937082], [240, -7.2976452910993315]], "axis": "+Y"},
+        {"group": "cognition_2_mass_1", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -2.8224704917073975], [240, -4.704117486178996]], "axis": "+X"},
+        {"group": "cognition_2_mass_1", "channel": "visible", "keys": [[0, 1], [209.142857, 0], [240, 0]]},
+        {"group": "cognition_2_mass_2", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_2_mass_2", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.561028306937082], [240, -7.2976452910993315]], "axis": "+Y"},
+        {"group": "cognition_2_mass_2", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -0.2950734442312498], [240, -0.4917890737187497]], "axis": "+X"},
+        {"group": "cognition_2_mass_2", "channel": "visible", "keys": [[0, 1], [219.428571, 0], [240, 0]]},
+        {"group": "cognition_2_mass_3", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_2_mass_3", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -4.561028306937082], [240, -7.2976452910993315]], "axis": "+Y"},
+        {"group": "cognition_2_mass_3", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 2.822900433116387], [240, 4.704834055193977]], "axis": "+X"},
+        {"group": "cognition_2_mass_3", "channel": "visible", "keys": [[0, 1], [178.285714, 0], [240, 0]]},
+        {"group": "cognition_3_mass_0", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_3_mass_0", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.01713113763079], [240, -7.7537481217930395]], "axis": "+Y"},
+        {"group": "cognition_3_mass_0", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -0.3918483442510098], [240, -0.6530805737516829]], "axis": "+X"},
+        {"group": "cognition_3_mass_0", "channel": "visible", "keys": [[0, 1], [209.142857, 0], [240, 0]]},
+        {"group": "cognition_3_mass_1", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_3_mass_1", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.01713113763079], [240, -7.7537481217930395]], "axis": "+Y"},
+        {"group": "cognition_3_mass_1", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -2.763817029672431], [240, -4.606361716120718]], "axis": "+X"},
+        {"group": "cognition_3_mass_1", "channel": "visible", "keys": [[0, 1], [219.428571, 0], [240, 0]]},
+        {"group": "cognition_3_mass_2", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_3_mass_2", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.01713113763079], [240, -7.7537481217930395]], "axis": "+Y"},
+        {"group": "cognition_3_mass_2", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 0.2943047541226044], [240, 0.49050792353767386]], "axis": "+X"},
+        {"group": "cognition_3_mass_2", "channel": "visible", "keys": [[0, 1], [178.285714, 0], [240, 0]]},
+        {"group": "cognition_3_mass_3", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_3_mass_3", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.01713113763079], [240, -7.7537481217930395]], "axis": "+Y"},
+        {"group": "cognition_3_mass_3", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 2.7540201025672353], [240, 4.5900335042787255]], "axis": "+X"},
+        {"group": "cognition_3_mass_3", "channel": "visible", "keys": [[0, 1], [188.571429, 0], [240, 0]]},
+        {"group": "cognition_4_mass_0", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_4_mass_0", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.473233968324498], [240, -8.209850952486747]], "axis": "+Y"},
+        {"group": "cognition_4_mass_0", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 0.2446753691571335], [240, 0.4077922819285559]], "axis": "+X"},
+        {"group": "cognition_4_mass_0", "channel": "visible", "keys": [[0, 1], [219.428571, 0], [240, 0]]},
+        {"group": "cognition_4_mass_1", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_4_mass_1", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.473233968324498], [240, -8.209850952486747]], "axis": "+Y"},
+        {"group": "cognition_4_mass_1", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -2.8056248713424052], [240, -4.676041452237342]], "axis": "+X"},
+        {"group": "cognition_4_mass_1", "channel": "visible", "keys": [[0, 1], [178.285714, 0], [240, 0]]},
+        {"group": "cognition_4_mass_2", "channel": "rotate", "keys": [[0, 0], [54.857143, 9], [164.571429, 72], [240, 130]], "axis": "+Z"},
+        {"group": "cognition_4_mass_2", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.473233968324498], [240, -8.209850952486747]], "axis": "+Y"},
+        {"group": "cognition_4_mass_2", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, -0.34212807609161455], [240, -0.5702134601526909]], "axis": "+X"},
+        {"group": "cognition_4_mass_2", "channel": "visible", "keys": [[0, 1], [188.571429, 0], [240, 0]]},
+        {"group": "cognition_4_mass_3", "channel": "rotate", "keys": [[0, 0], [54.857143, -9], [164.571429, -72], [240, -130]], "axis": "+Z"},
+        {"group": "cognition_4_mass_3", "channel": "translate", "keys": [[0, 0.0], [54.857143, 0.13683084920811248], [164.571429, -5.473233968324498], [240, -8.209850952486747]], "axis": "+Y"},
+        {"group": "cognition_4_mass_3", "channel": "translate", "keys": [[0, 0], [54.857143, 0], [164.571429, 2.806907453265579], [240, 4.6781790887759644]], "axis": "+X"},
+        {"group": "cognition_4_mass_3", "channel": "visible", "keys": [[0, 1], [198.857143, 0], [240, 0]]},
+        {"group": "aperture", "channel": "visible", "axis": "+Z", "keys": [[0.0, 1.0], [127.2, 0.0], [240, 0.0]]},
+        {"group": "aperture", "channel": "rotate", "axis": "+Z", "keys": [[0.0, 0.0], [127.2, 252.0], [240, 360.0]]},
+        {"group": "body", "channel": "translate", "axis": "+Y", "keys": [[0, 0], [55, 0], [110, 1.6], [172, 5.1], [209, 5.8], [240, 6.1]]}
       ]
     },
     "death": {
@@ -2096,6 +2096,76 @@
         {"group": "cognition_4_mass_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10.379999999999999, 4.2426], [15.379999999999999, 6], [20.38, 4.2426], [25.38, 0], [30.38, -4.2426], [35.38, -6], [40, 0]]},
         {"group": "cognition_4_mass_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [10.71, -4.2426], [15.71, -6], [20.71, -4.2426], [25.71, 0], [30.71, 4.2426], [35.71, 6], [40, 0]]}
       ]
+    },
+    "blind_spot": {
+      "loop": false,
+      "frames": 100,
+      "speed": 1,
+      "tracks": [
+        {"group": "cognition_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [13, 12], [46, 49], [71, 9], [80, -31], [100, 0]]},
+        {"group": "cognition_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, -4.4], [69, 6.2], [80, 0], [100, 0]]},
+        {"group": "cognition_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [16, -12], [49, -49], [71, -9], [80, 31], [100, 0]]},
+        {"group": "cognition_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [28, -2.2], [69, 3.1], [80, 0], [100, 0]]},
+        {"group": "cognition_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 12], [52, 49], [71, 9], [80, -31], [100, 0]]},
+        {"group": "cognition_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [32, 0], [69, 0], [80, 0], [100, 0]]},
+        {"group": "cognition_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [22, -12], [55, -49], [71, -9], [80, 31], [100, 0]]},
+        {"group": "cognition_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [36, 2.2], [69, -3.1], [80, 0], [100, 0]]},
+        {"group": "cognition_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 12], [58, 49], [71, 9], [80, -31], [100, 0]]},
+        {"group": "cognition_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [40, 4.4], [69, -6.2], [80, 0], [100, 0]]},
+        {"group": "aperture", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, -3.4], [52, 1.9], [73, 0], [80, -5.56], [100, 0]]},
+        {"group": "aperture", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -22], [48, 75], [79, -38], [100, 0]]},
+        {"group": "shutter_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 37], [73, -26], [80, -14], [100, 0]]},
+        {"group": "shutter_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [32, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, -37], [73, 26], [80, -14], [100, 0]]},
+        {"group": "shutter_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [33, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [34, 37], [73, -26], [80, -14], [100, 0]]},
+        {"group": "shutter_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [36, -37], [73, 26], [80, -14], [100, 0]]},
+        {"group": "shutter_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [35, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, 37], [73, -26], [80, -14], [100, 0]]},
+        {"group": "shutter_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [36, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [40, -37], [73, 26], [80, -14], [100, 0]]},
+        {"group": "shutter_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [37, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [42, 37], [73, -26], [80, -14], [100, 0]]},
+        {"group": "shutter_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [38, -2.38], [72, 2.12], [80, -3.74], [100, 0]]},
+        {"group": "shutter_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [44, -37], [73, 26], [80, -14], [100, 0]]},
+        {"group": "shutter_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [39, -2.38], [72, 2.12], [80, -3.74], [100, 0]]}
+      ]
+    },
+    "final_erasure": {
+      "loop": false,
+      "frames": 120,
+      "speed": 1,
+      "tracks": [
+        {"group": "cognition_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [13, 12], [46, 87], [91, 90], [100, -5], [120, 0]]},
+        {"group": "cognition_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, -4.4], [89, 6.2], [100, 0], [120, 0]]},
+        {"group": "cognition_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [16, -12], [49, -87], [91, -90], [100, 5], [120, 0]]},
+        {"group": "cognition_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [28, -2.2], [89, 3.1], [100, 0], [120, 0]]},
+        {"group": "cognition_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [19, 12], [52, 87], [91, 90], [100, -5], [120, 0]]},
+        {"group": "cognition_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [32, 0], [89, 0], [100, 0], [120, 0]]},
+        {"group": "cognition_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [22, -12], [55, -87], [91, -90], [100, 5], [120, 0]]},
+        {"group": "cognition_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [36, 2.2], [89, -3.1], [100, 0], [120, 0]]},
+        {"group": "cognition_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [25, 12], [58, 87], [91, 90], [100, -5], [120, 0]]},
+        {"group": "cognition_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [40, 4.4], [89, -6.2], [100, 0], [120, 0]]},
+        {"group": "aperture", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [24, -3.4], [52, 1.9], [93, 0], [100, -5.56], [120, 0]]},
+        {"group": "aperture", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [23, -22], [48, 149], [99, 342], [120, 360]]},
+        {"group": "shutter_0", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [30, 41], [93, 47], [100, -14], [120, 0]]},
+        {"group": "shutter_0", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [32, 2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_1", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [32, 41], [93, -47], [100, -14], [120, 0]]},
+        {"group": "shutter_1", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [33, -2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_2", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [34, 41], [93, 47], [100, -14], [120, 0]]},
+        {"group": "shutter_2", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [34, 2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_3", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [36, 41], [93, -47], [100, -14], [120, 0]]},
+        {"group": "shutter_3", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [35, -2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_4", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [38, 41], [93, 47], [100, -14], [120, 0]]},
+        {"group": "shutter_4", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [36, 2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_5", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [40, 41], [93, -47], [100, -14], [120, 0]]},
+        {"group": "shutter_5", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [37, -2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_6", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [42, 41], [93, 47], [100, -14], [120, 0]]},
+        {"group": "shutter_6", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [38, 2.79], [92, -2.12], [100, -3.74], [120, 0]]},
+        {"group": "shutter_7", "channel": "rotate", "axis": "+Z", "keys": [[0, 0], [44, 41], [93, -47], [100, -14], [120, 0]]},
+        {"group": "shutter_7", "channel": "translate", "axis": "+Z", "keys": [[0, 0], [39, -2.79], [92, -2.12], [100, -3.74], [120, 0]]}
+      ]
     }
   },
   "emissive_frames": {
@@ -2145,11 +2215,11 @@
         0
       ],
       [
-        70.0,
+        120,
         2
       ],
       [
-        140,
+        240,
         2
       ]
     ],
@@ -2516,6 +2586,50 @@
       ],
       [
         40,
+        0
+      ]
+    ],
+    "blind_spot": [
+      [
+        0,
+        0
+      ],
+      [
+        30,
+        1
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        90,
+        1
+      ],
+      [
+        100,
+        0
+      ]
+    ],
+    "final_erasure": [
+      [
+        0,
+        0
+      ],
+      [
+        36,
+        1
+      ],
+      [
+        93,
+        2
+      ],
+      [
+        110,
+        1
+      ],
+      [
+        120,
         0
       ]
     ]

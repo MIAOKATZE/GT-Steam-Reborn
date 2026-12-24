@@ -22,7 +22,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalTab;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** Four searchable reading tabs; server snapshots alone own achievement permissions. */
+/** Journal reading tabs; server snapshots alone own achievement permissions. */
 @SideOnly(Side.CLIENT)
 public final class GuiProsperityJournal extends GuiScreen {
 
@@ -143,7 +143,7 @@ public final class GuiProsperityJournal extends GuiScreen {
 
     private void rebuildButtons() {
         buttonList.clear();
-        int tabWidth = (panelWidth - 20) / 4;
+        int tabWidth = (panelWidth - 20) / JournalTab.values().length;
         for (JournalTab value : JournalTab.values()) {
             GuiButton button = new GuiButton(
                 10 + value.ordinal(),
@@ -205,7 +205,8 @@ public final class GuiProsperityJournal extends GuiScreen {
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (button.id >= 10 && button.id < 14) selectTab(JournalTab.values()[button.id - 10]);
+        if (button.id >= 10 && button.id < 10 + JournalTab.values().length)
+            selectTab(JournalTab.values()[button.id - 10]);
         else if (button.id >= 100 && button.id < 100 + entries.size()) selectEntry(entries.get(button.id - 100).id);
         else if (button.id == 200) page = Math.max(0, page - 1);
         else if (button.id == 201) page = Math.min(pageCount() - 1, page + 1);
@@ -304,7 +305,7 @@ public final class GuiProsperityJournal extends GuiScreen {
         else if (code == 200 || code == 208) {
             int selected = selections[tab.ordinal()] + (code == 200 ? -1 : 1);
             selectEntry(entries.get(Math.max(0, Math.min(entries.size() - 1, selected))).id);
-        } else if (key >= '1' && key <= '4') selectTab(JournalTab.values()[key - '1']);
+        } else if (key >= '1' && key - '1' < JournalTab.values().length) selectTab(JournalTab.values()[key - '1']);
         else super.keyTyped(key, code);
     }
 

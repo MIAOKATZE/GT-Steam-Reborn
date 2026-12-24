@@ -19,9 +19,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 /** A stackable crafting material. Picking it up does not advance the witness collection. */
 final class ItemMimeticFragment extends Item {
 
-    ItemMimeticFragment() {
-        setUnlocalizedName("prosperity.mimetic_fragment");
-        setTextureName("gtsr:lore/mimetic_fragment");
+    ItemMimeticFragment(String id) {
+        setUnlocalizedName("prosperity." + id);
+        setTextureName("gtsr:lore/" + id);
         setCreativeTab(CreativeTabManager.CREATIVE_TAB);
         setMaxStackSize(64);
     }
@@ -41,6 +41,6 @@ final class ItemMimeticFragment extends Item {
     @SideOnly(Side.CLIENT)
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-        lines.add(StatCollector.translateToLocal("item.prosperity.mimetic_fragment.source"));
+        lines.add(StatCollector.translateToLocal(getUnlocalizedName() + ".source"));
     }
 }

@@ -32,10 +32,44 @@ item_names = re.findall(r'\.setAndRegister\([\s\S]*?,\s*"([^"]+)"\s*,\s*true\)',
 lore = source('common/dimension/prosperity/lore/LoreRegistry.java')
 legacy_relics = strings(re.search(r'for \(String id : new String\[\] \{([^}]+)\}', lore).group(1))
 new_relics = string_array(source('common/dimension/prosperity/lore/HistoryProgress.java'), 'NEW_RELICS')
-item_names += ['ProsperityHistory'] + ['ProsperityRelic_' + name for name in legacy_relics + new_relics]
+standalone_lore = re.findall(r'GameRegistry\.registerItem\(\w+,\s*"([^"]+)"\s*\);', lore)
+assert set(standalone_lore) == {'ProsperityHistory', 'DimensionalHeterogeneousCore', 'MimeticFragment'}
+assert len(legacy_relics) == 8 and len(new_relics) == 27
+item_names += standalone_lore + ['ProsperityRelic_' + name for name in legacy_relics + new_relics]
+center = source('common/items/CenterModuleItems.java')
+assert 'GameRegistry.registerItem(instance, "ore_integration_module");' in center
+item_names.append('ore_integration_module')
 weapons = source('common/weapons/PortableWeapons.java')
-item_names += string_array(weapons, 'w') + string_array(weapons, 'a') + ['Mimic' + name for name in string_array(weapons, 'a')]
-assert len(item_names) == len(set(item_names)) == 70
+guns, packs = string_array(weapons, 'w'), string_array(weapons, 'a')
+cells = re.findall(r'GameRegistry\.registerItem\(ammo\[k\.id\],\s*"([^"]+)"\s*\);', weapons)
+assert cells == ['ContainmentAmmo'] and 'PortableContainment' in guns
+armory = guns + packs + ['Mimic' + name for name in packs] + cells
+assert len(armory) == 12
+for language in ('zh_CN', 'en_US'):
+    catalog = json.loads((ROOT / f'src/main/resources/assets/gtsr/tooltip/{language}.json').read_text(encoding='utf-8'))
+    pages = [page for page in catalog['items'] if page['id'].startswith(('weapon.', 'ammo.'))]
+    assert sorted(page['owner']['item'] for page in pages) == sorted('gtsr:' + name for name in armory), language
+    for page in pages:
+        name = page['owner']['item'].removeprefix('gtsr:')
+        # Packs use damage as remaining rounds. The stackable cell has no such state.
+        pack = name not in guns + cells
+        assert page['owner'].get('meta') == (None if pack else 0), name
+        for tier, blocks in page['tiers'].items():
+            reads = [b['type'] for b in blocks if b['type'] in ('ammo', 'damage')]
+            if name in ('PortableContainment', 'ContainmentAmmo'):
+                text = json.dumps(blocks, ensure_ascii=False)
+                assert not re.search(r'\[key:[RV]\]|能量|energy|弹药节约|Ammunition Conservation', text, re.I), text
+                if name == 'PortableContainment' and tier == 'detail':
+                    effects = [b for b in blocks if b['type'] == 'table' and len(b['columns']) == 2]
+                    assert len(effects) == 1 and len(effects[0]['rows']) == 3, language
+            if pack or name == 'PortableContainment':
+                assert reads == ['ammo'], (language, name, tier)
+            elif name in ('PortableLM12', 'PortableT20', 'PortableQLZ04') and tier != 'quick':
+                assert reads == ['damage'], (language, name, tier)
+            else:
+                assert not reads, (language, name, tier)
+item_names += armory
+assert len(item_names) == len(set(item_names)) == 75
 
 block_names = re.findall(r'GameRegistry\s*\.registerBlock\([\s\S]*?"([^"]+)"\s*\)', source('loader/BlockLoader.java'))
 assert len(block_names) == 38
@@ -77,6 +111,7 @@ stubs = {
  public net.minecraftforge.fluids.Fluid fluid; public gregtech.api.objects.ItemData data;
  public ItemStack(Item i,int d){item=i;damage=d;} public Item getItem(){return item;}
  public int getItemDamage(){return damage;}
+ public ItemStack copy(){ItemStack copy=new ItemStack(item,damage);copy.nbt=nbt;copy.fluid=fluid;copy.data=data;return copy;}
 }''',
     'net.minecraft.block.Block': '''public class Block {
  public int light; public static Block getBlockFromItem(net.minecraft.item.Item i){return i.block;}
@@ -110,10 +145,18 @@ stubs = {
  public static gregtech.api.objects.ItemData getItemData(net.minecraft.item.ItemStack stack){return stack.data;}
 }''',
     'gregtech.api.util.GTUtility': '''public class GTUtility {public static String getColoredTierNameFromTier(byte tier){return "";}
+ public static net.minecraftforge.fluids.FluidStack getFluidFromContainerOrFluidDisplay(net.minecraft.item.ItemStack stack){
+ if(stack.item instanceof net.minecraftforge.fluids.IFluidContainerItem) stack.nbt="probe";
+ return getFluidFromDisplayStack(stack);}
  public static net.minecraftforge.fluids.FluidStack getFluidFromDisplayStack(net.minecraft.item.ItemStack stack){
  return stack.fluid==null?null:new net.minecraftforge.fluids.FluidStack(stack.fluid);}
  public static net.minecraftforge.fluids.FluidStack getFluidForFilledItem(net.minecraft.item.ItemStack stack,boolean check){
  return stack.item!=gregtech.api.enums.ItemList.Cell_Universal_Fluid.getItem()||stack.fluid==null?null:new net.minecraftforge.fluids.FluidStack(stack.fluid);}
+}''',
+    'net.minecraftforge.fluids.IFluidContainerItem': 'public interface IFluidContainerItem {}',
+    'com.miaokatze.gtsr.common.isotope.IsotopeMaterials': '''public class IsotopeMaterials {
+ public static net.minecraftforge.fluids.Fluid radioactiveFluid;
+ public static boolean radioactive(net.minecraftforge.fluids.FluidStack s){return s!=null&&s.getFluid()==radioactiveFluid;}
 }''',
     'com.miaokatze.gtsr.register.GTSRItemOrderCatalog': '''public class GTSRItemOrderCatalog {
  public static final java.util.List<net.minecraft.item.ItemStack> ITEMS=new java.util.ArrayList<>();
@@ -274,6 +317,14 @@ public final class TooltipContract {
   Item foreign=new Item();GameRegistry.bind(foreign,"other","IrradiatedMoonDust");
   ItemStack foreignStack=new ItemStack(foreign,0);
   check(GTSRTooltipCatalog.descriptionKeys(foreignStack)==null,"foreign same-name item rejected");
+  class Container extends Item implements IFluidContainerItem {}
+  ItemStack radioactive=new ItemStack(new Container(),0);
+  radioactive.fluid=com.miaokatze.gtsr.common.isotope.IsotopeMaterials.radioactiveFluid=new Fluid(12346);
+  ItemTooltipEvent tooltip=new ItemTooltipEvent(radioactive);
+  new GTSRTooltipHandler().onTooltip(tooltip);
+  new GTSRTooltipHandler().onTooltip(tooltip);
+  check(tooltip.toolTip.equals(List.of("GTPP.core.GT_Tooltip_Radioactive")),"single radiation warning");
+  check(radioactive.nbt==null,"fluid lookup must only mutate a copy");
   int items=0,blocks=0;
   for(String row:java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[0]))){
    String[] fields=row.split("\\t");ItemStack stack=own(fields[1]);
@@ -289,7 +340,7 @@ public final class TooltipContract {
    check(declaration.toolTip.contains(GTSRUtils.getAddedByLine()),"actual declaration brand: "+fields[1]);
    for(String key:GTSRTooltipCatalog.descriptionKeys(stack)) check(java.nio.file.Files.readString(java.nio.file.Path.of(args[1])).contains(key+"="),"translated declaration use");
   }
-  check(items==70&&blocks==195,"real static declaration inventory");
+  check(items==75&&blocks==195,"real static declaration inventory");
   for(int variant=0;variant<4;variant++){
    ItemStack base=own("RunawaySingularity");base.item.block=new net.minecraft.block.Block();
    ItemTooltipEvent node=new ItemTooltipEvent(new ItemStack(base.item,variant));
@@ -362,6 +413,6 @@ subprocess.run(['javac', '-encoding', 'UTF-8', '@' + str(args)], cwd=ROOT, check
 result = subprocess.run(['java', '-cp', str(CLASSES) + os.pathsep + cp, 'com.miaokatze.gtsr.client.tooltip.TooltipContract',
                          str(inventory_file), str(ROOT / 'src/main/resources/assets/gtsr/lang/en_US.lang')],
                         cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE)
-summary = result.stdout + f'PASS 70 independent item / 195 block declarations; 97 industrial + 7 native material declarations; {len(languages[0])} bilingual keys\n'
+summary = result.stdout + f'PASS {len(item_names)} independent item / 195 block declarations; 97 industrial + 7 native material declarations; {len(languages[0])} bilingual keys\n'
 (OUT / 'result.txt').write_text(summary, encoding='utf-8')
 print(summary, end='')

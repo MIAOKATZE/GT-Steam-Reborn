@@ -30,23 +30,29 @@ final class PortableProjectileRenderer extends Render {
         z += visual.zCoord - physicalZ;
         if (kind == WeaponKind.SINGULARITY) {
             try (GlScope scope = new GlScope()) {
-                GL11.glTranslated(x, y, z);
-                boolean critical = ((EntityWeaponProjectile) entity).critical();
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-                GL11.glColor4f(critical ? .7F : 1, critical ? .2F : 1, 1, .9F);
-                GL11.glRotatef(entity.ticksExisted * 11, 0, 1, 0);
-                for (int ring = 0; ring < 3; ring++) {
-                    GL11.glRotatef(60, 1, 0, 0);
-                    GL11.glBegin(GL11.GL_LINE_LOOP);
-                    for (int i = 0; i < 24; i++) {
-                        double a = i * Math.PI * 2 / 24;
-                        GL11.glVertex3d(Math.cos(a) * .14, 0, Math.sin(a) * .14);
-                    }
-                    GL11.glEnd();
+                FieldMesh mesh = new FieldMesh(x, y, z);
+                int tint = PortableSingularityRenderer.color(projectile.critical());
+                mesh.begin(true);
+                for (int i = 1; i <= 14; i++) {
+                    float age = i * .27F;
+                    if (age > projectile.flightAge() - 1 + partial) break;
+                    Vec3 tail = visualPoint(projectile, partial - age);
+                    double power = 1 - i / 15.0;
+                    mesh.halo(
+                        tail.xCoord - visual.xCoord,
+                        tail.yCoord - visual.yCoord,
+                        tail.zCoord - visual.zCoord,
+                        0,
+                        .23 * power,
+                        tint,
+                        .56 * power,
+                        0,
+                        8);
                 }
+                mesh.flare(0, 0, 0, .39, tint, .91);
+                mesh.draw();
+                PortableSingularityRenderer
+                    .drawCore(mesh, projectile.flightAge() + partial, .086, .47, projectile.critical(), true, 1);
             }
             return;
         }

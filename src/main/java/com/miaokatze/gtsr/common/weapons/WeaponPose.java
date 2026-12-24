@@ -93,7 +93,8 @@ public final class WeaponPose {
     public static Physical physical(EntityPlayer p, WeaponKind kind, float partial) {
         Vec3 r = right(p, partial), u = up(p, partial), f = forward(p, partial);
         Vec3 origin = carriedPoint(p, partial, 0, 0, 0);
-        if (kind != WeaponKind.LM12 && kind != WeaponKind.T20) return new Physical(origin, r, u, f);
+        if (kind != WeaponKind.LM12 && kind != WeaponKind.T20 && kind != WeaponKind.CONTAINMENT)
+            return new Physical(origin, r, u, f);
         Vec3 grip = localGrip(), pivot = carriedPoint(p, partial, grip.xCoord, grip.yCoord, grip.zCoord);
         Vec3 target = EntityWeaponProjectile.aimTarget(p.worldObj, p, eye(p, partial), f);
         Vec3 delta = Vec3.createVectorHelper(
@@ -140,6 +141,7 @@ public final class WeaponPose {
 
     /** Mean of existing barrel minimum-Z end vertices, measured from actual v87/v88 OBJ. */
     public static Vec3 localMuzzle(WeaponKind kind) {
+        if (kind == WeaponKind.CONTAINMENT) return Vec3.createVectorHelper(0, .06, -1.45);
         if (kind == WeaponKind.SINGULARITY) return Vec3.createVectorHelper(0, .076875, -1.359375);
         if (kind == WeaponKind.T20) return Vec3.createVectorHelper(-.0003125125, .076875, -1.359375);
         if (kind == WeaponKind.QLZ04) return Vec3.createVectorHelper(0, .0006249125, -1.325);

@@ -7,7 +7,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
 
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
 /** Shared player damage boundary for active prosperity bosses, including their projectiles. */
@@ -17,9 +16,7 @@ public final class BossCombatEffects {
 
     public static boolean isBoss(Entity attacker) {
         if (attacker instanceof EntitySilentKing) return true;
-        if (!(attacker instanceof EntityOldEcho)) return false;
-        EchoKind kind = ((EntityOldEcho) attacker).getKind();
-        return kind.isHeavy() || kind == EchoKind.DO02 && ((EntityOldEcho) attacker).isMimeticBattle();
+        return attacker instanceof EntityOldEcho && ((EntityOldEcho) attacker).isMajorBoss();
     }
 
     /** Keep vanilla's accepted-hit result for the caller's knockback and mixed-damage follow-up. */

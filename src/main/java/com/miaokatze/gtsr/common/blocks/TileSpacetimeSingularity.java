@@ -56,7 +56,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
             || owner.getWorld() != worldObj
             || direction == null
             || direction == ForgeDirection.UNKNOWN) return;
-        if (hasOwner && !ownedBy(owner)) return;
+        if (hasOwner && !isManagedBy(owner)) return;
         boolean changed = !leased || ownerX != owner.getXCoord()
             || ownerY != owner.getYCoord()
             || ownerZ != owner.getZCoord()
@@ -80,13 +80,16 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
         if (FastPath.shouldSyncCalibration(changed, preheatTicks, lastSyncedPreheat, heartbeat, lastSync)) sync();
     }
 
-    public boolean ownedBy(IGregTechTileEntity owner) {
-        return owner != null && owner.getWorld() == worldObj
+    /** Structure checks must recognize the persisted calibration owner before its first heartbeat. */
+    @Override
+    public boolean isManagedBy(IGregTechTileEntity owner) {
+        return hasOwner && worldObj != null
+            && owner != null
+            && owner.getWorld() == worldObj
             && ownerX == owner.getXCoord()
             && ownerY == owner.getYCoord()
             && ownerZ == owner.getZCoord()
-            && hasOwner
-            && ownerDimension == owner.getWorld().provider.dimensionId;
+            && ownerDimension == worldObj.provider.dimensionId;
     }
 
     public ForgeDirection getFront() {
@@ -138,7 +141,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
                 && worldObj.blockExists(ownerX, ownerY, ownerZ)) {
                 orphanChecked = true;
                 TileEntity tile = worldObj.getTileEntity(ownerX, ownerY, ownerZ);
-                boolean valid = tile instanceof IGregTechTileEntity && ownedBy((IGregTechTileEntity) tile)
+                boolean valid = tile instanceof IGregTechTileEntity && isManagedBy((IGregTechTileEntity) tile)
                     && ((IGregTechTileEntity) tile).getMetaTileEntity() instanceof MTESpacetimeCalibration
                     && ((MTESpacetimeCalibration) ((IGregTechTileEntity) tile).getMetaTileEntity())
                         .ownsSingularity(xCoord, yCoord, zCoord);
@@ -158,7 +161,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
             return;
         }
         IGregTechTileEntity owner = (IGregTechTileEntity) tile;
-        if (!ownedBy(owner) || !(owner.getMetaTileEntity() instanceof MTESpacetimeCalibration)) {
+        if (!isManagedBy(owner) || !(owner.getMetaTileEntity() instanceof MTESpacetimeCalibration)) {
             shutdown();
             return;
         }
@@ -228,6 +231,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         NBTTagCompound normalized = (NBTTagCompound) tag.copy();
+        normalized.removeTag("gtsrSingularityOwner");
         NBTTagCompound parameters = normalized.getCompoundTag("gtsrSingularity");
         parameters.setDouble("range", 32);
         parameters.setDouble("speed", 0);

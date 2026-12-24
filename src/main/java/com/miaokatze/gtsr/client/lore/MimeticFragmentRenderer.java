@@ -18,19 +18,31 @@ import com.miaokatze.miaokatzecore.client.render.GlScope;
 
 public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
 
-    // Packed 0xXY texels along the two fractures and the iris, ordered in the direction of the pulse.
-    private static final int[] PRISM = { 0x0F, 0x1D, 0x2C, 0x3B, 0x18, 0x27, 0x35, 0x46, 0x54, 0x64, 0x84, 0x93, 0xA2,
-        0xB1, 0xB0 };
-    private static final int[] AMBER = { 0xF3, 0xE4, 0xC2, 0xB3, 0xA4, 0x95, 0xDB, 0xCA, 0xAB, 0x8A, 0x7C, 0x6E, 0x4C,
-        0x3D, 0x2E };
-    private static final int[] IRIS = { 0x87, 0x98, 0x77, 0xA7, 0x68, 0xB7, 0x58, 0xB6, 0x59, 0xC6, 0x49, 0xD6, 0x39 };
+    // Packed 0xXY texels in pulse order on the two 16px sprites.
+    private static final int[] PRISM = { 0x28, 0x26, 0x46, 0x45, 0x55, 0x54, 0x73, 0x74, 0x83, 0x84, 0x93, 0xA3, 0xB2,
+        0xC1 };
+    private static final int[] AMBER = { 0xC4, 0xD7, 0xC9, 0xB8, 0xA7, 0xA8, 0x99, 0x89, 0x79, 0x6A, 0x5B, 0x4B, 0x3C,
+        0x2C, 0x1D };
+    private static final int[] IRIS = { 0x77, 0x87, 0x67, 0x86, 0x76, 0x96, 0x57, 0x95, 0x58, 0xA6, 0x47, 0x48 };
+    private static final int[] HALO = { 0x70, 0x80, 0xA1, 0xB1, 0xC2, 0xD3, 0xE4, 0xE5, 0xF7, 0xF8, 0xEA, 0xEB, 0xDC,
+        0xCD, 0xBE, 0xAE, 0x8F, 0x7F, 0x5E, 0x4E, 0x3D, 0x2C, 0x1B, 0x1A, 0x08, 0x07, 0x15, 0x14, 0x23, 0x32, 0x41,
+        0x51 };
+    private static final int[] FOLD = { 0x73, 0x64, 0x55, 0x46, 0x47, 0x48, 0x49, 0x5A, 0x6B, 0x7C, 0x8C, 0x9B, 0xAA,
+        0xB9, 0xB8, 0xB7, 0xB6, 0xA5, 0x94, 0x83 };
+    private static final int[] HEART = { 0x85, 0x86, 0x67, 0x97, 0x68, 0x98, 0x79, 0x89 };
 
-    private MimeticFragmentRenderer() {
-        super(new GlintStyle(.45F, .88F, 1F, 1F, .85F, new double[] { .19, -.11 }, new float[] { -38, 24 }));
+    private final boolean core;
+
+    private MimeticFragmentRenderer(boolean core) {
+        super(
+            core ? new GlintStyle(.38F, .82F, .72F, 1F, .9F, new double[] { .08, -.14 }, new float[] { 45, -45 })
+                : new GlintStyle(.45F, .88F, 1F, 1F, .85F, new double[] { .19, -.11 }, new float[] { -38, 24 }));
+        this.core = core;
     }
 
     public static void register() {
-        MinecraftForgeClient.registerItemRenderer(LoreRegistry.mimeticFragment, new MimeticFragmentRenderer());
+        MinecraftForgeClient.registerItemRenderer(LoreRegistry.mimeticFragment, new MimeticFragmentRenderer(false));
+        MinecraftForgeClient.registerItemRenderer(LoreRegistry.heterogeneousCore, new MimeticFragmentRenderer(true));
     }
 
     @Override
@@ -39,7 +51,7 @@ public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
         boolean flat = type == ItemRenderType.INVENTORY;
         try (GlScope scope = new GlScope()) {
             if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
-                // Keep the whole shard in view. The base, glint and two texel faces share one transform.
+                // Keep the whole item in view. The base, glint and two texel faces share one transform.
                 GL11.glTranslatef(.35F, .37F, 0);
                 GL11.glScalef(.51F, .51F, .51F);
             }
@@ -65,9 +77,15 @@ public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
             double phase = Minecraft.getSystemTime() % 3200L / 3200D;
             Tessellator tess = Tessellator.instance;
             tess.startDrawingQuads();
-            sweep(tess, flat, PRISM, 0x46EBFF, phase);
-            sweep(tess, flat, AMBER, 0xFFB73E, phase + .48);
-            sweep(tess, flat, IRIS, 0xFF783B, phase * 2);
+            if (core) {
+                sweep(tess, flat, HALO, 0xFFD47D, phase);
+                sweep(tess, flat, FOLD, 0x62E9DB, phase + .3);
+                sweep(tess, flat, HEART, 0xBBFFF0, phase * 2);
+            } else {
+                sweep(tess, flat, PRISM, 0x46EBFF, phase);
+                sweep(tess, flat, AMBER, 0xFFB73E, phase + .48);
+                sweep(tess, flat, IRIS, 0xFF783B, phase * 2);
+            }
             tess.draw();
         }
     }

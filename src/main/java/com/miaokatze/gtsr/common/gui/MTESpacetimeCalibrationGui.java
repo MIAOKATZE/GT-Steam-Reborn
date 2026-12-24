@@ -14,6 +14,7 @@ import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
+import com.miaokatze.gtsr.common.machine.SpacetimeProduction;
 
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 
@@ -22,8 +23,9 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
 
     private static final String PREFIX = "gtsr.spacetime.gui.";
     private static final String[] STATES = { "idle", "preheating", "calibrated", "structure", "maintenance", "power",
-        "disabled", "blocked" };
+        "disabled", "blocked", "producing", "output", "selection" };
     private IntSyncValue state, progress;
+    private LongSyncValue setting;
     private LongSyncValue cost;
 
     public MTESpacetimeCalibrationGui(MTESpacetimeCalibration multiblock) {
@@ -33,6 +35,8 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
     @Override
     protected void registerSyncValues(PanelSyncManager syncManager) {
         super.registerSyncValues(syncManager);
+        setting = new LongSyncValue(multiblock::setting);
+        syncManager.syncValue("spacetime.setting", setting);
         state = new IntSyncValue(multiblock::getStateForGui);
         progress = new IntSyncValue(multiblock::getPreheatTicksForGui);
         cost = new LongSyncValue(multiblock::getEnergyCostForGui);
@@ -51,9 +55,13 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
                 .fullWidth());
         list.child(
             IKey.dynamic(
-                () -> line(
-                    "preheat",
-                    String.format("%.1f / 30 s (%d%%)", progress.getValue() / 20.0, progress.getValue() / 6)))
+                () -> SpacetimeProduction.producing(setting.getLongValue())
+                    ? line(
+                        "selected",
+                        Integer.toString(Long.bitCount(setting.getLongValue() & SpacetimeProduction.ALL)))
+                    : line(
+                        "preheat",
+                        String.format("%.1f / 30 s (%d%%)", progress.getValue() / 20.0, progress.getValue() / 6)))
                 .asWidget()
                 .marginBottom(2)
                 .fullWidth());
@@ -62,14 +70,23 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
                 .asWidget()
                 .marginBottom(2)
                 .fullWidth());
+        list.child(
+            IKey.lang(PREFIX + "hint")
+                .asWidget()
+                .marginBottom(2)
+                .fullWidth());
         return list;
     }
 
     private String statusText() {
         int value = Math.max(0, Math.min(STATES.length - 1, state.getValue()));
-        EnumChatFormatting color = value == 2 ? EnumChatFormatting.GREEN
+        EnumChatFormatting color = value == 2 || value == 8 ? EnumChatFormatting.GREEN
             : value == 1 ? EnumChatFormatting.AQUA : value >= 3 ? EnumChatFormatting.RED : EnumChatFormatting.WHITE;
-        return color + StatCollector.translateToLocal(PREFIX + STATES[value]);
+        return color + stateText(value);
+    }
+
+    static String stateText(int state) {
+        return StatCollector.translateToLocal(PREFIX + STATES[Math.max(0, Math.min(STATES.length - 1, state))]);
     }
 
     private static String line(String key, String value) {

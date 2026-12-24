@@ -35,6 +35,9 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+JOURNAL_TABS = ("CHAPTERS", "BIOMES", "ITEMS", "STRUCTURES", "WEAKNESSES")
+
+
 def journal_long_entries():
     """Select one actual current catalog entry per tab using current zh_CN text."""
     values = dict(line.split("=", 1) for line in LANGUAGE.read_text(encoding="utf-8").splitlines()
@@ -49,8 +52,8 @@ def journal_long_entries():
         size = sum(map(len, paragraphs))
         if tab not in longest or size > longest[tab][0]:
             longest[tab] = (size, entry_id)
-    if set(longest) != {"CHAPTERS", "BIOMES", "ITEMS", "STRUCTURES"}:
-        raise ValueError("Current JournalCatalog must supply readable entries in all four tabs")
+    if set(longest) != set(JOURNAL_TABS):
+        raise ValueError("Current JournalCatalog must supply readable entries in all tabs")
     return {tab: value[1] for tab, value in longest.items()}
 
 
@@ -149,7 +152,7 @@ def build():
                        route="独立客户端视觉夹具，不宣称生产物品/S2C入口验收", fixture_note=VISUAL_NOTE)
         for visual in visuals:
             if visual == "journal":
-                for tab in ("CHAPTERS", "BIOMES", "ITEMS", "STRUCTURES"):
+                for tab in JOURNAL_TABS:
                     capture(record, "normal.journal-" + tab.lower(), visual=visual, journalTab=tab, note=VISUAL_NOTE)
                     capture(record, "normal.journal-long-" + tab.lower(), visual=visual, journalTab=tab,
                             journalEntry=long_entries[tab], note="现行 JournalCatalog 中该页签中文正文最长的可读条目；全权限视觉夹具，无剧情推进。")

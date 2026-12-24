@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
@@ -16,11 +17,30 @@ public final class EncounterHitboxes {
 
     private EncounterHitboxes() {}
 
+    /**
+     * The world indexes the feet of each entity, not its silhouette. Include the next chunk/section
+     * for the Court (14 × 18) and the overhang of the widest industrial rig. Always narrow with attackBounds.
+     */
+    public static AxisAlignedBB candidates(AxisAlignedBB area) {
+        double side = Math.max(3, 7 - World.MAX_ENTITY_RADIUS);
+        return area.expand(side, 0, side)
+            .addCoord(0, -Math.max(1.7, 18 - World.MAX_ENTITY_RADIUS), 0);
+    }
+
+    public static double distanceSquared(Entity entity, double x, double y, double z) {
+        AxisAlignedBB bounds = attackBounds(entity);
+        double dx = clamp(x, bounds.minX, bounds.maxX) - x;
+        double dy = clamp(y, bounds.minY, bounds.maxY) - y;
+        double dz = clamp(z, bounds.minZ, bounds.maxZ) - z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     public static boolean enlarged(Entity entity) {
         if (entity instanceof EntitySilentKing || entity instanceof EntityResidualOathguard) return true;
         if (!(entity instanceof EntityOldEcho)) return false;
         EchoKind kind = ((EntityOldEcho) entity).getKind();
         // The terminal apparition retains its scripted, non-combat contract.
+        if (kind == EchoKind.DO01) return ((EntityOldEcho) entity).isCourtBattle();
         if (kind == EchoKind.DO02) return ((EntityOldEcho) entity).isMimeticBattle();
         return kind.hasBossBar() || !kind.isRitual() && kind.height >= 2;
     }
@@ -106,9 +126,10 @@ public final class EncounterHitboxes {
                     radius = 6;
                     height = 16;
                     break;
+                case DO01:
                 case DO02:
-                    radius = 3.9;
-                    height = 8;
+                    radius = entity.width * .5;
+                    height = entity.height;
                     break;
                 default:
                     radius = Math.max(

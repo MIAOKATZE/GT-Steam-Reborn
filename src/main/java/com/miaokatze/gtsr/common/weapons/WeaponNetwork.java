@@ -212,6 +212,7 @@ public final class WeaponNetwork {
             b.writeInt(s.mode);
             b.writeInt(s.chargeTicks);
             b.writeInt(s.chargeDuration);
+            b.writeInt(s.beamTicks);
             b.writeFloat(s.heat);
             b.writeFloat(s.spin);
             b.writeBoolean(s.focusing);
@@ -237,6 +238,7 @@ public final class WeaponNetwork {
             s.mode = b.readInt();
             s.chargeTicks = b.readInt();
             s.chargeDuration = b.readInt();
+            s.beamTicks = b.readInt();
             s.heat = b.readFloat();
             s.spin = b.readFloat();
             s.focusing = b.readBoolean();

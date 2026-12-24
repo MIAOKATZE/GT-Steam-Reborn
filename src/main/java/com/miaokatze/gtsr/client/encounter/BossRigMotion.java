@@ -10,11 +10,11 @@ public final class BossRigMotion {
 
     // Indices match the synchronized server skill IDs. Every action is authored in server ticks.
     private static final String[] FOUNDRY = { "idle", "seismic_impact", "gravity_salvo", "fault_chain", "fault_line",
-        "terminal_quake", "pincer", "overload" };
+        "terminal_quake", "pincer", "overload", "pincer", "terminal_quake", "overload" };
     private static final String[] HIVE = { "idle", "summon_brood", "command_pulse", "brood_ring", "brood_mortar",
-        "recall", "wing_wheel", "split_eggs" };
+        "recall", "wing_wheel", "split_eggs", "split_eggs", "brood_mortar", "recall" };
     private static final String[] KING = { "idle", "silent_edict", "sound_vacuum", "crown_gaze", "royal_shock",
-        "royal_sweep", "seal_slash", "crown_orbit" };
+        "royal_sweep", "seal_slash", "crown_orbit", "royal_shock", "seal_slash", "crown_orbit" };
 
     private BossRigMotion() {}
 

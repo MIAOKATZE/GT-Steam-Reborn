@@ -9,6 +9,9 @@ import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Tangible witnesses to the lost age. They never bypass encounter seals. */
 public class ItemProsperityRelic extends Item {
 
@@ -20,6 +23,18 @@ public class ItemProsperityRelic extends Item {
         setTextureName("gtsr:lore/" + id);
         setCreativeTab(CreativeTabManager.CREATIVE_TAB);
         setMaxStackSize(id.equals("old_crown") ? 1 : 64);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerIcons(net.minecraft.client.renderer.texture.IIconRegister register) {
+        if (NavigatorNetwork.RELIC_ID.equals(id)
+            && register instanceof net.minecraft.client.renderer.texture.TextureMap) {
+            ((net.minecraft.client.renderer.texture.TextureMap) register).setTextureEntry(
+                getIconString(),
+                com.miaokatze.gtsr.client.travel.SpacetimeBeaconSprite.surveyCompass(getIconString()));
+        }
+        super.registerIcons(register);
     }
 
     @Override

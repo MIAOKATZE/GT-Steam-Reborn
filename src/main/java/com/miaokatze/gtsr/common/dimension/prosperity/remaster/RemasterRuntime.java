@@ -448,6 +448,7 @@ public final class RemasterRuntime {
             RemasterData.get(tile.getWorldObj())
                 .flag(tile.siteId, "story-read:" + tile.nodeId, true);
             HistoryProgress.sceneStage(player, owner.id(), owner.prefab, "read:" + tile.nodeId, false);
+            if (industrialBossSite(owner)) IndustrialAwakening.read((EntityPlayerMP) player, owner, tile.nodeId);
             if (player instanceof EntityPlayerMP) com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic
                 .read((EntityPlayerMP) player, owner, tile.nodeId);
             return true;
@@ -782,7 +783,11 @@ public final class RemasterRuntime {
             .site(id);
         if (RemasterData.get(w)
             .flag(id, "mission-boss-ready")) return true;
-        if (industrialBossSite(owner)) return remainingSpawners(w, owner) == 0 && requiredSpawners(owner).size() > 0;
+        if (industrialBossSite(owner)) return IndustrialAwakening.remaining(
+            owner,
+            RemasterData.get(w)
+                .state(id))
+            == 0;
         boolean found = false;
         for (JsonElement element : array(owner.plan().metadata, "spawns")) {
             JsonObject spawn = element.getAsJsonObject();
@@ -812,35 +817,6 @@ public final class RemasterRuntime {
         return site != null && ("subsided_factory".equals(site.prefab) || "fallen_foundry".equals(site.prefab));
     }
 
-    private static List<String> requiredSpawners(RemasterSite site) {
-        List<String> ids = new ArrayList<>();
-        JsonObject metadata = site.plan().metadata;
-        if (!metadata.has("bossActivation") || !metadata.get("bossActivation")
-            .isJsonObject()) return ids;
-        JsonObject activation = metadata.getAsJsonObject("bossActivation");
-        if (!"destroy-all-spawners".equals(string(activation, "kind", ""))) return ids;
-        for (JsonElement id : array(activation, "spawnerIds")) {
-            if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive()
-                .isString() || ids.contains(id.getAsString())) return new ArrayList<>();
-            boolean authored = false;
-            for (JsonObject node : nodes(site)) if ("spawner".equals(string(node, "role", "")) && id.getAsString()
-                .equals(string(node, "id", ""))) authored = true;
-            if (!authored) return new ArrayList<>();
-            ids.add(id.getAsString());
-        }
-        for (JsonObject node : nodes(site))
-            if ("spawner".equals(string(node, "role", "")) && !ids.contains(string(node, "id", "")))
-                return new ArrayList<>();
-        return ids;
-    }
-
-    private static int remainingSpawners(World world, RemasterSite site) {
-        int remaining = 0;
-        for (String id : requiredSpawners(site)) if (!RemasterData.get(world)
-            .flag(site.id(), "destroyed:" + id)) remaining++;
-        return remaining;
-    }
-
     /** Called by the actual block removal callback while the old tile is still installed. Never infer absence. */
     public static void spawnerDestroyed(World world, int x, int y, int z, Block oldBlock, int oldMeta) {
         if (world == null || world.isRemote) return;
@@ -861,17 +837,17 @@ public final class RemasterRuntime {
                 }
     }
 
-    /** Immutable server snapshot for a scene HUD; loaded entities do not decide cage completion. */
+    /** Immutable server snapshot for the scene HUD, including progress while the boss chunk is unloaded. */
     public static final class BossStatus {
 
-        public final int totalSpawners, remainingSpawners, state, revivalTicks, entityId;
+        public final int totalSteps, remainingSteps, state, revivalTicks, entityId;
         public final float health, maxHealth;
         public final String bossCode;
 
         private BossStatus(int total, int remaining, int state, int ticks, int entityId, float health, float max,
             String code) {
-            this.totalSpawners = total;
-            this.remainingSpawners = remaining;
+            this.totalSteps = total;
+            this.remainingSteps = remaining;
             this.state = state;
             this.revivalTicks = ticks;
             this.entityId = entityId;
@@ -920,12 +896,14 @@ public final class RemasterRuntime {
                 break;
             }
         }
-        int total = requiredSpawners(site).size(), remaining = remainingSpawners(world, site);
+        NBTTagCompound saved = RemasterData.get(world)
+            .state(siteId);
+        int total = IndustrialAwakening.total(site), remaining = IndustrialAwakening.remaining(site, saved);
         for (Object object : world.loadedEntityList) if (object instanceof EntityOldEcho) {
             EntityOldEcho boss = (EntityOldEcho) object;
             if (siteId.equals(boss.getEncounterId()) && code.equals(boss.getKind().code)) return new BossStatus(
                 total,
-                remaining,
+                boss.getIndustrialBossStage() == 0 ? remaining : 0,
                 boss.getIndustrialBossStage(),
                 boss.getRevivalTicks(),
                 boss.getEntityId(),
@@ -933,10 +911,7 @@ public final class RemasterRuntime {
                 boss.getMaxHealth(),
                 code);
         }
-        NBTTagCompound saved = RemasterData.get(world)
-            .state(siteId);
-        boolean defeated = RemasterData.get(world)
-            .flag(siteId, "boss-dead");
+        boolean defeated = saved.getBoolean("boss-dead");
         float max = code.isEmpty() ? 0 : EchoKind.byCode(code).maxHealth;
         float oldMax = saved.hasKey("industrialBossMax") ? saved.getFloat("industrialBossMax")
             : "dc-02".equals(code) ? 2400F : 2000F;

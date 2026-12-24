@@ -3,8 +3,10 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
@@ -31,6 +33,47 @@ public abstract class EntityEncounterBase extends EntityCreature
     @Override
     public void readSpawnData(ByteBuf data) {
         if (data.readableBytes() >= 16) entityUniqueID = new java.util.UUID(data.readLong(), data.readLong());
+    }
+
+    private float damageFloor, projectileLoss;
+    private int projectileTick, projectileId;
+    private boolean trackingProjectile;
+
+    /** One TConstruct impact can call attackEntityFrom twice (ordinary plus armour-piercing damage). */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (source == null || !(amount > 0)) return false;
+        float cap = EncounterDamage.cap(this, source);
+        if (cap == Float.MAX_VALUE) return super.attackEntityFrom(source, Math.min(amount, 1.0E30F));
+        Entity projectile = source.getSourceOfDamage();
+        boolean split = cap == BossVitality.RANGED_CAP && projectile != null && projectile != source.getEntity();
+        if (split) {
+            if (!trackingProjectile || ticksExisted != projectileTick || projectileId != projectile.getEntityId()) {
+                projectileTick = ticksExisted;
+                projectileId = projectile.getEntityId();
+                trackingProjectile = true;
+                projectileLoss = 0;
+            }
+            cap -= projectileLoss;
+            if (cap <= 0) return false;
+        }
+        float previous = damageFloor, before = getHealth();
+        damageFloor = Math.max(previous, before - cap);
+        try {
+            return super.attackEntityFrom(source, Math.min(amount, cap));
+        } finally {
+            if (split) projectileLoss += Math.max(0, before - getHealth());
+            damageFloor = previous;
+        }
+    }
+
+    protected final float limitHealthLoss(float health) {
+        return Math.max(health, damageFloor);
+    }
+
+    @Override
+    public void setHealth(float health) {
+        super.setHealth(limitHealthLoss(health));
     }
 
     protected void entityInit() {

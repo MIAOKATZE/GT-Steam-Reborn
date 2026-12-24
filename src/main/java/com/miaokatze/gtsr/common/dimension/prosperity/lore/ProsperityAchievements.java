@@ -438,10 +438,18 @@ public final class ProsperityAchievements {
         define(
             "defeat.do-02",
             "破镜之后",
-            "在虚构扩大工程参与击败拟模因实体",
+            "在虚构扩大工程参与击败逆模因实体",
             "fiction_expansion_project",
             "major-boss",
             "mimetic_fragment",
+            true);
+        define(
+            "defeat.do-01",
+            "法外之物",
+            "在虚构扩大工程参与击败天外神庭",
+            "fiction_expansion_project",
+            "major-boss",
+            "heterogeneous_core",
             true);
         define(
             "ending.fifteen_witnesses",
@@ -454,7 +462,7 @@ public final class ProsperityAchievements {
         define(
             "ending.suppressed",
             "重新命名世界",
-            "归档成功且逆模因压制状态确认",
+            "守住十五份见证，解除繁荣遗迹的封锁",
             "fiction_expansion_project",
             "ending",
             "old_crown",
@@ -499,7 +507,8 @@ public final class ProsperityAchievements {
             for (Definition definition : DEFINITIONS.values()) {
                 if (!kinds[lane].equals(definition.kind)) continue;
                 Item icon = "mimetic_fragment".equals(definition.icon) ? LoreRegistry.mimeticFragment
-                    : LoreRegistry.RELICS.get(definition.icon);
+                    : "heterogeneous_core".equals(definition.icon) ? LoreRegistry.heterogeneousCore
+                        : LoreRegistry.RELICS.get(definition.icon);
                 if (icon == null) throw new IllegalStateException("Missing real relic icon " + definition.icon);
                 // Each definition owns independent evidence; receiving a relic must not require a prior visit.
                 Achievement parent = null;

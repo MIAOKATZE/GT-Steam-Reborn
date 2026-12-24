@@ -21,12 +21,13 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing
 public final class BossSkillVisuals {
 
     private static WorldClient world;
+    private static EntityOldEcho nearest;
     private static final Map<UUID, Casts> casts = new HashMap<>();
 
     private static final class Casts {
 
-        final int[] kingCounters = new int[7];
-        final int[] remaining = new int[8];
+        final int[] kingCounters = new int[10];
+        final int[] remaining = new int[10];
         int serial, active;
         boolean seen;
 
@@ -39,13 +40,18 @@ public final class BossSkillVisuals {
 
     public static void clear() {
         world = null;
+        nearest = null;
         casts.clear();
+    }
+
+    static EntityOldEcho nearest(Minecraft mc) {
+        return nearest != null && nearest.worldObj == mc.theWorld && nearest.isEntityAlive() ? nearest : null;
     }
 
     public static void tick() {
         Minecraft mc = Minecraft.getMinecraft();
         if (world != mc.theWorld) {
-            casts.clear();
+            clear();
             world = mc.theWorld;
         }
         if (world == null || mc.thePlayer == null) {
@@ -53,17 +59,32 @@ public final class BossSkillVisuals {
             return;
         }
         if (mc.isGamePaused()) return;
+        nearest = null;
+        double closest = Double.MAX_VALUE;
         for (Casts c : casts.values()) c.seen = false;
         for (Object object : world.loadedEntityList) {
             if (!(object instanceof Entity)) continue;
             Entity e = (Entity) object;
             boolean king = e instanceof EntitySilentKing;
-            if (!king && !(e instanceof EntityOldEcho && ((EntityOldEcho) e).getKind()
-                .hasBossBar())) continue;
-            if (e.isDead || mc.thePlayer.getDistanceSqToEntity(e) > 128 * 128) continue;
-            boolean active = king ? ((EntitySilentKing) e).getEncounterState() == 2
-                : ((EntityOldEcho) e).getEncounterState() == EntityOldEcho.COMBAT;
-            if (!active) continue;
+            if (!king && !(e instanceof EntityOldEcho) || !e.isEntityAlive()) continue;
+            double distance = mc.thePlayer.getDistanceSqToEntity(e);
+            if (distance > 128 * 128) continue;
+            if (king) {
+                if (((EntitySilentKing) e).getEncounterState() != EntitySilentKing.ACTIVE) continue;
+            } else {
+                EntityOldEcho echo = (EntityOldEcho) e;
+                if (echo.getEncounterState() != EntityOldEcho.COMBAT || echo.isApparition()
+                    || !echo.isCourtBattle() && !echo.getKind()
+                        .hasBossBar())
+                    continue;
+                // Reuse this tick's scan. A closer minor encounter cannot hide a final boss or the player's hit count.
+                boolean inRange = echo.isCourtBattle() ? distance <= 112 * 112 : distance < 64 * 64;
+                if (inRange && (nearest == null
+                    || (echo.isFinalBattle() == nearest.isFinalBattle() ? distance < closest : echo.isFinalBattle()))) {
+                    nearest = echo;
+                    closest = distance;
+                }
+            }
             Casts c = casts.get(e.getUniqueID());
             boolean fresh = c == null;
             if (fresh) {
@@ -133,10 +154,7 @@ public final class BossSkillVisuals {
             }
         } else if (entity instanceof EntityOldEcho) {
             EntityOldEcho echo = (EntityOldEcho) entity;
-            if (echo.getPhaseLockTicks() == 0) {
-                primary = echo.getSkillId();
-                if (echo.hasReinforcedBones()) secondary = 8;
-            }
+            if (echo.getPhaseLockTicks() == 0) primary = echo.getSkillId();
         }
         return heading(code, name, primary, secondary);
     }
@@ -151,7 +169,7 @@ public final class BossSkillVisuals {
     private static String label(String code, int skill) {
         String key = "echo.skill." + code + "." + skill;
         String name = StatCollector.translateToLocal(key);
-        if (name.equals(key)) name = StatCollector.translateToLocal("echo.warning." + code);
+        if (name.equals(key)) return "";
         return "  §7·  §f§l" + name + "§r";
     }
 

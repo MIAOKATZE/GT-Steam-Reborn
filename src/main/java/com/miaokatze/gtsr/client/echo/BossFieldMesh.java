@@ -18,7 +18,8 @@ final class BossFieldMesh {
         FOUNDRY(0xD53210, 0xFF741D, 0xFFF2A4),
         HIVE(0x007854, 0x66F593, 0xF3FF76),
         ROYAL(0x6624AC, 0xBA73FF, 0xFFDA71),
-        MIRROR(0xB1175F, 0xFF4E9E, 0x58F7FF);
+        MIRROR(0xB1175F, 0xFF4E9E, 0x58F7FF),
+        COURT(0x123886, 0x54DDFF, 0xFFE39A);
 
         final int base, edge, light;
 
@@ -89,7 +90,11 @@ final class BossFieldMesh {
                 crown();
                 break;
             case MIRROR:
-                mirror();
+                if ((skill == 7 || skill == 8) && g.shape == CombatGeometry.POINT) rewind();
+                else mirror();
+                break;
+            case COURT:
+                fracture();
                 break;
         }
     }
@@ -294,6 +299,54 @@ final class BossFieldMesh {
         }
     }
 
+    /** A broken dial winds backwards at each recorded footprint. The forecast also has a forward hand. */
+    private void rewind() {
+        int count = compact ? 12 : 24;
+        double hand = -t * 1.5;
+        for (int i = 0; i < count; i++) {
+            double a = i / (double) count, b = (i + .72) / count;
+            boolean hour = i % (count / 4) == 0;
+            band(a, b, hour ? .72 : .81, .87, hour ? style.light : style.edge, .85);
+            double u = hand + a, v = hand + b;
+            double tail = 1 - a;
+            strip(u, v, .6, .65, .08, .18 + burst * tail * 3, style.light, tail * .86, tail * .28);
+            if (skill == 8) band(-v, -u, .38, .45, style.edge, tail);
+        }
+        for (int i = 0; i < (skill == 8 ? 2 : 1); i++) {
+            double u = i == 0 ? hand : -hand;
+            int color = i == 0 ? style.light : style.edge;
+            tooth(u - .033, u + .033, .69, .02, .28 + burst, color, .94);
+            tooth(u - .033, u + .033, .69, .81, .12, color, .94);
+        }
+    }
+
+    /** Angular faults open into alternating planes. Only the rim marks the extent of the damage. */
+    private void fracture() {
+        int count = compact ? 6 : lane ? 20 : 16;
+        double split = warning ? .22 * (1 - t) : .18 * burst;
+        for (int i = 0; i < count; i++) {
+            double a = i / (double) count, b = (i + 1D) / count;
+            double side = (i & 1) == 0 ? 1 : -1;
+            double jag = (i % 3 == 0 ? .17 : .08) * side;
+            double h = warning ? .28 + .8 * heat : burst * (i % 3 == 0 ? 8 : 4);
+            if (skill == 3 || skill == 8) h += warning ? 3 * (1 - t) : 3 * burst;
+            for (int j = -1; j <= 1; j += 2) {
+                double v = .5 + j * split;
+                int color = j > 0 ? style.light : style.edge;
+                point(a, v + jag, .07, color, .86);
+                point(b, v - jag, .07, color, .95);
+                point(a + (b - a) * (j > 0 ? .29 : .71), v + .18 * j, h, color, .1);
+                point(a, v + jag, .07, color, .86);
+                point(b, v - jag, .07, color, .95);
+                point(b, v - jag + .04 * j, .12, color, .92);
+            }
+            if (!compact) {
+                double base = side > 0 ? .88 : .12;
+                tooth(a, (a + b) * .5, base, base - side * .13, .19 + h * .36, style.edge, .76);
+            }
+        }
+    }
+
     /** Two misregistered spectral images come into focus at the strike. No screen-space flash or camera shake. */
     private void mirror() {
         int count = compact ? (lane ? 5 : 8) : lane ? 24 : 16;
@@ -373,6 +426,16 @@ final class BossFieldMesh {
                 double h = sy + (g.y - sy) * u + 22 * u * (1 - u);
                 double w = .67 - i * .097;
                 crystal(sx + (g.x - sx) * u, h + .45, sz + (g.z - sz) * u, w, w * 1.4, age * .13, .88 - .14 * i);
+            }
+        }
+        if (style == Style.COURT && warning && direction == 1) {
+            // Paired brackets follow the projected footprint, including the last locked position.
+            for (int i = 0; i < 4; i++) {
+                double u = lane ? .45 + .1 * (i / 2) : i * .25 + age * .005;
+                double v = lane && i % 2 == 0 ? .08 : .92;
+                double du = lane ? .023 : .04;
+                tooth(u - du, u + du, v, .5, .9 + heat, style.light, .96);
+                tooth(u - du, u + du, v, .5, .55 + heat, style.edge, .94);
             }
         }
         if (style != Style.ROYAL) return;
