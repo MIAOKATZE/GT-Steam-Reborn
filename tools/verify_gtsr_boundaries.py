@@ -909,8 +909,10 @@ def main(argv: list[str] | None = None) -> int:
             if not copy_lint.is_file():
                 print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
-            if bqs:
-                rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+            # Limit the command line on Windows even with all three quest lines installed.
+            for start in range(0, len(bqs), 64):
+                paths = [str(path) for path in bqs[start:start + 64]]
+                rc = subprocess.run([py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *paths]).returncode
                 if rc != 0:
                     return rc
             if tooltips:

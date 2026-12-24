@@ -32,12 +32,14 @@ public abstract class IsotopeDescriptionMixin {
     @Inject(method = "createCachedRecipe", at = @At("RETURN"), require = 1)
     private void gtsr$scrollAlloyInputs(GTRecipe recipe,
         CallbackInfoReturnable<GTNEIDefaultHandler.CachedDefaultRecipe> callback) {
-        if (recipe.mInputs.length <= 9 || !IsotopeRecipes.hasOverflowInputs(recipe)) return;
+        if (!IsotopeRecipes.hasOverflowInputs(recipe)) return;
         var cached = callback.getReturnValue();
         List<PositionedStack> items = new ArrayList<>();
         for (PositionedStack stack : cached.mInputs)
             if (stack instanceof GTNEIDefaultHandler.FixedPositionedStack fixed && !fixed.isFluid()) items.add(fixed);
-        cached.addScrollArea(new NEIScrollArea(16, 8, 3, 3).setStacks(items));
+        NEIScrollArea area = IsotopeRecipes.seededNanites(recipe) ? new NEIScrollArea(16, 15, 3, 2)
+            : new NEIScrollArea(16, 8, 3, 3);
+        cached.addScrollArea(area.setStacks(items));
     }
 
     @WrapOperation(
@@ -53,6 +55,8 @@ public abstract class IsotopeDescriptionMixin {
         }
         original.call(frontend, info);
         if (info.recipeMap == RecipeMaps.fusionRecipes || info.recipeMap == RecipeMaps.multiblockChemicalReactorRecipes
-            || info.recipeMap == RecipeMaps.assemblerRecipes) IsotopeFrontend.drawReaction(info);
+            || info.recipeMap == RecipeMaps.assemblerRecipes
+            || info.recipeMap == RecipeMaps.mixerRecipes
+            || info.recipeMap == RecipeMaps.laserEngraverRecipes) IsotopeFrontend.drawReaction(info);
     }
 }

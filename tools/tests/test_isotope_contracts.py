@@ -58,8 +58,128 @@ class IsotopeContracts(unittest.TestCase):
         media = {s["key"] for s in materials["fluids"] if s["name"] in cooled}
         self.assertEqual(len(media), 4)
         consumed = set.union(*(required for required, _ in rules))
-        self.assertEqual(internal - consumed, {"msr_high_pressure_liquid_hydrogen", "heavywater", "high_purity_hydrogen", "nuclide_putarget"})
-        self.assertEqual(media - consumed, {"msr_high_pressure_liquid_hydrogen"})
+        self.assertEqual(internal - consumed - media, {"heavywater", "high_purity_hydrogen", "nuclide_putarget"})
+        self.assertTrue(media.isdisjoint(consumed))
+
+    def test_single_alloy_routes(self):
+        # Group by product rather than naming conventions: catches stellar and chemical bypasses.
+        rows = read("recipes")
+        metals = {m["key"] for m in read("materials")["metals"]}
+        products = collections.defaultdict(list)
+        for row in rows:
+            for slot in row["outputs"]:
+                name, _, form = slot["key"].partition(".")
+                if name in metals and form in ("dust", "molten"):
+                    products[name].append(row)
+        self.assertEqual(set(products), metals)
+        for name, paths in products.items():
+            self.assertEqual(len(paths), 1, name)
+        bronze = products["bronze"][0]
+        self.assertEqual(bronze["map"], "alloyBlastSmelterRecipes")
+        self.assertEqual(bronze["outputs"], [{"key": "bronze.molten", "amount": 4608, "fluid": True}])
+        self.assertIn({"key": "nuclide_f18", "amount": 250, "fluid": True}, bronze["inputs"])
+        self.assertIn("nuclide_cu64", {x["key"] for x in bronze["inputs"]})
+        self.assertIn({"key": "gregtech:gt.metaitem.01", "meta": 2035, "amount": 22}, bronze["inputs"])
+        available = {x["key"] for row in rows if not row.get("legacy") for x in row["outputs"]}
+        for row in rows:
+            if row["id"].startswith("gtsr:metals/"):
+                for slot in row["inputs"]:
+                    if slot["key"].startswith(("nuclide_", "msr_", "molten_master_")):
+                        self.assertIn(slot["key"], available, row["id"])
+        for name in ("durne", "naqar", "trik", "naquex", "neutrix", "oganex"):
+            fusion = products[name][0]
+            self.assertEqual(fusion["map"], "fusionRecipes")
+            self.assertEqual(len(fusion["inputs"]), 2)
+            key = "molten_master_" + name
+            master, = (r for r in rows if any(x["key"] == key for x in r["outputs"]))
+            self.assertEqual(master["map"], "alloyBlastSmelterRecipes")
+            self.assertIn(master["outputs"][0], fusion["inputs"])
+            self.assertEqual(master["outputs"][0]["amount"], fusion["outputs"][0]["amount"])
+            self.assertGreaterEqual(sum(x["key"].startswith("nuclide_") for x in master["inputs"]), 2)
+        for row in rows:
+            if row["id"].startswith("gtsr:isotope/return-"):
+                self.assertLess(row["outputs"][0]["chance"], 10000)
+
+    def test_six_isotope_anchor_has_one_production_path(self):
+        recipes = read("recipes")
+
+        def producer(key, machine, count):
+            row, = [r for r in recipes if any(s["key"] == key for s in r["outputs"])]
+            self.assertEqual((row["map"], row["outputs"][0]["amount"]), (machine, count))
+            return {s["key"]: s["amount"] for s in row["inputs"] if s["amount"]}
+
+        self.assertEqual(producer("nuclide_stellar_anchor", "autoclaveRecipes", 4),
+                         {"anchor_nuclei": 6, "ic2distilledwater": 4000})
+        self.assertEqual(producer("anchor_nuclei", "mixerRecipes", 6), {"anchor_ag_mix": 3, "anchor_ta_mix": 3})
+        for name, atoms in (("ag", ["ag110m", "cd115m", "in115m"]), ("ta", ["ta180m", "ir192m2", "ho166m"])):
+            self.assertEqual(producer("anchor_" + name + "_mix", "mixerRecipes", 3),
+                             {"nuclide_" + a + "_crit": 1 for a in atoms})
+
+    def test_late_material_gates_and_totals(self):
+        recipes = {r["id"]: r for r in read("recipes")}
+        late = {k.split("/")[1]: r for k, r in recipes.items() if k.startswith("gtsr:late/")}
+        self.assertEqual(len(late), 48)
+        for r in late.values():
+            self.assertLessEqual(sum(not s.get("fluid") for s in r["inputs"]), 9)
+            self.assertFalse(any(s.get("chance", 10000) != 10000 for s in r["outputs"]))
+        for code, cost, power, seconds in [
+                ("astral", 8, 7864320, 1), ("celestial", 6, 31457280, 1), ("chromatic", 65, 7864320, 1)]:
+            mix, beam, laser = (late[code + "-" + stage] for stage in ("blend", "irradiate", "laser"))
+            self.assertEqual(sum(s["amount"] for s in mix["inputs"]), cost)
+            self.assertEqual(mix["outputs"][0]["amount"], 64 if code == "chromatic" else 1)
+            self.assertEqual([dict(mix["outputs"][0], amount=1)], beam["inputs"])
+            self.assertEqual(beam["outputs"], laser["inputs"][:1])
+            self.assertEqual(laser["inputs"][1], {"key": "miscutils:MU-metaitem.01", "meta": 32105, "amount": 0})
+            self.assertEqual((laser["eut"], laser["ticks"], laser["outputs"][0]["amount"]), (power, seconds * 20, 1))
+        for code in ("tairitsu", "shijima", "churitsu"):
+            row = late[code]
+            self.assertEqual(sum(s["amount"] for s in row["inputs"]), 27)
+            self.assertEqual(row["outputs"][0]["amount"], 27)
+        for code, startup, cost, duration in [
+                ("duranium", 140, (16, 125), 64), ("tritanium", 200, (48, 32), 64),
+                ("neutronium", 600, (144, 144), 240)]:
+            prep, fusion = late[code + "-prime"], late[code]
+            self.assertEqual(fusion["fusion_threshold"], startup * 1000000)
+            self.assertEqual(tuple(s["amount"] for s in fusion["inputs"]), cost)
+            self.assertEqual(fusion["ticks"] * 4, duration)
+            self.assertEqual(prep["inputs"][1]["amount"], prep["outputs"][0]["amount"])
+            self.assertEqual(prep["outputs"][0]["amount"] * fusion["outputs"][0]["amount"], 144 * cost[0])
+        self.assertEqual(late["living-solder"]["chemplant_casing_tier"], 7)
+        for name, inputs, output in (("indalloy", [12, 5, 1, 2, 1, 1, 1, 2, 0], 14400),
+                                     ("biocells", [16, 1, 1, 0], 1),
+                                     ("living-solder", [0, 1, 2, 1, 4500, 4500, 1000], 40320)):
+            self.assertEqual([s["amount"] for s in late[name]["inputs"]], inputs)
+            self.assertEqual(late[name]["outputs"][0]["amount"], output)
+        variants = {"carbon": (1, 64), "silver": (2, 1), "neutronium": (1, 1), "glowstone": (2, 64),
+                    "gold": (3, 1), "transcendent": (2, 1), "sixphase": (3, 8), "white_dwarf": (3, 4),
+                    "black_dwarf": (3, 4), "universium": (3, 2), "eternity": (3, 1), "magmatter": (4, 1)}
+        for code, (tier, base) in variants.items():
+            seed, forge = late[code + "-seed"], late[code + "-nanites"]
+            self.assertEqual(forge["nano_forge_tier"], tier)
+            self.assertEqual(seed["outputs"], [{"key": code + "_nanite_seed", "amount": 8}])
+            self.assertIn(seed["outputs"][0], forge["inputs"])
+            self.assertGreaterEqual(sum(s["amount"] > 0 for s in seed["inputs"]), 3)
+            stacks = {1: [9], 2: [14], 4: [20], 8: [32], 64: [64, 64]}
+            self.assertEqual([s["amount"] for s in forge["outputs"]], stacks[base], code)
+            self.assertTrue(all(s["amount"] <= 64 and s["meta"] == forge["outputs"][0]["meta"]
+                                for s in forge["outputs"]))
+        self.assertEqual(late["magmatter-nanites"]["inputs"][5], {"key": "circuitMAX", "amount": 1})
+        for powder in read("materials")["powders"]:
+            if powder["key"].endswith("_nanite_seed"):
+                self.assertNotIn("seed", powder["name"].lower())
+                self.assertEqual(powder["radiation"], 1, powder["key"])
+            if powder["key"].endswith("target"):
+                self.assertTrue(powder["formula"], powder["key"])
+        for code, uu, seconds in [("silver", 200000, 750), ("gold", 300000, 1000)]:
+            row = late[code + "-nanites"]
+            self.assertEqual([s["amount"] for s in row["inputs"]], [0, 8, 16, 8, uu])
+            self.assertEqual(row["ticks"], seconds * 20)
+        for stage in ("blend", "irradiate", "laser"):
+            for code in ("astral", "celestial", "chromatic"):
+                self.assertTrue(late[code + "-" + stage]["reaction"]["formula"])
+        self.assertEqual(recipes["gtsr:proton/r6-chain-tr-meta"]["reaction"]["type"], "辐射质子俘获")
+        self.assertEqual(recipes["gtsr:ev-salt/tib-isotope-finish"]["outputs"][-1],
+                         {"key": "molten.metastable oganesson", "amount": 36, "fluid": True})
 
     def test_component_pages_match_activated_routes_and_coolants(self):
         cooling = read("reactor")["cooling"]
@@ -118,13 +238,13 @@ class IsotopeContracts(unittest.TestCase):
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},
-                         dict(fluids=339, powders=240, decays=142, metals=18))
+                         dict(fluids=348, powders=263, decays=142, metals=18))
         specs = list(itertools.chain.from_iterable(data.values()))
         for field in ("key", "name"):
             self.assertEqual(len(specs), len({s[field].lower() for s in specs}))
         self.assertEqual({s["id"] for s in data["metals"]}, set(range(22000, 22018)))
         self.assertEqual(sum(len(s["forms"]) for s in data["metals"]), 114)
-        self.assertEqual(sum(bool(s["radiation"]) for s in data["fluids"]), 114)
+        self.assertEqual(sum(bool(s["radiation"]) for s in data["fluids"]), 120)
         bound = {s["key"] for s in data["powders"]}
         for spec in data["decays"]:
             if ":" not in spec["target"]:
@@ -134,17 +254,20 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(sum(not r.get("legacy") for r in rows), 1145)
+        self.assertEqual(sum(not r.get("legacy") for r in rows), 1184)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual({r["id"] for r in rows if r["map"] == "assemblerRecipes"}, {
-            "gtsr:isotope/device-box", "gtsr:isotope/device-decay-warehouse", "gtsr:isotope/r4-anchor",
-            "gtsr:stellar/p2-crit-stellar-anchor", "gtsr:assembler/r6-synth-critical-singularity"})
+            "gtsr:isotope/device-box", "gtsr:isotope/device-decay-warehouse",
+            "gtsr:assembler/r6-synth-critical-singularity",
+            "gtsr:late/biocells", *("gtsr:late/" + code + "-seed" for code in
+                                    ("carbon", "silver", "neutronium", "glowstone", "gold", "transcendent",
+                                     "sixphase", "white_dwarf", "black_dwarf", "universium", "eternity", "magmatter"))})
         self.assertEqual([(a["id"], a["amount"], a["ticks"]) for a in read("reactor")["assembly"]],
                          [("shield", 16, 400), ("constraint", 8, 600), ("crown_casting", 16, 400)])
         counts = collections.Counter(r["map"] for r in rows)
         self.assertEqual([counts[k] for k in ("reactor", "stellar", "activation", "proton", "fusionRecipes", "decay")],
-                         [24, 58, 209, 65, 82, 145])
+                         [24, 61, 215, 65, 85, 145])
         windows = collections.defaultdict(list)
         chances = collections.Counter()
         for r in rows:
@@ -167,7 +290,11 @@ class IsotopeContracts(unittest.TestCase):
                 self.assertTrue(0 < chance <= 9500 or chance == 10000)
                 if not proton:
                     chances[result.get("fluid", False), chance < 10000] += 1
-            if len(r["outputs"]) == 1:
+            if r["id"] == "gtsr:proton/r6-crit-am242m-og":
+                self.assertEqual(r["inputs"], [{"key": "nuclide_am242m", "amount": 1},
+                                               {"key": "gregtech:gt.metaitem.01", "amount": 1, "meta": 2029}])
+                self.assertEqual(r["outputs"], [{"key": "molten.metastable oganesson", "amount": 144, "fluid": True}])
+            elif len(r["outputs"]) == 1:
                 source, = r["inputs"]
                 result, = r["outputs"]
                 if source.get("fluid") == result.get("fluid"):
@@ -180,7 +307,7 @@ class IsotopeContracts(unittest.TestCase):
                         "molten.metastable oganesson": 144,
                         "msr_helium_4": 2000,
                     }.get(volume["key"], 1000))
-        self.assertEqual(chances, {(False, True): 49, (True, True): 11, (True, False): 27, (False, False): 142})
+        self.assertEqual(chances, {(False, True): 54, (True, True): 12, (True, False): 27, (False, False): 142})
         for key, spans in windows.items():
             ordered = sorted(spans)
             for left, right in zip(ordered, ordered[1:]):
@@ -292,12 +419,20 @@ class IsotopeContracts(unittest.TestCase):
     def test_stellar_cycles_and_reaction_type_coverage(self):
         import re
         recipes = read("recipes")
-        valid_modes = {"风核轰入", "高通量辐照", "γ裂解", "临界直构"}
+        feeds = collections.defaultdict(set)
         for r in recipes:
             if r["map"] == "stellar":
+                self.assertTrue(r["reaction"]["type"] and r["reaction"]["formula"], r["id"])
                 self.assertEqual(r["ticks"], 400, r["id"])
                 self.assertEqual(r["eut"], 0, r["id"])
-                self.assertIn(r.get("mode"), valid_modes, r["id"])
+                self.assertNotIn("mode", r)
+                feed = r["inputs"][0]
+                selector = r["inputs"][1]["meta"] if len(r["inputs"]) == 2 else None
+                options = feeds[feed["key"], feed.get("meta", 0)]
+                self.assertNotIn(selector, options)
+                options.add(selector)
+                if len(options) > 1:
+                    self.assertNotIn(None, options)
                 self.assertIn(len(r["inputs"]), (1, 2), r["id"])
                 self.assertIn(len(r["outputs"]), (1, 2), r["id"])
                 self.assertFalse(r["inputs"][0].get("fluid"), r["id"])

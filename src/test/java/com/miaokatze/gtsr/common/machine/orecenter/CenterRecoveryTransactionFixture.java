@@ -21,10 +21,12 @@ import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 
+import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 
@@ -34,6 +36,7 @@ final class CenterRecoveryTransactionFixture {
     static void run() throws Exception {
         energyAcrossTwoHatchesAndReload();
         workingSteamCreditAndReload();
+        largeWorkingTick();
         fixedSteamSettlementAndReload();
         fluidOutputAdmission();
         jointItemFluidOutput();
@@ -41,6 +44,73 @@ final class CenterRecoveryTransactionFixture {
             "nativeBatchTransactions",
             "two real energy hatches, 10EU/3tick exact debit, shortage/NBT recovery, two-fluid and locked-hatch admission, "
                 + "joint item+fluid atomic output and exactly-once retry");
+    }
+
+    private static void largeWorkingTick() throws Exception {
+        var original = Materials.Steam.mGas;
+        Materials.Steam.mGas = FluidRegistry.WATER;
+        try {
+            long charge = Integer.MAX_VALUE + 57L;
+            Method pay = method("payTick", IGregTechTileEntity.class);
+            for (boolean fixed : new boolean[] { true, false }) {
+                SparseWorld world = world();
+                var machine = center(world);
+                var energy = new MTEHatchEnergy("wide_tick_energy", 14, new String[0], null);
+                var power = bind(energy, world);
+                machine.mEnergyHatches.add(energy);
+                var a = new MTEHatchInput("wide_steam_a", 1, new String[0], null);
+                var b = new MTEHatchInput("wide_steam_b", 1, new String[0], null);
+                bind(a, world);
+                bind(b, world);
+                machine.mInputHatches.add(a);
+                machine.mInputHatches.add(b);
+                a.mFluid = new FluidStack(FluidRegistry.WATER, Integer.MAX_VALUE);
+                b.mFluid = new FluidStack(FluidRegistry.WATER, 56);
+                set(machine, "steamKind", SteamFuel.STEAM.ordinal());
+                set(machine, "baseWorkTicks", fixed ? 1 : 0);
+                set(machine, "fixedSteamSettlement", fixed);
+                set(machine, "totalTicks", 1);
+                set(machine, "energyTotal", charge);
+                set(machine, "steamTotal", charge);
+                power.setStoredEU(charge);
+                pay.invoke(machine, machine.getBaseMetaTileEntity());
+                check(
+                    (Integer) get(machine, "elapsed") == 0 && power.getStoredEU() == charge
+                        && a.mFluid.amount == Integer.MAX_VALUE
+                        && b.mFluid.amount == 56,
+                    "one litre short on a >2^31 tick cannot partially debit steam or EU");
+                b.mFluid.amount = 58;
+                var batch = (CenterPlanner.Batch) unsafe.allocateInstance(CenterPlanner.Batch.class);
+                set(batch, "steam", charge);
+                set(batch, "ticks", 1);
+                var sources = CenterHatchIO.readFluidSupply(machine.mInputHatches, Collections.emptyList(), null);
+                Method choose = method(
+                    "chooseSteam",
+                    CenterPlanner.Batch.class,
+                    int.class,
+                    List.class,
+                    java.util.Map.class,
+                    SteamFuelAccount.class);
+                check(
+                    (Integer) choose.invoke(
+                        machine,
+                        batch,
+                        0,
+                        sources,
+                        Collections.singletonMap(sources.get(1), 1L),
+                        new SteamFuelAccount()) == SteamFuel.STEAM.ordinal(),
+                    "admission uses both tanks and excludes the reserved litre");
+                pay.invoke(machine, machine.getBaseMetaTileEntity());
+                check(
+                    (Integer) get(machine, "elapsed") == 1 && power.getStoredEU() == 0
+                        && a.getFluid() == null
+                        && b.mFluid.amount == 1,
+                    "new and legacy settlement debit the exact >2^31 EU and steam bill");
+                CenterClaims.unload(world);
+            }
+        } finally {
+            Materials.Steam.mGas = original;
+        }
     }
 
     private static void fixedSteamSettlementAndReload() throws Exception {
@@ -134,22 +204,24 @@ final class CenterRecoveryTransactionFixture {
         set(machine, "totalTicks", 1);
         set(machine, "elapsed", 0);
         set(machine, "energyTotal", 4L);
-        set(machine, "steamTotal", 3L);
+        set(machine, "steamTotal", (Integer.MAX_VALUE + 3L));
         // Seed a known paid prefix to test journal semantics, not native ME extraction (covered by the live scenario).
-        set(machine, "workingSteamCredit", 3L);
+        set(machine, "workingSteamCredit", (Integer.MAX_VALUE + 3L));
         Method pay = method("payTick", IGregTechTileEntity.class);
         port.setStoredEU(2);
         pay.invoke(machine, machine.getBaseMetaTileEntity());
         check(
             port.getStoredEU() == 2 && (Integer) get(machine, "elapsed") == 0
-                && (Long) get(machine, "workingSteamCredit") == 3L,
+                && (Long) get(machine, "workingSteamCredit") == (Integer.MAX_VALUE + 3L),
             "brownout retains the paid steam prefix without advancing");
         NBTTagCompound saved = new NBTTagCompound();
         machine.saveNBTData(saved);
         MTEMineralIntegrationCenter restored = center(world);
         restored.loadNBTData(saved);
         restored.mEnergyHatches.add(energy);
-        check((Long) get(restored, "workingSteamCredit") == 3L, "reload preserves actual working-tick steam credit");
+        check(
+            (Long) get(restored, "workingSteamCredit") == (Integer.MAX_VALUE + 3L),
+            "reload preserves actual working-tick steam credit");
         port.setStoredEU(4);
         pay.invoke(restored, restored.getBaseMetaTileEntity());
         check(

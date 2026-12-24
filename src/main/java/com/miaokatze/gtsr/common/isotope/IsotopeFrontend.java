@@ -95,6 +95,32 @@ public final class IsotopeFrontend {
     public static String typeLabel(GTRecipe recipe) {
         String type = IsotopeRecipes.REACTIONS.get(recipe).type;
         String key = switch (type) {
+            case "连续中子俘获" -> "chain_n";
+            case "同位素混合" -> "mix";
+            case "亚稳态稳定化" -> "stabilize";
+            case "核熔合与电子俘获" -> "fusion_ec";
+            case "碳-14与中子俘获" -> "c14_n";
+            case "α粒子与中子俘获" -> "alpha_n";
+            case "光致裂变与β衰变" -> "photo_fission";
+            case "氚核与中子俘获" -> "tritium_n";
+            case "中子活化" -> "n_activation";
+            case "熔合蒸发反应" -> "evaporation";
+            case "锂-6辐射俘获" -> "li6";
+            case "氦-3与质子俘获" -> "he3_p";
+            case "激光着色" -> "laser_color";
+            case "铍-10与中子俘获" -> "be10_n";
+            case "氦-6与中子俘获" -> "he6_n";
+            case "激光诱导相变" -> "laser_phase";
+            case "锂-7辐射俘获" -> "li7";
+            case "双α俘获" -> "double_alpha";
+            case "氧-16辐射俘获" -> "o16";
+            case "玻璃掺锗" -> "ge_glass";
+            case "辐照色心形成" -> "color_centers";
+            case "光致α发射" -> "photo_alpha";
+            case "连续质子俘获" -> "p_chain";
+            case "辐射α俘获" -> "radiative_alpha";
+            case "质子非弹性散射" -> "proton_inelastic";
+            case "快中子非弹性散射" -> "neutron_inelastic";
             case "中子俘获" -> "capture";
             case "β⁻ 衰变" -> "beta";
             case "质子轰击净反应" -> "bombardment";
@@ -108,18 +134,14 @@ public final class IsotopeFrontend {
             case "亚稳态激发" -> "isomer";
             case "中子裂解" -> "split";
             case "中子敲出" -> "n_knockout";
-            case "临界态激发" -> "critical";
             case "质子俘获" -> "p_capture";
             case "β⁻ 净反应" -> "net_beta";
             case "质子发射" -> "proton";
-            case "亚稳态增产" -> "boost";
             case "电子俘获净反应" -> "net_ec";
             case "同质异能跃迁" -> "transition";
             case "β⁺ 衰变" -> "positron";
             case "倍增裂解净反应" -> "multiply";
-            case "锚晶组装" -> "anchor";
             case "双靶净反应" -> "dual";
-            case "光致中子发射" -> "photo";
             case "中子俘获与 β⁻ 净反应" -> "capture_beta";
             case "α 衰变" -> "alpha_decay";
             case "质子散裂净反应" -> "p_spall";
@@ -128,18 +150,12 @@ public final class IsotopeFrontend {
             case "(p,α) 核反应" -> "p_alpha";
             case "γ 退激" -> "gamma_deexcitation";
             case "中子俘获-β⁻衰变" -> "ncapture_beta";
-            case "中子联合活化" -> "joint_n_activation";
             case "中子诱发裂变" -> "n_induced_fission";
-            case "同质异能态锁定" -> "isomer_lock";
             case "同质异能退激" -> "isomer_deexcitation";
-            case "多核子熔合" -> "multinucleon_fusion";
-            case "快核子俘获" -> "fast_nucleon_capture";
             case "级联衰变" -> "cascade_decay";
             case "质子散裂反应" -> "p_spallation";
-            case "质子注入转化" -> "p_implant_transmute";
             case "超重核熔合" -> "superheavy_fusion";
             case "辐射质子俘获" -> "radiative_p_capture";
-            case "逆β衰变中子化" -> "inv_beta_neutronize";
             default -> null;
         };
         return text("type", key != null ? text("reaction." + key) : type);
@@ -150,8 +166,7 @@ public final class IsotopeFrontend {
     }
 
     private static String localize(String formula) {
-        return formula.replace("3 种临界态→2 枚锚晶", text("anchor"))
-            .replace("临界态", text("critical"))
+        return formula.replace("临界态", text("critical"))
             .replace("合金原料 + 冷却液", text("alloy"))
             .replace(" 锭", text("ingots"))
             .replace(" + ", "+")

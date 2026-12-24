@@ -34,6 +34,7 @@ import gregtech.api.enums.SubTag;
 import gregtech.api.enums.TextureSet;
 import gregtech.api.interfaces.IMaterialHandler;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.GTRecipeConstants.DecayType;
 import gregtech.api.util.GTUtility;
@@ -215,6 +216,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
     }
 
     public static ItemStack item(String key, int meta, int amount) {
+        if ("circuitMAX".equals(key)) return GTOreDictUnificator.get(OrePrefixes.circuit, Materials.MAX, amount);
         if (POWDERS.containsKey(key)) return new ItemStack(POWDERS.get(key), amount);
         if ("singularity_altered_decay_warehouse".equals(key)) return GTSRItemList.DecayWarehouse.get(amount);
         if (SingularityLeadBox.KEY.equals(key)) return GameRegistry.findItemStack("gtsr", key, amount);
@@ -329,6 +331,11 @@ public final class IsotopeMaterials implements IMaterialHandler {
             promotedDusts.put("gtsr:itemDust" + s.name, decayDust);
             retiredRods.add("miscutils:item.itemRod" + s.name);
             retiredRods.add("miscutils:item.itemRodLong" + s.name);
+        }
+        // Keep worlds from the first nanite builds without registering Seed ore names as crop loot.
+        for (Spec s : DATA.powders) {
+            if (!s.key.endsWith("_nanite_seed") || !s.name.endsWith("NaniteSubstrate")) continue;
+            promotedDusts.put("gtsr:itemDust" + s.name.replace("NaniteSubstrate", "NaniteSeed"), POWDERS.get(s.key));
         }
         for (cpw.mods.fml.common.event.FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
             if (mapping.type != GameRegistry.Type.ITEM) continue;

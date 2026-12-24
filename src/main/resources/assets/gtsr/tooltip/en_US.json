@@ -14558,11 +14558,11 @@
           },
           {
             "type": "line",
-            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
+            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
           },
           {
             "type": "line",
-            "text": "Stellar wind, γ splitting and critical conversion share 256 lanes. Use the isotope and circuit shown in NEI."
+            "text": "All targets share 256 parallel slots per 20-second cycle."
           },
           {
             "type": "dynamic",
@@ -14636,11 +14636,11 @@
           },
           {
             "type": "line",
-            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
+            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
           },
           {
             "type": "line",
-            "text": "Stellar wind, γ splitting and critical conversion share 256 lanes. Use the isotope and circuit shown in NEI."
+            "text": "All targets share 256 parallel slots per 20-second cycle."
           },
           {
             "type": "line",
@@ -14718,7 +14718,7 @@
           },
           {
             "type": "line",
-            "text": "In the terminal, [key-left:Shift+left-click] “Change heating route” to set the next irradiation mode."
+            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
           },
           {
             "type": "line",

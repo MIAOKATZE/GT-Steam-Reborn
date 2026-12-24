@@ -36,24 +36,37 @@
     "0:10": {
       "index:3": 0,
       "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
+          "Count:3": 4,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:Ammo35Pack"
+        },
+        "1:10": {
           "Count:3": 8,
           "Damage:2": 17306,
           "OreDict:8": "",
           "id:8": "gregtech:gt.metaitem.01"
         },
-        "1:10": {
+        "2:10": {
           "Count:3": 1,
           "Damage:2": 32602,
           "OreDict:8": "",
           "id:8": "gregtech:gt.metaitem.01"
         },
-        "2:10": {
+        "3:10": {
           "Count:3": 1,
           "Damage:2": 32642,
           "OreDict:8": "",
           "id:8": "gregtech:gt.metaitem.01"
+        },
+        "4:10": {
+          "Count:3": 10,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinChemistI"
         }
       }
     }

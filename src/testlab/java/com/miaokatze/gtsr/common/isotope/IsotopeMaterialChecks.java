@@ -36,12 +36,17 @@ public final class IsotopeMaterialChecks {
                     throw new IllegalStateException("Invalid or duplicate NEI entry in " + group);
             }
         });
+        int visiblePowders = 0;
+        for (var powder : data.getAsJsonArray("powders")) {
+            if (!powder.getAsJsonObject()
+                .has("legacy")) visiblePowders++;
+        }
         if (groups.size() != 12 || groups.get("prosperity_dusts")
             .size() != 40
             || groups.get("prosperity_fluids")
                 .size() != 49
             || groups.get("isotope_dusts")
-                .size() != 239)
+                .size() != visiblePowders)
             throw new IllegalStateException("Incomplete NEI material groups");
 
         GTSRItemOrderCatalog.retiredDisplays(hidden -> {

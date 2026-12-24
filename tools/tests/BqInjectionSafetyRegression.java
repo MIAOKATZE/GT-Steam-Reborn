@@ -282,7 +282,7 @@ public final class BqInjectionSafetyRegression {
         reset();
         var world = BQ_Settings.curWorldDir.toPath();
         Path stampFile = world.resolve("gtsr-injected.json");
-        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":3}";
+        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":7,\"metaIdOffset\":37}";
         Files.writeString(stampFile, previousStamp);
         line.setProperty(NativeProps.NAME, "old chapter");
         line.setProperty(NativeProps.DESC, "old description");
@@ -345,7 +345,7 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
         check("exact native database readback publishes version, definition revision and controller offset",
-            published.get("definitionRevision").getAsInt() == 4 && "test-new".equals(published.get("version").getAsString())
+            published.get("definitionRevision").getAsInt() == 10 && "test-new".equals(published.get("version").getAsString())
                 && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();
@@ -431,7 +431,7 @@ public final class BqInjectionSafetyRegression {
         writeProgressFile("QuestProgress.json", root);
         QuestDatabase.INSTANCE.clear();
         betterquesting.handlers.SaveLoadHandler handler = nativeHandler();
-        java.lang.reflect.Method load = handler.getClass().getDeclaredMethod("loadProgress"); load.setAccessible(true); load.invoke(handler);
+        check("offline player starts readable", handler.ensurePlayerProgressLoaded(PLAYER));
         BqQuestInjector.inject();
         java.lang.reflect.Field dirty = handler.getClass().getDeclaredField("dirtyPlayers"); dirty.setAccessible(true);
         check("legacy " + family + " restored offline player is dirty", ((Set<UUID>) dirty.get(handler)).contains(PLAYER));
@@ -439,7 +439,7 @@ public final class BqInjectionSafetyRegression {
         for (java.util.concurrent.Future<Void> f : (List<java.util.concurrent.Future<Void>>) save.invoke(handler)) f.get();
         check("legacy " + family + " native save creates per-player file", Files.isRegularFile(BQ_Settings.curWorldDir.toPath().resolve("QuestProgress/" + PLAYER + ".json")));
         QuestDatabase.INSTANCE.clear(); QuestInstance next = new QuestInstance(); next.readFromNBT(definition); QuestDatabase.INSTANCE.put(QUEST, next);
-        handler = nativeHandler(); load.invoke(handler);
+        handler = nativeHandler(); check("saved player reloads", handler.ensurePlayerProgressLoaded(PLAYER));
         check("legacy " + family + " next restart retains task and claim state", taskProgressMatches(next, family)
             && (partial ? !next.isComplete(PLAYER) : next.isComplete(PLAYER) && claimed(next)));
     }
@@ -454,10 +454,9 @@ public final class BqInjectionSafetyRegression {
     private static betterquesting.handlers.SaveLoadHandler nativeHandler() throws Exception {
         betterquesting.handlers.SaveLoadHandler handler = new betterquesting.handlers.SaveLoadHandler();
         betterquesting.handlers.SaveLoadHandler.INSTANCE = handler;
-        for (String name : new String[] { "fileProgress", "dirProgress" }) {
-            java.lang.reflect.Field field = handler.getClass().getDeclaredField(name); field.setAccessible(true);
-            field.set(handler, new java.io.File(BQ_Settings.curWorldDir, name.equals("fileProgress") ? "QuestProgress.json" : "QuestProgress"));
-        }
+        java.lang.reflect.Field field = handler.getClass().getDeclaredField("dirProgress");
+        field.setAccessible(true);
+        field.set(handler, new java.io.File(BQ_Settings.curWorldDir, "QuestProgress"));
         return handler;
     }
 

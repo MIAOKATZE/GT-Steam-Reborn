@@ -36,12 +36,31 @@
     "0:10": {
       "index:3": 0,
       "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
-          "Count:3": 5,
-          "Damage:2": 305,
+          "Count:3": 4,
+          "Damage:2": 14704,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.blockframes"
+          "id:8": "gregtech:gt.blockmachines"
+        },
+        "1:10": {
+          "Count:3": 4,
+          "Damage:2": 14705,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines"
+        },
+        "2:10": {
+          "Count:3": 8,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:SteamEntangledSingularity"
+        },
+        "3:10": {
+          "Count:3": 6,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinChemistII"
         }
       }
     }

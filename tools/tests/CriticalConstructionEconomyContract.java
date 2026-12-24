@@ -377,6 +377,26 @@ public final class CriticalConstructionEconomyContract {
                 + " legacyPaidReads=" + (3L * carriers.size() + 30) * paid.size() + " paidReads=" + counted.reads);
             check(frozen.version() == 9 && count(frozen.demand(), CONTROLLER) == 1, "New full job freezes v9 and one complete controller " + kinds[k]);
             check(count(frozen.demand(), SINGULARITY) == expectedSingularities[k], "New construction adds the complete machine-specific singularity price " + kinds[k]);
+            NBTTagCompound canonical = new NBTTagCompound();
+            frozen.write(canonical);
+            NBTTagCompound oldWater = (NBTTagCompound) canonical.copy();
+            int changed = 0;
+            for (String part : new String[] { "materials", "carriers", "baseFluids", "workSchedule", "stepProfiles" }) {
+                NBTTagList rows = oldWater.getTagList(part, 10);
+                for (int i = 0; i < rows.tagCount(); i++) {
+                    NBTTagList media = rows.getCompoundTagAt(i).getTagList("fluids", 10);
+                    for (int j = 0; j < media.tagCount(); j++) {
+                        NBTTagCompound stack = media.getCompoundTagAt(j);
+                        if ("schedule_water7".equals(stack.getString("FluidName"))) {
+                            stack.setString("FluidName", "schedule_water8");
+                            changed++;
+                        }
+                    }
+                }
+            }
+            NBTTagCompound migrated = new NBTTagCompound();
+            CriticalConstructionEconomy.read(oldWater).write(migrated);
+            check(changed > 0 && canonical.equals(migrated), "Legacy water migrated without bill drift " + kinds[k]);
             long shellsPaid = 0;
             for (ItemStack item : frozen.demand()) if (item.getItem() != CONTROLLER && item.getItem() != EQUIPMENT && item.getItem() != SINGULARITY) shellsPaid += item.stackSize;
             check(shellsPaid == expectedShells[k] + extraShells[k], "Rounded family parts include every local real shell allocation " + kinds[k]);
@@ -410,8 +430,9 @@ public final class CriticalConstructionEconomyContract {
                     for (gregtech.api.enums.Materials plasma : new gregtech.api.enums.Materials[] {
                         gregtech.api.enums.Materials.Silver, gregtech.api.enums.Materials.Bismuth, gregtech.api.enums.Materials.Radon })
                         advanced |= medium.isFluidEqual(plasma.getPlasma(1));
-                    advanced |= medium.isFluidEqual(gregtech.api.enums.Materials.Grade7PurifiedWater.getFluid(1))
-                        || medium.isFluidEqual(gregtech.api.enums.Materials.Grade8PurifiedWater.getFluid(1));
+                    advanced |= medium.isFluidEqual(gregtech.api.enums.Materials.Grade7PurifiedWater.getFluid(1));
+                    check(!medium.isFluidEqual(gregtech.api.enums.Materials.Grade8PurifiedWater.getFluid(1)),
+                        "New loom work may never require grade 8 water");
                 }
                 check(advanced, "Every UHV commissioning row retains a genuinely advanced process medium");
                 ItemStack[] bill = frozen.itemsForDisplayRow(group, row, paid);
@@ -1011,6 +1032,16 @@ public final class CriticalConstructionEconomyContract {
         gregtech.api.enums.Materials.Grade7PurifiedWater.mFluid = water;
         Fluid water8 = new Fluid("schedule_water8"); FluidRegistry.registerFluid(water8);
         gregtech.api.enums.Materials.Grade8PurifiedWater.mFluid = water8;
+        NBTTagCompound pending = new NBTTagCompound();
+        pending.setBoolean("constructionCostSnapshot", true);
+        pending.setTag("constructionStageFluidCosts", CriticalResourceNbt.writeFluids(new FluidStack[] { new FluidStack(water8, 125) }));
+        pending.setTag("constructionPaidFluids", CriticalResourceNbt.writeFluids(new FluidStack[] { new FluidStack(water8, 50) }));
+        CriticalConstructionLedger loaded = new CriticalConstructionLedger();
+        loaded.read(pending);
+        NBTTagCompound updated = save(loaded);
+        check(loaded.stageFluids()[0].getFluid() == water && loaded.stageFluids()[0].amount == 125
+            && updated.getTagList("constructionPaidFluids", 10).equals(pending.getTagList("constructionPaidFluids", 10)),
+            "Reload converts the active stage without relabeling paid water");
         for (gregtech.api.enums.Materials material : new gregtech.api.enums.Materials[] {
             gregtech.api.enums.Materials.SodiumPotassium, gregtech.api.enums.Materials.Lubricant,
             gregtech.api.enums.Materials.SulfuricAcid }) {

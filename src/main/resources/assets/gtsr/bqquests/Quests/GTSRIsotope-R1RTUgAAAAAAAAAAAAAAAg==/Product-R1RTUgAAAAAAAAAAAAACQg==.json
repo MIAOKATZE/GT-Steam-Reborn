@@ -1,0 +1,128 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 577
+    },
+    "1:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 106
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "The feed supplies 46, 48 and 50. Turn two titanium-48 into 47 and 49 on separate runs. Keep one of each and use §3spare titanium-50§r for vanadium.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "id:8": "gtsr:itemDustGtsrNuclideTi48",
+        "Damage:2": 0,
+        "OreDict:8": ""
+      },
+      "isMain:1": 1,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Titanium-46 through -50",
+      "questLogic:8": "OR",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 578,
+  "rewards:9": {
+    "0:10": {
+      "index:3": 0,
+      "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
+      "rewards:9": {
+        "0:10": {
+          "Count:3": 8,
+          "id:8": "gtsr:itemDustGtsrNuclideTi48",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "1:10": {
+          "Count:3": 8,
+          "id:8": "gtsr:itemDustGtsrNuclideTi46",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "2:10": {
+          "Count:3": 8,
+          "id:8": "gtsr:itemDustGtsrNuclideTi47",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "3:10": {
+          "Count:3": 8,
+          "id:8": "gtsr:itemDustGtsrNuclideTi49",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "4:10": {
+          "Count:3": 8,
+          "id:8": "gtsr:itemDustGtsrMsrTitanium50",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "5:10": {
+          "Count:3": 4,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinChemistIII"
+        }
+      }
+    }
+  },
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:retrieval",
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "partialMatch:1": 0,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "id:8": "gtsr:itemDustGtsrNuclideTi48",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "1:10": {
+          "Count:3": 1,
+          "id:8": "gtsr:itemDustGtsrNuclideTi46",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "2:10": {
+          "Count:3": 1,
+          "id:8": "gtsr:itemDustGtsrNuclideTi47",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "3:10": {
+          "Count:3": 1,
+          "id:8": "gtsr:itemDustGtsrNuclideTi49",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        },
+        "4:10": {
+          "Count:3": 1,
+          "id:8": "gtsr:itemDustGtsrMsrTitanium50",
+          "Damage:2": 0,
+          "OreDict:8": ""
+        }
+      }
+    }
+  }
+}

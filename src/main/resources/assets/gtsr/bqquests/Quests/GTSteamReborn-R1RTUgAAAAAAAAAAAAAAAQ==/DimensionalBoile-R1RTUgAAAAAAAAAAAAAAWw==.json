@@ -36,12 +36,31 @@
     "0:10": {
       "index:3": 0,
       "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
           "Count:3": 64,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "gtsr:CriticalSteamEntangledSingularity"
+        },
+        "1:10": {
+          "Count:3": 64,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "ic2distilledwater"
+            }
+          }
+        },
+        "2:10": {
+          "Count:3": 8,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinChemistIV"
         }
       }
     }

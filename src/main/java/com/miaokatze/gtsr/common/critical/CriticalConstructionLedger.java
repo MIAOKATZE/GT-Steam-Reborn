@@ -789,7 +789,7 @@ final class CriticalConstructionLedger {
         progress.read(n);
         snapshot = n.getBoolean("constructionCostSnapshot");
         stageItems = readItems(n.getTagList("constructionStageCosts", 10), -1);
-        stageFluids = readFluids(n.getTagList("constructionStageFluidCosts", 10), -1);
+        stageFluids = CriticalConstructionEconomy.readDemandFluids(n.getTagList("constructionStageFluidCosts", 10));
         paidFluids = readFluids(n.getTagList("constructionPaidFluids", 10), -1);
         int version = n.getInteger("constructionEconomyVersion");
         integrityError = n.getBoolean("constructionEconomyUncertain")

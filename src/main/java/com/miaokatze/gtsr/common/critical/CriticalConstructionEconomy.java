@@ -972,8 +972,7 @@ public final class CriticalConstructionEconomy {
                 NBTTagCompound row = units.getCompoundTagAt(i);
                 result.carrierFluids.put(
                     row.getLong("position"),
-                    version >= 5 ? CriticalResourceNbt.readFluids(row.getTagList("fluids", 10), -1)
-                        : readFrozenFluids(row));
+                    version >= 5 ? readDemandFluids(row.getTagList("fluids", 10)) : readFrozenFluids(row));
             }
         }
         if (version >= 4) {
@@ -996,7 +995,7 @@ public final class CriticalConstructionEconomy {
                 if (stage < 4 || stage > 9 || result.workStages.put(position, stage) != null)
                     throw new IllegalArgumentException("Invalid frozen construction schedule");
                 NBTTagList tags = row.getTagList("fluids", 10);
-                FluidStack[] fluids = CriticalResourceNbt.readFluids(tags, -1);
+                FluidStack[] fluids = readDemandFluids(tags);
                 if (fluids.length != tags.tagCount() || fluids.length > 2)
                     throw new IllegalArgumentException("Invalid frozen construction row fluids");
                 if (fluids.length > 0) result.positionFluids.put(position, fluids);
@@ -1101,9 +1100,22 @@ public final class CriticalConstructionEconomy {
         return result;
     }
 
+    // Older looms persist both the individual work rows and the aggregate per-step bill.
+    // Only update requirements. Receipts and actual tank contents keep their original fluid.
+    static FluidStack[] readDemandFluids(NBTTagList tags) {
+        FluidStack[] fluids = CriticalResourceNbt.readFluids(tags, -1);
+        for (int i = 0; i < fluids.length; i++) {
+            FluidStack cost = fluids[i];
+            if (cost != null && cost.getFluid() == Materials.Grade8PurifiedWater.mFluid) {
+                fluids[i] = new FluidStack(Materials.Grade7PurifiedWater.mFluid, cost.amount, cost.tag);
+            }
+        }
+        return fluids;
+    }
+
     private static FluidStack[] readFrozenFluids(NBTTagCompound row) {
         NBTTagList tags = row.getTagList("fluids", 10);
-        FluidStack[] fluids = CriticalResourceNbt.readFluids(tags, -1);
+        FluidStack[] fluids = readDemandFluids(tags);
         if (tags.tagCount() == 0 || fluids.length != tags.tagCount())
             throw new IllegalArgumentException("Incomplete frozen construction fluids");
         for (FluidStack fluid : fluids) if (fluid == null || fluid.amount <= 0)

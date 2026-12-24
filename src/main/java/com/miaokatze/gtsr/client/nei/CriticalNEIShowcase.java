@@ -151,29 +151,17 @@ public final class CriticalNEIShowcase {
                 text("turbine.condensation"));
         } else if (operation.equals("solar_dust")) {
             irradiation(new Plot(flow(info, false)));
-            Integer mode = recipe.getMetadata(IsotopeRecipes.STELLAR_MODE);
-            if (mode == null) {
+            if (IsotopeRecipes.hasReaction(recipe)) {
+                rows(
+                    text("irradiation.batch"),
+                    IsotopeFrontend.typeLabel(recipe),
+                    IsotopeFrontend.formulaLabel(recipe));
+            } else {
                 rows(
                     text("irradiation.cycle"),
                     text("irradiation.parallel"),
                     text("irradiation.no_energy"),
                     text("irradiation.output"));
-            } else {
-                String selection = text("irradiation.mode." + mode);
-                if (IsotopeRecipes.hasReaction(recipe)) {
-                    rows(
-                        selection,
-                        text("irradiation.batch"),
-                        IsotopeFrontend.typeLabel(recipe),
-                        IsotopeFrontend.formulaLabel(recipe),
-                        text("irradiation.selector"));
-                } else {
-                    rows(
-                        selection,
-                        text("irradiation.batch"),
-                        text("irradiation.no_energy"),
-                        text("irradiation.selector"));
-                }
             }
         } else {
             boiler(

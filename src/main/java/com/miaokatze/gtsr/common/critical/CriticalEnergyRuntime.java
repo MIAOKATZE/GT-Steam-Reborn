@@ -551,10 +551,8 @@ public final class CriticalEnergyRuntime {
         boolean plasmaMode = data.getBoolean("solarPlasmaMode");
         // Include configured circuits from both physical and network buses. They select a route, never a debit.
         List<ItemStack> stock = java.util.Arrays.asList(host.criticalRecipeItemsSnapshot());
-        int irradiationMode = state.getIrradiationMode();
         var stellar = IsotopeRecipes.stellar()
             .stream()
-            .filter(recipe -> recipe.getMetadataOrDefault(IsotopeRecipes.STELLAR_MODE, -1) == irradiationMode)
             .filter(
                 recipe -> recipe.mInputs.length == 1 || stock.stream()
                     .anyMatch(item -> item != null && recipe.mInputs[1].isItemEqual(item)))

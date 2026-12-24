@@ -36,12 +36,25 @@
     "0:10": {
       "index:3": 0,
       "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
-          "Count:3": 4,
+          "Count:3": 32,
+          "Damage:2": 17300,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.metaitem.01"
+        },
+        "1:10": {
+          "Count:3": 32,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "minecraft:brick_block"
+        },
+        "2:10": {
+          "Count:3": 30,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinChemist"
         }
       }
     }

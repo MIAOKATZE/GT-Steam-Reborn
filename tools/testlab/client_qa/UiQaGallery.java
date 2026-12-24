@@ -88,7 +88,10 @@ final class UiQaGallery {
         else if(op.equals("galleryExpect"))q.check("gallery.open."+step.get("id").getAsString(),ready(),"Actual Minecraft currentScreen="+(q.gui==null?"null":q.gui.getClass().getName()));
         else if(op.equals("galleryIsotopeNei")){
             Class<?> materials=Mui2ClientQa.type("com.miaokatze.gtsr.common.isotope.IsotopeMaterials");
-            Object stack=step.get("fuel").getAsBoolean()
+            Object stack=step.has("fluidProbe")
+                ? Mui2ClientQa.call(Mui2ClientQa.type("gregtech.api.util.GTUtility"),"getFluidDisplayStack",
+                    Mui2ClientQa.call(materials,"fluid",step.get("fluidProbe").getAsString(),1000),true)
+                : step.get("fuel").getAsBoolean()
                 ? Mui2ClientQa.call(Mui2ClientQa.type("gregtech.api.util.GTUtility"),"getFluidDisplayStack",
                     Mui2ClientQa.call(materials,"fluid","msr_confined_thorium_fluid_fuel",1000),true)
                 : Mui2ClientQa.call(materials,"item",step.has("probe")?step.get("probe").getAsString():"nuclide_zn69",0,1);
@@ -98,6 +101,9 @@ final class UiQaGallery {
                 List<String> found=new java.util.ArrayList<>();
                 for(Object handler:handlers){
                     int count=q.number(Mui2ClientQa.call(handler,"numRecipes"));
+                    if(count>0 && step.has("probe") && step.get("probe").getAsString().endsWith("_nanite_seed")
+                        && handler.getClass().getName().endsWith(".NEIInfusedSeedRecipeHandler"))
+                        throw new AssertionError("Infused crop loot bypasses nanite substrate assembly: "+step.get("probe"));
                     if(count>0)found.add(Mui2ClientQa.call(handler,"getRecipeName")+" x"+count);
                 }
                 q.check(step.get("name").getAsString()+"."+kind,!found.isEmpty(),found.toString());

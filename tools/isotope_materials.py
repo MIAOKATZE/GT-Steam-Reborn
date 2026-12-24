@@ -94,11 +94,17 @@ def assemble(pages, workbench):
         raise ValueError("Review registry migration for " + str((families.keys() - slots.keys()) ^ (LEGACY | RETAINED)))
     for key in LEGACY:
         specs[key]["legacy"] = True
+    # The retired plutonium fraction contained only rhodium-103.
+    specs["nuclide_putarget"]["formula"] = "¹⁰³Rh"
     for key in sorted(slots.keys() - metals - DEVICES):
         slot = slots[key]
         plan = catalog[PREFIX + key]["plan"]
         family = "fluids" if slot["kind"] == "fluid" else "decays" if key in decays else "powders"
         en, formula, z, n = chemistry(key, slot)
+        if key.endswith("target") and key.startswith("nuclide_") and not formula:
+            formula = slot["formula"]
+        if not en and plan.get("en"):
+            en, formula = plan["en"], plan.get("formula", "")
         if slot.get("formula") and formula != slot["formula"] and formula.rstrip("#") != slot["formula"]:
             raise ValueError((key, slot["formula"], formula))
         rgb = int(plan["rgb"][1:], 16)
@@ -125,6 +131,9 @@ def assemble(pages, workbench):
                 raise ValueError("Missing translation for " + key)
             name = ("gtsr_industrial_" + key if family == "fluids" else
                     "Gtsr" + "".join(p.capitalize() for p in key.split("_")))
+            # Thaumic Tinkerer adds every ore name containing Seed to infused crop loot.
+            if key.endswith("_nanite_seed"):
+                name = name.removesuffix("Seed") + "Substrate"
             spec = dict(key=key, name=name, rgb=rgb, radiation=int(radio))
             if family == "fluids":
                 molten = key.startswith("molten_") or key == "msr_lithium7_fluoride"
@@ -134,6 +143,8 @@ def assemble(pages, workbench):
             elif family == "powders":
                 spec.update(en=en, protons=z, neutrons=n, formula=formula)
             data[family].append(spec)
+        if key.endswith("_nanite_seed"):
+            spec["radiation"] = int(radio)
         if formula:
             spec["formula"] = formula
         if family == "decays":

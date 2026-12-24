@@ -2075,11 +2075,18 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             List<CenterHatchIO.FluidSupplySlot> dedicated = CenterHatchIO.steamSupply(steamHatches);
             List<CenterHatchIO.FluidSupplySlot> supply = new ArrayList<>(dedicated);
             supply.addAll(CenterHatchIO.readFluidSupply(mInputHatches, mDualInputHatches, meFluidSources));
-            Map<CenterHatchIO.FluidSupplySlot, Integer> ingredientReservations = Collections.emptyMap();
+            Map<CenterHatchIO.FluidSupplySlot, Long> ingredientReservations = Collections.emptyMap();
             if (!batch.consumedFluids.isEmpty()) {
                 ingredientReservations = new LinkedHashMap<>();
                 for (int i = 0, n = batch.consumedFluids.size(); i < n; i++) {
-                    CenterHatchIO.reserveFluid(supply, batch.consumedFluids.get(i), ingredientReservations);
+                    FluidStack need = batch.consumedFluids.get(i);
+                    if (CenterHatchIO.reserveFluidFrom(
+                        supply,
+                        need.getFluid(),
+                        need.tag,
+                        need.amount,
+                        ingredientReservations,
+                        dedicated.size()) < 0) return false;
                 }
             }
             accepted = chooseSteam(batch, tier, dedicated, ingredientReservations, nextSteamAccount);
@@ -2474,7 +2481,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     private int chooseSteam(CenterPlanner.Batch batch, int tier, List<CenterHatchIO.FluidSupplySlot> sources,
-        Map<CenterHatchIO.FluidSupplySlot, ? extends Number> ingredients, SteamFuelAccount account) {
+        Map<CenterHatchIO.FluidSupplySlot, Long> ingredients, SteamFuelAccount account) {
         for (int i = STEAMS.length - 1; i >= 0; i--) {
             SteamFuel fuel = SteamFuel.values()[i];
             Fluid fluid = STEAMS[i].resolveFluid();
@@ -2488,14 +2495,10 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 idleSubreason = "cooling";
                 continue;
             }
-            if (needed > Integer.MAX_VALUE) continue;
             if (needed == 0) return i;
-            int remaining = (int) needed;
             for (CenterHatchIO.FluidSupplySlot slot : sources) {
-                long alreadyReserved = reserved(ingredients, slot);
-                long available = slot.available(fluid, null, alreadyReserved + remaining);
-                remaining -= (int) Math.max(0, available - alreadyReserved);
-                if (remaining <= 0) return i;
+                needed -= slot.unreserved(fluid, null, ingredients.getOrDefault(slot, 0L), needed);
+                if (needed == 0) return i;
             }
         }
         return -1;
@@ -2580,12 +2583,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         };
     }
 
-    private static long reserved(Map<CenterHatchIO.FluidSupplySlot, ? extends Number> ingredients,
-        CenterHatchIO.FluidSupplySlot slot) {
-        Number value = ingredients.get(slot);
-        return value == null ? 0 : value.longValue();
-    }
-
     private static FluidStack readSteamTankFluid(MTEHatch tank) {
         FluidStack contents = tank != null && tank.isValid() ? tank.getFluid() : null;
         if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
@@ -2658,15 +2655,14 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
             int density = STEAMS[steamKind].getDivisor();
             long units = tickCeiling(steamTotal, density);
             long steamDebit = tickCharge(units, elapsed, totalTicks);
-            if (steamDebit > Integer.MAX_VALUE) return;
-            int steam = (int) steamDebit;
-            int unpaidSteam = (int) Math.max(0, steamDebit - workingSteamCredit);
+            if (!coolingHatches.isEmpty() && steamDebit > (Long.MAX_VALUE - coolingSteam) / density) return;
+            long unpaidSteam = Math.max(0, steamDebit - workingSteamCredit);
             long eu = tickCharge(energyTotal, elapsed, totalTicks);
-            Map<CenterHatchIO.FluidSupplySlot, Integer> money = null;
+            Map<CenterHatchIO.FluidSupplySlot, Long> money = null;
             MTEHatch steamTank = null;
-            if (units > 0 && (unpaidSteam > 0 || steam == 0)) {
+            if (units > 0 && (unpaidSteam > 0 || steamDebit == 0)) {
                 // Dense steam can round a tick's debit to zero. Still require a live supply to advance.
-                int required = Math.max(1, unpaidSteam);
+                long required = Math.max(1, unpaidSteam);
                 Fluid fluid = STEAMS[steamKind].resolveFluid();
                 if (fluid == null) return;
                 for (int i = 0, n = steamHatches.size(); i < n; i++) {
@@ -2684,29 +2680,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                     supply.addAll(
                         CenterHatchIO.readFluidSupply(mInputHatches, mDualInputHatches, collectMeFluidSources()));
                     money = new LinkedHashMap<>();
-                    if (!CenterHatchIO.reserveFluid(supply, new FluidStack(fluid, required), money)) return;
+                    if (CenterHatchIO.reserveFluidFrom(supply, fluid, null, required, money, 0) < 0) return;
                 }
             }
-            long stored = 0;
-            for (int i = 0, n = mEnergyHatches.size(); i < n && stored < eu; i++) {
-                MTEHatch hatch = mEnergyHatches.get(i);
-                if (hatch.isValid()) {
-                    stored += Math.min(
-                        eu - stored,
-                        hatch.getBaseMetaTileEntity()
-                            .getStoredEU());
-                }
-            }
-            for (int i = 0, n = mExoticEnergyHatches.size(); i < n && stored < eu; i++) {
-                MTEHatch hatch = mExoticEnergyHatches.get(i);
-                if (hatch.isValid()) {
-                    stored += Math.min(
-                        eu - stored,
-                        hatch.getBaseMetaTileEntity()
-                            .getStoredEU());
-                }
-            }
-            if (stored < eu) {
+            long unpaidEnergy = Math.max(0, eu - workingEnergyCredit);
+            if (!hasEnergyTwoLists(unpaidEnergy)) {
                 stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
                 return;
             }
@@ -2714,11 +2692,11 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 // ME power can disappear between simulation and extraction. Keep actual payments for this work tick.
                 try {
                     if (steamTank != null) {
-                        FluidStack drained = steamTank.drain(unpaidSteam, true);
+                        FluidStack drained = steamTank.drain(Math.toIntExact(unpaidSteam), true);
                         workingSteamCredit += drained == null ? 0 : drained.amount;
                     } else {
                         for (var debit : money.entrySet()) {
-                            workingSteamCredit += (int) debit.getKey()
+                            workingSteamCredit += debit.getKey()
                                 .takeLong(debit.getValue());
                         }
                     }
@@ -2745,13 +2723,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 }
             }
             if (workingSteamCredit < steamDebit) return;
-            if (eu > 0 && !drainEnergyInput(eu)) {
+            if (unpaidEnergy > 0) workingEnergyCredit += takeEnergyTwoLists(unpaidEnergy);
+            if (workingEnergyCredit < eu) {
                 stall(IdleReason.INSUFFICIENT_ENERGY, "stored_energy");
                 return;
             }
             stalled = null;
+            workingEnergyCredit -= eu;
             workingSteamCredit -= steamDebit;
-            if (!coolingHatches.isEmpty()) coolingSteam += (long) steam * density;
+            if (!coolingHatches.isEmpty()) coolingSteam += steamDebit * density;
             elapsed++;
             visual.advanced(te.getTimer());
             nextActive = elapsed < totalTicks;
@@ -2831,7 +2811,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 return;
             }
             long needed = steamAccount.required(fuel, steam, divisor);
-            if (needed > Integer.MAX_VALUE) return;
             if (needed > 0) {
                 Fluid fluid = STEAMS[steamKind].resolveFluid();
                 if (fluid == null) return;
@@ -2876,15 +2855,15 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                         return;
                     }
                 } else {
-                    Map<CenterHatchIO.FluidSupplySlot, Integer> money = new LinkedHashMap<>();
+                    Map<CenterHatchIO.FluidSupplySlot, Long> money = new LinkedHashMap<>();
                     List<CenterHatchIO.FluidSupplySlot> supply = new ArrayList<>(
                         CenterHatchIO.steamSupply(steamHatches));
                     supply.addAll(
                         CenterHatchIO.readFluidSupply(mInputHatches, mDualInputHatches, collectMeFluidSources()));
-                    if (!CenterHatchIO.reserveFluid(supply, new FluidStack(fluid, (int) needed), money)) return;
+                    if (CenterHatchIO.reserveFluidFrom(supply, fluid, null, needed, money, 0) < 0) return;
                     try {
                         for (var debit : money.entrySet()) {
-                            int paid = (int) debit.getKey()
+                            long paid = debit.getKey()
                                 .takeLong(debit.getValue());
                             if (steamAccount.credit(fuel, paid, divisor) && legacyCoolingFuel != null
                                 && legacyCoolingFuel != fuel) {
@@ -3511,7 +3490,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         steamTotal = Math.max(0, tag.getLong("CenterSteam"));
         // Coolant carried by an active settlement belongs to its persisted steam account.
         coolingSteam = tag.hasKey("CenterSteamAccount", 10) ? Math.max(0, tag.getLong("CenterCoolingSteam")) : 0;
-        workingSteamCredit = Math.max(0, Math.min(Integer.MAX_VALUE, tag.getLong("CenterWorkingSteamCredit")));
+        workingSteamCredit = Math.max(0, tag.getLong("CenterWorkingSteamCredit"));
         baseWorkTicks = Math.max(0, Math.min(24000, tag.getInteger("CenterBaseWorkTicks")));
         workingEnergyCredit = Math.max(0, tag.getLong("CenterWorkingEnergyCredit"));
         fixedSteamSettlement = baseWorkTicks > 0 && tag.getBoolean("CenterFixedSteamSettlement");

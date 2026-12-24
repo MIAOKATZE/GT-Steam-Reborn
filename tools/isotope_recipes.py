@@ -14,6 +14,7 @@ MAPS = {
     "gtsr:singularity_reactor": "reactor", "gtsr.recipe.stellar_irradiation": "stellar",
     "gtsr.recipe.warehouse_decay": "decay", "gt.recipe.isotope-decay": "decay",
     **{"gt.recipe." + style: name + "Recipes" for style, name in {
+        "laserengraver": "laserEngraver", "nanoforge": "nanoForge", "fluidchemicaleactor": "chemicalPlant",
         "fusionreactor": "fusion", "multicentrifuge": "centrifugeNonCell",
         "fluidextractor": "fluidExtraction", "fluidsolidifier": "fluidSolidifier",
         "largechemicalreactor": "multiblockChemicalReactor", "multidehydrator": "chemicalDehydratorNonCell",
@@ -37,6 +38,8 @@ def load_pages(workbench=WORKBENCH, before="z-salt-phase~"):
 
 def convert(pages, metals):
     def key(slot):
+        if slot.get("oreDictionary") == "circuitMAX":
+            return "circuitMAX"
         name = slot["registry"].removeprefix("dev:gtsr/")
         base, _, form = name.rpartition("_")
         if base in metals and form in metals[base]:
@@ -49,7 +52,7 @@ def convert(pages, metals):
         data = dict(key=key(slot), amount=0 if slot.get("tool") else slot["amount"])
         if slot["kind"] == "fluid":
             data["fluid"] = True
-        elif slot.get("meta"):
+        elif slot.get("meta") and data["key"] != "circuitMAX":
             data["meta"] = slot["meta"]
         if slot.get("alternatives"):
             data["alternatives"] = [key(s) for s in slot["alternatives"]]
@@ -63,8 +66,9 @@ def convert(pages, metals):
         row = dict(id=rid, map=machine, ticks=body["ticks"], eut=body["eut"],
                    inputs=list(map(port, body["inputs"])), outputs=list(map(port, body["outputs"])))
         for c in body.get("nativeConditions", []):
-            field = {"half-life": "half_life", "stellar_mode": "mode"}.get(c["key"], c["key"])
-            if field not in ("half_life", "mode", "nke_range", "pke_range", "coil_heat", "fusion_threshold"):
+            field = {"half-life": "half_life"}.get(c["key"], c["key"])
+            if field not in ("half_life", "nke_range", "pke_range", "coil_heat", "fusion_threshold",
+                             "nano_forge_tier", "chemplant_casing_tier"):
                 raise ValueError((rid, field))
             row[field] = c["value"]
         # Imported GT item decays only supply a display label. Their timing belongs to the live recipe.

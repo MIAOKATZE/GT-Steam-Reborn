@@ -872,8 +872,18 @@ public final class CenterHatchIO {
             return delegate.restore(expected, count);
         }
 
+        long unreserved(Fluid fluid, NBTTagCompound tag, long prior, long requested) {
+            long limit = prior + Math.min(Long.MAX_VALUE - prior, requested);
+            return Math.max(0L, available(fluid, tag, limit) - prior);
+        }
+
         long available(Fluid fluid, NBTTagCompound tag, long limit) {
             if (fluid == null || limit <= 0L) return 0L;
+            if (delegate instanceof MeFluidSlot me) {
+                FluidStack identity = me.source.prototype;
+                if (identity.getFluid() != fluid || !Objects.equals(identity.tag, tag)) return 0L;
+                return me.source.amount(limit);
+            }
             FluidSlotStock stock = delegate.snapshot();
             if (stock == null || stock.identity == null || stock.identity.getFluid() != fluid) return 0L;
             if (!Objects.equals(stock.identity.tag, tag)) return 0L;
@@ -953,25 +963,19 @@ public final class CenterHatchIO {
         return result;
     }
 
-    static boolean reserveFluid(List<FluidSupplySlot> tanks, FluidStack need, Map<FluidSupplySlot, Integer> debits) {
-        return reserveFluidFrom(tanks, need, debits, 0) >= 0;
-    }
-
-    static int reserveFluidFrom(List<FluidSupplySlot> tanks, FluidStack need, Map<FluidSupplySlot, Integer> debits,
-        int cursor) {
-        if (need == null || need.amount <= 0) return Math.max(0, cursor);
-        if (tanks == null || debits == null) return -1;
-        int left = need.amount;
+    // Forge limits a physical tank to int litres. The request and a single ME source need not fit one tank.
+    static int reserveFluidFrom(List<FluidSupplySlot> tanks, Fluid fluid, NBTTagCompound tag, long amount,
+        Map<FluidSupplySlot, Long> debits, int cursor) {
+        if (amount <= 0) return Math.max(0, cursor);
+        if (tanks == null || debits == null || fluid == null) return -1;
         for (int i = Math.max(0, cursor), n = tanks.size(); i < n; i++) {
             FluidSupplySlot slot = tanks.get(i);
-            FluidStack fluid = slot.get();
-            if (fluid == null || !fluid.isFluidEqual(need)) continue;
-            int prior = debits.getOrDefault(slot, 0);
-            int take = Math.min(left, fluid.amount - prior);
+            long prior = debits.getOrDefault(slot, 0L);
+            long take = slot.unreserved(fluid, tag, prior, amount);
             if (take > 0) {
                 debits.put(slot, prior + take);
-                left -= take;
-                if (left == 0) return i;
+                amount -= take;
+                if (amount == 0) return i;
             }
         }
         return -1;

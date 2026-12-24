@@ -37,11 +37,11 @@ public final class IsotopeRecipes {
     private static final List<GTRecipe> STELLAR = new ArrayList<>();
     // Presentation data must not change GT's native fusion metadata contract.
     static final Map<GTRecipe, Reaction> REACTIONS = new IdentityHashMap<>();
+    private static final Set<GTRecipe> SEEDED_NANITES = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Set<GTRecipe> SCROLL_INPUTS = Collections.newSetFromMap(new IdentityHashMap<>());
     public static final RecipeMetadataKey<Integer> PKE_RANGE = SimpleRecipeMetadataKey
         .create(Integer.class, "gtsr.pke_range");
-    public static final RecipeMetadataKey<Integer> STELLAR_MODE = SimpleRecipeMetadataKey
-        .create(Integer.class, "gtsr.stellar_mode");
+
     public static final RecipeMap<RecipeMapBackend> ACTIVATION = source("gtsr.recipe.activation", Beam.NEUTRON);
     public static final RecipeMap<RecipeMapBackend> PROTON = source("gtsr.recipe.protonsource", Beam.PROTON);
     public static final RecipeMap<RecipeMapBackend> FLUID_DECAY = RecipeMapBuilder
@@ -58,6 +58,10 @@ public final class IsotopeRecipes {
         .minInputs(0, 1)
         .frontend(IsotopeFrontend::decay)
         .build();
+
+    public static boolean seededNanites(GTRecipe recipe) {
+        return SEEDED_NANITES.contains(recipe);
+    }
 
     public static boolean hasOverflowInputs(GTRecipe recipe) {
         return SCROLL_INPUTS.contains(recipe);
@@ -158,6 +162,10 @@ public final class IsotopeRecipes {
         if (results.isEmpty()) return null;
         GTRecipe recipe = results.iterator()
             .next();
+        if (map == RecipeMaps.nanoForgeRecipes) {
+            SEEDED_NANITES.add(recipe);
+            if (recipe.mInputs.length > 6) SCROLL_INPUTS.add(recipe);
+        }
         if (recipe.mInputs.length > 9
             && (map == RecipeMaps.alloyBlastSmelterRecipes || map == RecipeMaps.mixerNonCellRecipes))
             SCROLL_INPUTS.add(recipe);
@@ -200,15 +208,7 @@ public final class IsotopeRecipes {
             || Arrays.stream(r.outputs)
                 .anyMatch(p -> p.chance != 10000 || p.amount != (p.fluid ? 1000 : 1)))
             throw new IllegalArgumentException("Invalid solar cycle");
-        if (r.mode == null) throw new IllegalArgumentException("Missing stellar mode");
-        int mode = switch (r.mode) {
-            case "风核轰入", "高通量辐照" -> 0;
-            case "γ裂解" -> 1;
-            case "临界直构" -> 2;
-            default -> throw new IllegalArgumentException(r.mode);
-        };
         GTRecipe recipe = r.builder()
-            .metadata(STELLAR_MODE, mode)
             .build()
             .orElse(null);
         if (recipe != null) STELLAR.add(recipe);
@@ -259,12 +259,12 @@ public final class IsotopeRecipes {
 
     static final class Entry {
 
-        String id, map, mode;
+        String id, map;
         Reaction reaction;
         boolean legacy;
         int pke_range;
         double half_life;
-        int ticks, eut, coil_heat, nke_range, multiplier;
+        int ticks, eut, coil_heat, nke_range, multiplier, nano_forge_tier, chemplant_casing_tier;
         long fusion_threshold;
         Port[] inputs, outputs;
 
@@ -310,6 +310,15 @@ public final class IsotopeRecipes {
                     if (liquid) b.fluidOutputChances(chances);
                     else b.outputChances(chances);
                 }
+            }
+            if ("nanoForgeRecipes".equals(map)) {
+                if (nano_forge_tier < 1 || nano_forge_tier > 4) throw new IllegalArgumentException(id);
+                b.metadata(GTRecipeConstants.NANO_FORGE_TIER, nano_forge_tier)
+                    .ignoreCollision();
+            }
+            if ("chemicalPlantRecipes".equals(map)) {
+                if (chemplant_casing_tier < 1 || chemplant_casing_tier > 7) throw new IllegalArgumentException(id);
+                b.metadata(GTRecipeConstants.CHEMPLANT_CASING_TIER, chemplant_casing_tier);
             }
             if (legacy) b.hidden();
             if (pke_range > 0) b.metadata(PKE_RANGE, pke_range)
@@ -365,6 +374,12 @@ public final class IsotopeRecipes {
 
     static RecipeMap<?> nativeMap(String key) {
         switch (key) {
+            case "laserEngraverRecipes":
+                return RecipeMaps.laserEngraverRecipes;
+            case "nanoForgeRecipes":
+                return RecipeMaps.nanoForgeRecipes;
+            case "chemicalPlantRecipes":
+                return RecipeMaps.chemicalPlantRecipes;
             case "sifterRecipes":
                 return RecipeMaps.sifterRecipes;
             case "autoclaveRecipes":

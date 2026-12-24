@@ -200,10 +200,10 @@ final class CenterSnapshotFixture {
         }
         List<CenterHatchIO.FluidSupplySlot> slots = CenterHatchIO
             .readFluidSupply(hatches, Collections.emptyList(), null);
-        Map<CenterHatchIO.FluidSupplySlot, Integer> debits = new IdentityHashMap<>();
+        Map<CenterHatchIO.FluidSupplySlot, Long> debits = new IdentityHashMap<>();
         int cursor = 0;
         for (int i = 0; i < 32; i++) {
-            cursor = CenterHatchIO.reserveFluidFrom(slots, new FluidStack(FluidRegistry.WATER, 1000), debits, cursor);
+            cursor = CenterHatchIO.reserveFluidFrom(slots, FluidRegistry.WATER, null, 1000L, debits, cursor);
             check(cursor >= 0, "split same-fluid requirements reserve all actual stock");
         }
         check(
@@ -220,12 +220,26 @@ final class CenterSnapshotFixture {
         tagged.tag = new NBTTagCompound();
         tagged.tag.setString("variant", "different");
         check(
-            CenterHatchIO.reserveFluidFrom(slots, tagged, debits, 0) == -1,
+            CenterHatchIO.reserveFluidFrom(slots, tagged.getFluid(), tagged.tag, 1L, debits, 0) == -1,
             "reservation still rejects different fluid tags");
         check(
             tanks.stream()
                 .allMatch(tank -> tank.mFluid.amount == 1000),
             "reservations do not debit physical tanks before the atomic commit");
+        debits.clear();
+        tanks.get(0).mFluid.amount = Integer.MAX_VALUE;
+        long large = (long) Integer.MAX_VALUE + 1000;
+        check(
+            CenterHatchIO.reserveFluidFrom(slots, FluidRegistry.WATER, null, large, debits, 0) == 1
+                && debits.get(slots.get(0)) == Integer.MAX_VALUE
+                && debits.get(slots.get(1)) == 1000L,
+            "a single tick may require more than one full int tank");
+        check(
+            slots.get(0)
+                .unreserved(FluidRegistry.WATER, null, Long.MAX_VALUE - 1, large) == 0L
+                && slots.get(1)
+                    .unreserved(FluidRegistry.WATER, null, 997, Long.MAX_VALUE) == 3L,
+            "reserving recipe ingredients cannot wrap the steam probe or count the same litre twice");
     }
 
     private static final class CountingInput extends MTEHatchInput {
