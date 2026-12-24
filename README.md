@@ -36,7 +36,7 @@ English · [简体中文](./README.zh-CN.md)
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
 | **Required Dependency** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** |
-| **Optional Integrations** | **BetterQuesting** (101 bilingual quests), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
+| **Optional Integrations** | **BetterQuesting** (427 bilingual quests across three chapters), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---
 
@@ -558,7 +558,7 @@ Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatche
 
 ---
 
-## Terminal, Upgrade Chips, Catalysts &amp; Questline
+## Terminal, Upgrade Chips &amp; Catalysts
 
 <p align="center">
   <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="Machine Terminal"></a>&nbsp;&nbsp;&nbsp;
@@ -594,7 +594,28 @@ Dedicated upgrade chips for Turbine Overlimit, Geothermal Overheat, Rare Gas Sep
   <em>7 Ammonia Catalysts · Nickel to Quantum</em>
 </p>
 
-Seven tiers of Ammonia Plant catalysts from Nickel to Quantum, paired with **101 bilingual BetterQuesting quests** spanning Bronze foundations through Prosperity exploration and Critical Engineering.
+The Ammonia Plant supports seven catalyst tiers, from Nickel to Quantum.
+
+---
+
+## BetterQuesting
+
+**427 bilingual quests in three chapters** take you from your first steam workshop to isotope processing and the Prosperity Ruins.
+
+<p align="center">
+  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="Steam Reborn · 106 quests covering bronze boilers, cross-dimensional hubs, integrated processing and Critical Engineering"></a><br>
+  <em>Steam Reborn · 106 quests covering bronze boilers, cross-dimensional hubs, integrated processing and Critical Engineering</em>
+</p>
+
+<p align="center">
+  <a href="README/BQ-Isotope.png"><img src="README/BQ-Isotope.png" width="900" alt="Isotope Engineering · 225 quests covering isotope production, fuel cycles and nanites"></a><br>
+  <em>Isotope Engineering · 225 quests covering isotope production, fuel cycles and nanites</em>
+</p>
+
+<p align="center">
+  <a href="README/BQ-Prosperity.png"><img src="README/BQ-Prosperity.png" width="900" alt="Prosperity Fluids · 96 quests connecting resources from six biomes to chemical processing"></a><br>
+  <em>Prosperity Fluids · 96 quests connecting resources from six biomes to chemical processing</em>
+</p>
 
 ---
 

@@ -36,7 +36,7 @@
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
 | **必需前置** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** |
-| **可选联动** | **BetterQuesting**（101 题中英双语完整任务线）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
+| **可选联动** | **BetterQuesting**（3 章共 427 项双语任务）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
 
 ---
 
@@ -558,7 +558,7 @@
 
 ---
 
-## 终端、芯片、催化剂与任务线
+## 终端、芯片与催化剂
 
 <p align="center">
   <a href="README/items/HubTerminal.webp"><img src="README/items/HubTerminal.webp" height="64" alt="机器终端"></a>&nbsp;&nbsp;&nbsp;
@@ -594,7 +594,28 @@
   <em>7 档制氨催化剂 · 镍、铂、铀、锇、铁钴、钌、量子</em>
 </p>
 
-制氨工厂配备从镍基到量子基共 7 档催化剂；同时模组内置 **BetterQuesting 101 题双语任务线**，串联青铜基地、跨维度枢纽、联合链路、繁荣远征与临界工程全流程。
+制氨工厂配备从镍基到量子基共 7 档催化剂。
+
+---
+
+## BetterQuesting 任务线
+
+**三章共 427 项中英双语任务**，从第一间蒸汽车间延伸到核素工业与繁荣遗迹。
+
+<p align="center">
+  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="蒸汽重生 · 106 项任务，从青铜锅炉到跨维度枢纽、联合链路与临界工程"></a><br>
+  <em>蒸汽重生 · 106 项任务，从青铜锅炉到跨维度枢纽、联合链路与临界工程</em>
+</p>
+
+<p align="center">
+  <a href="README/BQ-Isotope.png"><img src="README/BQ-Isotope.png" width="900" alt="核素工程 · 225 项任务，涵盖核素制备、燃料循环与纳米蜂群"></a><br>
+  <em>核素工程 · 225 项任务，涵盖核素制备、燃料循环与纳米蜂群</em>
+</p>
+
+<p align="center">
+  <a href="README/BQ-Prosperity.png"><img src="README/BQ-Prosperity.png" width="900" alt="繁荣流体 · 96 项任务，串联六种群系的资源采集与化工产线"></a><br>
+  <em>繁荣流体 · 96 项任务，串联六种群系的资源采集与化工产线</em>
+</p>
 
 ---
 
