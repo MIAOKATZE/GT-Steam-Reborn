@@ -1437,7 +1437,7 @@ gtsr.structurelib.channel.tier.desc=集群底材档位（选择 1-4）
 
 ## GT 蒸汽重生
 
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=GT 蒸汽重生
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=§3§lGTSR · 蒸汽重生§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.desc=从青铜锅炉开始，给第一批蒸汽机器供汽。等车间铺开，试试用§3蒸汽枢纽§r集中分配蒸汽，再用余汽发电。%n%n想查机器结构、仓室位置或终端操作？§6蒸汽重生 Wiki§r 里有图解。%n%n图文指南  https://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.name=§6§l踏入蒸汽工业§r
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.desc=还在嫌单方块青铜机慢吞吞？§3GT 蒸汽重生§r把整套蒸汽路线做成了大型多方块工业线——从青铜起步、过热汽提速，一路玩到蒸汽奇点与百米级临界主机。%n%n开荒不用贪多，照着主线走三步就行：先备好水桶摸清通用机制，挑一路稳当的汽源，再把第一台§3大型蒸汽熔炉§r点起来；余汽顺手还能拿去发电或压过热汽。
@@ -6989,7 +6989,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.name=奇点约束质子源
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.desc=中子源做出的核素，有些正好能拿来当§3质子源§r的靶材。两台机器接起来，镥就有了一条通往三钛的路。%n%n质子束要持续消耗§3高纯氢气§r。处理短寿命靶材前，先在终端确认能量够用，再让上游开机。
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.name=奇点约束流态燃料反应堆
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.desc=终于能让整座蒸汽车间吃上核能了。§3流态燃料反应堆§r用核燃料加热蒸馏水，产出的蒸汽可以直接送进轮机。%n%n给§6乏燃料和乏盐§r各留一个出口。它们还藏着不少值得回收的核素，具体能分出什么，翻到§3核素工程§r一章看看。
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=蒸汽重生 · 繁荣流体
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=§3§lGTSR · 繁荣流体§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.desc=§3繁荣遗迹§r的六种群系各有一条加工路线。想补充酸液、燃料或稀有气体，先看看对应的群系。下方的§6深渊执念§r则用得上探索时带回的废岩。%n%n图文指南  https://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.name=繁荣遗迹的大气资源
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.desc=繁荣遗迹的六种群系各有一种大气资源。把§3空气压缩机§r放在对应群系，就能从空气里收集原料。GT++ 的进气仓也能派上用场。%n%n缺酸就去锈蚀草原，缺油就去齿轮森林。想找稀有气体，先去§6枯竭河床§r看看。%n%n完成§3繁荣世界线工程§r后，基础、超级和大气层进气仓的产量限制会解除。
@@ -7091,7 +7091,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.name=放射性浓缩液分离
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.desc=将 §3放射性浓缩液§r 在大型化学反应釜（§6HV§r）中沉淀为 §3放射性混合滤饼§r，离心后可得到 §3天然铀滤饼§r、§3天然钍滤饼§r 与 §2氡气§r（注意接好流体输出仓）。%n%n天然钍滤饼经硝酸反应可回收 §2钍与铅§r。
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.name=酸浸铀与同位素提取
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.desc=在化学浸洗机（§6HV§r）中用 §3硝酸§r 浸洗 §3天然铀滤饼§r，得到 §3酸浸铀滤饼§r。%n%n酸浸铀滤饼经离心机（§6HV§r）处理，可产出 §2铀、铅§r，并有概率副产 §2U-235 与钚§r，可用于后续同位素核工业路线。
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=蒸汽重生 · 核素工程
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=§3§lGTSR · 核素工程§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.desc=先挑一种想做的材料，沿着前置任务往回看。§3中子源和质子源§r可以接力加工同一批靶材，衰变仓库负责收集子体。想给轮机供汽，就从上方的§6流态燃料反应堆§r开始。%n%n图文指南  https://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.name=奇点异化放射性物质衰变仓库
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.desc=衰变仓库能连续处理放射性粉末和流体。§3同一种核素§r攒得越多，衰变越快。

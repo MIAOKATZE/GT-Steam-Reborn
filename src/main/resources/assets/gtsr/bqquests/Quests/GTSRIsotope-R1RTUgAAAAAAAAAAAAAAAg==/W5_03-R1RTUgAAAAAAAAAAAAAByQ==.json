@@ -17,7 +17,7 @@
         "Damage:2": 22001,
         "OreDict:8": ""
       },
-      "isMain:1": 1,
+      "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
       "name:8": "Lightweight Zinc Magnesium Aluminium",

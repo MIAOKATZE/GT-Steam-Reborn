@@ -21,7 +21,7 @@
         "Damage:2": 30,
         "OreDict:8": ""
       },
-      "isMain:1": 1,
+      "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
       "name:8": "Thorium-232 and thorium-234",

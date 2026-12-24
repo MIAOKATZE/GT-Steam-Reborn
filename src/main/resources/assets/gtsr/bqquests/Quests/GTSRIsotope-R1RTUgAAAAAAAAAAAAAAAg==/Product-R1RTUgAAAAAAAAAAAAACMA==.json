@@ -21,7 +21,7 @@
         "Damage:2": 2100,
         "OreDict:8": ""
       },
-      "isMain:1": 1,
+      "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
       "name:8": "Plutonium-238, -239 and -241",

@@ -6,11 +6,11 @@
       "desc:8": "Pick a material you need and follow its prerequisites back to the targets. The §3neutron and proton sources§r can process a target in succession. Use the decay warehouse to collect the daughter products. For steam, start with the §6Fluid Fuel Reactor§r at the top.\n\nIllustrated guide  https://miaokatze.com/en/guide/gtsr",
       "icon:10": {
         "Count:3": 1,
-        "id:8": "gtsr:gtsr.isotope.casing",
-        "Damage:2": 0,
+        "id:8": "gregtech:gt.metaitem.01",
+        "Damage:2": 2097,
         "OreDict:8": ""
       },
-      "name:8": "Steam Reborn · Isotope Engineering",
+      "name:8": "§3§lGTSR · Isotope Engineering§r",
       "visibility:8": "NORMAL"
     }
   },

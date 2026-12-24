@@ -1442,7 +1442,7 @@ gtsr.structurelib.channel.tier.desc=Cluster casing tier (choose 1-4)
 
 ## GT Steam Reborn
 
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=GT Steam Reborn
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=§3§lGTSR · Steam Reborn§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.desc=Start with a bronze boiler and a few steam machines. As your workshop grows, use a §3Steam Hub§r to distribute steam and run turbines on the surplus.%n%nThe §6Steam Reborn Wiki§r has illustrated guides to multiblock structures, hatch placement and terminal controls.%n%nIllustrated guide  https://miaokatze.com/en/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.name=§6§lEnter Steam Industry§r
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.desc=Tired of slow single-block bronze machines? §3GT Steam Reborn§r turns steam into a full multiblock industrial line—from bronze starters and superheated upgrades to singularities and endgame critical plants.%n%nKeep your opening simple: grab a bucket to learn the workshop basics, pick one reliable steam source, and fire up your first §3Large Steam Furnace§r. Spare steam can go straight into power or superheating.
@@ -6993,7 +6993,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.name=Singularity-Confined Proton Sou
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.desc=Some products of the neutron source make excellent targets for the §3Proton Source§r. With both machines you can turn lutetium into tritanium.%n%nThe beam needs a steady supply of §3High-Purity Hydrogen§r. Check the available beam energy on the terminal before you start making short-lived targets upstream.
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.name=Singularity-Confined Fluid Fuel Reactor
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.desc=Your steam plant can finally run on nuclear power. The §3Fluid Fuel Reactor§r uses nuclear fuel to turn distilled water into steam for your turbines.%n%nGive §6spent fuel and spent salt§r separate outlets. Both contain valuable isotopes. The §3Isotope Engineering§r chapter shows you what you can recover from each fuel.
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=Steam Reborn · Prosperity Fluids
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=§3§lGTSR · Prosperity Fluids§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.desc=Each biome in the §3Prosperity Ruins§r supplies a different processing line. Choose one for acids, fuels or noble gases. The §6Abyssal Obsession§r branch below puts the waste rock from your travels to use.%n%nIllustrated guide  https://miaokatze.com/en/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.name=Atmospheric Resources of the Prosperity Ruins
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.desc=Each of the six biomes in the Prosperity Ruins has its own atmosphere. Set up an §3Air Compressor§r or a GT++ Air Intake Hatch in the biome you want to tap.%n%nHead to the Rusted Steppe for acids or the Gear Forest for oil. For noble gases, try the §6Withered Riverbed§r.%n%nCompleting the §3Prosperity world project§r removes the output limits on Basic, Extreme and Atmosphere Air Intakes.
@@ -7095,7 +7095,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.name=Radioactive Concentrate Separat
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.desc=Precipitate §3Radioactive Concentrate§r in an LCR (§6HV§r) into §3Radioactive Mixed Cake§r, then centrifuge for §3Natural Uranium Cake§r, §3Natural Thorium Cake§r, and §2Radon§r (attach a fluid output hatch).%n%nReacting Natural Thorium Cake with nitric acid recovers §2thorium and lead§r.
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.name=Acid-Leached Uranium Extraction
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.desc=Wash §3Natural Uranium Cake§r with §3Nitric Acid§r in a Chemical Bath (§6HV§r) to obtain §3Acid-Leached Uranium Cake§r.%n%nCentrifuging the leached cake (§6HV§r) yields §2Uranium, Lead§r, and chance outputs of §2U-235 and Plutonium§r for the isotope nuclear line.
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=Steam Reborn · Isotope Engineering
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=§3§lGTSR · Isotope Engineering§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.desc=Pick a material you need and follow its prerequisites back to the targets. The §3neutron and proton sources§r can process a target in succession. Use the decay warehouse to collect the daughter products. For steam, start with the §6Fluid Fuel Reactor§r at the top.%n%nIllustrated guide  https://miaokatze.com/en/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.name=Radioactive decay warehouse
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.desc=The warehouse processes radioactive dusts and fluids continuously. A larger stock of the §3same isotope§r decays faster.
