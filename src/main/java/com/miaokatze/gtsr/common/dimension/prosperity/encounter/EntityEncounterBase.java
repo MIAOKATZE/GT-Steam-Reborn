@@ -159,12 +159,16 @@ public abstract class EntityEncounterBase extends EntityCreature
     }
 
     public void initialize(String id, int platform, double x, double y, double z) {
+        bind(id, platform, x, y, z);
+        setPosition(x, y, z);
+    }
+
+    private void bind(String id, int platform, double x, double y, double z) {
         dataWatcher.updateObject(21, id);
         dataWatcher.updateObject(23, platform);
         anchorX = x;
         anchorY = y;
         anchorZ = z;
-        setPosition(x, y, z);
     }
 
     protected boolean canDespawn() {
@@ -188,12 +192,15 @@ public abstract class EntityEncounterBase extends EntityCreature
 
     public void readEntityFromNBT(NBTTagCompound n) {
         super.readEntityFromNBT(n);
-        initialize(
+        bind(
             n.getString("encounter"),
             n.getInteger("platform"),
             n.getDouble("ax"),
             n.getDouble("ay"),
             n.getDouble("az"));
+        // Entity.readFromNBT already restored the real position in the owning chunk.
+        // Only partial encounter snapshots without native coordinates need the spawn fallback.
+        if (!n.hasKey("Pos", 9)) setPosition(anchorX, anchorY, anchorZ);
         state(n.getInteger("state"));
         phase(n.getInteger("phase"));
         setHomeYaw(n.hasKey("homeYaw") ? n.getFloat("homeYaw") : 90F);

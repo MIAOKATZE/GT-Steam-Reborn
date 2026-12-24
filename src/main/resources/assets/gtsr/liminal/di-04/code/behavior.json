@@ -22,8 +22,8 @@
       "name": "折节钩爪跃扑",
       "clip": "attack",
       "duration": 44,
-      "cooldown": 84,
-      "range": 4.5,
+      "cooldown": 64,
+      "range": 7.5,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -125,17 +125,11 @@
         {
           "at": 30,
           "type": "damage",
-          "shape": "cone",
-          "anchor": "self",
-          "offset": [
-            0,
-            0.8,
-            0
-          ],
-          "radius": 4.8,
-          "angle": 80,
-          "amount": 16,
-          "knockback": 0.65
+          "shape": "circle",
+          "radius": 2.75,
+          "amount": 12,
+          "anchor": "target",
+          "knockback": 0.55
         },
         {
           "at": 38,
@@ -160,11 +154,5 @@
     }
   ],
   "ambient": [],
-  "projectiles": [],
-  "notes": [
-    "蓄力8tick，10起跳，20顶点，30钩爪落击，44归位。近战不生成弹体。",
-    "当前统一契约仅支持模型跃动与30tick服务端锥形伤害；真实抛物线碰撞移动及顶棚阻挡需宿主移动策略，详见接线说明。",
-    "不使用teleport伪造跃袭。当前movement_lock=true防止AI与本地动作叠加；真实位移接入后须移除模型重复位移并以接触时点结算。",
-    "未做Forge编译或Minecraft运行；不能把模型关键帧检查当成顶棚可挡已实现。"
-  ]
+  "projectiles": []
 }

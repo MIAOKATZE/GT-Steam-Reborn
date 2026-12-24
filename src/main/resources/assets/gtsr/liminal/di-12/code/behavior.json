@@ -22,8 +22,8 @@
       "name": "俯冲钩坠",
       "clip": "attack",
       "duration": 72,
-      "cooldown": 150,
-      "range": 3,
+      "cooldown": 88,
+      "range": 8,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -87,43 +87,10 @@
         {
           "at": 18,
           "type": "pull",
-          "anchor": "self",
-          "offset": [
-            0,
-            1.1,
-            0
-          ],
-          "radius": 2.8,
-          "strength": 0.12,
-          "duration": 8
-        },
-        {
-          "at": 25,
-          "type": "damage",
-          "shape": "sphere",
-          "anchor": "self",
-          "offset": [
-            0,
-            1.1,
-            0
-          ],
-          "radius": 2.4,
-          "amount": 9,
-          "knockback": 0.12
-        },
-        {
-          "at": 25,
-          "type": "status",
-          "effect": "slowness",
-          "anchor": "self",
-          "offset": [
-            0,
-            1.1,
-            0
-          ],
-          "radius": 2.4,
-          "duration": 24,
-          "amplifier": 1
+          "anchor": "target",
+          "radius": 2.6,
+          "strength": 0.08,
+          "duration": 6
         },
         {
           "at": 25,
@@ -143,6 +110,16 @@
             0.76,
             0.69
           ]
+        },
+        {
+          "at": 25,
+          "type": "damage",
+          "shape": "circle",
+          "radius": 2.6,
+          "amount": 8,
+          "anchor": "target",
+          "effect": "slowness",
+          "duration": 16
         },
         {
           "at": 36,
@@ -165,20 +142,6 @@
         },
         {
           "at": 46,
-          "type": "damage",
-          "shape": "sphere",
-          "anchor": "self",
-          "offset": [
-            0,
-            0.8,
-            0
-          ],
-          "radius": 2.5,
-          "amount": 6,
-          "knockback": 0.35
-        },
-        {
-          "at": 46,
           "type": "vfx",
           "effect": "shards",
           "anchor": "self",
@@ -195,6 +158,17 @@
             0.38,
             0.54
           ]
+        },
+        {
+          "at": 46,
+          "warn_at": 27,
+          "type": "damage",
+          "shape": "ring",
+          "radius": 4.9,
+          "amount": 6,
+          "inner": 2.75,
+          "anchor": "target",
+          "knockback": 0.35
         },
         {
           "at": 58,
@@ -239,10 +213,5 @@
       ]
     }
   ],
-  "projectiles": [],
-  "notes": [
-    "折翼展开、尾舵校正、腹爪逐步垂下出生；近战技能，不创建投射物。",
-    "18tick有限速拉扯、25tick爪击、46tick落地冲击、46–71tick恢复。pull使用事件发生时固定世界点，并非挂载或连续携带。",
-    "真实抓起玩家拖行/抛掷、三维俯冲路径及落地判定需宿主接口；当前默认是近身拉扯双段攻击，rig平移仅表现，不改变碰撞箱。"
-  ]
+  "projectiles": []
 }

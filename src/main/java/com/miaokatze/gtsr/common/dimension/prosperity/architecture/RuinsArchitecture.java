@@ -25,13 +25,15 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockRuinsMasonry;
+import com.miaokatze.gtsr.common.dimension.prosperity.block.ItemBlockProsperityMeta;
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** Twenty-seven visible ruins choices; ten saved registry identities remain as compatible visual aliases. */
+/** Palette for the ruins. Saved aliases keep their registry identities. */
 public final class RuinsArchitecture {
 
     private static final Map<String, Block> REGISTRY = new LinkedHashMap<>();
@@ -100,12 +102,17 @@ public final class RuinsArchitecture {
         if (!REGISTRY.isEmpty()) return;
         final String[] metal = { "rust_riveted_plate", "cast_iron_pillar", "riveted_hatch", "foundry_nameplate",
             "boiler_casing", "pressure_reservoir", "patina_trim" };
-        for (String id : metal) register(id, new Cube(Material.iron));
+        for (String id : metal) register(
+            id,
+            "cast_iron_pillar".equals(canonicalId(id)) ? new CappedCube(Material.iron, "ruins_rust_riveted_plate")
+                : new Cube(Material.iron));
         final String[] stone = { "verdigris_pressed_brick", "furnace_firebrick", "slag_masonry", "oath_inscription",
             "silent_bell_base", "mossroot_paving", "sootstone_tiles", "rootbound_brick" };
-        for (String id : stone) register(id, new Cube(Material.rock));
-        register("rootwood_archive", new Cube(Material.wood));
-        register("salvage_workbench", new Cube(Material.wood));
+        for (String id : stone) register(
+            id,
+            "oath_inscription".equals(id) ? new CappedCube(Material.rock, "royal_rootstone") : new Cube(Material.rock));
+        register("rootwood_archive", new CappedCube(Material.wood, "royal_heartwood"));
+        register("salvage_workbench", new CappedCube(Material.wood, "royal_heartwood"));
         register("amber_lamp", new Cube(Material.glass).setLightLevel(.65F));
         register("pressure_pipe", new Detail(0));
         register("steam_valve", new Detail(1));
@@ -123,6 +130,11 @@ public final class RuinsArchitecture {
         }
         register("suspended_chain", new Detail(4));
         register("mire_reeds", new Reeds());
+        Block masonry = new BlockRuinsMasonry();
+        GameRegistry.registerBlock(masonry, ItemBlockProsperityMeta.class, "Ruins_masonry");
+        REGISTRY.put("masonry", masonry);
+        for (int i = 0; i < BlockRuinsMasonry.META_COUNT; i++)
+            CreativeTabManager.addItemToTab(new ItemStack(masonry, 1, i));
     }
 
     private static class Cube extends Block {
@@ -132,6 +144,32 @@ public final class RuinsArchitecture {
             setStepSound(
                 material == Material.wood ? soundTypeWood
                     : material == Material.iron ? soundTypeMetal : soundTypeStone);
+        }
+    }
+
+    /** End plates and timber caps keep shelf fronts and inscriptions off the walking surface. */
+    private static final class CappedCube extends Cube {
+
+        private final String cap;
+        @SideOnly(Side.CLIENT)
+        private IIcon end;
+
+        CappedCube(Material material, String cap) {
+            super(material);
+            this.cap = cap;
+        }
+
+        @SideOnly(Side.CLIENT)
+        @Override
+        public void registerBlockIcons(IIconRegister register) {
+            super.registerBlockIcons(register);
+            end = register.registerIcon("gtsr:" + cap);
+        }
+
+        @SideOnly(Side.CLIENT)
+        @Override
+        public IIcon getIcon(int side, int meta) {
+            return side == 0 || side == 1 ? end : blockIcon;
         }
     }
 

@@ -39,7 +39,7 @@ public final class RemasterWorldgen {
         for (RemasterSite s : data.inChunk(cx, cz))
             if (RemasterRollout.allowsGeneration(s) && !"tree-overlay".equals(s.layout)) sites.put(s.id(), s);
         for (RemasterSite s : RemasterPlanner.near(w.getSeed(), cx, cz))
-            if (allowed(w, s)) sites.putIfAbsent(s.id(), s);
+            if (allowed(w, s) && data.site(s.id()) == null) sites.put(s.id(), s);
         for (RemasterSite s : sites.values()) placeChunk(w, s, cx, cz);
         return !sites.isEmpty();
     }
@@ -111,6 +111,7 @@ public final class RemasterWorldgen {
             for (int lz = Math.floorDiv(localZ0, 16); lz <= Math.floorDiv(localZ0 + 15, 16); lz++)
                 for (RemasterPrefab.Run r : p.slice(lx, lz)) {
                     String key = p.palette[r.paletteIndex];
+                    if (s.originalSpawners && key.startsWith("gtsr:draft6_spawner_")) key = "minecraft:air#0";
                     int split = key.lastIndexOf('#');
                     String block = split < 0 ? key : key.substring(0, split);
                     int meta = split < 0 ? 0 : Integer.parseInt(key.substring(split + 1));
@@ -119,6 +120,25 @@ public final class RemasterWorldgen {
                         if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, block, meta, 2)) writes++;
                     }
                 }
+        // An old save may have generated only half a site. Keep its remaining cages on the original
+        // coordinates too. Existing owner chunks are protected by their normal geometry flags.
+        if (s.originalSpawners && p.metadata.has("originalSpawners")) {
+            for (JsonElement element : p.metadata.getAsJsonArray("originalSpawners")) {
+                JsonObject cage = element.getAsJsonObject();
+                int x = s.x + cage.get("x")
+                    .getAsInt();
+                int y = s.y + cage.get("y")
+                    .getAsInt();
+                int z = s.z + cage.get("z")
+                    .getAsInt();
+                if (!owned(x, y, z, cx, cz)) continue;
+                String key = cage.get("block")
+                    .getAsString();
+                int split = key.lastIndexOf('#');
+                if (sink.setBlock(x, y, z, key.substring(0, split), Integer.parseInt(key.substring(split + 1)), 2))
+                    writes++;
+            }
+        }
         return writes;
     }
 

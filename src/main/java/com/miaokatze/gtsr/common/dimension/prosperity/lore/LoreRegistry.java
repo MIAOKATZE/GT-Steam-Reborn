@@ -35,6 +35,7 @@ public final class LoreRegistry {
 
     public static final String GIFT_KEY = "gtsr.prosperityHistoryGiven";
     public static ItemProsperityJournal journal;
+    public static Item mimeticFragment;
     public static Achievement silentKingDefeated;
     public static final Map<String, Item> RELICS = new LinkedHashMap<>();
     private static boolean initialized;
@@ -46,6 +47,9 @@ public final class LoreRegistry {
         journal = new ItemProsperityJournal();
         GameRegistry.registerItem(journal, "ProsperityHistory");
         CreativeTabManager.addItemToTab(new ItemStack(journal));
+        mimeticFragment = new ItemMimeticFragment();
+        GameRegistry.registerItem(mimeticFragment, "MimeticFragment");
+        CreativeTabManager.addItemToTab(new ItemStack(mimeticFragment));
         // A lost chronicle can be rebound; this never grants the achievement or its sealed ending.
         GameRegistry.addShapelessRecipe(new ItemStack(journal), Items.book, Items.gold_nugget);
         for (String id : new String[] { "oath_fragment", "old_crown", "brass_chronicle", "patina_seal", "sigh_glass",

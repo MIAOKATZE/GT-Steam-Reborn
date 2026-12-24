@@ -31,11 +31,6 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 /** Local HUD/music owner. Never sets vanilla BossStatus or cancels another mod's overlay. */
 public final class EncounterClient extends Gui implements IResourceManagerReloadListener {
 
-    private static final int[] COLORS = { 0xCF554D, 0xD26746, 0xD67D42, 0xDB9548, 0xE0AE50, 0xE5C360, 0xCFCF65,
-        0xB3C16C, 0x95B774, 0x76AC7C, 0x58A586, 0x439C93, 0x399BA3, 0x3E9EB5, 0x4E9BC8, 0x5C94D5, 0x6E86DB, 0x8178D6,
-        0x966CCB, 0xAB66BF, 0xBC69AF, 0xCD72A2, 0xD67E99, 0xE1919E, 0xE6A2AA, 0xDAB0AA, 0xC3BDA0, 0xA8C3AB, 0x8CCBBB,
-        0x6ECCCE };
-
     private EntitySilentKing target;
     private ThroneMusic music;
     private final EchoBossOverlay echoOverlay = new EchoBossOverlay();
@@ -135,10 +130,6 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         }
         com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho legacy = EchoBossOverlay.nearest(mc);
         if (legacy != null) echoOverlay.draw(event, legacy);
-    }
-
-    static int kingLayerColor(int layers) {
-        return COLORS[Math.max(0, layers - 1) % COLORS.length];
     }
 
     @Override

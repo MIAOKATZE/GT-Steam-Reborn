@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "code": "di-13",
+  "skills": [
+    {
+      "clip": "attack",
+      "duration": 56,
+      "cooldown": 74,
+      "range": 9,
+      "events": [
+        {"at": 24, "type": "damage", "radius": 4.25, "amount": 6, "knockback": 0.35},
+        {"at": 38, "warn_at": 21, "type": "damage", "shape": "ring", "inner": 4.4, "radius": 9.25, "amount": 7, "effect": "slowness", "duration": 28}
+      ]
+    }
+  ]
+}

@@ -671,6 +671,35 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "event_horizon",
+      "parent": "hover",
+      "pivot": [
+        0.08,
+        2.49,
+        -0.29
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "event_horizon__glow",
+      "parent": "event_horizon",
+      "pivot": [
+        0.08,
+        2.49,
+        -0.29
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -966,6 +995,21 @@
             ]
           ],
           "axis": "+Z"
+        },
+        {
+          "group": "event_horizon",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              240.0,
+              -360.0
+            ]
+          ]
         }
       ]
     },
@@ -1261,6 +1305,21 @@
             ]
           ],
           "axis": "+Z"
+        },
+        {
+          "group": "event_horizon",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              120.0,
+              -360.0
+            ]
+          ]
         }
       ]
     },
@@ -3407,6 +3466,33 @@
             ]
           ],
           "axis": "+Z"
+        },
+        {
+          "group": "event_horizon",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              0.0
+            ],
+            [
+              16.0,
+              120.0
+            ],
+            [
+              19.0,
+              68.4
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -6753,6 +6839,21 @@
               0
             ]
           ]
+        },
+        {
+          "group": "event_horizon",
+          "channel": "visible",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -9541,6 +9642,21 @@
               1
             ]
           ]
+        },
+        {
+          "group": "event_horizon",
+          "channel": "visible",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              24.0,
+              1.0
+            ]
+          ]
         }
       ]
     }
@@ -9659,7 +9775,8 @@
     "middle_fragment_00__glow",
     "middle_fragment_05__glow",
     "outer_fragment_00__glow",
-    "outer_fragment_07__glow"
+    "outer_fragment_07__glow",
+    "event_horizon__glow"
   ],
   "emissive_uv_offsets": {
     "violet_fissure__emissive": [
@@ -9674,6 +9791,20 @@
       [
         0,
         -0.0234375
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -9705,6 +9836,6 @@
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303",
     "emissive_limit": 0.04,
-    "revision": "R2"
+    "revision": "R3"
   }
 }

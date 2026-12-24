@@ -104,7 +104,7 @@ def main():
     require(active and len(active) == len(set(active)), 'Nonempty unique active-model manifest')
     require(set(active) <= {r[0] for r in rows}, 'Each active model has a frozen source oracle')
     active_rows = [r for r in rows if r[0] in active]
-    originals = {r[0]: REPO/'src/main/resources/assets/gtsr/liminal'/r[0]/'models'/(r[0]+'.obj') for r in rows}
+    originals = {r[0]: REPO/'model/assets/gtsr/liminal'/r[0]/'models'/(r[0]+'.obj') for r in rows}
     for row in rows:
         require(sha(originals[row[0]]) == row[1], 'Golden source identity: ' + row[0])
     clip_counts = {code: len(read(REPO/'src/main/resources/assets/gtsr/liminal'/code/'models/rig_animation.json')['animations']) for code in active}

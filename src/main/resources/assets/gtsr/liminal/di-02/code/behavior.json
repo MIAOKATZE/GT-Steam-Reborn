@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "code": "di-02",
+  "skills": [
+    {
+      "clip": "attack",
+      "duration": 52,
+      "cooldown": 68,
+      "range": 8,
+      "events": [
+        {"at": 22, "type": "damage", "shape": "cone", "radius": 8.4, "amount": 7, "effect": "spin"},
+        {"at": 34, "warn_at": 18, "type": "damage", "shape": "cone", "turn": 90, "radius": 8.4, "amount": 7, "effect": "spin"}
+      ]
+    }
+  ]
+}

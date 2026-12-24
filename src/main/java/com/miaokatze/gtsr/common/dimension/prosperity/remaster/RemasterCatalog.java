@@ -98,6 +98,21 @@ public final class RemasterCatalog {
         return p;
     }
 
+    /** The deep works moved every deck. Partially generated factories still use their original plan. */
+    static RemasterPrefab savedFactory() {
+        return SavedFactory.PLAN;
+    }
+
+    private static final class SavedFactory {
+
+        static final RemasterPrefab PLAN = new RemasterPrefab(
+            read(
+                CONFIG.getAsJsonObject("savedFactory")
+                    .get("file")
+                    .getAsString(),
+                true).getAsJsonObject());
+    }
+
     private static final Map<String, JsonObject> ENTRANCES = new LinkedHashMap<String, JsonObject>(128, .75f, true) {
 
         @Override

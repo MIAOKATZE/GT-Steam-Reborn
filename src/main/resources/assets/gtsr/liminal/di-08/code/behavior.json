@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "di-08",
+  "skills": [
+    {
+      "clip": "needle_snipe",
+      "duration": 50,
+      "cooldown": 68,
+      "range": 28,
+      "events": [
+        {"at": 34, "type": "damage", "shape": "line", "length": 28, "radius": 0.8, "amount": 10, "knockback": 0.2}
+      ]
+    }
+  ]
+}

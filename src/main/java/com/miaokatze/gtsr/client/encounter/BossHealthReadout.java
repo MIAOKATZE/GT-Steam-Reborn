@@ -5,7 +5,7 @@ package com.miaokatze.gtsr.client.encounter;
 
 import java.util.Locale;
 
-/** Actual synchronized HP, independent of the decorative hundred-HP layer count. */
+/** Actual synchronized HP, independent of the size of a single life layer. */
 final class BossHealthReadout {
 
     private BossHealthReadout() {}

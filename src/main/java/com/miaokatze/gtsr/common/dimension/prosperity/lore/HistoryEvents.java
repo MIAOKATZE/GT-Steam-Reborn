@@ -4,12 +4,8 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.item.EntityItem;
@@ -21,7 +17,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.world.WorldEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoDeathEvent;
@@ -40,18 +35,16 @@ public final class HistoryEvents {
 
     public static final String GIFT_KEY = "gtsr.skyCourtFoilGiven";
     private static final String RECORD_KEY = "gtsr.skyCourtWitnessRecorded";
-    private static final int MAX_TRACKED_BOSSES = 256;
     private static final int MAX_PARTICIPANTS = 64;
-    private final Map<UUID, CombatRecord> combat = new LinkedHashMap<UUID, CombatRecord>();
+    private static final String PARTICIPANTS = "gtsr.encounterParticipants";
 
-    private static final class CombatRecord {
-
-        final int dimension;
-        final Set<UUID> players = new HashSet<UUID>();
-
-        CombatRecord(int dimension) {
-            this.dimension = dimension;
-        }
+    /** Forge serializes this bounded ledger with the boss, including on chunk unload. */
+    private static void participated(EntityOldEcho echo, UUID id) {
+        NBTTagCompound data = echo.getEntityData();
+        if (!data.hasKey(PARTICIPANTS, 10)) data.setTag(PARTICIPANTS, new NBTTagCompound());
+        NBTTagCompound members = data.getCompoundTag(PARTICIPANTS);
+        if (members.func_150296_c()
+            .size() < MAX_PARTICIPANTS) members.setBoolean(id.toString(), true);
     }
 
     private static boolean prosperity(World world) {
@@ -74,41 +67,30 @@ public final class HistoryEvents {
             || !(event.source.getEntity() instanceof EntityPlayerMP)) return;
         EntityOldEcho echo = (EntityOldEcho) event.entityLiving;
         EntityPlayerMP player = (EntityPlayerMP) event.source.getEntity();
-        if (!echo.isEntityAlive() || echo.isNightSpawn()
+        if (!echo.isEntityAlive() || echo.isApparition()
+            || echo.isNightSpawn()
             || !echo.getKind()
                 .hasBossBar()
             || !valid(player, echo.worldObj)) return;
-        CombatRecord record = combat.get(echo.getUniqueID());
-        if (record == null) {
-            // Bounded transient bookkeeping: very distant, oldest fights lose participation first.
-            if (combat.size() >= MAX_TRACKED_BOSSES) combat.remove(
-                combat.keySet()
-                    .iterator()
-                    .next());
-            record = new CombatRecord(echo.dimension);
-            combat.put(echo.getUniqueID(), record);
-        }
-        if (record.players.size() < MAX_PARTICIPANTS) record.players.add(player.getUniqueID());
+        participated(echo, player.getUniqueID());
     }
 
     /** This event follows accepted onDeath; a cancelled LivingDeathEvent never reaches this handler. */
     @SubscribeEvent
     public void death(EchoDeathEvent event) {
         EntityOldEcho echo = event.entity;
-        CombatRecord record = combat.remove(echo.getUniqueID());
-        if (!prosperity(echo.worldObj) || echo.isNightSpawn()
+        if (!prosperity(echo.worldObj) || echo.isApparition()
+            || echo.isNightSpawn()
             || !echo.getKind()
                 .hasBossBar())
             return;
-        Set<UUID> participants = new HashSet<UUID>();
-        if (record != null) participants.addAll(record.players);
-        if (event.source.getEntity() instanceof EntityPlayerMP) {
-            EntityPlayerMP killer = (EntityPlayerMP) event.source.getEntity();
-            if (valid(killer, echo.worldObj)) participants.add(killer.getUniqueID());
-        }
+        NBTTagCompound participants = echo.getEntityData()
+            .getCompoundTag(PARTICIPANTS);
         for (Object object : echo.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
-            if (valid(player, echo.worldObj) && participants.contains(player.getUniqueID())) {
+            if (valid(player, echo.worldObj) && (player == event.source.getEntity() || participants.getBoolean(
+                player.getUniqueID()
+                    .toString()))) {
                 HistoryProgress.bossDefeated(player, echo.getKind());
             }
         }
@@ -179,48 +161,16 @@ public final class HistoryEvents {
         if (event.phase != TickEvent.Phase.END || !prosperity(event.world) || event.world.getTotalWorldTime() % 20 != 0)
             return;
         WorldServer world = (WorldServer) event.world;
-        boolean hasPlayers = !world.playerEntities.isEmpty();
-        int dim = world.provider.dimensionId;
-        boolean hasDimCombat = false;
-        if (!combat.isEmpty()) {
-            for (CombatRecord record : combat.values()) {
-                if (record.dimension == dim) {
-                    hasDimCombat = true;
-                    break;
-                }
-            }
-        }
-        if (!hasPlayers && !hasDimCombat) return;
-        Set<UUID> aliveBosses = null;
+        if (world.playerEntities.isEmpty()) return;
         List<EntityOldEcho> apparitions = null;
-        if (!world.loadedEntityList.isEmpty()) {
-            for (Object object : world.loadedEntityList) {
-                if (!(object instanceof EntityOldEcho)) continue;
-                EntityOldEcho echo = (EntityOldEcho) object;
-                if (!echo.isEntityAlive()) continue;
-                if (hasDimCombat && echo.getKind()
-                    .hasBossBar()) {
-                    if (aliveBosses == null) aliveBosses = new HashSet<UUID>();
-                    aliveBosses.add(echo.getUniqueID());
-                }
-                if (hasPlayers && echo.getKind()
-                    .isRitual()) {
-                    if (apparitions == null) apparitions = new ArrayList<EntityOldEcho>();
-                    apparitions.add(echo);
-                }
-            }
+        for (Object object : world.loadedEntityList) {
+            if (!(object instanceof EntityOldEcho)) continue;
+            EntityOldEcho echo = (EntityOldEcho) object;
+            if (!echo.isEntityAlive() || !echo.getKind()
+                .isRitual()) continue;
+            if (apparitions == null) apparitions = new ArrayList<>();
+            apparitions.add(echo);
         }
-        if (hasDimCombat) {
-            // Loaded encounter participation is transient; unloading/retiring cannot leave an unbounded UUID ledger.
-            Iterator<Map.Entry<UUID, CombatRecord>> iterator = combat.entrySet()
-                .iterator();
-            while (iterator.hasNext()) {
-                Map.Entry<UUID, CombatRecord> entry = iterator.next();
-                if (entry.getValue().dimension == dim && (aliveBosses == null || !aliveBosses.contains(entry.getKey())))
-                    iterator.remove();
-            }
-        }
-        if (!hasPlayers) return;
         for (Object object : world.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
             // Entry presentation accepts real creative players; inventory and combat evidence do not.
@@ -330,23 +280,4 @@ public final class HistoryEvents {
         }
     }
 
-    @SubscribeEvent
-    public void loggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        UUID player = event.player.getUniqueID();
-        Iterator<CombatRecord> iterator = combat.values()
-            .iterator();
-        while (iterator.hasNext()) {
-            CombatRecord record = iterator.next();
-            record.players.remove(player);
-            if (record.players.isEmpty()) iterator.remove();
-        }
-    }
-
-    @SubscribeEvent
-    public void unloaded(WorldEvent.Unload event) {
-        if (event.world.isRemote) return;
-        Iterator<CombatRecord> iterator = combat.values()
-            .iterator();
-        while (iterator.hasNext()) if (iterator.next().dimension == event.world.provider.dimensionId) iterator.remove();
-    }
 }

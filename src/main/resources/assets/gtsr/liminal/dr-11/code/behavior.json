@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "dr-11",
+  "skills": [
+    {
+      "clip": "chant",
+      "duration": 42,
+      "cooldown": 80,
+      "range": 10,
+      "events": [
+        {"at": 24, "type": "damage", "shape": "line", "length": 10.5, "radius": 0.82, "amount": 3}
+      ]
+    }
+  ]
+}

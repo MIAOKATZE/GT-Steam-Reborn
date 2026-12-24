@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "dr-20",
+  "skills": [
+    {
+      "clip": "muffling_ring",
+      "duration": 36,
+      "cooldown": 57,
+      "range": 5.7,
+      "events": [
+        {"at": 20, "type": "damage", "shape": "ring", "radius": 6, "inner": 2.1, "amount": 4, "effect": "slowness", "duration": 32}
+      ]
+    }
+  ]
+}

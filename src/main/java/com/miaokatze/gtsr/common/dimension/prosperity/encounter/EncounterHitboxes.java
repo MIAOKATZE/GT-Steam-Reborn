@@ -21,7 +21,8 @@ public final class EncounterHitboxes {
         if (!(entity instanceof EntityOldEcho)) return false;
         EchoKind kind = ((EntityOldEcho) entity).getKind();
         // The terminal apparition retains its scripted, non-combat contract.
-        return kind.hasBossBar() || !kind.isRitual() && kind != EchoKind.DO02 && kind.height >= 2;
+        if (kind == EchoKind.DO02) return ((EntityOldEcho) entity).isMimeticBattle();
+        return kind.hasBossBar() || !kind.isRitual() && kind.height >= 2;
     }
 
     public static AxisAlignedBB attackBounds(Entity entity) {
@@ -104,6 +105,10 @@ public final class EncounterHitboxes {
                 case DC08:
                     radius = 6;
                     height = 16;
+                    break;
+                case DO02:
+                    radius = 3.9;
+                    height = 8;
                     break;
                 default:
                     radius = Math.max(

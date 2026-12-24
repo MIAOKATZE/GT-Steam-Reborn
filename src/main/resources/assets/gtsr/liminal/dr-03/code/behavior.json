@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "dr-03",
+  "skills": [
+    {
+      "clip": "crystal_lob",
+      "duration": 38,
+      "cooldown": 54,
+      "range": 17,
+      "events": [
+        {"at": 20, "type": "projectile", "anchor": "target", "speed": 0.73, "gravity": 0.015, "radius": 2.35, "amount": 5}
+      ]
+    }
+  ]
+}

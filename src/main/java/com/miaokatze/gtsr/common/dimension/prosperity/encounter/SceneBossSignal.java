@@ -36,7 +36,7 @@ public final class SceneBossSignal implements IMessage {
             && Float.isFinite(maxHealth)
             && health >= 0
             && maxHealth >= 0
-            && maxHealth <= 100000
+            && maxHealth <= BossVitality.MIMETIC
             && health <= maxHealth
             && site.matches("[A-Za-z0-9:_-]{0,192}")
             && (kind == 0 ? site.isEmpty() && code.isEmpty() && total == 0 && health == 0
@@ -109,21 +109,18 @@ public final class SceneBossSignal implements IMessage {
     }
 
     public int layers() {
-        return (int) Math.ceil(visibleHealth() / 100F);
+        return BossVitality.layers(visibleHealth(), BossVitality.LAYER);
     }
 
     public int layers(float partialTicks) {
-        return (int) Math.ceil(visibleHealth(partialTicks) / 100F);
+        return BossVitality.layers(visibleHealth(partialTicks), BossVitality.LAYER);
     }
 
     public float segment() {
-        int n = layers();
-        return n == 0 ? 0 : (visibleHealth() - (n - 1) * 100) / 100F;
+        return BossVitality.segment(visibleHealth(), BossVitality.LAYER);
     }
 
     public float segment(float partialTicks) {
-        float visible = visibleHealth(partialTicks);
-        int n = (int) Math.ceil(visible / 100F);
-        return n == 0 ? 0 : (visible - (n - 1) * 100) / 100F;
+        return BossVitality.segment(visibleHealth(partialTicks), BossVitality.LAYER);
     }
 }

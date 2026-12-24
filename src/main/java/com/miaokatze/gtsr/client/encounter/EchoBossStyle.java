@@ -3,10 +3,21 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import net.minecraft.util.ResourceLocation;
 
 /** Stable asset identities, independent of append-only wire enum positions. */
 public final class EchoBossStyle {
+
+    private static final Map<String, ResourceLocation> FRAMES = new HashMap<>();
+
+    static {
+        for (String code : new String[] { "di-02", "di-05", "di-08", "di-10", "di-13", "dc-02", "dc-08", "do-02" })
+            FRAMES.put(code, new ResourceLocation("gtsr", "textures/gui/" + code + "_boss_frame.png"));
+        FRAMES.put("dc-10", new ResourceLocation("gtsr", "textures/gui/silent_king_frame.png"));
+    }
 
     private EchoBossStyle() {}
 
@@ -16,20 +27,15 @@ public final class EchoBossStyle {
         if ("di-08".equals(code)) return 0xB9ADC8;
         if ("di-10".equals(code)) return 0xC9BD80;
         if ("di-13".equals(code)) return 0x68A6C1;
-        if ("dc-02".equals(code)) return 0xCD824D;
+        if ("dc-02".equals(code)) return 0xC96535;
+        if ("dc-10".equals(code)) return 0x9166AB;
+        if ("do-02".equals(code)) return 0xB73755;
         if ("dc-08".equals(code)) return 0x84A362;
         // Added DI identities share a neutral purple-steel frame until a dedicated asset exists.
         return 0xB9ADC8;
     }
 
     public static ResourceLocation frame(String code) {
-        String asset = "di-10";
-        if ("di-02".equals(code) || "di-05".equals(code)
-            || "di-08".equals(code)
-            || "di-10".equals(code)
-            || "di-13".equals(code)
-            || "dc-02".equals(code)
-            || "dc-08".equals(code)) asset = code;
-        return new ResourceLocation("gtsr", "textures/gui/" + asset + "_boss_frame.png");
+        return FRAMES.getOrDefault(code, FRAMES.get("di-10"));
     }
 }

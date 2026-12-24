@@ -263,7 +263,7 @@ public final class RemasterData extends WorldSavedData {
             } else if (flagKey(key) && !state.hasKey(key, 1)) return false;
         }
         return typedIfPresent(state, 3, "industrialBossStage", "industrialRevivalTicks")
-            && typedIfPresent(state, 5, "industrialBossHealth");
+            && typedIfPresent(state, 5, "industrialBossHealth", "industrialBossMax");
     }
 
     private static boolean typedIfPresent(NBTTagCompound tag, int type, String... keys) {

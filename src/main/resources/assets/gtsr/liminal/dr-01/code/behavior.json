@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "dr-01",
+  "skills": [
+    {
+      "clip": "attack",
+      "duration": 30,
+      "cooldown": 30,
+      "range": 4,
+      "events": [
+        {"at": 14, "type": "damage", "shape": "line", "length": 4.3, "radius": 0.82, "amount": 5, "knockback": 0.12}
+      ]
+    }
+  ]
+}

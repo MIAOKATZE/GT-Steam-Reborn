@@ -20,12 +20,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+
+import javax.imageio.ImageIO;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -38,7 +42,7 @@ public final class RemasterCatalogContracts {
 
     private static final String BASE = "assets/gtsr/remaster/";
     private static final String PACKAGE = "com.miaokatze.gtsr.common.dimension.prosperity.remaster.";
-    private static int declarations, knownMismatches;
+    private static final Set<String> DECLARATIONS = new HashSet<>();
 
     private interface Action {
 
@@ -188,14 +192,12 @@ public final class RemasterCatalogContracts {
 
     private static void declaration(String relative, String raw, JsonObject descriptor) throws Exception {
         String sha = com.miaokatze.gtsr.ContractSupport.sha256(raw.getBytes(StandardCharsets.UTF_8));
-        if (sha.equals(
+        same(
+            sha,
             descriptor.get("sha256")
-                .getAsString()))
-            declarations++;
-        else {
-            same("prefabs/fallen_foundry-v0.json.gz", relative, "Unexpected authored SHA mismatch");
-            knownMismatches++;
-        }
+                .getAsString(),
+            "Authored SHA mismatch " + relative);
+        check(DECLARATIONS.add(relative), "Duplicate asset " + relative);
     }
 
     private static void binaryOnly(Path source, Path generated, Path fixture) throws Exception {
@@ -293,6 +295,18 @@ public final class RemasterCatalogContracts {
                 firstDescriptor.get("variant")
                     .getAsInt());
             check(loader.reads(compiled(firstRoot)) == rootReads + 1, "Evicted prefab did not reload lazily");
+            JsonObject saved = config.getAsJsonObject("savedFactory");
+            String savedPath = saved.get("file")
+                .getAsString();
+            String savedRaw = original(source, savedPath);
+            declaration(savedPath, savedRaw, saved);
+            check(loader.findResource(BASE + savedPath) == null, "Saved plan leaked into binary fixture");
+            JsonObject savedRoot = object(savedRaw);
+            same(savedRoot, loader.read(savedPath, true), "Saved plan changed");
+            roots.put(savedPath, savedRoot);
+            Object oldFactory = loader.call("savedFactory", new Class<?>[0]);
+            same(savedRoot.get("metadata"), field(oldFactory, "metadata"), "Saved factory bindings changed");
+            check(oldFactory != loader.prefab("subsided_factory", 0), "Factory plans share a cache slot");
             for (JsonObject root : roots.values()) {
                 for (JsonElement value : root.getAsJsonArray("slices")) {
                     String path = value.getAsJsonObject()
@@ -305,16 +319,14 @@ public final class RemasterCatalogContracts {
             String firstSlice = null;
             Object firstPrefab = null;
             int firstX = 0, firstZ = 0;
-            for (JsonElement value : descriptors) {
-                JsonObject descriptor = value.getAsJsonObject();
-                Object prefab = loader.prefab(
-                    descriptor.get("id")
-                        .getAsString(),
-                    descriptor.get("variant")
-                        .getAsInt());
-                JsonObject root = roots.get(
-                    descriptor.get("file")
-                        .getAsString());
+            for (Map.Entry<String, JsonObject> entryRoot : roots.entrySet()) {
+                JsonObject root = entryRoot.getValue();
+                Object prefab = savedPath.equals(entryRoot.getKey()) ? oldFactory
+                    : loader.prefab(
+                        root.get("id")
+                            .getAsString(),
+                        root.get("variant")
+                            .getAsInt());
                 check(slice(prefab, Integer.MIN_VALUE, Integer.MAX_VALUE).isEmpty(), "Absent slice must be empty");
                 for (JsonElement item : root.getAsJsonArray("slices")) {
                     JsonObject entry = item.getAsJsonObject();
@@ -362,7 +374,21 @@ public final class RemasterCatalogContracts {
                     slices++;
                 }
             }
-            check(slices == 740, "Expected all 740 slices");
+            Path base = source.resolve(BASE);
+            try (Stream<Path> paths = Files.walk(base.resolve("prefabs"))) {
+                long count = paths.filter(
+                    p -> p.toString()
+                        .endsWith(".json.gz"))
+                    .peek(p -> {
+                        String relative = base.relativize(p)
+                            .toString()
+                            .replace('\\', '/');
+                        check(DECLARATIONS.contains(relative), "Unreferenced prefab asset " + relative);
+                    })
+                    .mapToLong(p -> 1L)
+                    .sum();
+                check(count == roots.size() + slices, "Missing prefab roots or slices");
+            }
             check(
                 loader.cache("RemasterPrefab", "SLICE_CACHE")
                     .size() == 64,
@@ -373,6 +399,25 @@ public final class RemasterCatalogContracts {
             System.out
                 .println("Actual binary-only catalog/get/entrance/slice: roots=" + roots.size() + "; slices=" + slices);
         }
+    }
+
+    private static void pixels(Path source) throws IOException {
+        Path textures = source.resolve("assets/gtsr/textures");
+        try (Stream<Path> paths = Files.list(textures.resolve("blocks"))) {
+            for (Path path : paths.filter(
+                p -> p.getFileName()
+                    .toString()
+                    .matches("(ruins?|ruined|royal|prosperity|remaster)_.+\\.png"))
+                .toArray(Path[]::new)) {
+                checkTile(path);
+            }
+        }
+        checkTile(textures.resolve("items/lore/mimetic_fragment.png"));
+    }
+
+    private static void checkTile(Path path) throws IOException {
+        java.awt.image.BufferedImage tile = ImageIO.read(path.toFile());
+        check(tile != null && tile.getWidth() == 16 && tile.getHeight() == 16, "Expected a 16x16 tile " + path);
     }
 
     private static void failures(Path fixture) throws Exception {
@@ -434,11 +479,8 @@ public final class RemasterCatalogContracts {
         try {
             binaryOnly(Paths.get(args[0]), Paths.get(args[1]), owned.resolve("catalog"));
             failures(owned.resolve("failures"));
-            check(declarations == 803 && knownMismatches == 1, "Authored declaration baseline changed");
-            System.out.println(
-                "Preserved authored SHA declarations: matches=" + declarations
-                    + "; known fallen_foundry mismatch="
-                    + knownMismatches);
+            pixels(Paths.get(args[0]));
+            RemasterLayoutContracts.verify();
             System.out.println("Remaster contract checks: " + checks());
         } finally {
             try (Stream<Path> paths = Files.walk(owned)) {

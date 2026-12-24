@@ -1,0 +1,577 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.prosperity.echo;
+
+import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.check;
+import static com.miaokatze.gtsr.ContractSupport.get;
+import static com.miaokatze.gtsr.ContractSupport.invoke;
+import static com.miaokatze.gtsr.ContractSupport.set;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.DataWatcher;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.entity.player.PlayerCapabilities;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ContainerPlayer;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.profiler.Profiler;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldProviderSurface;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.storage.MapStorage;
+import net.minecraft.world.storage.WorldInfo;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.FictionPedestalBlock;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlock;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
+
+/** Flat test floor with native block DDA, swept movement, projectile ticks and production squad decisions. */
+final class EchoSquadArena extends WorldServer {
+
+    private Target victim;
+    private boolean wall, loaded, eastBlocked, missingNeighbor;
+    private TileRemasterNode starter;
+    private int pathX, pathZ;
+
+    private EchoSquadArena() {
+        super(null, null, null, 0, null, null);
+    }
+
+    static void verify() throws Exception {
+        for (EchoKind kind : EchoKind.values()) {
+            if (kind.isRetired() || kind.isHeavy() || kind.isRitual() || kind == EchoKind.DO02) continue;
+            for (int skill = 1; skill <= (kind == EchoKind.DI11 ? 2 : 1); skill++) {
+                for (int mode = 0; mode < 4; mode++) create().cast(kind, skill, mode);
+            }
+        }
+        create().healing();
+        create().reload();
+        create().reflected();
+        create().brood();
+        create().broodHealing();
+        create().formation();
+        create().rally();
+        create().positioning();
+        create().oathguard(false);
+        create().oathguard(true);
+        create().guard();
+        create().unloaded();
+        create().loseSight();
+        create().challenge();
+    }
+
+    static EchoSquadArena create() throws Exception {
+        EchoSquadArena w = allocate(EchoSquadArena.class);
+        set(World.class, w, "theProfiler", new Profiler());
+        set(World.class, w, "worldInfo", new WorldInfo(new NBTTagCompound()));
+        set(World.class, w, "provider", new WorldProviderSurface());
+        set(World.class, w, "collidingBoundingBoxes", new ArrayList<>());
+        w.rand = new Random(1);
+        w.playerEntities = new ArrayList<>();
+        w.loadedEntityList = new ArrayList<>();
+        w.worldAccesses = new ArrayList<>();
+        w.loaded = true;
+        w.chunkProvider = (IChunkProvider) Proxy.newProxyInstance(
+            EchoSquadArena.class.getClassLoader(),
+            new Class<?>[] { IChunkProvider.class },
+            (p, method, args) -> {
+                if (method.getName()
+                    .equals("chunkExists")) return w.loaded && !(w.missingNeighbor && (int) args[0] == -1);
+                throw new AssertionError("Unexpected chunk request " + method);
+            });
+        w.victim = allocate(Target.class);
+        w.victim.init(w);
+        return w;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void challenge() throws Exception {
+        set(World.class, this, "provider", allocate(WorldProviderProsperityRuins.class));
+        set(World.class, this, "perWorldStorage", new MapStorage(null));
+        RemasterSite site = new RemasterSite("fiction_expansion_project", 0, 17L, -78, 39, -78, "natural-prefab");
+        RemasterData.get(this)
+            .register(site);
+        starter = new TileRemasterNode();
+        starter.initialize(site.id(), "core-story-reading", "memory");
+        starter.yCoord = 40;
+        starter.setWorldObj(this);
+        victim.inventory = new InventoryPlayer(victim);
+        victim.setSneaking(true);
+        Map<String, RemasterBlock> registry = (Map<String, RemasterBlock>) get(RemasterBlocks.class, "REGISTRY");
+        String key = "gtsr:fiction_starter";
+        RemasterBlock previous = registry.put(key, new FictionPedestalBlock(true));
+        try {
+            archive(site, registry);
+            check(RemasterRuntime.valid(victim, starter), "physical starter matches authored tile");
+            check(!MimeticCombat.challenge(victim, starter), "cannot challenge before the ending");
+            NBTTagCompound completed = new NBTTagCompound();
+            completed.setBoolean("worldCompleted", true);
+            FictionTimeline.get(this)
+                .readFromNBT(completed);
+            victim.inventory.mainInventory[0] = new ItemStack(Blocks.stone);
+            activateStarter("summon");
+            victim.inventory.mainInventory[0] = null;
+            victim.capabilities.isCreativeMode = true;
+            activateStarter("summon");
+            victim.capabilities.isCreativeMode = false;
+            missingNeighbor = true;
+            activateStarter("blocked");
+            missingNeighbor = false;
+            eastBlocked = true;
+            activateStarter("blocked");
+            eastBlocked = false;
+            check(loadedEntityList.isEmpty(), "blocked summons leave no entity");
+            activateStarter("started");
+            activateStarter("active");
+            EntityOldEcho boss = (EntityOldEcho) loadedEntityList.get(0);
+            check(
+                loadedEntityList.size() == 1 && boss.isMimeticBattle()
+                    && boss.getHealth() == 999000
+                    && boss.posX == 5.5
+                    && boss.posY == 40
+                    && boss.posZ == .5,
+                "one encounter at the east landing");
+            victim.setPosition(20, 40, 0);
+            check(!RemasterRuntime.activateNode(this, 0, 40, 0, victim), "no remote activation");
+        } finally {
+            if (previous == null) registry.remove(key);
+            else registry.put(key, previous);
+        }
+    }
+
+    private void archive(RemasterSite site, Map<String, RemasterBlock> registry) {
+        victim.inventoryContainer = new ContainerPlayer(victim.inventory, false, victim);
+        String key = "gtsr:fiction_witness_pedestal";
+        RemasterBlock previous = registry.put(key, new FictionPedestalBlock(false));
+        TileRemasterNode core = starter;
+        int verified = 0;
+        try {
+            for (JsonObject node : RemasterRuntime.nodes(site)) {
+                String id = node.get("id")
+                    .getAsString();
+                if (!id.startsWith("witness-")) continue;
+                String relic = node.get("relicId")
+                    .getAsString();
+                check(relic.equals(FictionCinematic.REQUIRED[Integer.parseInt(id.substring(8))]), id);
+                starter = new TileRemasterNode();
+                starter.initialize(site.id(), id, "memory");
+                int x = starter.xCoord = site.x + node.get("x")
+                    .getAsInt();
+                int y = starter.yCoord = site.y + node.get("y")
+                    .getAsInt();
+                int z = starter.zCoord = site.z + node.get("z")
+                    .getAsInt();
+                starter.setWorldObj(this);
+                victim.setPosition(x + 1, y, z);
+                Item priorItem = LoreRegistry.RELICS.put(relic, Items.book);
+                try {
+                    victim.inventory.mainInventory[0] = new ItemStack(Items.book, 2);
+                    check(
+                        RemasterRuntime.activateNode(this, x, y, z, victim)
+                            && victim.feedback.equals("gtsr.fiction.pedestal_deposited"),
+                        "first deposit " + id);
+                    check(
+                        RemasterRuntime.activateNode(this, x, y, z, victim)
+                            && victim.feedback.equals("gtsr.fiction.pedestal_filled"),
+                        "reread " + id);
+                    check(victim.getHeldItem().stackSize == 1, "consume exactly one " + id);
+                    verified++;
+                    check(
+                        FictionCinematic.missingPedestals(this, site)
+                            .size() == 15 - verified,
+                        "progress " + id);
+                } finally {
+                    if (priorItem == null) LoreRegistry.RELICS.remove(relic);
+                    else LoreRegistry.RELICS.put(relic, priorItem);
+                }
+            }
+            check(verified == 15, "fifteen active pedestals");
+        } finally {
+            if (previous == null) registry.remove(key);
+            else registry.put(key, previous);
+            starter = core;
+            victim.inventory.mainInventory[0] = null;
+            victim.setPosition(2, 40, 0);
+        }
+    }
+
+    private void activateStarter(String message) {
+        victim.feedback = "";
+        check(
+            RemasterRuntime.activateNode(this, 0, 40, 0, victim) && victim.feedback.equals("gtsr.mimetic." + message),
+            "starter " + message + " got " + victim.feedback);
+    }
+
+    private EntityOldEcho spawn(EchoKind kind, String site, double x) {
+        EntityOldEcho owner = new EntityOldEcho(this);
+        owner.initializeEcho(kind, site, x, 40, 0, false);
+        spawnEntityInWorld(owner);
+        owner.setAttackTarget(victim);
+        return owner;
+    }
+
+    private void cast(EchoKind kind, int skill, int mode) {
+        EntityOldEcho owner = spawn(kind, "site", -.5);
+        AuthoredEchoAbilities abilities = new AuthoredEchoAbilities(owner);
+        double distance = kind == EchoKind.DI07 ? 4 : abilities.range(skill) * .9;
+        victim.setPosition(owner.posX + distance, 40, 0);
+        owner.squad.tick(victim, 0);
+        check(owner.getSkillId() == skill && owner.getSkillTicks() == 0, "skill selection " + kind);
+        if (mode == 1) victim.setPosition(victim.posX, 40, 12);
+        if (mode == 2) wall = true;
+        if (mode == 3) victim.capabilities.isCreativeMode = true;
+        int firstImpact = Integer.MAX_VALUE;
+        for (JsonElement element : abilities.skill(skill)
+            .getAsJsonArray("events")) {
+            JsonObject e = element.getAsJsonObject();
+            String type = e.get("type")
+                .getAsString();
+            if ("damage".equals(type) || "projectile".equals(type)) firstImpact = Math.min(
+                firstImpact,
+                e.get("at")
+                    .getAsInt());
+        }
+        int cooldown = 0;
+        for (int tick = 1; tick <= abilities.duration(skill) + 32; tick++) {
+            if (tick <= abilities.duration(skill)) cooldown = owner.squad.tick(victim, cooldown);
+            for (Entity e : loadedEntityList) if (!e.isDead && e instanceof EchoCombatProjectile) e.onUpdate();
+            if (tick < firstImpact) check(victim.damage == 0, "no early damage " + kind);
+        }
+        check(owner.getSkillId() == 0 && cooldown == abilities.cooldown(skill), "recovery " + kind);
+        check((victim.damage > 0) == (mode == 0), "hit or evade " + kind + "/" + skill + "/" + mode);
+        if (mode != 0) check(victim.effects == 0 && !victim.velocityChanged, "no stray crowd control " + kind);
+        if (mode == 0 && kind == EchoKind.DI07)
+            check(owner.summonsRemaining() == 5 && loadedEntityList.size() == 4, "three new brood members");
+        if (mode == 0 && kind == EchoKind.DR14) check(loadedEntityList.size() == 4, "three physical bolts");
+    }
+
+    private void reload() {
+        EntityOldEcho archer = spawn(EchoKind.DI08, "site", 0);
+        archer.squad.tick(victim, 0);
+        for (int i = 0; i < 32; i++) archer.squad.tick(victim, 0);
+        NBTTagCompound saved = new NBTTagCompound();
+        archer.writeEntityToNBT(saved);
+        check(saved.getInteger("echoSkillTicks") == 32, "saved just before impact");
+        EntityOldEcho restored = new EntityOldEcho(this);
+        restored.readEntityFromNBT(saved);
+        check(restored.getSkillId() == 0 && restored.getSkillTicks() == 0, "no silent cast on reload");
+        restored.writeEntityToNBT(saved);
+        check(saved.getInteger("echoCooldown") >= 40, "grace before a fresh warning");
+    }
+
+    private void reflected() {
+        EntityOldEcho weaver = spawn(EchoKind.DI05, "site", 0);
+        victim.reflect = true;
+        weaver.squad.tick(victim, 0);
+        for (int i = 1; i <= 24; i++) weaver.squad.tick(victim, 0);
+        check(weaver.isDead && victim.damage == 5, "reactive damage can cancel a cast inside its own hit loop");
+    }
+
+    private void brood() throws Exception {
+        EntityOldEcho carrier = spawn(EchoKind.DI07, "site", 0);
+        carrier.squad.tick(victim, 0);
+        for (int i = 1; i <= 24; i++) carrier.squad.tick(victim, 0);
+        EntityOldEcho child = (EntityOldEcho) loadedEntityList.get(1);
+        check(child.isSummonedBy(carrier) && child.summonsRemaining() == 0, "no recursive brood");
+        check((Boolean) invoke(child, "ownerPresent", new Class<?>[0]), "live summoner");
+        loadedEntityList.remove(carrier);
+        check(!(Boolean) invoke(child, "ownerPresent", new Class<?>[0]), "unloaded summoner");
+    }
+
+    private void broodHealing() {
+        EntityOldEcho hive = spawn(EchoKind.DC08, "site", 0);
+        EntityOldEcho medic = spawn(EchoKind.DR11, "", 1);
+        EntityOldEcho ally = spawn(EchoKind.DR14, "", 2);
+        EntityOldEcho outsider = spawn(EchoKind.DR18, "", 3);
+        medic.markSummoned(hive, 300);
+        ally.markSummoned(hive, 300);
+        outsider.markSummoned(spawn(EchoKind.DC08, "other", 4), 300);
+        hive.setHealth(hive.getMaxHealth() * .8F);
+        ally.setHealth(15);
+        outsider.setHealth(1);
+        for (int tick = 0; tick <= 24; tick++) medic.squad.tick(victim, 0);
+        check(ally.getHealth() > 15 && ally.getHealth() <= 21, "mender can tend a sibling");
+        check(hive.getHealth() == hive.getMaxHealth() * .8F && outsider.getHealth() == 1, "no boss or foreign heal");
+    }
+
+    private void healing() {
+        EntityOldEcho medic = spawn(EchoKind.DR11, "site:spawn:1", 0);
+        EntityOldEcho guard = spawn(EchoKind.DR09, "site:spawn:2", 3);
+        EntityOldEcho outsider = spawn(EchoKind.DR09, "other", 2);
+        guard.setHealth(20);
+        outsider.setHealth(1);
+        medic.squad.tick(victim, 0);
+        check(medic.attackEntityFrom(DamageSource.generic, 1) && medic.getSkillId() == 0, "damage interrupts chant");
+        medic.squad.tick(victim, 0);
+        for (int i = 1; i <= 42; i++) {
+            medic.squad.tick(victim, 0);
+            if (i < 24) check(guard.getHealth() == 20, "no heal before chant");
+        }
+        check(guard.getHealth() > 20 && guard.getHealth() <= 32 && outsider.getHealth() == 1, "site and heal cap");
+        check(victim.damage == 0, "a chant cannot simultaneously harm the player");
+        medic.squad.tick(victim, 0);
+        check(!medic.squad.interruptHeal(), "patient has a cooldown");
+    }
+
+    private void formation() {
+        EntityOldEcho first = spawn(EchoKind.DR09, "site:spawn:1", 0);
+        EntityOldEcho second = spawn(EchoKind.DR09, "site:spawn:2", 0);
+        EntityOldEcho third = spawn(EchoKind.DR09, "other", 0);
+        first.squad.tick(victim, 0);
+        second.squad.tick(victim, 0);
+        third.squad.tick(victim, 0);
+        check(first.getSkillId() == 1 && second.getSkillId() == 0 && third.getSkillId() == 1, "stagger allies only");
+        for (int tick = 1; tick <= 11; tick++) first.squad.tick(victim, 0);
+        second.squad.tick(victim, 0);
+        check(second.getSkillId() == 1, "second guard may follow up");
+    }
+
+    private void rally() {
+        EntityOldEcho leader = spawn(EchoKind.DR15, "site", 0);
+        EntityOldEcho[] allies = new EntityOldEcho[4];
+        for (int i = 0; i < allies.length; i++) {
+            allies[i] = spawn(EchoKind.DR01, i == 0 ? "other" : "site:spawn:" + i, 3 + i);
+            allies[i].setAttackTarget(null);
+        }
+        leader.squad.rally(victim);
+        int called = 0;
+        for (EntityOldEcho ally : allies) if (ally.getAttackTarget() == victim) called++;
+        check(called == 2 && allies[0].getAttackTarget() == null, "one call alerts at most two allies");
+    }
+
+    private void positioning() {
+        EntityOldEcho support = spawn(EchoKind.DR11, "site", 2);
+        support.setPosition(2, 40, 5);
+        move(spawn(EchoKind.DR09, "site", 0));
+        check(pathX == 2 && pathZ > 0 && pathZ < 5, "guard screens healer");
+        move(spawn(EchoKind.DI08, "site", 0));
+        check(pathX < -8, "sniper keeps distance");
+        move(spawn(EchoKind.DR01, "site", -5));
+        check(pathX == 2 && Math.abs(pathZ) >= 2, "stalker enters from a side");
+    }
+
+    private void move(EntityOldEcho echo) {
+        pathX = pathZ = 0;
+        echo.onGround = true;
+        echo.ticksExisted = 10 - echo.getEntityId() % 10;
+        echo.squad.tick(victim, 10);
+    }
+
+    private void oathguard(boolean covered) throws Exception {
+        EntityResidualOathguard guard = new EntityResidualOathguard(this);
+        guard.initialize("lake", 1, -.5, 40, 0);
+        guard.activateKingSummon(victim);
+        Class<?>[] signature = { net.minecraft.entity.player.EntityPlayer.class };
+        invoke(guard, "engage", signature, victim);
+        check(guard.getVisualPhaseTicks() == 0 && victim.damage == 0, "oathguard announces before damage");
+        wall = covered;
+        for (int tick = 1; tick <= EntityResidualOathguard.RECOVERED; tick++) {
+            invoke(guard, "engage", signature, victim);
+            if (tick < EntityResidualOathguard.WINDUP) check(victim.damage == 0, "oathguard windup");
+        }
+        check(victim.damage == (covered ? 0 : 5), "oathguard strike respects cover");
+    }
+
+    private void guard() {
+        EntityOldEcho mirror = spawn(EchoKind.DI10, "site", 0);
+        mirror.squad.tick(victim, 0);
+        check(mirror.squad.blocks(victim), "mirror faces attacker");
+        victim.setPosition(-2, 40, 0);
+        check(!mirror.squad.blocks(victim), "walking behind the guard bypasses the shield");
+        victim.setPosition(2, 40, 0);
+        for (int i = 1; i <= 20; i++) mirror.squad.tick(victim, 0);
+        check(!mirror.squad.blocks(victim), "mirror vulnerable after strike");
+    }
+
+    private void loseSight() {
+        EntityOldEcho root = spawn(EchoKind.DR17, "site", -.5);
+        wall = true;
+        int cooldown = 0;
+        for (root.ticksExisted = 1; root.ticksExisted <= 70 && root.getAttackTarget() != null; root.ticksExisted++) {
+            cooldown = root.squad.tick(victim, Math.max(0, cooldown - 1));
+        }
+        check(root.getAttackTarget() == null && root.getSkillId() == 0, "lose hidden target");
+    }
+
+    private void unloaded() {
+        EntityOldEcho hunter = spawn(EchoKind.DI04, "site", 0);
+        victim.setPosition(6, 40, 0);
+        hunter.squad.tick(victim, 0);
+        loaded = false;
+        for (int i = 1; i <= 44; i++) hunter.squad.tick(victim, 0);
+        check(hunter.posX == 0 && victim.damage == 0, "blocked jump cannot damage its landing site");
+    }
+
+    @Override
+    public PathEntity getEntityPathToXYZ(Entity e, int x, int y, int z, float range, boolean openDoors,
+        boolean breakDoors, boolean avoidWater, boolean swim) {
+        pathX = x;
+        pathZ = z;
+        return null;
+    }
+
+    @Override
+    public PathEntity getPathEntityToEntity(Entity e, Entity target, float range, boolean openDoors, boolean breakDoors,
+        boolean avoidWater, boolean swim) {
+        return null;
+    }
+
+    @Override
+    public Entity getEntityByID(int id) {
+        for (Entity e : loadedEntityList) if (e.getEntityId() == id) return e;
+        return null;
+    }
+
+    @Override
+    public void setEntityState(Entity e, byte state) {}
+
+    @Override
+    public boolean spawnEntityInWorld(Entity e) {
+        return loadedEntityList.add(e);
+    }
+
+    @Override
+    public <T> List<T> getEntitiesWithinAABB(Class<T> type, AxisAlignedBB box) {
+        List<T> list = new ArrayList<>();
+        for (Entity e : loadedEntityList)
+            if (type.isInstance(e) && e.boundingBox.intersectsWith(box)) list.add(type.cast(e));
+        return list;
+    }
+
+    @Override
+    public int getBlockMetadata(int x, int y, int z) {
+        return 0;
+    }
+
+    @Override
+    public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
+
+    @Override
+    public void markBlockForUpdate(int x, int y, int z) {}
+
+    @Override
+    public boolean func_147451_t(int x, int y, int z) {
+        return false;
+    }
+
+    @Override
+    public TileEntity getTileEntity(int x, int y, int z) {
+        return starter != null && x == starter.xCoord && y == starter.yCoord && z == starter.zCoord ? starter : null;
+    }
+
+    @Override
+    public Block getBlock(int x, int y, int z) {
+        if (getTileEntity(x, y, z) != null) return RemasterBlocks
+            .get(starter.nodeId.startsWith("witness-") ? "gtsr:fiction_witness_pedestal" : "gtsr:fiction_starter");
+        if (eastBlocked && x == 5 && y == 42 && z == 0) return Blocks.stone;
+        return y < 40 || wall && x == 0 ? Blocks.stone : Blocks.air;
+    }
+
+    @Override
+    public boolean blockExists(int x, int y, int z) {
+        return loaded;
+    }
+
+    @Override
+    public int getActualHeight() {
+        return 256;
+    }
+
+    @Override
+    public boolean isAnyLiquid(AxisAlignedBB box) {
+        return false;
+    }
+
+    @Override
+    public List<Entity> getEntitiesWithinAABBExcludingEntity(Entity e, AxisAlignedBB box) {
+        List<Entity> entities = getEntitiesWithinAABB(Entity.class, box);
+        if (e != null) entities.remove(e);
+        return entities;
+    }
+
+    private static final class Target extends EntityPlayerMP {
+
+        private float damage;
+        private boolean reflect, reflectToPhase;
+        private String feedback;
+
+        @Override
+        public void addChatMessage(IChatComponent message) {
+            feedback = ((net.minecraft.util.ChatComponentTranslation) message).getKey();
+        }
+
+        private int effects;
+
+        private Target() {
+            super(null, null, null, null);
+        }
+
+        private void init(EchoSquadArena arena) throws Exception {
+            worldObj = arena;
+            dataWatcher = new DataWatcher(this);
+            dataWatcher.addObject(0, (byte) 0);
+            dataWatcher.addObject(6, 100F);
+            capabilities = new PlayerCapabilities();
+            width = .6F;
+            height = 1.8F;
+            set(Entity.class, this, "boundingBox", AxisAlignedBB.getBoundingBox(0, 0, 0, 1, 1, 1));
+            setPosition(2, 40, 0);
+            arena.playerEntities.add(this);
+        }
+
+        @Override
+        public boolean isEntityAlive() {
+            return true;
+        }
+
+        @Override
+        public boolean attackEntityFrom(DamageSource s, float value) {
+            damage += value;
+            if (reflectToPhase) ((EntityOldEcho) s.getEntity()).setHealth(0);
+            if (reflect) s.getEntity()
+                .setDead();
+            return true;
+        }
+
+        @Override
+        public void addPotionEffect(PotionEffect effect) {
+            effects++;
+        }
+
+        @Override
+        public void setFire(int ticks) {
+            effects++;
+        }
+    }
+}

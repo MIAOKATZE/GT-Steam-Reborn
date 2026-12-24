@@ -54,7 +54,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_pressure_witness",
             true);
-        define("defeat.di-15", "击败引线傀儡", "既有精英实际死亡且玩家有效参与", "pressure_registry", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-15", "击败蚀辉螺台", "参与击败这处遗址的守卫首领", "pressure_registry", "minor-boss", "brass_chronicle", true);
         define(
             "explore.recovery_exchange",
             "探访退件拆垒场",
@@ -71,7 +71,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_recovery_witness",
             true);
-        define("defeat.di-09", "击败拆垒工螯", "既有精英实际死亡且玩家有效参与", "recovery_exchange", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-09", "击败驮隙巨兽", "参与击败这处遗址的守卫首领", "recovery_exchange", "minor-boss", "brass_chronicle", true);
         define(
             "explore.weft_memory_hall",
             "探访缄网织谱馆",
@@ -88,7 +88,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_weft_witness",
             true);
-        define("defeat.di-05", "击败织网缄虫", "既有精英实际死亡且玩家有效参与", "weft_memory_hall", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-05", "击败织网缄虫", "参与击败这处遗址的守卫首领", "weft_memory_hall", "minor-boss", "brass_chronicle", true);
         define(
             "explore.canal_tollhouse",
             "探访蚀渊税关",
@@ -105,7 +105,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_canal_witness",
             true);
-        define("defeat.di-12", "击败蚀渊鳐", "既有精英实际死亡且玩家有效参与", "canal_tollhouse", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-12", "击败蚀渊鳐", "参与击败这处遗址的守卫首领", "canal_tollhouse", "minor-boss", "brass_chronicle", true);
         define(
             "explore.signal_lensworks",
             "探访裂弦观测所",
@@ -122,7 +122,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_lens_witness",
             true);
-        define("defeat.di-08", "击败裂弦狙手", "既有精英实际死亡且玩家有效参与", "signal_lensworks", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-08", "击败裂弦狙手", "参与击败这处遗址的守卫首领", "signal_lensworks", "minor-boss", "brass_chronicle", true);
         define(
             "explore.oath_checkpoint",
             "探访镜铠换誓关堡",
@@ -139,7 +139,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_oath_witness",
             true);
-        define("defeat.di-10", "击败镜铠卫", "既有精英实际死亡且玩家有效参与", "oath_checkpoint", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-10", "击败镜铠卫", "参与击败这处遗址的守卫首领", "oath_checkpoint", "minor-boss", "brass_chronicle", true);
         define(
             "explore.ash_name_vault",
             "探访腐壤存名灰庭",
@@ -156,7 +156,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_ash_witness",
             true);
-        define("defeat.di-06", "击败腐壤蔓母", "既有精英实际死亡且玩家有效参与", "ash_name_vault", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-06", "击败噬雷藤", "参与击败这处遗址的守卫首领", "ash_name_vault", "minor-boss", "brass_chronicle", true);
         define(
             "explore.resonance_exchange",
             "探访共振钟务院",
@@ -173,14 +173,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_sound_witness",
             true);
-        define(
-            "defeat.di-13",
-            "击败共振钟螺",
-            "既有精英实际死亡且玩家有效参与",
-            "resonance_exchange",
-            "minor-boss",
-            "brass_chronicle",
-            true);
+        define("defeat.di-13", "击败共振钟螺", "参与击败这处遗址的守卫首领", "resonance_exchange", "minor-boss", "brass_chronicle", true);
         define(
             "explore.roadbed_testyard",
             "探访跃隙路试场",
@@ -197,7 +190,7 @@ public final class ProsperityAchievements {
             "relic",
             "future_road_witness",
             true);
-        define("defeat.di-04", "击败跃隙猎手", "既有精英实际死亡且玩家有效参与", "roadbed_testyard", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-04", "击败跃隙猎手", "参与击败这处遗址的守卫首领", "roadbed_testyard", "minor-boss", "brass_chronicle", true);
         define(
             "explore.anchor_calibration_house",
             "探访悬针定锚台",
@@ -216,8 +209,8 @@ public final class ProsperityAchievements {
             true);
         define(
             "defeat.di-03",
-            "击败悬针浮垒",
-            "既有精英实际死亡且玩家有效参与",
+            "击败奇点幽影",
+            "参与击败这处遗址的守卫首领",
             "anchor_calibration_house",
             "minor-boss",
             "brass_chronicle",
@@ -414,14 +407,7 @@ public final class ProsperityAchievements {
             "explore",
             "foundry_heart_fragment",
             true);
-        define(
-            "defeat.dc-02",
-            "击败崩垣",
-            "实际死亡事件结算且玩家有效参与",
-            "fallen_foundry",
-            "major-boss",
-            "foundry_heart_fragment",
-            true);
+        define("defeat.dc-02", "击败崩垣", "参与击败这处遗址的首领", "fallen_foundry", "major-boss", "foundry_heart_fragment", true);
         define(
             "relic.hive_memory_knot",
             "见证·巢忆结",
@@ -438,7 +424,7 @@ public final class ProsperityAchievements {
             "explore",
             "hive_memory_knot",
             true);
-        define("defeat.dc-08", "击败巢识", "实际死亡事件结算且玩家有效参与", "subsided_factory", "major-boss", "hive_memory_knot", true);
+        define("defeat.dc-08", "击败巢识", "参与击败这处遗址的首领", "subsided_factory", "major-boss", "hive_memory_knot", true);
         define("relic.old_crown", "见证·旧王冠", "首次有效获得对应唯一信物", "forgotten_lake_court", "relic", "old_crown", true);
         define(
             "explore.forgotten_lake_court",
@@ -448,7 +434,15 @@ public final class ProsperityAchievements {
             "explore",
             "old_crown",
             true);
-        define("defeat.dc-10", "击败缄王", "实际死亡事件结算且玩家有效参与", "forgotten_lake_court", "major-boss", "old_crown", true);
+        define("defeat.dc-10", "击败缄王", "参与击败这处遗址的首领", "forgotten_lake_court", "major-boss", "old_crown", true);
+        define(
+            "defeat.do-02",
+            "破镜之后",
+            "在虚构扩大工程参与击败拟模因实体",
+            "fiction_expansion_project",
+            "major-boss",
+            "mimetic_fragment",
+            true);
         define(
             "ending.fifteen_witnesses",
             "十五见证同在",
@@ -475,6 +469,22 @@ public final class ProsperityAchievements {
             throw new IllegalStateException("Duplicate prosperity definition " + id);
     }
 
+    /** Preserve released statistic IDs when an authored site gets a different watch captain. */
+    static String defeatId(String code) {
+        switch (code) {
+            case "di-02":
+                return "defeat.di-15";
+            case "di-07":
+                return "defeat.di-09";
+            case "di-11":
+                return "defeat.di-06";
+            case "di-01":
+                return "defeat.di-03";
+            default:
+                return "defeat." + code;
+        }
+    }
+
     public static boolean earnable(String id) {
         Definition definition = DEFINITIONS.get(id);
         return definition != null && definition.earnable;
@@ -488,7 +498,8 @@ public final class ProsperityAchievements {
             int index = 0;
             for (Definition definition : DEFINITIONS.values()) {
                 if (!kinds[lane].equals(definition.kind)) continue;
-                Item icon = LoreRegistry.RELICS.get(definition.icon);
+                Item icon = "mimetic_fragment".equals(definition.icon) ? LoreRegistry.mimeticFragment
+                    : LoreRegistry.RELICS.get(definition.icon);
                 if (icon == null) throw new IllegalStateException("Missing real relic icon " + definition.icon);
                 // Each definition owns independent evidence; receiving a relic must not require a prior visit.
                 Achievement parent = null;

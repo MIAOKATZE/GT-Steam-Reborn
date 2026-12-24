@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.client.echo;
+
+import static com.miaokatze.gtsr.ContractSupport.check;
+
+import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+
+/** Run the actual world mesh builder without a display, GL context or Minecraft instance. */
+public final class BossFieldContracts {
+
+    private BossFieldContracts() {}
+
+    public static void verify() {
+        BossFieldMesh mesh = new BossFieldMesh((x, y, z) -> y);
+        CombatGeometry[] footprints = { new CombatGeometry(CombatGeometry.CIRCLE, -12, 84, 6, 0, 0, 3, 0),
+            new CombatGeometry(CombatGeometry.RING, -12, 84, 6, 0, 0, 16, 12),
+            new CombatGeometry(CombatGeometry.LINE, -44, 84, -12, 42, 4, 1.3, 0),
+            new CombatGeometry(CombatGeometry.CONE, -12, 84, 6, -6, -8, 17, 0),
+            new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 4, 0) };
+        for (Style style : Style.values()) for (int skill = 1; skill <= 7; skill++)
+            for (CombatGeometry g : footprints) for (int step = 0; step < 8; step++) {
+                boolean compact = (step & 1) != 0;
+                int stage = step / 4, age = step % 4 < 2 ? 1 : 38;
+                mesh.build(style, g, skill, stage, age, 40, compact, 3, 4);
+                mesh.flight(2, 94, 6, 44 + age, step % 5 + 1);
+                check(
+                    mesh.solid > 0 && mesh.solid % 3 == 0 && mesh.size > mesh.solid && mesh.size % 3 == 0,
+                    "missing floor or cast triangles");
+                check(
+                    mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT),
+                    "excessive boss vertex budget");
+                boolean domain = style == Style.ROYAL && skill == 4 && g.shape == CombatGeometry.CIRCLE;
+                for (int i = 0; i < mesh.size; i++) {
+                    if (!Double.isFinite(mesh.x[i] + mesh.y[i] + mesh.z[i]) || !Float.isFinite(mesh.alpha[i])
+                        || mesh.alpha[i] < 0
+                        || mesh.alpha[i] > 1) throw new AssertionError("nonfinite or invalid boss vertex");
+                    if (i >= mesh.solid) continue;
+                    double x = mesh.x[i], z = mesh.z[i];
+                    if (domain) {
+                        double dx = Math.max(0, Math.abs(x - g.x) - 3), dz = Math.max(0, Math.abs(z - g.z) - 4);
+                        if (dx * dx + dz * dz > 9.000001) throw new AssertionError("outside body perimeter");
+                    } else {
+                        // Probe a tiny step toward an interior point to allow floating-point boundary error.
+                        double u = g.x, v = g.z;
+                        if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CONE) {
+                            u += (g.tx - g.x) * .5;
+                            v += (g.tz - g.z) * .5;
+                        }
+                        if (!g.contains(x + (u - x) * 1e-7, g.y, z + (v - z) * 1e-7))
+                            throw new AssertionError("outside locked geometry " + g.shape);
+                    }
+                    if (g.inner > 0) {
+                        int j = i % 3 == 2 ? i - 2 : i + 1;
+                        double dx = (x + mesh.x[j]) / 2 - g.x, dz = (z + mesh.z[j]) / 2 - g.z;
+                        if (Math.hypot(dx, dz) < g.inner - 1e-6) throw new AssertionError("tinted inner refuge");
+                    }
+                }
+            }
+        mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
+        check(mesh.size == 0, "impact lingers beyond its server duration");
+    }
+}

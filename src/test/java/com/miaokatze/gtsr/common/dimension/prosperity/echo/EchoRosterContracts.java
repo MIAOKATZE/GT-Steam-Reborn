@@ -21,6 +21,9 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.imageio.ImageIO;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources;
 
 /** Pure Java admission/asset contract; real entity NBT migration is checked separately in a native world. */
@@ -117,6 +120,7 @@ public final class EchoRosterContracts {
                 Files.isRegularFile(base.resolve("textures/model/" + pair[0] + ".png")),
                 "Retired PNG remains intact");
         }
+        verifyBossHud(resources.resolve("assets/gtsr"));
         String sounds = text(resources.resolve("assets/gtsr/sounds.json"));
         Set<String> inactive = lines(resources.resolve("assets/gtsr/sounds/inactive-sounds.txt"));
         check(inactive.size() == 56, "Exact inactive OGG set size");
@@ -142,14 +146,80 @@ public final class EchoRosterContracts {
         while (names.find()) referenced.add(
             "assets/gtsr/sounds/" + names.group(1)
                 .replaceFirst("^gtsr:", "") + ".ogg");
-        check(referenced.size() == 154, "Active sound payload closure");
+        check(referenced.size() == 168, "Active sound payload closure");
         for (String name : referenced) {
             check(!inactive.contains(name), "No event consumes retired OGG " + name);
             check(Files.isRegularFile(resources.resolve(name)), "Referenced OGG exists " + name);
         }
         for (String name : inactive) check(Files.isRegularFile(resources.resolve(name)), "Retired author OGG retained");
         System.out.println(
-            "ECHO_ROSTER PASS checks=" + checks() + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg=154");
+            "ECHO_ROSTER PASS checks=" + checks() + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg=168");
+    }
+
+    private static void verifyBossHud(Path root) throws IOException {
+        Set<String> keys = new LinkedHashSet<>();
+        Set<Integer> silhouettes = new HashSet<>();
+        for (String status : Arrays.asList(
+            "throne",
+            "guard",
+            "cage",
+            "reviving",
+            "recovering",
+            "cleared",
+            "shift",
+            "shield",
+            "armor",
+            "interrupt")) keys.add("echo.bar." + status);
+        for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02")) {
+            String frame = "dc-10".equals(code) ? "silent_king_frame" : code + "_boss_frame";
+            java.awt.image.BufferedImage image = ImageIO.read(
+                root.resolve("textures/gui/" + frame + ".png")
+                    .toFile());
+            check(image.getWidth() == 256 && image.getHeight() == 40, "HUD dimensions " + code);
+            int[] alpha = image.getAlphaRaster()
+                .getPixels(0, 0, 256, 40, (int[]) null);
+            check(silhouettes.add(Arrays.hashCode(alpha)), "Distinct HUD silhouette " + code);
+            keys.add("echo.name." + code);
+            String prefix = "echo.bar." + code;
+            keys.add(prefix + ".open");
+            for (int i = 1; i <= 4; i++) keys.add(prefix + ".phase." + i);
+            for (int i = 1; i <= ("do-02".equals(code) ? 6 : 7); i++) {
+                keys.add("echo.skill." + code + "." + i);
+                if ("dc-08".equals(code) && (i == 1 || i == 5)) continue;
+                keys.add(prefix + ".cast." + i);
+            }
+        }
+        keys.add("gtsr.fiction.apparition");
+        keys.add("echo.skill.dc-02.8");
+        keys.add("echo.warning.di-11.ring");
+        for (EchoKind kind : EchoKind.values()) {
+            if (kind.isRetired() || !kind.code.startsWith("di-")) continue;
+            keys.add("echo.name." + kind.code);
+            keys.add("echo.warning." + kind.code);
+            int skills = AuthoredEchoAbilities.profile(kind)
+                .getAsJsonArray("skills")
+                .size();
+            for (int i = 1; i <= skills; i++) keys.add("echo.skill." + kind.code + "." + i);
+        }
+        for (String relic : FictionCinematic.REQUIRED) {
+            keys.add("gtsr.fiction.trace." + relic);
+            keys.add("item.prosperity." + relic + ".name");
+        }
+        for (String key : Arrays.asList("summon", "blocked", "active", "started")) keys.add("gtsr.mimetic." + key);
+        for (String locale : Arrays.asList("zh_CN", "en_US")) {
+            Set<String> pending = new LinkedHashSet<>(keys);
+            for (String line : Files.readAllLines(root.resolve("lang/" + locale + ".lang"), StandardCharsets.UTF_8)) {
+                int split = line.indexOf('=');
+                if (split < 0) continue;
+                String key = line.substring(0, split);
+                if (keys.contains(key)) check(
+                    pending.remove(key) && !line.substring(split + 1)
+                        .trim()
+                        .isEmpty(),
+                    "Empty or duplicated " + locale + "/" + key);
+            }
+            check(pending.isEmpty(), "Missing HUD lines " + locale + " " + pending);
+        }
     }
 
     private static long count(Set<String> codes, String prefix) {

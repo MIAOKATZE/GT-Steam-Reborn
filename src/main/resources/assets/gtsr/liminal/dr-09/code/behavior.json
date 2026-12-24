@@ -22,8 +22,8 @@
       "name": "残誓盾撞",
       "clip": "attack",
       "duration": 30,
-      "cooldown": 85,
-      "range": 1.9,
+      "cooldown": 46,
+      "range": 3.3,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -48,21 +48,6 @@
         },
         {
           "at": 15,
-          "type": "damage",
-          "shape": "cone",
-          "anchor": "self",
-          "offset": [
-            0,
-            1.05,
-            0
-          ],
-          "radius": 1.75,
-          "angle": 65,
-          "amount": 7,
-          "knockback": 0.45
-        },
-        {
-          "at": 15,
           "type": "vfx",
           "effect": "shards",
           "anchor": "target",
@@ -79,15 +64,18 @@
             0.69,
             0.68
           ]
+        },
+        {
+          "at": 15,
+          "type": "damage",
+          "shape": "cone",
+          "radius": 3.45,
+          "amount": 6,
+          "knockback": 0.45
         }
       ]
     }
   ],
   "ambient": [],
-  "projectiles": [],
-  "notes": [
-    "所有时间为20 tick/s游戏tick，当前spawn/attack/death speed=1。",
-    "由统一生成器导出profile并通过统一Forge1.7.10桥接接入；本资产没有自建实体基类。",
-    "伤害和状态仅服务端，客户端仅播放rig/VFX。未做真实Forge编译、游戏物理或联网验证。"
-  ]
+  "projectiles": []
 }

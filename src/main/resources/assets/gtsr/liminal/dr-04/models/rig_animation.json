@@ -391,6 +391,151 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "mandibles_1",
+      "parent": "worm_1_segment_1",
+      "pivot": [
+        -0.15849,
+        0.08593,
+        -0.37622
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "worm_1_segment_1__glow",
+      "parent": "worm_1_segment_1",
+      "pivot": [
+        -0.15849,
+        0.08593,
+        -0.27622
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "mandibles_2",
+      "parent": "worm_2_segment_1",
+      "pivot": [
+        0.14512,
+        0.0923,
+        -0.4099
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "worm_2_segment_1__glow",
+      "parent": "worm_2_segment_1",
+      "pivot": [
+        0.14512,
+        0.0923,
+        -0.3099
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "mandibles_3",
+      "parent": "worm_3_segment_1",
+      "pivot": [
+        -0.38962,
+        0.21961,
+        0.03223
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "worm_3_segment_1__glow",
+      "parent": "worm_3_segment_1",
+      "pivot": [
+        -0.38962,
+        0.21961,
+        0.13223
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "mandibles_4",
+      "parent": "worm_4_segment_1",
+      "pivot": [
+        0.38541,
+        0.19161,
+        0.0034
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "worm_4_segment_1__glow",
+      "parent": "worm_4_segment_1",
+      "pivot": [
+        0.38541,
+        0.19161,
+        0.1034
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "mandibles_5",
+      "parent": "worm_5_segment_1",
+      "pivot": [
+        -0.03539,
+        0.35965,
+        -0.26143
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "worm_5_segment_1__glow",
+      "parent": "worm_5_segment_1",
+      "pivot": [
+        -0.03539,
+        0.35965,
+        -0.16143
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -720,6 +865,121 @@
             [
               12,
               9
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_1",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              3.0
+            ],
+            [
+              9.0,
+              -3.0
+            ],
+            [
+              12.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_2",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              6.0
+            ],
+            [
+              9.0,
+              -6.0
+            ],
+            [
+              12.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_3",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              9.0
+            ],
+            [
+              9.0,
+              -9.0
+            ],
+            [
+              12.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_4",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              12.0
+            ],
+            [
+              9.0,
+              -12.0
+            ],
+            [
+              12.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_5",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              15.0
+            ],
+            [
+              9.0,
+              -15.0
+            ],
+            [
+              12.0,
+              0.0
             ]
           ]
         }
@@ -1469,6 +1729,141 @@
             ]
           ],
           "axis": "+Z"
+        },
+        {
+          "group": "mandibles_1",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_2",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_3",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_4",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_5",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -5473,25 +5868,270 @@
             ]
           ],
           "axis": "+Z"
+        },
+        {
+          "group": "mandibles_1",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_2",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_3",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_4",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_5",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              -17.0
+            ],
+            [
+              13.0,
+              42.0
+            ],
+            [
+              16.0,
+              23.94
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        }
+      ]
+    },
+    "idle": {
+      "loop": true,
+      "frames": 48,
+      "speed": 1,
+      "tracks": [
+        {
+          "group": "mandibles_1",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              3.0
+            ],
+            [
+              36.0,
+              -3.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_2",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              6.0
+            ],
+            [
+              36.0,
+              -6.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_3",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              9.0
+            ],
+            [
+              36.0,
+              -9.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_4",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              12.0
+            ],
+            [
+              36.0,
+              -12.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "mandibles_5",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              15.0
+            ],
+            [
+              36.0,
+              -15.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
         }
       ]
     }
   },
   "emissive_frames": {
-    "attack": [
-      [
-        0,
-        0
-      ],
-      [
-        6.0,
-        1
-      ],
-      [
-        12,
-        0
-      ]
-    ],
+    "attack": [[0, 0], [9, 1], [13, 2], [15, 0]],
+    "brood_bite": [[0, 0], [9, 1], [13, 2], [15, 0]],
     "death": [
       [
         0,
@@ -5507,8 +6147,29 @@
       ]
     ]
   },
-  "emissive_groups": [],
-  "emissive_uv_offsets": {},
+  "emissive_groups": [
+    "worm_1_segment_1__glow",
+    "worm_2_segment_1__glow",
+    "worm_3_segment_1__glow",
+    "worm_4_segment_1__glow",
+    "worm_5_segment_1__glow"
+  ],
+  "emissive_uv_offsets": {
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
+      ]
+    ]
+  },
   "texture_sampling": {
     "min": "NEAREST",
     "mag": "NEAREST",
@@ -5535,7 +6196,7 @@
     "target_size": 1.0,
     "fit_axis": 0,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

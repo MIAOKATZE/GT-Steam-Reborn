@@ -22,8 +22,8 @@
       "name": "巢舱轮启·放蛆",
       "clip": "brood_release",
       "duration": 60,
-      "cooldown": 260,
-      "range": 28,
+      "cooldown": 145,
+      "range": 18,
       "weight": 1,
       "movement_lock": false,
       "events": [
@@ -107,15 +107,17 @@
           "at": 24,
           "type": "summon",
           "entity": "dr-04",
-          "anchor": "self",
-          "offset": [
-            0,
-            0,
-            0
-          ],
-          "count": 4,
+          "count": 3,
           "radius": 3.6,
-          "lifetime": 400
+          "lifetime": 350
+        },
+        {
+          "at": 24,
+          "type": "damage",
+          "shape": "circle",
+          "radius": 5.2,
+          "amount": 6,
+          "knockback": 0.25
         },
         {
           "at": 45,
@@ -160,10 +162,5 @@
       ]
     }
   ],
-  "projectiles": [],
-  "notes": [
-    "每次技能24tick仅调用一次summon(count=4)，兼容宿主默认100tick召唤冷却；14舱与28幼体为模型表现，不各自生成实体。",
-    "召唤dr-04依赖主代理注册表；未注册、无合法落点或达到上限可失败。出生44tick；死亡56tick。",
-    "death契约只有clip和duration：击破时全放需要宿主一次性死亡回调，当前配置不宣称已实现；默认死亡仅呈现跪倒翻舱。"
-  ]
+  "projectiles": []
 }

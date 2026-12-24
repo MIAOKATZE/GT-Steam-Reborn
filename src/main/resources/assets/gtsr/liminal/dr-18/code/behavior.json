@@ -22,8 +22,8 @@
       "name": "采蚀钻啄",
       "clip": "attack",
       "duration": 28,
-      "cooldown": 58,
-      "range": 0.95,
+      "cooldown": 44,
+      "range": 5.6,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -86,21 +86,6 @@
         },
         {
           "at": 16,
-          "type": "damage",
-          "shape": "cone",
-          "anchor": "self",
-          "offset": [
-            0,
-            0.24,
-            0
-          ],
-          "radius": 1.1,
-          "amount": 4,
-          "knockback": 0.12,
-          "angle": 80
-        },
-        {
-          "at": 16,
           "type": "vfx",
           "effect": "shards",
           "anchor": "target",
@@ -117,6 +102,15 @@
             0.72,
             0.44
           ]
+        },
+        {
+          "at": 16,
+          "type": "damage",
+          "shape": "circle",
+          "radius": 1.35,
+          "amount": 4,
+          "anchor": "target",
+          "knockback": 0.12
         },
         {
           "at": 21,
@@ -148,12 +142,5 @@
     "tracking_range": 64,
     "render_distance": 96,
     "ignore_frustum_check": false
-  },
-  "notes": [
-    "四个翼盘在2/5/8/11tick错峰启动，机身找平、钻杆伸出，然后进入悬停。攻击是短促俯冲钻啄并拉起；死亡保留冒烟、翼盘减速和旋落侧翻，绝不回到悬停姿态。",
-    "2tick琥珀色摩擦微粒预兆；8tick目标处收束小环；12tick短尾迹；16tick钻头前探最远时单次4点近战伤害与火星；21tick散热；28tick拉起复位。死亡48tick保留，不在20tick强制删模型。",
-    "伤害是脚底+世界Y0.24向锁定目标点的80°近身锥，半径1.10，选技范围0.95；rig前探约0.28格。-Z朝前由renderer处理。服务端flying负责接近，锁技能时AI停移，rig俯冲仅视觉，不等于瞬移/实体位移。",
-    "可调基础伤害3–6、冷却48–75tick。机械伤害建议1.5倍，宿主按下述真实Forge事件扩展；此倍数未伪装为当前JSON支持字段。",
-    "配置初始平衡值，不宣称已实机验证；所有实体不破坏方块。"
-  ]
+  }
 }

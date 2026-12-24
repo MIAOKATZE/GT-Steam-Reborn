@@ -307,6 +307,65 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "helmet__glow",
+      "parent": "helmet",
+      "pivot": [
+        -0.04,
+        2.12,
+        0.17475
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "plume",
+      "parent": "helmet",
+      "pivot": [
+        -0.04,
+        2.45,
+        0.21
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "shield__glow",
+      "parent": "shield",
+      "pivot": [
+        0.58,
+        1.36,
+        -0.26525
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sword__glow",
+      "parent": "sword",
+      "pivot": [
+        -0.76,
+        1.08,
+        -0.06525
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -330,6 +389,29 @@
             [
               40,
               0
+            ]
+          ]
+        },
+        {
+          "group": "plume",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              7.0
+            ],
+            [
+              30.0,
+              -7.0
+            ],
+            [
+              40.0,
+              0.0
             ]
           ]
         }
@@ -482,6 +564,29 @@
             ]
           ],
           "axis": "+Y"
+        },
+        {
+          "group": "plume",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              7.0
+            ],
+            [
+              12.0,
+              -7.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -589,6 +694,33 @@
             ]
           ],
           "axis": "+X"
+        },
+        {
+          "group": "plume",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              11.0,
+              0.0
+            ],
+            [
+              15.0,
+              -26.0
+            ],
+            [
+              18.0,
+              -14.82
+            ],
+            [
+              30.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -1889,7 +2021,10 @@
     "visor_light__glow",
     "shield_glint_0__glow",
     "shield_glint_1__glow",
-    "shield_glint_2__glow"
+    "shield_glint_2__glow",
+    "helmet__glow",
+    "shield__glow",
+    "sword__glow"
   ],
   "emissive_uv_offsets": {
     "riftlight__emissive": [
@@ -1904,6 +2039,20 @@
       [
         0,
         -0.171875
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -1933,7 +2082,7 @@
     "target_size": 2.5,
     "fit_axis": 1,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

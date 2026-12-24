@@ -545,6 +545,122 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "thorn_1",
+      "parent": "root_1_seg_3",
+      "pivot": [
+        -0.90711,
+        1.29245,
+        -0.0869
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "thorn_1__glow",
+      "parent": "thorn_1",
+      "pivot": [
+        -0.90711,
+        1.29245,
+        -0.0869
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "thorn_2",
+      "parent": "root_2_seg_3",
+      "pivot": [
+        -0.37672,
+        1.76831,
+        -0.14148
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "thorn_2__glow",
+      "parent": "thorn_2",
+      "pivot": [
+        -0.37672,
+        1.76831,
+        -0.14148
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "thorn_3",
+      "parent": "root_3_seg_3",
+      "pivot": [
+        0.44612,
+        1.59482,
+        -0.14265
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "thorn_3__glow",
+      "parent": "thorn_3",
+      "pivot": [
+        0.44612,
+        1.59482,
+        -0.14265
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "thorn_4",
+      "parent": "root_4_seg_3",
+      "pivot": [
+        0.90215,
+        1.23793,
+        -0.07711
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "thorn_4__glow",
+      "parent": "thorn_4",
+      "pivot": [
+        0.90215,
+        1.23793,
+        -0.07711
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -1070,6 +1186,98 @@
             [
               32,
               0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_1",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              8.0,
+              17.0
+            ],
+            [
+              24.0,
+              -17.0
+            ],
+            [
+              32.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_2",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              8.0,
+              17.0
+            ],
+            [
+              24.0,
+              -17.0
+            ],
+            [
+              32.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_3",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              8.0,
+              17.0
+            ],
+            [
+              24.0,
+              -17.0
+            ],
+            [
+              32.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_4",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              8.0,
+              17.0
+            ],
+            [
+              24.0,
+              -17.0
+            ],
+            [
+              32.0,
+              0.0
             ]
           ]
         }
@@ -1805,6 +2013,98 @@
             [
               40,
               0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_1",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              17.0
+            ],
+            [
+              30.0,
+              -17.0
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_2",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              17.0
+            ],
+            [
+              30.0,
+              -17.0
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_3",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              17.0
+            ],
+            [
+              30.0,
+              -17.0
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_4",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              17.0
+            ],
+            [
+              30.0,
+              -17.0
+            ],
+            [
+              40.0,
+              0.0
             ]
           ]
         }
@@ -2570,6 +2870,114 @@
             ]
           ],
           "axis": "+X"
+        },
+        {
+          "group": "thorn_1",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              -34.0
+            ],
+            [
+              25.0,
+              -19.38
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_2",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              -34.0
+            ],
+            [
+              25.0,
+              -19.38
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_3",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              -34.0
+            ],
+            [
+              25.0,
+              -19.38
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "thorn_4",
+          "channel": "rotate",
+          "axis": "+X",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              -34.0
+            ],
+            [
+              25.0,
+              -19.38
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -4610,7 +5018,11 @@
     "root_3_seg_1__glow",
     "root_3_seg_2__glow",
     "root_4_seg_1__glow",
-    "root_4_seg_2__glow"
+    "root_4_seg_2__glow",
+    "thorn_1__glow",
+    "thorn_2__glow",
+    "thorn_3__glow",
+    "thorn_4__glow"
   ],
   "emissive_uv_offsets": {
     "vein__emissive": [
@@ -4625,6 +5037,20 @@
       [
         0,
         -0.046875
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -4656,6 +5082,6 @@
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303",
     "emissive_limit": 0.04,
-    "revision": "R2"
+    "revision": "R3"
   }
 }

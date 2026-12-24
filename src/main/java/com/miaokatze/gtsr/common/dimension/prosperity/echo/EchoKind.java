@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+
 /** Wire indices are append-only; saves and structure contracts always use the stable code. */
 public enum EchoKind {
 
@@ -20,8 +22,8 @@ public enum EchoKind {
     DI08("di-08", "裂弦狙手", 400, 1.4F, 5F, BattleStyle.SNIPER, "needle_snipe"),
     DI10("di-10", "镜铠卫", 800, 2.2F, 4.5F, BattleStyle.MIRROR, "attack"),
     DI13("di-13", "共振钟螺", 600, 2.8F, 4.5F, BattleStyle.RESONATOR, "attack"),
-    DC02("dc-02", "崩垣", 2400, 10.4F, 14F, BattleStyle.SEISMIC, "seismic_impact"),
-    DC08("dc-08", "巢识", 2000, 9F, 16F, BattleStyle.HIVE, "command_pulse"),
+    DC02("dc-02", "崩垣", BossVitality.FOUNDRY, 10.4F, 14F, BattleStyle.SEISMIC, "seismic_impact"),
+    DC08("dc-08", "巢识", BossVitality.HIVE, 9F, 16F, BattleStyle.HIVE, "command_pulse"),
     DO01("do-01", "天外神庭", 1, .1F, .1F, BattleStyle.RITUAL, "idle"),
     DI01("di-01", "奇点幽影", 300, 3.241F, 5.000F, BattleStyle.AUTHORED, "attack"),
     DI03("di-03", "悬针浮垒", 220, 4.445F, 7.000F, BattleStyle.AUTHORED, "attack"),
@@ -33,7 +35,7 @@ public enum EchoKind {
     DI12("di-12", "蚀渊鳐", 160, 4.225F, 1.807F, BattleStyle.AUTHORED, "attack"),
     DI14("di-14", "裂口花", 180, 2.079F, 5.000F, BattleStyle.AUTHORED, "attack"),
     DI15("di-15", "引线傀儡", 100, 1.450F, 3.800F, BattleStyle.AUTHORED, "attack"),
-    DO02("do-02", "逆模因实体", 900, 4.000F, 8.000F, BattleStyle.CONTROLLED, "cognitive_erasure"),
+    DO02("do-02", "拟模因实体", BossVitality.MIMETIC, 4.000F, 8.000F, BattleStyle.CONTROLLED, "cognitive_erasure"),
     DR02("dr-02", "护盾蛀虫", 20, 0.650F, 0.282F, BattleStyle.AUTHORED, "attack"),
     DR04("dr-04", "灰蚀蛆簇", 12, 0.750F, 0.500F, BattleStyle.AUTHORED, "brood_bite"),
     DR06("dr-06", "缝织蟎", 16, 0.650F, 0.128F, BattleStyle.AUTHORED, "attack"),
@@ -83,7 +85,7 @@ public enum EchoKind {
     }
 
     public boolean hasBossBar() {
-        return code.startsWith("di-") || code.startsWith("dc-");
+        return code.startsWith("di-") || isHeavy() || this == DO02;
     }
 
     public boolean isRitual() {

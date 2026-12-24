@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import net.minecraft.entity.EntityLivingBase;
@@ -14,14 +15,19 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 
 public class EntityResidualOathguard extends EntityEncounterBase {
 
     private int ordinal;
     private UUID kingOwner;
+    private EntitySilentKing king;
     private boolean kingDormant, kingElite;
-    private int swingCooldown, returnTicks, pathFailures;
+    public static final int WINDUP = 14, RECOVERED = 26;
+    private int swingCooldown, returnTicks, pathFailures, swingSerial;
+    private CombatGeometry swing;
     private boolean deathRecorded;
 
     public EntityResidualOathguard(World w) {
@@ -75,6 +81,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
 
     public void configureKingSummon(UUID owner, boolean dormant, boolean elite) {
         kingOwner = owner;
+        king = null;
         kingDormant = dormant;
         kingElite = elite;
         applyKingBuffs();
@@ -115,12 +122,18 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     private boolean validPlayer(EntityPlayer p) {
-        return p != null && p.isEntityAlive() && p.worldObj == worldObj && !p.capabilities.isCreativeMode;
+        return p != null && p.isEntityAlive()
+            && p.worldObj == worldObj
+            && !p.capabilities.isCreativeMode
+            && !p.capabilities.disableDamage;
     }
 
     private void anger(EntityPlayer p) {
         setAttackTarget(p);
-        if (getEncounterState() != 1) state(1);
+        if (getEncounterState() != 1) {
+            state(1);
+            phase(RECOVERED);
+        }
         returnTicks = pathFailures = 0;
     }
 
@@ -131,15 +144,33 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             EntityPlayer p = (EntityPlayer) s.getEntity();
             if (validPlayer(p)) {
                 if (isEntityAlive()) anger(p);
+                int assists = 0;
                 for (Object o : worldObj
                     .getEntitiesWithinAABB(EntityResidualOathguard.class, boundingBox.expand(5, 5, 5))) {
                     EntityResidualOathguard g = (EntityResidualOathguard) o;
-                    if (g.isEntityAlive() && g.getEncounterId()
-                        .equals(getEncounterId()) && getDistanceSqToEntity(g) <= 25) g.anger(p);
+                    if (!fellow(g) || g.getAttackTarget() != null
+                        || getDistanceSqToEntity(g) > 25
+                        || !canEntityBeSeen(g)
+                        || !g.canEntityBeSeen(p)) continue;
+                    g.anger(p);
+                    if (++assists == 2) break;
                 }
             }
         }
         return accepted;
+    }
+
+    private EntitySilentKing king() {
+        if (king != null && worldObj.getEntityByID(king.getEntityId()) == king) return king;
+        king = null;
+        for (Object o : worldObj.loadedEntityList) {
+            if (o instanceof EntitySilentKing && ((EntitySilentKing) o).getUniqueID()
+                .equals(kingOwner)) {
+                king = (EntitySilentKing) o;
+                break;
+            }
+        }
+        return king;
     }
 
     public void onLivingUpdate() {
@@ -151,34 +182,38 @@ public class EntityResidualOathguard extends EntityEncounterBase {
                 setDead();
                 return;
             }
-            for (Object o : worldObj.loadedEntityList)
-                if (o instanceof EntitySilentKing && ((EntitySilentKing) o).getUniqueID()
-                    .equals(kingOwner) && !((EntitySilentKing) o).ownsSummonedGuard(getUniqueID())) {
-                        setDead();
-                        return;
-                    }
+            if (king != null || ticksExisted == 1 || (ticksExisted + getEntityId()) % 20 == 0) {
+                EntitySilentKing owner = king();
+                if (owner != null && !owner.ownsSummonedGuard(getUniqueID())) {
+                    setDead();
+                    return;
+                }
+            }
             if (kingDormant) {
-                setAttackTarget(null);
+                cancelSwing();
+                if (getAttackTarget() != null) setAttackTarget(null);
                 getNavigator().clearPathEntity();
                 motionX = motionY = motionZ = 0;
                 faceHome();
                 return;
             }
             if (getAttackTarget() == null || !getAttackTarget().isEntityAlive()) {
-                EntityPlayer nearest = worldObj.getClosestVulnerablePlayerToEntity(this, 55);
+                cancelSwing();
+                EntityPlayer nearest = worldObj.getClosestVulnerablePlayerToEntity(this, 40);
                 if (validPlayer(nearest)) anger(nearest);
             }
         }
         if (ticksExisted == 1) registerAnchor();
         EntityLivingBase t = getAttackTarget();
         if (!(t instanceof EntityPlayer) || !validPlayer((EntityPlayer) t) || getDistanceSqToEntity(t) > 1600) {
-            setAttackTarget(null);
-            if (getEncounterState() != 2) {
+            cancelSwing();
+            if (t != null) setAttackTarget(null);
+            if (getEncounterState() != 2 && getDistanceSq(anchorX, anchorY, anchorZ) > 1) {
                 state(2);
                 returnTicks = pathFailures = 0;
                 getNavigator().clearPathEntity();
             }
-            heal(1F);
+            if (getHealth() < getMaxHealth()) heal(1F);
             if (getDistanceSq(anchorX, anchorY, anchorZ) > 1) {
                 returnTicks++;
                 if (ticksExisted % 10 == 0 && !getNavigator().tryMoveToXYZ(anchorX, anchorY, anchorZ, 1))
@@ -195,18 +230,121 @@ public class EntityResidualOathguard extends EntityEncounterBase {
                 faceHome();
             }
         } else {
-            if (getDistanceSqToEntity(t) < 8 && --swingCooldown <= 0) {
-                if (t.attackEntityFrom(DamageSource.causeMobDamage(this), 5))
-                    playSound("gtsr:oathguard.attack", .45F, getSoundPitch());
-                swingCooldown = 25;
-                phase(0);
-                worldObj.setEntityState(this, (byte) 4);
-            } else phase(getVisualPhaseTicks() + 1);
             if (kingOwner == null && (Math.abs(posY - anchorY) > 4 || getDistanceSq(anchorX, anchorY, anchorZ) > 225)) {
+                cancelSwing();
                 setPosition(anchorX, anchorY, anchorZ);
                 getNavigator().clearPathEntity();
-            } else if (ticksExisted % 10 == 0) getNavigator().tryMoveToEntityLiving(t, 1);
+            } else engage((EntityPlayer) t);
         }
+    }
+
+    private boolean fellow(EntityResidualOathguard guard) {
+        return guard != this && guard.isEntityAlive()
+            && !guard.isKingSummonDormant()
+            && Objects.equals(kingOwner, guard.kingOwner)
+            && getEncounterId().equals(guard.getEncounterId());
+    }
+
+    private void engage(EntityPlayer target) {
+        if (swing != null) {
+            getLookHelper().setLookPosition(swing.tx, swing.y + 1, swing.tz, 35, 30);
+            int tick = getVisualPhaseTicks() + 1;
+            phase(tick);
+            if (tick == WINDUP) strike();
+            if (tick >= RECOVERED) {
+                swing = null;
+                swingCooldown = kingElite ? 12 : 18;
+            }
+            return;
+        }
+        getLookHelper().setLookPositionWithEntity(target, 30, 30);
+        if (swingCooldown > 0) swingCooldown--;
+        double dx = target.posX - posX, dz = target.posZ - posZ;
+        double d = Math.max(.01, Math.sqrt(dx * dx + dz * dz));
+        int slot = kingOwner == null ? ordinal : getEntityId();
+        boolean thrust = ((swingSerial + slot) & 1) != 0;
+        if (swingCooldown == 0 && d <= (thrust ? 4.4 : 3.15)
+            && Math.abs(posY - target.posY) <= 1.75
+            && canEntityBeSeen(target)) {
+            if (!opening(target)) {
+                swingCooldown = 6;
+                return;
+            }
+            swing = swingArea(thrust, posX, posY, posZ, dx, dz);
+            getNavigator().clearPathEntity();
+            swingSerial = swingSerial >= 50000000 ? 1 : swingSerial + 1;
+            phase(0);
+            CombatEffects.send(this, swingSerial * 32, 0, WINDUP, 0, swing);
+            playSound("gtsr:oathguard.attack", .55F, getSoundPitch());
+            return;
+        }
+        if ((ticksExisted + getEntityId()) % 10 != 0) return;
+        double side = (slot & 1) == 0 ? 1.25 : -1.25;
+        if (d < 3 && canEntityBeSeen(target)) getNavigator().clearPathEntity();
+        else if (!getNavigator().tryMoveToXYZ(target.posX + dz / d * side, target.posY, target.posZ - dx / d * side, 1))
+            getNavigator().tryMoveToEntityLiving(target, 1);
+    }
+
+    static CombatGeometry swingArea(boolean thrust, double x, double y, double z, double dx, double dz) {
+        double d = Math.sqrt(dx * dx + dz * dz);
+        if (d < .01) {
+            dx = 0;
+            dz = d = 1;
+        }
+        double reach = thrust ? 4.6 : 3.4;
+        return new CombatGeometry(
+            thrust ? CombatGeometry.LINE : CombatGeometry.CONE,
+            x,
+            y,
+            z,
+            x + dx / d * reach,
+            z + dz / d * reach,
+            thrust ? .85 : reach,
+            0);
+    }
+
+    private boolean opening(EntityPlayer target) {
+        for (Object o : worldObj
+            .getEntitiesWithinAABB(EntityResidualOathguard.class, target.boundingBox.expand(5, 3, 5))) {
+            EntityResidualOathguard guard = (EntityResidualOathguard) o;
+            if (guard.swing != null && guard.getVisualPhaseTicks() < 12
+                && guard.getAttackTarget() == target
+                && fellow(guard)) return false;
+        }
+        return true;
+    }
+
+    private void strike() {
+        CombatEffects.send(this, swingSerial * 32, 1, 8, 0, swing);
+        boolean thrust = swing.shape == CombatGeometry.LINE;
+        for (Object object : worldObj.playerEntities) {
+            EntityPlayer p = (EntityPlayer) object;
+            if (!validPlayer(p) || Math.abs(p.posY - swing.y) > 1.75
+                || !swing.contains(p.posX, p.posY, p.posZ)
+                || !canEntityBeSeen(p)) continue;
+            boolean hit = p.attackEntityFrom(DamageSource.causeMobDamage(this), (kingElite ? 7 : 5) + (thrust ? 1 : 0));
+            // Reflected damage can synchronously kill the guard and cancel this swing.
+            if (swing == null || !isEntityAlive()) return;
+            if (hit && !thrust) {
+                p.addVelocity((swing.tx - swing.x) * .1, .13, (swing.tz - swing.z) * .1);
+                p.velocityChanged = true;
+            }
+        }
+    }
+
+    private void cancelSwing() {
+        if (swing == null) return;
+        if (getVisualPhaseTicks() < WINDUP && !worldObj.isRemote)
+            CombatEffects.send(this, swingSerial * 32, 2, 0, 0, swing);
+        swing = null;
+        swingCooldown = 12;
+        phase(RECOVERED);
+    }
+
+    @Override
+    public void setDead() {
+        cancelSwing();
+        super.setDead();
     }
 
     public void onDeath(DamageSource s) {
@@ -218,10 +356,10 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             deathTime = 0;
             return;
         }
+        if (dead && !worldObj.isRemote) cancelSwing();
         if (dead && !worldObj.isRemote && kingOwner != null) {
-            for (Object o : worldObj.loadedEntityList)
-                if (o instanceof EntitySilentKing && ((EntitySilentKing) o).getUniqueID()
-                    .equals(kingOwner)) ((EntitySilentKing) o).summonedGuardDied(getUniqueID());
+            EntitySilentKing owner = king();
+            if (owner != null) owner.summonedGuardDied(getUniqueID());
         }
         if (dead && !worldObj.isRemote && !deathRecorded && kingOwner == null && !getEncounterId().isEmpty()) {
             deathRecorded = true;
@@ -238,6 +376,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     public void writeEntityToNBT(NBTTagCompound n) {
         super.writeEntityToNBT(n);
         n.setInteger("ordinal", ordinal);
+        n.setInteger("oathSwingSerial", swingSerial);
         if (kingOwner != null) n.setString("kingOwner", kingOwner.toString());
         n.setBoolean("kingDormant", kingDormant);
         n.setBoolean("kingElite", kingElite);
@@ -253,9 +392,14 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         } catch (IllegalArgumentException ignored) {
             kingOwner = null;
         }
+        king = null;
         kingDormant = n.getBoolean("kingDormant");
         kingElite = n.getBoolean("kingElite");
         ordinal = n.getInteger("ordinal");
+        swingSerial = Math.max(0, Math.min(50000000, n.getInteger("oathSwingSerial")));
+        swing = null;
+        swingCooldown = 12;
+        if (getEncounterState() == 1) phase(RECOVERED);
         deathRecorded = n.getBoolean("deathRecorded");
         if (!n.hasKey("healthSchema")) {
             float oldHealth = getHealth();

@@ -825,6 +825,110 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "stamen",
+      "parent": "bud",
+      "pivot": [
+        -0.15542,
+        3.45256,
+        -0.22776
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "stamen__glow",
+      "parent": "stamen",
+      "pivot": [
+        -0.15542,
+        3.45256,
+        -0.22776
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sac_1__glow",
+      "parent": "sac_1",
+      "pivot": [
+        0.46526,
+        0.89629,
+        -0.02911
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sac_2__glow",
+      "parent": "sac_2",
+      "pivot": [
+        -0.16114,
+        1.45847,
+        -0.47227
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sac_3__glow",
+      "parent": "sac_3",
+      "pivot": [
+        -0.33738,
+        2.02066,
+        0.27452
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sac_4__glow",
+      "parent": "sac_4",
+      "pivot": [
+        0.42106,
+        2.58284,
+        0.15818
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "sac_5__glow",
+      "parent": "sac_5",
+      "pivot": [
+        0.02907,
+        3.14503,
+        -0.50145
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -1216,6 +1320,29 @@
             [
               24,
               1
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              23.0
+            ],
+            [
+              18.0,
+              -23.0
+            ],
+            [
+              24.0,
+              0.0
             ]
           ]
         }
@@ -1717,6 +1844,29 @@
             [
               32,
               1
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              8.0,
+              23.0
+            ],
+            [
+              24.0,
+              -23.0
+            ],
+            [
+              32.0,
+              0.0
             ]
           ]
         }
@@ -2276,6 +2426,60 @@
             [
               28,
               1
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              0.0
+            ],
+            [
+              13.0,
+              72.0
+            ],
+            [
+              16.0,
+              41.04
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "translate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.0,
+              0.0
+            ],
+            [
+              13.0,
+              0.31
+            ],
+            [
+              16.0,
+              0.1767
+            ],
+            [
+              28.0,
+              0.0
             ]
           ]
         }
@@ -3525,6 +3729,60 @@
             [
               44,
               1
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "rotate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              72.0
+            ],
+            [
+              25.0,
+              41.04
+            ],
+            [
+              44.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "stamen",
+          "channel": "translate",
+          "axis": "+Y",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              22.0,
+              0.31
+            ],
+            [
+              25.0,
+              0.1767
+            ],
+            [
+              44.0,
+              0.0
             ]
           ]
         }
@@ -7103,7 +7361,13 @@
     "sac_2_charged__glow",
     "sac_3_charged__glow",
     "sac_4_charged__glow",
-    "sac_5_charged__glow"
+    "sac_5_charged__glow",
+    "stamen__glow",
+    "sac_1__glow",
+    "sac_2__glow",
+    "sac_3__glow",
+    "sac_4__glow",
+    "sac_5__glow"
   ],
   "emissive_uv_offsets": {
     "rift__emissive": [
@@ -7118,6 +7382,20 @@
       [
         0,
         -0.03125
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -7147,7 +7425,7 @@
     "target_size": 4.5,
     "fit_axis": 1,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

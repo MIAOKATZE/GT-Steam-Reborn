@@ -783,6 +783,64 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "head__glow",
+      "parent": "head",
+      "pivot": [
+        0.0,
+        1.49054,
+        -2.11518
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "tusk_-1",
+      "parent": "head",
+      "pivot": [
+        -0.72,
+        1.27,
+        -3.1
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "pod__glow",
+      "parent": "pod",
+      "pivot": [
+        0.0,
+        3.22421,
+        1.10903
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "tusk_1",
+      "parent": "head",
+      "pivot": [
+        0.72,
+        1.27,
+        -3.1
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
     }
   ],
   "animations": {
@@ -1068,6 +1126,52 @@
             ]
           ],
           "axis": "+X"
+        },
+        {
+          "group": "tusk_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              -3.0
+            ],
+            [
+              12.0,
+              3.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "tusk_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              3.0
+            ],
+            [
+              12.0,
+              -3.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -2301,6 +2405,60 @@
             ]
           ],
           "axis": "+X"
+        },
+        {
+          "group": "tusk_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              20.0,
+              0.0
+            ],
+            [
+              24.0,
+              -12.0
+            ],
+            [
+              27.0,
+              -6.84
+            ],
+            [
+              60.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "tusk_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              20.0,
+              0.0
+            ],
+            [
+              24.0,
+              12.0
+            ],
+            [
+              27.0,
+              6.84
+            ],
+            [
+              60.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -4837,6 +4995,113 @@
             ]
           ],
           "axis": "+X"
+        },
+        {
+          "group": "tusk_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              20.0,
+              0.0
+            ],
+            [
+              24.0,
+              -12.0
+            ],
+            [
+              27.0,
+              -6.84
+            ],
+            [
+              60.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "tusk_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              20.0,
+              0.0
+            ],
+            [
+              24.0,
+              12.0
+            ],
+            [
+              27.0,
+              6.84
+            ],
+            [
+              60.0,
+              0.0
+            ]
+          ]
+        }
+      ]
+    },
+    "idle": {
+      "loop": true,
+      "frames": 48,
+      "speed": 1,
+      "tracks": [
+        {
+          "group": "tusk_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              -3.0
+            ],
+            [
+              36.0,
+              3.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "tusk_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              3.0
+            ],
+            [
+              36.0,
+              -3.0
+            ],
+            [
+              48.0,
+              0.0
+            ]
+          ]
         }
       ]
     }
@@ -4947,7 +5212,9 @@
     "cell_l_4_swarm__glow",
     "cell_l_5_swarm__glow",
     "cell_l_6_swarm__glow",
-    "cell_l_7_swarm__glow"
+    "cell_l_7_swarm__glow",
+    "head__glow",
+    "pod__glow"
   ],
   "emissive_uv_offsets": {
     "larva_light__emissive": [
@@ -4962,6 +5229,20 @@
       [
         0,
         -0.0390625
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -4991,7 +5272,7 @@
     "target_size": 7.0,
     "fit_axis": 2,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

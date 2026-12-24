@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "code": "dr-12",
+  "skills": [
+    {
+      "clip": "attack",
+      "duration": 43,
+      "cooldown": 56,
+      "range": 13,
+      "events": [
+        {"at": 18, "type": "damage", "anchor": "target", "radius": 1.85, "amount": 4, "effect": "ignite"},
+        {"at": 30, "warn_at": 16, "type": "damage", "anchor": "target", "shape": "ring", "radius": 3.7, "inner": 2.1, "amount": 3, "effect": "ignite"}
+      ]
+    }
+  ]
+}

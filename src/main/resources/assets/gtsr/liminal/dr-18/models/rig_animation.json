@@ -167,6 +167,49 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "foil_-1",
+      "parent": "body",
+      "pivot": [
+        -0.12,
+        0.46,
+        0.05
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "foil_1",
+      "parent": "body",
+      "pivot": [
+        0.12,
+        0.46,
+        0.05
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "body__glow",
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.3588,
+        0.0
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -338,6 +381,52 @@
               0
             ]
           ]
+        },
+        {
+          "group": "foil_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              -22.0
+            ],
+            [
+              12.0,
+              22.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "foil_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              22.0
+            ],
+            [
+              12.0,
+              -22.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
         }
       ]
     },
@@ -474,6 +563,52 @@
             [
               16,
               0
+            ]
+          ]
+        },
+        {
+          "group": "foil_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              -22.0
+            ],
+            [
+              12.0,
+              22.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "foil_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              22.0
+            ],
+            [
+              12.0,
+              -22.0
+            ],
+            [
+              16.0,
+              0.0
             ]
           ]
         }
@@ -688,6 +823,60 @@
             [
               28,
               0
+            ]
+          ]
+        },
+        {
+          "group": "foil_-1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              0.0
+            ],
+            [
+              16.0,
+              -39.0
+            ],
+            [
+              19.0,
+              -22.23
+            ],
+            [
+              28.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "foil_1",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              0.0
+            ],
+            [
+              16.0,
+              39.0
+            ],
+            [
+              19.0,
+              22.23
+            ],
+            [
+              28.0,
+              0.0
             ]
           ]
         }
@@ -1409,8 +1598,25 @@
       ]
     ]
   },
-  "emissive_groups": [],
-  "emissive_uv_offsets": {},
+  "emissive_groups": [
+    "body__glow"
+  ],
+  "emissive_uv_offsets": {
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
+      ]
+    ]
+  },
   "texture_sampling": {
     "min": "NEAREST",
     "mag": "NEAREST",
@@ -1437,7 +1643,7 @@
     "target_size": 1.0,
     "fit_axis": 0,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

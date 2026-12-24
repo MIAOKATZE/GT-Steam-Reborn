@@ -167,6 +167,109 @@
       "rest": 0,
       "min": -180,
       "max": 180
+    },
+    {
+      "name": "cephalic_fin_l",
+      "parent": "body",
+      "pivot": [
+        -0.26,
+        1.46,
+        -1.42
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "cephalic_fin_l__glow",
+      "parent": "cephalic_fin_l",
+      "pivot": [
+        -0.26,
+        1.46,
+        -1.42
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "wing_l__glow",
+      "parent": "wing_l",
+      "pivot": [
+        -0.36,
+        1.50469,
+        -0.22906
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "cephalic_fin_r",
+      "parent": "body",
+      "pivot": [
+        0.26,
+        1.46,
+        -1.42
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360
+    },
+    {
+      "name": "cephalic_fin_r__glow",
+      "parent": "cephalic_fin_r",
+      "pivot": [
+        0.26,
+        1.46,
+        -1.42
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "wing_r__glow",
+      "parent": "wing_r",
+      "pivot": [
+        0.36,
+        1.50469,
+        -0.22906
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
+    },
+    {
+      "name": "tail__glow",
+      "parent": "tail",
+      "pivot": [
+        0.0,
+        1.42469,
+        1.16094
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -360,
+      "max": 360,
+      "emissive_uv_key": "charge"
     }
   ],
   "animations": {
@@ -209,6 +312,52 @@
             [
               40,
               -4
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_l",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              -9.0
+            ],
+            [
+              30.0,
+              9.0
+            ],
+            [
+              40.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_r",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              9.0
+            ],
+            [
+              30.0,
+              -9.0
+            ],
+            [
+              40.0,
+              0.0
             ]
           ]
         }
@@ -333,6 +482,52 @@
             [
               16,
               7
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_l",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              -9.0
+            ],
+            [
+              12.0,
+              9.0
+            ],
+            [
+              16.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_r",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              9.0
+            ],
+            [
+              12.0,
+              -9.0
+            ],
+            [
+              16.0,
+              0.0
             ]
           ]
         }
@@ -675,6 +870,84 @@
             [
               72,
               0
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_l",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              21.0,
+              0.0
+            ],
+            [
+              25.0,
+              -41.0
+            ],
+            [
+              28.0,
+              -23.37
+            ],
+            [
+              42.0,
+              0.0
+            ],
+            [
+              46.0,
+              -41.0
+            ],
+            [
+              49.0,
+              -23.37
+            ],
+            [
+              72.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "group": "cephalic_fin_r",
+          "channel": "rotate",
+          "axis": "+Z",
+          "keys": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              21.0,
+              0.0
+            ],
+            [
+              25.0,
+              41.0
+            ],
+            [
+              28.0,
+              23.37
+            ],
+            [
+              42.0,
+              0.0
+            ],
+            [
+              46.0,
+              41.0
+            ],
+            [
+              49.0,
+              23.37
+            ],
+            [
+              72.0,
+              0.0
             ]
           ]
         }
@@ -1414,7 +1687,12 @@
     ]
   },
   "emissive_groups": [
-    "body__glow"
+    "body__glow",
+    "cephalic_fin_l__glow",
+    "wing_l__glow",
+    "cephalic_fin_r__glow",
+    "wing_r__glow",
+    "tail__glow"
   ],
   "emissive_uv_offsets": {
     "violet__emissive": [
@@ -1429,6 +1707,20 @@
       [
         0,
         -0.0234375
+      ]
+    ],
+    "charge": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -0.125
+      ],
+      [
+        0,
+        -0.25
       ]
     ]
   },
@@ -1458,7 +1750,7 @@
     "target_size": 6.5,
     "fit_axis": 0,
     "emissive_limit": 0.04,
-    "revision": "R2",
+    "revision": "R3",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

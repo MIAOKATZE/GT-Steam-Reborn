@@ -1852,5 +1852,131 @@
     "sounds": [
       "weapons/coilgun_charge"
     ]
+  },
+  "colossus.vice": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_vice",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.overload": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_overload",
+        "stream": false
+      }
+    ]
+  },
+  "hive.wings": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_wings",
+        "stream": false
+      }
+    ]
+  },
+  "hive.hatch": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_hatch",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.mirror": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_mirror",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.gaze": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_gaze",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.phase": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_phase",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.excision": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_excision",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.inversion": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_inversion",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.bolt": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_bolt",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.exposed": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_exposed",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.birth": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_birth",
+        "stream": false
+      }
+    ]
   }
 }

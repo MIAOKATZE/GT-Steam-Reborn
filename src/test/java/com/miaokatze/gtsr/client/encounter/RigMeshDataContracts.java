@@ -23,6 +23,11 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+
 /** Standalone Java8 contracts. Expected model streams come from an independent source-OBJ oracle. */
 public final class RigMeshDataContracts {
 
@@ -297,12 +302,117 @@ public final class RigMeshDataContracts {
         check(restored.triangles == 3 && restored.hasClip("idle") && reads[0] == 4, "default restored");
     }
 
+    private static void formClock() {
+        int span = BossVitality.SHIFT_TICKS;
+        for (int phase = 2; phase <= 4; phase++) {
+            double start = BossRigMotion.formTick(phase - 1, 0, 0);
+            for (int half = 0; half <= span * 2; half++) {
+                double time = BossRigMotion.formTick(phase, span - half / 2, (half % 2) * .5F);
+                check(time == start + half * .5, "Continuous form after tracking or rejoining");
+            }
+            check(BossRigMotion.formTick(phase, 0, .75F) == start + span, "Hold form between attacks");
+        }
+    }
+
+    private static void animationContracts(String code, byte[] source, Path resources) throws IOException {
+        RigAsset asset = new RigAsset(
+            "gtsr",
+            code,
+            path -> path.getResourcePath()
+                .endsWith(".obj") ? new ByteArrayInputStream(source)
+                    : Files.newInputStream(resources.resolve(code + "/models/rig_animation.json")));
+        for (String clip : Arrays.asList("idle", "walk", "spawn", "attack", "death"))
+            check(asset.hasClip(clip), code + " " + clip);
+        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-02")
+            .contains(code);
+        check(asset.hasClip("combat_forms") == boss, code + " combat form binding");
+        for (Map.Entry<String, JsonElement> entry : asset.rig.getAsJsonObject("animations")
+            .entrySet()) {
+            String name = entry.getKey();
+            JsonObject clip = entry.getValue()
+                .getAsJsonObject();
+            int frames = clip.get("frames")
+                .getAsInt();
+            boolean forms = name.equals("combat_forms");
+            int span = BossVitality.SHIFT_TICKS;
+            if (forms) check(
+                frames == 3 * span && !clip.get("loop")
+                    .getAsBoolean(),
+                code + " finite morph timeline");
+            Set<Integer> differentPairs = new LinkedHashSet<>();
+            for (JsonElement element : clip.getAsJsonArray("tracks")) {
+                JsonObject track = element.getAsJsonObject();
+                String group = RigAsset.text(track, "group", "");
+                check(asset.groups.containsKey(group), code + " " + name + " " + group);
+                JsonArray keys = track.getAsJsonArray("keys");
+                double previous = -1;
+                for (JsonElement key : keys) {
+                    double t = key.getAsJsonArray()
+                        .get(0)
+                        .getAsDouble();
+                    check(t >= 0 && t <= frames && t > previous, code + " " + name + " key order " + group);
+                    if (RigAsset.text(track, "channel", "")
+                        .startsWith("vis")) {
+                        double v = key.getAsJsonArray()
+                            .get(1)
+                            .getAsDouble();
+                        check(v == 0 || v == 1, code + " binary visibility " + group);
+                    }
+                    previous = t;
+                }
+                if (!forms) continue;
+                boolean step = RigAsset.text(track, "channel", "")
+                    .startsWith("vis");
+                for (int from = 0; from < 3; from++) {
+                    for (int to = from + 1; to < 4; to++) {
+                        if (RigAsset.sample(keys, from * span, step) != RigAsset.sample(keys, to * span, step))
+                            differentPairs.add(from * 4 + to);
+                    }
+                }
+            }
+            if (forms) check(differentPairs.size() == 6, code + " four distinct forms");
+        }
+        if (boss) {
+            check(asset.hasClip("exposed"), code + " vulnerable posture");
+            Set<String> actions = new LinkedHashSet<>();
+            String[] eye = { "idle", "cognitive_erasure", "phase_excision", "gravity_inversion", "unremembered_bolt",
+                "mirror_echo", "witness_gaze" };
+            int count = code.equals("do-02") ? eye.length - 1 : 7;
+            for (int id = 1; id <= count; id++) {
+                String action = code.equals("do-02") ? eye[id]
+                    : code.equals("dc-10") ? BossRigMotion.kingClip(id)
+                        : BossRigMotion.industrialClip(code.equals("dc-02"), id);
+                check(asset.hasClip(action) && actions.add(action), code + " unique skill " + id);
+                check(asset.clipTime(action, 1.5) == 1.5, code + " synchronized skill " + id);
+            }
+        }
+        if (code.equals("dc-02")) {
+            check(asset.hasClip("revival") && asset.clipTime("revival", 300) == 208, "Foundry awakening");
+            for (String foot : Arrays.asList("foot_l", "foot_r")) check(
+                "root".equals(RigAsset.text(asset.groups.get(foot), "parent", "")),
+                "Foot independent of pelvic twist");
+        }
+        if (code.equals("dc-02") || code.equals("dc-08")) {
+            String endPart = code.equals("dc-02") ? "ram_r__glow" : "royal_heart__glow";
+            check(!asset.visible(endPart, "attack", 12, 120), code + " inherits closed parent");
+            check(asset.visible(endPart, "attack", 12, 180), code + " terminal part survives skill change");
+        }
+        if (code.equals("dc-10")) check(!asset.visible("astrolabe_0", "spawn", 0, 0), "Dormant throne");
+        if (code.equals("do-02")) {
+            check(asset.hasClip("projection"), "Independent story projection");
+            check(!asset.visible("aperture__glow", "spawn", 0, -1), "Projection starts hidden");
+            check(asset.visible("aperture__glow", "idle", 0, 120), "Third-form eye");
+            check(Files.isRegularFile(resources.resolve("do-02/textures/model/do-02_alt.png")), "Counter window skin");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 3)
             throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv> <active-models.txt>");
         fixtures();
         malformedBinary();
         resourceReload();
+        formClock();
         Path root = Paths.get(args[0]);
         Set<String> active = new LinkedHashSet<>();
         for (String line : Files.readAllLines(Paths.get(args[2]), StandardCharsets.UTF_8)) {
@@ -322,6 +432,11 @@ public final class RigMeshDataContracts {
             String code = fields[0];
             check(covered.add(code), code + " Independent golden is unique");
             byte[] source = Files.readAllBytes(root.resolve(code + "/models/" + code + ".obj"));
+            if (active.contains(code)) animationContracts(
+                code,
+                source,
+                Paths.get(args[2])
+                    .getParent());
             check(
                 hex(
                     MessageDigest.getInstance("SHA-256")

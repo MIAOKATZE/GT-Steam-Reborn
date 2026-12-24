@@ -25,6 +25,7 @@ import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnsealedChest;
@@ -116,7 +117,8 @@ public final class RemasterRuntime {
 
     /** Every interactive coordinate is derived from the packaged prefab, including readable units. */
     public static synchronized List<JsonObject> nodes(RemasterSite s) {
-        String cacheKey = s.prefab + ":" + s.variant;
+        String cages = s.originalSpawners ? "originalSpawners" : "spawnerPlan";
+        String cacheKey = s.prefab + ":" + s.variant + ":" + cages;
         List<JsonObject> cached = NODE_CACHE.get(cacheKey);
         if (cached != null) return cached;
         Map<String, JsonObject> out = new LinkedHashMap<>();
@@ -126,7 +128,7 @@ public final class RemasterRuntime {
             String role = string(n, "role", "");
             if (role.equals("memory") || role.equals("story")) putNode(out, s, n, role);
         }
-        for (String name : new String[] { "lootPlan7", "spawnerPlan" }) for (JsonElement e : array(m, name)) {
+        for (String name : new String[] { "lootPlan7", cages }) for (JsonElement e : array(m, name)) {
             JsonObject n = e.getAsJsonObject();
             putNode(out, s, n, name.equals("lootPlan7") ? "chest" : "spawner");
         }
@@ -180,8 +182,7 @@ public final class RemasterRuntime {
             && (authored == null || !authored.hasTileEntity(meta(block)))) {
             block = "gtsr:draft_pressure_console#0";
         }
-        if (role.equals("chest"))
-            block = "gtsr:SealedChest#" + RemasterFacing.nodeMeta(s, n, meta(material(s.plan(), x, y, z)));
+        if (role.equals("chest")) block = "gtsr:SealedChest#" + RemasterFacing.nodeMeta(s, n);
         if ("fiction_expansion_project".equals(s.prefab)) {
             if (string(n, "id", "").startsWith("witness-") && n.has("relicId"))
                 block = "gtsr:fiction_witness_pedestal#0";
@@ -435,9 +436,10 @@ public final class RemasterRuntime {
             if ("fiction_expansion_project".equals(owner.prefab) && tile.nodeId.startsWith("witness-"))
                 return com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic
                     .deposit(player, tile, record);
-            if ("fiction_expansion_project".equals(owner.prefab) && "core-story-reading".equals(tile.nodeId))
+            if ("fiction_expansion_project".equals(owner.prefab) && "core-story-reading".equals(tile.nodeId)) {
+                if (player.isSneaking() && MimeticCombat.challenge(player, tile)) return true;
                 player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("gtsr.fiction.starter"));
-            else {
+            } else {
                 String story = string(record, "text", "");
                 if (!story.isEmpty()) player.addChatMessage(new ChatComponentText(story));
                 else player.addChatMessage(
@@ -702,16 +704,7 @@ public final class RemasterRuntime {
                     .encounterId(world, site.x + 160, site.z + 152);
                 if (!com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData.get(world)
                     .contains(encounter, player.posX, player.posY, player.posZ)) continue;
-            } else {
-                JsonObject descriptor = RemasterCatalog.descriptor(site.prefab, site.variant);
-                int minY = site.y + descriptor.getAsJsonArray("min")
-                    .get(1)
-                    .getAsInt();
-                int maxY = site.y + descriptor.getAsJsonArray("max")
-                    .get(1)
-                    .getAsInt();
-                if (player.posY < minY || player.posY >= maxY + 2) continue;
-            }
+            } else if (player.posY < site.minY() || player.posY >= site.maxY() + 2) continue;
             if (selected != null) return "当前位置同时属于多个结构，无法安全确定首领。";
             selected = site;
         }
@@ -905,10 +898,12 @@ public final class RemasterRuntime {
         int phase = boss.getIndustrialBossStage(), ticks = boss.getRevivalTicks();
         float health = phase == 0 ? 0 : boss.getHealth();
         if (state.getInteger("industrialBossStage") == phase && state.getInteger("industrialRevivalTicks") == ticks
-            && state.getFloat("industrialBossHealth") == health) return;
+            && state.getFloat("industrialBossHealth") == health
+            && state.getFloat("industrialBossMax") == boss.getMaxHealth()) return;
         state.setInteger("industrialBossStage", phase);
         state.setInteger("industrialRevivalTicks", ticks);
         state.setFloat("industrialBossHealth", health);
+        state.setFloat("industrialBossMax", boss.getMaxHealth());
         data.markDirty();
     }
 
@@ -942,14 +937,20 @@ public final class RemasterRuntime {
             .state(siteId);
         boolean defeated = RemasterData.get(world)
             .flag(siteId, "boss-dead");
+        float max = code.isEmpty() ? 0 : EchoKind.byCode(code).maxHealth;
+        float oldMax = saved.hasKey("industrialBossMax") ? saved.getFloat("industrialBossMax")
+            : "dc-02".equals(code) ? 2400F : 2000F;
+        // The HUD may enter range before the chunk containing the boss loads.
+        float shown = saved.getFloat("industrialBossHealth");
+        if (oldMax != max && oldMax > 0) shown = max * (shown / oldMax);
         return new BossStatus(
             total,
             remaining,
             defeated ? 3 : saved.getInteger("industrialBossStage"),
             saved.getInteger("industrialRevivalTicks"),
             -1,
-            defeated ? 0 : saved.getFloat("industrialBossHealth"),
-            code.isEmpty() ? 0 : EchoKind.byCode(code).maxHealth,
+            defeated || !Float.isFinite(shown) ? 0 : Math.max(0, Math.min(shown, max)),
+            max,
             code);
     }
 
@@ -971,20 +972,7 @@ public final class RemasterRuntime {
         int x = (int) Math.floor(player.posX), y = (int) Math.floor(player.posY), z = (int) Math.floor(player.posZ);
         if (!player.worldObj.blockExists(x, y, z) || !RemasterData.get(player.worldObj)
             .flag(site.id(), "geom:" + (x >> 4) + ":" + (z >> 4))) return false;
-        JsonObject descriptor = RemasterCatalog.descriptor(site.prefab, site.variant);
-        JsonArray min = descriptor.getAsJsonArray("min"), max = descriptor.getAsJsonArray("max");
-        return x >= site.x + min.get(0)
-            .getAsInt() && x <= site.x
-                + max.get(0)
-                    .getAsInt()
-            && z >= site.z + min.get(2)
-                .getAsInt()
-            && z <= site.z + max.get(2)
-                .getAsInt()
-            && y >= site.y + min.get(1)
-                .getAsInt()
-            && y <= site.y + max.get(1)
-                .getAsInt() + 2;
+        return site.containsAuthored(x, y, z);
     }
 
     public static void observePlayer(EntityPlayer player, RemasterSite site) {

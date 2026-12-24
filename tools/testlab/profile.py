@@ -19,7 +19,7 @@ def extra_changes(root, client, physical):
 
 def physical_case(args):
     if args.lane == 'server':
-        return not args.case.startswith(('ui', 'status'))
+        return args.case != 'prosperity.encounters' and not args.case.startswith(('ui', 'status'))
     plan = getattr(args, 'client_plan', None)
     if args.lane == 'client' and plan:
         document = json.loads(Path(plan).read_text(encoding='utf-8-sig'))

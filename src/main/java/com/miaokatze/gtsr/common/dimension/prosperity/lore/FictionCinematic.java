@@ -68,7 +68,7 @@ public final class FictionCinematic {
             .contains(relic)) return false;
         RemasterData data = RemasterData.get(player.worldObj);
         if (data.flag(tile.siteId, "witness:" + tile.nodeId)) {
-            player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.pedestal_filled"));
+            showWitness(player, owner, relic, "gtsr.fiction.pedestal_filled");
             return true;
         }
         net.minecraft.item.ItemStack held = player.getHeldItem();
@@ -91,8 +91,18 @@ public final class FictionCinematic {
         player.inventory.markDirty();
         ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
         tile.refresh();
-        player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.pedestal_deposited"));
+        showWitness(player, owner, relic, "gtsr.fiction.pedestal_deposited");
         return true;
+    }
+
+    private static void showWitness(EntityPlayer player, RemasterSite site, String relic, String key) {
+        int filled = REQUIRED.length - missingPedestals(player.worldObj, site).size();
+        player.addChatMessage(
+            new ChatComponentTranslation(
+                key,
+                new ChatComponentTranslation("item.prosperity." + relic + ".name"),
+                filled,
+                new ChatComponentTranslation("gtsr.fiction.trace." + relic)));
     }
 
     private static void requirement(EntityPlayer player, String relic, String key) {
@@ -113,9 +123,9 @@ public final class FictionCinematic {
         return missing;
     }
 
-    /** Prefab maxY is a local coordinate, not an extent; site.y is its persisted world anchor. */
+    /** The projection faces the archive floor, inside the open space below the first ring. */
     public static int demonstrationY(RemasterSite site) {
-        return site.y + site.plan().max[1] + 5;
+        return site.y + 16;
     }
 
     /** Runtime must first prove the real generated reading tile and persist its story-read flag. */
@@ -139,6 +149,8 @@ public final class FictionCinematic {
         if ("core-story-reading".equals(nodeId))
             player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.reading"));
         FictionTimeline timeline = FictionTimeline.get(world);
+        if (timeline.worldCompleted() && "core-story-reading".equals(nodeId))
+            player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic.summon"));
         if (!timeline.worldCompleted()) {
             if (timeline.sites.containsKey(site.id())) return false;
             for (NBTTagCompound prior : timeline.sites.values()) if (!prior.getBoolean("complete")) return false;
@@ -183,13 +195,14 @@ public final class FictionCinematic {
         timeline.markDirty();
         HistoryProgress.fictionArchived(player);
         sync(world, timeline, 1);
+        player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.apparition"));
         return true;
     }
 
     private static EntityOldEcho entity(World world, String id) {
         for (Object raw : world.loadedEntityList) if (raw instanceof EntityOldEcho) {
             EntityOldEcho echo = (EntityOldEcho) raw;
-            if (echo.getKind() == EchoKind.DO02 && id.equals(echo.getEncounterId()) && !echo.isDead) return echo;
+            if (echo.isApparition() && id.equals(echo.getEncounterId()) && !echo.isDead) return echo;
         }
         return null;
     }
@@ -267,7 +280,10 @@ public final class FictionCinematic {
                     EntityPlayerMP player = (EntityPlayerMP) raw;
                     if (player.getUniqueID()
                         .toString()
-                        .equals(record.getString("reader"))) HistoryProgress.fictionFinished(player);
+                        .equals(record.getString("reader"))) {
+                        HistoryProgress.fictionFinished(player);
+                        player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic.summon"));
+                    }
                 }
                 sync(world, timeline, 4);
                 continue;

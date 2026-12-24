@@ -5,110 +5,55 @@ package com.miaokatze.gtsr.client.encounter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.BossStatus;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
-/** One local bar owner, stable identity frames, with 100-HP layers and no vanilla BossStatus mutation. */
+/** The upper track is a single life layer. The lower track shows all four phase boundaries. */
 public final class EchoBossOverlay extends Gui {
 
-    private static final int[] metals = { 0xC98556, 0xD7B674, 0x6CA991, 0x799FBB, 0xAF94B6 };
-    private static final int[] PALETTES = { 0xB57456, 0x84B49B, 0xB9ADC8, 0xC9BD80, 0x68A6C1, 0xCD824D, 0x84A362 };
+    private static final String[] PHASE = { "", "I", "II", "III", "IV" };
+    private float lastHealth = -1, lastMax = -1;
+    private String readout;
 
-    private static int layerColor(int base, int layers) {
-        // Steam-metal palette shifts between copper, amber, patina and steel for each hundred HP.
-
-        int metal = metals[Math.max(0, layers - 1) % metals.length];
-        int r = (((base >> 16) & 255) + ((metal >> 16) & 255)) / 2;
-        int g = (((base >> 8) & 255) + ((metal >> 8) & 255)) / 2;
-        int b = ((base & 255) + (metal & 255)) / 2;
-        return (r << 16) | (g << 8) | b;
-    }
-
-    public void drawScene(RenderGameOverlayEvent.Post event,
-        com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal scene) {
+    public void drawScene(RenderGameOverlayEvent.Post event, SceneBossSignal scene) {
         Minecraft mc = Minecraft.getMinecraft();
-        int layers = scene.layers(event.partialTicks);
-        float segment = scene.segment(event.partialTicks);
-        int x = (event.resolution.getScaledWidth() - 256) / 2;
-        int y = BossStatus.statusBarTime > 0 ? 42 : 17;
-        int color = scene.kind == 1 ? EncounterClient.kingLayerColor(layers)
-            : layerColor(PALETTES[scene.kind == 2 ? 6 : 5], layers);
-        try (GlScope scope = new GlScope()) {
-            GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            drawRect(x + 32, y + 13, x + 224, y + 23, 0xFF151918);
-            drawRect(x + 33, y + 14, x + 33 + Math.round(190 * segment), y + 22, 0xFF000000 | color);
-            drawRect(x + 33, y + 14, x + 33 + Math.round(190 * segment), y + 16, 0x66FFFFFF);
-            GL11.glColor4f(1, 1, 1, 1);
-            mc.getTextureManager()
-                .bindTexture(
-                    new ResourceLocation(
-                        "gtsr",
-                        "textures/gui/" + (scene.kind == 1 ? "silent_king_frame" : scene.code + "_boss_frame")
-                            + ".png"));
-            func_152125_a(x, y, 0, 0, 256, 40, 256, 40, 256, 40);
-            drawHealth(mc, x, y, scene.visibleHealth(), scene.maxHealth);
-            String name = scene.kind == 1 ? "巨树王庭 · 缄王" : scene.kind == 2 ? "巢识沉降工厂 · 巢识" : "崩垣铸造战场 · 崩垣";
-            name = "§l" + name + "§r";
-            mc.fontRenderer.drawStringWithShadow(
-                name,
-                (event.resolution.getScaledWidth() - mc.fontRenderer.getStringWidth(name)) / 2,
-                y - 9,
-                0xE9D7AD);
-            String caption = scene.state == 3 ? "已完成"
-                : scene.state == 1 ? "正在复苏"
-                    : scene.state == 2 ? "战斗中"
-                        : scene.kind == 1 ? scene.remaining > 0 ? "休眠 · 剩余守卫 " + scene.remaining + "/" + scene.total
-                            : "守卫已肃清 · 靠近王座唤醒缄王" : "休眠 · 待拆毁刷怪笼 " + scene.remaining + "/" + scene.total;
-            if (scene.state == 2 && mc.theWorld != null) {
-                net.minecraft.entity.Entity candidate = mc.theWorld.getEntityByID(scene.entity);
-                if (candidate instanceof EntityOldEcho) {
-                    EntityOldEcho echo = (EntityOldEcho) candidate;
-                    if (scene.site.equals(echo.getEncounterId()) && echo.getSkillId() != 0)
-                        caption = net.minecraft.util.StatCollector
-                            .translateToLocal("echo.warning." + echo.getKind().code);
-                }
-            }
-            caption = "§l" + caption + "§r";
-            BossSkillVisuals.draw(
-                mc.theWorld == null ? null : mc.theWorld.getEntityByID(scene.entity),
-                event.resolution.getScaledWidth(),
-                x,
-                y);
-            mc.fontRenderer.drawStringWithShadow(
-                caption,
-                (event.resolution.getScaledWidth() - mc.fontRenderer.getStringWidth(caption)) / 2,
-                y + 31,
-                0xCCA977);
-        }
+        Entity subject = mc.theWorld == null ? null : mc.theWorld.getEntityByID(scene.entity);
+        if (subject instanceof EntityOldEcho) {
+            EntityOldEcho echo = (EntityOldEcho) subject;
+            if (!scene.site.equals(echo.getEncounterId()) || !scene.code.equals(echo.getKind().code)) subject = null;
+        } else if (!(subject instanceof EntitySilentKing) || scene.kind != 1
+            || !scene.site.equals(((EntitySilentKing) subject).getEncounterId())) subject = null;
+        float hp = scene.visibleHealth(event.partialTicks);
+        String caption = null;
+        if (scene.state == 0) {
+            if (scene.kind == 1 && scene.remaining == 0) caption = local("throne");
+            else caption = StatCollector.translateToLocalFormatted(
+                "echo.bar." + (scene.kind == 1 ? "guard" : "cage"),
+                scene.remaining,
+                scene.total);
+        } else if (scene.state == 1) caption = local("reviving");
+        else if (scene.state == 3) caption = local("cleared");
+        else if (subject instanceof EntitySilentKing) hp = ((EntitySilentKing) subject).getHealth();
+        else if (subject instanceof EntityOldEcho) hp = ((EntityOldEcho) subject).getHealth();
+        render(event, scene.code, scene.state == 2 ? subject : null, hp, scene.maxHealth, true, caption);
     }
 
-    /** A loaded native king still owns a bar while the scene snapshot is absent or in transit. */
+    /** A tracked boss can arrive before the first site packet. */
     public void drawKing(RenderGameOverlayEvent.Post event, EntitySilentKing king) {
-        SceneBossSignal scene = new SceneBossSignal();
-        scene.kind = 1;
-        scene.code = "dc-10";
-        scene.site = king.getEncounterId();
-        scene.entity = king.getEntityId();
-        scene.state = king.getEncounterState() == EntitySilentKing.AWAKENING ? 1 : 2;
-        scene.health = king.getHealth();
-        scene.maxHealth = king.getMaxHealth();
-        scene.revivalTicks = Math.min(EntitySilentKing.AWAKENING_TICKS, king.getVisualPhaseTicks());
-        drawScene(event, scene);
-    }
-
-    private void drawHealth(Minecraft mc, int x, int y, float health, float maxHealth) {
-        String text = BossHealthReadout.format(health, maxHealth);
-        mc.fontRenderer
-            .drawStringWithShadow(text, x + 128 - mc.fontRenderer.getStringWidth(text) / 2, y + 14, 0xFFFFFF);
+        int state = king.getEncounterState();
+        String caption = state == EntitySilentKing.AWAKENING ? local("reviving")
+            : state == EntitySilentKing.RECOVERING ? local("recovering") : null;
+        render(event, "dc-10", king, king.getHealth(), king.getMaxHealth(), true, caption);
     }
 
     public static EntityOldEcho nearest(Minecraft mc) {
@@ -117,13 +62,12 @@ public final class EchoBossOverlay extends Gui {
         for (Object object : mc.theWorld.loadedEntityList) {
             if (!(object instanceof EntityOldEcho)) continue;
             EntityOldEcho echo = (EntityOldEcho) object;
-            if (echo.getEncounterId()
-                .startsWith("echo:r7:")) continue;
+            if (!echo.getKind()
+                .hasBossBar() || !echo.isEntityAlive()
+                || echo.getEncounterState() != EntityOldEcho.COMBAT
+                || echo.isApparition()) continue;
             double d = mc.thePlayer.getDistanceSqToEntity(echo);
-            if (echo.getKind()
-                .hasBossBar() && echo.isEntityAlive()
-                && echo.getEncounterState() == EntityOldEcho.COMBAT
-                && d < distance) {
+            if (d < distance) {
                 distance = d;
                 nearest = echo;
             }
@@ -132,54 +76,131 @@ public final class EchoBossOverlay extends Gui {
     }
 
     public void draw(RenderGameOverlayEvent.Post event, EntityOldEcho echo) {
+        render(
+            event,
+            echo.getKind().code,
+            echo,
+            echo.getHealth(),
+            echo.getMaxHealth(),
+            echo.isMajorBoss(),
+            echo.isMimeticBattle() && echo.awakening() ? local("reviving") : null);
+    }
+
+    private static String local(String key) {
+        return StatCollector.translateToLocal("echo.bar." + key);
+    }
+
+    /** Read the same watched state as the rig. A vulnerability overrides the normal phase advice. */
+    private static String guidance(String code, Entity subject, int phase) {
+        int skill = 0;
+        if (subject instanceof EntitySilentKing) {
+            EntitySilentKing king = (EntitySilentKing) subject;
+            if (king.getEncounterState() == EntitySilentKing.RECOVERING) return local("recovering");
+            if (king.getLockTicks() > 0) return local("shift");
+            if (king.getGuardCount() > 0)
+                return StatCollector.translateToLocalFormatted("echo.bar.shield", king.getGuardCount());
+            if (king.isExposed()) return local(code + ".open");
+            if (king.getMeteorTicks() >= 0) return local("dc-10.cast.3");
+            skill = king.getSkillId();
+        } else if (subject instanceof EntityOldEcho) {
+            EntityOldEcho echo = (EntityOldEcho) subject;
+            if (echo.getPhaseLockTicks() > 0) return local("shift");
+            if (echo.isExposed()) return local(code + ".open");
+            if (echo.hasReinforcedBones()) return local("armor");
+            skill = echo.getSkillId();
+            if (echo.getKind() == EchoKind.DC08 && (skill == 1 || skill == 5)) {
+                if (echo.canInterruptBrood()) return local("interrupt");
+                skill = 0;
+            }
+        }
+        return local(code + (skill > 0 && skill <= 7 ? ".cast." + skill : ".phase." + phase));
+    }
+
+    private void render(RenderGameOverlayEvent.Post event, String code, Entity subject, float hp, float maximum,
+        boolean major, String caption) {
         Minecraft mc = Minecraft.getMinecraft();
-        float maxHealth = echo.getMaxHealth();
-        float health = Math.max(0, Math.min(maxHealth, echo.getHealth()));
-        int layers = (int) Math.ceil(health / 100F);
-        float segment = layers == 0 ? 0 : (health - (layers - 1) * 100) / 100F;
-        int x = (event.resolution.getScaledWidth() - 256) / 2;
-        int y = BossStatus.statusBarTime > 0 ? 42 : 17;
-        int color = layerColor(EchoBossStyle.palette(echo.getKind().code), layers);
+        int width = event.resolution.getScaledWidth();
+        int x = (width - 256) / 2, y = BossStatus.statusBarTime > 0 ? 42 : 17;
+        float health = Math.max(0, Math.min(maximum, hp));
+        int size = major ? BossVitality.LAYER : 100;
+        int layers = BossVitality.layers(health, size);
+        int phase = major && caption == null ? BossVitality.phase(health, maximum) : 0;
+        int color = EchoBossStyle.palette(code);
+        int edge = x + 33 + Math.round(190 * BossVitality.segment(health, size));
+        int accent = brighten(color);
+        if (major && caption == null) caption = guidance(code, subject, phase);
+        if (!major && subject instanceof EntityOldEcho) {
+            EntityOldEcho echo = (EntityOldEcho) subject;
+            int skill = echo.getSkillId();
+            if (skill > 0) caption = StatCollector.translateToLocal(
+                "echo.warning." + code + (echo.getKind() == EchoKind.DI11 && skill == 2 ? ".ring" : ""));
+        }
         try (GlScope scope = new GlScope()) {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            drawRect(x + 32, y + 13, x + 224, y + 23, 0xFF151918);
-            drawRect(x + 33, y + 14, x + 33 + Math.round(190 * segment), y + 22, 0xFF000000 | color);
-            drawRect(x + 33, y + 14, x + 33 + Math.round(190 * segment), y + 16, 0x66FFFFFF);
+            drawRect(x + 30, y + 11, x + 226, y + 24, 0xFF18151A);
+            drawRect(x + 33, y + 12, edge, y + 23, 0xFF000000 | color);
+            drawRect(x + 33, y + 12, edge, y + 14, 0x77FFFFFF);
+            drawRect(x + 33, y + 21, edge, y + 23, 0x4D150B13);
+            if (major) {
+                int total = Math.round(182 * health / Math.max(1, maximum));
+                drawRect(x + 37, y + 25, x + 219, y + 28, 0xFF1C171D);
+                drawRect(x + 37, y + 25, x + 37 + total, y + 28, 0xFF000000 | accent);
+                for (int i = 1; i < 4; i++) {
+                    int gate = x + 37 + Math.round(182 * i / 4F);
+                    drawRect(gate - 1, y + 24, gate + 1, y + 29, 0xFF261B23);
+                }
+            }
+            GL11.glEnable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, 1);
             mc.getTextureManager()
-                .bindTexture(EchoBossStyle.frame(echo.getKind().code));
+                .bindTexture(EchoBossStyle.frame(code));
             func_152125_a(x, y, 0, 0, 256, 40, 256, 40, 256, 40);
-            drawHealth(mc, x, y, health, maxHealth);
-            String name = "(" + net.minecraft.util.StatCollector.translateToLocal("echo.name.prefix")
-                + ")"
-                + net.minecraft.util.StatCollector.translateToLocal("echo.name." + echo.getKind().code);
-            if (!echo.getKind()
-                .isHeavy()) {
-                String count = "×" + layers;
-                int countWidth = mc.fontRenderer.getStringWidth(count);
-                int cx = Math.max(4, Math.min(x + 260, event.resolution.getScaledWidth() - countWidth - 4));
-                drawRect(cx - 2, y + 12, cx + countWidth + 2, y + 24, 0xCC151918);
-                mc.fontRenderer.drawStringWithShadow(count, cx, y + 14, 0xE9D7AD);
+            String name = StatCollector.translateToLocal("echo.name." + code);
+            if (!major) name = "(" + StatCollector.translateToLocal("echo.name.prefix") + ") " + name;
+            centered(
+                mc,
+                BossSkillVisuals.title(subject, code, name),
+                x + 128,
+                y - 11,
+                Math.min(width - 14, 234),
+                accent,
+                true);
+            if (health != lastHealth || maximum != lastMax) {
+                readout = BossHealthReadout.format(health, maximum);
+                lastHealth = health;
+                lastMax = maximum;
             }
-            name = "§l" + name + "§r";
-            mc.fontRenderer.drawStringWithShadow(
-                name,
-                (event.resolution.getScaledWidth() - mc.fontRenderer.getStringWidth(name)) / 2,
-                y - 9,
-                0xE9D7AD);
-            BossSkillVisuals.draw(echo, event.resolution.getScaledWidth(), x, y);
-            if (echo.getSkillId() != 0) {
-                String caption = net.minecraft.util.StatCollector
-                    .translateToLocal("echo.warning." + echo.getKind().code);
-                caption = "§l" + caption + "§r";
-                mc.fontRenderer.drawStringWithShadow(
-                    caption,
-                    (event.resolution.getScaledWidth() - mc.fontRenderer.getStringWidth(caption)) / 2,
-                    y + 31,
-                    0xCCA977);
-            }
+            centered(mc, readout, x + 128, y + 14, 126, 0xFFFFFF, false);
+            if (phase > 0) mc.fontRenderer.drawStringWithShadow(PHASE[phase], x + 39, y + 14, 0xFFFBED);
+            String count = "×" + layers;
+            mc.fontRenderer
+                .drawStringWithShadow(count, x + 217 - mc.fontRenderer.getStringWidth(count), y + 14, 0xFFFFFF);
+            if (caption != null) centered(mc, caption, x + 128, y + 35, Math.min(width - 14, 314), 0xFFF0CE, true);
+        }
+    }
+
+    private static int brighten(int color) {
+        return 0x7F7F7F + ((color & 0xFEFEFE) >> 1);
+    }
+
+    private static void centered(Minecraft mc, String text, int cx, int y, int available, int color, boolean backing) {
+        int width = mc.fontRenderer.getStringWidth(text);
+        float scale = Math.min(1, (float) available / Math.max(1, width));
+        int half = (int) Math.ceil(width * scale / 2);
+        if (backing) drawRect(cx - half - 4, y - 2, cx + half + 4, y + 11, 0xC9121016);
+        if (scale == 1) {
+            mc.fontRenderer.drawStringWithShadow(text, cx - half, y, color);
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(cx, y, 0);
+            GL11.glScalef(scale, scale, 1);
+            mc.fontRenderer.drawStringWithShadow(text, -width / 2, 0, color);
+        } finally {
+            GL11.glPopMatrix();
         }
     }
 }

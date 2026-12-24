@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "di-10",
+  "skills": [
+    {
+      "clip": "attack",
+      "duration": 40,
+      "cooldown": 47,
+      "range": 4.9,
+      "events": [
+        {"at": 20, "type": "damage", "shape": "cone", "radius": 5.1, "amount": 8, "knockback": 0.58}
+      ]
+    }
+  ]
+}

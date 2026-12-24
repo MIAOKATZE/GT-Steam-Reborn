@@ -22,8 +22,8 @@
       "name": "五口错拍扑咬",
       "clip": "brood_bite",
       "duration": 28,
-      "cooldown": 42,
-      "range": 1.15,
+      "cooldown": 29,
+      "range": 1.75,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -69,11 +69,9 @@
           "at": 13,
           "type": "damage",
           "shape": "cone",
-          "anchor": "self",
-          "radius": 1.15,
+          "radius": 1.95,
           "amount": 3,
-          "knockback": 0.08,
-          "angle": 100
+          "knockback": 0.08
         },
         {
           "at": 14,
@@ -141,10 +139,5 @@
   "runtime": {
     "hitbox_width": 0.75,
     "hitbox_height": 0.5
-  },
-  "notes": [
-    "R2模型、behavior及独立弹已制作；只经数值、Blender与离线目检，未声称Forge实机通过。",
-    "所有clip.speed=1，事件时间是20Hz游戏tick；offset遵从公共ActionContext世界轴加法。",
-    "五虫错拍动作共用一次锥形伤害，不把五个视觉个体当五个实体或重复五次命中。"
-  ]
+  }
 }

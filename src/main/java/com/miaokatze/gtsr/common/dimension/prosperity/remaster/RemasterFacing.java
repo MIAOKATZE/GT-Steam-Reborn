@@ -73,7 +73,19 @@ public final class RemasterFacing {
         return (float) (Math.atan2(-(tx - x), tz - z) * 180 / Math.PI);
     }
 
-    public static int nodeMeta(RemasterSite site, JsonObject node, int authoredMeta) {
+    public static int nodeMeta(RemasterSite site, JsonObject node) {
+        // A sealed chest stores its route-derived direction. Old sites keep that direction even
+        // in ungenerated chunks so admission and subsequent validation use the same rule.
+        if (site.originalSpawners) {
+            JsonObject original = RemasterCatalog.descriptor(site.prefab, site.variant)
+                .getAsJsonObject("originalChestFacings");
+            if (original != null) {
+                JsonElement facing = original.get(
+                    node.get("id")
+                        .getAsString());
+                if (facing != null) return facing.getAsInt();
+            }
+        }
         if (node.has("facing") && !node.has("yaw")
             && node.get("facing")
                 .isJsonPrimitive()

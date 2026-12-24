@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "code": "dr-15",
+  "skills": [
+    {
+      "clip": "mark",
+      "duration": 32,
+      "cooldown": 65,
+      "range": 16,
+      "events": [
+        {"at": 17, "type": "damage", "shape": "line", "radius": 0.85, "amount": 3, "effect": "weakness", "duration": 66}
+      ]
+    }
+  ]
+}

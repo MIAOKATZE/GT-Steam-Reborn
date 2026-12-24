@@ -22,8 +22,8 @@
       "name": "轨缚引潮",
       "clip": "attack",
       "duration": 28,
-      "cooldown": 100,
-      "range": 6,
+      "cooldown": 76,
+      "range": 6.25,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -68,15 +68,11 @@
         {
           "at": 12,
           "type": "pull",
-          "anchor": "self",
-          "offset": [
-            0,
-            2.5,
-            0
-          ],
-          "radius": 6.25,
-          "strength": 0.11,
-          "duration": 8
+          "shape": "ring",
+          "radius": 6.5,
+          "inner": 2.4,
+          "strength": 0.085,
+          "duration": 4
         },
         {
           "at": 16,
@@ -100,30 +96,12 @@
         {
           "at": 16,
           "type": "damage",
-          "shape": "sphere",
-          "anchor": "self",
-          "offset": [
-            0,
-            2.5,
-            0
-          ],
-          "radius": 6.25,
+          "shape": "ring",
+          "radius": 6.5,
           "amount": 8,
-          "knockback": 0
-        },
-        {
-          "at": 16,
-          "type": "status",
+          "inner": 2.4,
           "effect": "slowness",
-          "anchor": "self",
-          "offset": [
-            0,
-            2.5,
-            0
-          ],
-          "radius": 6.25,
-          "duration": 40,
-          "amplifier": 0
+          "duration": 24
         },
         {
           "at": 22,
@@ -168,11 +146,5 @@
       ]
     }
   ],
-  "projectiles": [],
-  "notes": [
-    "出生为暗核五级凝结、三轨依次捕获；不使用透明淡入。",
-    "attack第12tick拉拽8tick，第16tick脉冲伤害8并缓慢I；服务端白名单与限速交公共WorldActions。",
-    "HP300保留原名单锚值；宿主需检查1.7.10属性上限并接healthConfigurator。",
-    "仅完成实际资源、Blender读盘、局部schema及视觉检查；未声称Forge编译或Minecraft实机。"
-  ]
+  "projectiles": []
 }

@@ -425,21 +425,23 @@ public final class HistoryProgress {
         save(p, n);
         if (bit < 5) award(p, "watch" + bit);
         else award(p, bit == 5 ? "foundry" : "hive");
-        if (bit == 5 || bit == 6) majorBossDefeated(p, kind.code);
         if ((bits & 31) == 31) award(p, "fiveWatches");
         LoreNetwork.send((EntityPlayerMP) p, false);
     }
 
-    /** Only existing accepted-death hooks may call this. Future boss identities stay pending. */
+    /** Only accepted-death hooks may call this. Persist the actual species even for a renamed stat. */
     public static void majorBossDefeated(EntityPlayer player, String code) {
-        if (!valid(player) || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)
-            || !ProsperityAchievements.earnable("defeat." + code)) return;
+        if (!valid(player) || !(player.worldObj.provider instanceof WorldProviderProsperityRuins) || code == null)
+            return;
+        String id = ProsperityAchievements.defeatId(code);
+        if (!ProsperityAchievements.earnable(id)) return;
         NBTTagCompound n = data(player);
         Set<String> bosses = strings(n, "catalogBossDeaths");
-        bosses.add(code);
-        storeStrings(n, "catalogBossDeaths", bosses);
-        save(player, n);
-        award(player, "defeat." + code);
+        if (bosses.add(code)) {
+            storeStrings(n, "catalogBossDeaths", bosses);
+            save(player, n);
+        }
+        award(player, id);
     }
 
     /** Caller must prove the real event; first returns true exactly once per persisted player. */

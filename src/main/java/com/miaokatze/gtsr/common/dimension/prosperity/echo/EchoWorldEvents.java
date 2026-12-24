@@ -230,7 +230,7 @@ public final class EchoWorldEvents {
         apparition.setHomeYaw(90);
         if (!world.spawnEntityInWorld(apparition)) return false;
         data.ritual(site.id(), now);
-        world.playSoundEffect(x + .5, site.y + 1, z + .5, "portal.travel", .65F, .65F);
+        world.playSoundEffect(x + .5, site.y + 1, z + .5, "gtsr:entity.do-01.birth", 1.25F, .9F);
         return true;
     }
 

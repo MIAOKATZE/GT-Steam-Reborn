@@ -4,7 +4,6 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
@@ -32,8 +31,10 @@ public final class EncounterEntityRenderer extends Render {
         if (asset == null) return;
         String clip = "idle";
         double time = entity.ticksExisted + partial;
+        double form = -1;
         if (entity instanceof EntitySilentKing) {
             EntitySilentKing king = (EntitySilentKing) entity;
+            form = BossRigMotion.formTick(king.getCombatPhase(), king.getLockTicks(), partial);
             int state = king.getEncounterState();
             time = king.getVisualPhaseTicks() + partial;
             if (state == 0) {
@@ -47,34 +48,30 @@ public final class EncounterEntityRenderer extends Render {
                 time = king.getDeathAnimationTicks() + partial;
             } else if (state == 2) {
                 int skill = king.getSkillId();
-                int recent = BossSkillVisuals.recentMask(king);
-                if (skill == 0 && king.getMeteorTicks() >= 0) {
-                    clip = "crown_gaze";
-                    time = Math
-                        .min(88, (king.getMeteorTicks() + partial) * 120D / EntitySilentKing.METEOR_IMPACT_TICKS);
+                if (king.isExposed()) {
+                    clip = "exposed";
                 } else if (skill != 0) {
-                    clip = skill == 2 || skill == 4 ? "sound_vacuum" : "silent_edict";
-                    double attack = king.getSkillTicks() + partial;
-                    time = attack < EntitySilentKing.GRAVITY_WINDUP_TICKS
-                        ? attack * 24 / EntitySilentKing.GRAVITY_WINDUP_TICKS
-                        : Math.min(72, 24 + (attack - EntitySilentKing.GRAVITY_WINDUP_TICKS) * 2.4);
-                } else if ((recent & 10) != 0) {
-                    clip = "sound_vacuum";
-                    time = (entity.ticksExisted + partial) % 80;
+                    clip = BossRigMotion.kingClip(skill);
+                    time = king.getSkillTicks() + partial;
+                } else if (king.getMeteorTicks() >= 0) {
+                    clip = "crown_gaze";
+                    time = king.getMeteorTicks() + partial;
                 }
-
             }
         } else if (entity instanceof EntityResidualOathguard) {
             EntityResidualOathguard guard = (EntityResidualOathguard) entity;
             if (guard.getHealth() <= 0) {
                 clip = "death";
                 time = Math.min(48, guard.getDeathAnimationTicks() + partial);
-            } else if (guard.getEncounterState() == 1 && guard.getVisualPhaseTicks() < 25) {
-                clip = "attack";
-                time = (guard.getVisualPhaseTicks() + partial) * 1.2;
             } else
-                if ((guard.getEncounterState() == 1 || guard.getEncounterState() == 2) && guard.limbSwingAmount > 0.02F)
-                    clip = "walk";
+                if (guard.getEncounterState() == 1 && guard.getVisualPhaseTicks() < EntityResidualOathguard.RECOVERED) {
+                    clip = "attack";
+                    double swing = guard.getVisualPhaseTicks() + partial;
+                    int strike = EntityResidualOathguard.WINDUP;
+                    time = swing < strike ? swing * 15 / strike
+                        : 15 + (swing - strike) * 15 / (EntityResidualOathguard.RECOVERED - strike);
+                } else if ((guard.getEncounterState() == 1 || guard.getEncounterState() == 2)
+                    && guard.limbSwingAmount > 0.02F) clip = "walk";
         }
         try (GlScope scope = new GlScope()) {
             GL11.glTranslated(x, y, z);
@@ -85,13 +82,14 @@ public final class EncounterEntityRenderer extends Render {
                         : yaw;
             GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
-            int light = entity.getBrightnessForRender(partial);
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);
+            RigAsset.light(entity.getBrightnessForRender(partial), entity instanceof EntitySilentKing);
             asset.render(
                 clip,
                 time,
                 ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase) entity)
-                    .getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(entity, partial));
+                    .getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(entity, partial),
+                form,
+                asset.texture);
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {

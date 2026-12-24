@@ -22,8 +22,8 @@
       "name": "接雷爪探噬",
       "clip": "attack",
       "duration": 28,
-      "cooldown": 72,
-      "range": 3.2,
+      "cooldown": 56,
+      "range": 3.6,
       "weight": 2,
       "movement_lock": true,
       "events": [
@@ -67,21 +67,6 @@
         },
         {
           "at": 13,
-          "type": "damage",
-          "shape": "cone",
-          "anchor": "self",
-          "offset": [
-            0,
-            1.8,
-            0
-          ],
-          "radius": 3.2,
-          "amount": 8,
-          "knockback": 0.25,
-          "angle": 100
-        },
-        {
-          "at": 13,
           "type": "vfx",
           "effect": "shards",
           "anchor": "self",
@@ -98,6 +83,14 @@
             0.68,
             0.62
           ]
+        },
+        {
+          "at": 13,
+          "type": "damage",
+          "shape": "cone",
+          "radius": 3.85,
+          "amount": 8,
+          "knockback": 0.25
         },
         {
           "at": 20,
@@ -125,8 +118,8 @@
       "name": "雷囊环震",
       "clip": "lightning",
       "duration": 44,
-      "cooldown": 160,
-      "range": 4,
+      "cooldown": 96,
+      "range": 6,
       "weight": 1,
       "movement_lock": true,
       "events": [
@@ -189,34 +182,6 @@
         },
         {
           "at": 22,
-          "type": "damage",
-          "shape": "sphere",
-          "anchor": "self",
-          "offset": [
-            0,
-            1,
-            0
-          ],
-          "radius": 3.2,
-          "amount": 10,
-          "knockback": 0.4
-        },
-        {
-          "at": 22,
-          "type": "status",
-          "effect": "slowness",
-          "anchor": "self",
-          "offset": [
-            0,
-            1,
-            0
-          ],
-          "radius": 3.2,
-          "duration": 30,
-          "amplifier": 0
-        },
-        {
-          "at": 22,
           "type": "vfx",
           "effect": "ring",
           "anchor": "self",
@@ -233,6 +198,17 @@
             0.89,
             0.83
           ]
+        },
+        {
+          "at": 22,
+          "type": "damage",
+          "shape": "ring",
+          "radius": 6.25,
+          "amount": 9,
+          "inner": 2.6,
+          "knockback": 0.35,
+          "effect": "slowness",
+          "duration": 26
         },
         {
           "at": 34,
@@ -277,10 +253,5 @@
       ]
     }
   ],
-  "projectiles": [],
-  "notes": [
-    "根部不移动；出生为茎节按序舒展、雷囊呼吸与三爪张开。无独立投射物。",
-    "雷囊环震默认可施放，尚不受充能资源门控；外部破碎雷回血、短暂狂暴须宿主服务端接入，不以视觉lightning动画冒充回血实现。",
-    "接雷爪伤害在13tick，雷囊环震在22tick；死亡52帧/0.8=65tick。详见R2_接线说明.md。"
-  ]
+  "projectiles": []
 }

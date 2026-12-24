@@ -84,7 +84,10 @@ public final class EchoCombatProjectile extends Entity
             setPosition(posX + motionX, posY + motionY, posZ + motionZ);
             return;
         }
-        if (--life <= 0 || owner == null || !owner.isEntityAlive() || owner.getKind() == EchoKind.DO02) {
+        if (--life <= 0 || owner == null
+            || !owner.isEntityAlive()
+            || owner.getPhaseLockTicks() > 0
+            || owner.getKind() == EchoKind.DO02) {
             setDead();
             return;
         }
@@ -125,7 +128,7 @@ public final class EchoCombatProjectile extends Entity
     }
 
     private boolean valid(EntityPlayer p) {
-        return p.isEntityAlive() && !p.capabilities.isCreativeMode;
+        return p.isEntityAlive() && !p.capabilities.isCreativeMode && !p.capabilities.disableDamage;
     }
 
     private void detonate() {
@@ -136,7 +139,13 @@ public final class EchoCombatProjectile extends Entity
             16,
             getPalette(),
             new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, blastRadius, 0));
-        worldObj.playSoundEffect(posX, posY, posZ, "gtsr:echo.projectile.explode", 1, .8F);
+        worldObj.playSoundEffect(
+            posX,
+            posY,
+            posZ,
+            "gtsr:echo.projectile.explode",
+            owner != null && owner.getKind() == EchoKind.DC08 ? .28F : .8F,
+            .8F);
         for (Object object : worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
             if (!valid(p) || p.getDistanceSq(posX, posY, posZ) > blastRadius * blastRadius) continue;
@@ -146,6 +155,7 @@ public final class EchoCombatProjectile extends Entity
             if (worldObj.rayTraceBlocks(origin, head) != null) continue;
             boolean accepted = BossCombatEffects
                 .hit(owner, p, DamageSource.causeIndirectMagicDamage(this, owner), damage);
+            if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0) break;
             if (accepted && owner.getKind() == EchoKind.DC08 && getPalette() == 3) {
                 // The second typed hit must pass the vanilla hurt-resistance gate independently.
                 int resistance = p.hurtResistantTime;
