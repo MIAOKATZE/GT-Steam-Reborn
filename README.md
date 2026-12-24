@@ -31,7 +31,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.68`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.68) |
+| **Source version** | [`v2.2.70`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.70) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |

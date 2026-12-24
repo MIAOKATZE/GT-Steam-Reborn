@@ -31,7 +31,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.2.68`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.68) |
+| **源码版本** | [`v2.2.70`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.70) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
