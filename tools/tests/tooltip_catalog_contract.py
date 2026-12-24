@@ -10,6 +10,7 @@ import os
 import json
 import re
 import subprocess
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'build/rc2-tooltip-contract'
@@ -380,14 +381,22 @@ assert sum(m['phase'] == 'fluid' for m in ledger['materials']) == 47
 assert sum(m['phase'] == 'gas' for m in ledger['materials']) == 10
 
 languages = []
+trophy_lines = {f'item.prosperity.{item}.{part}'
+                for item, parts in (('mimetic_fragment', ('source', 'use', 'effect')),
+                                    ('heterogeneous_core', ('source',)))
+                for part in parts}
 for locale in ('zh_CN', 'en_US'):
     entries = {}
     for line in (ROOT / f'src/main/resources/assets/gtsr/lang/{locale}.lang').read_text(encoding='utf-8').splitlines():
-        if line.startswith('gtsr.tooltip.catalog.'):
+        if line.startswith('gtsr.tooltip.catalog.') or line.partition('=')[0] in trophy_lines:
             key, value = line.split('=', 1)
             assert key not in entries, f'duplicate {locale}: {key}'
             assert value.strip(), f'empty {locale}: {key}'
+            if key in trophy_lines:
+                # Vanilla item tooltips do not wrap the lines supplied by addInformation.
+                assert sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in value) <= 48, (locale, key)
             entries[key] = value
+    assert trophy_lines <= entries.keys(), (locale, trophy_lines - entries.keys())
     languages.append(entries)
 assert languages[0].keys() == languages[1].keys()
 assert all(f'gtsr.tooltip.catalog.air.{route}.{field}' in languages[0]

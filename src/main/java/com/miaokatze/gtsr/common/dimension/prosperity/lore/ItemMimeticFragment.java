@@ -41,6 +41,11 @@ final class ItemMimeticFragment extends Item {
     @SideOnly(Side.CLIENT)
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-        lines.add(StatCollector.translateToLocal(getUnlocalizedName() + ".source"));
+        String key = getUnlocalizedName();
+        lines.add(StatCollector.translateToLocal(key + ".source"));
+        if (this == LoreRegistry.mimeticFragment) {
+            lines.add(StatCollector.translateToLocal(key + ".use"));
+            lines.add(StatCollector.translateToLocal(key + ".effect"));
+        }
     }
 }
