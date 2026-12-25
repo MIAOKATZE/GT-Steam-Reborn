@@ -7,6 +7,7 @@ import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.
 
 import java.io.File;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -54,9 +55,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrati
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
-import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -91,7 +92,8 @@ public final class RoyalFilmFixture {
     private EntityOtherPlayerMP eye;
     private FileChannel raw;
     private ByteBuffer pixels;
-    private Field shadow;
+    private Field tileSample;
+    private Method tileScale;
     private final List<RoyalTake> queue = new ArrayList<>();
     private RoyalTake current;
     private Path folder;
@@ -181,11 +183,11 @@ public final class RoyalFilmFixture {
         append(
             "frames",
             "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY"
-                + "\tsurfaces\ttiles\tlifted\tmaxLift");
+                + "\tsurfaces\ttiles\tlifted\tmaxLift\tblockVertices");
         append(
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
-                + "\tbossX\tbossY\tbossZ\texposure\tshots");
+                + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
 
@@ -216,11 +218,11 @@ public final class RoyalFilmFixture {
         z = anchor[2];
         boolean king = scene.arena == RaidArena.Arena.KING;
         markX = x + (king ? -13.5 : -1.5);
-        markZ = z + (king ? 3.5 : -19.5);
+        markZ = z + (king ? 3.5 : scene.hive() ? 22.5 : -19.5);
         if (king) report.put("court", anchor);
         // As in RaidServer, walk out of AngerMod's arrival protection before staging a hit.
-        TestLabCommand.transfer(actor, court, markX + (king ? -10 : 10), deck + 1, markZ, -83, -14);
-        TestLabCommand.transfer(actor, court, markX, deck + 1, markZ, king ? -102 : -6, -14);
+        TestLabCommand.transfer(actor, court, markX + (king ? -10 : scene.hive() ? 7 : 10), deck + 1, markZ, -83, -14);
+        TestLabCommand.transfer(actor, court, markX, deck + 1, markZ, king ? -102 : scene.hive() ? -175 : -6, -14);
         arrived = true;
         actor.addPotionEffect(new PotionEffect(Potion.resistance.id, 36000, 3, true));
         // The last upheaval alone can do four 18 HP hits through resistance IV.
@@ -364,8 +366,8 @@ public final class RoyalFilmFixture {
         if (elapsed == 0) {
             require(!actor.capabilities.disableDamage && !actor.capabilities.isCreativeMode, "Protected actor");
             require(
-                current.qlzAt < 0 ? actor.getHeldItem() == null
-                    : PortableWeapons.kind(actor.getHeldItem()) == WeaponKind.QLZ04,
+                current.weapon() == null ? actor.getHeldItem() == null
+                    : PortableWeapons.kind(actor.getHeldItem()) == current.weapon(),
                 "Wrong held item");
             require(Math.abs(actor.boundingBox.minY - surface()) < .125, "Not standing on the deck " + location());
             scene.cast(current, actor);
@@ -394,10 +396,16 @@ public final class RoyalFilmFixture {
                 scene.boss.posY,
                 scene.boss.posZ,
                 scene.exposure(),
-                RaidRange.serial(actor) - serial));
+                RaidRange.serial(actor) - serial,
+                scene.initialBrood(),
+                scene.pending(),
+                scene.target,
+                scene.warning(),
+                scene.targetHealth()));
         if (++elapsed > current.end) {
             require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
-            if (current.qlzAt >= 0) require(RaidRange.serial(actor) > serial, "QLZ did not fire");
+            if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
+            if (current.breakVoice != 0) require(scene.targetHealth() <= 0, "Singer survived");
             System.out.println("ROYAL END " + take);
             take = 0;
         }
@@ -420,7 +428,7 @@ public final class RoyalFilmFixture {
         require(y >= deck - 1 && y <= deck + 1, "Missing court floor " + location());
         scene.reset(current);
         // A roaming DR-01 can knock the actor off the mark during warmup. Leave summoned units and the fight intact.
-        if (scene.arena == RaidArena.Arena.FOUNDRY) {
+        if (scene.arena == RaidArena.Arena.FOUNDRY || scene.hive()) {
             AxisAlignedBB area = AxisAlignedBB
                 .getBoundingBox(markX - 22, y - 3, markZ - 22, markX + 22, y + 4, markZ + 22);
             int cleared = 0;
@@ -439,11 +447,11 @@ public final class RoyalFilmFixture {
         }
         require(emptySlot >= 0, "Need a free hotbar slot");
         serial = RaidRange.serial(actor);
-        if (current.qlzAt >= 0) {
+        if (current.weapon() != null) {
             int ammo = 9;
             while (ammo < 36 && actor.inventory.getStackInSlot(ammo) != null) ammo++;
             require(ammo < 36, "Need an empty ammunition slot");
-            int id = WeaponKind.QLZ04.id;
+            int id = current.weapon().id;
             actor.inventory.setInventorySlotContents(ammo, new ItemStack(PortableWeapons.ammo[id]));
             actor.inventory.setInventorySlotContents(emptySlot, new ItemStack(PortableWeapons.weapons[id]));
             actor.inventoryContainer.detectAndSendChanges();
@@ -555,7 +563,7 @@ public final class RoyalFilmFixture {
         if (seen != take) {
             seen = take;
             warm = 0;
-            if (current.qlzAt >= 0) {
+            if (current.weapon() != null) {
                 focus = mc.inGameHasFocus;
                 scripted = true;
             }
@@ -564,13 +572,13 @@ public final class RoyalFilmFixture {
         if (scripted) {
             // As at the firing range, let the game handle reload, firing, recoil, networking and sound.
             mc.inGameHasFocus = false;
-            boolean equipped = PortableWeapons.kind(mc.thePlayer.getHeldItem()) == WeaponKind.QLZ04;
+            boolean equipped = PortableWeapons.kind(mc.thePlayer.getHeldItem()) == current.weapon();
             if (equipped) {
                 Snapshot snapshot = PortableWeaponClient.snapshot(mc.thePlayer);
                 boolean reload = ready != seen && warm % 30 == 8 && (snapshot == null || snapshot.magazine == 0);
                 WeaponNetwork.sendControls(
                     emptySlot,
-                    cast >= current.qlzAt && cast < current.qlzAt + 3,
+                    current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
                     false,
                     reload,
                     false,
@@ -593,6 +601,20 @@ public final class RoyalFilmFixture {
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
         RoyalTake.press(mc.gameSettings, inputs);
+    }
+
+    private boolean singerAim() {
+        // Use the selected client's tracked target. No entity writes, teleports, artificial damage or forced removal.
+        int open = 28 + 12 * (current.breakVoice - 1);
+        if (cast < open - 10 || cast >= open + 15 || scene.target < 0) return false;
+        if (!(mc.theWorld.getEntityByID(scene.target) instanceof EntityOldEcho child) || !child.isEntityAlive())
+            return false;
+        double dx = child.posX - mc.thePlayer.posX;
+        double dz = child.posZ - mc.thePlayer.posZ;
+        double dy = child.boundingBox.minY + .5 * child.height - mc.thePlayer.posY - mc.thePlayer.getEyeHeight();
+        mc.thePlayer.rotationYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90);
+        mc.thePlayer.rotationPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        return child.hiveVoice() == current.breakVoice && cast >= open + 3;
     }
 
     private void sideCamera() {
@@ -655,6 +677,7 @@ public final class RoyalFilmFixture {
             String key = event.result.getPositionedSoundLocation()
                 .toString();
             if (!key.startsWith("gtsr:king.") && !key.startsWith("gtsr:colossus.")
+                && !key.startsWith("gtsr:hive.")
                 && !(scripted && key.startsWith("gtsr:"))) return;
             append(
                 "sounds",
@@ -664,9 +687,11 @@ public final class RoyalFilmFixture {
         }
     }
 
-    // Read after RenderWorldLast. A nonzero shadow records an accepted block lift, not just a requested wave.
+    // Read after RenderWorldLast. Only submitted vertices prove a draw. Some styles do not emit shadows.
     private String blockMotion() throws ReflectiveOperationException {
         Map<?, ?> active = (Map<?, ?>) TestLabReflect.field(CombatEffects.receiver, "active");
+        int vertices = active.isEmpty() ? 0
+            : (int) TestLabReflect.field(TestLabReflect.field(CombatEffects.receiver, "blocks"), "used");
         int surfaces = 0, tiles = 0, lifted = 0;
         double peak = 0;
         for (Object effect : active.values()) {
@@ -676,14 +701,21 @@ public final class RoyalFilmFixture {
             Object[] samples = (Object[]) TestLabReflect.field(surface, "tiles");
             int size = (int) TestLabReflect.field(surface, "size");
             tiles += size;
+            if (vertices == 0) continue;
+            double age = (double) TestLabReflect.field(surface, "emittedAge");
+            if (!Double.isFinite(age)) continue;
             for (int i = 0; i < size; i++) {
-                if (shadow == null) shadow = TestLabReflect.findField(samples[i], "shadow");
-                double height = shadow.getDouble(samples[i]);
+                if (tileSample == null) {
+                    tileSample = TestLabReflect.findField(samples[i], "sample");
+                    tileScale = TestLabReflect.method(samples[i], "scale", double.class);
+                }
+                if ((double) tileScale.invoke(samples[i], age) <= 0) continue;
+                double height = ((BlockMotionSample) tileSample.get(samples[i])).motion.lift();
                 if (height > 0) lifted++;
                 peak = Math.max(peak, height);
             }
         }
-        return row(surfaces, tiles, lifted, peak);
+        return row(surfaces, tiles, lifted, peak, surfaces == 0 ? 0 : vertices);
     }
 
     public void render(boolean before) throws Exception {

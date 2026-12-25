@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -38,7 +39,13 @@ final class BattlePulse {
         RAM(2.21F, .053F, 1.38F),
         STEP(1.46F, .098F, .31F),
         SHEAR(.85F, .026F, 1.04F),
-        VISE(-1.67F, .041F, .62F);
+        VISE(-1.67F, .041F, .62F),
+        BROOD(1.38F, -.06F, .34F),
+        POD(1.85F, .081F, .44F),
+        WING(.91F, .021F, 1.55F),
+        SILK(-1.32F, 0, .61F),
+        ANSWER(-1.08F, 0, .26F),
+        CHOIR(2.57F, -.085F, 0);
 
         final float lens, lift, bank;
 
@@ -141,6 +148,27 @@ final class BattlePulse {
             default -> .89;
         };
         ground((float) Math.min(1, proximity * weight), bearing, accent);
+    }
+
+    /** Each live reply briefly draws the lens in. Only the mother's closing note releases it. */
+    void hive(int skill, int beat, double proximity, double bearing) {
+        if (proximity <= 0 || HiveClock.contact(skill, beat) < 0) return;
+        Accent accent = switch (skill) {
+            case 1, 5, 7, 8 -> Accent.BROOD;
+            case 6 -> beat < 2 ? Accent.WING : Accent.POD;
+            case 9 -> beat < 4 ? Accent.SILK : Accent.POD;
+            case HiveClock.CHORUS -> beat == 0 || beat == HiveClock.FINAL ? Accent.CHOIR : Accent.ANSWER;
+            default -> Accent.POD;
+        };
+        double weight = switch (accent) {
+            case BROOD -> .54 + .06 * beat;
+            case WING -> .84;
+            case SILK -> .76;
+            case ANSWER -> .45 + .045 * beat;
+            case CHOIR -> beat == 0 ? .65 : 1;
+            default -> .78;
+        };
+        ground((float) Math.min(1, weight * proximity), bearing, accent);
     }
 
     // The shoulder must actually reach the player. No camera hit at the start of an untravelled lane.

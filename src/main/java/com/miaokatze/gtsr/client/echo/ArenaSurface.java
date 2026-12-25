@@ -70,6 +70,7 @@ final class ArenaSurface {
     }
 
     private boolean inside(CombatGeometry g, int skill, double x, double y, double z) {
+        if (style == Style.HIVE && Math.abs(y - g.y) > 1) return false;
         if (style != Style.ROYAL || skill != EntitySilentKing.SKILL_SHOCK || g.shape != CombatGeometry.CIRCLE)
             return g.contains(x, y, z);
         // Match the server's three-block offset from the six-wide body, including its rounded corners.
@@ -120,6 +121,9 @@ final class ArenaSurface {
         if (g.radius <= 0 || Math.abs(ey - g.y) > RANGE) return;
         boolean lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
         boolean forge = style == Style.FOUNDRY;
+        boolean hive = style == Style.HIVE;
+        boolean silk = hive && skill == 9 && lane;
+        boolean clutch = hive && (skill == 7 || skill == 8);
         boolean charge = lane && forge && skill == 2;
         boolean throne = style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE;
         boolean crush = style == Style.ROYAL && skill == EntitySilentKing.SKILL_ECHO;
@@ -149,7 +153,7 @@ final class ArenaSurface {
             : crush || meteor || domain || orbit || seal || verdict || pull != null ? 32
                 : Math.min(tiles.length, ordinary);
         // Four concurrent seals, with the previous strike still settling for part of the windup.
-        int cap = forge && (skill == 6 || skill == 8) ? Math.min(tiles.length, ordinary / 2)
+        int cap = silk || forge && (skill == 6 || skill == 8) ? Math.min(tiles.length, ordinary / 2)
             : verdict ? Math.min(tiles.length, ordinary >= 20 ? 8 : 4)
                 : edict ? Math.min(12, tiles.length) : tiles.length;
         candidate: for (int i = 0; i < count && probes < cap; i++) {
@@ -168,7 +172,12 @@ final class ArenaSurface {
                 x = (int) Math.floor(g.x + forwardX * along + forwardZ * across);
                 z = (int) Math.floor(g.z + forwardZ * along - forwardX * across);
             } else {
-                if (forge) {
+                if (silk) {
+                    double border = (1.5 + noise) / (2 * g.radius);
+                    v = (sequence & 1) == 0 ? 1 - border : border;
+                } else if (clutch) {
+                    v = .39 + .29 * noise;
+                } else if (forge) {
                     if (charge) {
                         // Two staggered wheel tracks. Probe the entire course just once, then wake only swept tiles.
                         u = (.5 + (i / 2 * 7) % 18) / 18;
@@ -224,7 +233,18 @@ final class ArenaSurface {
             if (tile == null) continue;
             tile.dx = lane ? g.tx - g.x : dx;
             tile.dz = lane ? g.tz - g.z : dz;
-            if (forge) {
+            if (hive) {
+                if (skill == 6 && direction < 2 && g.inner > 0) {
+                    double sign = direction == 0 ? -1 : 1;
+                    tile.dx = -dz * sign;
+                    tile.dz = dx * sign;
+                } else if (lane) tile.normal(g, Math.signum(v - .5));
+                double front = lane ? Math.abs(v - .5) * 2 : skill == 5 ? 1 - v : v;
+                tile.start = 1 + 2 * front;
+                tile.end = tile.start + (silk ? 3 : clutch ? 6 : 5);
+                tile.height = (silk ? .14 : clutch ? .45 : skill == 6 ? .39 : lane ? .19 : .28) * (.67 + .33 * noise);
+                tile.angle = tile.height * 26;
+            } else if (forge) {
                 tile.forged = true;
                 tile.waiting = charge;
                 double front = lane ? u : v;
@@ -409,10 +429,6 @@ final class ArenaSurface {
 
         private void tune(Style style, double strength) {
             switch (style) {
-                case HIVE:
-                    height = .85 * strength;
-                    angle = 10;
-                    break;
                 case ROYAL:
                     height = .64;
                     angle = 11;

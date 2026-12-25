@@ -94,6 +94,33 @@ class ArenaSurfaceTest {
     }
 
     @Test
+    void wingRingsDriveOppositeTangentsAndSilkKeepsTheGapClear() {
+        CombatGeometry ring = new CombatGeometry(CombatGeometry.RING, 0, 84, 0, 0, 0, 16, 6);
+        for (int beat = 0; beat < 2; beat++) {
+            int sign = beat == 0 ? -1 : 1;
+            ArenaSurface wing = new ArenaSurface(Style.HIVE, 24, 0);
+            wing.direction = beat;
+            wing.scatter(ring, 32 + beat, 10, 6, 0, 0, 85, 0, FLAT);
+            assertTrue(wing.size > 0);
+            for (int i = 0; i < wing.size; i++) {
+                Tile tile = wing.tiles[i];
+                assertEquals(-sign * (tile.z + .5), tile.dx);
+                assertEquals(sign * (tile.x + .5), tile.dz);
+                assertEquals(0, tile.scale(10));
+            }
+            CombatGeometry lane = new CombatGeometry(CombatGeometry.LINE, -45, 84, sign * 14.5, 45, sign * 14.5, 13, 0);
+            ArenaSurface silk = new ArenaSurface(Style.HIVE, 24, 0);
+            silk.scatter(lane, 32 + beat, 10, 9, 0, 0, 85, 0, FLAT);
+            assertTrue(silk.size > 0 && silk.size <= 12);
+            for (int i = 0; i < silk.size; i++) {
+                Tile tile = silk.tiles[i];
+                assertTrue(sign * (tile.z + .5) >= 2.5 && sign * tile.dz < 0);
+                assertEquals(0, tile.scale(6));
+            }
+        }
+    }
+
+    @Test
     void chargeStopsItsFootprintAtTheActualShoulderAndOnlyTouchedPavingSettles() {
         double step = FoundryClock.CHARGE_STEP, reach = step * FoundryClock.CHARGE_STEPS + FoundryClock.SHOULDER;
         CombatGeometry lane = new CombatGeometry(CombatGeometry.LINE, 0, 82, 0, reach, 0, FoundryClock.SHOULDER, 0);

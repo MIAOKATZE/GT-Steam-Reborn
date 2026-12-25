@@ -1,5 +1,6 @@
 """Capture a queue of boss casts on one private, lease-owned integrated client.
 
+Use --boss dc-08 --shot tools/testlab/hive.json to include a T20 counter during the chorus.
 Use --boss dc-02 --shot tools/testlab/foundry.json for the generated foundry.
 Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
 Each --shot file contains a shot or an ordered list, e.g. {"skill":1,"phase":2,"x":-14,"z":3,"yaw":-102,"pitch":-14,
@@ -44,6 +45,9 @@ def read_shots(paths, boss="dc-10"):
         for key, default, low, high in (("skill", None, 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
             value = shot.get(key, default)
             require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
+        voice = shot.get("breakVoice", 0)
+        require(type(voice) is int and (voice == 0 or
+                boss == "dc-08" and shot["skill"] == 10 and 1 <= voice <= 5), "Invalid hive singer")
         start = shot.get("bossX", 0)
         shot_at = shot.get("qlzAt", -1)
         require(type(start) in (int, float) and (start == 0 or
@@ -178,6 +182,9 @@ def export_take(source, folder, ffmpeg, rate, align, start, length):
             "maxLift": max(float(f["maxLift"]) for f in frames),
             "liftedFrames": sum(int(f["lifted"]) > 0 for f in frames),
         }
+        if "blockVertices" in frames[0]:
+            submitted = [int(f["blockVertices"]) for f in frames]
+            summary["blockMotion"].update(maxBlockVertices=max(submitted), drawnFrames=sum(v > 0 for v in submitted))
     host.write(folder / "summary.json", summary)
     if ffmpeg:
         encode(folder, ffmpeg, times, count, fps, width, height)
@@ -189,7 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-10"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)

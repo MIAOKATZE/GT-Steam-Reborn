@@ -1690,6 +1690,51 @@
       }
     ]
   },
+  "hive.answer": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_answer",
+        "stream": false
+      }
+    ]
+  },
+  "hive.release": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_release",
+        "stream": false
+      }
+    ]
+  },
+  "hive.spore": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_spore",
+        "stream": false
+      }
+    ]
+  },
+  "hive.gust": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_gust",
+        "stream": false
+      }
+    ]
+  },
+  "hive.shear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_shear",
+        "stream": false
+      }
+    ]
+  },
   "hive.attack": {
     "category": "hostile",
     "sounds": [

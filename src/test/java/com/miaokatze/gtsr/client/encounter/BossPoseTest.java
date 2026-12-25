@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -79,6 +80,87 @@ class BossPoseTest {
             path -> path.getResourcePath()
                 .endsWith(".obj") ? new ByteArrayInputStream(triangle)
                     : getClass().getResourceAsStream("/assets/gtsr/" + path.getResourcePath()));
+    }
+
+    @Test
+    void hiveMuzzlesReturnToTheServerOriginOnEachReleaseInEveryForm() throws IOException {
+        RigAsset rig = rig("dc-08");
+        for (int phase = 1; phase <= 4; phase++) {
+            double form = BossRigMotion.formTick(phase, 0, 0);
+            for (int skill = 2; skill <= 4; skill++) {
+                BossPose pose = new BossPose();
+                for (int n = 0;; n++) {
+                    int launch = HiveClock.volley(skill, phase, n);
+                    if (launch < 0) break;
+                    for (int age : new int[] { -3, 0, 2 }) {
+                        int t = launch + age;
+                        pose.begin(BossRigMotion.industrialClip(false, skill), t, t, HiveClock.contact(skill, 0), 0);
+                        pose.sampleHive(skill, t, phase, 0, -1);
+                        Matrix4d muzzle = new Matrix4d().set(pose.matrix(rig, "launcher", t, form));
+                        Vector3d tip = muzzle.transformPosition(new Vector3d(0, 4.14534, -3.08373));
+                        if (age == 0) {
+                            assertEquals(0, tip.x, 1e-7);
+                            assertEquals(HiveClock.MOUTH_Y, tip.y, 1e-7);
+                            assertEquals(-HiveClock.MOUTH_FORWARD, tip.z, 1e-7);
+                            assertEquals(1, muzzle.m22(), 1e-7);
+                        } else assertTrue(tip.z > -HiveClock.MOUTH_FORWARD + .12);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void eachChorusSlotLosesOnlyItsOwnValveAndLight() throws IOException {
+        RigAsset rig = rig("dc-08");
+        String[] valves = { "0_5", "0_1", "1_5", "1_1", "0_0" };
+        for (int i = 0; i < HiveClock.VOICES; i++) {
+            int skill = HiveClock.CHORUS, t = HiveClock.contact(skill, i + 1) - 2;
+            BossPose choir = new BossPose(), sparse = new BossPose();
+            int mask = (1 << HiveClock.VOICES) - (1 << i);
+            for (BossPose pose : Arrays.asList(choir, sparse)) {
+                pose.begin(BossRigMotion.industrialClip(false, skill), t, t, HiveClock.contact(skill, 0), 0);
+                pose.sampleHive(skill, t, 4, pose == choir ? mask : mask & ~(1 << i), -1);
+            }
+            for (int j = 0; j < valves.length; j++) {
+                String lamp = "lamp_" + valves[j] + "__glow", gate = "gate_" + valves[j] + "_l";
+                Matrix4d a = new Matrix4d().set(choir.matrix(rig, gate, t, 180));
+                Matrix4d b = new Matrix4d().set(sparse.matrix(rig, gate, t, 180));
+                assertEquals(i != j, a.equals(b, 1e-7));
+                if (i == j) {
+                    assertTrue(choir.radiance("dc-08", lamp) > .95F);
+                    assertEquals(0F, sparse.radiance("dc-08", lamp));
+                } else assertEquals(choir.radiance("dc-08", lamp), sparse.radiance("dc-08", lamp));
+            }
+        }
+    }
+
+    @Test
+    void hiveWingsArticulateAndPeripheralLightsFailBeforeTheCore() throws IOException {
+        RigAsset rig = rig("dc-08");
+        BossPose pose = new BossPose();
+        for (int skill = 1; skill <= HiveClock.CHORUS; skill++) {
+            int first = HiveClock.contact(skill, 0);
+            assertEquals(first, BossRigMotion.contact("dc-08", skill));
+            for (int t = 0; t <= HiveClock.end(skill); t++) {
+                pose.begin(BossRigMotion.industrialClip(false, skill), t, t, first, 0);
+                pose.sampleHive(skill, t, 4, 31, -1);
+                for (int side = -1; side <= 1; side += 2) {
+                    for (int row = 0; row < 3; row++) {
+                        String bone = "elytron_" + side + "_" + row;
+                        Matrix4d wing = new Matrix4d().set(pose.matrix(rig, bone, t, 180));
+                        assertEquals(1, wing.determinant(), 1e-7);
+                        assertTrue(wing.equals(new Matrix4d().set(pose.matrix(rig, bone + "__glow", t, 180)), 1e-7));
+                    }
+                }
+            }
+        }
+        pose.begin("death", 52, 52, 0, 0);
+        pose.sampleHive(-1, 52, 4, 0, -1);
+        assertEquals(0F, pose.radiance("dc-08", "lamp_0_1__glow"));
+        assertTrue(pose.radiance("dc-08", "will_light__glow") > .5F);
+        pose.sampleHive(-1, 113, 4, 0, -1);
+        assertEquals(0F, pose.radiance("dc-08", "will_light__glow"));
     }
 
     @Test

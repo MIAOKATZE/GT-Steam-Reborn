@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.echo;
 
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -20,7 +21,7 @@ final class BossFieldMesh {
     enum Style {
 
         FOUNDRY(0x38251F, 0xE97431, 0xFFD78A),
-        HIVE(0x007854, 0x66F593, 0xF3FF76),
+        HIVE(0x32283D, 0xE99750, 0xFFE5A4),
         ROYAL(0x6624AC, 0xBA73FF, 0xFFDA71),
         MIRROR(0xB1175F, 0xFF4E9E, 0x58F7FF),
         COURT(0x123886, 0x54DDFF, 0xFFE39A);
@@ -99,6 +100,10 @@ final class BossFieldMesh {
         uz = Math.sin(angle);
         segments = compact ? 16 : lane || cone ? 32 : 48;
         if (g.radius <= 0 || g.inner >= g.radius && !lane || fade <= 0) return;
+        if (style == Style.HIVE) {
+            brood(sequence);
+            return;
+        }
         if (style == Style.FOUNDRY) {
             forge(sequence & 31);
             return;
@@ -166,9 +171,6 @@ final class BossFieldMesh {
         if (!compact && !lane && !cone && !domain && g.inner == 0) strikeSeal();
         solid = size;
         switch (style) {
-            case HIVE:
-                brood();
-                break;
             case ROYAL:
                 crown();
                 break;
@@ -225,7 +227,8 @@ final class BossFieldMesh {
             }
         }
         x[size] = px;
-        y[size] = floor(px, pz) + .105 + h;
+        double support = floor(px, pz);
+        y[size] = support + .105 + h;
         z[size] = pz;
         rgb[size] = color;
         // Airborne triangles use additive blending. Keep low seams sharp but let nearby fins recede
@@ -234,7 +237,7 @@ final class BossFieldMesh {
             double near = airVisibility(px, y[size], pz, Math.min(1.4, h));
             opacity *= 1 - Math.min(1, (h - .12) * 2.5) * (.79 - .64 * near);
         }
-        alpha[size++] = (float) Math.min(1, opacity * fade);
+        alpha[size++] = style == Style.HIVE && Math.abs(support - g.y) > 1 ? -1 : (float) Math.min(1, opacity * fade);
     }
 
     private void copy(int i) {
@@ -1081,41 +1084,220 @@ final class BossFieldMesh {
         }
     }
 
-    /** Pairs of folded wings on rings, hatching pods on points, and a creeping split seam on lines. */
-    private void brood() {
-        int count = compact ? 5 : skill == 6 ? 12 : skill == 7 ? 6 : 8;
+    /** Wax edges carry the clock. Leave the eye, the split in a web and the field between singers clear. */
+    private void brood(int sequence) {
+        boolean opposed = lane || g.inner > 0;
+        int voice = skill == HiveClock.CHORUS && lane ? sequence & 31 : 0;
+        int tint = voice > 0 ? CombatEffectsClient.hiveTint(voice) : style.edge;
+        double width = lane ? 2 * g.radius : g.radius - g.inner;
+        double seam = Math.min(.075, (voice > 0 ? .27 : .19) / width);
+        double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
+        double lip = 2.9 * seam;
+        double load = warning ? 1 : Math.max(0, 1 - age / 3);
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            strip(a, b, 1 - lip, 1, 0, 0, style.base, .07, .89);
+            if (opposed) strip(a, b, inner, inner + lip, 0, 0, style.base, .89, .07);
+        }
+        fill = size;
+        int span = segments / 4;
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            boolean ready = !warning || i % span + 1 <= t * span;
+            int edge = load == 0 ? 0x62576B : ready && voice == 0 ? style.light : tint;
+            double alpha = .2 + load * (ready ? .79 : .44);
+            band(a, b, 1 - seam, 1, edge, alpha);
+            if (opposed) band(a, b, inner, inner + seam, edge, alpha);
+        }
+        if (lane) {
+            double cap = Math.min(.04, .2 / Math.max(1, length));
+            band(0, cap, 0, 1, tint, .75 * load);
+            band(1 - cap, 1, 0, 1, tint, .75 * load);
+        } else if (!compact && !cone && !opposed) strikeSeal();
+        solid = size;
+        int count = compact ? 6 : lane ? 28 : skill == 6 ? 12 : skill == 8 ? 10 : 6;
+        double close = warning ? t * t : 1;
         for (int i = 0; i < count; i++) {
-            double sway = Math.sin(i * 2.4 + age * .18);
-            double a = i / (double) count, m = a + .5 / count, b = a + 1D / count;
-            double h = .46 + .16 * sway + heat * .4 + burst * (2.5 + sway);
+            double a = i / (double) count, b = (i + 1D) / count, u = (a + b) * .5;
             if (lane) {
-                double v = .5 + .17 * sway;
-                tooth(a, b, .11, v, h, style.edge, .55);
-                tooth(a, b, .89, v, h, style.edge, .55);
-                strip(a, b, v, v, 0, h, style.light, .4, .07);
-            } else if (g.inner > 0 || skill == 5) {
-                double arc = (skill == 6 ? -.008 : .003) * age;
-                a += arc;
-                m += arc;
-                b += arc;
-                tooth(a, m, .29, .89, h, style.edge, .58);
-                tooth(m, b, .29, .89, h, style.edge, .58);
-                tooth(m - .08 / count, m + .08 / count, .22, .84, h * .85, style.light, .86);
-            } else {
-                double v = .65 + .08 * sway;
-                // An egg swells, cracks down its seam, then sheds its two luminous halves.
-                double split = warning ? 0 : .2 * t;
-                for (int j = -1; j <= 1; j += 2) {
-                    double hinge = m + j * split / count;
-                    point(hinge, v, .06, style.edge, .28);
-                    point(hinge + j * .31 / count, v + .13, h * .6, style.edge, .58);
-                    point(hinge, v, h * 1.55, style.light, .43 + .23 * heat);
-                    point(hinge, v, .06, style.edge, .26);
-                    point(hinge + j * .31 / count, v - .14, h * .65, style.edge, .44);
-                    point(hinge, v, h * 1.55, style.light, .39 + .2 * heat);
+                // A narrow weave at the two lips. The silk breaks outwards at impact, never over the gap.
+                double side = i % 2 == 0 ? 1 : -1;
+                double v = .5 - side * (.5 - seam);
+                double in = v + side * Math.min(.8 / width, skill == 9 ? .035 + .1 * (1 - close) : .18);
+                double h = .17 + .22 * heat + .22 * burst;
+                double barb = Math.min(.5 / count, .93 / Math.max(1, length));
+                point(u - barb, v, .06, tint, .72 * load);
+                point(u, in, h, skill == 9 ? 0xD3C5E7 : tint, .82 * load);
+                point(u - .56 * barb, v, .06, tint, .26 * load);
+                if (skill == 9) {
+                    point(a, in, .14, 0xA889AE, .24 * load);
+                    point(u, v, h, style.light, .85 * load);
+                    point(b, in, .13, 0xD9CAE6, .24 * load);
+                    // The short cross-stitches always recede from the free side of this particular corridor.
+                    double hem = (sequence & 1) == 0 ? 1 - seam : seam;
+                    double stop = hem + (.5 - hem) * (.38 + .36 * close);
+                    point(a, hem, .07, style.light, .86 * load);
+                    point(u, stop, .23, 0xC7BCE0, .34 * load);
+                    point(a + .24 / count, hem, .11, 0x8C779D, .18 * load);
+                } else {
+                    // The mortar has opposed ribs. A singer sends one advancing pulse down its locked axis.
+                    double wave = voice > 0 ? Math.max(0, 1 - Math.abs(u - t) * 5) : heat;
+                    double half = Math.min(.109, .44 / width);
+                    double tip = voice > 0 ? u + barb : u;
+                    double far = voice > 0 ? .5 : .5 + (in - .5) * .49;
+                    for (int wing = -1; wing <= 1; wing += 2) {
+                        double back = .5 + wing * half;
+                        point(u - barb, back, .08, tint, (.22 + wave * .38) * load);
+                        point(u - .34 * barb, back, .094, tint, (.26 + wave * .58) * load);
+                        point(tip, far, h * .62 + wave * .46, style.light, (.36 + .61 * wave) * load);
+                    }
+                    if (!compact && voice > 0 && wave > .45) comb(u, .5, .84 * barb, half, .11, tint);
                 }
-                band(a, m, .29, .35, style.edge, .7);
+            } else if (skill == 7 || skill == 8) {
+                // The shell peels back from the refuge. Only real spawns say that this clutch survived.
+                double v = skill == 7 ? .36 : .41 + .13 * (i % 2);
+                double h = .21 + .79 * close + .35 * burst;
+                double arc = Math.min(.30 / count, .67 / (TAU * Math.max(1, g.inner + v * width)));
+                double half = Math.min(.16, .7 / width);
+                if (!compact) comb(u, v, arc, half, .075, style.edge);
+                for (int side = -1; side <= 1; side += 2) {
+                    double hinge = u + side * arc, split = u + side * .91 * arc * burst;
+                    point(hinge, v, .06, 0x835031, .52);
+                    point(u, v - half, .18, style.edge, .55);
+                    point(split, v, h, style.light, .83);
+                    point(hinge, v, .06, 0x835031, .41);
+                    point(u, v + half * (1 + .54 * burst), .12, style.edge, .39);
+                    point(split, v, h, style.light, .71);
+                }
+            } else if (skill == 6) {
+                // Edge-on wing strokes follow the tangential push. Keep the shaft open at its centre.
+                double sign = (sequence & 31) == 0 ? -1 : 1;
+                double open = g.inner > 0 ? close : 1 - close;
+                double tip = u + sign * (.37 * (1 - open) + .12 * burst) / count;
+                double v = .47 + .17 * (i % 2);
+                double sweep = sign * Math.min(.49 / count, 2.3 / (TAU * Math.max(1, g.inner + width * v)));
+                double half = Math.min(.097, .62 / width);
+                double h = .13 + .31 * open + .27 * burst;
+                for (int side = -1; side <= 1; side += 2) {
+                    double stem = v + side * half;
+                    point(tip - sweep, stem, .09, 0x569B99, .28);
+                    point(tip - sweep * .6, stem, .14, 0x9AF2DC, .92);
+                    point(tip, v, h, style.light, .95);
+                    if (!compact) {
+                        point(tip - sweep * 1.22, stem, .061, 0x497B82, .14);
+                        point(tip - sweep * .87, stem + side * half * .29, .14, 0x66B9BA, .76);
+                        point(tip - sweep * .53, stem, .14, 0xBDFCEA, .87);
+                    }
+                }
+            } else {
+                // Inward filaments return to the queen. The first chorus travels out, its last reply in.
+                boolean inward = skill == 2 || skill == 5
+                    || skill == HiveClock.CHORUS && (sequence & 31) == HiveClock.FINAL;
+                double v = switch (skill) {
+                    case 1 -> .55 + .09 * heat;
+                    case 3 -> .37 + .29 * close;
+                    case 5 -> .76 - .39 * close;
+                    case HiveClock.CHORUS -> inward ? .74 - .39 * close : .28 + .32 * close;
+                    default -> .65;
+                };
+                double arc = Math.min(.29 / count, .86 / (TAU * Math.max(1, g.inner + v * width)));
+                double half = Math.min(.154, .95 / width);
+                double reach = inward ? -half : half;
+                double h = .19 + .38 * heat + .57 * burst;
+                int wax = skill == 5 ? 0x76DDC4 : tint;
+                if (!compact) comb(u, v, arc, half, .07 + .105 * burst, wax);
+                for (int side = -1; side <= 1; side += 2) {
+                    double shoulder = u + side * arc;
+                    point(shoulder, v - .5 * reach, .08, wax, .26);
+                    point(u + side * .4 * arc, v, .086, wax, .84);
+                    point(u, v + .79 * reach, h, style.light, .92);
+                    if (!compact) {
+                        // A narrow distal vein rises from the cell, then breaks away from the tile.
+                        point(u, v + .66 * reach, h * .71, style.light, .94);
+                        point(u + side * .18 * arc, v + .85 * reach, h, wax, .76);
+                        point(
+                            u + side * arc * burst,
+                            v + (1.24 + .43 * burst) * reach,
+                            h + (skill == 1 ? .36 : .14) * heat,
+                            wax,
+                            .15);
+                    }
+                }
             }
+        }
+        // Never stretch a membrane up a riser or down through a catwalk. Keep adjacent supported pieces.
+        for (int i = 0; i < size; i += 3) {
+            boolean clipped = alpha[i] < 0 || alpha[i + 1] < 0 || alpha[i + 2] < 0;
+            if (!clipped && (lane || g.radius > 10)) {
+                double px = (x[i] + x[i + 1] + x[i + 2]) / 3, pz = (z[i] + z[i + 1] + z[i + 2]) / 3;
+                clipped = Math.abs(floor(px, pz) - g.y) > 1;
+            }
+            if (clipped) alpha[i] = alpha[i + 1] = alpha[i + 2] = 0;
+        }
+    }
+
+    /** A hollow six-sided cell. Dimensions are capped in blocks rather than growing with the arena. */
+    private void comb(double u, double v, double du, double dv, double h, int wax) {
+        double a = 0, b = 1;
+        for (int i = 0; i < 6; i++) {
+            double c = i == 2 || i == 5 ? 0 : i < 3 ? 1 : -1;
+            double d = switch (i) {
+                case 0, 4 -> .5;
+                case 1, 3 -> -.5;
+                case 2 -> -1;
+                default -> 1;
+            };
+            int start = size;
+            double weight = .46 + .43 * heat;
+            point(u + a * du, v + b * dv, h, wax, weight);
+            point(u + c * du, v + d * dv, h, wax, weight);
+            point(u + .84 * c * du, v + .84 * d * dv, h + .047, style.light, weight);
+            copy(start);
+            copy(start + 2);
+            point(u + .84 * a * du, v + .84 * b * dv, h + .047, style.light, weight);
+            a = c;
+            b = d;
+        }
+    }
+
+    /** An open V over the actual singer. The number of wax barbs survives a lost intervening slot. */
+    void singer(double px, double py, double pz, int voice) {
+        if (!warning || voice < 1 || voice > HiveClock.VOICES) return;
+        int color = CombatEffectsClient.hiveTint(voice);
+        double dx = px - eyeX, dz = pz - eyeZ, d = Math.max(.01, Math.hypot(dx, dz));
+        double rx = -dz / d, rz = dx / d;
+        double alpha = airVisibility(px, py, pz, .64, 2.1);
+        double tip = py + .19 + .32 * (1 - t);
+        for (int side = -1; side <= 1; side += 2) {
+            air(px, tip, pz, color, alpha);
+            air(px + .48 * side * rx, tip + .56, pz + .48 * side * rz, color, alpha);
+            air(px + .09 * side * rx, tip + .34, pz + .09 * side * rz, 0xFFF2D3, .95 * alpha);
+        }
+        for (int i = 0; i < voice; i++) {
+            double q = .17 * (i - (voice - 1) * .5);
+            air(px + (q - .066) * rx, tip + .76, pz + (q - .066) * rz, color, alpha);
+            air(px + (q + .066) * rx, tip + .76, pz + (q + .066) * rz, color, alpha);
+            air(px + q * rx, tip + .54, pz + q * rz, 0xFFF1CC, alpha);
+        }
+    }
+
+    /** Burst at the server collision, including wall and mid-air hits. Never cast a new mark on a floor below. */
+    void spore(CombatGeometry impact, double clock, boolean low) {
+        size = fill = solid = 0;
+        double life = Math.max(0, Math.min(1, clock / 6));
+        fade = 1 - life;
+        int count = low ? 6 : 12;
+        double radius = impact.radius * (.23 + .76 * Math.sqrt(life));
+        double alpha = airVisibility(impact.x, impact.y, impact.z, .55, 2.35);
+        for (int i = 0; i < count; i++) {
+            double a = TAU * i / count;
+            double dx = Math.cos(a), dz = Math.sin(a);
+            double px = impact.x + radius * dx, pz = impact.z + radius * dz;
+            double py = impact.y + .09 + (i % 3) * .14 * Math.sin(life * Math.PI);
+            double h = (i % 2 == 0 ? .35 : .63) * fade;
+            air(px - .21 * dz, py, pz + .21 * dx, 0x76506F, alpha * .33);
+            air(px + .21 * dz, py, pz - .21 * dx, 0xF4AC61, alpha * .9);
+            air(px - .37 * dx, py + h, pz - .37 * dz, 0xFFEFAC, alpha);
         }
     }
 
@@ -1303,35 +1485,8 @@ final class BossFieldMesh {
         return a * a * (3 - 2 * a);
     }
 
-    private void crystal(double px, double py, double pz, double width, double height, double turn, double glow) {
-        glow *= airVisibility(px, py, pz, height);
-        if (glow <= 0) return;
-        for (int i = 0; i < 4; i++) {
-            double a = turn + i * Math.PI / 2;
-            double dx = Math.cos(a) * width, dz = Math.sin(a) * width;
-            int start = size;
-            air(px + dx, py, pz + dz, style.edge, glow * .45);
-            air(px - dz, py, pz + dx, style.edge, glow * .86);
-            air(px, py + height, pz, style.light, glow);
-            copy(start);
-            copy(start + 1);
-            air(px, py - height, pz, style.light, glow * .82);
-        }
-    }
-
-    /** Airborne ornament never adds another ground marker. All paths end on the server's locked strike. */
-    void flight(double sx, double sy, double sz, int direction) {
+    void flight(int direction) {
         if (size == 0) return;
-        if (style == Style.HIVE && warning && g.shape == CombatGeometry.POINT) {
-            double progress = Math.max(0, (t - .25) / .75);
-            for (int i = 0; i < (compact ? 1 : 6); i++) {
-                double u = progress - .038 * i;
-                if (u < 0) break;
-                double h = sy + (g.y - sy) * u + 22 * u * (1 - u);
-                double w = .67 - i * .097;
-                crystal(sx + (g.x - sx) * u, h + .45, sz + (g.z - sz) * u, w, w * 1.4, age * .13, .67 - .11 * i);
-            }
-        }
         if (style == Style.COURT && warning && direction == 1) {
             // Paired brackets follow the projected footprint, including the last locked position.
             for (int i = 0; i < 4; i++) {

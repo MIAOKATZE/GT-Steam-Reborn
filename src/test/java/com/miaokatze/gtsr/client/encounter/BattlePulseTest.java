@@ -28,6 +28,49 @@ class BattlePulseTest {
     }
 
     @Test
+    void hiveRepliesDrawInThenResolveOnceWithoutPulsingThroughMissingVoices() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        pulse.hive(10, 1, 1, -4);
+        pulse.tick(scene);
+        float first = pulse.widen(.85F);
+        assertTrue(first < 0 && pulse.roll(.85F) < 0);
+        for (int i = 0; i < 24; i++) pulse.tick(scene);
+        assertFalse(pulse.moving());
+        pulse.hive(10, 5, 1, 4);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) < first && pulse.roll(.85F) > 0);
+        pulse.hive(10, 6, 1, -4);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) > 2.5F);
+        assertEquals(0, pulse.roll(.85F));
+        for (int i = 0; i < 12; i++) pulse.tick(scene);
+        pulse.hive(10, 7, 1, 1);
+        pulse.hive(6, 0, 0, 1);
+        pulse.tick(scene);
+        assertFalse(pulse.moving());
+    }
+
+    @Test
+    void silkUsesStrongerWallOnlyAndWingsBankFromTheirActualSide() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        pulse.hive(9, 2, .1, 5);
+        pulse.hive(9, 2, 1, -5);
+        pulse.hive(9, 2, .1, 5);
+        pulse.tick(scene);
+        assertEquals(0, pulse.lift(.85F));
+        assertTrue(pulse.roll(.85F) < 0 && pulse.widen(.85F) < 0);
+        pulse.hive(6, 0, 1, 4);
+        pulse.tick(scene);
+        float left = pulse.roll(.85F);
+        pulse.hive(6, 1, 1, -4);
+        pulse.tick(scene);
+        assertEquals(-left, pulse.roll(.85F));
+        assertTrue(left > 1.2F);
+    }
+
+    @Test
     void pressureFrontDoesNotShakeUnreachedPaving() {
         CombatGeometry swept = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 10, 6, 2, 0);
         assertEquals(0, BattlePulse.pass(swept, 10, 32, 6.01));

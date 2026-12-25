@@ -9,12 +9,16 @@ import static com.miaokatze.gtsr.ContractSupport.get;
 import static com.miaokatze.gtsr.ContractSupport.invoke;
 import static com.miaokatze.gtsr.ContractSupport.set;
 
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
+import net.minecraft.world.IWorldAccess;
 
 /** Run the actual server timelines against a loaded flat arena. No client clocks or rendering mocks. */
 public final class BossSkillContracts {
@@ -57,6 +61,11 @@ public final class BossSkillContracts {
         new BossSkillContracts(EchoKind.DC08, 3).intercept();
         for (int id : new int[] { 1, 5, 8 }) new BossSkillContracts(EchoKind.DC08, 4).interrupt(id);
         new BossSkillContracts(EchoKind.DC08, 4).choir();
+        for (int mode = 0; mode < 4; mode++) new BossSkillContracts(EchoKind.DC08, 4).responses(mode);
+        for (int id = 2; id <= 4; id++) new BossSkillContracts(EchoKind.DC08, 4).release(id);
+        new BossSkillContracts(EchoKind.DC08, 3).muteOnShift();
+        new BossSkillContracts(EchoKind.DC08, 4).hiveIdentity();
+        new BossSkillContracts(EchoKind.DC08, 3).catwalk();
         new BossSkillContracts(EchoKind.DC08, 4).sharedPods();
         new BossSkillContracts(EchoKind.DC02, 3).reflectedRail();
         new BossSkillContracts(EchoKind.DC08, 3).broodShift();
@@ -129,7 +138,18 @@ public final class BossSkillContracts {
         prepare(id);
         int[] at = (int[]) get(combat, "strikes");
         CombatGeometry[] area = (CombatGeometry[]) get(combat, "warnings");
-        if (!hive()) {
+        if (hive()) {
+            int[] beats = (int[]) get(combat, "beats");
+            int count = (int) get(combat, "warningCount");
+            int[][] expected = { {}, { 40, 56, 72 }, { 40, 60 }, { 40, 60, 76 }, { 40, 56, 76 }, { 40, 56, 76 },
+                { 36, 54, 72, 86 }, { 50, 70, 90 }, { 30, 45, 60, 75, 90 }, { 30, 30, 46, 46, 62, 62, 78, 78, 94 },
+                { 36, 108 } };
+            check(count == expected[id].length, "hive footprint count " + id);
+            for (int i = 0; i < count; i++) {
+                check(at[i] == expected[id][i], "hive strike " + id + "/" + i);
+                check(HiveClock.contact(id, beats[i]) == at[i], "hive contact " + id + "/" + i);
+            }
+        } else {
             int[] beats = (int[]) get(combat, "beats");
             int count = (int) get(combat, "warningCount");
             int[][] expected = { {}, { 40, 62, 76 }, { 30 }, { 40, 56, 72, 82 }, { 40, 56, 72 }, { 40, 60, 80 },
@@ -456,6 +476,173 @@ public final class BossSkillContracts {
         set(player, "reflectToPhase", true);
         advance(30);
         check(boss.getPhaseLockTicks() > 0 && (float) get(other, "damage") == 0, "shift cancels sibling strike");
+    }
+
+    private List<Object[]> listen(String event) {
+        List<Object[]> heard = new ArrayList<>();
+        world.addWorldAccess(
+            (IWorldAccess) Proxy.newProxyInstance(
+                IWorldAccess.class.getClassLoader(),
+                new Class<?>[] { IWorldAccess.class },
+                (proxy, method, args) -> {
+                    if (method.getName()
+                        .equals("playSound") && event.equals(args[0])) heard.add(args);
+                    return null;
+                }));
+        return heard;
+    }
+
+    private EntityOldEcho voice(int slot) {
+        EntityOldEcho singer = new EntityOldEcho(world);
+        singer.initializeEcho(EchoKind.DR18, "", slot * 3, 40, 7, false);
+        singer.markSummoned(boss, 1200);
+        world.spawnEntityInWorld(singer);
+        return singer;
+    }
+
+    /** Target stands on the locked centre, inside all five lines and outside the opening ring. */
+    private void responses(int mode) throws Exception {
+        List<Object[]> heard = listen("gtsr:hive.answer");
+        EntityOldEcho[] singers = new EntityOldEcho[6];
+        if (mode != 3) for (int i = 0; i < singers.length; i++) singers[i] = voice(i + 1);
+        prepare(10);
+        int mask = mode == 3 ? 0 : 31;
+        check(boss.hiveVoiceMask() == mask, "five voices maximum");
+        int expected = 0, notes = 0;
+        for (int t = 1; t <= 128; t++) {
+            if (mode == 1 && t == 56) {
+                check(singers[2].hiveVoice() == 3, "third voice already warned");
+                singers[2].setDead();
+                mask &= ~4;
+            }
+            if (mode == 2 && t == 27) {
+                for (EntityOldEcho singer : singers) singer.setDead();
+                mask = 0;
+            }
+            advance(1);
+            if (mode == 1 && t == 56) {
+                check(singers[2].hiveVoice() == 0 && ((int) get(combat, "visible") & 8) == 0, "line withdrawn now");
+            }
+            for (int i = 0; i < 5; i++) {
+                int contact = 48 + i * 12;
+                if (t == contact && (mask & 1 << i) != 0) {
+                    mask &= ~(1 << i);
+                    expected += 72;
+                    check(heard.size() == ++notes, "one answer on its assigned beat");
+                    Object[] sound = heard.get(notes - 1);
+                    check(
+                        (double) sound[1] == singers[i].posX && (double) sound[3] == singers[i].posZ,
+                        "answer comes from the correct singer");
+                }
+                if (singers[i] != null) {
+                    int active = t >= contact - 20 && (mask & 1 << i) != 0 ? i + 1 : 0;
+                    check(singers[i].hiveVoice() == active, "response window " + i + "/" + t);
+                }
+            }
+            if (t == 108) expected += 72;
+            check(heard.size() == notes && damage() == expected, "no shifted or phantom response " + mode + "/" + t);
+            check(boss.hiveVoiceMask() == mask, "active voice mask " + mode + "/" + t);
+            if (singers[5] != null) check(singers[5].hiveVoice() == 0, "sixth singer never substitutes");
+        }
+        check(get(combat, "choir") == null && boss.getSkillId() == 0, "choir released");
+    }
+
+    private void catwalk() throws Exception {
+        player.setPosition(5.5, 44, .5);
+        CombatGeometry mark = new CombatGeometry(CombatGeometry.POINT, 5.5, 48, .5, 0, 0, 6, 2);
+        Class<?>[] types = { EntityPlayer.class, CombatGeometry.class };
+        check((boolean) invoke(combat, "sameFloor", types, player, mark), "open column remains playable");
+        set(world, "eastBlocked", true);
+        check(!(boolean) invoke(combat, "sameFloor", types, player, mark), "solid floor separates the two layers");
+        player.setPosition(5.5, 47, .5);
+        check((boolean) invoke(combat, "sameFloor", types, player, mark), "stairs remain on the same level");
+    }
+
+    private void hiveIdentity() throws Exception {
+        EntityOldEcho other = new EntityOldEcho(world);
+        other.initializeEcho(EchoKind.DC08, "arena", 12, 40, 0, false);
+        world.spawnEntityInWorld(other);
+        EntityOldEcho singer = voice(1);
+        EntityOldEcho outsider = new EntityOldEcho(world);
+        outsider.initializeEcho(EchoKind.DR11, "", 8, 40, 7, false);
+        outsider.markSummoned(other, 1200);
+        world.spawnEntityInWorld(outsider);
+        HiveChoir second = new HiveChoir(other, java.util.Collections.singletonList(outsider));
+        second.prepare(1);
+        prepare(10);
+        advance(28);
+        check(singer.hiveVoice() == 1 && outsider.hiveVoice() == 1, "two active first singers");
+        check(singer.hiveSingerOf(boss.getEntityId()) && !singer.hiveSingerOf(other.getEntityId()), "local voice");
+        check(
+            !outsider.hiveSingerOf(boss.getEntityId()) && outsider.hiveSingerOf(other.getEntityId()),
+            "foreign voice");
+        check(!boss.hiveSingerOf(0), "hive mask is not a singer");
+        combat.cancel();
+        check(!singer.hiveSingerOf(boss.getEntityId()) && outsider.hiveVoice() == 1, "independent cancellation");
+        second.clear();
+        int limit = (1 << 29) - 1;
+        outsider.getDataWatcher()
+            .updateObject(16, HiveChoir.tag(limit, 5));
+        check(outsider.hiveVoice() == 5 && outsider.hiveSingerOf(limit), "unsigned tag decoding");
+        check(HiveChoir.tag(-1, 1) == 0 && HiveChoir.tag(limit + 1, 1) == 0, "no wrapped actor id");
+        outsider.getDataWatcher()
+            .updateObject(16, 0);
+        EchoCombatProjectile.fire(outsider, 8, 41, 7, 9, 40, 0, 1, 6, 1, 0, 3);
+        EchoCombatProjectile bolt = (EchoCombatProjectile) world.loadedEntityList
+            .get(world.loadedEntityList.size() - 1);
+        check(!bolt.isHiveSpore() && bolt.getPalette() == 3, "DR-11 shares the colour but not the spore effect");
+    }
+
+    private void muteOnShift() throws Exception {
+        EntityOldEcho singer = voice(1);
+        prepare(10);
+        advance(28);
+        check(singer.hiveVoice() == 1, "responding singer");
+        boss.setHealth(0);
+        check(
+            singer.hiveVoice() == 0 && boss.hiveVoiceMask() == 0 && get(combat, "choir") == null,
+            "phase change clears both ends of the link");
+    }
+
+    private void release(int id) throws Exception {
+        List<Object[]> heard = listen("gtsr:hive.release");
+        List<Object[]> bursts = listen("gtsr:hive.spore");
+        prepare(id);
+        int shots = 0, volleys = 0;
+        for (int t = 1; t <= 76; t++) {
+            advance(1);
+            int age = t - 40;
+            if (age >= 0 && age % 12 == 0 && age / 12 < (id == 4 ? 4 : 3)) {
+                shots += id == 3 ? 6 + age / 6 : 4;
+                volleys++;
+            }
+            check(heard.size() == volleys && world.loadedEntityList.size() == shots + 1, "live salvos " + id + "/" + t);
+        }
+        for (Object raw : world.loadedEntityList) if (raw instanceof EchoCombatProjectile bolt) {
+            check(bolt.isHiveSpore() && bolt.getPalette() == 3, "marked spore retains its native palette");
+            check(
+                Math.abs(bolt.posX - 3.08373) < .001 && Math.abs(bolt.posY - 44.14534) < .001 && bolt.posZ == 0,
+                "spore emerges at the launcher face");
+            check(
+                Math.abs(
+                    Math.sqrt(bolt.motionX * bolt.motionX + bolt.motionY * bolt.motionY + bolt.motionZ * bolt.motionZ)
+                        - 1.05)
+                    < .00001,
+                "original release speed");
+        }
+        HiveSpores group = (HiveSpores) get(combat, "spores");
+        group.burst(1, 40, 1);
+        group.burst(2, 40, 2);
+        group.burst(12, 40, 1);
+        group.burst(25, 40, 1);
+        check(bursts.size() == 2, "merge local ruptures, preserve a second direction");
+        combat.cancel();
+        float before = damage();
+        for (Object raw : world.loadedEntityList) if (raw instanceof EchoCombatProjectile bolt) {
+            bolt.onUpdate();
+            check(bolt.isDead && !bolt.hasExploded(), "cancel pending spore");
+        }
+        check(damage() == before && bursts.size() == 2, "cancelled spore stays silent");
     }
 
     private void choir() throws Exception {

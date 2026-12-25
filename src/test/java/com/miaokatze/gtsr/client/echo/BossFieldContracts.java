@@ -8,6 +8,7 @@ import static com.miaokatze.gtsr.ContractSupport.check;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -32,7 +33,7 @@ public final class BossFieldContracts {
                 boolean compact = (step & 1) != 0;
                 int stage = step / 4, age = step % 4 < 2 ? 1 : 38;
                 mesh.build(style, g, skill, stage, age, 40, compact, 3, 4);
-                mesh.flight(2, 94, 6, style == Style.COURT ? 1 : step % 5 + 1);
+                mesh.flight(style == Style.COURT ? 1 : step % 5 + 1);
                 boolean throne = style == Style.ROYAL && skill == 8
                     && (g.shape == CombatGeometry.POINT || g.shape == CombatGeometry.RING
                         || g.shape == CombatGeometry.CIRCLE);
@@ -131,19 +132,7 @@ public final class BossFieldContracts {
         verifyRoyalRelease(mesh, footprints[4]);
         verifyRoyalWall();
         verifyRoyalGlare(mesh);
-        // An incoming spore must leave the reticle and floor readable all the way through contact.
-        float last = 0;
-        for (int step = 0; step <= 28; step++) {
-            mesh.build(Style.HIVE, footprints[4], 1, 0, 40, 40, true, 0, 0);
-            int footprint = mesh.size;
-            mesh.eye(-12 + step * .25, 84.45, 6);
-            mesh.flight(2, 94, 6, 0);
-            float opacity = mesh.size == footprint ? 0 : mesh.alpha[footprint + 2];
-            check(mesh.size >= footprint && opacity >= last, "fading spore changed the floor or reversed opacity");
-            check(step > 4 || opacity == 0, "near spore covers the camera");
-            check(step < 20 || Math.abs(opacity - .67F) < .001F, "distant spore vanished");
-            last = opacity;
-        }
+        verifyHive(mesh);
         // Summoned echoes also produce bursts, including directly above the camera.
         mesh.eye(0, 70, 0);
         for (int axis = 0; axis < 3; axis++) {
@@ -159,9 +148,9 @@ public final class BossFieldContracts {
         }
         mesh.build(Style.COURT, footprints[2], 4, 0, 12, 52, false, 2, 2);
         int fixed = mesh.size;
-        mesh.flight(2, 94, 6, 0);
+        mesh.flight(0);
         check(mesh.size == fixed, "stationary strike has tracking brackets");
-        mesh.flight(2, 94, 6, 1);
+        mesh.flight(1);
         check(mesh.size > fixed, "moving strike lacks tracking brackets");
         mesh.build(Style.MIRROR, footprints[4], 7, 0, 12, 29, false, 2, 2);
         int rewind = mesh.size;
@@ -169,6 +158,90 @@ public final class BossFieldContracts {
         check(mesh.size > rewind, "forecast missing its second hand");
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
         check(mesh.size == 0 && mesh.fill == 0 && mesh.solid == 0, "impact lingers beyond its server duration");
+    }
+
+    private static void verifyHive(BossFieldMesh mesh) {
+        CombatGeometry axis = new CombatGeometry(CombatGeometry.LINE, -45, 84, 0, 45, 0, 3, 0);
+        mesh.eye(0, 90, -22);
+        for (boolean compact : new boolean[] { true, false }) {
+            // Enlarging a warning must not turn a single wax seed into an opaque, screen-wide pennant.
+            CombatGeometry outer = new CombatGeometry(CombatGeometry.RING, 0, 84, 0, 0, 0, 32, 12);
+            for (int skill = 1; skill <= HiveClock.CHORUS; skill++) {
+                for (int frame : new int[] { 0, 38, 41, 48 }) {
+                    boolean warned = frame < 40;
+                    mesh.build(
+                        Style.HIVE,
+                        outer,
+                        skill,
+                        warned ? 0 : 1,
+                        warned ? frame : frame - 40,
+                        warned ? 40 : 12,
+                        compact,
+                        0,
+                        0,
+                        32 + HiveClock.FINAL,
+                        0);
+                    check(mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT), "wax budget");
+                    for (int i = mesh.solid; i < mesh.size; i++) {
+                        int j = i % 3 == 2 ? i - 2 : i + 1;
+                        check(Math.hypot(mesh.x[i] - mesh.x[j], mesh.z[i] - mesh.z[j]) < 3, "oversized hive cell");
+                    }
+                }
+            }
+            for (int slot : new int[] { 1, 2, 4, 5 }) {
+                int color = CombatEffectsClient.hiveTint(slot);
+                for (int prior = 1; prior < slot; prior++)
+                    check(CombatEffectsClient.hiveTint(prior) != color, "two singers share a color");
+                mesh.build(Style.HIVE, axis, HiveClock.CHORUS, 0, 13, HiveClock.LEAD, compact, 0, 0, 32 + slot, 0);
+                check(mesh.rgb[mesh.fill] == color, "answer renumbered after a broken voice");
+                int floor = mesh.size;
+                mesh.singer(-5, 86, 9, slot);
+                check(mesh.size == floor + 6 + 3 * slot && mesh.rgb[floor] == color, "wrong worker barbs");
+                check(mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT), "worker budget");
+                for (int i = 0; i < floor; i++) check(Math.abs(mesh.z[i]) <= 3.00001, "worker moved locked ray");
+                for (int i = floor; i < mesh.size; i++) check(mesh.z[i] > 8, "worker pointer left its singer");
+            }
+            for (int side : new int[] { -1, 1 }) {
+                CombatGeometry silk = new CombatGeometry(
+                    CombatGeometry.LINE,
+                    -45,
+                    84,
+                    side * 14.5,
+                    45,
+                    side * 14.5,
+                    13,
+                    0);
+                mesh.build(Style.HIVE, silk, 9, 0, 18, 20, compact, 0, 0);
+                for (int i = 0; i < mesh.size; i++) check(mesh.z[i] * side >= 1.5 - 1e-6, "silk covered passage");
+            }
+            CombatGeometry egg = new CombatGeometry(CombatGeometry.POINT, 0, 84, 0, 0, 0, 6, 2);
+            mesh.build(Style.HIVE, egg, 7, 0, 41, 50, compact, 0, 0);
+            int shell = mesh.size;
+            mesh.flight(0);
+            check(mesh.size == shell, "unlaunched spore on an egg");
+            for (int i = 0; i < mesh.size; i++)
+                check(Math.hypot(mesh.x[i], mesh.z[i]) >= 2 - 1e-6, "pod covered refuge");
+            BossFieldMesh bridge = new BossFieldMesh((x, y, z) -> x < 0 ? y : z < 0 ? y + 2 : y - 4);
+            bridge.build(Style.HIVE, axis, 4, 0, 29, 40, compact, 0, 0);
+            boolean visible = false;
+            for (int i = 0; i < bridge.size; i += 3) {
+                boolean drawn = bridge.alpha[i] + bridge.alpha[i + 1] + bridge.alpha[i + 2] > 0;
+                visible |= drawn;
+                if (drawn) for (int j = i; j < i + 3; j++) check(bridge.x[j] < 0, "membrane crossed floors");
+            }
+            check(visible, "missing supported side of bridge");
+        }
+        CombatGeometry hit = new CombatGeometry(CombatGeometry.CIRCLE, 0, 91, 0, 0, 0, 2, 0);
+        float prior = 0;
+        for (int step = 0; step <= 16; step++) {
+            mesh.eye(step * .25, 91, 0);
+            mesh.spore(hit, 2, false);
+            check(mesh.solid == 0 && mesh.size == 36 && mesh.alpha[2] >= prior, "spore bloom opacity");
+            check(step > 2 || mesh.alpha[2] == 0, "burst blocked reticle");
+            for (int i = 0; i < mesh.size; i++) check(mesh.y[i] >= hit.y, "burst moved to a lower floor");
+            prior = mesh.alpha[2];
+        }
+        check(prior > .6, "no burst at actual collision");
     }
 
     private static void verifyRoyalGlare(BossFieldMesh mesh) {

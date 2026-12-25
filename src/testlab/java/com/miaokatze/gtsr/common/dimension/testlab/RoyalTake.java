@@ -15,13 +15,20 @@ import net.minecraft.client.settings.KeyBinding;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 /** One arena-local shot. Offsets are from the authored boss anchor, angles use vanilla degrees. */
 final class RoyalTake {
 
     int skill, phase = 2, before = 20, end, warm = 55;
     int qlzAt = -1;
+    int breakVoice;
     double bossX;
+
+    WeaponKind weapon() {
+        return breakVoice != 0 ? WeaponKind.T20 : qlzAt >= 0 ? WeaponKind.QLZ04 : null;
+    }
+
     double x = -14, z = 3;
     float yaw = -102, pitch = -14;
     double[] eye, look = { -6, 4, 0 };
@@ -46,6 +53,16 @@ final class RoyalTake {
             if (!json.has("yaw")) t.yaw = -9;
             if (!json.has("look")) t.look = new double[] { 0, 3, -5 };
         }
+        if (arena == RaidArena.Arena.HIVE) {
+            if (!json.has("x")) t.x = -2;
+            if (!json.has("z")) t.z = 14;
+            if (!json.has("yaw")) t.yaw = -172;
+            if (!json.has("look")) t.look = new double[] { 0, 4, 6 };
+        }
+        require(
+            t.breakVoice == 0
+                || arena == RaidArena.Arena.HIVE && t.skill == 10 && t.breakVoice >= 1 && t.breakVoice <= 5,
+            "Invalid hive voice");
         require(t.skill >= 1 && t.skill <= 10 && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
         require(
             t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,

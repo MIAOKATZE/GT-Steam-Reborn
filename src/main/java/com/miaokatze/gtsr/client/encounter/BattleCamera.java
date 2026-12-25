@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL11;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.config.Config;
@@ -109,8 +110,13 @@ public final class BattleCamera extends Gui {
             MOTION.foundry(s.skill, s.direction, proximity * (inside ? 1 : .19), bearing);
             return;
         }
-        double scale = boss.kind == SceneBossSignal.HIVE ? .45 : .68;
-        MOTION.queue(proximity * scale, bearing);
+        if (boss.kind == SceneBossSignal.HIVE) {
+            int beat = HiveClock.beat(s.skill, s.sequence, s.direction);
+            boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
+            MOTION.hive(s.skill, beat, proximity * (inside ? 1 : .13), bearing);
+            return;
+        }
+        MOTION.queue(proximity * .68, bearing);
     }
 
     public static boolean charge(Minecraft mc, int entity, CombatGeometry swept) {

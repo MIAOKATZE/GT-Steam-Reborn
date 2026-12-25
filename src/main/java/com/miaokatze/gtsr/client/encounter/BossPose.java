@@ -21,6 +21,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
@@ -43,6 +44,7 @@ final class BossPose {
     private boolean changed;
     private float facing;
     private FoundryMotion foundry;
+    private HiveMotion hive;
     private BossRigMotion.Throne throne;
     private BossRigMotion.Crush crush;
     private BossRigMotion.Silence silence;
@@ -82,11 +84,26 @@ final class BossPose {
             else pose.foundry = null;
             if (skill >= 8 && pose.foundry != null)
                 pose.foundry.follow(tick - contact, echo.posX - echo.prevPosX, echo.posZ - echo.prevPosZ, facing);
+        } else if (code.equals("dc-08") && entity instanceof EntityOldEcho echo) {
+            int remaining = echo.hiveExposureTicks();
+            int cast = clip.startsWith("death") ? -1 : remaining > 0 ? echo.getSkillId() : skill;
+            pose.sampleHive(
+                cast,
+                cast > 0 ? echo.getSkillTicks() + (double) partial : tick,
+                echo.getCombatPhase(),
+                echo.hiveVoiceMask(),
+                remaining > 0 ? HiveClock.EXPOSED - remaining + partial : -1);
         }
         return pose;
     }
 
+    void sampleHive(int skill, double tick, int phase, int voices, double exposure) {
+        if (hive == null) hive = new HiveMotion();
+        hive.sample(clip, skill, tick, phase, voices, exposure);
+    }
+
     float radiance(String code, String bone) {
+        if ("dc-08".equals(code)) return HiveMotion.light(hive, bone);
         return "dc-02".equals(code) ? FoundryMotion.light(foundry, bone) : 1;
     }
 
@@ -162,13 +179,6 @@ final class BossPose {
                         return;
                     }
                 }
-            }
-            case "dc-08" -> {
-                if (bone.equals("body")) {
-                    out.translate(0, .43 * drive - .18 * hurt, 0);
-                    roll = 3 * turn + 4 * hurt;
-                    pitch = -4 * drive;
-                } else if (bone.equals("will_core")) out.translate(0, -.4 * recoil, 0);
             }
             case "do-01" -> {
                 if (bone.equals("meridian")) {
@@ -568,9 +578,13 @@ final class BossPose {
             z = pivot.get(2)
                 .getAsDouble();
         joint.world.translate(x, y, z);
-        if (form >= 0) rig.transform(joint.world, name, "combat_forms", form);
         local.identity();
-        if (foundry != null) foundry.apply(rig, name, joint.world, form, local, hurt);
+        // Retarget the authored wing spread to the long membranes before blending the hinge rotations.
+        boolean wing = hive != null && name.startsWith("elytron_") && !name.endsWith("__glow");
+        if (form >= 0) rig.transform(wing ? local : joint.world, name, "combat_forms", form);
+        if (wing) hive.wing(name, local, hurt);
+        else if (hive != null) hive.apply(rig, name, clip, time, local, hurt, turn);
+        else if (foundry != null) foundry.apply(rig, name, joint.world, form, local, hurt);
         else if (crush != null) crushPose(rig, name, joint.world, form);
         else if (throne != null || silence != null || meteor != null || domain != null || command != null) {
             if (name.startsWith("crown_") && parent.equals("spine") || name.startsWith("ash_peel_")) {

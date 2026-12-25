@@ -188,7 +188,7 @@ def paint_armor(lines, names, colors, density, size, scale, shade, *, displace=N
     return pixels, atlas, colors, corners
 
 
-def publish(obj, png, lines, pixels, atlas, palette, write, corners=None):
+def publish(obj, png, lines, pixels, atlas, palette, write, corners=None, opacity=None):
     """Write only the OBJ bindings, skin and optional corner map; MiaoModel owns runtime geometry."""
     for sample in (*pixels.transpose(1, 0, 2), pixels.mean(1)):
         if np.any(sample < 0) or np.any(sample >= len(atlas)):
@@ -196,6 +196,13 @@ def publish(obj, png, lines, pixels, atlas, palette, write, corners=None):
     data = bind(lines, pixels, len(atlas))
     image = Image.fromarray(atlas)
     image.putpalette(palette)
+    if opacity:
+        alpha = bytearray([255] * 256)
+        for index, values in opacity.items():
+            if len(values) != 16:
+                raise ValueError('Each finish must have 16 opacity steps')
+            alpha[index * 16:(index + 1) * 16] = bytes(values)
+        image.info['transparency'] = bytes(alpha)
     images = {png: image}
     if corners is not None:
         pixels = np.zeros(((32 + corners.size + 255) // 256, 256), 'u1')

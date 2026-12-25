@@ -1,0 +1,13 @@
+[
+  {"skill": 1, "phase": 4, "end": 102, "eye": [10, 11, 16], "look": [0, 5, 4]},
+  {"skill": 2, "phase": 4, "end": 105, "eye": [-10, 9, 17], "look": [0, 4, 7]},
+  {"skill": 3, "phase": 4, "end": 104, "eye": [13, 15, 14], "look": [0, 4, 3], "z": 11},
+  {"skill": 4, "phase": 4, "end": 109, "eye": [-12, 14, 15], "look": [0, 4, 4]},
+  {"skill": 5, "phase": 4, "end": 103, "eye": [12, 9, 15], "look": [0, 6, 5]},
+  {"skill": 6, "phase": 4, "end": 112, "eye": [-10, 16, 17], "look": [0, 4, 5]},
+  {"skill": 7, "phase": 4, "end": 128, "eye": [10, 12, 17], "look": [0, 3, 10]},
+  {"skill": 8, "phase": 4, "end": 121, "eye": [12, 13, 15], "look": [0, 4, 8], "z": 16},
+  {"skill": 9, "phase": 4, "end": 122, "eye": [-11, 14, 17], "look": [0, 4, 8]},
+  {"skill": 10, "phase": 4, "end": 143, "eye": [12, 11, 16], "look": [0, 5, 7], "z": 16, "warm": 125},
+  {"skill": 10, "phase": 4, "end": 143, "eye": [12, 11, 16], "look": [0, 5, 7], "z": 16, "warm": 125, "breakVoice": 2}
+]

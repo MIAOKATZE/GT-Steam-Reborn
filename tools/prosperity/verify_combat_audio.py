@@ -83,6 +83,18 @@ def verify_foundry(cues):
         check(np.max(np.abs(cue[:960])) > .05, k + ' missing immediate contact')
 
 
+def verify_hive(cues):
+    """A silenced worker leaves a real gap. Launch and landing transients cannot share a tail."""
+    for event, ticks in [('answer', 10), ('release', 10), ('spore', 5), ('impact', 12), ('hatch', 10),
+                         ('gust', 13), ('shear', 13), ('attack', 50), ('wings', 36), ('snare', 30),
+                         ('chorus', 36), ('tide', 30),
+                         ('launch', 40), ('summon', 36)]:
+        name = 'hive.' + event
+        check(0 < len(cues[name]) < ticks * 2400, name + ' masks the following action')
+        if event in ('answer', 'release', 'spore', 'impact'):
+            check(np.max(np.abs(cues[name][:960])) > .05, name + ' missing immediate contact')
+
+
 def verify_throne(cues):
     """The four lifts stop before contact. Judge strength by the first 180 ms, excluding falling stone."""
     check('king.throne' in cues, 'Missing throne windup')
@@ -228,10 +240,12 @@ def verify(jar=None):
     inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
     check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
-    king, foundry = {}, {}
+    king, foundry, hive = {}, {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
         for event in events:
+            if event.startswith('hive.') and event not in SCORES:
+                hive[event] = pcm
             if event.startswith('colossus.') and event not in SCORES:
                 foundry[event] = pcm
             if event.startswith(('king.throne', 'king.crush')) or (
@@ -239,6 +253,7 @@ def verify(jar=None):
                 check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
                       event + ' requires a dedicated cue')
                 king[event] = pcm
+    verify_hive(hive)
     verify_foundry(foundry)
     verify_throne(king)
     verify_crush(king)

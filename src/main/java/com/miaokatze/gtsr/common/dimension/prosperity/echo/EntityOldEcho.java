@@ -241,6 +241,26 @@ public class EntityOldEcho extends EntityEncounterBase
         return getKind().style == BattleStyle.AUTHORED;
     }
 
+    public int hiveExposureTicks() {
+        return getKind() == EchoKind.DC08 ? Math.max(0, -dataWatcher.getWatchableObjectInt(16)) : 0;
+    }
+
+    /** Pending responses, bit zero for the first singer. A negative status still means exposed. */
+    public int hiveVoiceMask() {
+        return getKind() == EchoKind.DC08 ? Math.max(0, dataWatcher.getWatchableObjectInt(16)) : 0;
+    }
+
+    /** A singer carries its one-based slot only during the corresponding warning. */
+    public int hiveVoice() {
+        if (!getKind().isMinor()) return 0;
+        int slot = dataWatcher.getWatchableObjectInt(16) & 7;
+        return slot > 0 && slot <= HiveClock.VOICES ? slot : 0;
+    }
+
+    public boolean hiveSingerOf(int entityId) {
+        return hiveVoice() != 0 && dataWatcher.getWatchableObjectInt(16) >>> 3 == entityId;
+    }
+
     public boolean isSummonedEcho() {
         return !summoner.isEmpty();
     }
@@ -906,7 +926,7 @@ public class EntityOldEcho extends EntityEncounterBase
             return;
         }
         if (dormant()) {
-            if (getSkillId() != 0 || foundryExposureTicks() > 0) stopEffects();
+            if (getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
             skill(0, 0);
             setAttackTarget(null);
             getNavigator().clearPathEntity();
@@ -935,7 +955,7 @@ public class EntityOldEcho extends EntityEncounterBase
             }
             EntityPlayer candidate = acquire();
             if (candidate == null) {
-                if (foundryExposureTicks() > 0) industrialCombat.cancel();
+                if (foundryExposureTicks() > 0 || hiveActive()) industrialCombat.cancel();
                 if (getEncounterState() != IDLE) state(IDLE);
                 if (getHealth() < getMaxHealth()) heal(getKind().hasBossBar() ? 2 : .25F);
                 getNavigator().clearPathEntity();
@@ -1011,6 +1031,10 @@ public class EntityOldEcho extends EntityEncounterBase
         return BossVitality.phase(getHealth(), getMaxHealth());
     }
 
+    private boolean hiveActive() {
+        return getKind() == EchoKind.DC08 && industrialCombat.hasHiveActivity();
+    }
+
     private void stopEffects() {
         if (isCourtBattle()) {
             if (court != null) court.cancel();
@@ -1046,7 +1070,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         if (dead && !worldObj.isRemote && !deathRecorded) {
             deathRecorded = true;
-            if (getSkillId() != 0 || foundryExposureTicks() > 0) stopEffects();
+            if (getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
             if (!isSummonedEcho() && getEncounterId().startsWith("echo:"))
                 RuinObjectives.onGuardDeath(worldObj, getEncounterId(), getPlatformId(), objectiveZone);
             state(DYING);

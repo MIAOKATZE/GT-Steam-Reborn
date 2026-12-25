@@ -17,7 +17,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffect
 public final class EchoCombatProjectile extends Entity
     implements cpw.mods.fml.common.registry.IEntityAdditionalSpawnData {
 
+    // A DR-11 bolt shares palette 3. Preserve the palette in NBT and use one watcher bit only in flight.
+    private static final int HIVE_SPORE = 1 << 8;
     private EntityOldEcho owner;
+    private HiveSpores spores;
     private float damage;
     private double blastRadius, gravity;
     private int life = 100;
@@ -29,21 +32,28 @@ public final class EchoCombatProjectile extends Entity
 
     public static void fire(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
         double speed, float damage, double radius, double gravity, int palette) {
-        if (owner.worldObj.isRemote) return;
+        fire(owner, x, y, z, tx, ty, tz, speed, damage, radius, gravity, palette, null);
+    }
+
+    static boolean fire(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
+        double speed, float damage, double radius, double gravity, int palette, HiveSpores spores) {
+        if (owner.worldObj.isRemote) return false;
         EchoCombatProjectile bolt = new EchoCombatProjectile(owner.worldObj);
+        bolt.spores = spores;
         bolt.owner = owner;
         bolt.damage = damage;
         bolt.blastRadius = Math.max(.5, Math.min(6, radius));
         bolt.gravity = Math.max(0, Math.min(.1, gravity));
-        bolt.dataWatcher.updateObject(20, palette);
+        boolean hive = owner.getKind() == EchoKind.DC08 && palette == 3;
+        bolt.dataWatcher.updateObject(20, hive ? palette | HIVE_SPORE : palette);
         bolt.setPosition(x, y, z);
         double dx = tx - x, dy = ty - y, dz = tz - z, len = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz));
         bolt.motionX = dx / len * speed;
         bolt.motionY = dy / len * speed;
         bolt.motionZ = dz / len * speed;
-        if (owner.worldObj.getChunkProvider()
-            .chunkExists(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4))
-            owner.worldObj.spawnEntityInWorld(bolt);
+        return owner.worldObj.getChunkProvider()
+            .chunkExists(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4)
+            && owner.worldObj.spawnEntityInWorld(bolt);
     }
 
     protected void entityInit() {
@@ -67,7 +77,11 @@ public final class EchoCombatProjectile extends Entity
     }
 
     public int getPalette() {
-        return dataWatcher.getWatchableObjectInt(20);
+        return dataWatcher.getWatchableObjectInt(20) & ~HIVE_SPORE;
+    }
+
+    public boolean isHiveSpore() {
+        return (dataWatcher.getWatchableObjectInt(20) & HIVE_SPORE) != 0;
     }
 
     public boolean canBeCollidedWith() {
@@ -87,7 +101,8 @@ public final class EchoCombatProjectile extends Entity
         if (--life <= 0 || owner == null
             || !owner.isEntityAlive()
             || owner.getPhaseLockTicks() > 0
-            || owner.getKind() == EchoKind.DO02) {
+            || owner.getKind() == EchoKind.DO02
+            || spores != null && (!spores.active() || owner.worldObj != worldObj)) {
             setDead();
             return;
         }
@@ -139,7 +154,8 @@ public final class EchoCombatProjectile extends Entity
             16,
             getPalette(),
             new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, blastRadius, 0));
-        worldObj.playSoundEffect(
+        if (spores != null) spores.burst(posX, posY, posZ);
+        else worldObj.playSoundEffect(
             posX,
             posY,
             posZ,
@@ -155,7 +171,7 @@ public final class EchoCombatProjectile extends Entity
             if (worldObj.rayTraceBlocks(origin, head) != null) continue;
             boolean accepted = BossCombatEffects
                 .hit(owner, p, DamageSource.causeIndirectMagicDamage(this, owner), damage);
-            if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0) break;
+            if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0 || spores != null && !spores.active()) break;
             if (accepted && owner.getKind() == EchoKind.DC08 && getPalette() == 3) {
                 // The second typed hit must pass the vanilla hurt-resistance gate independently.
                 int resistance = p.hurtResistantTime;
@@ -169,6 +185,8 @@ public final class EchoCombatProjectile extends Entity
                 } finally {
                     p.hurtResistantTime = Math.max(resistance, p.hurtResistantTime);
                 }
+                if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0 || spores != null && !spores.active())
+                    break;
                 p.addPotionEffect(new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.poison.id, 200, 0));
                 p.addPotionEffect(
                     new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.weakness.id, 200, 0));

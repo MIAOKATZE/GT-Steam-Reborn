@@ -14,6 +14,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -31,11 +32,16 @@ final class FilmStage {
     private EntityOldEcho echo;
     private Object combat;
     private boolean mission;
+    private EntityOldEcho selected;
+    private int brood;
+    volatile int target = -1;
+
     private double originX, originY, originZ;
 
     FilmStage(String code) {
         arena = switch (code) {
             case "dc-02" -> RaidArena.Arena.FOUNDRY;
+            case "dc-08" -> RaidArena.Arena.HIVE;
             case "dc-10" -> RaidArena.Arena.KING;
             default -> throw new IllegalArgumentException("Unsupported film arena " + code);
         };
@@ -100,7 +106,14 @@ final class FilmStage {
         }
     }
 
+    boolean hive() {
+        return arena == RaidArena.Arena.HIVE;
+    }
+
     void reset(RoyalTake shot) throws Exception {
+        target = -1;
+        selected = null;
+        brood = 0;
         if (king != null) {
             NBTTagCompound state = new NBTTagCompound();
             king.writeEntityToNBT(state);
@@ -119,7 +132,7 @@ final class FilmStage {
                         combat,
                         "unlocked",
                         new Class<?>[] { boolean.class, int.class, int.class },
-                        false,
+                        hive(),
                         shot.phase,
                         shot.skill)),
                 "Locked skill");
@@ -158,6 +171,15 @@ final class FilmStage {
             TestLabReflect
                 .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
         } else {
+            if (hive() && (shot.skill == 5 || shot.skill == 10)) {
+                // Start at the last wave of the call. Real placement and ownership rules apply, including spawn caps.
+                TestLabReflect.invoke(combat, "wave", new Class<?>[] { CombatGeometry.class, int.class }, null, 7);
+                for (int i = 0; i < 7; i++) {
+                    TestLabReflect.invoke(combat, "summonNext", new Class<?>[] { CombatGeometry.class }, (Object) null);
+                }
+                brood = ((java.util.List<?>) TestLabReflect.invoke(combat, "liveBrood", new Class<?>[0])).size();
+                require(brood >= 6, "Insufficient indexed brood for a control and reserve");
+            }
             require(echo.getPhaseLockTicks() == 0 && echo.getAttackTarget() == actor, "No active boss target");
             require(
                 Boolean.TRUE.equals(
@@ -173,6 +195,13 @@ final class FilmStage {
                 .invoke(combat, "prepare", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
         }
         require(skill() == shot.skill, "Skill did not start");
+        if (shot.breakVoice > 0) {
+            Object choir = TestLabReflect.field(combat, "choir");
+            selected = (EntityOldEcho) TestLabReflect
+                .invoke(choir, "voice", new Class<?>[] { int.class }, shot.breakVoice);
+            require(selected != null, "Requested voice missing");
+            target = selected.getEntityId();
+        }
     }
 
     int skill() {
@@ -191,7 +220,24 @@ final class FilmStage {
         return king != null ? king.getMeteorTicks() : -1;
     }
 
+    int pending() {
+        return hive() ? echo.hiveVoiceMask() : 0;
+    }
+
+    int initialBrood() {
+        return brood;
+    }
+
+    int warning() {
+        return selected == null ? 0 : selected.hiveVoice();
+    }
+
+    float targetHealth() {
+        return selected == null ? -1 : selected.getHealth();
+    }
+
     int exposure() {
+        if (hive()) return echo.hiveExposureTicks();
         return echo == null ? 0 : echo.foundryExposureTicks();
     }
 

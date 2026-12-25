@@ -59,6 +59,7 @@ public final class RigAsset {
     private final Map<String, Integer> lists = new HashMap<String, Integer>();
     private final Map<String, Map<String, BoneTracks>> clips = new HashMap<>();
     private final Set<String> emissive = new HashSet<>();
+    private final Set<String> translucent = new HashSet<>();
 
     /** Index once on load. Keep transform order within each bone and the last authored visibility track. */
     private static final class BoneTracks {
@@ -95,6 +96,8 @@ public final class RigAsset {
         for (JsonElement e : rig.getAsJsonArray("groups")) {
             JsonObject g = e.getAsJsonObject();
             String name = text(g, "name", "");
+            if (g.has("translucent") && g.get("translucent")
+                .getAsBoolean()) translucent.add(name);
             if (groups.put(name, g) != null) throw new IOException("Duplicate group " + name);
         }
         for (String name : groups.keySet()) validateChain(name, new HashSet<String>());
@@ -360,6 +363,13 @@ public final class RigAsset {
                 try (GlScope groupScope = new GlScope()) {
                     if (pose == null) chain(group, name, t, formTick);
                     else GL11.glMultMatrix(pose.matrix(this, group, t, formTick));
+                    // Thin, two-sided surfaces are authored after the opaque groups. Their atlas carries alpha.
+                    if (translucent.contains(group)) {
+                        GL11.glEnable(GL11.GL_BLEND);
+                        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                        GL11.glDisable(GL11.GL_CULL_FACE);
+                        GL11.glDepthMask(false);
+                    }
                     if (glow) {
                         GL11.glDisable(GL11.GL_LIGHTING);
                         if (pose != null) {

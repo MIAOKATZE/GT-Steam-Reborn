@@ -25,9 +25,11 @@ import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -61,12 +63,20 @@ public final class CombatEffectsClient
     private static final float[][] COLORS = { { .75F, .43F, .22F }, { .25F, .66F, .51F }, { .95F, .68F, .23F },
         { .57F, .37F, .85F }, { .28F, .74F, 1F } };
 
+    /** Fixed singer slots 1..5 correspond to chambers 0_5, 0_1, 1_5, 1_1, 0_0. */
+    private static final int[] WAX = { 0xFFC46B, 0xFF8664, 0xFFEBA3, 0xEF86A8, 0x79DFDF };
+
+    public static int hiveTint(int slot) {
+        return slot < 1 || slot > WAX.length ? WAX[0] : WAX[slot - 1];
+    }
+
     private static final class Visual {
 
         final CombatEffects.Signal signal;
         final Style boss;
         final int skill, duration, windup;
-        final boolean silence, meteor;
+        final boolean silence, meteor, spore;
+        EntityOldEcho singer;
         ArenaSurface surface;
         CombatGeometry swept;
         boolean passed;
@@ -76,7 +86,8 @@ public final class CombatEffectsClient
 
         Visual(CombatEffects.Signal s, Entity source, Visual prior) {
             signal = s;
-            left = s.duration;
+            spore = source instanceof EchoCombatProjectile bolt && bolt.isHiveSpore();
+            left = spore ? Math.min(6, s.duration) : s.duration;
             // Reprojection moves the same strike. Only the remaining time changes.
             duration = s.stage == 0 && s.palette == 4 && s.direction == 1 && prior != null && prior.signal.stage == 0
                 ? Math.max(prior.duration, left)
@@ -92,7 +103,7 @@ public final class CombatEffectsClient
                         : kind == EchoKind.DO02 ? Style.MIRROR : kind == EchoKind.DO01 ? Style.COURT : null;
                 skill = s.skill != 0 ? s.skill : echo.getSkillId();
             } else {
-                boss = null;
+                boss = spore ? Style.HIVE : null;
                 skill = 0;
             }
             silence = boss == Style.ROYAL && skill == EntitySilentKing.SKILL_PULSE;
@@ -125,6 +136,29 @@ public final class CombatEffectsClient
                 else {
                     int contact = EntitySilentKing.impactTick(skill, (signal.sequence & 31) / 4);
                     left = duration - Math.max(0, tick - contact + (warning ? duration : 0));
+                }
+            }
+        }
+
+        void hive(EntityOldEcho echo) {
+            if (echo.getSkillId() != skill) return;
+            int tick = HiveClock.beat(skill, signal.sequence, signal.direction);
+            int contact = HiveClock.contact(skill, tick);
+            if (contact < 0) return;
+            int elapsed = echo.getSkillTicks() - contact;
+            left = Math.min(duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
+            if (skill != HiveClock.CHORUS || signal.stage != 0
+                || tick < 1
+                || tick > HiveClock.VOICES
+                || (echo.hiveVoiceMask() & 1 << (tick - 1)) == 0
+                || singer != null) return;
+            // Bind once per actual answer. Neither a missing worker nor a moving worker may change the locked ray.
+            for (Object candidate : echo.worldObj.loadedEntityList) {
+                if (candidate instanceof EntityOldEcho child && child.isEntityAlive()
+                    && child.hiveVoice() == tick
+                    && child.hiveSingerOf(signal.entity)) {
+                    singer = child;
+                    break;
                 }
             }
         }
@@ -249,7 +283,7 @@ public final class CombatEffectsClient
                     if (v.boss == Style.ROYAL && !meteor && s.stage < 2 && !linkRoyalBeat(v)) return;
                     if (s.stage == 1 && old != null && old.signal.stage == 1) return;
                     if (v.boss == Style.ROYAL) RoyalCue.receive(mc, s);
-                    if (v.boss != null && s.stage == 1 && s.duration > 0) {
+                    if (v.boss != null && !v.spore && s.stage == 1 && s.duration > 0) {
                         com.miaokatze.gtsr.client.encounter.BattleCamera.strike(mc, s);
                         if (!slam && !v.silence) {
                             if (old != null && old.surface != null) v.surface = old.surface;
@@ -338,6 +372,7 @@ public final class CombatEffectsClient
             int before = v.left;
             if ((v.windup > 0 || v.silence) && e instanceof EntitySilentKing king) v.sync(king);
             if (v.boss == Style.FOUNDRY && e instanceof EntityOldEcho foundry) v.foundry(foundry);
+            if (v.boss == Style.HIVE && e instanceof EntityOldEcho hive) v.hive(hive);
             // Outside the signal radius even a still-tracked boss cannot send a cancellation.
             if (--v.left < 0 && v.settling < 0) v.brake();
             if ((v.settling < 0 ? v.left < 0 : v.settling-- == 0) || e == null
@@ -356,7 +391,7 @@ public final class CombatEffectsClient
                     capture(mc, v);
                 continue;
             }
-            if (v.silence || v.boss == Style.FOUNDRY || budget <= 0) continue;
+            if (v.silence || v.boss == Style.FOUNDRY || v.boss == Style.HIVE || budget <= 0) continue;
             CombatGeometry g = v.signal.geometry;
             if (mc.thePlayer.getDistanceSq(g.x, g.y, g.z) > 64 * 64) continue;
             int age = v.duration - v.left;
@@ -530,6 +565,31 @@ public final class CombatEffectsClient
                 continue;
             }
             double age = Math.max(0, v.duration - v.left + partial);
+            if (v.boss == Style.HIVE) {
+                double clock = Math.max(0, age - 1);
+                if (v.spore) {
+                    if (clock >= 6) continue;
+                    mesh.spore(g, clock, compact);
+                } else {
+                    mesh.build(v.boss, g, v.skill, s.stage, clock, v.duration, compact, 0, 0, s.sequence, 1);
+                    EntityOldEcho child = v.singer;
+                    if (child != null && child.isEntityAlive()
+                        && child.hiveVoice() == (s.sequence & 31)
+                        && child.hiveSingerOf(s.entity)
+                        && world.getEntityByID(child.getEntityId()) == child) {
+                        mesh.singer(
+                            child.lastTickPosX + (child.posX - child.lastTickPosX) * partial,
+                            child.lastTickPosY + (child.posY - child.lastTickPosY) * partial + child.height,
+                            child.lastTickPosZ + (child.posZ - child.lastTickPosZ) * partial,
+                            child.hiveVoice());
+                    }
+                }
+                if (mesh.size > 0 && mesh.size <= verticesLeft) {
+                    verticesLeft -= mesh.size;
+                    draw(0, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                continue;
+            }
             if (v.boss == Style.FOUNDRY) {
                 if (v.skill == 2 && !warning) {
                     if (v.swept == null) continue;
@@ -614,7 +674,7 @@ public final class CombatEffectsClient
                 compact,
                 (source.boundingBox.maxX - source.boundingBox.minX) * .5,
                 (source.boundingBox.maxZ - source.boundingBox.minZ) * .5);
-            mesh.flight(source.posX, source.posY + source.height * .61, source.posZ, s.direction);
+            mesh.flight(s.direction);
             if (mesh.size == 0 || mesh.size > verticesLeft) continue;
             verticesLeft -= mesh.size;
             int first = age < v.releaseAge ? 0 : mesh.releaseFloor(age - v.releaseAge);
