@@ -35,19 +35,24 @@ marker shares the GTSR muzzle axis at every indexed stop. The axle carrier
 and the alternative box feed use the same two seating planes and side access.
 These meshes and their animation pivots are authored in local model space.
 
-Weapon sound assets, including gatling_motor.ogg, originate from GT-Outpost.
-Detailed source paths, adaptation boundaries and checksums are recorded in
-the project's plan/implementation/weapons-v1.20.89 evidence.
+## Current weapon recordings
 
-107 unstable charging uses GT-Outpost assets/gto/sounds/coilgun_charge.ogg, copied unchanged
-to assets/gtsr/sounds/weapons/coilgun_charge.ogg. Its single managed loop follows
-CoilgunChargeSound progress pitch .70..1.45 and volume 0.10..0.85, with range 32.
-Portable input release, held-slot changes and world changes stop the loop immediately.
+Since v2.2.75, the LM12, T20 and QLZ04 firing sounds and the LM12 motor
+use edited GT-Monolithic-Dominion recordings. The same library supplies
+the mechanical actions, shell impacts and flyby. Project 1017 and Project
+1225 use original Sound (AudioGen) recordings edited for GTSR. The overheat
+cue combines a GTMD motor stop with a Sound steam layer. The source revision,
+recording names and CC0 credits are in [sound credits](../../sounds/CREDITS.txt).
 
-107 standard and unstable firing use GT-Outpost's 2A3 heavy cannon event
-`gto:gun_2a3_fire`, from `assets/gto/sounds/gun_2a3_fire.ogg`, copied unchanged
-to `assets/gtsr/sounds/weapons/heavy_cannon_fire.ogg` and registered as
-`gtsr:weapons.heavy_cannon_fire`. The original event belongs to the 2A3 cannon;
-the portable cannon uses the asset in both modes without a GT-Outpost runtime dependency.
-The original mapping is `com/miaokatze/gto/terminal/CombatSoundEvents.java`
-and its registration is `assets/gto/sounds.json` (`gun_2a3_fire`).
+## Earlier GT-Outpost sound adaptations
+
+Earlier releases used GT-Outpost sounds, including gatling_motor.ogg.
+Source paths and checksums for those versions were recorded in the project's
+plan/implementation/weapons-v1.20.89 evidence.
+
+The former Project 107 used GT-Outpost's assets/gto/sounds/coilgun_charge.ogg
+for unstable charging. Both fire modes used the 2A3 cannon recording
+assets/gto/sounds/gun_2a3_fire.ogg. The original event was mapped in
+com/miaokatze/gto/terminal/CombatSoundEvents.java and registered in
+assets/gto/sounds.json as gto:gun_2a3_fire. GTSR retains the filenames
+coilgun_charge.ogg and heavy_cannon_fire.ogg for its current recordings.
