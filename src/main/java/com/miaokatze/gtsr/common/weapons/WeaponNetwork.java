@@ -217,6 +217,7 @@ public final class WeaponNetwork {
             b.writeFloat(s.spin);
             b.writeBoolean(s.focusing);
             b.writeBoolean(s.overheated);
+            if (s.hit || s.inFlight) b.writeByte((s.hit ? 1 : 0) | (s.inFlight ? 2 : 0));
         }
 
         public void fromBytes(ByteBuf b) {
@@ -243,6 +244,10 @@ public final class WeaponNetwork {
             s.spin = b.readFloat();
             s.focusing = b.readBoolean();
             s.overheated = b.readBoolean();
+            // The HUD flags are absent in earlier receipts and in the steady state.
+            int hud = b.isReadable() ? b.readUnsignedByte() : 0;
+            s.hit = (hud & 1) != 0;
+            s.inFlight = (hud & 2) != 0;
         }
     }
 

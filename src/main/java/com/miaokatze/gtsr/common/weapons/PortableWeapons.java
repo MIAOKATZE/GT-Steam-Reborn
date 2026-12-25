@@ -27,6 +27,7 @@ public final class PortableWeapons {
 
     public static final Item[] weapons = new Item[WeaponKind.values().length];
     public static final Item[] ammo = new Item[weapons.length], mimicAmmo = new Item[weapons.length];
+    static final WeaponController CONTROLLER = new WeaponController();
     private static boolean initialized;
     private static FirearmCatalog<Item, WeaponKind, WeaponKind, Void> catalog;
 
@@ -154,7 +155,7 @@ public final class PortableWeapons {
             false);
         FMLCommonHandler.instance()
             .bus()
-            .register(new WeaponController());
+            .register(CONTROLLER);
     }
 
     public static WeaponKind kind(ItemStack s) {

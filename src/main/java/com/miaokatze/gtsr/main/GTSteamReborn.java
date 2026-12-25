@@ -28,7 +28,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     version = Tags.VERSION,
     name = "GTSteamReborn",
     acceptedMinecraftVersions = "[1.7.10]",
-    dependencies = "required-after:miaokatzecore@[1.0.22,);required-before:gregtech;after:betterquesting;")
+    dependencies = "required-after:miaokatzecore@[1.0.24,);required-before:gregtech;after:betterquesting;")
 public class GTSteamReborn {
 
     // 模组唯一标识符 (Mod ID)
@@ -47,18 +47,6 @@ public class GTSteamReborn {
      */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        // Early Core 1.0.22 builds lack the shared gun runtime despite carrying the same version.
-        try {
-            Class.forName(
-                "com.miaokatze.miaokatzecore.api.firearm.Trigger",
-                false,
-                GTSteamReborn.class.getClassLoader());
-        } catch (ClassNotFoundException missing) {
-            throw new IllegalStateException(
-                "GTSR requires MIAOKATZE-Core with the firearm API. "
-                    + "Use the matching Core JAR distributed with this release on both client and server.",
-                missing);
-        }
         proxy.preInit(event);
     }
 

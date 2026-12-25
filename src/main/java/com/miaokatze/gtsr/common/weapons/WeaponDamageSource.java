@@ -37,7 +37,17 @@ public final class WeaponDamageSource extends EntityDamageSourceIndirect {
         float yaw = target.attackedAtYaw;
         target.hurtResistantTime = 0;
         try {
-            return target.attackEntityFrom(this, amount);
+            boolean accepted = target.attackEntityFrom(this, amount);
+            if (accepted && getEntity() instanceof EntityPlayerMP shooter
+                && shooter != target
+                && shooter.worldObj == target.worldObj) {
+                Entity direct = getSourceOfDamage();
+                WeaponKind kind = direct instanceof EntityWeaponProjectile shot ? shot.kind()
+                    : direct instanceof EntityWeaponSingularity ? WeaponKind.SINGULARITY
+                        : direct instanceof EntityContainmentField || direct == shooter ? WeaponKind.CONTAINMENT : null;
+                if (kind != null) PortableWeapons.CONTROLLER.confirmHit(shooter, kind);
+            }
+            return accepted;
         } finally {
             target.hurtResistantTime = prior;
             if (memory != null) memory.gtsr$setLastDamage(last);

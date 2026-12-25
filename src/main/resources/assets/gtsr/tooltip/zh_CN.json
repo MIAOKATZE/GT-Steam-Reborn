@@ -7819,11 +7819,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 7.62 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 7.62 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "table",
@@ -7877,11 +7879,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 7.62 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 7.62 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "table",
@@ -7968,11 +7972,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换模式。§6普通§7射速更快，§b压制§7可持续开火。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式。§6普通§7射速更快，§b压制§7可持续开火。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 7.62 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 7.62 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "warning",
@@ -7995,7 +8001,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableLM12@0|LM12]，按 [key:V] 选§b普通弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableLM12@0|LM12]，按 [key:%2$s] 选§b普通弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8021,7 +8028,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableLM12@0|LM12]，按 [key:V] 选§b拟态弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableLM12@0|LM12]，按 [key:%2$s] 选§b拟态弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8052,11 +8060,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 20 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 20 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "table",
@@ -8111,11 +8121,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 20 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 20 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "table",
@@ -8203,11 +8215,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换模式。§6普通§7单发伤害高，§b空爆§7范围大。§c注意过热。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式。§6普通§7单发伤害高，§b空爆§7范围大。§c注意过热。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 20 mm 弹药包。[key:R] 装填需 §e2.5 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 20 mm 弹药包。[key:%3$s] 装填需 §e2.5 秒§7。§r"
           },
           {
             "type": "warning",
@@ -8230,7 +8244,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableT20@0|T20]，按 [key:V] 选§b普通弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableT20@0|T20]，按 [key:%2$s] 选§b普通弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8256,7 +8271,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableT20@0|T20]，按 [key:V] 选§b拟态弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableT20@0|T20]，按 [key:%2$s] 选§b拟态弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8287,11 +8303,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 35 mm 弹药包。[key:R] 装填需 §e2 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 35 mm 弹药包。[key:%3$s] 装填需 §e2 秒§7。§r"
           },
           {
             "type": "table",
@@ -8355,11 +8373,13 @@
           },
           {
             "type": "line",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 35 mm 弹药包。[key:R] 装填需 §e2 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 35 mm 弹药包。[key:%3$s] 装填需 §e2 秒§7。§r"
           },
           {
             "type": "table",
@@ -8456,11 +8476,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换§6普通§7、§b霰榴弹§7和§d轮毂速射§7，切换后自动重装。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换§6普通§7、§b霰榴弹§7和§d轮毂速射§7，切换后自动重装。§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或拟态 35 mm 弹药包。[key:R] 装填需 §e2 秒§7。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或拟态 35 mm 弹药包。[key:%3$s] 装填需 §e2 秒§7。§r"
           },
           {
             "type": "warning",
@@ -8483,7 +8505,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableQLZ04@0|QLZ04]，按 [key:V] 选§b普通弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableQLZ04@0|QLZ04]，按 [key:%2$s] 选§b普通弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8509,7 +8532,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7手持 [item:gtsr:PortableQLZ04@0|QLZ04]，按 [key:V] 选§b拟态弹药包§7，按 [key:R] 装填。§r"
+            "binding": "weaponKeys",
+            "text": "§7手持 [item:gtsr:PortableQLZ04@0|QLZ04]，按 [key:%2$s] 选§b拟态弹药包§7，按 [key:%3$s] 装填。§r"
           },
           {
             "type": "ammo"
@@ -8540,7 +8564,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或临界奇点。[key:R] 单发装填需 §e5 秒§7。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或临界奇点。[key:%3$s] 单发装填需 §e5 秒§7。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "table",
@@ -8629,7 +8654,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或临界奇点。[key:R] 单发装填需 §e5 秒§7。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或临界奇点。[key:%3$s] 单发装填需 §e5 秒§7。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "table",
@@ -8751,7 +8777,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] 选择普通或临界奇点。[key:R] 单发装填需 §e5 秒§7。[key:C] 切换模式。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 选择普通或临界奇点。[key:%3$s] 单发装填需 §e5 秒§7。[key:%1$s] 切换模式。§r"
           },
           {
             "type": "line",
@@ -8795,7 +8822,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
           },
           {
             "type": "line",
@@ -8868,7 +8896,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
           },
           {
             "type": "line",
@@ -8962,7 +8991,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] 切换。[left:左击] 发射约束场，按住发射射线。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换。[left:左击] 发射约束场，按住发射射线。§r"
           },
           {
             "type": "line",

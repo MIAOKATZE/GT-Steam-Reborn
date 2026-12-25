@@ -44,6 +44,7 @@ dependencies {
 
     // GT5U rendering signatures use JOML; GTNH supplies it at runtime.
     compileOnly("org.joml:joml:1.10.8")
+    compileOnly("com.github.GTNewHorizons:Controlling:2.1.11:dev") { transitive = false }
     testCompileOnly("org.joml:joml:1.10.8")
 
     // Dependencies aligned with GTNH 2.9.3 正式版基线
@@ -129,7 +130,6 @@ def resolveLocalCoreJar = { String explicitProp, String coreVersion, String clas
     return artifact.isFile() ? artifact : null
 }
 
-// Early Core 1.0.22 and the matching assembly with the shared firearm API have the same declared version.
 def coreApi = configurations.dependencyScope("gtsrCoreApi")
 configurations.api.extendsFrom(coreApi.get())
 def coreInput = configurations.resolvable("gtsrCoreInput") {
@@ -146,6 +146,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
                 throw new GradleException("GTSR requires the ordinary Core dev JAR. Selected: $artifact")
             def missing = ["FirearmCatalog", "FireMode", "Magazine", "Modifiers", "ShotClock", "ShotTimeline", "AimResponse",
                            "Trigger"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
+            if (!jar.getEntry('com/miaokatze/miaokatzecore/client/firearm/FirearmHud$Warning.class')) missing.add("FirearmHud")
             if (missing)
                 throw new GradleException("Missing Core firearm API $missing in $artifact. " +
                     "Assemble the matching MIAOKATZE-Core or use -PmiaokatzeCoreDevJar=<matching-dev.jar>.")
@@ -155,7 +156,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
 tasks.named("compileJava") { dependsOn(verifyCore) }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.22")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.24")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         coreVersion, "dev"

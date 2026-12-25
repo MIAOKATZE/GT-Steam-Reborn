@@ -294,6 +294,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit(FMLPostInitializationEvent event) {
         super.postInit(event);
+        com.miaokatze.gtsr.client.weapons.WeaponKeys.register();
         com.miaokatze.gtsr.client.tooltip.GTSRTooltipCatalog.initialize();
         com.miaokatze.gtsr.client.tooltip.GTSRReviewedPages.initialize();
 

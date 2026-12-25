@@ -9,10 +9,8 @@ import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.FOVUpdateEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.MouseEvent;
@@ -21,11 +19,8 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
 
-import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.client.weapons.outpost.GatlingFxProfile;
-import com.miaokatze.gtsr.client.weapons.outpost.OutpostHudRings;
 import com.miaokatze.gtsr.common.weapons.Effect;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
@@ -35,8 +30,8 @@ import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.miaokatzecore.api.firearm.AimResponse;
 import com.miaokatze.miaokatzecore.api.firearm.ShotTimeline;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
+import com.miaokatze.miaokatzecore.client.firearm.FirearmHud;
 
-import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -48,50 +43,37 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
 
     private static final ArrayBlockingQueue<Object> QUEUE = new ArrayBlockingQueue<>(256);
     private static final Map<Integer, State> STATES = new LinkedHashMap<>();
-    private static final KeyBinding RELOAD = new KeyBinding(
-        "key.gtsr.weapon.reload",
-        Keyboard.KEY_R,
-        "key.categories.gtsr.weapons");
-    private static final KeyBinding SWITCH_AMMO = new KeyBinding(
-        "key.gtsr.weapon.switch",
-        Keyboard.KEY_V,
-        "key.categories.gtsr.weapons");
-    private static final KeyBinding SWITCH_MODE = new KeyBinding(
-        "key.gtsr.weapon.mode",
-        Keyboard.KEY_C,
-        "key.categories.gtsr.weapons");
     private static final WeaponVisuals VISUALS = new WeaponVisuals();
     private static boolean registered;
-    private static final boolean COMBO_KEYS = comboKeys();
-    private int alternateInput;
+    private final WeaponHud hud = new WeaponHud();
+    private int actions, actionSlot;
+    private WeaponKind actionKind;
 
-    private static boolean comboKeys() {
-        for (Class<?> contract : KeyBinding.class.getInterfaces()) {
-            if ("com.blamejared.controlling.keybinding.ComboKeyBinding".equals(contract.getName())) return true;
-        }
-        return false;
-    }
-
-    /** Vanilla's key map drops all but one binding per code. Respect modifier-aware dispatch when installed. */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void keyboard(InputEvent.KeyInputEvent event) {
-        if (!COMBO_KEYS && Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent()) accept(Keyboard.getEventKey());
+        accept(Keyboard.getEventKey(), Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent());
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void mouseInput(InputEvent.MouseInputEvent event) {
-        if (!COMBO_KEYS && Mouse.getEventButtonState()) accept(Mouse.getEventButton() - 100);
+        if (Mouse.getEventButton() >= 0) accept(Mouse.getEventButton() - 100, Mouse.getEventButtonState());
     }
 
-    private void accept(int code) {
+    private void accept(int code, boolean down) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (code == 0 || mc.thePlayer == null
-            || PortableWeapons.kind(mc.thePlayer.getHeldItem()) == null
-            || !canControl(mc)
-            || !WorldCameraHooks.allowKey(code)) return;
-        if (code == RELOAD.getKeyCode()) alternateInput |= 1;
-        if (code == SWITCH_AMMO.getKeyCode()) alternateInput |= 2;
-        if (code == SWITCH_MODE.getKeyCode()) alternateInput |= 4;
+        if (mc.thePlayer == null) return;
+        WeaponKind kind = PortableWeapons.kind(mc.thePlayer.getHeldItem());
+        if (kind == null || WeaponKeys.current == null) return;
+        int action = WeaponKeys.current.press(
+            code,
+            Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU),
+            Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
+        if (!down || action == 0 || !canControl(mc) || !WorldCameraHooks.allowKey(code)) return;
+        int slot = mc.thePlayer.inventory.currentItem;
+        if (actionSlot != slot || actionKind != kind) actions = 0;
+        actionSlot = slot;
+        actionKind = kind;
+        actions |= action;
     }
 
     private static Object world;
@@ -152,6 +134,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void guiOpened(GuiOpenEvent event) {
         // A screen can open and close between the two client tick phases.
+        hud.clear();
         if (event.gui != null && lastSlot >= 0) buttons.interrupt();
     }
 
@@ -169,9 +152,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (registered) return;
         registered = true;
         PortableWeaponClient client = new PortableWeaponClient();
-        ClientRegistry.registerKeyBinding(RELOAD);
-        ClientRegistry.registerKeyBinding(SWITCH_AMMO);
-        ClientRegistry.registerKeyBinding(SWITCH_MODE);
         VISUALS.register();
         MinecraftForge.EVENT_BUS.register(client);
         MinecraftForge.EVENT_BUS.register(VISUALS);
@@ -276,14 +256,14 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             QUEUE.clear();
             STATES.clear();
             VISUALS.clear();
-            alternateInput = 0;
+            actions = 0;
             lastSlot = -1;
             lastKind = null;
             buttons = new Buttons();
             buttons.interrupt();
             focus = previousFocus = 0;
             AIM.clear();
-            OutpostHudRings.reset();
+            hud.clear();
         }
         if (mc.theWorld == null || mc.thePlayer == null) {
             VISUALS.clear();
@@ -353,15 +333,12 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             kind != null && Mouse.isButtonDown(0),
             kind != null && Mouse.isButtonDown(1));
         boolean firing = buttons.firing, focusing = buttons.focusing;
-        boolean reload = (alternateInput & 1) != 0, switchAmmo = (alternateInput & 2) != 0,
-            switchMode = (alternateInput & 4) != 0;
-        alternateInput = 0;
-        while (SWITCH_MODE.isPressed()) switchMode |= active;
-        while (SWITCH_AMMO.isPressed()) switchAmmo |= active;
-        while (RELOAD.isPressed()) reload |= active;
+        int pressed = active && actionSlot == slot && actionKind == kind ? actions : 0;
+        actions = 0;
         if (buttons.cancel) WeaponNetwork
             .sendControls(lastSlot, false, false, false, false, false, true, player.rotationYaw, player.rotationPitch);
         if (switched) {
+            hud.clear();
             AIM.clear();
             focus = previousFocus = 0;
             State local = STATES.get(player.getEntityId());
@@ -375,9 +352,9 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             slot,
             firing,
             focusing,
-            reload,
-            switchAmmo,
-            switchMode,
+            (pressed & WeaponKeys.RELOAD) != 0,
+            (pressed & WeaponKeys.AMMO) != 0,
+            (pressed & WeaponKeys.MODE) != 0,
             player.rotationYaw,
             player.rotationPitch);
         lastSlot = active ? slot : -1;
@@ -389,6 +366,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             focus = previousFocus = 0;
         }
         if (kind != null && (!active || buttons.blockFocus) && player.isUsingItem()) player.stopUsingItem();
+        if (kind != null && mc.currentScreen == null) hud.update(player, kind, snapshot(player), clock);
+        else hud.clear();
         VISUALS.controls(player, active, firing, kind);
         VISUALS.tick();
     }
@@ -408,19 +387,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         Snapshot s = snapshot(player);
         if (state == null || s == null || s.remoteTicks <= 0) return 0;
         return clamp(1 - (s.remoteTicks - (clock - state.received) - partial) / 50F);
-    }
-
-    private static boolean hasAlternative(EntityPlayer p, WeaponKind kind) {
-        if (kind == WeaponKind.CONTAINMENT) return false;
-        boolean first = false, second = false;
-        for (net.minecraft.item.ItemStack stack : p.inventory.mainInventory) {
-            if (stack == null || kind != WeaponKind.SINGULARITY
-                && com.miaokatze.gtsr.common.weapons.WeaponController.remaining(stack) <= 0) continue;
-            first |= PortableWeapons.matches(stack, kind, 0);
-            second |= PortableWeapons.matches(stack, kind, 1);
-            if (first && second) break;
-        }
-        return first && second;
     }
 
     private static State getState(int id) {
@@ -456,115 +422,44 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             event.newfov *= 1 - zoom * .22F;
     }
 
-    @SubscribeEvent
-    public void hud(RenderGameOverlayEvent.Pre event) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
-        if (mc.thePlayer == null || mc.currentScreen != null
-            || PortableWeapons.kind(mc.thePlayer.getHeldItem()) == null
-            || WorldCameraHooks.hideHand()) {
-            OutpostHudRings.reset();
-            return;
-        }
-        event.setCanceled(true);
-        int x = event.resolution.getScaledWidth() / 2, y = event.resolution.getScaledHeight() / 2;
-        Snapshot s = snapshot(mc.thePlayer);
-        try (GlScope scope = new GlScope()) {
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            float gap = 5 + 8 * (1 - focusProgress());
-            WeaponKind held = PortableWeapons.kind(mc.thePlayer.getHeldItem());
-            if (held == WeaponKind.QLZ04 || held == WeaponKind.SINGULARITY) {
-                int spacing = held == WeaponKind.SINGULARITY ? (s != null && s.mode == 1 ? 7 : 14) : 9;
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-                GL11.glColor4f(.35F, .95F, .8F, .95F);
-                GL11.glLineWidth(2F * event.resolution.getScaleFactor());
-                GL11.glBegin(GL11.GL_LINES);
-                GL11.glVertex2f(x - 5, y);
-                GL11.glVertex2f(x + 5, y);
-                for (int i = 1; i <= 4; i++) {
-                    int d = i * spacing, w = 5 + i * 3;
-                    GL11.glVertex2f(x - w, y + d - 4);
-                    GL11.glVertex2f(x - w + 3, y + d);
-                    GL11.glVertex2f(x - w + 3, y + d);
-                    GL11.glVertex2f(x + w - 3, y + d);
-                    GL11.glVertex2f(x + w - 3, y + d);
-                    GL11.glVertex2f(x + w, y + d - 4);
-                }
-                GL11.glEnd();
-            } else for (int i = 0; i < 4; i++) {
-                double a = i * Math.PI / 2;
-                for (int p = 0; p < 7; p++) {
-                    int px = x + (int) Math.round(Math.cos(a) * (gap + p));
-                    int py = y + (int) Math.round(Math.sin(a) * (gap + p));
-                    Gui.drawRect(px, py, px + 2, py + 2, 0xEF59F2CC);
-                }
-            }
-            State state = STATES.get(mc.thePlayer.getEntityId());
-            float cooldown = s == null || state == null ? 0
-                : Math.max(0, s.shotCooldown - (clock - state.received) - event.partialTicks);
-            float rate = s == null ? 1 : 1 - cooldown / Math.max(1, s.shotInterval);
-            OutpostHudRings.draw(
-                s == null ? "unknown" : WeaponKind.fromId(s.kind).modelKey,
-                x + 28,
-                y - 28,
-                rate,
-                s == null ? 0 : s.heat,
-                reloadProgress(mc.thePlayer, event.partialTicks),
-                chargeProgress(mc.thePlayer, event.partialTicks),
-                held != WeaponKind.LM12 || s == null || s.mode == 0);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            String ammo = s == null ? "-- / --" : s.magazine + " / " + s.reserve;
-            if (s != null && held == WeaponKind.CONTAINMENT) {
-                ammo = "×" + s.reserve;
-                int tenths = (int) Math.ceil((s.beamTicks - (clock - state.received) - event.partialTicks) / 2);
-                if (s.mode == WeaponMode.ALTERNATE && tenths > 0) ammo += "  "
-                    + StatCollector.translateToLocalFormatted("gtsr.weapon.beam_left", tenths / 10 + "." + tenths % 10);
-            }
-            mc.fontRenderer.drawStringWithShadow(
-                ammo,
-                x - mc.fontRenderer.getStringWidth(ammo) / 2,
-                y + (held == WeaponKind.SINGULARITY ? 70 : 48),
-                0xD6FFEE);
-            if (s != null) {
-                String selected = StatCollector.translateToLocal(
-                    "gtsr.weapon.ammo." + (held == WeaponKind.CONTAINMENT ? "containment"
-                        : held == WeaponKind.SINGULARITY ? (s.ammoType == 1 ? "critical" : "singularity")
-                            : (s.ammoType == 1 ? "mimic" : "portable")));
-                if (hasAlternative(mc.thePlayer, held)) selected += "  " + StatCollector.translateToLocalFormatted(
-                    "gtsr.weapon.switch_hint",
-                    Keyboard.getKeyName(SWITCH_AMMO.getKeyCode()));
-                mc.fontRenderer.drawStringWithShadow(
-                    selected,
-                    x - mc.fontRenderer.getStringWidth(selected) / 2,
-                    y + (held == WeaponKind.SINGULARITY ? 94 : 72),
-                    s.ammoType == 1 ? 0xD7ACFF : 0xD6FFEE);
-            }
-            if (s != null) {
-                String modeKey = held == WeaponKind.CONTAINMENT ? (s.mode == 0 ? "field" : "beam")
-                    : s.mode == 0 ? "standard"
-                        : held == WeaponKind.LM12 ? "suppression"
-                            : held == WeaponKind.T20 ? "airburst"
-                                : held == WeaponKind.QLZ04 ? (s.mode == 2 ? "drum" : "shotgun") : "unstable";
-                String mode = StatCollector.translateToLocal("gtsr.weapon.mode." + modeKey) + "  "
-                    + StatCollector.translateToLocalFormatted(
-                        "gtsr.weapon.mode_hint",
-                        Keyboard.getKeyName(SWITCH_MODE.getKeyCode()));
-                mc.fontRenderer.drawStringWithShadow(
-                    mode,
-                    x - mc.fontRenderer.getStringWidth(mode) / 2,
-                    y + (held == WeaponKind.SINGULARITY ? 106 : 84),
-                    0xBDE7FF);
-            }
-            if (s != null && (s.overheated || s.reloadTicks > 0)) {
-                String text = StatCollector
-                    .translateToLocal(s.overheated ? "gtsr.weapon.overheated" : "gtsr.weapon.reloading");
-                mc.fontRenderer.drawStringWithShadow(
-                    text,
-                    x - mc.fontRenderer.getStringWidth(text) / 2,
-                    y + (held == WeaponKind.SINGULARITY ? 82 : 60),
-                    s.overheated ? 0xFF7040 : 0xFFECAA);
-            }
-        }
+    private static boolean showingWeapon(Minecraft mc) {
+        return mc.thePlayer != null && mc.currentScreen == null
+            && !mc.gameSettings.hideGUI
+            && !WorldCameraHooks.hideHand()
+            && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != null;
     }
 
+    @SubscribeEvent
+    public void crosshair(RenderGameOverlayEvent.Pre event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!showingWeapon(mc)) return;
+        event.setCanceled(true);
+        if (!FirearmHud.visible(mc)) return;
+        Snapshot state = snapshot(mc.thePlayer);
+        hud.center(
+            event.resolution.getScaledWidth() / 2,
+            event.resolution.getScaledHeight() / 2,
+            state,
+            focusProgress(),
+            shotAge(mc.thePlayer, event.partialTicks),
+            clock,
+            event.partialTicks);
+    }
+
+    @SubscribeEvent
+    public void overlay(RenderGameOverlayEvent.Post event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!showingWeapon(mc) || !FirearmHud.visible(mc)) return;
+        State state = STATES.get(mc.thePlayer.getEntityId());
+        if (state == null || snapshot(mc.thePlayer) == null) return;
+        hud.draw(
+            mc,
+            event.resolution.getScaledWidth(),
+            event.resolution.getScaledHeight(),
+            state.snapshot,
+            clock - state.received + event.partialTicks,
+            event.partialTicks);
+    }
 }

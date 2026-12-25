@@ -47,7 +47,7 @@ public final class WeaponController {
         ShotClock cadence;
         boolean focusing, reloadDown, switchDown;
         int remoteTicks, remoteAmmoType, chargeTicks;
-        boolean modeDown, releaseShot, charging, chargeBlocked;
+        boolean modeDown, releaseShot, charging, chargeBlocked, hit;
         EntityWeaponProjectile remoteProjectile;
     }
 
@@ -189,6 +189,7 @@ public final class WeaponController {
             }
             ItemStack held = p.getHeldItem();
             if (s.gun != held || s.slot != c.slot || s.dimension != p.dimension) {
+                s.hit = false;
                 s.gun = held;
                 s.slot = c.slot;
                 s.dimension = p.dimension;
@@ -712,6 +713,13 @@ public final class WeaponController {
         WeaponNetwork.effect(s.player.worldObj, e);
     }
 
+    // A blast or a beam can damage several targets in one tick. Acknowledge it once on the next receipt.
+    void confirmHit(EntityPlayerMP shooter, WeaponKind kind) {
+        Session s = sessions.get(shooter.getUniqueID());
+        if (s != null && s.player == shooter && s.gun == shooter.getHeldItem() && PortableWeapons.kind(s.gun) == kind)
+            s.hit = true;
+    }
+
     private static void sendState(Session s) {
         WeaponKind k = PortableWeapons.kind(s.gun);
         if (k == null) return;
@@ -743,6 +751,9 @@ public final class WeaponController {
         snap.ammoType = selected(s.gun, s.player, k);
         snap.remoteAmmoType = s.remoteProjectile != null ? (s.remoteProjectile.critical() ? 1 : 0)
             : s.remoteTicks > 0 ? s.remoteAmmoType : snap.ammoType;
+        snap.hit = s.hit;
+        s.hit = false;
+        snap.inFlight = s.remoteProjectile != null && !s.remoteProjectile.isDead && s.remoteTicks == 0;
         snap.remoteTicks = s.remoteTicks;
         if (k == WeaponKind.CONTAINMENT) snap.beamTicks = beamRemaining(s.gun, now);
         else snap.magazine = k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY ? magazine(k, snap.mode, n).total()

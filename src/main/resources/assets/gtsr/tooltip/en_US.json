@@ -7819,11 +7819,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 7.62 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "table",
@@ -7877,11 +7879,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 7.62 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "table",
@@ -7968,11 +7972,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] switches between §6Standard§7 for speed and §bSuppression§7 to avoid heat lock.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] switches between §6Standard§7 for speed and §bSuppression§7 to avoid heat lock.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 7.62 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "warning",
@@ -7995,7 +8001,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableLM12@0|LM12]. [key:V] selects §bStandard§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableLM12@0|LM12]. [key:%2$s] selects §bStandard§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8021,7 +8028,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableLM12@0|LM12]. [key:V] selects §bMimic§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableLM12@0|LM12]. [key:%2$s] selects §bMimic§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8052,11 +8060,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 20 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "table",
@@ -8111,11 +8121,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 20 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "table",
@@ -8203,11 +8215,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] switches between §6Standard§7 for damage and §bAirburst§7 for area. §cWatch the heat.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] switches between §6Standard§7 for damage and §bAirburst§7 for area. §cWatch the heat.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 20 mm packs. [key:R] reloads in §e2.5 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
           },
           {
             "type": "warning",
@@ -8230,7 +8244,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableT20@0|T20]. [key:V] selects §bStandard§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableT20@0|T20]. [key:%2$s] selects §bStandard§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8256,7 +8271,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableT20@0|T20]. [key:V] selects §bMimic§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableT20@0|T20]. [key:%2$s] selects §bMimic§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8287,11 +8303,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 35 mm packs. [key:R] reloads in §e2 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
           },
           {
             "type": "table",
@@ -8355,11 +8373,13 @@
           },
           {
             "type": "line",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:C] changes modes.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 35 mm packs. [key:R] reloads in §e2 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
           },
           {
             "type": "table",
@@ -8456,11 +8476,13 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] cycles §6Standard§7, §bCanister§7 and rapid-fire §dDrum§7, then reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] cycles §6Standard§7, §bCanister§7 and rapid-fire §dDrum§7, then reloads.§r"
           },
           {
             "type": "line",
-            "text": "§7[key:V] swaps standard/mimic 35 mm packs. [key:R] reloads in §e2 s§7.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
           },
           {
             "type": "warning",
@@ -8483,7 +8505,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableQLZ04@0|QLZ04]. [key:V] selects §bStandard§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableQLZ04@0|QLZ04]. [key:%2$s] selects §bStandard§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8509,7 +8532,8 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Hold [item:gtsr:PortableQLZ04@0|QLZ04]. [key:V] selects §bMimic§7. [key:R] reloads.§r"
+            "binding": "weaponKeys",
+            "text": "§7Hold [item:gtsr:PortableQLZ04@0|QLZ04]. [key:%2$s] selects §bMimic§7. [key:%3$s] reloads.§r"
           },
           {
             "type": "ammo"
@@ -8540,7 +8564,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] Regular/critical ammo  [key:R] Reload §e5 s§7  [key:C] Mode§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
           },
           {
             "type": "table",
@@ -8629,7 +8654,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] Regular/critical ammo  [key:R] Reload §e5 s§7  [key:C] Mode§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
           },
           {
             "type": "table",
@@ -8751,7 +8777,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:V] Regular/critical ammo  [key:R] Reload §e5 s§7  [key:C] Mode§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
           },
           {
             "type": "line",
@@ -8795,7 +8822,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] Mode  [left:Left click] Fire a field or hold for a beam.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Mode  [left:Left click] Fire a field or hold for a beam.§r"
           },
           {
             "type": "line",
@@ -8868,7 +8896,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] Mode  [left:Left click] Fire a field or hold for a beam.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Mode  [left:Left click] Fire a field or hold for a beam.§r"
           },
           {
             "type": "line",
@@ -8962,7 +8991,8 @@
           },
           {
             "type": "line",
-            "text": "§7[key:C] Mode  [left:Left click] Field  Hold for beam§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Mode  [left:Left click] Field  Hold for beam§r"
           },
           {
             "type": "line",
