@@ -1558,19 +1558,32 @@ public final class TerrainVariants {
             double d = Math.sqrt(a * a + 1.5D * b * b) + warp * 6D;
             double bowl = s01((35D - d) / 21D);
             double lip = s01((12D - Math.abs(d - 38D)) / 11D);
-            delta += weights[0] * (lip * (2.8D + 2D * warp) - 5.5D * bowl);
+            // A second, off-centre sediment bench drains through a saddle on just one side of the pan.
+            double outlet = ((hash & 0x10000L) == 0 ? a : -a) + .33D * b;
+            double saddle = s01((outlet - 21D) / 15D);
+            double silt = s01((21D - d + .23D * outlet) / 8D);
+            delta += weights[0] * (lip * (2.8D + 2D * warp - 1.7D * saddle) - 5.5D * bowl - 1.35D * silt);
         }
         if (weights[1] > 0D) {
             // Incised, meandering ravines with a wide shelf above a second inset cut.
             double channel = GTSRWorldgenHash.valueNoise(seed ^ 0x474C454EL, (x + 12D * warp) / 83D, z / 107D);
             double bank = Math.abs(channel);
-            delta -= weights[1] * (6D * s01((.48D - bank) / .31D) + 5D * s01((.17D - bank) / .14D));
+            // Split the shoulders into roots. Each tributary forks out of the existing broad ravine.
+            double fork = Math.abs(channel - .65D * warp);
+            double branch = s01((.23D - fork) / .17D) * s01((.68D - bank) / .32D);
+            double root = s01((.15D - Math.abs(bank - .32D)) / .12D);
+            delta += weights[1] * (1.75D * root * (1D - branch) - 1.95D * branch
+                - 6D * s01((.48D - bank) / .31D)
+                - 5D * s01((.17D - bank) / .14D));
         }
         if (weights[2] > 0D) {
             // Long, wind-aligned fins of harder strata protrude from the sand.
             double seam = GTSRWorldgenHash
                 .valueNoise(seed ^ 0x46494E53L, (x - .39D * z + warp * 6D) / 24D, (z + .39D * x) / 102D);
-            delta += weights[2] * (3D * s01((seam - .04D) / .38D) + 4D * s01((seam - .48D) / .32D));
+            // A crosswind cuts saddles through the cap while leaving a long, low pedestal underneath.
+            double cap = s01((seam - .48D) / .32D);
+            double slot = s01((.34D - Math.abs(warp + .20D * seam)) / .25D);
+            delta += weights[2] * (3D * s01((seam - .04D) / .38D) + cap * (5.5D - 3.5D * slot));
         }
         if (weights[3] > 0D) {
             // Peat ridges follow the edge of shallow hollows without damming existing pools.

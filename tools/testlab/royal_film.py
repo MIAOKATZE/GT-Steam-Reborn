@@ -40,6 +40,19 @@ def read_shots(paths, boss="dc-10"):
     for path in paths:
         value = read(path)
         shots.extend(value if isinstance(value, list) else [value])
+    if boss == "walk":
+        require(1 <= len(shots) <= 76 and all(isinstance(row,dict) for row in shots), "Expected 1-76 walks")
+        for route in shots:
+            require(type(route.get("number")) is int and 1 <= route["number"] <= 76
+                    and isinstance(route.get("site"),str) and route["site"]
+                    and isinstance(route.get("goals"),list) and 1 <= len(route["goals"]) <= 12
+                    and all(isinstance(g,str) and g for g in route["goals"])
+                    and type(route.get("capture",0)) is int and 0 <= route.get("capture",0) <= 160, "Invalid walk")
+            if "gaze" in route:
+                probe = route["gaze"]
+                require(route is shots[-1] and route["number"] == 54 and isinstance(probe, dict)
+                        and probe.get("skill") == 6 and probe.get("turn") is True, "Invalid archive follow-up")
+        return shots
     require(1 <= len(shots) <= 32 and all(isinstance(row, dict) for row in shots), "Expected 1-32 shot objects")
     for shot in shots:
         weapon = shot.get("weapon")
@@ -147,6 +160,14 @@ def export(root, ffmpeg):
             if (folder / "failure.txt").exists():
                 failed.append(folder.name)
                 continue
+            shot = read(folder / "shot.json")
+            if "site" in shot:
+                trace = rows(folder, "server")
+                require(trace and trace[-1]["goal"] == "arrived" and len(trace) == shot["end"] + 1,
+                        "Incomplete walk")
+                if not shot.get("capture"):
+                    print(folder.name, shot["site"], len(trace), "ticks, trace only", flush=True)
+                    continue
             export_take(source, folder, ffmpeg, rate, align, start, length)
         except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as problem:
             failed.append(folder.name)
@@ -185,12 +206,16 @@ def export_take(source, folder, ffmpeg, rate, align, start, length):
         out.setparams((2, 2, rate, 0, "NONE", "PCM"))
         out.writeframes(pcm)
     hits = [b for a, b in zip(server, server[1:]) if float(a["hp"]) > float(b["hp"])]
-    summary = dict(skill=shot["skill"], phase=shot["phase"], frames=len(times), durationMs=duration,
+    summary = dict(frames=len(times), durationMs=duration,
                    captureFPS=round(1000 * (len(times) - 1) / duration, 2),
                    maxFrameGapMs=max(b-a for a, b in zip(times, times[1:])),
                    maxServerGapMs=max(int(b["wallMs"])-int(a["wallMs"]) for a, b in zip(server, server[1:])),
                    pcmRate=rate, pcmPeak=peak, pcmStart=start + offset, pcmBytes=size,
                    waveClockSpreadMs=round(max(origins) - min(origins), 2), hits=hits, sounds=rows(folder, "sounds"))
+    if "site" in shot:
+        summary.update(site=shot["site"], goals=shot["goals"])
+    else:
+        summary.update(skill=shot["skill"], phase=shot["phase"])
     if "lifted" in frames[0]:
         summary["blockMotion"] = {
             "maxSurfaces": max(int(f["surfaces"]) for f in frames),
@@ -213,7 +238,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "walk"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)

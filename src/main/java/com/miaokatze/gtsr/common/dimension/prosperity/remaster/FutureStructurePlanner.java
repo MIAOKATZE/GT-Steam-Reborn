@@ -321,7 +321,7 @@ public final class FutureStructurePlanner {
                 && GTSRVoronoiRiverField.lakeAt(seed, ax, az) < GTSRVoronoiRiverField.LAKE_ISLAND) return false;
         }
         for (int x = ex - 2; x <= ex + 2; x++) for (int z = ez - 2; z <= ez + 2; z++) {
-            int h = ProsperityTerrainProfile.heightAt(seed, x, z);
+            int h = x == ex && z == ez ? floor : ProsperityTerrainProfile.heightAt(seed, x, z);
             if (Math.abs(h - floor) > 1 || wet(seed, x, z, h)) return false;
         }
         int minX = s.minX() - 1, minZ = s.minZ() - 1, maxX = s.maxX() + 1, maxZ = s.maxZ() + 1;
@@ -332,6 +332,9 @@ public final class FutureStructurePlanner {
         // Reject steep sites cheaply before checking every column including the one-block dry rim.
         for (int stride = 8; stride >= 1; stride /= 8)
             for (int x = minX; x <= maxX; x += stride) for (int z = minZ; z <= maxZ; z += stride) {
+                // The apron already passed a stricter test. The fine pass fills only the holes in the coarse grid.
+                if (Math.abs(x - ex) <= 2 && Math.abs(z - ez) <= 2) continue;
+                if (stride == 1 && (((x - minX) | (z - minZ)) & 7) == 0) continue;
                 int h = ProsperityTerrainProfile.heightAt(seed, x, z);
                 if (Math.abs(h - floor) > limit || wet(seed, x, z, h)) return false;
             }

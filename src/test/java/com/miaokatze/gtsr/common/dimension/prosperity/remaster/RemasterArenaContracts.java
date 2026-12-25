@@ -13,6 +13,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 
 /** Test the walkable surface of the shipped slices, including the rock between excavated factory floors. */
 final class RemasterArenaContracts {
@@ -200,6 +201,23 @@ final class RemasterArenaContracts {
         }
     }
 
+    private void outlets(int center) {
+        JsonArray mouths = plan.metadata.getAsJsonArray("hiveMouths");
+        check(mouths.size() == HiveClock.DUCTS, "Missing brood outlets");
+        BitSet seen = new BitSet();
+        for (int slot = 0; slot < HiveClock.DUCTS; slot++) {
+            int at = center + HiveClock.ductX(slot) + HiveClock.ductZ(slot) * row;
+            check(
+                !seen.get(at) && at == index(
+                    mouths.get(slot)
+                        .getAsJsonArray()),
+                "Brood outlet " + slot);
+            seen.set(at);
+            check(conduits.get(at - layer) && reached[at - layer], "Sealed brood outlet " + slot);
+            for (int h = 0; h < 3; h++) check(cells[at + h * layer] == AIR, "Low ceiling above brood outlet");
+        }
+    }
+
     private int boss(EchoKind kind, int radius) {
         for (JsonElement raw : plan.metadata.getAsJsonArray("spawns")) {
             JsonObject spawn = raw.getAsJsonObject();
@@ -241,6 +259,7 @@ final class RemasterArenaContracts {
         factory.access();
         int hive = factory.boss(EchoKind.DC08, 10);
         factory.checkHiveLighting(hive);
+        factory.outlets(hive);
         for (int height = 19; height <= 45; height++) factory.authoredDisk(hive + height * factory.layer, 7, false);
         RemasterArenaContracts project = new RemasterArenaContracts(
             RemasterCatalog.get("fiction_expansion_project", 0));

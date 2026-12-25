@@ -20,6 +20,7 @@ class IndustrialAwakeningTest {
         RemasterSite site = new RemasterSite(id, 0, 42, -200, 80, -300);
         if (!saved) return site;
         NBTTagCompound record = site.save();
+        record.removeTag("planRevision");
         record.removeTag("distributedSpawners");
         return RemasterSite.read(record);
     }

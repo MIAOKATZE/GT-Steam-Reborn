@@ -24,6 +24,30 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawnerCo
 class SealVisualTest {
 
     @Test
+    void missingLinksLeaveAVisibleGapAndTheReleasedOrbitReversesWithoutJumping() {
+        assertEquals(0, ChestOrbit.gap(0, 0));
+        assertEquals(0, ChestOrbit.gap(11, 8));
+        int last = 0;
+        for (int left = 7; left >= 0; left--) {
+            int gap = ChestOrbit.gap(left, 8);
+            assertTrue(gap > last && gap <= 24);
+            last = gap;
+        }
+        double speed = .011;
+        for (int start : new int[] { 0, 143, 24000, 270100 }) {
+            double a = ChestOrbit.turn(start, speed, 0);
+            assertTrue(ChestOrbit.turn(start - 1, speed, 0) > a);
+            for (int tick = 1; tick <= 24; tick++) {
+                double b = ChestOrbit.turn(start + tick, speed, tick / 24D);
+                assertTrue(Math.abs(Math.IEEEremainder(b - a, 2 * Math.PI)) < .25);
+                a = b;
+            }
+            assertTrue(ChestOrbit.turn(start + 25, speed, 1) > a);
+        }
+        assertEquals(8, new Dial("{\"tier\":3,\"slot\":8}").slot);
+    }
+
+    @Test
     void eachAdmittedMobCanOnlyRemoveRunesAndSpentCagesNeverRegainThemFromTimeAlone() {
         for (int tier = 1; tier <= 3; tier++) {
             int previous = 4 * tier + 4;

@@ -77,7 +77,7 @@ public final class RemasterFacing {
         // A sealed chest stores its route-derived direction. Old sites keep that direction even
         // in ungenerated chunks so admission and subsequent validation use the same rule.
         if (site.originalSpawners) {
-            JsonObject original = RemasterCatalog.descriptor(site.prefab, site.variant)
+            JsonObject original = site.descriptor()
                 .getAsJsonObject("originalChestFacings");
             if (original != null) {
                 JsonElement facing = original.get(

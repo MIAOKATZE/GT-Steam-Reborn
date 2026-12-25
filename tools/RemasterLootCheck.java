@@ -151,15 +151,51 @@ public final class RemasterLootCheck {
     /** Replay the actual owner-chunk writes once per layout. Subsequent seeds use the same packaged geometry. */
     private static void geometry(Scene world, RemasterSite site) {
         for (int cx = site.minX() >> 4; cx <= site.maxX() >> 4; cx++)
-            for (int cz = site.minZ() >> 4; cz <= site.maxZ() >> 4; cz++)
-                RemasterWorldgen.geometry(site, site.plan(), (x, y, z, block, meta, flags) -> {
-                    if ("gtsr:SealedChest".equals(block)) {
-                        world.setBlock(x, y, z, ForgottenLakeEncounterRegistry.sealedChest, meta, flags);
-                        RemasterRuntime.recordGeneratedTile(world, site, x, y, z, null);
-                    }
-                    return true;
-                }, cx, cz);
+            for (int cz = site.minZ() >> 4; cz <= site.maxZ() >> 4; cz++) geometry(world, site, cx, cz);
         check(world.boxes.size() == array(site.plan().metadata, "lootPlan7").size(), "geometry " + site.id());
+    }
+
+    private static void geometry(Scene world, RemasterSite site, int cx, int cz) {
+        RemasterWorldgen.geometry(site, site.plan(), (x, y, z, block, meta, flags) -> {
+            if ("gtsr:SealedChest".equals(block)) {
+                world.setBlock(x, y, z, ForgottenLakeEncounterRegistry.sealedChest, meta, flags);
+                RemasterRuntime.recordGeneratedTile(world, site, x, y, z, null);
+            }
+            return true;
+        }, cx, cz);
+    }
+
+    /** A claimed cache left of a chunk seam must not reappear at the revised location on the right. */
+    private static void savedBoundary() throws Exception {
+        Scene world = Scene.create(42);
+        RemasterData data = RemasterData.get(world);
+        RemasterSite active = new RemasterSite("iron_pan", 0, 42, 9, 80, 48, "natural-prefab");
+        NBTTagCompound old = active.save();
+        old.removeTag("planRevision");
+        RemasterSite original = RemasterSite.read(old);
+        String owner = original.id();
+        data.register(original);
+        geometry(world, original, 0, 3);
+        data.flag(owner, "geom:0:3", true);
+        RemasterWorldgen.completeChunk(world, original, 0, 3);
+        TileEntitySealedChest cache = world.getTileEntity(15, 81, 53);
+        check(cache != null && RemasterRuntime.chestReady(cache), "original cache not admitted");
+        data.flag(owner, "claimed:" + cache.getRemasterNode(), true);
+        check(!RemasterRuntime.chestReady(cache), "old reward repeated");
+        world.boxes.clear();
+        NBTTagCompound save = new NBTTagCompound();
+        data.writeToNBT(save);
+        data.readFromNBT(save);
+        RemasterWorldgen.placeChunk(world, active, 0, 3);
+        check(world.boxes.isEmpty(), "completed owner regenerated");
+        RemasterSite pending = data.inChunk(1, 3).get(0);
+        check(pending.id().equals(active.id()) && !data.flag(owner, "geom:1:3"), "lost pending owner");
+        geometry(world, pending, 1, 3);
+        data.flag(owner, "geom:1:3", true);
+        RemasterWorldgen.placeChunk(world, active, 1, 3);
+        check(world.boxes.isEmpty(), "pending owner created another reward");
+        geometry(world, active, 1, 3);
+        check(world.boxes.size() == 1, "fixture no longer moves the cache across the seam");
     }
 
     private static JsonObject group(RemasterSite site, String id) {
@@ -178,14 +214,78 @@ public final class RemasterLootCheck {
         }
         for (JsonElement cage : array(cluster, "sealedSpawners")) {
             String id = cage.getAsString();
-            state.setBoolean("destroyed:" + id, false);
-            check(!RemasterRuntime.chestReady(tile), "intact cage " + id);
-            state.setBoolean("destroyed:" + id, true);
-            NBTTagCompound ledger = state.getCompoundTag("spawner:" + id);
-            ledger.setInteger("deadCount", 0);
-            check(!RemasterRuntime.chestReady(tile), "living reinforcement " + id);
-            ledger.setInteger("deadCount", 1);
+            requireCage(tile, state, id);
         }
+        RemasterSite site = RemasterData.get(tile.getWorldObj()).site(tile.getRemasterSite());
+        if (RemasterRuntime.industrialBossSite(site)) {
+            String group = string(cluster, "id", "");
+            for (JsonElement entry : array(site.plan().metadata, "spawnerPlan")) {
+                JsonObject cage = entry.getAsJsonObject();
+                if (group.equals(string(cage, "module", ""))) requireCage(tile, state, string(cage, "id", ""));
+            }
+        }
+    }
+
+    private static void requireCage(TileEntitySealedChest tile, NBTTagCompound state, String id) {
+        state.setBoolean("destroyed:" + id, false);
+        check(!RemasterRuntime.chestReady(tile), "intact cage " + id);
+        state.setBoolean("destroyed:" + id, true);
+        NBTTagCompound ledger = state.getCompoundTag("spawner:" + id);
+        ledger.setInteger("deadCount", 0);
+        check(!RemasterRuntime.chestReady(tile), "living reinforcement " + id);
+        ledger.setInteger("deadCount", 1);
+    }
+
+    private static void survivingGuard(boolean original) throws Exception {
+        Scene world = Scene.create(47);
+        RemasterData data = RemasterData.get(world);
+        RemasterSite site = new RemasterSite("fallen_foundry", 0, 47, 0, 90, 0);
+        if (original) {
+            NBTTagCompound anchor = site.save();
+            anchor.removeTag("planRevision");
+            anchor.removeTag("distributedSpawners");
+            site = RemasterSite.read(anchor);
+        }
+        RemasterSite other = new RemasterSite("fallen_foundry", 0, 47, 800, 90, 0);
+        data.register(site);
+        data.register(other);
+        String id = site.id(), cage = "fallen_foundry-spawner-0";
+        JsonObject reward = null;
+        for (JsonObject node : RemasterRuntime.nodes(site))
+            if ("mould-reward".equals(string(node, "id", ""))) reward = node;
+        check(reward != null && RemasterRuntime.installNode(world, site, reward), "casting reward");
+        TileEntitySealedChest chest = world.boxes.values().iterator().next();
+        chest.updateEntity();
+        check(chest.cageMark(0) != 0 && chest.cageMark(1) != 0 && chest.cageMark(2) == 0, "two casting marks");
+        int index = 0;
+        for (JsonElement spawn : array(site.plan().metadata, "spawns")) {
+            data.flag(id, "entity:" + index, true);
+            RemasterRuntime.death(world, id, index++);
+        }
+        check(!chest.isSealReady() && chest.remainingTargets() == 2, "same-zone cages still intact");
+        for (String owner : new String[] { id, other.id() }) {
+            data.flag(owner, "destroyed:" + cage, true);
+            data.flag(owner, "destroyed:fallen_foundry-spawner-1", true);
+            data.flag(owner, "spawner-admitted:" + cage + ":0", true);
+            NBTTagCompound ledger = new NBTTagCompound();
+            ledger.setInteger("serial", 1);
+            data.state(owner).setTag("spawner:" + cage, ledger);
+        }
+        chest.onChunkUnload();
+        NBTTagCompound written = new NBTTagCompound();
+        data.writeToNBT(written);
+        data.readFromNBT(written);
+        chest.updateEntity();
+        RemasterRuntime.death(world, other.id() + ":spawn:" + cage, 0);
+        RemasterRuntime.death(world, id + ":spawn:" + cage, 1);
+        check(chest.cageMark(0) == 0 && chest.remainingTargets() == 1 && !RemasterRuntime.chestReady(chest),
+            "foreign death or empty cage cleared the surviving guard");
+        RemasterRuntime.death(world, id + ":spawn:" + cage, 0);
+        RemasterRuntime.death(world, id + ":spawn:" + cage, 0);
+        check(chest.isSealReady() && chest.remainingTargets() == 0 && RemasterRuntime.chestReady(chest),
+            "last reinforcement failed to release the seal");
+        check(data.state(id).getCompoundTag("spawner:" + cage).getInteger("deadCount") == 1, "duplicate credit");
+        chest.onChunkUnload();
     }
 
     private static void reserve(TileEntitySealedChest tile, NBTTagCompound state, boolean factory) {
@@ -238,6 +338,7 @@ public final class RemasterLootCheck {
         RemasterSite site = new RemasterSite(id, 0, seed, -128, 80, 256, layout);
         if (saved) {
             NBTTagCompound anchor = site.save();
+            anchor.removeTag("planRevision");
             anchor.removeTag("distributedSpawners");
             site = RemasterSite.read(anchor);
         }
@@ -392,6 +493,9 @@ public final class RemasterLootCheck {
         positions = Arrays.asList(args).contains("--positions");
         samples = positions || Arrays.asList(args).contains("--samples");
         ForgottenLakeEncounterRegistry.sealedChest = new BlockSealedChest();
+        savedBoundary();
+        survivingGuard(false);
+        survivingGuard(true);
         Scene world = Scene.create(0);
         for (int kind = 2; kind < RuinSite.NAMES.length; kind++) {
             RuinSite minor = new RuinSite(0, kind, 0, 64, 0, 0);

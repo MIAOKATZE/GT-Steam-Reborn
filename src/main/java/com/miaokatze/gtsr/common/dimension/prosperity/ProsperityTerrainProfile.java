@@ -639,6 +639,13 @@ public final class ProsperityTerrainProfile {
             if (h0 > lowered + 1.0D) {
                 y = (int) Math.round(lowered);
             }
+            // Follow the same warped thalweg as the gravel bed. Leave pool drainage and the original survey alone.
+            if (wild && rosterIndex != 3
+                && s > GTSRVoronoiRiverField.WET_MIN
+                && lake >= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) {
+                double depth = (s - GTSRVoronoiRiverField.WET_MIN) / (1D - GTSRVoronoiRiverField.WET_MIN);
+                y -= (int) Math.round((1.5D + .45D * h2) * depth * depth * (3D - 2D * depth));
+            }
         }
         // ═══ v1.20.40（P19 plan §E）沼泽微池压低：roster 3（喷气沼泽）第二激活档。微池列
         // （独立低频 Voronoi，间隔 220、水径 8-16）压至沼泽档床再降 1（≈pool−2±0.5）——

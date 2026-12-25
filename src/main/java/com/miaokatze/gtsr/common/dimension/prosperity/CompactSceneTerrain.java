@@ -315,7 +315,7 @@ public final class CompactSceneTerrain {
 
     /** Reserve only chunks intersecting these local branches from natural tree/scatter decoration. */
     public static boolean reservedChunk(long seed, int cx, int cz) {
-        for (Branch b : cell(seed, Math.floorDiv(cx << 4, CELL_SIZE), Math.floorDiv(cz << 4, CELL_SIZE)))
+        for (Branch b : branches(seed, Math.floorDiv(cx << 4, CELL_SIZE), Math.floorDiv(cz << 4, CELL_SIZE)))
             if ((cx << 4) <= b.centerX + outer(b.roster) && (cx << 4) + 15 >= b.centerX - outer(b.roster)
                 && (cz << 4) <= b.centerZ + outer(b.roster)
                 && (cz << 4) + 15 >= b.centerZ - outer(b.roster)) return true;

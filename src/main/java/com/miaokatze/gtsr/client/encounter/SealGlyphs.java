@@ -65,6 +65,31 @@ public final class SealGlyphs {
         }
     }
 
+    public static int cageColor(int tier) {
+        return tier == 1 ? 0xFFAE64 : tier == 2 ? 0xFF7051 : 0xD49CFF;
+    }
+
+    /** The same stamped face and staggered tick marks appear over a cage and on its chest's near rim. */
+    public static void link(int tier, int slot, double angle, double radius, double y, double time, double alpha) {
+        if (tier < 1 || tier > 3) return;
+        double pulse = Math.pow(.5 + .5 * Math.cos(time * .12 - slot * 2.4), 5);
+        double s = Math.sin(angle), c = Math.cos(angle);
+        double x = s * radius, z = -c * radius;
+        double size = .117 + pulse * .023;
+        tint(0x28160F, alpha * .91);
+        quad(HALO, x, y, z, c * .16, s * .16, 0, .16, 0);
+        tint(cageColor(tier), alpha);
+        quad(11 + tier, x, y, z, c * size, s * size, 0, size, 0);
+        // The horizontal stamp points out from the lid even when the upright glyph is edge-on.
+        double tip = radius + .13 + pulse * .12;
+        tint(0xFFEFCA, alpha * (.70 + pulse * .30));
+        quad(SPARK, s * tip, y, -c * tip, c * .057, s * .057, s * .17, 0, -c * .17);
+        for (int i = 0; i <= slot % 4; i++) {
+            double h = (i - (slot % 4) * .5) * .068;
+            quad(SPARK, x + h * c, y + .146, z + h * s, c * .037, s * .037, 0, .066, 0);
+        }
+    }
+
     /** Four pairs of planar facets sample a single white texel in the spark sprite. */
     public static void spindle(double spin, double y, double size, int color, double alpha) {
         Tessellator t = Tessellator.instance;

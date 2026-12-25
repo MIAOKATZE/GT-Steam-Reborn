@@ -78,6 +78,7 @@ public final class BlockUnsealedChest extends BlockContainer {
         float c) {
         if (!world.isRemote && world.getTileEntity(x, y, z) instanceof TileEntityUnsealedChest chest
             && chest.isUseableByPlayer(player)
+            && BlockSealedChest.visible(world, player, x, y, z, a, b, c)
             && !world.isSideSolid(x, y + 1, z, net.minecraftforge.common.util.ForgeDirection.DOWN)) {
             chest.recordStory(player);
             player.displayGUIChest(chest);

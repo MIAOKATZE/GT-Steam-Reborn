@@ -191,13 +191,18 @@ public final class RemasterCatalogContracts {
     }
 
     private static void declaration(String relative, String raw, JsonObject descriptor) throws Exception {
+        declaration(relative, raw, descriptor, false);
+    }
+
+    private static void declaration(String relative, String raw, JsonObject descriptor, boolean shared)
+        throws Exception {
         String sha = com.miaokatze.gtsr.ContractSupport.sha256(raw.getBytes(StandardCharsets.UTF_8));
         same(
             sha,
             descriptor.get("sha256")
                 .getAsString(),
             "Authored SHA mismatch " + relative);
-        check(DECLARATIONS.add(relative), "Duplicate asset " + relative);
+        check(DECLARATIONS.add(relative) || shared, "Duplicate asset " + relative);
     }
 
     private static void binaryOnly(Path source, Path generated, Path fixture) throws Exception {
@@ -347,6 +352,34 @@ public final class RemasterCatalogContracts {
             Object oldFactory = loader.call("savedFactory", new Class<?>[0]);
             same(savedRoot.get("metadata"), field(oldFactory, "metadata"), "Saved factory bindings changed");
             check(oldFactory != loader.prefab("subsided_factory", 0), "Factory plans share a cache slot");
+            Map<String, Object> historical = new LinkedHashMap<>();
+            for (JsonElement value : descriptors) {
+                JsonObject active = value.getAsJsonObject();
+                String id = active.get("id")
+                    .getAsString();
+                int variant = active.get("variant")
+                    .getAsInt();
+                for (int r = 0; r < RemasterCatalog.revision(active); r++) {
+                    JsonObject old = (JsonObject) loader
+                        .call("savedDescriptor", new Class<?>[] { String.class, int.class, int.class }, id, variant, r);
+                    check(old != null, "Missing saved plan " + id + ":" + r);
+                    String path = old.get("file")
+                        .getAsString();
+                    String raw = original(source, path);
+                    declaration(path, raw, old);
+                    JsonObject doc = object(raw);
+                    roots.put(path, doc);
+                    same(doc, loader.read(path, true), "Saved root changed " + path);
+                    JsonObject metadata = doc.getAsJsonObject("metadata");
+                    JsonObject entrance = metadata.getAsJsonObject("surfaceEntrance");
+                    if (entrance == null) entrance = metadata.getAsJsonObject("productionSurfaceEntrance");
+                    same(entrance, loader.call("entrance", new Class<?>[] { JsonObject.class }, old), path);
+                    Object prefab = loader.call("get", new Class<?>[] { JsonObject.class }, old);
+                    same(metadata, field(prefab, "metadata"), path);
+                    check(prefab != loader.prefab(id, variant), "Saved plan shares current cache " + path);
+                    historical.put(path, prefab);
+                }
+            }
             for (JsonObject root : roots.values()) {
                 for (JsonElement value : root.getAsJsonArray("slices")) {
                     String path = value.getAsJsonObject()
@@ -361,12 +394,14 @@ public final class RemasterCatalogContracts {
             int firstX = 0, firstZ = 0;
             for (Map.Entry<String, JsonObject> entryRoot : roots.entrySet()) {
                 JsonObject root = entryRoot.getValue();
-                Object prefab = savedPath.equals(entryRoot.getKey()) ? oldFactory
-                    : loader.prefab(
-                        root.get("id")
-                            .getAsString(),
-                        root.get("variant")
-                            .getAsInt());
+                boolean archived = historical.containsKey(entryRoot.getKey());
+                Object prefab = archived ? historical.get(entryRoot.getKey())
+                    : savedPath.equals(entryRoot.getKey()) ? oldFactory
+                        : loader.prefab(
+                            root.get("id")
+                                .getAsString(),
+                            root.get("variant")
+                                .getAsInt());
                 check(slice(prefab, Integer.MIN_VALUE, Integer.MAX_VALUE).isEmpty(), "Absent slice must be empty");
                 for (JsonElement item : root.getAsJsonArray("slices")) {
                     JsonObject entry = item.getAsJsonObject();
@@ -378,7 +413,8 @@ public final class RemasterCatalogContracts {
                         z = entry.get("z")
                             .getAsInt();
                     String raw = original(source, path);
-                    declaration(path, raw, entry);
+                    // Only a frozen plan can share an existing slice. Both declarations must match the bytes.
+                    declaration(path, raw, entry, archived);
                     JsonArray rows = new JsonParser().parse(raw)
                         .getAsJsonArray();
                     same(rows, loader.read(path, true), "Slice JSON fields/order/value changed " + path);
@@ -427,7 +463,7 @@ public final class RemasterCatalogContracts {
                     })
                     .mapToLong(p -> 1L)
                     .sum();
-                check(count == roots.size() + slices, "Missing prefab roots or slices");
+                check(count == DECLARATIONS.size(), "Missing prefab roots or slices");
             }
             check(
                 loader.cache("RemasterPrefab", "SLICE_CACHE")

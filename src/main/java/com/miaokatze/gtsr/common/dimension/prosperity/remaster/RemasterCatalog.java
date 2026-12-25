@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.critical.CriticalJsonData;
 public final class RemasterCatalog {
 
     private static final Map<String, JsonObject> DESCRIPTORS = new LinkedHashMap<>();
+    private static final Map<String, JsonObject> SAVED = new LinkedHashMap<>();
     private static final List<String> IDS = new ArrayList<>();
     private static final JsonObject CONFIG;
     private static final Map<String, RemasterPrefab> CACHE = new LinkedHashMap<String, RemasterPrefab>(16, .75f, true) {
@@ -55,6 +56,16 @@ public final class RemasterCatalog {
                         .getAsInt()),
                 d);
         }
+        if (catalog.has("savedPlans")) for (JsonElement e : catalog.getAsJsonArray("savedPlans")) {
+            JsonObject d = e.getAsJsonObject();
+            String id = d.get("id")
+                .getAsString();
+            int variant = d.get("variant")
+                .getAsInt(), revision = revision(d);
+            String index = key(id, variant) + ":" + revision;
+            if (revision < 0 || revision >= revision(descriptor(id, variant)) || SAVED.put(index, d) != null)
+                throw new IllegalStateException("Invalid saved prefab revision " + index);
+        }
     }
 
     private RemasterCatalog() {}
@@ -79,21 +90,38 @@ public final class RemasterCatalog {
     }
 
     public static JsonObject descriptor(String id, int variant) {
-        JsonObject d = DESCRIPTORS.get(key(id, variant));
+        JsonObject d = current(id, variant);
         if (d == null) throw new IllegalArgumentException("Unknown remaster prefab: " + key(id, variant));
         return d;
     }
 
-    public static synchronized RemasterPrefab get(String id, int variant) {
+    static JsonObject current(String id, int variant) {
+        return DESCRIPTORS.get(key(id, variant));
+    }
+
+    static int revision(JsonObject descriptor) {
+        return descriptor.has("planRevision") ? descriptor.get("planRevision")
+            .getAsInt() : 0;
+    }
+
+    /** No fallback to a newer plan when reading a future, removed or malformed record. */
+    static JsonObject savedDescriptor(String id, int variant, int revision) {
         String key = key(id, variant);
-        RemasterPrefab p = CACHE.get(key);
+        JsonObject active = DESCRIPTORS.get(key);
+        return active != null && revision == revision(active) ? active : SAVED.get(key + ":" + revision);
+    }
+
+    public static RemasterPrefab get(String id, int variant) {
+        return get(descriptor(id, variant));
+    }
+
+    static synchronized RemasterPrefab get(JsonObject descriptor) {
+        String path = descriptor.get("file")
+            .getAsString();
+        RemasterPrefab p = CACHE.get(path);
         if (p == null) {
-            p = new RemasterPrefab(
-                read(
-                    descriptor(id, variant).get("file")
-                        .getAsString(),
-                    true).getAsJsonObject());
-            CACHE.put(key, p);
+            p = new RemasterPrefab(read(path, true).getAsJsonObject());
+            CACHE.put(path, p);
         }
         return p;
     }
@@ -122,11 +150,14 @@ public final class RemasterCatalog {
     };
 
     /** Reads only entrance metadata; voxel slices never become prefab runs during a lookup. */
-    public static synchronized JsonObject entrance(String id, int variant) {
-        String key = key(id, variant);
-        if (ENTRANCES.containsKey(key)) return ENTRANCES.get(key);
-        String path = descriptor(id, variant).get("file")
+    public static JsonObject entrance(String id, int variant) {
+        return entrance(descriptor(id, variant));
+    }
+
+    static synchronized JsonObject entrance(JsonObject descriptor) {
+        String path = descriptor.get("file")
             .getAsString();
+        if (ENTRANCES.containsKey(path)) return ENTRANCES.get(path);
         JsonObject entry = null;
         try (JsonReader reader = new JsonReader(openReader(path, true))) {
             reader.beginObject();
@@ -143,7 +174,7 @@ public final class RemasterCatalog {
         } catch (Exception e) {
             throw new IllegalStateException("Invalid remaster entrance " + path, e);
         }
-        ENTRANCES.put(key, entry);
+        ENTRANCES.put(path, entry);
         return entry;
     }
 

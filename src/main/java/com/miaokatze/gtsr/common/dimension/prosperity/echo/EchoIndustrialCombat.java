@@ -815,15 +815,36 @@ final class EchoIndustrialCombat {
             .chunkExists(((int) Math.floor(px)) >> 4, ((int) Math.floor(pz)) >> 4);
     }
 
+    private boolean crowded(double x, double y, double z) {
+        for (Object raw : owner.worldObj.playerEntities) {
+            EntityPlayer player = (EntityPlayer) raw;
+            if (player.isEntityAlive() && player.getDistanceSq(x, y, z) < 16) return true;
+        }
+        return false;
+    }
+
     private void summonNext(CombatGeometry egg) {
         int index = broodIndex++;
-        for (int attempt = 0; attempt < 8; attempt++) {
-            double a = 2 * Math.PI * index / broodCount + attempt * .38 + wave * .87;
-            double radius = egg == null ? 7 + wave * 2 + attempt : 2.5 + attempt;
-            double sx = (egg == null ? owner.posX : egg.x) + Math.cos(a) * radius;
-            double sz = (egg == null ? owner.posZ : egg.z) + Math.sin(a) * radius;
+        // Rotate between the actual floor ducts. Never spawn on a player camping an outlet.
+        int ducts = egg == null ? HiveClock.DUCTS : 0;
+        int first = wave * 5 + index * ducts / broodCount;
+        for (int attempt = 0; attempt < ducts + 8; attempt++) {
+            double sx, sz;
+            if (attempt < ducts) {
+                int slot = (first + attempt) % ducts;
+                sx = owner.arenaX() + HiveClock.ductX(slot);
+                sz = owner.arenaZ() + HiveClock.ductZ(slot);
+            } else {
+                // Eggs open where they were planted. The shallow legacy pit may have no usable outer ducts.
+                int retry = attempt - ducts;
+                double a = 2 * Math.PI * index / broodCount + retry * .38 + wave * .87;
+                double radius = (egg == null ? 7 + wave * 2 : 2.5) + retry;
+                sx = (egg == null ? owner.posX : egg.x) + Math.cos(a) * radius;
+                sz = (egg == null ? owner.posZ : egg.z) + Math.sin(a) * radius;
+            }
             if (!owner.withinArena(sx, sz, 42) || !loaded(sx, sz)) continue;
             double sy = CombatGeometry.groundY(owner.worldObj, sx, (egg == null ? owner.posY : egg.y) + 3, sz);
+            if (egg == null && (Math.abs(sy - owner.posY) > 1 || crowded(sx, sy, sz))) continue;
             int bx = (int) Math.floor(sx), by = (int) Math.floor(sy - .01), bz = (int) Math.floor(sz);
             if (by < 0 || by > 254
                 || owner.worldObj.getBlock(bx, by, bz)

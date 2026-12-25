@@ -109,10 +109,12 @@ public final class RemasterData extends WorldSavedData {
         return d;
     }
 
+    private static boolean supported(RemasterSite site) {
+        return RemasterRollout.allowsGeneration(site) && site.knownPlan();
+    }
+
     public void register(RemasterSite s) {
-        if (frozenSites != null || !RemasterRollout.allowsGeneration(s)
-            || frozenIds.contains(s.id())
-            || records.containsKey(s.id())) return;
+        if (frozenSites != null || !supported(s) || frozenIds.contains(s.id()) || records.containsKey(s.id())) return;
         NBTTagCompound record = s.save();
         records.put(s.id(), record);
         generatedOwners = retryOwners = null;
@@ -151,8 +153,7 @@ public final class RemasterData extends WorldSavedData {
 
     /** The same saved identity is stable; different scenes must not overlap an actual saved footprint. */
     public boolean allowsSavedPlacement(RemasterSite candidate) {
-        if (frozenSites != null || !RemasterRollout.allowsGeneration(candidate) || frozenIds.contains(candidate.id()))
-            return false;
+        if (frozenSites != null || !supported(candidate) || frozenIds.contains(candidate.id())) return false;
         if (records.containsKey(candidate.id())) return true;
         java.util.Set<String> checked = new java.util.HashSet<>();
         for (int x = candidate.minX() >> 4; x <= candidate.maxX() >> 4; x++)
@@ -213,7 +214,9 @@ public final class RemasterData extends WorldSavedData {
             }
             // Filter before indexing: removed prefabs must never reach descriptor loading.
             RemasterSite saved = RemasterSite.read(record);
-            if (!RemasterRollout.allowsGeneration(saved) || !record.hasKey("y", 3)
+            if (!supported(saved) || !record.hasKey("y", 3)
+                || !typedIfPresent(record, 3, "planRevision")
+                || !typedIfPresent(record, 1, "distributedSpawners")
                 || saved.y < 0
                 || saved.y >= 256
                 || Math.abs((long) saved.x) > 30000000L

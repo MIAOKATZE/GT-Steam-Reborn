@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -26,6 +27,8 @@ public class TileEntitySealedChest extends TileEntity {
     private boolean observed, ready, currentTier;
     private String sealKind = "guards";
     private long nextResist;
+    // Description only. The saved owner ledger remains the sole authority for unlocking.
+    private int[] targets;
 
     public boolean isSealReady() {
         return ready || openingTicks >= 0;
@@ -33,6 +36,28 @@ public class TileEntitySealedChest extends TileEntity {
 
     public String getSealKind() {
         return sealKind;
+    }
+
+    public int remainingTargets() {
+        return targets == null ? 0 : targets[0];
+    }
+
+    public int targetCount() {
+        return targets == null ? 0 : targets[1];
+    }
+
+    public int cageMark(int index) {
+        return targets != null && index >= 0 && index + 2 < targets.length ? targets[index + 2] : 0;
+    }
+
+    private int[] pendingTargets() {
+        if (ready) return null;
+        if (!remasterSite.isEmpty()) return RemasterRuntime.sealTargets(this);
+        if (platform < 0 || encounter.startsWith("echo:")) return null;
+        ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(worldObj);
+        int total = data.guardCount(encounter, platform), remaining = total;
+        for (int i = 0; i < total; i++) if (data.guardDead(encounter, platform, i)) remaining--;
+        return new int[] { remaining, total };
     }
 
     private void observe() {
@@ -48,6 +73,7 @@ public class TileEntitySealedChest extends TileEntity {
             : !remasterSite.isEmpty() ? RemasterRuntime.sealKind(this)
                 : clickUnlock ? (storyEvent >= 0 ? "story" : "click") : platform < 0 ? "boss" : "guards";
         ready = clickUnlock || allowed();
+        targets = pendingTargets();
         observed = true;
         if (!ready) WAITING.add(this);
     }
@@ -56,10 +82,14 @@ public class TileEntitySealedChest extends TileEntity {
         if (world == null || world.isRemote || owner.isEmpty()) return;
         WAITING.removeIf(chest -> {
             if (chest.isInvalid()) return true;
-            if (chest.worldObj != world || !owner.equals(chest.encounter) || !chest.allowed()) return false;
-            chest.ready = true;
-            world.markBlockForUpdate(chest.xCoord, chest.yCoord, chest.zCoord);
-            return true;
+            if (chest.worldObj != world || !owner.equals(chest.encounter)) return false;
+            chest.ready = chest.allowed();
+            int[] next = chest.pendingTargets();
+            if (chest.ready || !Arrays.equals(next, chest.targets)) {
+                chest.targets = next;
+                world.markBlockForUpdate(chest.xCoord, chest.yCoord, chest.zCoord);
+            }
+            return chest.ready;
         });
     }
 
@@ -348,6 +378,7 @@ public class TileEntitySealedChest extends TileEntity {
         n.setInteger("opening", openingTicks);
         n.setBoolean("ready", isSealReady());
         n.setString("kind", sealKind);
+        if (targets != null) n.setIntArray("targets", targets);
         return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, n);
     }
 
@@ -357,5 +388,7 @@ public class TileEntitySealedChest extends TileEntity {
         openingTicks = tag.getInteger("opening");
         ready = tag.getBoolean("ready");
         sealKind = tag.getString("kind");
+        int[] next = tag.getIntArray("targets");
+        targets = next.length == 2 || next.length == 6 ? next : null;
     }
 }

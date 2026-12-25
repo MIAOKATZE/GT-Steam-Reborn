@@ -684,6 +684,11 @@ public final class ProsperityDecorPlacer {
      *                    {@code -1} ⇒ {@link #DEFAULT_TIER}）
      */
     public static void decorate(World world, long worldSeed, int chunkX, int chunkZ, int rosterIndex, BlockSink sink) {
+        decorate(world, worldSeed, chunkX, chunkZ, rosterIndex, sink, false);
+    }
+
+    static void decorate(World world, long worldSeed, int chunkX, int chunkZ, int rosterIndex, BlockSink sink,
+        boolean lowOnly) {
         if (sink == null) {
             return;
         }
@@ -697,7 +702,7 @@ public final class ProsperityDecorPlacer {
         final boolean shrubWood = rosterIndex == 0
             && TerrainVariants.shrubWoodlandAt(worldSeed, (chunkX << 4) + 8, (chunkZ << 4) + 8)
                 >= SHRUB_WOODLAND_GATE_MIN;
-        placeTreePass(
+        if (!lowOnly) placeTreePass(
             world,
             worldSeed,
             builder,
@@ -711,6 +716,7 @@ public final class ProsperityDecorPlacer {
         placeVegetationPass(world, builder, rand, chunkX, chunkZ, tier, shrubWood);
         placeRubble(world, builder, rand, chunkX, chunkZ);
         placeSandPass(world, builder, rand, chunkX, chunkZ, tier);
+        if (lowOnly) return;
         placeWindStumpPass(world, worldSeed, builder, chunkX, chunkZ, rosterIndex);
         // P26-B4 ⑨：枯木滩趟（末位追加 ⇒ 既有五趟随机流逐位不变，H-3；独立盐 SALT_MARSH_SNAG）
         placeMarshSnagPass(world, worldSeed, builder, chunkX, chunkZ, rosterIndex);

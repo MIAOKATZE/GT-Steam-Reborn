@@ -88,6 +88,11 @@ public final class RoyalFilmFixture {
     private long lastFrame, intervalStart;
     private WorldServer court;
     private final FilmStage scene;
+    private final List<FieldWalk> walks = new ArrayList<>();
+    private volatile FieldWalk activeWalk;
+    private volatile boolean walking;
+    private int encounterStart;
+    private int waitForEntry;
     private boolean arrived;
     private EntityPlayerMP actor;
     private Minecraft mc;
@@ -100,7 +105,7 @@ public final class RoyalFilmFixture {
     private RoyalTake current;
     private Path folder;
     private int seen, shots, totalFrames, emptySlot, review;
-    private int inputs;
+    private volatile int inputs;
     private final int healthBoost;
     private int serial;
     private boolean focus, scripted;
@@ -155,22 +160,44 @@ public final class RoyalFilmFixture {
         wave = root.resolve("game.wav")
             .toFile();
         report.put("runId", run);
-        scene = new FilmStage(
-            settings.has("boss") ? settings.get("boss")
-                .getAsString() : "dc-10");
+        boolean survey = settings.has("boss") && "walk".equals(
+            settings.get("boss")
+                .getAsString());
+        walking = survey;
+        scene = survey ? new FilmStage("do-02")
+            : new FilmStage(
+                settings.has("boss") ? settings.get("boss")
+                    .getAsString() : "dc-10");
         healthBoost = settings.has("healthBoost") ? settings.get("healthBoost")
-            .getAsInt() : scene.arena == RaidArena.Arena.KING ? 11 : 32;
+            .getAsInt() : !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
         require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
         report.put("healthBoost", healthBoost);
-        report.put("boss", scene.arena.code);
-        report.put(
-            "scope",
-            scene.arena.prefab + ", survival, resistance IV and health boost "
-                + healthBoost
-                + ", assisted phase and movement");
-        for (com.google.gson.JsonElement row : settings.getAsJsonArray("shots"))
-            queue.add(RoyalTake.parse(row.getAsJsonObject(), scene.arena));
-        require(!queue.isEmpty() && queue.size() <= 32, "Expected 1-32 shots");
+        if (survey) {
+            report.put("scope", "survival entry transfer, resistance IV, native player movement and collisions");
+            for (com.google.gson.JsonElement route : settings.getAsJsonArray("shots")) {
+                require(queue.isEmpty(), "The optional gaze follows the last walk");
+                JsonObject station = route.getAsJsonObject();
+                FieldWalk walk = FieldWalk.parse(station);
+                walks.add(walk);
+                if (station.has("gaze")) {
+                    require(walk.number == 54, "Expected the archive at the last stop");
+                    RoyalTake followUp = RoyalTake.parse(station.getAsJsonObject("gaze"), scene.arena);
+                    require(followUp.skill == 6 && followUp.turn, "Expected the gaze control");
+                    queue.add(followUp);
+                }
+            }
+            require(!walks.isEmpty() && walks.size() <= 76, "Expected 1-76 sites");
+        } else {
+            report.put("boss", scene.arena.code);
+            report.put(
+                "scope",
+                scene.arena.prefab + ", survival, resistance IV and health boost "
+                    + healthBoost
+                    + ", assisted phase and movement");
+            for (com.google.gson.JsonElement row : settings.getAsJsonArray("shots"))
+                queue.add(RoyalTake.parse(row.getAsJsonObject(), scene.arena));
+            require(!queue.isEmpty() && queue.size() <= 32, "Expected 1-32 shots");
+        }
         review = settings.has("review") ? settings.get("review")
             .getAsInt() : 0;
         require(review >= 0 && review <= 180, "Invalid review window");
@@ -182,7 +209,7 @@ public final class RoyalFilmFixture {
     }
 
     private void open(int index) throws Exception {
-        current = queue.get(index - 1);
+        current = queue.get(index - 1 - walks.size());
         folder = current.open(root, index);
         append(
             "frames",
@@ -212,6 +239,109 @@ public final class RoyalFilmFixture {
             (value + "\n").getBytes(StandardCharsets.UTF_8),
             StandardOpenOption.CREATE,
             StandardOpenOption.APPEND);
+    }
+
+    private void walkTick() throws Exception {
+        if (take == 0 && nextTake == 0) return;
+        if (court == null) {
+            int dim = Config.prosperityDimId;
+            if (DimensionManager.getWorld(dim) == null) DimensionManager.initDimension(dim);
+            court = DimensionManager.getWorld(dim);
+        }
+        int index = take == 0 ? nextTake : take;
+        FieldWalk walk = walks.get(index - 1);
+        if (take == 0 && activeWalk != walk) {
+            activeWalk = walk;
+            folder = Files.createDirectory(
+                root.resolve(String.format(java.util.Locale.ROOT, "take-%02d-s%02d", index, walk.number)));
+            append("server", "cast\twallMs\tx\ty\tz\thp\tground\tinput\tgoal\tserverSneak");
+            append(
+                "frames",
+                "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY\tsurfaces\ttiles\tlifted\tmaxLift\tblockVertices");
+            append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
+        }
+        try {
+            if (take == 0) {
+                if (!walk.locate(court, report)) return;
+                walk.transfer(actor, court);
+                actor.addPotionEffect(new PotionEffect(Potion.resistance.id, 36000, 3, true));
+                actor.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, healthBoost - 1, true));
+                actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
+                elapsed = waitForEntry = 0;
+                cast = -1;
+                nextTake = 0;
+                take = index;
+                return;
+            }
+            require(actor.worldObj == court && actor.isEntityAlive(), "Lost the walker");
+            if (ready != index) {
+                require(++waitForEntry <= 400, "Client did not reach the entry");
+                return;
+            }
+            cast = elapsed++;
+            boolean done = walk.step(actor, court);
+            append(
+                "server",
+                row(
+                    cast,
+                    System.currentTimeMillis(),
+                    actor.posX,
+                    actor.boundingBox.minY,
+                    actor.posZ,
+                    actor.getHealth(),
+                    actor.onGround,
+                    inputs,
+                    walk.goal(),
+                    actor.isSneaking()));
+            if (!done) return;
+            JsonObject shot = new com.google.gson.Gson().toJsonTree(walk)
+                .getAsJsonObject();
+            shot.addProperty("before", 0);
+            shot.addProperty("end", cast);
+            Files.write(
+                folder.resolve("shot.json"),
+                shot.toString()
+                    .getBytes(StandardCharsets.UTF_8));
+            System.out.println("WALK END " + walk.site + " ticks=" + elapsed);
+        } catch (IllegalStateException | IllegalArgumentException problem) {
+            failed.add(index);
+            Files.write(folder.resolve("failure.txt"), (walk.site + " " + problem).getBytes(StandardCharsets.UTF_8));
+            System.out.println("WALK FAILED " + walk.site + " " + problem);
+            nextTake = 0;
+            rejected = index;
+        }
+        take = 0;
+    }
+
+    private void walkClient() throws Exception {
+        int index = take;
+        if (index == 0) {
+            RoyalTake.press(mc.gameSettings, 0);
+            if (seen == 0 && rejected == 0) return;
+            if (raw != null) raw.close();
+            raw = null;
+            frames = warm = inputs = 0;
+            shots = rejected != 0 ? rejected : seen;
+            seen = ready = rejected = 0;
+            if (shots < walks.size()) nextTake = shots + 1;
+            else if (queue.isEmpty()) closing = true;
+            else {
+                // The scene must locate its own site. Keep the host, world and sole survival player.
+                activeWalk = null;
+                walking = false;
+            }
+            return;
+        }
+        if (mc.theWorld == null || mc.thePlayer == null
+            || mc.thePlayer.dimension != Config.prosperityDimId
+            || mc.currentScreen != null) return;
+        seen = index;
+        if (ready != index) {
+            if (activeWalk.atEntry(mc.thePlayer) && ++warm >= 20) ready = index;
+            return;
+        }
+        inputs = activeWalk.keys(mc);
+        RoyalTake.press(mc.gameSettings, inputs);
     }
 
     private void arrive() throws Exception {
@@ -295,13 +425,23 @@ public final class RoyalFilmFixture {
                 "The host must own this world");
         }
         if (actor.ticksExisted < 50) return;
+        if (walking) {
+            require(actor == players.get(0), "Walker changed");
+            walkTick();
+            return;
+        }
         if (!arrived) {
+            if (encounterStart == 0) {
+                encounterStart = serverTicks;
+                court = null;
+                nextTake = walks.size() + 1;
+            }
             arrive();
             return;
         }
         require(actor == players.get(0) && actor.worldObj == court && actor.isEntityAlive(), "Lost the sole actor");
         if (scene.boss == null) {
-            require(serverTicks < 1800, "Boss failed to awaken " + report + location());
+            require(serverTicks - encounterStart < 1800, "Boss failed to awaken " + report + location());
             if (!scene.bind(court, actor, report)) {
                 if (serverTicks % 80 == 0) System.out.println("ROYAL WAIT " + report + location());
                 return;
@@ -572,7 +712,11 @@ public final class RoyalFilmFixture {
             mc.gameSettings.enableVsync = false;
             MinecraftForge.EVENT_BUS.register(this);
             opened = true;
-            TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, scene.arena.prefab);
+            TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, walks.isEmpty() ? scene.arena.prefab : "walk");
+            return;
+        }
+        if (walking) {
+            walkClient();
             return;
         }
         if (score != null && (++poll % 20 == 0 || leave && exitTicks == 90)) {
@@ -604,11 +748,11 @@ public final class RoyalFilmFixture {
             seen = ready = 0;
             eye = null;
             intervalStart = System.nanoTime();
-            if (shots < queue.size()) nextTake = shots + 1;
+            if (shots < queue.size() + walks.size()) nextTake = shots + 1;
             else if (review == 0) leave = true;
             return;
         }
-        if (take == 0 && shots > 0 && nextTake == 0) {
+        if (take == 0 && shots > walks.size() && nextTake == 0) {
             Path again = root.resolve("take-" + (shots + 1) + ".json");
             if (Files.isRegularFile(again) && shots < 32) {
                 queue.add(RoyalTake.parse(json(again), scene.arena));
@@ -655,7 +799,8 @@ public final class RoyalFilmFixture {
         if (ready != seen) {
             mc.thePlayer.inventory.currentItem = emptySlot;
             if (mc.theWorld.getEntityByID(scene.boss.getEntityId()) == null) return;
-            int minimum = seen == 1 ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : 140, current.warm)
+            int minimum = seen == walks.size() + 1
+                ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : 140, current.warm)
                 : current.warm;
             if (scripted) minimum = Math.max(120, minimum);
             if (firearms != null && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != current.gun) return;
@@ -786,7 +931,8 @@ public final class RoyalFilmFixture {
             if (event.result == null || seen == 0) return;
             String key = event.result.getPositionedSoundLocation()
                 .toString();
-            if (!key.startsWith("gtsr:king.") && !key.startsWith("gtsr:colossus.")
+            if (!walking && !key.startsWith("gtsr:king.")
+                && !key.startsWith("gtsr:colossus.")
                 && !key.startsWith("gtsr:hive.")
                 && !key.startsWith("gtsr:entity.do-01.")
                 && !key.startsWith("gtsr:entity.do-02.")
@@ -840,6 +986,9 @@ public final class RoyalFilmFixture {
         if (before || closing || seen != ready || mc.currentScreen != null || mc.theWorld == null) return;
         long stamp = System.nanoTime();
         if (stamp - lastFrame < 26500000L) return;
+        boolean record = activeWalk == null || activeWalk.record(cast, mc.thePlayer);
+        int landmark = activeWalk == null ? 0 : activeWalk.landmark();
+        if (!record && landmark == 0) return;
         lastFrame = stamp;
         int w = mc.displayWidth, h = mc.displayHeight;
         if (raw == null) {
@@ -863,8 +1012,19 @@ public final class RoyalFilmFixture {
             GL11.glPopClientAttrib();
         }
         long wall = System.currentTimeMillis(), count = wave.length();
+        if (landmark > 0) {
+            try (FileChannel still = FileChannel.open(
+                folder.resolve("stop-" + landmark + "-t" + cast + ".bgra"),
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE)) {
+                ByteBuffer copy = pixels.duplicate();
+                while (copy.hasRemaining()) still.write(copy);
+            }
+            if (!record) return;
+        }
         while (pixels.hasRemaining()) raw.write(pixels);
-        int tick = FilmStage.clientClock(mc.theWorld.getEntityByID(scene.boss.getEntityId()), current.skill);
+        int tick = activeWalk != null ? -1
+            : FilmStage.clientClock(mc.theWorld.getEntityByID(scene.boss.getEntityId()), current.skill);
         append(
             "frames",
             row(

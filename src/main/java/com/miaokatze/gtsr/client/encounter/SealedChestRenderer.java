@@ -25,8 +25,12 @@ public final class SealedChestRenderer extends TileEntitySpecialRenderer {
     private static final ResourceLocation RUNES = new ResourceLocation("gtsr", "textures/fx/rune_glyphs.png");
     private final Map<TileEntitySealedChest, Long> transitions = new WeakHashMap<>();
 
+    private static int facing(int meta) {
+        return meta == 3 ? 180 : meta == 4 ? 90 : meta == 5 ? -90 : 0;
+    }
+
     static void faceDirection(int meta) {
-        GL11.glRotatef(meta == 3 ? 180 : meta == 4 ? 90 : meta == 5 ? -90 : 0, 0, 1, 0);
+        GL11.glRotatef(facing(meta), 0, 1, 0);
     }
 
     @Override
@@ -43,23 +47,34 @@ public final class SealedChestRenderer extends TileEntitySpecialRenderer {
             double phase = seal.getOpeningTicks() < 0 ? 0 : SealGlyphs.clamp((seal.getOpeningTicks() + partial) / 60D);
             SealGlyphs.begin();
             drawSeal(seal.getSealKind(), seal.isSealReady(), time, phase, distanceSq);
+            if (!seal.isSealReady() && distanceSq < 18 * 18) {
+                double rotation = Math.toRadians(facing(tile.getBlockMetadata()));
+                for (int i = 0; i < 4; i++) {
+                    int mark = seal.cageMark(i);
+                    if (mark == 0) break;
+                    double bearing = (mark >> 6) * Math.PI / 32 + rotation;
+                    SealGlyphs.link(mark & 3, (mark >> 2) & 15, bearing, .66, 1.09 + i * .11, time, 1);
+                }
+            }
             SealGlyphs.end();
             double alpha = ChestOrbit.opacity(phase, distanceSq);
             if (alpha <= 0) return;
             double wake = wake(seal, time);
+            int gap = ChestOrbit.gap(seal.remainingTargets(), seal.targetCount());
+            alpha *= .75 + .25 * wake + .15 * gap / 24;
             int rails = ChestOrbit.rails(distanceSq);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
             Tessellator t = Tessellator.instance;
             if (rails > 0) {
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
                 t.startDrawingQuads();
-                ChestOrbit.drawRails(time, phase, wake, rails, alpha);
+                ChestOrbit.drawRails(time, phase, wake, rails, alpha, gap);
                 t.draw();
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
             }
             bindTexture(RUNES);
             t.startDrawingQuads();
-            ChestOrbit.drawSigns(time, phase, wake, distanceSq, alpha);
+            ChestOrbit.drawSigns(time, phase, wake, distanceSq, alpha, gap);
             t.draw();
         }
     }

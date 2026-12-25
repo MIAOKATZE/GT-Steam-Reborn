@@ -26,6 +26,20 @@ public final class ChestOrbit {
         return smooth((SIGNS + 2) * wake - slot, 3);
     }
 
+    /** Locked rings turn against the released orbit. Reverse over the observed 24-tick ignition. */
+    public static double turn(double time, double speed, double wake) {
+        if (wake <= 0) return -time * speed;
+        if (wake >= 1) return time * speed;
+        double start = time - wake * 24;
+        double offset = Math.IEEEremainder(2 * start * speed, 2 * Math.PI);
+        return -time * speed + (offset + 48 * wake * speed) * smooth(wake, 1);
+    }
+
+    public static int gap(int remaining, int total) {
+        if (total <= 0 || remaining >= total) return 0;
+        return 4 + (int) Math.round(20 * (1 - Math.max(0, remaining) / (double) total));
+    }
+
     private static double smooth(double value, double duration) {
         double t = SealGlyphs.clamp(value / duration);
         return t * t * (3 - 2 * t);
@@ -40,25 +54,26 @@ public final class ChestOrbit {
     }
 
     /** Incremental rotation avoids trigonometry per strip vertex. The moving head leaves a pair of tapered tails. */
-    static void drawRails(double time, double phase, double wake, int layers, double alpha) {
+    static void drawRails(double time, double phase, double wake, int layers, double alpha, int gap) {
         Tessellator t = Tessellator.instance;
         double pull = smooth(phase, .70), burst = smooth(phase - .70, .30);
         double radius = radius(phase), y = height(phase);
         double yaw = -.53 + .23 * Math.sin(time * .009) + .48 * pull;
         int color = phase > 0 && phase < .7 ? 0xFFC362 : wake < .5 ? 0xFF513F : 0x63F5C2;
+        double rotation = turn(time, .014, wake) + 3.8 * pull + burst;
         for (int layer = 0; layer < layers; layer++) {
             double tilt = (layer == 0 ? .086 : layer == 1 ? .98 : -.91) * (1 - .71 * pull + .46 * burst);
             double pitch = Math.sin(tilt), horizontal = Math.cos(tilt);
             double heading = layer == 0 ? 0 : yaw;
             double right = Math.cos(heading), forward = Math.sin(heading);
-            double angle = (time * .014 + 3.8 * pull + burst) * (layer == 1 ? -1 : 1) + layer * 1.7;
+            double angle = rotation * (layer == 1 ? -1 : 1) + layer * 1.7;
             double x = Math.sin(angle), z = -Math.cos(angle);
             double r = radius + layer * .046 * (1 - pull);
             double glow = alpha * (layer == 0 ? .81 : .67);
             for (int i = 0; i < STEPS; i++) {
                 double nx = x * COS - z * SIN, nz = z * COS + x * SIN;
                 int mark = i % 12;
-                if (mark < 10) {
+                if (i >= gap && mark < (phase > 0 ? 10 : wake < .5 ? 11 : 8)) {
                     double width = (mark == 0 ? .013 : mark == 1 ? .010 : .0075) * (1 + burst);
                     double ax = x * right - z * horizontal * forward, az = x * forward + z * horizontal * right;
                     double bx = nx * right - nz * horizontal * forward, bz = nx * forward + nz * horizontal * right;
@@ -92,10 +107,10 @@ public final class ChestOrbit {
         t.addVertex(inner * nx, y + inner * h2 - h, inner * nz);
     }
 
-    static void drawSigns(double time, double phase, double wake, double distanceSq, double alpha) {
+    static void drawSigns(double time, double phase, double wake, double distanceSq, double alpha, int gap) {
         double pull = smooth(phase, .70), burst = smooth(phase - .70, .30);
         double radius = radius(phase), y = height(phase);
-        double angle = time * .011 + 2.92 * pull + 1.1 * burst;
+        double angle = turn(time, .011, wake) + 2.92 * pull + 1.1 * burst;
         double size = 1 - .49 * pull + .50 * burst;
         for (int i = 0; i < SIGNS; i++) {
             double a = angle + i * Math.PI * 2 / SIGNS;
@@ -110,7 +125,9 @@ public final class ChestOrbit {
             double pulse = .91 + .09 * Math.cos(time * .073 - i * Math.PI / 6);
             double light = alpha * (pulse + flare * .48) * (1 - .19 * front);
             int color = phase > 0 && phase < .70 ? 0xFFBD58 : progress < .5 ? 0xFF6457 : 0x7DFFE1;
-            double scale = size * (1 + .21 * flare - .10 * front);
+            boolean released = i * STEPS / SIGNS < gap;
+            if (released) light *= .31;
+            double scale = size * (1 + .21 * flare - .10 * front) * (released ? .54 : 1);
             double rx = Math.cos(roll) * scale, ry = Math.sin(roll) * scale;
             if (distanceSq < 12 * 12) {
                 SealGlyphs.tint(color, light * .21);

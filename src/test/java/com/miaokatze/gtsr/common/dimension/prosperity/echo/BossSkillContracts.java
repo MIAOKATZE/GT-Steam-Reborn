@@ -695,8 +695,17 @@ public final class BossSkillContracts {
         foreign.markSummoned(new EntityOldEcho(world), 1200);
         world.spawnEntityInWorld(foreign);
         prepare(1);
+        player.setPosition(HiveClock.ductX(5), 40, HiveClock.ductZ(5));
+        boss.setPosition(4, 40, -3);
         advance(61);
         check(children() > 6, "second wave active");
+        for (Object raw : world.loadedEntityList) {
+            if (!(raw instanceof EntityOldEcho unit) || !unit.isSummonedBy(boss)) continue;
+            boolean mouth = false;
+            for (int i = 0; i < HiveClock.DUCTS; i++)
+                if (unit.posX == HiveClock.ductX(i) && unit.posZ == HiveClock.ductZ(i)) mouth = true;
+            check(mouth && unit.getDistanceSqToEntity(player) >= 16, "brood uses a free fixed outlet");
+        }
         boss.setHealth(0);
         check(children() == 0 && foreign.isEntityAlive(), "phase shift removes only this brood");
         check((int) get(combat, "broodCount") == 0, "queued hatchlings cleared");

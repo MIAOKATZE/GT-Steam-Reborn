@@ -102,6 +102,9 @@ final class RemasterLayoutContracts {
             : "natural-prefab";
         RemasterSite current = new RemasterSite(id, 0, 42, 60, 73, 91, layout);
         NBTTagCompound record = current.save();
+        record.removeTag("planRevision");
+        // The facing/count fixture compares the two released layouts, not future re-authored routes.
+        current = RemasterSite.read(record);
         record.removeTag("distributedSpawners");
         RemasterSite saved = RemasterSite.read(record);
         check(

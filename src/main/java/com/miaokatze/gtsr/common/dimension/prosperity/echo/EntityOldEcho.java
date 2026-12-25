@@ -822,6 +822,14 @@ public class EntityOldEcho extends EntityEncounterBase
         return true;
     }
 
+    double arenaX() {
+        return anchorX;
+    }
+
+    double arenaZ() {
+        return anchorZ;
+    }
+
     boolean withinArena(double x, double z, double limit) {
         double dx = x - anchorX, dz = z - anchorZ;
         return dx * dx + dz * dz <= limit * limit;

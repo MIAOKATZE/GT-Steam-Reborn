@@ -76,7 +76,7 @@ public final class RemasterSpawnerRenderer extends TileEntitySpecialRenderer {
     static final class Dial {
 
         private final String source;
-        int tier, runes;
+        int tier, runes, slot;
         boolean spent;
         long unlockAt, pulseAt, rechargeAt;
 
@@ -87,6 +87,7 @@ public final class RemasterSpawnerRenderer extends TileEntitySpecialRenderer {
                     .getAsJsonObject();
                 if (!view.has("tier")) return;
                 tier = Math.max(1, Math.min(3, (int) number(view, "tier")));
+                slot = view.has("slot") ? Math.max(-1, Math.min(15, (int) number(view, "slot"))) : -1;
                 spent = view.has("spent") && view.get("spent")
                     .getAsBoolean();
                 unlockAt = number(view, "unlockAt");
@@ -116,7 +117,7 @@ public final class RemasterSpawnerRenderer extends TileEntitySpecialRenderer {
             double spin = time * (spent ? .006 : .02 + tier * .006) + pulse * 1.25;
             double wave = .5 + .5 * Math.sin(time * .07);
             double alpha = SealGlyphs.fade(distanceSq);
-            int color = spent ? 0xFFE399 : tier == 1 ? 0xFFAE64 : tier == 2 ? 0xFF7051 : 0xD49CFF;
+            int color = spent ? 0xFFE399 : SealGlyphs.cageColor(tier);
             double size = spent ? .13 + .10 * recharge : .23 + .05 * wave + .13 * pulse;
             double y = .46 + .08 * wave - .20 * release;
 
@@ -133,13 +134,16 @@ public final class RemasterSpawnerRenderer extends TileEntitySpecialRenderer {
             SealGlyphs.flat(SealGlyphs.DIAL, spin, 1.02, .28 + .18 * flash);
             if (distanceSq > 16 * 16) return;
 
+            // Spending the quota only softens the cage. Its worksite seal remains until actual removal.
+            for (int i = 0; slot >= 0 && i < 4; i++)
+                SealGlyphs.link(tier, slot, i * Math.PI / 2, .525, 1.11, time, alpha);
             SealGlyphs.tint(color, alpha * (.64 + .28 * wave));
             SealGlyphs.flat(release == 1 ? SealGlyphs.OPEN : SealGlyphs.CLOSED, 0, 1.062, .22);
             if (!spent) {
                 SealGlyphs.collar(.51 + pulse * .14, .71, alpha * (.47 + pulse * .48), color);
                 SealGlyphs.tint(color, alpha * (.77 + .18 * wave));
                 for (int i = 0; i < runes; i++) {
-                    double a = i * Math.PI * 2 / runes + time * .012;
+                    double a = i * Math.PI * 2 / (4 * tier + 4) + time * (tier == 2 ? -.012 : tier == 3 ? .024 : .012);
                     SealGlyphs.upright(11 + tier, a, .745 + pulse * .12, .31 + .045 * Math.sin(3 * a), .163);
                 }
                 SealGlyphs.tint(color, alpha * (.46 + .43 * pulse));

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +37,12 @@ public final class RemasterWorldgen {
     }
 
     public static boolean generate(World w, int cx, int cz) {
-        if (w.isRemote) return false;
+        return !generateSites(w, cx, cz).isEmpty();
+    }
+
+    /** The population pass also needs the actual saved/planned owners for this chunk's vegetation mask. */
+    public static Collection<RemasterSite> generateSites(World w, int cx, int cz) {
+        if (w.isRemote) return Collections.emptyList();
         RemasterData data = RemasterData.get(w);
         Map<String, RemasterSite> sites = new LinkedHashMap<>();
         // Keep saved identities, including Y, but freeze all paused IDs and nonstandard variants.
@@ -44,7 +51,41 @@ public final class RemasterWorldgen {
         for (RemasterSite s : RemasterPlanner.near(w.getSeed(), cx, cz))
             if (s.intersects(cx, cz) && allowed(w, s) && data.site(s.id()) == null) sites.put(s.id(), s);
         for (RemasterSite s : sites.values()) placeChunk(w, s, cx, cz);
-        return !sites.isEmpty();
+        return sites.isEmpty() ? Collections.emptyList() : sites.values();
+    }
+
+    /** Keep buildings, sparse props, explicitly cleared paths and entry aprons free of later low vegetation. */
+    public static BlockSink uncoveredGround(Collection<RemasterSite> sites, int cx, int cz, BlockSink sink) {
+        boolean[] occupied = new boolean[256];
+        int bx = cx << 4, bz = cz << 4;
+        for (RemasterSite site : sites) {
+            RemasterPrefab plan = site.plan();
+            if ("nature".equals(RemasterRuntime.string(plan.metadata, "category", ""))) {
+                int ex = site.entryX(), ez = site.entryZ();
+                for (int x = Math.max(bx, ex - 2); x <= Math.min(bx + 15, ex + 2); x++)
+                    for (int z = Math.max(bz, ez - 2); z <= Math.min(bz + 15, ez + 2); z++)
+                        occupied[Footings.index(x, z)] = true;
+                int x0 = bx - site.x, z0 = bz - site.z;
+                for (int lx = Math.floorDiv(x0, 16); lx <= Math.floorDiv(x0 + 15, 16); lx++)
+                    for (int lz = Math.floorDiv(z0, 16); lz <= Math.floorDiv(z0 + 15, 16); lz++)
+                        for (RemasterPrefab.Run run : plan.slice(lx, lz)) {
+                            int z = site.z + run.z;
+                            if ((z >> 4) != cz) continue;
+                            int from = site.x + run.x;
+                            for (int x = Math.max(bx, from); x < Math.min(bx + 16, from + run.length); x++)
+                                occupied[Footings.index(x, z)] = true;
+                        }
+            } else {
+                int endX = Math.min(bx + 15, site.maxX()), endZ = Math.min(bz + 15, site.maxZ());
+                int startZ = Math.max(bz, site.minZ());
+                for (int x = Math.max(bx, site.minX()); x <= endX; x++)
+                    for (int z = startZ; z <= endZ; z++) occupied[Footings.index(x, z)] = true;
+            }
+        }
+        for (boolean blocked : occupied) if (!blocked)
+            return (x, y, z, block, meta, flags) -> owned(x, y, z, cx, cz) && !occupied[Footings.index(x, z)]
+                && sink.setBlock(x, y, z, block, meta, flags);
+        return null; // No open column. Skip even the surface probes in ProsperityDecorPlacer.
     }
 
     private static boolean owned(int x, int y, int z, int cx, int cz) {
@@ -62,14 +103,15 @@ public final class RemasterWorldgen {
             "gtsr:ProsperityWastesTop", "gtsr:ProsperitySwampTop", "gtsr:ProsperitySilicaSand",
             "gtsr:ProsperityRiverGravel" };
         private final int[] bottom = new int[256];
+        private final byte[] authored;
         private final boolean[] covered = new boolean[256];
         private final int floor, ex, ez;
-        private final boolean weather;
+        private final boolean weather, nature;
         private final RemasterSite site;
 
         Footings(RemasterSite s, RemasterPrefab p, int cx, int cz) {
             site = s;
-            JsonObject placement = RemasterCatalog.descriptor(s.prefab, s.variant)
+            JsonObject placement = s.descriptor()
                 .getAsJsonObject("placement")
                 .getAsJsonObject("futurePlacement");
             JsonArray entrance = placement.getAsJsonArray("entrance");
@@ -82,17 +124,22 @@ public final class RemasterWorldgen {
             String category = placement.get("category")
                 .getAsString();
             weather = "small".equals(category) || "ruin".equals(category);
-            int support = floor + ("nature".equals(category) ? 1 : 0);
+            nature = "nature".equals(category);
+            authored = nature ? new byte[256] : null;
+            int support = floor + (nature ? 1 : 0);
             int x0 = (cx << 4) - s.x, z0 = (cz << 4) - s.z;
             for (int lx = Math.floorDiv(x0, 16); lx <= Math.floorDiv(x0 + 15, 16); lx++)
                 for (int lz = Math.floorDiv(z0, 16); lz <= Math.floorDiv(z0 + 15, 16); lz++)
                     for (RemasterPrefab.Run r : p.slice(lx, lz)) {
-                        if ("minecraft:air#0".equals(p.palette[r.paletteIndex])) continue;
+                        boolean air = "minecraft:air#0".equals(p.palette[r.paletteIndex]);
                         int y = s.y + r.y, z = s.z + r.z;
+                        if (air && (!nature || y <= floor || y > floor + 2)) continue;
                         for (int i = 0; i < r.length; i++) {
                             int x = s.x + r.x + i;
                             if (!owned(x, y, z, cx, cz)) continue;
                             int index = index(x, z);
+                            if (nature && y > floor && y <= floor + 2) authored[index] |= 1 << (y - floor - 1);
+                            if (air) continue;
                             if (y > floor) covered[index] = true;
                             if (y <= support && (bottom[index] == 0 || bottom[index] > y)) bottom[index] = y;
                         }
@@ -125,9 +172,18 @@ public final class RemasterWorldgen {
                     String material = y == floor ? soil(x, z) : "gtsr:ProsperityStone";
                     if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, material, 0, 2)) writes++;
                 }
-                if (route && ground > floor
-                    && owned(x, floor + 1, z, cx, cz)
-                    && sink.setBlock(x, floor + 1, z, "minecraft:air", 0, 2)) writes++;
+                if (nature && route
+                    && base == 0
+                    && ground > floor
+                    && sink.setBlock(x, floor, z, soil(x, z), 0, BlockSink.FLAG_POPULATE)) writes++;
+                // Dig out only the apron and buried footprints. Authored walls and props go in afterwards.
+                int clearTo = route && ground > floor ? floor + 1 : floor;
+                if (nature) clearTo = route ? floor + 2 : Math.min(floor + 2, ground);
+                for (int y = floor + 1; y <= clearTo; y++) {
+                    if (nature && (authored[i] & (1 << (y - floor - 1))) != 0) continue;
+                    if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, "minecraft:air", 0, BlockSink.FLAG_POPULATE))
+                        writes++;
+                }
             }
             return writes;
         }

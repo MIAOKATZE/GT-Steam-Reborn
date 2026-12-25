@@ -379,10 +379,9 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             deathRecorded = true;
             ForgottenLakeEncounterData d = ForgottenLakeEncounterData.get(worldObj);
             d.guardDied(getEncounterId(), d.guardIndex(getEncounterId(), getPlatformId(), ordinal));
-            if (d.platformCleared(getEncounterId(), getPlatformId())) {
+            if (d.platformCleared(getEncounterId(), getPlatformId()))
                 d.refreshCourt(worldObj, getEncounterId(), getPlatformId());
-                TileEntitySealedChest.refresh(worldObj, getEncounterId());
-            }
+            TileEntitySealedChest.refresh(worldObj, getEncounterId());
         }
     }
 

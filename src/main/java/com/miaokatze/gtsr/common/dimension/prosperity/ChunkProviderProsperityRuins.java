@@ -272,8 +272,9 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
         final BlockSink sink = new ChunkClampedSink(this.worldObj, chunkX, chunkZ);
         GTSRRiverPlacer.place(this.worldObj, worldSeed, chunkX, chunkZ, sink);
         fillSanzuLakes(worldSeed, chunkX, chunkZ, sink);
-        fillSwampPools(worldSeed, chunkX, chunkZ, sink);
-        assignSanzuRiverBiome(worldSeed, chunkX, chunkZ);
+        boolean wild = !CompactSceneTerrain.reservedChunk(worldSeed, chunkX, chunkZ);
+        fillSwampPools(worldSeed, chunkX, chunkZ, sink, wild);
+        assignSanzuRiverBiome(worldSeed, chunkX, chunkZ, wild ? sink : null);
         assignWitheredRiverbedBiome(worldSeed, chunkX, chunkZ);
         // v1.20.53 P30 II-C：沼泽地面浅洞——后置链末段 carve（洞腔/潭/草全走 GrottoCarver 纯函数）
         GrottoCarver.carve(this.worldObj, worldSeed, chunkX, chunkZ, sink);
@@ -843,7 +844,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
      * （由地形侧下挖深度给出）不变——钳制只在"会外流"的列上削顶。</li>
      * </ol>
      */
-    private static void fillSwampPools(long worldSeed, int chunkX, int chunkZ, BlockSink sink) {
+    private static void fillSwampPools(long worldSeed, int chunkX, int chunkZ, BlockSink sink, boolean wild) {
         final int baseX = chunkX << 4;
         final int baseZ = chunkZ << 4;
         final int[] tiers = GTSRRiverPlacer.tierGrid(worldSeed, baseX, baseZ);
@@ -874,6 +875,15 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                         + (z - field.originZ + SWAMP_FIELD_MARGIN) * SWAMP_FIELD_SIDE;
                     final int fillTop = field.top[fi];
                     final int h = field.h[fi];
+                    // Relaxed water levels, including the region halo, are the only source of a peat waterline.
+                    // The submerged toe is pale silt. The dry lip remains dark and one block above it at most.
+                    if (wild && (fillTop == h + 1 || fillTop <= h && field.bank(fi))
+                        && GTSRRiverPlacer.tierAt(tiers, x, z, baseX, baseZ) == 3
+                        && GTSRVoronoiRiverField.lakeAt(worldSeed, x, z)
+                            >= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) {
+                        Block soil = fillTop > h ? BlocksGTSR.prosperitySilicaSand : BlocksGTSR.prosperityRiverGravel;
+                        if (soil != null) sink.setBlock(x, h, z, soil, 0, BlockSink.FLAG_POPULATE);
+                    }
                     if (fillTop < h + 1) {
                         continue; // 无水体名义项或被钳干（宁缺不悬）
                     }
@@ -953,6 +963,19 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
         final int[] h = new int[SWAMP_FIELD_SIDE * SWAMP_FIELD_SIDE];
         /** {@code TerrainVariants.swampTierAt} 档位（微池列 = NONE 桶）。 */
         final byte[] st = new byte[SWAMP_FIELD_SIDE * SWAMP_FIELD_SIDE];
+
+        // Owner columns always have SWAMP_FIELD_MARGIN cells on each side.
+        boolean bank(int i) {
+            int floor = h[i];
+            return touches(floor, i - 1) || touches(floor, i + 1)
+                || touches(floor, i - SWAMP_FIELD_SIDE)
+                || touches(floor, i + SWAMP_FIELD_SIDE);
+        }
+
+        private boolean touches(int floor, int other) {
+            int water = top[other];
+            return water > h[other] && floor >= water && floor - water <= 1;
+        }
 
         SwampFieldGrid(long worldSeed, int regionX, int regionZ) {
             this.originX = regionX;
@@ -1131,7 +1154,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
      * {@code chunk.isModified = true}：平面列不属于方块写，须显式标脏防丢（GT5U
      * {@code GTWorldgenerator:734} 先例）。
      */
-    private void assignSanzuRiverBiome(long worldSeed, int chunkX, int chunkZ) {
+    private void assignSanzuRiverBiome(long worldSeed, int chunkX, int chunkZ, BlockSink sediment) {
         final BiomeGenBase sanzu = GTSRBiomeAuthority.forDimKey(GTSRBiomeAuthority.DIM_KEY_PROSPERITY)
             .biomeOf(BiomeId.SANZU_RIVER);
         if (sanzu == null) {
@@ -1148,6 +1171,14 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                 final int z = (chunkZ << 4) + lz;
                 if (GTSRVoronoiRiverField.isSanzuColumn(worldSeed, x, z)) {
                     wrote |= BiomePlaneAccess.writeColumn(chunk, lx, lz, sanzu);
+                    // Use the same beach admission as the biome plane. Never paint over the island or lake floor.
+                    if (sediment != null && !GTSRVoronoiRiverField.lakeWaterAt(worldSeed, x, z)) {
+                        int h = ProsperityTerrainProfile.heightAt(worldSeed, x, z);
+                        int step = h - (ProsperityTerrainProfile.SEA_LEVEL - 1);
+                        Block tide = step == 0 ? BlocksGTSR.prosperitySilicaSand
+                            : step == 1 ? BlocksGTSR.prosperityCoarseSand : null;
+                        if (tide != null) sediment.setBlock(x, h, z, tide, 0, BlockSink.FLAG_POPULATE);
+                    }
                 }
             }
         }
