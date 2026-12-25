@@ -46,9 +46,9 @@
       "name": "meridian",
       "parent": "body",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -60,9 +60,9 @@
       "name": "meridian_stratum_0",
       "parent": "meridian",
       "pivot": [
-        30.008430304,
-        21.213969537,
-        10.922175408
+        33.60944194048,
+        21.02964588144,
+        12.232836456960001
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -74,9 +74,9 @@
       "name": "meridian_stratum_1",
       "parent": "meridian",
       "pivot": [
-        -12.600821102,
-        49.201875408,
-        -4.586323809
+        -14.11291963424,
+        52.37610045696,
+        -5.1366826660800005
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -88,9 +88,9 @@
       "name": "meridian_stratum_2",
       "parent": "meridian",
       "pivot": [
-        -13.012617654,
-        -1.451785678,
-        -4.736205496
+        -14.574131772480001,
+        -4.355999959360002,
+        -5.30455015552
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -102,9 +102,9 @@
       "name": "horizon",
       "parent": "body",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -158,9 +158,9 @@
       "name": "fold_axis",
       "parent": "body",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -340,9 +340,9 @@
       "name": "meridian_stratum_0__glow",
       "parent": "meridian_stratum_0",
       "pivot": [
-        30.008430304,
-        21.213969537,
-        10.922175408
+        33.60944194048,
+        21.02964588144,
+        12.232836456960001
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -354,9 +354,9 @@
       "name": "meridian_stratum_1__glow",
       "parent": "meridian_stratum_1",
       "pivot": [
-        -12.600821102,
-        49.201875408,
-        -4.586323809
+        -14.11291963424,
+        52.37610045696,
+        -5.1366826660800005
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -368,9 +368,9 @@
       "name": "meridian_stratum_2__glow",
       "parent": "meridian_stratum_2",
       "pivot": [
-        -13.012617654,
-        -1.451785678,
-        -4.736205496
+        -14.574131772480001,
+        -4.355999959360002,
+        -5.30455015552
       ],
       "axis": "+Z",
       "motion": "fixed",
@@ -488,8 +488,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "manifestation",
@@ -510,9 +509,9 @@
       "name": "reliquary",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -524,24 +523,23 @@
       "name": "reliquary__glow",
       "parent": "reliquary",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "zenith",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -553,16 +551,15 @@
       "name": "zenith__glow",
       "parent": "zenith",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_0",
@@ -570,7 +567,7 @@
       "pivot": [
         15.95,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -584,14 +581,13 @@
       "pivot": [
         15.95,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_1",
@@ -599,7 +595,7 @@
       "pivot": [
         11.278353,
         34.028353,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -613,22 +609,21 @@
       "pivot": [
         11.278353,
         34.028353,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_2",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         38.7,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -640,16 +635,15 @@
       "name": "archon_2__glow",
       "parent": "archon_2",
       "pivot": [
-        0,
+        0.0,
         38.7,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_3",
@@ -657,7 +651,7 @@
       "pivot": [
         -11.278353,
         34.028353,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -671,14 +665,13 @@
       "pivot": [
         -11.278353,
         34.028353,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_4",
@@ -686,7 +679,7 @@
       "pivot": [
         -15.95,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -700,14 +693,13 @@
       "pivot": [
         -15.95,
         22.75,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_5",
@@ -715,7 +707,7 @@
       "pivot": [
         -11.278353,
         11.471647,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -729,22 +721,21 @@
       "pivot": [
         -11.278353,
         11.471647,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_6",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         6.8,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -756,16 +747,15 @@
       "name": "archon_6__glow",
       "parent": "archon_6",
       "pivot": [
-        0,
+        0.0,
         6.8,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "archon_7",
@@ -773,7 +763,7 @@
       "pivot": [
         11.278353,
         11.471647,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -787,22 +777,21 @@
       "pivot": [
         11.278353,
         11.471647,
-        0
+        0.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "ephemeris_west",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        3
+        3.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -814,16 +803,15 @@
       "name": "ephemeris_west__glow",
       "parent": "ephemeris_west",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        3
+        3.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_west_0",
@@ -851,8 +839,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_west_1",
@@ -880,8 +867,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_west_2",
@@ -909,16 +895,15 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "ephemeris_east",
       "parent": "manifestation",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        3
+        3.0
       ],
       "axis": "+Z",
       "motion": "rotate",
@@ -930,16 +915,15 @@
       "name": "ephemeris_east__glow",
       "parent": "ephemeris_east",
       "pivot": [
-        0,
+        0.0,
         22.75,
-        3
+        3.0
       ],
       "axis": "+Z",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_east_0",
@@ -967,8 +951,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_east_1",
@@ -996,8 +979,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "verdict_east_2",
@@ -1025,8 +1007,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     }
   ],
   "animations": {
@@ -2067,282 +2048,7 @@
       ]
     }
   },
-  "emissive_frames": {
-    "idle": [
-      [
-        0,
-        0
-      ],
-      [
-        60,
-        1
-      ],
-      [
-        120,
-        2
-      ],
-      [
-        180,
-        1
-      ],
-      [
-        240,
-        0
-      ]
-    ],
-    "death": [
-      [
-        0,
-        0
-      ],
-      [
-        42,
-        1
-      ],
-      [
-        144,
-        2
-      ],
-      [
-        240,
-        2
-      ]
-    ],
-    "attack": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        54,
-        0
-      ],
-      [
-        88,
-        0
-      ]
-    ],
-    "boundary_erasure": [
-      [
-        0,
-        0
-      ],
-      [
-        25,
-        1
-      ],
-      [
-        57,
-        2
-      ],
-      [
-        74,
-        1
-      ],
-      [
-        84,
-        0
-      ]
-    ],
-    "gravity_fold": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        65,
-        2
-      ],
-      [
-        82,
-        1
-      ],
-      [
-        92,
-        0
-      ]
-    ],
-    "edict_projection": [
-      [
-        0,
-        0
-      ],
-      [
-        29,
-        1
-      ],
-      [
-        69,
-        2
-      ],
-      [
-        86,
-        1
-      ],
-      [
-        96,
-        0
-      ]
-    ],
-    "rift_storm": [
-      [
-        0,
-        0
-      ],
-      [
-        29,
-        1
-      ],
-      [
-        69,
-        2
-      ],
-      [
-        86,
-        1
-      ],
-      [
-        96,
-        0
-      ]
-    ],
-    "spawn": [
-      [
-        0,
-        2
-      ],
-      [
-        8,
-        0
-      ],
-      [
-        104,
-        1
-      ],
-      [
-        120,
-        0
-      ]
-    ],
-    "exposed": [
-      [
-        0,
-        0
-      ],
-      [
-        14,
-        1
-      ],
-      [
-        21,
-        2
-      ],
-      [
-        38,
-        1
-      ],
-      [
-        48,
-        0
-      ]
-    ],
-    "mirror_plane": [
-      [
-        0,
-        0
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        73,
-        2
-      ],
-      [
-        90,
-        1
-      ],
-      [
-        100,
-        0
-      ]
-    ],
-    "tidal_lock": [
-      [
-        0,
-        0
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        73,
-        2
-      ],
-      [
-        90,
-        1
-      ],
-      [
-        100,
-        0
-      ]
-    ],
-    "orbital_shear": [
-      [
-        0,
-        0
-      ],
-      [
-        33,
-        1
-      ],
-      [
-        83,
-        2
-      ],
-      [
-        100,
-        1
-      ],
-      [
-        110,
-        0
-      ]
-    ],
-    "court_verdict": [
-      [
-        0,
-        0
-      ],
-      [
-        36,
-        1
-      ],
-      [
-        93,
-        2
-      ],
-      [
-        110,
-        1
-      ],
-      [
-        120,
-        0
-      ]
-    ]
-  },
+  "emissive_frames": {},
   "emissive_groups": [
     "meridian_stratum_0__glow",
     "meridian_stratum_1__glow",
@@ -2373,36 +2079,7 @@
     "verdict_east_1__glow",
     "verdict_east_2__glow"
   ],
-  "emissive_uv_offsets": {
-    "cold_light__emissive": [
-      [
-        0,
-        0
-      ],
-      [
-        0,
-        -0.00830078125
-      ],
-      [
-        0,
-        -0.0166015625
-      ]
-    ],
-    "charge": [
-      [
-        0,
-        0
-      ],
-      [
-        0,
-        -0.015625
-      ],
-      [
-        0,
-        -0.03125
-      ]
-    ]
-  },
+  "emissive_uv_offsets": {},
   "texture_sampling": {
     "min": "NEAREST",
     "mag": "NEAREST",
@@ -2416,9 +2093,9 @@
   },
   "production": {
     "tier": "T5V",
-    "size": 2048,
+    "size": 512,
     "budget": 36000,
-    "density": 10.0,
+    "density": 5,
     "required_clips": [
       "attack",
       "death",
@@ -2429,7 +2106,7 @@
     "target_size": 50.0,
     "fit_axis": 0,
     "emissive_limit": 0.12,
-    "revision": "R3",
+    "revision": "R4",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

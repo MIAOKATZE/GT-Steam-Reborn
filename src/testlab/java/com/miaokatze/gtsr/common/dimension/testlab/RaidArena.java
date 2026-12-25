@@ -61,7 +61,8 @@ final class RaidArena {
         FOUNDRY(SceneBossSignal.FOUNDRY, "dc-02", BossVitality.FOUNDRY, "fallen_foundry"),
         HIVE(SceneBossSignal.HIVE, "dc-08", BossVitality.HIVE, "subsided_factory"),
         KING(SceneBossSignal.KING, "dc-10", BossVitality.KING, "forgotten_lake_court"),
-        MIMETIC(SceneBossSignal.ANTIMEME, "do-02", BossVitality.MIMETIC, "fiction_expansion_project");
+        MIMETIC(SceneBossSignal.ANTIMEME, "do-02", BossVitality.MIMETIC, "fiction_expansion_project"),
+        TRIBUNAL(SceneBossSignal.COURT, "do-01", BossVitality.COURT, "fiction_expansion_project");
 
         final int kind, max;
         final String code, prefab;
@@ -71,6 +72,10 @@ final class RaidArena {
             this.code = code;
             this.max = max;
             this.prefab = prefab;
+        }
+
+        boolean archive() {
+            return this == MIMETIC || this == TRIBUNAL;
         }
 
         static Arena at(int step) {
@@ -144,7 +149,7 @@ final class RaidArena {
     }
 
     RemasterSite project() {
-        require(arena == Arena.MIMETIC && site != null, "Missing project plaza");
+        require(arena.archive() && site != null, "Missing project plaza");
         return site;
     }
 
@@ -159,12 +164,11 @@ final class RaidArena {
             if (!search.done()) return false;
             site = search.result();
             require(site != null, "No planned " + arena.prefab);
-            Iterable<? extends JsonElement> nodes = arena == Arena.MIMETIC ? RemasterRuntime.nodes(site)
+            Iterable<? extends JsonElement> nodes = arena.archive() ? RemasterRuntime.nodes(site)
                 : RemasterRuntime.array(site.plan().metadata, "spawns");
             for (JsonElement element : nodes) {
                 JsonObject spawn = element.getAsJsonObject();
-                boolean match = arena == Arena.MIMETIC
-                    ? "core-story-reading".equals(RemasterRuntime.string(spawn, "id", ""))
+                boolean match = arena.archive() ? "core-story-reading".equals(RemasterRuntime.string(spawn, "id", ""))
                     : "boss".equals(RemasterRuntime.string(spawn, "role", ""))
                         && arena.code.equals(RemasterRuntime.string(spawn, "code", ""));
                 if (!match) continue;
@@ -185,7 +189,7 @@ final class RaidArena {
             report.put("chunks", ++loaded);
             return false;
         }
-        if (site != null && arena != Arena.MIMETIC) RemasterWorldgen.completeBossChunk(world, site, x >> 4, z >> 4);
+        if (site != null && !arena.archive()) RemasterWorldgen.completeBossChunk(world, site, x >> 4, z >> 4);
         report.put("anchor", anchor());
         return true;
     }

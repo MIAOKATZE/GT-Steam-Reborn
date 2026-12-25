@@ -1073,7 +1073,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         if (dead && !worldObj.isRemote && !deathRecorded) {
             deathRecorded = true;
-            if (mimetic != null || getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
+            if (isFinalBattle() || getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
             if (!isSummonedEcho() && getEncounterId().startsWith("echo:"))
                 RuinObjectives.onGuardDeath(worldObj, getEncounterId(), getPlatformId(), objectiveZone);
             state(DYING);
@@ -1096,22 +1096,6 @@ public class EntityOldEcho extends EntityEncounterBase
     @Override
     public boolean isGoldenDeath() {
         return getKind() == EchoKind.DR09;
-    }
-
-    private int lastBoundarySound = -10;
-
-    /** Intersecting cuts resolve together. Sound the locked impact, even when nobody was hit. */
-    void boundarySound(CombatGeometry zone) {
-        if (ticksExisted - lastBoundarySound < 6) return;
-        lastBoundarySound = ticksExisted;
-        boolean line = zone.shape == CombatGeometry.LINE || zone.shape == CombatGeometry.CHAIN;
-        worldObj.playSoundEffect(
-            line ? (zone.x + zone.tx) * .5 : zone.x,
-            zone.y + .65,
-            line ? (zone.z + zone.tz) * .5 : zone.z,
-            combatSound("impact"),
-            isCourtBattle() ? 1.65F : 1.25F,
-            .94F + .035F * getCombatPhase());
     }
 
     private String combatSound(String event) {
@@ -1360,8 +1344,10 @@ public class EntityOldEcho extends EntityEncounterBase
 
     @Override
     public void setDead() {
-        if (initialized && !worldObj.isRemote && isMajorBoss()) stopEffects();
-        else if (squad != null) squad.cancel();
+        if (initialized && !worldObj.isRemote && isMajorBoss()) {
+            if (court != null) court.cancel(true);
+            else stopEffects();
+        } else if (squad != null) squad.cancel();
         super.setDead();
     }
 }

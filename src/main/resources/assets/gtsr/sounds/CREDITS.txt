@@ -2,7 +2,9 @@ GT-Steam-Reborn sound production and source credits
 
 From GTSR v2.1.37, copyrightable project-authored sound effects, recordings, arrangements and synthesized creative layers are designated CC BY-NC-ND 4.0. See the root ASSET-LICENSE.md, NOTICE.md and LICENSES/asset-scope.json.
 
-GTSR ships five looping encounter tracks and 270 effect and scene recordings. The encounter music, ambient scenes, creatures, guardian voices and material contacts, boss abilities and seal effects are edits of original Sound (AudioGen) recordings made for GTSR. The five tracks accompany the foundry, hive, king, antimeme and court. A single strike may use a windup, a timed release and the collision of a projectile at its actual point of impact. The 56 retired paths remain outside the runtime. Their old event names resolve to the active roster for save compatibility.
+GTSR ships five looping encounter tracks and 273 effect and scene recordings. The encounter music, ambient scenes, creatures, guardian voices and material contacts, boss abilities and seal effects are edits of original Sound (AudioGen) recordings made for GTSR. The five tracks accompany the foundry, hive, king, antimeme and court. A single strike may use a windup, a timed release and the collision of a projectile at its actual point of impact. The 56 retired paths remain outside the runtime. Their old event names resolve to the active roster for save compatibility.
+
+The court uses original Sound (AudioGen) takes of an imperial seal, a gimbal, a plate and a shattering pane. The declaration, arrest of each plane and last seal have separate timings. Two intersecting planes share one sentence.
 
 MIAOKATZE made the reverse footprint keys, axial cuts, glass iris and fractured shutter from new Sound (AudioGen) takes of plucked strings, organ air, tumblers and black glass, layered with earlier project recordings. Each rewind key plays at a historical foot position.
 

@@ -2455,6 +2455,33 @@
       }
     ]
   },
+  "entity.do-01.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_lock",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.provoke": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_provoke",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.sentence": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_sentence",
+        "stream": false
+      }
+    ]
+  },
   "entity.do-01.birth": {
     "category": "hostile",
     "sounds": [

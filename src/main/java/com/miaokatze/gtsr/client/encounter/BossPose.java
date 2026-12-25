@@ -46,6 +46,7 @@ final class BossPose {
     private FoundryMotion foundry;
     private HiveMotion hive;
     private MimeticMotion eye;
+    private CourtMotion court;
     private BossRigMotion.Throne throne;
     private BossRigMotion.Crush crush;
     private BossRigMotion.Silence silence;
@@ -103,8 +104,21 @@ final class BossPose {
                 Math.max(0, echo.getPhaseLockTicks() - partial),
                 echo.prevRotationPitch + (echo.rotationPitch - echo.prevRotationPitch) * partial,
                 echo.isConvulsing());
+        } else if (code.equals("do-01") && entity instanceof EntityOldEcho echo && echo.isCourtBattle()) {
+            pose.sampleCourt(
+                skill,
+                skill > 0 ? echo.getSkillTicks() + (double) partial : tick,
+                BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial),
+                echo.prevRotationPitch + (echo.rotationPitch - echo.prevRotationPitch) * partial,
+                echo.isTrackingStrike(),
+                echo.isProvoked());
         }
         return pose;
+    }
+
+    void sampleCourt(int skill, double tick, double form, double pitch, boolean tracking, boolean provoked) {
+        if (court == null) court = new CourtMotion();
+        court.sample(clip, skill, tick, form, last, pitch, tracking, provoked);
     }
 
     void sampleMimetic(int skill, double tick, int phase, double phaseLeft, double pitch, boolean confused) {
@@ -118,6 +132,7 @@ final class BossPose {
     }
 
     float radiance(String code, String bone) {
+        if (court != null) return court.light(bone);
         if (eye != null) return eye.light(bone);
         if ("dc-08".equals(code)) return HiveMotion.light(hive, bone);
         return "dc-02".equals(code) ? FoundryMotion.light(foundry, bone) : 1;
@@ -175,7 +190,7 @@ final class BossPose {
 
     /** Rest-relative transforms. Feet, throne, dais and world-space attack geometry stay on their authored clocks. */
     void accent(String code, String bone, Matrix4d out) {
-        double pitch = 0, roll = 0, twist = 0;
+        double pitch = 0, roll = 0;
         switch (code) {
             case "dc-02" -> {
                 FoundryMotion.armor(bone, out, hurt);
@@ -196,15 +211,8 @@ final class BossPose {
                     }
                 }
             }
-            case "do-01" -> {
-                if (bone.equals("meridian")) {
-                    pitch = 9 * drive + 5 * hurt;
-                    twist = 6 * turn;
-                }
-            }
         }
         if (pitch != 0) out.rotateX(Math.toRadians(pitch));
-        if (twist != 0) out.rotateY(Math.toRadians(twist));
         if (roll != 0) out.rotateZ(Math.toRadians(roll));
     }
 
@@ -591,8 +599,10 @@ final class BossPose {
         // Retarget the authored wing spread to the long membranes before blending the hinge rotations.
         boolean wing = hive != null && name.startsWith("elytron_") && !name.endsWith("__glow");
         boolean shutter = eye != null && name.startsWith("shutter_");
-        if (form >= 0 && !shutter) rig.transform(wing ? local : joint.world, name, "combat_forms", form);
-        if (eye != null) eye.apply(rig, name, clip, time, joint.world, local, hurt);
+        if (form >= 0 && !shutter && court == null)
+            rig.transform(wing ? local : joint.world, name, "combat_forms", form);
+        if (court != null) court.apply(rig, name, clip, time, local, hurt);
+        else if (eye != null) eye.apply(rig, name, clip, time, joint.world, local, hurt);
         else if (wing) hive.wing(name, local, hurt);
         else if (hive != null) hive.apply(rig, name, clip, time, local, hurt, turn);
         else if (foundry != null) foundry.apply(rig, name, joint.world, form, local, hurt);

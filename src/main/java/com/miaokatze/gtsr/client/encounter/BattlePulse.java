@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
@@ -50,7 +51,9 @@ final class BattlePulse {
         BLINK(-1.95F, 0, 0),
         RECALL(-1.42F, -.028F, .31F),
         FRACTURE(1.14F, 0, .95F),
-        ERASE(2.13F, .069F, 0);
+        ERASE(2.13F, .069F, 0),
+        PLANE(-.71F, 0, 1.26F),
+        SEAL(2.32F, .086F, 0);
 
         final float lens, lift, bank;
 
@@ -193,6 +196,27 @@ final class BattlePulse {
         };
         double force = skill == 7 ? .43 + .124 * beat : skill == 8 && beat == 4 ? 1 : skill == 4 ? .57 : .81;
         ground((float) Math.min(1, force * proximity), bearing, accent);
+    }
+
+    /** A plane rotates the horizon. The crest of a tide and the last seal land squarely on axis. */
+    void court(int skill, int zone, double proximity, double bearing) {
+        int beat = CourtClock.beat(skill, zone);
+        if (beat < 0 || proximity <= 0) return;
+        Accent accent = switch (skill) {
+            case 1, 4, 5, 7 -> Accent.PLANE;
+            case 2 -> beat == 0 ? Accent.IN : Accent.OUT;
+            case 3 -> Accent.SEAL;
+            case 6 -> beat == 0 ? Accent.OUT : Accent.IN;
+            default -> beat == 0 ? Accent.IN : beat == 1 ? Accent.OUT : Accent.SEAL;
+        };
+        double force = switch (skill) {
+            case 3 -> .48 + .15 * beat;
+            case 4 -> .31 + .069 * beat;
+            case 7 -> .52 + .12 * beat;
+            case 8 -> .58 + .21 * beat;
+            default -> .76;
+        };
+        ground((float) Math.min(1, proximity * force), bearing, accent);
     }
 
     // The shoulder must actually reach the player. No camera hit at the start of an untravelled lane.

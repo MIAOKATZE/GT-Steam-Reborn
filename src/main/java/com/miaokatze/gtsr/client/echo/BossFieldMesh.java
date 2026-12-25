@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.echo;
 
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -25,7 +26,7 @@ final class BossFieldMesh {
         HIVE(0x32283D, 0xE99750, 0xFFE5A4),
         ROYAL(0x6624AC, 0xBA73FF, 0xFFDA71),
         MIRROR(0x191821, 0xB1A4A0, 0xFFF8E8),
-        COURT(0x123886, 0x54DDFF, 0xFFE39A);
+        COURT(0x10292D, 0xCAA367, 0xCCF8F4);
 
         final int base, edge, light;
 
@@ -101,6 +102,11 @@ final class BossFieldMesh {
         uz = Math.sin(angle);
         segments = compact ? 16 : lane || cone ? 32 : 48;
         if (g.radius <= 0 || g.inner >= g.radius && !lane || fade <= 0) return;
+        if (style == Style.COURT) {
+            fracture(sequence & 31, duration);
+            clipSurface(1);
+            return;
+        }
         if (style == Style.MIRROR) {
             mirror(sequence & 31);
             clipSurface(5);
@@ -176,14 +182,7 @@ final class BossFieldMesh {
         floorMarks();
         if (!compact && !lane && !cone && !domain && g.inner == 0) strikeSeal();
         solid = size;
-        switch (style) {
-            case ROYAL:
-                crown();
-                break;
-            case COURT:
-                fracture();
-                break;
-        }
+        crown();
     }
 
     /** Return the first drawable vertex. Leave the additive strike and wood splinters on their own clock. */
@@ -239,7 +238,7 @@ final class BossFieldMesh {
             double near = airVisibility(px, y[size], pz, Math.min(1.4, h));
             opacity *= 1 - Math.min(1, (h - .12) * 2.5) * (.79 - .64 * near);
         }
-        boolean clipped = style == Style.HIVE && Math.abs(support - g.y) > 1
+        boolean clipped = (style == Style.HIVE || style == Style.COURT) && Math.abs(support - g.y) > 1
             || style == Style.MIRROR && Math.abs(support - g.y) > 5;
         alpha[size++] = clipped ? -1 : (float) Math.min(1, opacity * fade);
     }
@@ -1234,7 +1233,11 @@ final class BossFieldMesh {
 
     /** Discard whole triangles over a drop, never interpolate down to a lower floor. */
     private void clipSurface(double reach) {
-        for (int i = 0; i < size; i += 3) {
+        clipSurface(reach, 0);
+    }
+
+    private void clipSurface(double reach, int first) {
+        for (int i = first; i < size; i += 3) {
             boolean clipped = alpha[i] < 0 || alpha[i + 1] < 0 || alpha[i + 2] < 0;
             if (!clipped && (lane || g.radius > 10)) {
                 double px = (x[i] + x[i + 1] + x[i + 2]) / 3, pz = (z[i] + z[i + 1] + z[i + 2]) / 3;
@@ -1368,30 +1371,140 @@ final class BossFieldMesh {
         }
     }
 
-    /** Angular faults open into alternating planes. Only the rim marks the extent of the damage. */
-    private void fracture() {
-        int count = compact ? 6 : lane ? 20 : 16;
-        double split = warning ? .22 * (1 - t) : .18 * burst;
+    /** A crossing verdict has two live planes with one contact. An earlier strip always retires first. */
+    static boolean courtLead(int skill, int zone, double clock) {
+        int beat = CourtClock.beat(skill, zone);
+        return beat <= 0 || clock >= CourtClock.contact(skill, beat - 1);
+    }
+
+    /** A thin oxidised lip, never a fill. Each edge is lit on its own six-tick execution window. */
+    private void fracture(int zone, int duration) {
+        slot = zone;
+        boolean lead = !warning || courtLead(skill, zone, age);
+        boolean paired = lane || g.inner > 0;
+        double width = lane ? 2 * g.radius : g.radius - g.inner;
+        double lip = Math.min(.08, .15 / width);
+        double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
+        double left = warning ? duration - age : 0;
+        double execution = Math.min(1, Math.max(0, 1 - left / CourtClock.FREEZE));
+        double load = !warning ? Math.max(0, 1 - age / 2) : lead ? 1 : .39;
+        double fall = warning ? Math.min(1, Math.max(0, left / 1.5)) : 0;
+        double edge = lead ? .68 + .32 * execution : .37;
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            strip(a, b, 1 - 2.7 * lip, 1, 0, 0, style.base, .17 * load, .92 * load);
+            if (paired) strip(a, b, inner, inner + 2.7 * lip, 0, 0, style.base, .92 * load, .17 * load);
+        }
+        fill = size;
+        int span = segments / 4;
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + .97) / segments;
+            boolean lit = i % span + 1 <= span * (!warning ? 1 : skill == 1 && !lane ? t : execution);
+            int color = !lead ? 0x648F8B : lit ? style.light : style.edge;
+            double strength = edge * load;
+            band(a, b, 1 - lip, 1, color, strength);
+            if (paired) band(a, b, inner, inner + lip, color, strength);
+        }
+        if (lane || cone) {
+            double cap = cone ? .004 : .0022;
+            band(0, cap, 0, 1, style.edge, .67 * load);
+            band(1 - cap, 1, 0, 1, style.edge, .67 * load);
+        } else if (!compact && lead && !paired && (skill == 1 || warning && (skill == 3 || skill == 8))) strikeSeal();
+        solid = size;
+        if (lane) courtAxis(zone, fall, load, execution);
+        else courtFold(zone, fall, load, execution);
+    }
+
+    /** Thin opposed planes. The cut closes vertically, without moving either edge of the hit area. */
+    private void courtAxis(int zone, double fall, double load, double execution) {
+        int count = compact ? 8 : 32;
         for (int i = 0; i < count; i++) {
             double a = i / (double) count, b = (i + 1D) / count;
-            double side = (i & 1) == 0 ? 1 : -1;
-            double jag = (i % 3 == 0 ? .17 : .08) * side;
-            double h = warning ? .28 + .8 * heat : burst * (i % 3 == 0 ? 8 : 4);
-            if (skill == 3 || skill == 8) h += warning ? 3 * (1 - t) : 3 * burst;
-            for (int j = -1; j <= 1; j += 2) {
-                double v = .5 + j * split;
-                int color = j > 0 ? style.light : style.edge;
-                // Leave the broad glass face translucent. Only the narrow broken seam carries the hot edge.
-                point(a, v + jag, .07, color, .16 + .12 * heat);
-                point(b, v - jag, .07, color, .32 + .16 * heat);
-                point(a + (b - a) * (j > 0 ? .29 : .71), v + .18 * j, h, color, .1);
-                point(a, v + jag, .07, color, .86);
-                point(b, v - jag, .07, color, .95);
-                point(b, v - jag + .04 * j, .12, color, .92);
+            double u = (a + b) * .5, side = (i & 1) == 0 ? -1 : 1;
+            double v = .5, tip = .5, hinge = .5;
+            double height = .34 + 1.4 * execution;
+            if (skill == 4) {
+                // Teeth pointing from the previous rift towards the next one, with a violet broken back.
+                v += .18 * side;
+                tip = v - .14;
+                height *= .55 + .23 * ((i + zone) % 3);
+            } else if (skill == 5) {
+                // The second cut lives on the reflected axis. Reverse the hinge, not the locked geometry.
+                double hand = zone == 0 ? -1 : 1;
+                v += hand * .33;
+                tip = .5 - hand * .24 * fall;
+                hinge = side < 0 ? 0 : 1;
+                height *= .7 + .38 * Math.sin(u * Math.PI);
+            } else if (skill == 7) {
+                // Two counter-running shear edges seize the orbit in the selected plane.
+                v += side * .36;
+                tip = .5 + side * (.035 + .19 * (1 - execution));
+                hinge = side < 0 ? 1 : 0;
+            } else if (skill == 8) {
+                v += side * .39;
+                tip = .5 + side * .065 * fall;
+                height *= 1.45 - .7 * Math.abs(u - .5);
+            } else {
+                // The first erasure is a single straight blade drawn in from the two ends.
+                v += side * .024;
+                tip = .5;
+                height *= .48 + Math.abs(u - .5);
             }
-            if (!compact) {
-                double base = side > 0 ? .88 : .12;
-                tooth(a, (a + b) * .5, base, base - side * .13, .19 + h * .36, style.edge, .76);
+            double h = .11 + height * fall * load;
+            double iris = a + (b - a) * hinge;
+            point(a, v, .06, 0x194248, .63 * load);
+            double bevel = Math.min(.17 / count, .48 / Math.max(1, length));
+            point(skill == 1 ? b : a + bevel, v, .06, style.edge, .57 * load);
+            point(iris, tip, h, style.light, .8 * load);
+            point(b - bevel, v, .08, !warning || skill == 4 ? 0x73568C : 0x508888, .68 * load);
+            point(b, v - side * .035, .09, 0x263B50, .72 * load);
+            point(iris, tip, h * .87, style.edge, .48 * load);
+            if (!compact && (i & 3) == 0) {
+                double root = .5 + side * .44;
+                tooth(a, b, root, root - .12 * side, .15 + h * .32, style.edge, .74 * load);
+            }
+        }
+    }
+
+    private void courtFold(int zone, double fall, double load, double execution) {
+        int count = compact ? 8 : skill == 3 ? 4 : 16;
+        double roll = warning ? fall : burst * .25;
+        double strength = warning ? load : .35 * burst;
+        for (int i = 0; i < count; i++) {
+            double a = i / (double) count, b = (i + 1D) / count, u = (a + b) * .5;
+            double root = .73, tip = .41, h = 1.05;
+            if (skill == 2) {
+                // The first sheet buckles towards the centre. Only the outer sheet unfolds on the second beat.
+                root = zone == 0 ? .81 : .15;
+                tip = zone == 0 ? .12 + .35 * (1 - execution) : .41 + .26 * execution;
+                h = .75 + (i % 2) * .85;
+            } else if (skill == 3) {
+                // Four bevels define a hanging square die at each of the three projections.
+                root = .81;
+                tip = .48 - .22 * execution;
+                h = 1.75 + .32 * zone;
+            } else if (skill == 6) {
+                // The tide comb sweeps towards the refuge and then clasps the inner point.
+                root = g.inner > 0 ? .76 - .4 * execution : .31;
+                tip = g.inner > 0 ? root - .22 : .66;
+                h = .65 + .55 * Math.sin(Math.PI * (u * 4 + execution));
+            } else if (skill == 8) {
+                // Opposed seals open the centre before the two perpendicular blades arrive together.
+                root = (i & 1) == 0 ? .84 : .34;
+                tip = .57;
+                h = 1.2 + .32 * (i % 3);
+            }
+            double crest = .12 + h * (.33 + .67 * heat) * roll * strength;
+            point(a, root, .08, 0x204E4E, .55 * strength);
+            double radius = g.inner + root * (g.radius - g.inner);
+            double bevel = Math.min(.22 / count, .72 / Math.max(1, TAU * radius));
+            point(a + bevel, root, .08, style.edge, .67 * strength);
+            point(u, tip, crest, style.light, .81 * strength);
+            point(b, root, .09, warning ? 0x7EA6A2 : 0x806492, .6 * strength);
+            point(b - bevel * .5, root, .11, style.edge, .88 * strength);
+            point(u, tip, crest, style.light, .53 * strength);
+            if (!compact && skill == 3) {
+                strip(a, b, tip, tip, crest, crest + .12 * roll, style.edge, .76 * strength, .34 * strength);
             }
         }
     }
@@ -1568,18 +1681,32 @@ final class BossFieldMesh {
         return a * a * (3 - 2 * a);
     }
 
+    /** Only a provoked cast has pursuing metal clasps. Position stays on the packet plane even between updates. */
     void flight(int direction) {
-        if (size == 0) return;
-        if (style == Style.COURT && warning && direction == 1) {
-            // Paired brackets follow the projected footprint, including the last locked position.
-            for (int i = 0; i < 4; i++) {
-                double u = lane ? .45 + .1 * (i / 2) : i * .25 + age * .005;
-                double v = lane && i % 2 == 0 ? .08 : .92;
-                double du = lane ? .023 : .04;
-                tooth(u - du, u + du, v, .5, .9 + heat, style.light, .96);
-                tooth(u - du, u + du, v, .5, .55 + heat, style.edge, .94);
-            }
+        if (style != Style.COURT || !warning || direction != 1 || size == 0) return;
+        int brake = CourtClock.brake(skill, slot), freeze = CourtClock.freeze(skill, slot);
+        if (brake < 0 || freeze <= brake) return;
+        int begin = size;
+        boolean locked = age >= freeze;
+        double brakePhase = Math.max(0, Math.min(1, (age - brake) / (freeze - brake)));
+        double travel = (1 - brakePhase) * (1 - brakePhase);
+        double shut = Math.min(1, Math.max(0, (freeze + CourtClock.FREEZE - age) / 1.5));
+        double value = courtLead(skill, slot, age) ? .93 : .42;
+        for (int i = 0; i < 4; i++) {
+            double side = (i & 1) == 0 ? -1 : 1;
+            double u = lane ? .5 + (i < 2 ? -1 : 1) * (.064 + .05 * travel) : (i + .5) * .25;
+            double v = lane ? .5 + side * (.42 - .21 * travel) : .9 - .23 * travel;
+            double w = lane ? .012 : .035;
+            double peak = .15 + shut * (locked ? .37 : .82 + .3 * Math.sin(age * .48) * travel);
+            double tip = v - (lane ? side : 1) * .12;
+            point(u - w, v, peak, style.edge, value);
+            point(u + w, v, peak, locked ? style.light : style.edge, value);
+            point(u, tip, .15, locked ? style.light : 0x78DED2, value);
+            point(u - w, v, peak, 0x477076, value);
+            point(u + w, v, peak, style.edge, value);
+            point(u, v, peak + .28 * shut, style.edge, value);
         }
+        clipSurface(1, begin);
     }
 
     private void arrows(double[] d) {

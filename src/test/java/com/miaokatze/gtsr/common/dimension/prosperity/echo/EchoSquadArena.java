@@ -166,6 +166,8 @@ final class EchoSquadArena extends WorldServer {
             check(FictionTimeline.arenaSpawn(this).posZ == 12, "temporary spawn on the plaza");
             EntityOldEcho first = (EntityOldEcho) loadedEntityList.get(0);
             check(first.isMimeticBattle(), "first archive summons the combat body");
+            FictionTimeline.firedInArena(this);
+            check(!first.isProvoked() && !first.isTrackingStrike(), "gunfire never provokes the archive body");
             finish(first);
             check("death_a".equals(first.getVisualClip()), "clean victory keeps the ordinary collapse");
             check(
@@ -271,7 +273,10 @@ final class EchoSquadArena extends WorldServer {
                     "the court restores restrictions");
                 EntityOldEcho court = (EntityOldEcho) loadedEntityList.get(1);
                 check(court.isCourtBattle() && court.posY == 46, "court floats above the starter");
+                FictionTimeline.firedInArena(this);
+                check(court.isProvoked(), "paid fire arms voluntary court");
                 finish(court);
+                check(!court.isProvoked() && !FictionTimeline.confined(this), "defeat discards a queued pursuit");
                 check(
                     FictionTimeline.get(this)
                         .worldCompleted(),
@@ -348,6 +353,8 @@ final class EchoSquadArena extends WorldServer {
             court.posX == relocated.getDouble("ax") && court.posY == relocated.getDouble("ay")
                 && court.posZ == relocated.getDouble("az"),
             "court's drift anchor follows the safe location");
+        FictionTimeline.firedInArena(this);
+        check(court.isProvoked(), "paid fire also arms retaliating court");
         finish(court);
         check(timeline.worldCompleted() && !FictionTimeline.confined(this), "retaliation releases only on victory");
     }

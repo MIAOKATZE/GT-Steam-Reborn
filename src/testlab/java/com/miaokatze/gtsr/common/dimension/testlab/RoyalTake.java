@@ -24,6 +24,7 @@ final class RoyalTake {
     int qlzAt = -1, fieldAt = -1, reactorAt = -1;
     int breakVoice;
     boolean turn;
+    boolean chase;
     double bossX;
 
     WeaponKind weapon() {
@@ -67,7 +68,8 @@ final class RoyalTake {
             "Invalid hive voice");
         require(!t.turn || arena == RaidArena.Arena.MIMETIC && t.skill == 6, "Invalid gaze turn");
         boolean plaza = arena == RaidArena.Arena.MIMETIC;
-        require(!plaza || t.skill <= 8, "Invalid archive skill");
+        require(!arena.archive() || t.skill <= 8, "Invalid archive skill");
+        require(!t.chase || arena == RaidArena.Arena.TRIBUNAL, "Pursuit requires tribunal");
         require(
             t.fieldAt == -1 || plaza && t.phase == 3 && t.fieldAt >= 0 && t.fieldAt < t.end - 5,
             "Invalid containment timing");
@@ -79,7 +81,8 @@ final class RoyalTake {
             t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,
             "Invalid charge origin");
         require(
-            t.qlzAt == -1 || arena == RaidArena.Arena.FOUNDRY && t.qlzAt >= 0 && t.qlzAt < t.end - 5,
+            t.qlzAt == -1 || (arena == RaidArena.Arena.FOUNDRY || arena == RaidArena.Arena.TRIBUNAL) && t.qlzAt >= 0
+                && t.qlzAt < t.end - 5,
             "Invalid QLZ shot");
         require(
             t.end >= 12 && t.end <= 360 && t.before >= 8 && t.before <= 60 && t.warm >= 20 && t.warm <= 600,

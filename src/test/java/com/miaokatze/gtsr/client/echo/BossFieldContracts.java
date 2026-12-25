@@ -8,6 +8,7 @@ import static com.miaokatze.gtsr.ContractSupport.check;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -158,8 +159,50 @@ public final class BossFieldContracts {
         mesh.build(Style.MIRROR, footprints[4], 8, 0, 12, 29, false, 2, 2);
         check(mesh.size > rewind, "forecast missing its second cut");
         verifyMirror(mesh, footprints[4]);
+        verifyCourt(mesh);
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
         check(mesh.size == 0 && mesh.fill == 0 && mesh.solid == 0, "impact lingers beyond its server duration");
+    }
+
+    private static void verifyCourt(BossFieldMesh mesh) {
+        mesh.eye(0, 91, -20);
+        for (boolean compact : new boolean[] { false, true }) {
+            for (int zone = 0; zone < CourtClock.zones(4); zone++) {
+                double z = (2 - zone) * 11;
+                CombatGeometry plane = new CombatGeometry(CombatGeometry.LINE, -45, 82, z, 45, z, 3.4, 0);
+                int at = CourtClock.zoneContact(4, zone);
+                int freeze = CourtClock.freeze(4, zone);
+                if (zone > 0) {
+                    check(!BossFieldMesh.courtLead(4, zone, freeze - .5), "next storm cut armed early");
+                    check(BossFieldMesh.courtLead(4, zone, freeze), "prior storm cut held the next");
+                }
+                double chasing = 0, locked = 0;
+                for (int t = CourtClock.brake(4, zone); t <= at; t++) {
+                    mesh.build(Style.COURT, plane, 4, 0, t, at, compact, 0, 0, 32 + zone, 1);
+                    int fixed = mesh.size;
+                    mesh.flight(0);
+                    check(mesh.size == fixed, "ordinary boundary pursued a player");
+                    mesh.flight(1);
+                    check(mesh.size == fixed + 24, "missing tracking clasps");
+                    check(mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT), "court budget");
+                    for (int i = 0; i < mesh.size; i++)
+                        check(Math.abs(mesh.z[i] - z) <= 3.4 + 1e-6, "metal crossed the gap between planes");
+                    if (t == CourtClock.brake(4, zone)) chasing = mesh.z[fixed];
+                    if (t == freeze) {
+                        locked = mesh.z[fixed];
+                        check(Math.abs(locked - chasing) > .5, "tracking had no travel");
+                    }
+                    if (t >= freeze) check(mesh.z[fixed] == locked, "frozen clasp kept chasing");
+                }
+                mesh.build(Style.COURT, plane, 4, 1, 2, CourtClock.AFTER, compact, 0, 0, 32 + zone, 1);
+                for (int i = 0; i < mesh.solid; i++) check(mesh.alpha[i] == 0, "spent rift obscured the next");
+            }
+            for (int zone = 2; zone <= 3; zone++) {
+                check(!BossFieldMesh.courtLead(8, zone, 79.5), "verdict axis preceded exterior");
+                check(BossFieldMesh.courtLead(8, zone, 80), "one verdict axis lagged a beat");
+                check(CourtClock.freeze(8, zone) == 94, "wrong verdict freeze");
+            }
+        }
     }
 
     private static void verifyMirror(BossFieldMesh mesh, CombatGeometry step) {

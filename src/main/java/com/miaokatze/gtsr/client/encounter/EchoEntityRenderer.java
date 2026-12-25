@@ -36,8 +36,9 @@ public final class EchoEntityRenderer extends Render {
             boolean mimetic = echo.isMimeticBattle();
             boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
-            // The server aims the eye at the next fixed mark, independently of body yaw.
-            if (mimetic) facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
+            // Both bosses use the server's head bearing. The court holds its opening axis except on pursuit.
+            if (mimetic || court)
+                facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
             else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
                 facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
             GL11.glRotatef(180 - facing, 0, 1, 0);

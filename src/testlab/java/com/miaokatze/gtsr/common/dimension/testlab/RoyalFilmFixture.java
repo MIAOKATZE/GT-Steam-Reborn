@@ -190,6 +190,7 @@ public final class RoyalFilmFixture {
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
                 + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP");
+        if (scene.tribunal()) append("judgment", "cast\tclip\tprovoked\ttracking\tsentences\tcount\tplanes");
         if (scene.mimetic()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
         if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\tfacing\thp");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
@@ -221,8 +222,8 @@ public final class RoyalFilmFixture {
         deck = anchor[1];
         z = anchor[2];
         boolean king = scene.arena == RaidArena.Arena.KING;
-        markX = x + (king ? -13.5 : scene.mimetic() ? .5 : -1.5);
-        markZ = z + (king ? 3.5 : scene.mimetic() ? 12.5 : scene.hive() ? 22.5 : -19.5);
+        markX = x + (king ? -13.5 : scene.arena.archive() ? .5 : -1.5);
+        markZ = z + (king ? 3.5 : scene.arena.archive() ? 12.5 : scene.hive() ? 22.5 : -19.5);
         if (king) report.put("court", anchor);
         // As in RaidServer, walk out of AngerMod's arrival protection before staging a hit.
         TestLabCommand.transfer(actor, court, markX + (king ? -10 : scene.hive() ? 7 : 10), deck + 1, markZ, -83, -14);
@@ -378,6 +379,7 @@ public final class RoyalFilmFixture {
             System.out
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
+        if (scene.tribunal()) append("judgment", scene.judgment(cast, actor));
         if (scene.mimetic()) append("archive", scene.archive(cast, current));
         if (current.turn) {
             for (int beat = 0; beat < 2; beat++) if (cast == MimeticClock.contact(6, beat)) {
@@ -718,6 +720,7 @@ public final class RoyalFilmFixture {
                 .toString();
             if (!key.startsWith("gtsr:king.") && !key.startsWith("gtsr:colossus.")
                 && !key.startsWith("gtsr:hive.")
+                && !key.startsWith("gtsr:entity.do-01.")
                 && !key.startsWith("gtsr:entity.do-02.")
                 && !(scene.mimetic() && "minecraft:random.explode".equals(key))
                 && !(scripted && key.startsWith("gtsr:"))) return;

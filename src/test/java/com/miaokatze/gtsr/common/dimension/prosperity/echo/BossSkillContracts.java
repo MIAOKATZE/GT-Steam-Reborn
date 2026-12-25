@@ -32,10 +32,11 @@ public final class BossSkillContracts {
 
     private BossSkillContracts(EchoKind kind, int phase) throws Exception {
         set(Entity.class, player, "entityUniqueID", UUID.randomUUID());
-        boss.initializeEcho(kind, kind == EchoKind.DO02 ? MimeticCombat.PREFIX + "arena" : "arena", 0, 40, 0, false);
+        String prefix = kind == EchoKind.DO02 ? MimeticCombat.PREFIX : kind == EchoKind.DO01 ? CourtCombat.PREFIX : "";
+        boss.initializeEcho(kind, prefix + "arena", 0, 40, 0, false);
         world.spawnEntityInWorld(boss);
         boss.setAttackTarget(player);
-        if (kind == EchoKind.DO02) boss.getDataWatcher()
+        if (boss.isFinalBattle()) boss.getDataWatcher()
             .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
         combat = (EchoIndustrialCombat) get(boss, "industrialCombat");
         mirror = (MimeticCombat) get(boss, "mimetic");
@@ -90,6 +91,12 @@ public final class BossSkillContracts {
         new BossSkillContracts(EchoKind.DC08, 2).crossingProjectile();
         for (int id = 1; id <= 8; id++)
             for (int mode = 0; mode <= 2; mode++) new BossSkillContracts(EchoKind.DO02, 4).mirror(id, mode);
+        for (int skill = 1; skill <= 8; skill++) {
+            new BossSkillContracts(EchoKind.DO01, 4).planes(skill, false);
+            new BossSkillContracts(EchoKind.DO01, 4).planes(skill, true);
+        }
+        for (int skill : new int[] { 1, 2, 8 }) new BossSkillContracts(EchoKind.DO01, 4).outrun(skill);
+        new BossSkillContracts(EchoKind.DO01, 4).judgment();
         new BossSkillContracts(EchoKind.DO02, 4).rewind();
         for (int route = 0; route <= 3; route++) new BossSkillContracts(EchoKind.DO02, 4).forecast(route);
         for (int phase = 1; phase <= 4; phase++) {
@@ -693,6 +700,117 @@ public final class BossSkillContracts {
         boss.setHealth(0);
         check(children() == 0 && foreign.isEntityAlive(), "phase shift removes only this brood");
         check((int) get(combat, "broodCount") == 0, "queued hatchlings cleared");
+    }
+
+    private CourtCombat prepareCourt(int skill, boolean tracking) throws Exception {
+        CourtCombat court = (CourtCombat) get(boss, "court");
+        int[] cursor = { 0, 6, 2, 7, 4, 3, 5, 1, 0 };
+        set(court, "lastPhase", 4);
+        set(court, "cursor", cursor[skill]);
+        set(court, "delay", 0);
+        if (tracking) {
+            boss.provokeCourt();
+            boss.provokeCourt();
+        }
+        court.tick();
+        check(boss.getSkillId() == skill && boss.isTrackingStrike() == tracking, "court opener " + skill);
+        return court;
+    }
+
+    private void planes(int skill, boolean tracking) throws Exception {
+        int[][] strikes = { {}, { 64 }, { 50, 72 }, { 44, 60, 76 }, { 52, 58, 64, 70, 76 }, { 52, 80 }, { 56, 80 },
+            { 48, 62, 76, 90 }, { 60, 80, 100 } };
+        List<Object[]> locks = listen("gtsr:entity.do-01.lock");
+        List<Object[]> hits = listen("gtsr:entity.do-01.impact", "gtsr:entity.do-01.sentence");
+        List<Object[]> latches = listen("gtsr:entity.do-01.provoke");
+        CourtCombat court = prepareCourt(skill, tracking);
+        CombatGeometry[] zones = (CombatGeometry[]) get(court, "zones");
+        CombatGeometry[] initial = zones.clone(), held = zones.clone(), pending = zones.clone();
+        if (tracking) boss.provokeCourt();
+        float yaw = boss.rotationYawHead;
+        int count = (int) get(court, "count");
+        check(count == (skill == 8 ? 4 : strikes[skill].length), "plane count");
+        for (int t = 1; t < CourtClock.end(skill); t++) {
+            player.setPosition(10, 40, t * .24);
+            court.tick();
+            if (t == 3) check((boss.rotationYawHead != yaw) == tracking, "only provocation turns the eye");
+            if (!tracking) check(boss.rotationYawHead == yaw, "ordinary plane holds its axis");
+            int locked = 0, sounded = 0;
+            for (int at : strikes[skill]) {
+                if (t >= at - 6) locked++;
+                if (t >= at) sounded++;
+            }
+            check(locks.size() == locked && hits.size() == sounded, "one audio event per beat " + skill + "/" + t);
+            for (int i = 0; i < count; i++) {
+                int at = strikes[skill][skill == 8 && i == 3 ? 2 : i];
+                check(CourtClock.zoneContact(skill, i) == at, "zone clock");
+                if (t == at - 7) held[i] = zones[i];
+                if (t >= at - 6) check(zones[i] == held[i], "last six ticks immutable " + skill + "/" + i);
+                if (!tracking) check(zones[i] == initial[i], "unprovoked footprint stays fixed");
+                if (tracking && t == at - 7) check(zones[i] != initial[i], "moving footprint " + i);
+                if (tracking && skill == 4 && i > 0) {
+                    if (t == at - 12) pending[i] = zones[i];
+                    if (t == at - 7) check(
+                        zones[i] != pending[i] && zones[i - 1] == held[i - 1],
+                        "later rift follows while previous rift stays frozen");
+                }
+                if (t == at) {
+                    CombatGeometry zone = zones[i];
+                    Object[] event = hits.get(sounded - 1);
+                    String sample = sounded == strikes[skill].length ? "sentence" : "impact";
+                    check(("gtsr:entity.do-01." + sample).equals(event[0]), "one terminal seal " + skill + "/" + t);
+                    double x = zone.shape == CombatGeometry.LINE ? (zone.x + zone.tx) * .5 : zone.x;
+                    double z = zone.shape == CombatGeometry.LINE ? (zone.z + zone.tz) * .5 : zone.z;
+                    check(
+                        Math.abs((double) event[1] - x) < .001 && Math.abs((double) event[3] - z) < .001,
+                        "sound at the frozen plane");
+                }
+            }
+        }
+        court.tick();
+        check(latches.size() == (tracking ? 1 : 0), "one arming sound");
+        check(
+            boss.getSkillId() == 0 && !boss.isTrackingStrike() && !boss.isProvoked() && zones[0] == null,
+            "planes released without stockpiling pursuit");
+        float lastYaw = boss.rotationYawHead;
+        boss.rotationYawHead = lastYaw + 90;
+        court.tick();
+        check(boss.rotationYawHead == lastYaw && boss.rotationYaw == lastYaw, "hold orientation between casts");
+    }
+
+    /** Start a normal sprint at the first brake, without a teleport, leap or movement buff. */
+    private void outrun(int skill) throws Exception {
+        player.setPosition(24, 40, 0);
+        CourtCombat court = prepareCourt(skill, true);
+        for (int t = 1; t < CourtClock.end(skill); t++) {
+            double dx = 0, dz = 0;
+            if (t >= CourtClock.brake(skill, 0) && t <= CourtClock.contact(skill, 0)) {
+                if (skill == 1) dz = .28;
+                else dx = .28;
+            }
+            if (skill == 8 && t >= CourtClock.brake(8, 2) && t <= 100) dx = dz = .28 / Math.sqrt(2);
+            player.setPosition(player.posX + dx, 40, player.posZ + dz);
+            court.tick();
+        }
+        check(damage() == 0 && boss.courtSentences(player) == 0, "sprint escapes pursuit " + skill);
+    }
+
+    private void judgment() throws Exception {
+        CourtCombat court = prepareCourt(8, false);
+        EntityPlayer other = partner();
+        other.setPosition(30, 40, 0);
+        for (int t = 1; t <= 100; t++) {
+            if (t == 81) other.setPosition(10, 40, 0);
+            court.tick();
+            int first = t < 60 ? 0 : t < 100 ? 1 : 2;
+            int second = t < 80 ? 0 : t < 100 ? 1 : 2;
+            check(
+                boss.courtSentences(player) == first && boss.courtSentences(other) == second,
+                "independent sentences even at the crossing " + t);
+        }
+        check(damage() == 384 && (float) get(other, "damage") == 384, "two paid contacts each");
+        boss.setDead();
+        check((int) get(court, "count") == 0 && get(court, "focus") == null, "death releases all planes");
     }
 
     private void rewind() throws Exception {

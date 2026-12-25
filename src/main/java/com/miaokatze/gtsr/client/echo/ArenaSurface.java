@@ -13,6 +13,7 @@ import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -70,7 +71,7 @@ final class ArenaSurface {
     }
 
     private boolean inside(CombatGeometry g, int skill, double x, double y, double z) {
-        if (style == Style.HIVE && Math.abs(y - g.y) > 1) return false;
+        if ((style == Style.HIVE || style == Style.COURT) && Math.abs(y - g.y) > 1) return false;
         if (style != Style.ROYAL || skill != EntitySilentKing.SKILL_SHOCK || g.shape != CombatGeometry.CIRCLE)
             return g.contains(x, y, z);
         // Match the server's three-block offset from the six-wide body, including its rounded corners.
@@ -120,6 +121,7 @@ final class ArenaSurface {
         double ez, Sampler sampler, ArenaSurface... peers) {
         if (g.radius <= 0 || Math.abs(ey - g.y) > RANGE) return;
         boolean lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
+        boolean court = style == Style.COURT;
         boolean mirror = style == Style.MIRROR;
         if (mirror && skill == 6) return;
         boolean forge = style == Style.FOUNDRY;
@@ -155,9 +157,10 @@ final class ArenaSurface {
             : crush || meteor || domain || orbit || seal || verdict || pull != null ? 32
                 : Math.min(tiles.length, ordinary);
         // Four concurrent seals, with the previous strike still settling for part of the windup.
-        int cap = silk || forge && (skill == 6 || skill == 8) ? Math.min(tiles.length, ordinary / 2)
-            : verdict ? Math.min(tiles.length, ordinary >= 20 ? 8 : 4)
-                : edict ? Math.min(12, tiles.length) : tiles.length;
+        int cap = court ? Math.min(tiles.length, skill == 4 || skill == 8 && lane ? 10 : 16)
+            : silk || forge && (skill == 6 || skill == 8) ? Math.min(tiles.length, ordinary / 2)
+                : verdict ? Math.min(tiles.length, ordinary >= 20 ? 8 : 4)
+                    : edict ? Math.min(12, tiles.length) : tiles.length;
         candidate: for (int i = 0; i < count && probes < cap; i++) {
             double u = (i * .61803398875 + offset) % 1, noise = (i * .41421356 + offset) % 1;
             double v = .22 + i % 3 * .29 + .13 * noise;
@@ -174,7 +177,19 @@ final class ArenaSurface {
                 x = (int) Math.floor(g.x + forwardX * along + forwardZ * across);
                 z = (int) Math.floor(g.z + forwardZ * along - forwardX * across);
             } else {
-                if (mirror) {
+                if (court) {
+                    // Stagger the lips of the true cut. Keep one opposing pair at its centre even in low detail.
+                    if (lane) {
+                        if (i < 2) u = i == 0 ? .485 : .515;
+                        double offsetSide = skill == 7 ? .22 + .15 * noise : .32 + .09 * noise;
+                        v = .5 + ((i & 1) == 0 ? -offsetSide : offsetSide);
+                    } else if (g.inner > 0) {
+                        v = (i & 1) == 0 ? .09 + .13 * noise : .78 + .12 * noise;
+                    } else {
+                        u = (sequence & 3) * .125 + (i % 4) * .25 + .09 * noise;
+                        v = .31 + .5 * noise;
+                    }
+                } else if (mirror) {
                     // Sample the two lips of the fault, never the refuge between inversion rings.
                     if (lane) {
                         v = .5 + ((i & 1) == 0 ? -1 : 1) * (.14 + .21 * noise);
@@ -245,7 +260,23 @@ final class ArenaSurface {
             if (tile == null) continue;
             tile.dx = lane ? g.tx - g.x : dx;
             tile.dz = lane ? g.tz - g.z : dz;
-            if (mirror) {
+            if (court) {
+                tile.court = true;
+                double hand = (sequence & 1) == 0 ? 1 : -1;
+                if (lane) {
+                    double side = v < .5 ? -1 : 1;
+                    tile.normal(g, skill == 5 ? hand : skill == 7 ? hand * side : -side);
+                } else if (skill == 2 || skill == 6 && g.inner > 0) {
+                    tile.dx = -dx;
+                    tile.dz = -dz;
+                }
+                double depth = lane ? Math.abs(u - .5) * 2 : skill == 6 ? 1 - v : v;
+                tile.start = depth * 1.25;
+                tile.end = tile.start + (skill == 4 ? 3.7 : 5);
+                tile.height = (skill == 8 ? .82 : skill == 2 || skill == 5 ? .68 : skill == 4 ? .39 : .55)
+                    * (.7 + .3 * noise);
+                tile.angle = (skill == 5 ? 31 : skill == 7 ? 26 : 18) * tile.height;
+            } else if (mirror) {
                 tile.porcelain = true;
                 tile.press = skill == 3 && direction > 0 || skill == 8 && direction == 4;
                 // A small opposing roll makes the whole cell appear displaced without moving its collision.
@@ -387,14 +418,19 @@ final class ArenaSurface {
                 && renderer.add(tile.sample, tile.height * scale, tile.tilt(age, scale), tile.dx, tile.dz);
             // Use the actual lift after camera fade, clearance and vertex budgeting. Never bridge a stair tread.
             tile.shadow = drawn
-                && (tile.porcelain || tile.forged || tile.throne || tile.crush || tile.meteor || tile.mode != 0)
+                && (tile.court || tile.porcelain
+                    || tile.forged
+                    || tile.throne
+                    || tile.crush
+                    || tile.meteor
+                    || tile.mode != 0)
                 && tile.sample.boxCount() == 1 ? tile.sample.motion.lift() : 0;
         }
     }
 
     /** Append to the caller's untextured triangle batch after the block pass. */
     int drawShadows(double age, int vertices) {
-        if (style != Style.ROYAL && style != Style.FOUNDRY && style != Style.MIRROR || age != emittedAge) return 0;
+        if (style == Style.HIVE || age != emittedAge) return 0;
         int used = 0;
         for (int i = 0; i < size && vertices - used >= SHADOW.length; i++) {
             Tile tile = tiles[i];
@@ -463,11 +499,6 @@ final class ArenaSurface {
                     height = .64;
                     angle = 11;
                     break;
-                case COURT:
-                    court = true;
-                    height = .90 * strength;
-                    angle = 5;
-                    break;
                 default:
                     height = .84 * strength;
                     angle = 11 * strength;
@@ -475,6 +506,13 @@ final class ArenaSurface {
         }
 
         double scale(double age) {
+            if (court) {
+                double clock = age - 1;
+                if (clock >= 0) return .34 * MiaoBlockMotion.pulse((clock - start) / (end - start));
+                double up = Math
+                    .max(0, Math.min(1, (clock + CourtClock.FREEZE - start) / (CourtClock.FREEZE - 1.5 - start)));
+                return up * up * (3 - 2 * up) * Math.min(1, -clock / 1.5);
+            }
             if (porcelain) {
                 double clock = age - 1;
                 if (clock >= 0) {
@@ -524,11 +562,11 @@ final class ArenaSurface {
             }
             double t = (age - start) / (end - start);
             if (t <= 0 || t >= 1) return 0;
-            double arc = 4 * t * (1 - t);
-            return court ? 1 - Math.pow(1 - arc, 3) : arc;
+            return 4 * t * (1 - t);
         }
 
         double tilt(double age, double scale) {
+            if (court && age >= 1) return -angle * scale;
             if (age < 1 && (meteor || porcelain)) return -angle * scale;
             return (crush && age < 1 ? 48 * height : angle) * scale;
         }

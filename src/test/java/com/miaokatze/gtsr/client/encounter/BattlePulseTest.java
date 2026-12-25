@@ -94,6 +94,29 @@ class BattlePulseTest {
     }
 
     @Test
+    void courtSwingsOverAPlaneButBothFinalBladesShareOneUprightSeal() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        pulse.court(4, 0, 1, -3.125);
+        pulse.tick(scene);
+        assertTrue(pulse.roll(.85F) < -.3F);
+        assertEquals(0, pulse.lift(.85F));
+        for (int i = 0; i < 8; i++) pulse.tick(scene);
+        assertEquals(0, pulse.impact(0));
+        pulse.court(8, 2, .08, -3.125);
+        pulse.court(8, 3, 1, 3.125);
+        pulse.court(8, 2, .08, -3.125);
+        pulse.tick(scene);
+        assertEquals(.086F, pulse.lift(.85F), .001F);
+        assertEquals(0, pulse.roll(.85F));
+        assertEquals(2.32F, pulse.widen(.8F), .001F);
+        for (int i = 0; i < 8; i++) pulse.tick(scene);
+        pulse.court(8, 4, 1, 1);
+        pulse.tick(scene);
+        assertEquals(0, pulse.impact(.8F));
+    }
+
+    @Test
     void pressureFrontDoesNotShakeUnreachedPaving() {
         CombatGeometry swept = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 10, 6, 2, 0);
         assertEquals(0, BattlePulse.pass(swept, 10, 32, 6.01));

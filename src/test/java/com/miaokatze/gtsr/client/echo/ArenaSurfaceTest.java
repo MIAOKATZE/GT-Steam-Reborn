@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import com.miaokatze.gtsr.client.echo.ArenaSurface.Tile;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -77,19 +78,52 @@ class ArenaSurfaceTest {
                     assertTrue(occupied.add((long) tile.x << 32 | (tile.z & 0xffffffffL)));
                     assertTrue(g.contains(tile.x + .5, g.y, tile.z + .5));
                     assertTrue(tile.start >= 0 && tile.end > tile.start && tile.end <= 10);
-                    // The foundry and porcelain both use tick-end age 1 and Core's asymmetrical impulse.
-                    boolean impulse = style == Style.FOUNDRY || style == Style.MIRROR;
+                    // These three use tick-end age 1 and Core's asymmetrical impulse.
+                    boolean impulse = style == Style.FOUNDRY || style == Style.MIRROR || style == Style.COURT;
                     double start = tile.start + (impulse ? 1 : 0), end = tile.end + (impulse ? 1 : 0);
                     double peak = start + (end - start) * (impulse ? 4.7 / (3 * 6.35) : .5);
                     assertTrue(end <= 10);
-                    assertEquals(1, tile.scale(peak), 1e-12);
+                    assertEquals(style == Style.COURT ? .34 : 1, tile.scale(peak), 1e-12);
                     assertTrue(tile.height > 0 && tile.height < 1);
                     assertTrue(style == Style.MIRROR ? tile.angle < 0 : tile.angle > 0);
-                    for (double age : new double[] { style == Style.MIRROR ? 1 - ArenaSurface.SPLIT : 0, start, end,
-                        10 }) {
+                    double still = style == Style.MIRROR ? 1 - ArenaSurface.SPLIT
+                        : style == Style.COURT ? 1 - CourtClock.FREEZE : 0;
+                    for (double age : new double[] { still, start, end, 10 }) {
                         assertEquals(0, tile.scale(age), 1e-12);
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    void courtOnlyRaisesFrozenPlanesAndCannotDuplicateTheCrossing() {
+        ArenaSurface[] strokes = new ArenaSurface[2];
+        Set<Long> cells = new HashSet<>();
+        for (int side = 0; side < 2; side++) {
+            CombatGeometry cross = new CombatGeometry(
+                CombatGeometry.LINE,
+                side == 0 ? -45 : 0,
+                82,
+                side == 0 ? 0 : -45,
+                side == 0 ? 45 : 0,
+                side == 0 ? 0 : 45,
+                5,
+                0);
+            ArenaSurface cut = new ArenaSurface(Style.COURT, 24, 0);
+            cut.scatter(cross, 34 + side, CourtClock.AFTER, 8, 0, 0, 83, 0, FLAT, strokes);
+            strokes[side] = cut;
+            assertTrue(cut.size > 0 && cut.probes <= 10);
+            for (int i = 0; i < cut.size; i++) {
+                Tile tile = cut.tiles[i];
+                assertTrue(cells.add((long) tile.x << 32 | (tile.z & 0xffffffffL)));
+                assertTrue(cross.contains(tile.x + .5, cross.y, tile.z + .5));
+                assertEquals(0, tile.scale(1 - CourtClock.FREEZE));
+                assertEquals(1, tile.scale(-.5), 1e-12);
+                assertTrue(tile.tilt(-.5, tile.scale(-.5)) > 0);
+                assertEquals(0, tile.scale(1));
+                assertTrue(tile.tilt(3, tile.scale(3)) < 0);
+                assertEquals(0, tile.scale(CourtClock.AFTER));
             }
         }
     }

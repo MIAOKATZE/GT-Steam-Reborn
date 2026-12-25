@@ -1,0 +1,12 @@
+[
+  {"skill": 8, "phase": 4, "before": 12, "end": 132, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "qlzAt": 106, "warm": 125, "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 11.8}]},
+  {"skill": 8, "phase": 4, "before": 12, "end": 132, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "chase": true, "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 11.8}]},
+  {"skill": 8, "phase": 4, "before": 12, "end": 132, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 11.8}]},
+  {"skill": 1, "phase": 4, "before": 12, "end": 96, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [-14, 14, 23], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 9}]},
+  {"skill": 2, "phase": 4, "before": 12, "end": 104, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 11}]},
+  {"skill": 3, "phase": 4, "before": 12, "end": 108, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "back", "from": 1, "until": 66, "distance": 8.5}]},
+  {"skill": 4, "phase": 4, "before": 12, "end": 108, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 5.3}]},
+  {"skill": 5, "phase": 4, "before": 12, "end": 112, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [-14, 14, 23], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 9}]},
+  {"skill": 6, "phase": 4, "before": 12, "end": 112, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 43, "until": 92, "distance": 7.5}]},
+  {"skill": 7, "phase": 4, "before": 12, "end": 122, "x": 0, "z": 12, "yaw": 180, "pitch": -32, "eye": [16, 19, 24], "look": [0, 8, 5], "inputs": [{"key": "right", "from": 1, "until": 66, "distance": 10.5}]}
+]

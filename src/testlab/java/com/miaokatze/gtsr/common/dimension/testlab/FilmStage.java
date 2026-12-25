@@ -43,6 +43,7 @@ final class FilmStage {
 
     FilmStage(String code) {
         arena = switch (code) {
+            case "do-01" -> RaidArena.Arena.TRIBUNAL;
             case "do-02" -> RaidArena.Arena.MIMETIC;
             case "dc-02" -> RaidArena.Arena.FOUNDRY;
             case "dc-08" -> RaidArena.Arena.HIVE;
@@ -71,17 +72,17 @@ final class FilmStage {
             require(data.layoutVersion(owner) == 4 && data.created(owner, "king"), "Expected generated V4 king");
             report.put("layout", 4);
             boss = king;
-        } else if (mimetic()) {
+        } else if (arena.archive()) {
             if (actor.capabilities.disableDamage) return false;
             if (!mission) {
-                require(FictionCinematic.begin(actor, site.project(), false), "Native archive challenge rejected");
+                require(FictionCinematic.begin(actor, site.project(), tribunal()), "Native archive challenge rejected");
                 mission = true;
             }
+            String encounter = (tribunal() ? MimeticCombat.COURT_PREFIX : MimeticCombat.PREFIX) + owner;
             for (Object raw : world.loadedEntityList) {
-                if (!(raw instanceof EntityOldEcho body) || !body.isMimeticBattle()
-                    || !(MimeticCombat.PREFIX + owner).equals(body.getEncounterId())) continue;
+                if (!(raw instanceof EntityOldEcho body) || !encounter.equals(body.getEncounterId())) continue;
                 echo = body;
-                combat = TestLabReflect.field(echo, "mimetic");
+                combat = TestLabReflect.field(echo, tribunal() ? "court" : "mimetic");
                 if (combat == null) return false;
                 TestLabReflect.set(combat, "delay", 10);
                 if (body.awakening()) return false;
@@ -120,7 +121,7 @@ final class FilmStage {
     }
 
     void idle() throws Exception {
-        if (mimetic()) {
+        if (arena.archive()) {
             if (echo.isEntityAlive() && skill() == 0) TestLabReflect.set(combat, "delay", 10);
             return;
         }
@@ -133,6 +134,10 @@ final class FilmStage {
             TestLabReflect.set(combat, "cooldown", 0);
             Arrays.fill((int[]) TestLabReflect.field(combat, "skillCooldown"), 2);
         }
+    }
+
+    boolean tribunal() {
+        return arena == RaidArena.Arena.TRIBUNAL;
     }
 
     boolean mimetic() {
@@ -159,10 +164,13 @@ final class FilmStage {
             state.setInteger("lockTicks", 0);
             state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - shot.phase) * .25F);
             king.readEntityFromNBT(state);
-        } else if (mimetic()) {
+        } else if (arena.archive()) {
             require(echo.isEntityAlive(), "Missing archive boss");
-            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
-            echo.setPositionAndUpdate(originX, originY, originZ);
+            // Do not reset a judge between takes. Its sentence count and one-shot provocation must survive.
+            if (!tribunal()) {
+                TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+                echo.setPositionAndUpdate(originX, originY, originZ);
+            }
             TestLabReflect.invoke(
                 echo,
                 "restoreHealth",
@@ -213,8 +221,10 @@ final class FilmStage {
             }
             TestLabReflect
                 .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
-        } else if (mimetic()) {
-            int[] rotation = ((int[][]) TestLabReflect.field(combat, "ROTATIONS"))[shot.phase - 1];
+        } else if (arena.archive()) {
+            if (tribunal()) require(echo.isProvoked() == shot.chase, "Unexpected provocation latch");
+            int[] rotation = ((int[][]) TestLabReflect.field(combat, tribunal() ? "ORDER" : "ROTATIONS"))[shot.phase
+                - 1];
             int index = 0;
             while (index < rotation.length && rotation[index] != shot.skill) index++;
             require(index < rotation.length, "Skill not in this phase");
@@ -247,6 +257,7 @@ final class FilmStage {
                 .invoke(combat, "prepare", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
         }
         require(skill() == shot.skill, "Skill did not start");
+        if (tribunal()) require(echo.isTrackingStrike() == shot.chase && !echo.isProvoked(), "Unconsumed pursuit");
         if (shot.breakVoice > 0) {
             Object choir = TestLabReflect.field(combat, "choir");
             selected = (EntityOldEcho) TestLabReflect
@@ -286,6 +297,35 @@ final class FilmStage {
 
     float targetHealth() {
         return selected == null ? -1 : selected.getHealth();
+    }
+
+    String judgment(int tick, EntityPlayer actor) throws Exception {
+        int count = (int) TestLabReflect.field(combat, "count");
+        CombatGeometry[] zones = (CombatGeometry[]) TestLabReflect.field(combat, "zones");
+        StringBuilder planes = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            CombatGeometry g = zones[i];
+            if (i > 0) planes.append(';');
+            planes.append(g.x)
+                .append(',')
+                .append(g.z)
+                .append(',')
+                .append(g.tx)
+                .append(',')
+                .append(g.tz);
+        }
+        return tick + "\t"
+            + echo.getVisualClip()
+            + "\t"
+            + echo.isProvoked()
+            + "\t"
+            + echo.isTrackingStrike()
+            + "\t"
+            + echo.courtSentences(actor)
+            + "\t"
+            + count
+            + "\t"
+            + planes;
     }
 
     String archive(int tick, RoyalTake take) throws Exception {
@@ -328,7 +368,7 @@ final class FilmStage {
     }
 
     int exposure() {
-        if (mimetic()) return 0;
+        if (arena.archive()) return 0;
         if (hive()) return echo.hiveExposureTicks();
         return echo == null ? 0 : echo.foundryExposureTicks();
     }

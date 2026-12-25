@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
@@ -81,6 +82,81 @@ class BossPoseTest {
             path -> path.getResourcePath()
                 .endsWith(".obj") ? new ByteArrayInputStream(triangle)
                     : getClass().getResourceAsStream("/assets/gtsr/" + path.getResourcePath()));
+    }
+
+    @Test
+    void courtLatchesEachRiftToothBeforeTheCutAndExecutesBothFinalPlanesTogether() throws IOException {
+        RigAsset rig = rig("do-01");
+        BossPose pose = new BossPose();
+        for (int i = 0; i < CourtClock.count(4); i++) {
+            String tooth = "archon_" + i;
+            int lock = CourtClock.freeze(4, i), at = CourtClock.contact(4, i);
+            Matrix4d held = null;
+            for (int t = lock; t <= at; t++) {
+                pose.begin("rift_storm", t, t, CourtClock.contact(4, 0), 0);
+                pose.sampleCourt(4, t, 60, 23, true, false);
+                Matrix4d blade = new Matrix4d().set(pose.matrix(rig, tooth, t, 60));
+                if (t == lock) {
+                    assertTrue(pose.radiance("do-01", tooth + "__glow") > .75F);
+                    held = blade;
+                }
+                if (t <= at - 2) assertTrue(held.equals(blade, 1e-7));
+                if (t == at) assertTrue(pose.radiance("do-01", tooth + "__glow") > .98F);
+            }
+        }
+        int t = CourtClock.contact(8, 2);
+        pose.begin("court_verdict", 200, t, CourtClock.contact(8, 0), 0);
+        pose.sampleCourt(8, t, 180, 0, false, false);
+        for (int i = 0; i < 8; i++) assertEquals((i & 1) == 0, pose.radiance("do-01", "archon_" + i + "__glow") > .9F);
+    }
+
+    @Test
+    void courtKeepsTheSealUprightAndTheInclinedRimsOpenAroundIt() throws IOException {
+        RigAsset rig = rig("do-01");
+        String[] rims = { "meridian", "horizon", "fold_axis" };
+        // Normals of the original inclined planes, measured before the phase and action transforms.
+        Vector3d[] normals = { new Vector3d(.342, 0, -.94), new Vector3d(-.332, .866, -.375),
+            new Vector3d(.872, -.334, .359) };
+        for (int skill = 1; skill <= 8; skill++) {
+            int first = CourtClock.contact(skill, 0);
+            assertEquals(first, BossRigMotion.contact("do-01", skill));
+            BossPose pose = new BossPose();
+            for (int form = 0; form <= 180; form += 60) {
+                for (int t = 0; t <= CourtClock.end(skill); t++) {
+                    pose.begin("attack", t, t, first, 0);
+                    pose.sampleCourt(skill, t, form, 41, false, false);
+                    Matrix4d seal = new Matrix4d().set(pose.matrix(rig, "reliquary", t, form));
+                    assertEquals(Math.cos(Math.toRadians(8)), seal.m11(), 1e-7);
+                    Matrix4d centre = new Matrix4d().set(pose.matrix(rig, "root", t, form))
+                        .invertAffine();
+                    for (int j = 0; j < rims.length; j++) {
+                        Matrix4d rim = new Matrix4d(centre).mul(new Matrix4d().set(pose.matrix(rig, rims[j], t, form)));
+                        Vector3d normal = rim.transformDirection(new Vector3d(normals[j]));
+                        assertTrue(Math.abs(normal.z) > .75);
+                        assertEquals(1, rim.determinant(), 1e-7);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void courtOnlyBowsInPursuitAndLosesTheCommonAxisAtDeath() throws IOException {
+        RigAsset rig = rig("do-01");
+        BossPose pose = new BossPose();
+        for (int i = 0; i < 3; i++) {
+            pose.begin("boundary_erasure", i * 100, 38, 64, 0);
+            pose.sampleCourt(1, 38, 180, 40, i == 1, i == 0);
+            Matrix4d seal = new Matrix4d().set(pose.matrix(rig, "reliquary", 38, 180));
+            assertEquals(Math.cos(Math.toRadians(i == 1 ? 36 : 8)), seal.m11(), 1e-7);
+        }
+        pose.begin("death", 400, 96, 0, 0);
+        pose.sampleCourt(0, 96, 180, 0, false, false);
+        Vector3d a = new Matrix4d().set(pose.matrix(rig, "meridian", 96, 180))
+            .transformPosition(new Vector3d(0, 22.75, 0));
+        Vector3d b = new Matrix4d().set(pose.matrix(rig, "horizon", 96, 180))
+            .transformPosition(new Vector3d(0, 22.75, 0));
+        assertTrue(a.distance(b) > 6);
     }
 
     @Test

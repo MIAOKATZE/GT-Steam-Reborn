@@ -95,6 +95,17 @@ def verify_hive(cues):
             check(np.max(np.abs(cues[name][:960])) > .05, name + ' missing immediate contact')
 
 
+def verify_court(cues):
+    """Pursuit slows the announcements. Each must finish before the plane arrests."""
+    for name, contact in [('boundary_erasure', 64), ('gravity_fold', 50), ('edict_projection', 44),
+                          ('rift_storm', 52), ('mirror_plane', 52), ('tidal_lock', 56),
+                          ('orbital_shear', 48), ('court_verdict', 60)]:
+        check(len(cues[name]) < (contact - 6) * 2400 * .92, name + ' hides the arrest')
+    for name, gap, pitch in [('lock', 6, 1), ('impact', 6, .934), ('sentence', 18, 1), ('provoke', 10, 1)]:
+        check(len(cues[name]) < gap * 2400 * pitch, name + ' masks the next plane')
+        check(np.max(np.abs(cues[name][:960])) > .05, name + ' missing contact')
+
+
 def verify_aperture(cues):
     """Count in server ticks, including pitch at the oldest step and both ends of the forecast."""
     for k, ticks in [('attack', 30), ('excision', 32), ('inversion', 43), ('bolt', 40),
@@ -250,10 +261,12 @@ def verify(jar=None):
     inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
     check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
-    king, foundry, hive, aperture = {}, {}, {}, {}
+    king, foundry, hive, aperture, court = {}, {}, {}, {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
         for event in events:
+            if event.startswith('entity.do-01.'):
+                court[event.removeprefix('entity.do-01.')] = pcm
             if event.startswith('entity.do-02.'):
                 aperture[event.removeprefix('entity.do-02.')] = pcm
             if event.startswith('hive.') and event not in SCORES:
@@ -265,6 +278,7 @@ def verify(jar=None):
                 check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
                       event + ' requires a dedicated cue')
                 king[event] = pcm
+    verify_court(court)
     verify_aperture(aperture)
     verify_hive(hive)
     verify_foundry(foundry)

@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
@@ -42,7 +43,6 @@ public final class BossRigMotion {
     }
 
     // Contacts in clip time, except the two gravity cycles which use the unwrapped server clock.
-    private static final int[] COURT_CONTACT = { 0, 64, 50, 44, 52, 52, 56, 48, 60 };
     private static final int[] KING_CONTACT = { 0, RoyalCrush.FIRST, RoyalSilence.FIRST,
         EntitySilentKing.METEOR_IMPACT_TICKS, 24, 14, 32, 42, RoyalGravity.FIRST, 19, 28 };
 
@@ -50,12 +50,8 @@ public final class BossRigMotion {
         if (code.equals("dc-02")) return Math.max(0, FoundryClock.contact(skill, 0));
         if (code.equals("dc-08")) return Math.max(0, HiveClock.contact(skill, 0));
         if (code.equals("do-02")) return Math.max(0, MimeticClock.contact(skill, 0));
-        int[] beats = switch (code) {
-            case "do-01" -> COURT_CONTACT;
-            case "dc-10" -> KING_CONTACT;
-            default -> null;
-        };
-        return beats != null && skill > 0 && skill < beats.length ? beats[skill] : 0;
+        if (code.equals("do-01")) return Math.max(0, CourtClock.contact(skill, 0));
+        return code.equals("dc-10") && skill > 0 && skill < KING_CONTACT.length ? KING_CONTACT[skill] : 0;
     }
 
     static double smooth(double t) {

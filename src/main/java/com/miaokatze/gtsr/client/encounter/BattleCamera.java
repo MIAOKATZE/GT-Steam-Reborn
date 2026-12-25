@@ -110,9 +110,20 @@ public final class BattleCamera extends Gui {
             MOTION.foundry(s.skill, s.direction, proximity * (inside ? 1 : .19), bearing);
             return;
         }
-        if (boss.kind == SceneBossSignal.HIVE || boss.kind == SceneBossSignal.ANTIMEME) {
+        if (boss.kind == SceneBossSignal.HIVE || boss.kind == SceneBossSignal.ANTIMEME
+            || boss.kind == SceneBossSignal.COURT) {
             if (!s.geometry.sharesFloor(world, player.posX, player.boundingBox.minY, player.posZ)) return;
             boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
+            if (boss.kind == SceneBossSignal.COURT) {
+                CombatGeometry cut = s.geometry;
+                if (cut.shape == CombatGeometry.LINE) {
+                    // The start of a long cut can be far behind the camera. Bank across its plane.
+                    double dx = cut.tx - cut.x, dz = cut.tz - cut.z;
+                    bearing = 3.125 * (dz * Math.cos(yaw) - dx * Math.sin(yaw)) / Math.max(1, Math.hypot(dx, dz));
+                }
+                MOTION.court(s.skill, s.sequence & 31, proximity * (inside ? 1 : .08), bearing);
+                return;
+            }
             if (boss.kind == SceneBossSignal.ANTIMEME) {
                 if (s.skill != 6 || inside) MOTION.eye(s.skill, s.direction, proximity * (inside ? 1 : .11), bearing);
                 return;
