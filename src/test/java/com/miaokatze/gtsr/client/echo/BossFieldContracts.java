@@ -9,6 +9,7 @@ import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -155,9 +156,52 @@ public final class BossFieldContracts {
         mesh.build(Style.MIRROR, footprints[4], 7, 0, 12, 29, false, 2, 2);
         int rewind = mesh.size;
         mesh.build(Style.MIRROR, footprints[4], 8, 0, 12, 29, false, 2, 2);
-        check(mesh.size > rewind, "forecast missing its second hand");
+        check(mesh.size > rewind, "forecast missing its second cut");
+        verifyMirror(mesh, footprints[4]);
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
         check(mesh.size == 0 && mesh.fill == 0 && mesh.solid == 0, "impact lingers beyond its server duration");
+    }
+
+    private static void verifyMirror(BossFieldMesh mesh, CombatGeometry step) {
+        CombatGeometry eye = new CombatGeometry(CombatGeometry.CONE, 0, 84, 0, 1, 0, 44, 0);
+        for (boolean compact : new boolean[] { true, false }) {
+            mesh.build(Style.MIRROR, eye, 6, 0, 49, 54, compact, 0, 0);
+            mesh.focusMirror(0, 5, !MimeticClock.facing(-1, 0, 90));
+            int open = mesh.size;
+            boolean pupil = false;
+            for (int i = mesh.solid; i < open; i++) pupil |= mesh.rgb[i] == 0xC95642;
+            check(pupil, "dangerous gaze has no pupil");
+            mesh.focusMirror(0, 5, !MimeticClock.facing(-1, 0, -90));
+            check(mesh.size < open && mesh.size > mesh.solid, "turning away did not close the eye");
+            for (int i = 0; i < mesh.size; i++)
+                check(mesh.rgb[i] != 0xC95642 && mesh.rgb[i] != Style.MIRROR.light, "averted gaze still armed");
+            for (int beat = 0; beat < MimeticClock.count(7, 4); beat++) {
+                int contact = MimeticClock.contact(7, beat), duration = contact - MimeticClock.lock(7, beat);
+                int previous = MimeticClock.contact(7, beat - 1);
+                double last = Double.MAX_VALUE;
+                for (int age = 0; age <= duration; age++) {
+                    mesh.build(Style.MIRROR, step, 7, 0, age, duration, compact, 0, 0, 32 + beat, 1);
+                    mesh.focusMirror(beat, duration - age, false);
+                    check(mesh.size - mesh.solid == 12 + 3 * (beat + 1), "recorded step count changed");
+                    int i = mesh.solid + 2;
+                    check(
+                        (mesh.rgb[i] == Style.MIRROR.light) == (contact - duration + age >= previous),
+                        "two recorded steps competed for focus");
+                    double distance = Math.hypot(mesh.x[i] - step.x, mesh.z[i] - step.z);
+                    check(distance < last, "split failed to close on the sampled footprint");
+                    last = distance;
+                }
+                mesh.build(Style.MIRROR, step, 7, 1, 3, MimeticClock.AFTER, compact, 0, 0, 32 + beat, 1);
+                mesh.focusMirror(beat, MimeticClock.AFTER - 3, false);
+                for (int i = 0; i < mesh.size; i++) {
+                    if (i < mesh.solid) check(mesh.alpha[i] == 0, "spent step still paints a hazard");
+                    else check(
+                        mesh.rgb[i] != Style.MIRROR.light
+                            && Math.hypot(mesh.x[i] - step.x, mesh.z[i] - step.z) < step.radius * .25,
+                        "spent crack obscures the next footprint");
+                }
+            }
+        }
     }
 
     private static void verifyHive(BossFieldMesh mesh) {
@@ -309,7 +353,7 @@ public final class BossFieldContracts {
             raised[0] = 0;
             mesh.build(style, lane, 9, 0, 3, 14, compact, 3, 3);
             boolean royal = style == Style.ROYAL, wall = false, terrace = false;
-            boolean rejectsWalls = royal || style == Style.FOUNDRY;
+            boolean rejectsWalls = royal || style == Style.FOUNDRY || style == Style.MIRROR;
             int end = royal ? (compact ? 16 : 32) * 18 : mesh.fill;
             for (int i = 0; i < end; i++) {
                 if (royal && i % 18 >= 6) continue;

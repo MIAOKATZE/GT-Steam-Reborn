@@ -19,6 +19,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -80,6 +81,68 @@ class BossPoseTest {
             path -> path.getResourcePath()
                 .endsWith(".obj") ? new ByteArrayInputStream(triangle)
                     : getClass().getResourceAsStream("/assets/gtsr/" + path.getResourcePath()));
+    }
+
+    @Test
+    void eyeRetractsThroughOpenLeavesAndFiresOnlyFromTheFrontOnEveryBeat() throws IOException {
+        RigAsset rig = rig("do-02");
+        for (int phase = 1; phase <= 4; phase++) {
+            double form = BossRigMotion.formTick(phase, 0, 0);
+            for (int skill = 1; skill <= 8; skill++) {
+                int first = MimeticClock.contact(skill, 0);
+                assertEquals(first, BossRigMotion.contact("do-02", skill));
+                BossPose pose = new BossPose();
+                for (int i = 0; i < MimeticClock.count(skill, phase); i++) {
+                    int contact = MimeticClock.contact(skill, i);
+                    for (int q = -36; q <= 0; q++) {
+                        double t = contact + .25 * q;
+                        pose.begin("attack", t, t, first, (float) (t * 8));
+                        pose.sampleMimetic(skill, t, phase, 0, 36, true);
+                        Matrix4d eye = new Matrix4d().set(pose.matrix(rig, "aperture", t, form))
+                            .invertAffine();
+                        Matrix4d pupil = new Matrix4d(eye).mul(new Matrix4d().set(pose.matrix(rig, "pupil", t, form)));
+                        Vector3d center = pupil.transformPosition(new Vector3d(0, 20, -12.6));
+                        assertTrue(center.z <= -5 + 1e-7);
+                        boolean crossing = center.z > -12.2 && center.z < -5.75;
+                        if (crossing) {
+                            assertEquals(0, center.x, 1e-7);
+                            assertEquals(20, center.y, 1e-7);
+                            assertEquals(1, pupil.m22(), 1e-7);
+                        }
+                        for (int n = 0; n < 8; n++) {
+                            Matrix4d leaf = new Matrix4d(eye)
+                                .mul(new Matrix4d().set(pose.matrix(rig, "shutter_" + n, t, form)));
+                            if (crossing) assertTrue(leaf.m00() > -.75);
+                            if (q == -16) assertEquals(-1, leaf.m00(), 1e-7);
+                        }
+                        if (q == -16) assertTrue(pose.radiance("do-02", "pupil__glow") < .05F);
+                        if (q == 0) {
+                            assertEquals(-13.65, center.z, 1e-7);
+                            assertEquals(1F, pose.radiance("do-02", "pupil__glow"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void eyeCancelsRingSpinAndClearsConvulsionInTheFinalPhase() throws IOException {
+        RigAsset rig = rig("do-02");
+        for (int phase = 1; phase <= 4; phase++) {
+            BossPose pose = new BossPose();
+            double form = BossRigMotion.formTick(phase, 0, 0);
+            pose.begin("idle", 1, 1, 0, 0);
+            pose.sampleMimetic(0, 1, phase, 0, 0, false);
+            pose.begin("idle", 2, 2, 0, 9);
+            pose.sampleMimetic(0, 2, phase, 0, 0, phase == 4);
+            Matrix4d pupil = new Matrix4d().set(pose.matrix(rig, "pupil", 2, form));
+            assertEquals(1, pupil.m22(), 1e-7);
+            assertEquals(.60F, pose.radiance("do-02", "pupil__glow"));
+            assertEquals(.36F, pose.radiance("do-02", "aperture__glow"));
+        }
+        assertEquals(80, BossRigMotion.scarDeathTick(220, 240));
+        assertEquals(120, BossRigMotion.scarDeathTick(240, 240));
     }
 
     @Test

@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Rebuild DC-02's pressed and heat-tempered steel. Follow --write with MiaoModel updateModelPack."""
 import argparse
-import json
-from pathlib import Path
 
-from rig_bake import ROOT, paint_armor, publish
+from rig_bake import ROOT, Finish, paint_armor, publish
 import numpy as np
-from pixel_layers import apply_layers, validate_recipe
 
 FINISH = {
     'blue': '4d5e68', 'scale': '232731', 'iron': '87949c', 'copper': 'aa6937',
@@ -14,25 +11,13 @@ FINISH = {
     'steel': '636e78', 'chrome': 'b6b6a9', 'stripe': 'cd9138', 'lamp': 'ffae4c',
     'coal': '161822', 'heat': 'bf5428', 'fire': 'ffda80', 'slag': '513e36',
 }
-NAMES = list(FINISH)
-PALETTE = np.asarray([list(bytes.fromhex(v)) for v in FINISH.values()], int)
+METAL = Finish(FINISH, emissive=['lamp', 'fire', 'heat'], contact=-17,
+               polish=['steel', 'iron', 'chrome', 'brass', 'copper', 'blue'])
+NAMES = METAL.names
 
 
 def shade(pos, normal, mat, family, ao, edge):
-    # Reuse the same light directions and clear-coat masks as the throne. Different steel, less bright.
-    recipe = json.loads(Path(__file__).with_name('throne-layers.json').read_bytes())
-    recipe['protect'] = ['lamp', 'fire', 'heat']
-    for layer in recipe['layers']:
-        if layer['mask'] == 'specular':
-            layer['materials'] = ['steel', 'iron', 'chrome', 'brass', 'copper', 'blue']
-        if layer['mask'] == 'contact':
-            layer['delta'] = -17
-    validate_recipe(recipe)
-    rgba = np.full((1, len(mat), 4), 255, 'u1')
-    rgba[0, :, :3] = PALETTE[mat]
-    result, _, _ = apply_layers(recipe, rgba, pos[None], normal[None], mat[None], NAMES,
-                                ao=ao[None], edge=edge[None], with_baseline=True)
-    delta = (result[0, :, :3].astype('i2') - rgba[0, :, :3]).mean(1)
+    delta = METAL.light(pos, normal, mat, ao, edge)
     x, y, z = pos.T
     u = np.abs(x)
     front = normal[:, 2] < -.65
@@ -58,15 +43,13 @@ def shade(pos, normal, mat, family, ao, edge):
     wear = np.clip((1.67 + .16 * x - y + .10 * np.sin(x * 12 + z * 5)) * 2, 0, 1)
     delta += np.where(hammer, (24 + 12 * base) * wear + ridge(u + .4 * y - 5.1), 0)
     delta += np.where(mat == NAMES.index('coal'), -6, 0)
-    delta[np.isin(mat, [NAMES.index(n) for n in recipe['protect']])] = 0
-    return mat * 16 + 7 + np.clip(np.rint(delta / 6), -7, 8).astype(int)
+    return METAL.indices(mat, delta)
 
 
 def bake(write):
     obj = ROOT / 'model/assets/gtsr/liminal/dc-02/models/dc-02.obj'
     png = ROOT / 'src/main/resources/assets/gtsr/liminal/dc-02/textures/model/dc-02.png'
     lines = obj.read_text('ascii').splitlines()
-    colors = np.clip(PALETTE[:, None] + 6 * np.arange(-7, 9)[None, :, None], 0, 255).astype('u1').ravel().tolist()
 
     def separation(family):
         shifts = np.zeros((len(family), 3))
@@ -74,7 +57,7 @@ def bake(write):
             shifts[family == part, 2] = i * 12
         return shifts
 
-    uv, atlas, palette, ao = paint_armor(lines, NAMES, colors, 12, 512, 1.15, shade, displace=separation)
+    uv, atlas, palette, ao = paint_armor(lines, NAMES, METAL.palette(), 12, 512, 1.15, shade, displace=separation)
     size = publish(obj, png, lines, uv, atlas, palette, write, ao)
     print(f'DC-02 {len(uv)} triangles, {len(atlas)}x{len(atlas)}, {size} PNG bytes including corner AO')
 

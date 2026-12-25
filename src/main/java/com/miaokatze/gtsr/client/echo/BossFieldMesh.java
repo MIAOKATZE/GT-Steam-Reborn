@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.client.echo;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -23,7 +24,7 @@ final class BossFieldMesh {
         FOUNDRY(0x38251F, 0xE97431, 0xFFD78A),
         HIVE(0x32283D, 0xE99750, 0xFFE5A4),
         ROYAL(0x6624AC, 0xBA73FF, 0xFFDA71),
-        MIRROR(0xB1175F, 0xFF4E9E, 0x58F7FF),
+        MIRROR(0x191821, 0xB1A4A0, 0xFFF8E8),
         COURT(0x123886, 0x54DDFF, 0xFFE39A);
 
         final int base, edge, light;
@@ -100,6 +101,11 @@ final class BossFieldMesh {
         uz = Math.sin(angle);
         segments = compact ? 16 : lane || cone ? 32 : 48;
         if (g.radius <= 0 || g.inner >= g.radius && !lane || fade <= 0) return;
+        if (style == Style.MIRROR) {
+            mirror(sequence & 31);
+            clipSurface(5);
+            return;
+        }
         if (style == Style.HIVE) {
             brood(sequence);
             return;
@@ -174,10 +180,6 @@ final class BossFieldMesh {
             case ROYAL:
                 crown();
                 break;
-            case MIRROR:
-                if ((skill == 7 || skill == 8) && g.shape == CombatGeometry.POINT) rewind();
-                else mirror();
-                break;
             case COURT:
                 fracture();
                 break;
@@ -196,8 +198,8 @@ final class BossFieldMesh {
         double top = ground.floor(px, g.y, pz);
         // V3 terraces rise two blocks. Only a column continuing above that surface would pull the
         // neighbouring strip up the wall. An unloaded column also returns the rising probe ceiling.
-        if ((style == Style.ROYAL || style == Style.FOUNDRY) && top > g.y + 1 && ground.floor(px, g.y + 1, pz) > top)
-            return g.y;
+        if ((style == Style.ROYAL || style == Style.FOUNDRY || style == Style.MIRROR) && top > g.y + 1
+            && ground.floor(px, g.y + 1, pz) > top) return g.y;
         return top;
     }
 
@@ -237,7 +239,9 @@ final class BossFieldMesh {
             double near = airVisibility(px, y[size], pz, Math.min(1.4, h));
             opacity *= 1 - Math.min(1, (h - .12) * 2.5) * (.79 - .64 * near);
         }
-        alpha[size++] = style == Style.HIVE && Math.abs(support - g.y) > 1 ? -1 : (float) Math.min(1, opacity * fade);
+        boolean clipped = style == Style.HIVE && Math.abs(support - g.y) > 1
+            || style == Style.MIRROR && Math.abs(support - g.y) > 5;
+        alpha[size++] = clipped ? -1 : (float) Math.min(1, opacity * fade);
     }
 
     private void copy(int i) {
@@ -1225,12 +1229,16 @@ final class BossFieldMesh {
                 }
             }
         }
-        // Never stretch a membrane up a riser or down through a catwalk. Keep adjacent supported pieces.
+        clipSurface(1);
+    }
+
+    /** Discard whole triangles over a drop, never interpolate down to a lower floor. */
+    private void clipSurface(double reach) {
         for (int i = 0; i < size; i += 3) {
             boolean clipped = alpha[i] < 0 || alpha[i + 1] < 0 || alpha[i + 2] < 0;
             if (!clipped && (lane || g.radius > 10)) {
                 double px = (x[i] + x[i + 1] + x[i + 2]) / 3, pz = (z[i] + z[i + 1] + z[i + 2]) / 3;
-                clipped = Math.abs(floor(px, pz) - g.y) > 1;
+                clipped = Math.abs(floor(px, pz) - g.y) > reach;
             }
             if (clipped) alpha[i] = alpha[i + 1] = alpha[i + 2] = 0;
         }
@@ -1360,27 +1368,6 @@ final class BossFieldMesh {
         }
     }
 
-    /** A broken dial winds backwards at each recorded footprint. The forecast also has a forward hand. */
-    private void rewind() {
-        int count = compact ? 12 : 24;
-        double hand = -t * 1.5;
-        for (int i = 0; i < count; i++) {
-            double a = i / (double) count, b = (i + .72) / count;
-            boolean hour = i % (count / 4) == 0;
-            band(a, b, hour ? .72 : .81, .87, hour ? style.light : style.edge, .85);
-            double u = hand + a, v = hand + b;
-            double tail = 1 - a;
-            strip(u, v, .6, .65, .08, .18 + burst * tail * 3, style.light, tail * .86, tail * .28);
-            if (skill == 8) band(-v, -u, .38, .45, style.edge, tail);
-        }
-        for (int i = 0; i < (skill == 8 ? 2 : 1); i++) {
-            double u = i == 0 ? hand : -hand;
-            int color = i == 0 ? style.light : style.edge;
-            tooth(u - .033, u + .033, .69, .02, .28 + burst, color, .94);
-            tooth(u - .033, u + .033, .69, .81, .12, color, .94);
-        }
-    }
-
     /** Angular faults open into alternating planes. Only the rim marks the extent of the damage. */
     private void fracture() {
         int count = compact ? 6 : lane ? 20 : 16;
@@ -1409,49 +1396,145 @@ final class BossFieldMesh {
         }
     }
 
-    /** Two misregistered spectral images come into focus at the strike. No screen-space flash or camera shake. */
-    private void mirror() {
-        int count = compact ? (lane ? 5 : 8) : lane ? 24 : 16;
-        double gap = warning ? .27 * (1 - t) + .02 : .3 * t;
-        for (int i = 0; i < count; i++) {
-            double a = i / (double) count, b = (i + 1D) / count;
-            double split = (i % 4 == 1 ? .6 : 1) * gap;
-            for (int side = -1; side <= 1; side += 2) {
-                int color = side > 0 ? style.edge : style.light;
-                double v = .5 + side * split;
-                if (lane) {
-                    // Offset bars turn into a single fault, then separate vertically like panes of glass.
-                    double h = warning ? .23 + heat * .62 : burst * (i % 3 == 0 ? 4.5 : 2.3);
-                    band(a, b - .003, v - .037, v + .037, color, .72);
-                    strip(a, b - .003, v, v, .05, h, color, .52, .04);
-                    if (skill == 4) band(a, a + .009, .15, .85, color, .48);
-                } else if (cone) {
-                    double r = .8 - .44 * Math.sin(Math.PI * a);
-                    double s = .8 - .44 * Math.sin(Math.PI * b);
-                    double d = side * (.08 + split) * Math.sin(a * Math.PI);
-                    double e = side * (.08 + split) * Math.sin(b * Math.PI);
-                    point(a, r + d, .16, color, .8);
-                    point(b, s + e, .16, color, .8);
-                    point(a, r + d + .05, .19 + burst * 3, color, .6);
-                    point(a, r + d + .05, .19 + burst * 3, color, .6);
-                    point(b, s + e, .16, color, .8);
-                    point(b, s + e + .05, .19 + burst * 3, color, .6);
-                } else if (g.inner > 0 || skill == 3) {
-                    double spin = side * .003 * age;
-                    band(a + spin, b + spin - .008, v - .05, v + .05, color, .83);
-                    strip(a + spin, b + spin - .008, v, v, .04, .6 + burst * 3, color, .5, 0);
-                } else {
-                    double shift = side * gap * .24;
-                    double iris = .35 + side * split;
-                    tooth(a + shift, b + shift, .74, iris, .3 + 2.6 * burst, color, .42);
-                    band(a + shift, b + shift - .01, iris, iris + .045, color, .88);
-                    if (skill == 5 && i % 2 == 0) strip(a, b, .76, .76, .06, 1.7 + 3.3 * burst, color, .57, 0);
+    /** Porcelain lips are chipped on the outside and cut square at the locked boundary. */
+    private void mirror(int index) {
+        boolean paired = lane || g.inner > 0;
+        double width = lane ? 2 * g.radius : g.radius - g.inner;
+        double cut = Math.min(.09, .16 / width);
+        double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
+        int span = segments / 4;
+        boolean trace = g.shape == CombatGeometry.POINT && skill >= 5;
+        for (int i = 0; i < segments; i++) {
+            if (trace && i % span >= span / 2) continue;
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            double chip = cut * (i % 3 == 0 ? 3 : 1.6);
+            strip(a, b, 1 - chip, 1, 0, 0, style.base, .22, .94);
+            if (paired) strip(a, b, inner, inner + chip, 0, 0, style.base, .94, .22);
+        }
+        fill = size;
+        for (int i = 0; i < segments; i++) {
+            if (trace && i % span >= span / 2) continue;
+            double a = i / (double) segments, b = (i + .85) / segments;
+            boolean stop = !warning || i % span + 1 <= t * (trace ? span / 2 : span);
+            int edge = stop ? style.light : style.edge;
+            double value = stop ? .96 : .53;
+            band(a, b, 1 - cut, 1, edge, value);
+            if (paired) band(a, b, inner, inner + cut, edge, value);
+        }
+        if (lane || cone) {
+            double lip = cone ? .005 : .0025;
+            band(0, lip, 0, 1, style.light, .85);
+            band(1 - lip, 1, 0, 1, style.light, .85);
+        } else if (!compact && !paired && skill == 1) strikeSeal();
+        solid = size;
+        double close = warning ? t * t * t : 1;
+        if (lane) shear(index, close);
+        else if (cone) eyelids(false);
+        else if (g.inner > 0 || skill == 3 || skill == 8 && g.shape == CombatGeometry.CIRCLE) {
+            // Only the first inversion lifts. The return stroke drops against the refuge edge.
+            boolean lift = skill == 3 && index == 0;
+            int count = compact ? 8 : 24;
+            for (int i = 0; i < count; i++) {
+                double a = (i + .1) / count, b = (i + .9) / count;
+                double v = lift ? .27 + .38 * close : .77 - .4 * close;
+                double h = lift ? .22 + .49 * close + .83 * burst : .16 + (1 - close) * (.6 + .22 * (i % 3));
+                double tip = lift ? v + .18 : v - .14;
+                tooth(a, b, v, tip, h, KEYLINE, .87);
+                tooth(a, a + .17 / count, v, tip, h, style.light, .92);
+            }
+        } else {
+            double parity = (index & 1) == 0 ? 1 : -1;
+            double skew = skill == 5 ? index == 2 ? 0 : parity * .18 : skill == 7 || skill == 8 ? parity * .125 : .04;
+            double off = (1 - close) * (skill == 5 ? .26 : .1);
+            double gap = .025 + (1 - close) * (skill == 7 ? .55 : .39);
+            for (int i = 0; i < 2; i++) {
+                double u = i * .5 + skew + off * (i == 0 ? 1 : -1);
+                double rise = .19 + .39 * heat + .56 * burst;
+                double outer = warning ? .68 + .16 * (1 - close) : .68 - .45 * Math.min(1, age / 3);
+                point(u - .039, outer, .07, KEYLINE, .94);
+                point(u + .039, outer, .07, style.edge, .8);
+                point(u, gap, rise, style.light, .99);
+                point(u + .032, outer, .06, style.light, .96);
+                point(u + .061, outer - .14, .07, KEYLINE, .78);
+                point(u, gap, rise, style.light, .94);
+                if (skill == 8) {
+                    // A second fault at the forecast, reversed when the old step is erased.
+                    tooth(u + .17, u + .22, .65, gap, rise * .74, style.light, .93);
+                    tooth(u + .17, u + .2, .64, .86, .17, KEYLINE, .84);
+                }
+            }
+            if (skill == 7 && warning) {
+                // One to five chips counted on the locked step. Never connect a trace through safe ground.
+                for (int i = 0; i <= Math.min(index, 4); i++) {
+                    double u = skew + .14 + .042 * i;
+                    tooth(u, u + .022, .54, .38, .17, style.edge, .95);
                 }
             }
         }
-        if (cone) {
-            tooth(.44, .56, .5, .26, 1.3, style.light, .84);
-            tooth(.44, .56, .5, .64, 1.3, style.light, .84);
+    }
+
+    private void shear(int index, double close) {
+        int count = compact ? 10 : 36;
+        for (int i = 0; i < count; i++) {
+            double a = i / (double) count, b = (i + .95) / count;
+            double side = ((i + index) & 1) == 0 ? -1 : 1;
+            double u = skill == 4 ? a : .5 * (a + b);
+            double v = .5 + side * (.04 + .31 * (1 - close));
+            double blade = skill == 4 ? Math.max(0, 1 - Math.abs(a - t) * 5) : heat;
+            double h = .18 + .53 * blade + .55 * burst;
+            // The bolt rakes along its line. Excision closes across it. Erasure runs back down the earlier axis.
+            point(a, v, .08, KEYLINE, .93);
+            point(b, v - side * .08, .08, style.edge, .64);
+            point(skill == 8 ? a : b, .5, h, style.light, .92);
+            point(a, v, .11, style.light, .9);
+            point(b, v + side * .034, .1, style.edge, .5);
+            point(u, skill == 4 ? .5 : 1 - v, .24 + .18 * blade, KEYLINE, .9);
+        }
+    }
+
+    /** Two transverse slits make an averted gaze legible even with the owner behind the player. */
+    private void eyelids(boolean shut) {
+        int count = compact ? 6 : 12;
+        for (int j = 0; j < 2; j++) {
+            double v = .29 + .44 * j;
+            for (int i = 0; i < count; i++) {
+                double a = i / (double) count, b = (i + 1D) / count;
+                double opening = shut ? .005 : .074 + .049 * (1 - heat);
+                double p = Math.sin(Math.PI * a) * opening, q = Math.sin(Math.PI * b) * opening;
+                for (int side = -1; side <= 1; side += 2) {
+                    double w = .009 * side;
+                    int start = size;
+                    point(a, v + side * p, .09, style.light, .92);
+                    point(b, v + side * q, .09, style.light, .92);
+                    point(a, v + side * p + w, .08, KEYLINE, .92);
+                    copy(start + 2);
+                    copy(start + 1);
+                    point(b, v + side * q + w, .08, KEYLINE, .92);
+                }
+            }
+            if (!shut) {
+                tooth(.482, .518, v, v - .054, .38, 0xC95642, .98);
+                tooth(.482, .518, v, v + .054, .38, 0xC95642, .98);
+            }
+        }
+    }
+
+    /** Withhold the second cut until the preceding contact. Drain spent porcelain to a short ash crack. */
+    void focusMirror(int index, double remaining, boolean away) {
+        if (size == 0) return;
+        boolean queued = warning && index > 0
+            && MimeticClock.contact(skill, index) - remaining < MimeticClock.contact(skill, index - 1);
+        if (away && cone) {
+            size = solid;
+            eyelids(true);
+            clipSurface(5);
+        }
+        if (warning && !queued && !away) return;
+        double release = Math.min(1, age / 2);
+        for (int i = 0; i < size; i++) {
+            if (away || queued || release == 1) rgb[i] = i < fill ? KEYLINE : 0x968F98;
+            if (away || queued) alpha[i] *= i < solid ? .32F : away ? .68F : .16F;
+            else alpha[i] *= 1 - release * (i < solid ? 1 : .56);
         }
     }
 

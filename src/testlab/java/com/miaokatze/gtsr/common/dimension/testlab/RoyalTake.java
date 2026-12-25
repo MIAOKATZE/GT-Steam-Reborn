@@ -21,11 +21,13 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 final class RoyalTake {
 
     int skill, phase = 2, before = 20, end, warm = 55;
-    int qlzAt = -1;
+    int qlzAt = -1, fieldAt = -1, reactorAt = -1;
     int breakVoice;
+    boolean turn;
     double bossX;
 
     WeaponKind weapon() {
+        if (fieldAt >= 0) return WeaponKind.CONTAINMENT;
         return breakVoice != 0 ? WeaponKind.T20 : qlzAt >= 0 ? WeaponKind.QLZ04 : null;
     }
 
@@ -63,6 +65,15 @@ final class RoyalTake {
             t.breakVoice == 0
                 || arena == RaidArena.Arena.HIVE && t.skill == 10 && t.breakVoice >= 1 && t.breakVoice <= 5,
             "Invalid hive voice");
+        require(!t.turn || arena == RaidArena.Arena.MIMETIC && t.skill == 6, "Invalid gaze turn");
+        boolean plaza = arena == RaidArena.Arena.MIMETIC;
+        require(!plaza || t.skill <= 8, "Invalid archive skill");
+        require(
+            t.fieldAt == -1 || plaza && t.phase == 3 && t.fieldAt >= 0 && t.fieldAt < t.end - 5,
+            "Invalid containment timing");
+        require(
+            t.reactorAt == -1 || plaza && t.phase == 4 && t.reactorAt >= 0 && t.reactorAt <= t.end - 240,
+            "Invalid reactor timing");
         require(t.skill >= 1 && t.skill <= 10 && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
         require(
             t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,
@@ -86,7 +97,7 @@ final class RoyalTake {
             int j = 0;
             while (j < NAMES.length && !NAMES[j].equals(item.key)) j++;
             require(
-                j < NAMES.length && item.from >= 0
+                j < NAMES.length && item.from >= (plaza ? -t.before : 0)
                     && item.until > item.from
                     && item.until <= t.end + 1
                     && item.distance >= 0

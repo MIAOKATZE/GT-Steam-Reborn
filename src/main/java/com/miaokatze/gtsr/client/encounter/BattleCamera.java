@@ -110,9 +110,14 @@ public final class BattleCamera extends Gui {
             MOTION.foundry(s.skill, s.direction, proximity * (inside ? 1 : .19), bearing);
             return;
         }
-        if (boss.kind == SceneBossSignal.HIVE) {
-            int beat = HiveClock.beat(s.skill, s.sequence, s.direction);
+        if (boss.kind == SceneBossSignal.HIVE || boss.kind == SceneBossSignal.ANTIMEME) {
+            if (!s.geometry.sharesFloor(world, player.posX, player.boundingBox.minY, player.posZ)) return;
             boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
+            if (boss.kind == SceneBossSignal.ANTIMEME) {
+                if (s.skill != 6 || inside) MOTION.eye(s.skill, s.direction, proximity * (inside ? 1 : .11), bearing);
+                return;
+            }
+            int beat = HiveClock.beat(s.skill, s.sequence, s.direction);
             MOTION.hive(s.skill, beat, proximity * (inside ? 1 : .13), bearing);
             return;
         }

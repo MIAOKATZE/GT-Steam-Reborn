@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.encounter;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -45,7 +46,11 @@ final class BattlePulse {
         WING(.91F, .021F, 1.55F),
         SILK(-1.32F, 0, .61F),
         ANSWER(-1.08F, 0, .26F),
-        CHOIR(2.57F, -.085F, 0);
+        CHOIR(2.57F, -.085F, 0),
+        BLINK(-1.95F, 0, 0),
+        RECALL(-1.42F, -.028F, .31F),
+        FRACTURE(1.14F, 0, .95F),
+        ERASE(2.13F, .069F, 0);
 
         final float lens, lift, bank;
 
@@ -169,6 +174,25 @@ final class BattlePulse {
             default -> .78;
         };
         ground((float) Math.min(1, weight * proximity), bearing, accent);
+    }
+
+    /** The gaze closes in place. Rewinding a marked step never inverts the player's horizon. */
+    void eye(int skill, int beat, double proximity, double bearing) {
+        if (proximity <= 0 || MimeticClock.contact(skill, beat) < 0) return;
+        Accent accent = switch (skill) {
+            case 1 -> beat == 0 ? Accent.BLINK : Accent.ERASE;
+            case 2, 4, 5 -> Accent.FRACTURE;
+            case 3 -> beat == 1 ? Accent.DROP : Accent.LIFT;
+            case 6 -> Accent.BLINK;
+            case 7 -> Accent.RECALL;
+            default -> switch (beat) {
+                    case 0, 3 -> Accent.BLINK;
+                    case 2 -> Accent.FRACTURE;
+                    default -> Accent.ERASE;
+                };
+        };
+        double force = skill == 7 ? .43 + .124 * beat : skill == 8 && beat == 4 ? 1 : skill == 4 ? .57 : .81;
+        ground((float) Math.min(1, force * proximity), bearing, accent);
     }
 
     // The shoulder must actually reach the player. No camera hit at the start of an untravelled lane.

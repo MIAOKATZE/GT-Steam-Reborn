@@ -167,6 +167,7 @@ final class EchoSquadArena extends WorldServer {
             EntityOldEcho first = (EntityOldEcho) loadedEntityList.get(0);
             check(first.isMimeticBattle(), "first archive summons the combat body");
             finish(first);
+            check("death_a".equals(first.getVisualClip()), "clean victory keeps the ordinary collapse");
             check(
                 !timeline.fighting() && timeline.worldCompleted() && FictionTimeline.arenaSpawn(this) == null,
                 "a clean defeat releases the dimension");
@@ -319,6 +320,7 @@ final class EchoSquadArena extends WorldServer {
         encounter.joined(join);
         check(join.isCanceled() && duplicate.isDead, "a duplicate chunk record cannot fork the battle");
         finish(restored);
+        check("death_b".equals(restored.getVisualClip()), "restored reactor scar survives an ordinary final blow");
         check(timeline.fighting() && !timeline.worldCompleted(), "a later non-nuclear kill still provokes the court");
         timeline.writeToNBT(stored);
         timeline.readFromNBT(stored);

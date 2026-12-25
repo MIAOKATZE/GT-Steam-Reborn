@@ -739,6 +739,17 @@ public final class EndgameCombatContracts {
             victim.resistsConvulsion() && victim.attackEntityFrom(beam, 100) && !victim.isConvulsing(),
             "last form never convulses");
         check(victim.reactorStrike(blast, 60, 1) && !victim.isEntityAlive(), "last-stage execution");
+        EntityOldEcho clean = (EntityOldEcho) boss(200000);
+        for (int step = 1; step < 4; step++) {
+            clean.setHealth(0);
+            for (int i = 0; i < 60; i++) tick(clean);
+        }
+        check(
+            !clean.hasReactorScar() && clean.reactorStrike(blast, 60, 1)
+                && !clean.isEntityAlive()
+                && clean.hasReactorScar()
+                && "death_b".equals(clean.getVisualClip()),
+            "first nuclear damage on final blow");
     }
 
     /** A partly visited tree must retain its original layout and every kill, including the sign bit. */

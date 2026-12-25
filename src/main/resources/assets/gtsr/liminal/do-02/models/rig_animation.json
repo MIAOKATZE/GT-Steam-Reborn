@@ -768,16 +768,15 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_0",
       "parent": "aperture",
       "pivot": [
         0.0,
-        31.6498,
-        -9.8283
+        34.35,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -790,23 +789,22 @@
       "parent": "shutter_0",
       "pivot": [
         0.0,
-        31.6498,
-        -9.8283
+        34.35,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_1",
       "parent": "aperture",
       "pivot": [
-        8.237649823,
-        28.237649823,
-        -9.8283
+        10.14698231,
+        30.14698231,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -818,24 +816,23 @@
       "name": "shutter_1__glow",
       "parent": "shutter_1",
       "pivot": [
-        8.237649823,
-        28.237649823,
-        -9.8283
+        10.14698231,
+        30.14698231,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_2",
       "parent": "aperture",
       "pivot": [
-        11.6498,
+        14.35,
         20.0,
-        -9.8283
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -847,24 +844,23 @@
       "name": "shutter_2__glow",
       "parent": "shutter_2",
       "pivot": [
-        11.6498,
+        14.35,
         20.0,
-        -9.8283
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_3",
       "parent": "aperture",
       "pivot": [
-        8.237649823,
-        11.762350177,
-        -9.8283
+        10.14698231,
+        9.85301769,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -876,24 +872,23 @@
       "name": "shutter_3__glow",
       "parent": "shutter_3",
       "pivot": [
-        8.237649823,
-        11.762350177,
-        -9.8283
+        10.14698231,
+        9.85301769,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_4",
       "parent": "aperture",
       "pivot": [
         0.0,
-        8.3502,
-        -9.8283
+        5.65,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -906,23 +901,22 @@
       "parent": "shutter_4",
       "pivot": [
         0.0,
-        8.3502,
-        -9.8283
+        5.65,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_5",
       "parent": "aperture",
       "pivot": [
-        -8.237649823,
-        11.762350177,
-        -9.8283
+        -10.14698231,
+        9.85301769,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -934,24 +928,23 @@
       "name": "shutter_5__glow",
       "parent": "shutter_5",
       "pivot": [
-        -8.237649823,
-        11.762350177,
-        -9.8283
+        -10.14698231,
+        9.85301769,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_6",
       "parent": "aperture",
       "pivot": [
-        -11.6498,
+        -14.35,
         20.0,
-        -9.8283
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -963,24 +956,23 @@
       "name": "shutter_6__glow",
       "parent": "shutter_6",
       "pivot": [
-        -11.6498,
+        -14.35,
         20.0,
-        -9.8283
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "shutter_7",
       "parent": "aperture",
       "pivot": [
-        -8.237649823,
-        28.237649823,
-        -9.8283
+        -10.14698231,
+        30.14698231,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
@@ -992,16 +984,43 @@
       "name": "shutter_7__glow",
       "parent": "shutter_7",
       "pivot": [
-        -8.237649823,
-        28.237649823,
-        -9.8283
+        -10.14698231,
+        30.14698231,
+        -9.83
       ],
       "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
+    },
+    {
+      "name": "pupil",
+      "parent": "aperture",
+      "pivot": [
+        0,
+        20,
+        -12.6
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -180,
+      "max": 180
+    },
+    {
+      "name": "pupil__glow",
+      "parent": "pupil",
+      "pivot": [
+        0,
+        20,
+        -12.6
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -180,
+      "max": 180
     }
   ],
   "animations": {
@@ -2168,472 +2187,7 @@
       ]
     }
   },
-  "emissive_frames": {
-    "idle": [
-      [
-        0,
-        0
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        60,
-        2
-      ],
-      [
-        90,
-        1
-      ],
-      [
-        120,
-        0
-      ]
-    ],
-    "attack": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        52,
-        2
-      ],
-      [
-        88,
-        0
-      ]
-    ],
-    "death_a": [
-      [
-        0,
-        0
-      ],
-      [
-        120,
-        2
-      ],
-      [
-        240,
-        2
-      ]
-    ],
-    "death": [
-      [
-        0,
-        0
-      ],
-      [
-        70.0,
-        2
-      ],
-      [
-        140,
-        2
-      ]
-    ],
-    "death_b": [
-      [
-        0,
-        0
-      ],
-      [
-        60.0,
-        2
-      ],
-      [
-        120,
-        2
-      ]
-    ],
-    "cognitive_erasure": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        2
-      ],
-      [
-        44,
-        1
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        50,
-        0
-      ],
-      [
-        56,
-        2
-      ],
-      [
-        62,
-        1
-      ],
-      [
-        66,
-        0
-      ],
-      [
-        88,
-        0
-      ]
-    ],
-    "phase_excision": [
-      [
-        0,
-        0
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        42,
-        2
-      ],
-      [
-        48,
-        1
-      ],
-      [
-        50,
-        1
-      ],
-      [
-        52,
-        0
-      ],
-      [
-        62,
-        2
-      ],
-      [
-        68,
-        1
-      ],
-      [
-        72,
-        0
-      ],
-      [
-        96,
-        0
-      ]
-    ],
-    "gravity_inversion": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        1
-      ],
-      [
-        52,
-        2
-      ],
-      [
-        58,
-        1
-      ],
-      [
-        62,
-        0
-      ],
-      [
-        64,
-        1
-      ],
-      [
-        76,
-        2
-      ],
-      [
-        82,
-        1
-      ],
-      [
-        86,
-        0
-      ],
-      [
-        112,
-        0
-      ]
-    ],
-    "unremembered_bolt": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        1
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        50,
-        0
-      ],
-      [
-        52,
-        1
-      ],
-      [
-        58,
-        1
-      ],
-      [
-        62,
-        0
-      ],
-      [
-        64,
-        2
-      ],
-      [
-        70,
-        1
-      ],
-      [
-        74,
-        0
-      ],
-      [
-        100,
-        0
-      ]
-    ],
-    "spawn": [
-      [
-        0,
-        2
-      ],
-      [
-        56,
-        1
-      ],
-      [
-        104,
-        0
-      ],
-      [
-        120,
-        0
-      ]
-    ],
-    "mirror_echo": [
-      [
-        0,
-        0
-      ],
-      [
-        26,
-        1
-      ],
-      [
-        38,
-        2
-      ],
-      [
-        44,
-        1
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        48,
-        0
-      ],
-      [
-        58,
-        2
-      ],
-      [
-        64,
-        1
-      ],
-      [
-        66,
-        1
-      ],
-      [
-        68,
-        0
-      ],
-      [
-        78,
-        2
-      ],
-      [
-        84,
-        1
-      ],
-      [
-        88,
-        0
-      ],
-      [
-        108,
-        0
-      ]
-    ],
-    "witness_gaze": [
-      [
-        0,
-        0
-      ],
-      [
-        42,
-        1
-      ],
-      [
-        54,
-        2
-      ],
-      [
-        60,
-        1
-      ],
-      [
-        64,
-        0
-      ],
-      [
-        66,
-        1
-      ],
-      [
-        78,
-        2
-      ],
-      [
-        84,
-        1
-      ],
-      [
-        88,
-        0
-      ],
-      [
-        116,
-        0
-      ]
-    ],
-    "projection": [
-      [
-        0,
-        0
-      ],
-      [
-        44,
-        1
-      ],
-      [
-        88,
-        2
-      ],
-      [
-        132,
-        1
-      ],
-      [
-        176,
-        0
-      ]
-    ],
-    "exposed": [
-      [
-        0,
-        0
-      ],
-      [
-        10,
-        1
-      ],
-      [
-        20,
-        2
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        40,
-        0
-      ]
-    ],
-    "blind_spot": [
-      [
-        0,
-        0
-      ],
-      [
-        30,
-        1
-      ],
-      [
-        73,
-        2
-      ],
-      [
-        90,
-        1
-      ],
-      [
-        100,
-        0
-      ]
-    ],
-    "final_erasure": [
-      [
-        0,
-        0
-      ],
-      [
-        36,
-        1
-      ],
-      [
-        93,
-        2
-      ],
-      [
-        110,
-        1
-      ],
-      [
-        120,
-        0
-      ]
-    ]
-  },
+  "emissive_frames": {},
   "emissive_groups": [
     "cognition_0_mass_0__glow",
     "cognition_1_mass_1__glow",
@@ -2648,30 +2202,10 @@
     "shutter_4__glow",
     "shutter_5__glow",
     "shutter_6__glow",
-    "shutter_7__glow"
+    "shutter_7__glow",
+    "pupil__glow"
   ],
-  "emissive_uv_offsets": {
-    "glimmer__emissive": [
-      [
-        0,
-        0
-      ],
-      [
-        0,
-        -0.00244140625
-      ],
-      [
-        0,
-        -0.0048828125
-      ]
-    ],
-    "charge": [
-      [
-        0,
-        0
-      ]
-    ]
-  },
+  "emissive_uv_offsets": {},
   "texture_sampling": {
     "min": "NEAREST",
     "mag": "NEAREST",
@@ -2685,9 +2219,9 @@
   },
   "production": {
     "tier": "T5V",
-    "size": 2048,
+    "size": 512,
     "budget": 36000,
-    "density": 10.0,
+    "density": 5,
     "required_clips": [
       "attack",
       "death",
@@ -2700,7 +2234,7 @@
     "target_size": 40.0,
     "fit_axis": 1,
     "emissive_limit": 0.12,
-    "revision": "R3",
+    "revision": "R4",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

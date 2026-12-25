@@ -71,6 +71,29 @@ class BattlePulseTest {
     }
 
     @Test
+    void eachFootprintResolvesBeforeTheNextAndGazeDoesNotBank() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        float last = 0;
+        for (int step = 0; step < 5; step++) {
+            pulse.eye(7, step, 1, 8);
+            pulse.tick(scene);
+            assertTrue(pulse.widen(.85F) < last);
+            last = pulse.widen(.85F);
+            for (int t = 1; t < 12; t++) pulse.tick(scene);
+            assertFalse(pulse.moving());
+        }
+        pulse.eye(6, 1, 1, 10);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) < 0);
+        assertEquals(0, pulse.roll(.85F));
+        assertEquals(0, pulse.lift(.85F));
+        pulse.eye(8, 4, 1, 8);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) > 2);
+    }
+
+    @Test
     void pressureFrontDoesNotShakeUnreachedPaving() {
         CombatGeometry swept = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 10, 6, 2, 0);
         assertEquals(0, BattlePulse.pass(swept, 10, 32, 6.01));

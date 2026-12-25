@@ -18,6 +18,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSource;
 import net.minecraft.world.IWorldAccess;
 
 /** Run the actual server timelines against a loaded flat arena. No client clocks or rendering mocks. */
@@ -89,8 +90,14 @@ public final class BossSkillContracts {
         new BossSkillContracts(EchoKind.DC08, 2).crossingProjectile();
         for (int id = 1; id <= 8; id++)
             for (int mode = 0; mode <= 2; mode++) new BossSkillContracts(EchoKind.DO02, 4).mirror(id, mode);
-        check(MimeticCombat.facing(0, 1, 0) && !MimeticCombat.facing(0, 1, 180), "gaze north and south");
-        check(MimeticCombat.facing(1, 0, -90) && !MimeticCombat.facing(1, 0, 90), "gaze east and west");
+        new BossSkillContracts(EchoKind.DO02, 4).rewind();
+        for (int route = 0; route <= 3; route++) new BossSkillContracts(EchoKind.DO02, 4).forecast(route);
+        for (int phase = 1; phase <= 4; phase++) {
+            new BossSkillContracts(EchoKind.DO02, phase).interference(false);
+            new BossSkillContracts(EchoKind.DO02, phase).interference(true);
+        }
+        check(MimeticClock.facing(0, 1, 0) && !MimeticClock.facing(0, 1, 180), "gaze north and south");
+        check(MimeticClock.facing(1, 0, -90) && !MimeticClock.facing(1, 0, 90), "gaze east and west");
         System.out.println("BOSS TIMELINE PASS 20 industrial and 8 mirror skills, counterplay and interruption");
     }
 
@@ -478,7 +485,8 @@ public final class BossSkillContracts {
         check(boss.getPhaseLockTicks() > 0 && (float) get(other, "damage") == 0, "shift cancels sibling strike");
     }
 
-    private List<Object[]> listen(String event) {
+    private List<Object[]> listen(String... events) {
+        List<String> filter = java.util.Arrays.asList(events);
         List<Object[]> heard = new ArrayList<>();
         world.addWorldAccess(
             (IWorldAccess) Proxy.newProxyInstance(
@@ -486,7 +494,7 @@ public final class BossSkillContracts {
                 new Class<?>[] { IWorldAccess.class },
                 (proxy, method, args) -> {
                     if (method.getName()
-                        .equals("playSound") && event.equals(args[0])) heard.add(args);
+                        .equals("playSound") && filter.contains(args[0])) heard.add(args);
                     return null;
                 }));
         return heard;
@@ -550,12 +558,11 @@ public final class BossSkillContracts {
     private void catwalk() throws Exception {
         player.setPosition(5.5, 44, .5);
         CombatGeometry mark = new CombatGeometry(CombatGeometry.POINT, 5.5, 48, .5, 0, 0, 6, 2);
-        Class<?>[] types = { EntityPlayer.class, CombatGeometry.class };
-        check((boolean) invoke(combat, "sameFloor", types, player, mark), "open column remains playable");
+        check(mark.sharesFloor(world, player.posX, player.posY, player.posZ), "open column remains playable");
         set(world, "eastBlocked", true);
-        check(!(boolean) invoke(combat, "sameFloor", types, player, mark), "solid floor separates the two layers");
+        check(!mark.sharesFloor(world, player.posX, player.posY, player.posZ), "solid floor separates the two layers");
         player.setPosition(5.5, 47, .5);
-        check((boolean) invoke(combat, "sameFloor", types, player, mark), "stairs remain on the same level");
+        check(mark.sharesFloor(world, player.posX, player.posY, player.posZ), "stairs remain on the same level");
     }
 
     private void hiveIdentity() throws Exception {
@@ -688,6 +695,112 @@ public final class BossSkillContracts {
         check((int) get(combat, "broodCount") == 0, "queued hatchlings cleared");
     }
 
+    private void rewind() throws Exception {
+        EntityPlayer other = partner();
+        set(world, "eastBlocked", true);
+        set(mirror, "lastPhase", 4);
+        set(mirror, "cursor", 3);
+        set(mirror, "delay", 40);
+        // The players cross exactly at t=20. Only the second player started on the raised slab.
+        for (int t = 0; t <= 40; t++) {
+            player.setPosition(-4.5 + t * .25, 40, .5);
+            other.setPosition(5.5 - t * .25, t == 0 ? 47 : 40, .5);
+            mirror.tick();
+        }
+        check(boss.getSkillId() == 7 && get(mirror, "focus") == other, "crossing selects the nearer player");
+        CombatGeometry[] marks = (CombatGeometry[]) get(mirror, "marks");
+        List<Object[]> keys = listen("gtsr:entity.do-02.key");
+        player.setPosition(5.5, 44, .5);
+        other.setPosition(-12, 40, -14);
+        float before = 0;
+        for (int t = 0; t <= 77; t++) {
+            if (t > 0) mirror.tick();
+            int contacts = t < 29 ? 0 : 1 + (t - 29) / 12;
+            check(keys.size() == contacts, "one rewind key at actual contact " + t);
+            for (int i = 0; i < 5; i++) {
+                check((marks[i] != null) == (i == 0 || t >= 11 + 12 * i), "individual lock " + t + "/" + i);
+                if (t != 29 + 12 * i) continue;
+                CombatGeometry g = marks[i];
+                check(g.x == -4.5 + 2.5 * i && g.z == .5 && g.y == (i == 4 ? 47 : 40), "historic feet " + i);
+                Object[] key = keys.get(i);
+                check(
+                    (double) key[1] == g.x && (double) key[2] == g.y + .25 && (double) key[3] == g.z,
+                    "rewind key follows its footprint " + i);
+                if (i == 4) check(before == damage(), "upper footprint cannot hit the lower floor");
+                before = damage();
+            }
+        }
+        world.playerEntities.removeIf(p -> p == other);
+        mirror.tick();
+        check(boss.getSkillId() == 0 && get(mirror, "focus") == null, "disconnect clears the captured identity");
+    }
+
+    private void forecast(int route) throws Exception {
+        set(mirror, "delay", 20);
+        for (int t = 0; t <= 20; t++) {
+            // Straight, sudden stop, double back, and a sprint past the projection cap.
+            double steps = route == 0 ? t : route == 1 ? Math.min(t, 10) : route == 2 ? Math.min(t, 20 - t) : 3 * t;
+            player.setPosition(10, 40, 2 + steps * .25);
+            mirror.tick();
+        }
+        double[] end = { 7, 4.5, 2, 17 }, projected = { 16, 9, 2, 35 };
+        CombatGeometry[] marks = (CombatGeometry[]) get(mirror, "marks");
+        check(boss.getSkillId() == 8 && marks[0].x == 10 && marks[0].z == projected[route], "forecast " + route);
+        player.setPosition(-10, 40, -9);
+        for (int t = 1; t <= 98; t++) {
+            mirror.tick();
+            if (t == 29 || t == 45) {
+                double z = t == 29 ? projected[route] : 2;
+                double yaw = Math.toDegrees(Math.atan2(-10, z));
+                double pitch = Math.toDegrees(Math.atan2(boss.height * .5, Math.hypot(10, z)));
+                check(
+                    Math.abs(boss.rotationYawHead - yaw) < .001 && Math.abs(boss.rotationPitch - pitch) < .001,
+                    "eye follows the forecast and the old point, not the moving player");
+            }
+        }
+        check(marks[1].x == 10 && marks[1].z == 2, "one second back");
+        CombatGeometry axis = marks[2];
+        check(axis.contains(10, 40, end[route]) && axis.contains(10, 40, 2), "axis through both steps");
+        if (route != 2) check(axis.x == 10 && axis.tx == 10, "axis parallel to recorded travel");
+        check(
+            marks[3].x == 10 && marks[3].z == end[route]
+                && marks[3].inner == 8
+                && marks[4].x == 10
+                && marks[4].z == end[route]
+                && marks[4].radius == 8.5,
+            "ring and closure");
+    }
+
+    private void interference(boolean blackout) throws Exception {
+        int phase = boss.getCombatPhase();
+        int[] cursor = { 0, 2, 2, 1, 3 };
+        set(mirror, "lastPhase", phase);
+        set(mirror, "cursor", cursor[phase]);
+        set(mirror, "delay", 10);
+        for (int t = 0; t <= 10; t++) mirror.tick();
+        CombatGeometry[] marks = (CombatGeometry[]) get(mirror, "marks");
+        CombatGeometry first = marks[0];
+        check(boss.getSkillId() == 7 && marks[1] == null, "rewind opens with a single lock");
+        set(boss, "resistanceClock", blackout ? 239 : 0);
+        invoke(boss, "updateResistance", new Class<?>[] {});
+        boolean immune = phase == 4 || blackout;
+        check(boss.resistsConvulsion() == immune, "eye resistance " + phase);
+        player.inventory = new net.minecraft.entity.player.InventoryPlayer(player);
+        check(boss.attackEntityFrom(new EntityDamageSource("gtsr.radiation", player), 10), "accepted 1225 hit");
+        check(boss.isConvulsing() != immune && !boss.hasReactorScar(), "beam is not a reactor strike");
+        for (int t = 1; t <= 29; t++) mirror.tick();
+        check(boss.getSkillId() == 7 && first == marks[0] && damage() > 0, "published step survives a beam");
+        double miss = Math.hypot(marks[1].x - 10, marks[1].z);
+        check(Math.abs(miss - (immune ? 0 : 26)) < .001, "only the next prediction can miss " + phase);
+        if (phase < 4) boss.setHealth(0);
+        else boss.setDead();
+        check(
+            boss.getSkillId() == 0 && marks[0] == null
+                && marks[1] == null
+                && ((java.util.Map<?, ?>) get(mirror, "trails")).isEmpty(),
+            "phase change or death clears all trails");
+    }
+
     private void mirror(int id, int mode) throws Exception {
         int[] ids = { 8, 6, 4, 7, 3, 5, 2, 1 };
         set(mirror, "lastPhase", 4);
@@ -701,7 +814,14 @@ public final class BossSkillContracts {
         int[] timing = { 0, 30, 32, 43, 40, 38, 54, 29, 29 };
         int[] duration = { 0, 88, 96, 112, 100, 108, 116, 100, 120 };
         int[] at = (int[]) get(mirror, "impacts");
-        check(at[0] == timing[id] && boss.mimeticDuration() == duration[id], "rig timing " + id);
+        check(
+            at[0] == timing[id] && boss.mimeticDuration() == duration[id] && MimeticClock.end(id) == duration[id],
+            "rig timing " + id);
+        String channel = "gtsr:entity.do-02.";
+        List<Object[]> sounds = listen(channel + "impact", channel + "key", channel + "erase");
+        String[] score = { "", "ie", "eki", "kie", "kki", "eke", mode == 0 ? "ii" : "kk", "kkkkk", "eeeee" };
+        int[] expected = { 0, 2, 3, 3, 3, 3, 2, 5, 5 };
+        check((int) get(mirror, "count") == expected[id], "number of contacts " + id);
         CombatGeometry[] marks = (CombatGeometry[]) get(mirror, "marks");
         if (mode == 0 || id == 6) {
             stand(marks[0]);
@@ -714,6 +834,11 @@ public final class BossSkillContracts {
         }
         check((damage() > 0) == (mode == 0), "mirror impact " + id + "/" + mode);
         check(boss.isExposed() == (mode == 1), "eye counter " + id + "/" + mode);
+        check(sounds.size() == (mode == 2 ? 0 : expected[id]), "one projection sound per contact " + id);
+        for (int i = 0; i < sounds.size(); i++) {
+            String event = (String) sounds.get(i)[0];
+            check(event.charAt(channel.length()) == score[id].charAt(i), "eye timbre " + id + "/" + mode + "/" + i);
+        }
         mirror.tick();
         check(!boss.isExposed() && boss.getSkillId() == 0, "mirror cleanup");
     }

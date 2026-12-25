@@ -45,6 +45,7 @@ final class BossPose {
     private float facing;
     private FoundryMotion foundry;
     private HiveMotion hive;
+    private MimeticMotion eye;
     private BossRigMotion.Throne throne;
     private BossRigMotion.Crush crush;
     private BossRigMotion.Silence silence;
@@ -93,8 +94,22 @@ final class BossPose {
                 echo.getCombatPhase(),
                 echo.hiveVoiceMask(),
                 remaining > 0 ? HiveClock.EXPOSED - remaining + partial : -1);
+        } else if (code.equals("do-02") && entity instanceof EntityOldEcho echo && echo.isMimeticBattle()) {
+            int cast = echo.isExposed() ? echo.getSkillId() : skill;
+            pose.sampleMimetic(
+                cast,
+                cast > 0 ? echo.getSkillTicks() + (double) partial : tick,
+                echo.getCombatPhase(),
+                Math.max(0, echo.getPhaseLockTicks() - partial),
+                echo.prevRotationPitch + (echo.rotationPitch - echo.prevRotationPitch) * partial,
+                echo.isConvulsing());
         }
         return pose;
+    }
+
+    void sampleMimetic(int skill, double tick, int phase, double phaseLeft, double pitch, boolean confused) {
+        if (eye == null) eye = new MimeticMotion();
+        eye.sample(clip, skill, tick, phase, phaseLeft, last, facing, pitch, confused);
     }
 
     void sampleHive(int skill, double tick, int phase, int voices, double exposure) {
@@ -103,6 +118,7 @@ final class BossPose {
     }
 
     float radiance(String code, String bone) {
+        if (eye != null) return eye.light(bone);
         if ("dc-08".equals(code)) return HiveMotion.light(hive, bone);
         return "dc-02".equals(code) ? FoundryMotion.light(foundry, bone) : 1;
     }
@@ -184,13 +200,6 @@ final class BossPose {
                 if (bone.equals("meridian")) {
                     pitch = 9 * drive + 5 * hurt;
                     twist = 6 * turn;
-                }
-            }
-            case "do-02" -> {
-                if (bone.equals("aperture")) {
-                    out.translate(0, 0, 1.9 * drive + .8 * hurt);
-                    twist = -7 * turn;
-                    roll = 6 * recoil;
                 }
             }
         }
@@ -581,8 +590,10 @@ final class BossPose {
         local.identity();
         // Retarget the authored wing spread to the long membranes before blending the hinge rotations.
         boolean wing = hive != null && name.startsWith("elytron_") && !name.endsWith("__glow");
-        if (form >= 0) rig.transform(wing ? local : joint.world, name, "combat_forms", form);
-        if (wing) hive.wing(name, local, hurt);
+        boolean shutter = eye != null && name.startsWith("shutter_");
+        if (form >= 0 && !shutter) rig.transform(wing ? local : joint.world, name, "combat_forms", form);
+        if (eye != null) eye.apply(rig, name, clip, time, joint.world, local, hurt);
+        else if (wing) hive.wing(name, local, hurt);
         else if (hive != null) hive.apply(rig, name, clip, time, local, hurt, turn);
         else if (foundry != null) foundry.apply(rig, name, joint.world, form, local, hurt);
         else if (crush != null) crushPose(rig, name, joint.world, form);
@@ -608,7 +619,11 @@ final class BossPose {
             rig.transform(local, name, clip, time);
             accent(rig.code, name, local);
         }
-        transition(joint, local);
+        // The iris traverses the blade plane only with all eight blades parked. Never blend these separately.
+        if (shutter || eye != null && name.equals("pupil")) {
+            joint.action.set(local);
+            joint.sampled = frame;
+        } else transition(joint, local);
         return joint.world.mul(joint.action)
             .translate(-x, -y, -z);
     }

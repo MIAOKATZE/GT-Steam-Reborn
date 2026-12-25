@@ -3,11 +3,15 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import java.util.Arrays;
+import java.util.IdentityHashMap;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
 import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
@@ -26,16 +30,43 @@ public final class MimeticCombat {
         "paradox" };
     private static final int[][] ROTATIONS = { { 1, 2, 7 }, { 5, 2, 7, 4, 1 }, { 3, 7, 6, 1, 5, 8, 2 },
         { 8, 6, 4, 7, 3, 5, 2, 1 } };
+    private static final int STEPS = 5;
     private final EntityOldEcho owner;
-    private final CombatGeometry[] marks = new CombatGeometry[12];
-    private final int[] impacts = new int[marks.length];
-    private final double[] trailX = new double[48], trailZ = new double[48];
-    private EntityPlayer tracked;
-    private int samples;
+    private final CombatGeometry[] marks = new CombatGeometry[STEPS];
+    private final int[] impacts = new int[STEPS];
+    private final double[] aimX = new double[STEPS], aimZ = new double[STEPS];
+    private final IdentityHashMap<EntityPlayer, Trail> trails = new IdentityHashMap<>();
+    private final double[] path = new double[3 * STEPS];
     private double missX, missZ;
-    private int count, serial, cursor, lastPhase, delay = 15;
+    private int frame, count, locked, serial, cursor, lastPhase, delay = 15;
     private EntityPlayer focus;
     private boolean dodged;
+
+    /** Feet are sampled together. Freeze the cast once, even if two players cross or swap places. */
+    private static final class Trail {
+
+        private static final int SIZE = (STEPS - 1) * MimeticClock.STEP + 1;
+        private final double[] feet = new double[3 * SIZE];
+        private int next, size, observed;
+
+        void add(EntityPlayer player, int frame) {
+            observed = frame;
+            int i = next * 3;
+            feet[i] = player.posX;
+            feet[i + 1] = player.posY;
+            feet[i + 2] = player.posZ;
+            next = (next + 1) % SIZE;
+            if (size < SIZE) size++;
+        }
+
+        void snapshot(double[] path) {
+            for (int i = 0; i < STEPS; i++) {
+                int age = Math.min(size - 1, i * MimeticClock.STEP);
+                int sample = Math.floorMod(next - 1 - age, SIZE);
+                System.arraycopy(feet, sample * 3, path, i * 3, 3);
+            }
+        }
+    }
 
     MimeticCombat(EntityOldEcho owner) {
         this.owner = owner;
@@ -69,10 +100,10 @@ public final class MimeticCombat {
         cursor = Math.max(0, n.getInteger("mimeticCursor"));
     }
 
-    /** Invalidate old telegraphs before the first inaccurate prediction. Further hits only renew the timer. */
+    /** An active cast keeps every published lock. A new miss vector is chosen only at the next lock. */
     void disrupt() {
-        cancel();
-        delay = 6;
+        missX = missZ = 0;
+        if (owner.getSkillId() == 0) delay = Math.min(delay, 6);
     }
 
     public static boolean challenge(EntityPlayer player, TileRemasterNode tile) {
@@ -116,13 +147,6 @@ public final class MimeticCombat {
         return best;
     }
 
-    private void mark(int at, CombatGeometry geometry) {
-        marks[count] = geometry;
-        impacts[count] = at;
-        CombatEffects.send(owner, serial * 32 + count, 0, at, 3, geometry, owner.getSkillId(), 0);
-        count++;
-    }
-
     static CombatGeometry axis(double x, double y, double z, double dx, double dz, double width) {
         double length = Math.sqrt(dx * dx + dz * dz);
         if (length < .01) {
@@ -143,137 +167,159 @@ public final class MimeticCombat {
         int[] rotation = ROTATIONS[phase - 1];
         int id = rotation[cursor % rotation.length];
         cursor = (cursor + 1) % rotation.length;
-        owner.faceEntity(focus, 180, 45);
         serial = (serial + 1) % 1000000;
         owner.skill(id, 0);
         owner.announceSkill(id);
         owner.playSound("gtsr:entity.do-02." + SOUNDS[id], 1.4F, 1);
+        if (!trails.containsKey(focus)) record(focus);
+        trails.get(focus)
+            .snapshot(path);
         missX = missZ = 0;
-        if (owner.isConvulsing()) {
-            double miss = owner.getRNG()
+        dodged = true;
+        count = MimeticClock.count(id, phase);
+        for (int i = 0; i < count; i++) impacts[i] = MimeticClock.contact(id, i);
+        lock(id, 0);
+        lookAt(0);
+    }
+
+    private void lock(int id, int i) {
+        boolean inaccurate = owner.isConvulsing();
+        if (inaccurate && missX == 0 && missZ == 0) {
+            double angle = owner.getRNG()
                 .nextDouble() * Math.PI
                 * 2;
-            missX = Math.cos(miss) * 26;
-            missZ = Math.sin(miss) * 26;
+            missX = Math.cos(angle) * 26;
+            missZ = Math.sin(angle) * 26;
         }
-        double x = focus.posX + missX, z = focus.posZ + missZ;
-        double y = CombatGeometry.groundY(owner.worldObj, x, focus.posY, z);
+        marks[i] = geometry(id, i, inaccurate ? missX : 0, inaccurate ? missZ : 0);
+        locked++;
+        signal(i, 0, impacts[i] - MimeticClock.lock(id, i));
+    }
+
+    private void signal(int i, int stage, int duration) {
+        CombatEffects.send(owner, serial * 32 + i, stage, duration, 3, marks[i], owner.getSkillId(), i);
+    }
+
+    private CombatGeometry geometry(int id, int i, double offsetX, double offsetZ) {
+        int sample = id == 7 ? 3 * i : id == 8 && i == 1 ? 6 : 0;
+        double x = path[sample] + offsetX, z = path[sample + 2] + offsetZ;
         double dx = x - owner.posX, dz = z - owner.posZ;
-        dodged = true;
+        if (id == 5) {
+            double side = (i == 0 ? 5 : i == 1 ? -5 : 0) / Math.max(.1, Math.hypot(dx, dz));
+            x -= dz * side;
+            z += dx * side;
+        } else if (id == 8 && i == 0) {
+            // Project one second of travel, capped to eighteen blocks. A reversal can cancel the forecast.
+            double vx = path[0] - path[6], vz = path[2] - path[8];
+            double scale = Math.min(1.8, 18 / Math.max(.1, Math.hypot(vx, vz)));
+            x += vx * scale;
+            z += vz * scale;
+        } else if (id == 4) {
+            double distance = Math.max(1, Math.hypot(dx, dz));
+            double angle = Math.atan2(dz, dx) + (i - 1) * .48;
+            dx = Math.cos(angle) * distance;
+            dz = Math.sin(angle) * distance;
+            x = owner.posX + dx;
+            z = owner.posZ + dz;
+        } else if ((id == 2 || id == 6) && dx * dx + dz * dz < .01) {
+            dx = 1;
+            x = owner.posX + dx;
+        }
+        aimX[i] = x;
+        aimZ[i] = z;
+        double y = CombatGeometry.groundY(owner.worldObj, x, path[sample + 1], z);
         switch (id) {
-            case 7:
-                // Walk the stored path backwards. Each previous footprint becomes a separate future impact.
-                for (int i = 0; i < 5; i++) {
-                    int sample = Math.floorMod(samples - 1 - Math.min(samples - 1, i * 10), trailX.length);
-                    double px = trailX[sample] + missX, pz = trailZ[sample] + missZ;
-                    mark(
-                        29 + i * 12,
-                        new CombatGeometry(
-                            CombatGeometry.POINT,
-                            px,
-                            CombatGeometry.groundY(owner.worldObj, px, y + 2, pz),
-                            pz,
-                            0,
-                            0,
-                            4.4 + phase * .48,
-                            0));
-                }
-                break;
-            case 8:
-                // Forecast from the last second, strike where the player will be, then erase the original path.
-                int past = Math.floorMod(samples - Math.min(samples, 21), trailX.length);
-                double oldX = trailX[past] + missX, oldZ = trailZ[past] + missZ;
-                double scale = Math.min(1.8, 18 / Math.max(.1, Math.hypot(x - oldX, z - oldZ)));
-                double fx = x + (x - oldX) * scale, fz = z + (z - oldZ) * scale;
-                mark(29, new CombatGeometry(CombatGeometry.POINT, fx, y, fz, 0, 0, 8, 0));
-                mark(45, new CombatGeometry(CombatGeometry.POINT, oldX, y, oldZ, 0, 0, 8, 0));
-                mark(61, axis(x, y, z, x - oldX, z - oldZ, 4));
-                mark(78, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 25, 8));
-                mark(98, new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 8.5, 0));
-                break;
             case 1:
-                mark(30, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 6.5, 0));
-                if (phase >= 3) mark(53, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 17, 6.5));
-                break;
+                return i == 0 ? new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 6.5, 0)
+                    : new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 17, 6.5);
             case 2:
-                mark(32, axis(owner.posX, y, owner.posZ, dx, dz, 3));
-                mark(46, axis(x, y, z, dx - dz, dz + dx, 2.5));
-                if (phase >= 3) mark(62, axis(x, y, z, dz, -dx, 3));
-                break;
+                if (i == 0) return axis(owner.posX, y, owner.posZ, dx, dz, 3);
+                return i == 1 ? axis(x, y, z, dx - dz, dz + dx, 2.5) : axis(x, y, z, dz, -dx, 3);
             case 3:
-                // A narrow inner refuge, followed by an inversion. Both footprints are fixed before impact.
-                mark(43, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 24, 6));
-                mark(66, new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 7, 0));
-                if (phase == 4) mark(88, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 26, 8));
-                break;
+                if (i == 1) return new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 7, 0);
+                return new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, i == 0 ? 24 : 26, i == 0 ? 6 : 8);
+            case 4:
+                return axis(owner.posX, y, owner.posZ, dx, dz, 1.3);
             case 5:
-                // Mirror the first locked step across the player's approach line, then snap back to the original point.
-                double length = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
-                for (int i = 0; i < 3; i++) {
-                    double side = i == 0 ? 5 : i == 1 ? -5 : 0;
-                    double mx = x - dz * side / length, mz = z + dx * side / length;
-                    mark(
-                        38 + i * 20,
-                        new CombatGeometry(
-                            CombatGeometry.POINT,
-                            mx,
-                            CombatGeometry.groundY(owner.worldObj, mx, y + 2, mz),
-                            mz,
-                            0,
-                            0,
-                            i == 2 ? 6.25 : 5.25,
-                            0));
-                }
-                break;
+                return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, i == 2 ? 6.25 : 5.25, 0);
             case 6:
-                if (dx * dx + dz * dz < .01) dx = 1;
-                mark(
-                    54,
-                    new CombatGeometry(
-                        CombatGeometry.CONE,
-                        owner.posX,
-                        y,
-                        owner.posZ,
-                        owner.posX + dx,
-                        owner.posZ + dz,
-                        44,
-                        0));
-                mark(
-                    78,
-                    new CombatGeometry(
-                        CombatGeometry.CONE,
-                        owner.posX,
-                        y,
-                        owner.posZ,
-                        owner.posX + dx,
-                        owner.posZ + dz,
-                        44,
-                        0));
-                break;
+                return new CombatGeometry(CombatGeometry.CONE, owner.posX, y, owner.posZ, x, z, 44, 0);
+            case 7:
+                return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 4.4 + owner.getCombatPhase() * .48, 0);
+            case 8:
+                if (i < 2) return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 8, 0);
+                if (i == 2) return axis(x, y, z, path[0] - path[6], path[2] - path[8], 4);
+                return i == 3 ? new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 25, 8)
+                    : new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 8.5, 0);
             default:
-                for (int i = -1; i <= 1; i++) {
-                    double angle = Math.atan2(dz, dx) + i * .48;
-                    mark(52 + i * 12, axis(owner.posX, y, owner.posZ, Math.cos(angle), Math.sin(angle), 1.3));
-                }
+                throw new IllegalArgumentException("Unknown projection " + id);
         }
     }
 
-    /** The seal checks yaw, so looking down at one's feet alone cannot evade the gaze. */
-    static boolean facing(double dx, double dz, float yaw) {
-        double radians = Math.toRadians(yaw);
-        return dz * Math.cos(radians) - dx * Math.sin(radians) > 0;
+    private void lookAt(int i) {
+        double dx = aimX[i] - owner.posX, dz = aimZ[i] - owner.posZ;
+        double distance = Math.hypot(dx, dz);
+        if (distance > .01) {
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            owner.rotationYawHead += MathHelper.wrapAngleTo180_float(yaw - owner.rotationYawHead);
+        }
+        double dy = owner.posY + owner.height * .5 - marks[i].y;
+        owner.rotationPitch = (float) Math.toDegrees(Math.atan2(dy, distance));
+    }
+
+    // The eye leaves a short shutter click on a miss, and a lower note on the return stroke.
+    private void sound(int skill, int i, boolean connected) {
+        String event;
+        float pitch;
+        switch (skill) {
+            case 1:
+                event = i == 0 ? "impact" : "erase";
+                pitch = i == 0 ? 1.04F : .82F;
+                break;
+            case 2:
+                event = i == 0 ? "erase" : i == 1 ? "key" : "impact";
+                pitch = 1.23F - .16F * i;
+                break;
+            case 3:
+                event = i == 0 ? "key" : i == 1 ? "impact" : "erase";
+                pitch = i == 0 ? .78F : i == 1 ? .82F : .69F;
+                break;
+            case 4:
+                event = i == 2 ? "impact" : "key";
+                pitch = .98F + .135F * i;
+                break;
+            case 5:
+                event = i == 1 ? "key" : "erase";
+                pitch = i == 1 ? .89F : 1.22F - .16F * i;
+                break;
+            case 6:
+                event = connected ? "impact" : "key";
+                pitch = connected ? .84F : 1.29F;
+                break;
+            case 7:
+                event = "key";
+                pitch = .91F + .045F * i;
+                break;
+            default:
+                event = "erase";
+                pitch = i == 0 ? 1.12F : i == 1 ? .89F : 1F;
+        }
+        float volume = skill == 7 ? 1.5F + .075F * i : 1.5F;
+        owner.worldObj.playSoundEffect(aimX[i], marks[i].y + .25, aimZ[i], "gtsr:entity.do-02." + event, volume, pitch);
     }
 
     private void strike(int index) {
         CombatGeometry zone = marks[index];
-        owner.boundarySound(zone);
         int skill = owner.getSkillId();
-        CombatEffects.send(owner, serial * 32 + index, 1, 12, 3, zone, owner.getSkillId(), 0);
+        boolean connected = false;
+        signal(index, 1, MimeticClock.AFTER);
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
-            if (!zone.contains(player.posX, player.posY, player.posZ) || !attacker(owner, player)) continue;
-            if (owner.getSkillId() == 6
-                && !facing(owner.posX - player.posX, owner.posZ - player.posZ, player.rotationYaw)) continue;
+            if (!zone.contains(player.posX, player.posY, player.posZ) || !attacker(owner, player)
+                || !zone.sharesFloor(owner.worldObj, player.posX, player.posY, player.posZ)) continue;
+            if (skill == 6
+                && !MimeticClock.facing(owner.posX - player.posX, owner.posZ - player.posZ, player.rotationYaw))
+                continue;
             if (player == focus) dodged = false;
             boolean accepted = BossCombatEffects.hit(
                 owner,
@@ -282,11 +328,13 @@ public final class MimeticCombat {
                 (skill == 6 ? 20 : skill == 8 ? 24 : skill == 2 ? 18 : 12) + owner.getCombatPhase() * 2);
             if (owner.getSkillId() != skill || !owner.isEntityAlive()) return;
             if (!accepted) continue;
-            if (owner.getSkillId() == 3) {
+            connected = true;
+            if (skill == 3) {
                 player.addVelocity(0, index == 0 ? .65 : -.65, 0);
                 player.velocityChanged = true;
             }
         }
+        sound(skill, index, connected);
         if (index == count - 1 && dodged && attacker(owner, focus)) {
             owner.expose(true);
             owner.playSound("gtsr:entity.do-02.exposed", 1.2F, 1);
@@ -305,20 +353,38 @@ public final class MimeticCombat {
     }
 
     private void record(EntityPlayer player) {
-        if (player == null) return;
-        if (tracked != player) {
-            tracked = player;
-            samples = 0;
+        trails.computeIfAbsent(player, p -> new Trail())
+            .add(player, frame);
+    }
+
+    private boolean nearby(EntityPlayer p) {
+        return !(p instanceof FakePlayer) && p.worldObj == owner.worldObj
+            && p.isEntityAlive()
+            && !p.capabilities.isCreativeMode
+            && !p.capabilities.disableDamage
+            && owner.getDistanceSqToEntity(p) <= 48 * 48;
+    }
+
+    void observe() {
+        frame++;
+        int seen = 0;
+        for (Object raw : owner.worldObj.playerEntities) {
+            EntityPlayer p = (EntityPlayer) raw;
+            if (nearby(p)) {
+                record(p);
+                seen++;
+            }
         }
-        trailX[samples % trailX.length] = player.posX;
-        trailZ[samples % trailZ.length] = player.posZ;
-        if (++samples >= 2 * trailX.length) samples -= trailX.length;
+        if (seen != trails.size()) trails.values()
+            .removeIf(t -> t.observed != frame);
     }
 
     void tick() {
-        record(focus);
-        if (owner.getSkillId() == 0) {
+        observe();
+        int id = owner.getSkillId();
+        if (id == 0) {
             if (delay > 0) {
+                if (!trails.containsKey(focus)) focus = null;
                 drift();
                 delay--;
                 return;
@@ -328,38 +394,36 @@ public final class MimeticCombat {
                 delay = 19;
                 return;
             }
-            if (tracked != focus) record(focus);
             begin();
             return;
         }
-        if (focus == null || !focus.isEntityAlive()
-            || focus.capabilities.isCreativeMode
-            || focus.capabilities.disableDamage
-            || focus.worldObj != owner.worldObj
-            || owner.getDistanceSqToEntity(focus) > 48 * 48) {
+        if (!trails.containsKey(focus)) {
             cancel();
             return;
         }
-        owner.getLookHelper()
-            .setLookPositionWithEntity(focus, 24, 24);
         int ticks = owner.getSkillTicks() + 1;
-        owner.skill(owner.getSkillId(), ticks);
-        for (int i = 0; i < count; i++) if (ticks == impacts[i]) strike(i);
+        owner.skill(id, ticks);
+        if (locked < count && ticks == MimeticClock.lock(id, locked)) lock(id, locked);
+        int next = 0;
+        while (next + 1 < locked && ticks > impacts[next]) next++;
+        lookAt(next);
+        if (ticks == impacts[next]) strike(next);
         if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return;
-        if (ticks >= owner.mimeticDuration()) {
-            EntityPlayer previous = focus;
-            cancel();
-            focus = previous;
-        }
+        if (ticks >= owner.mimeticDuration()) finish();
     }
 
-    void cancel() {
-        for (int i = 0; i < count; i++) if (owner.getSkillTicks() < impacts[i])
-            CombatEffects.send(owner, serial * 32 + i, 2, 0, 3, marks[i], owner.getSkillId(), 0);
-        count = 0;
-        focus = null;
+    private void finish() {
+        Arrays.fill(marks, null);
+        count = locked = 0;
         delay = 24 - owner.getCombatPhase() * 4;
         owner.expose(false);
         owner.skill(0, 0);
+    }
+
+    void cancel() {
+        for (int i = 0; i < locked; i++) if (owner.getSkillTicks() < impacts[i] + MimeticClock.AFTER) signal(i, 2, 0);
+        trails.clear();
+        focus = null;
+        finish();
     }
 }

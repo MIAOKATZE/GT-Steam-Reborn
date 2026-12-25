@@ -95,6 +95,16 @@ def verify_hive(cues):
             check(np.max(np.abs(cues[name][:960])) > .05, name + ' missing immediate contact')
 
 
+def verify_aperture(cues):
+    """Count in server ticks, including pitch at the oldest step and both ends of the forecast."""
+    for k, ticks in [('attack', 30), ('excision', 32), ('inversion', 43), ('bolt', 40),
+                     ('mirror', 38), ('gaze', 54), ('rewind', 29), ('paradox', 29)]:
+        check(len(cues[k]) < ticks * 2400, k + ' obscures the iris contact')
+    for k, pitch, gap in [('key', .91, 12), ('impact', .945, 12), ('erase', .89, 16)]:
+        check(len(cues[k]) < gap * 2400 * pitch, k + ' obscures the next footprint')
+        check(np.max(np.abs(cues[k][:960])) > .05, k + ' missing contact')
+
+
 def verify_throne(cues):
     """The four lifts stop before contact. Judge strength by the first 180 ms, excluding falling stone."""
     check('king.throne' in cues, 'Missing throne windup')
@@ -240,10 +250,12 @@ def verify(jar=None):
     inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
     check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
-    king, foundry, hive = {}, {}, {}
+    king, foundry, hive, aperture = {}, {}, {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
         for event in events:
+            if event.startswith('entity.do-02.'):
+                aperture[event.removeprefix('entity.do-02.')] = pcm
             if event.startswith('hive.') and event not in SCORES:
                 hive[event] = pcm
             if event.startswith('colossus.') and event not in SCORES:
@@ -253,6 +265,7 @@ def verify(jar=None):
                 check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
                       event + ' requires a dedicated cue')
                 king[event] = pcm
+    verify_aperture(aperture)
     verify_hive(hive)
     verify_foundry(foundry)
     verify_throne(king)

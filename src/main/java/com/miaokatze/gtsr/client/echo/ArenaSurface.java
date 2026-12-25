@@ -25,7 +25,7 @@ import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 final class ArenaSurface {
 
     static final int PROBES_PER_TICK = 80, MAX_TILES = 64;
-    static final int TRACK_RETURN = 6;
+    static final int TRACK_RETURN = 6, SPLIT = 5;
     private static final int RANGE = 48;
     static final int DRIFT = 8;
     static final int LOCKED = EntitySilentKing.METEOR_IMPACT_TICKS - EntitySilentKing.METEOR_TRACKING_TICKS;
@@ -120,6 +120,8 @@ final class ArenaSurface {
         double ez, Sampler sampler, ArenaSurface... peers) {
         if (g.radius <= 0 || Math.abs(ey - g.y) > RANGE) return;
         boolean lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
+        boolean mirror = style == Style.MIRROR;
+        if (mirror && skill == 6) return;
         boolean forge = style == Style.FOUNDRY;
         boolean hive = style == Style.HIVE;
         boolean silk = hive && skill == 9 && lane;
@@ -172,7 +174,17 @@ final class ArenaSurface {
                 x = (int) Math.floor(g.x + forwardX * along + forwardZ * across);
                 z = (int) Math.floor(g.z + forwardZ * along - forwardX * across);
             } else {
-                if (silk) {
+                if (mirror) {
+                    // Sample the two lips of the fault, never the refuge between inversion rings.
+                    if (lane) {
+                        v = .5 + ((i & 1) == 0 ? -1 : 1) * (.14 + .21 * noise);
+                    } else if (g.inner > 0) {
+                        v = i % 2 == 0 ? .08 + .11 * noise : .78 + .12 * noise;
+                    } else if (skill == 5 || skill == 7 || skill == 8) {
+                        u = (i & 1) * .5 + .23 * (noise - .5) + .125 * (direction & 1);
+                        v = .24 + .55 * ((i / 2 * .61803398875) % 1);
+                    }
+                } else if (silk) {
                     double border = (1.5 + noise) / (2 * g.radius);
                     v = (sequence & 1) == 0 ? 1 - border : border;
                 } else if (clutch) {
@@ -233,7 +245,25 @@ final class ArenaSurface {
             if (tile == null) continue;
             tile.dx = lane ? g.tx - g.x : dx;
             tile.dz = lane ? g.tz - g.z : dz;
-            if (hive) {
+            if (mirror) {
+                tile.porcelain = true;
+                tile.press = skill == 3 && direction > 0 || skill == 8 && direction == 4;
+                // A small opposing roll makes the whole cell appear displaced without moving its collision.
+                double hand = (direction & 1) == 0 ? 1 : -1;
+                if (lane) tile.normal(g, hand * Math.signum(.5 - v));
+                else if (skill == 5 || skill == 7 || skill == 8) {
+                    tile.dx = -dz * hand;
+                    tile.dz = dx * hand;
+                } else if (tile.press) {
+                    tile.dx = -dx;
+                    tile.dz = -dz;
+                }
+                double depth = lane ? Math.abs(v - .5) * 2 : v;
+                tile.start = (tile.press ? 1 - depth : depth) * 1.4;
+                tile.end = tile.start + (skill == 4 ? 3 : skill == 7 ? 4 : 6);
+                tile.height = (skill == 3 ? .82 : skill == 8 ? .66 : lane ? .33 : .47) * (.72 + .28 * noise);
+                tile.angle = -(9 + tile.height * 19);
+            } else if (hive) {
                 if (skill == 6 && direction < 2 && g.inner > 0) {
                     double sign = direction == 0 ? -1 : 1;
                     tile.dx = -dz * sign;
@@ -335,7 +365,6 @@ final class ArenaSurface {
                 tile.angle = -30 * tile.height;
             } else {
                 double wave = lane ? u : v;
-                if (style == Style.MIRROR) wave = 1 - wave;
                 tile.start = wave * duration * .32;
                 tile.end = Math.min(duration, tile.start + duration * (.62 + noise * .06));
                 tile.tune(style, .63 + .37 * noise);
@@ -357,14 +386,15 @@ final class ArenaSurface {
             boolean drawn = scale > 0
                 && renderer.add(tile.sample, tile.height * scale, tile.tilt(age, scale), tile.dx, tile.dz);
             // Use the actual lift after camera fade, clearance and vertex budgeting. Never bridge a stair tread.
-            tile.shadow = drawn && (tile.forged || tile.throne || tile.crush || tile.meteor || tile.mode != 0)
+            tile.shadow = drawn
+                && (tile.porcelain || tile.forged || tile.throne || tile.crush || tile.meteor || tile.mode != 0)
                 && tile.sample.boxCount() == 1 ? tile.sample.motion.lift() : 0;
         }
     }
 
     /** Append to the caller's untextured triangle batch after the block pass. */
     int drawShadows(double age, int vertices) {
-        if (style != Style.ROYAL && style != Style.FOUNDRY || age != emittedAge) return 0;
+        if (style != Style.ROYAL && style != Style.FOUNDRY && style != Style.MIRROR || age != emittedAge) return 0;
         int used = 0;
         for (int i = 0; i < size && vertices - used >= SHADOW.length; i++) {
             Tile tile = tiles[i];
@@ -412,7 +442,7 @@ final class ArenaSurface {
         final int x, z;
         final BlockMotionSample sample;
         double start, end, dx, dz, height, angle, shadow;
-        boolean throne, court, crush, meteor, finalSeal, forged, waiting;
+        boolean throne, court, crush, meteor, finalSeal, forged, waiting, porcelain, press;
         int mode;
 
         Tile(int x, int z, BlockMotionSample sample) {
@@ -433,10 +463,6 @@ final class ArenaSurface {
                     height = .64;
                     angle = 11;
                     break;
-                case MIRROR:
-                    height = .78 * strength;
-                    angle = -9;
-                    break;
                 case COURT:
                     court = true;
                     height = .90 * strength;
@@ -449,6 +475,17 @@ final class ArenaSurface {
         }
 
         double scale(double age) {
+            if (porcelain) {
+                double clock = age - 1;
+                if (clock >= 0) {
+                    double rebound = MiaoBlockMotion.pulse((clock - start) / (end - start));
+                    return press ? .16 * rebound : rebound;
+                }
+                // A loaded compression crashes to rest on contact. An opening cut merely tips before takeoff.
+                double lift = Math.max(0, Math.min(1, (clock + SPLIT - start) / (SPLIT - 1 - start)));
+                double arrest = Math.min(1, -clock);
+                return (press ? 1 : .22) * lift * lift * (3 - 2 * lift) * arrest;
+            }
             if (forged) return waiting ? 0 : MiaoBlockMotion.pulse((age - 1 - start) / (end - start));
             // ClientTick END decrements the field before the throne camera starts at tick zero.
             if (throne) return gravity(age - 1);
@@ -492,7 +529,7 @@ final class ArenaSurface {
         }
 
         double tilt(double age, double scale) {
-            if (age < 1 && meteor) return -angle * scale;
+            if (age < 1 && (meteor || porcelain)) return -angle * scale;
             return (crush && age < 1 ? 48 * height : angle) * scale;
         }
 

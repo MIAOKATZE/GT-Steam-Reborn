@@ -48,8 +48,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -188,6 +190,8 @@ public final class RoyalFilmFixture {
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
                 + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP");
+        if (scene.mimetic()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
+        if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\tfacing\thp");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
 
@@ -217,8 +221,8 @@ public final class RoyalFilmFixture {
         deck = anchor[1];
         z = anchor[2];
         boolean king = scene.arena == RaidArena.Arena.KING;
-        markX = x + (king ? -13.5 : -1.5);
-        markZ = z + (king ? 3.5 : scene.hive() ? 22.5 : -19.5);
+        markX = x + (king ? -13.5 : scene.mimetic() ? .5 : -1.5);
+        markZ = z + (king ? 3.5 : scene.mimetic() ? 12.5 : scene.hive() ? 22.5 : -19.5);
         if (king) report.put("court", anchor);
         // As in RaidServer, walk out of AngerMod's arrival protection before staging a hit.
         TestLabCommand.transfer(actor, court, markX + (king ? -10 : scene.hive() ? 7 : 10), deck + 1, markZ, -83, -14);
@@ -374,6 +378,24 @@ public final class RoyalFilmFixture {
             System.out
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
+        if (scene.mimetic()) append("archive", scene.archive(cast, current));
+        if (current.turn) {
+            for (int beat = 0; beat < 2; beat++) if (cast == MimeticClock.contact(6, beat)) {
+                Object owner = TestLabReflect.field(scene.boss, "mimetic");
+                CombatGeometry mark = ((CombatGeometry[]) TestLabReflect.field(owner, "marks"))[beat];
+                append(
+                    "gaze",
+                    row(
+                        cast,
+                        actor.rotationYaw,
+                        actor.rotationPitch,
+                        mark != null && mark.contains(actor.posX, actor.posY, actor.posZ),
+                        mark != null && mark.sharesFloor(court, actor.posX, actor.posY, actor.posZ),
+                        MimeticClock
+                            .facing(scene.boss.posX - actor.posX, scene.boss.posZ - actor.posZ, actor.rotationYaw),
+                        actor.getHealth()));
+            }
+        }
         boolean weight = actor.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
             .getModifier(RoyalCrush.WEIGHT) != null;
         append(
@@ -405,6 +427,7 @@ public final class RoyalFilmFixture {
         if (++elapsed > current.end) {
             require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
             if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
+            if (current.fieldAt >= 0) require(scene.convulsed, "No non-nuclear 1225 convulsion");
             if (current.breakVoice != 0) require(scene.targetHealth() <= 0, "Singer survived");
             System.out.println("ROYAL END " + take);
             take = 0;
@@ -578,7 +601,8 @@ public final class RoyalFilmFixture {
                 boolean reload = ready != seen && warm % 30 == 8 && (snapshot == null || snapshot.magazine == 0);
                 WeaponNetwork.sendControls(
                     emptySlot,
-                    current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
+                    current.fieldAt >= 0 ? fieldAim()
+                        : current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
                     false,
                     reload,
                     false,
@@ -599,8 +623,20 @@ public final class RoyalFilmFixture {
             if (seen == 1) report.put("particleSetting", mc.gameSettings.particleSetting);
             ready = seen;
         }
+        if (current.turn) {
+            // A sidestep and a half turn between the two live gaze contacts. Vanilla C05/C06 carries the view.
+            int elapsedTurn = cast - MimeticClock.contact(6, 0) - 4;
+            mc.thePlayer.rotationYaw = current.yaw + 15F * Math.min(12, Math.max(0, elapsedTurn));
+        }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
         RoyalTake.press(mc.gameSettings, inputs);
+    }
+
+    private boolean fieldAim() {
+        if (cast < current.fieldAt - 8 || cast >= current.fieldAt + 45) return false;
+        if (!(mc.theWorld.getEntityByID(scene.boss.getEntityId()) instanceof EntityOldEcho body)) return false;
+        aim(body);
+        return cast >= current.fieldAt && !body.resistsConvulsion() && !body.isConvulsing();
     }
 
     private boolean singerAim() {
@@ -609,12 +645,16 @@ public final class RoyalFilmFixture {
         if (cast < open - 10 || cast >= open + 15 || scene.target < 0) return false;
         if (!(mc.theWorld.getEntityByID(scene.target) instanceof EntityOldEcho child) || !child.isEntityAlive())
             return false;
+        aim(child);
+        return child.hiveVoice() == current.breakVoice && cast >= open + 3;
+    }
+
+    private void aim(EntityOldEcho child) {
         double dx = child.posX - mc.thePlayer.posX;
         double dz = child.posZ - mc.thePlayer.posZ;
         double dy = child.boundingBox.minY + .5 * child.height - mc.thePlayer.posY - mc.thePlayer.getEyeHeight();
         mc.thePlayer.rotationYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90);
         mc.thePlayer.rotationPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
-        return child.hiveVoice() == current.breakVoice && cast >= open + 3;
     }
 
     private void sideCamera() {
@@ -678,6 +718,8 @@ public final class RoyalFilmFixture {
                 .toString();
             if (!key.startsWith("gtsr:king.") && !key.startsWith("gtsr:colossus.")
                 && !key.startsWith("gtsr:hive.")
+                && !key.startsWith("gtsr:entity.do-02.")
+                && !(scene.mimetic() && "minecraft:random.explode".equals(key))
                 && !(scripted && key.startsWith("gtsr:"))) return;
             append(
                 "sounds",

@@ -448,10 +448,17 @@ public final class RigMeshDataContracts {
             }
         }
         if (code.equals("do-02")) {
+            check(
+                "aperture".equals(RigAsset.text(asset.groups.get("pupil"), "parent", ""))
+                    && "pupil".equals(RigAsset.text(asset.groups.get("pupil__glow"), "parent", "")),
+                "The moving pupil stays in the original iris and carries its own highlight");
+            for (int i = 0; i < 8; i++) check(
+                "aperture".equals(RigAsset.text(asset.groups.get("shutter_" + i), "parent", "")),
+                "Shutter follows the iris " + i);
             for (String name : asset.groups.keySet()) {
                 check(
                     name.matches(
-                        "root|body|aperture(__glow)?|shutter_[0-7](__glow)?"
+                        "root|body|(aperture|pupil|shutter_[0-7])(__glow)?"
                             + "|cognition_[0-4](_(mass|membrane)_[0-3](__glow)?)?"),
                     "Eye details must follow the original segmented ring " + name);
             }

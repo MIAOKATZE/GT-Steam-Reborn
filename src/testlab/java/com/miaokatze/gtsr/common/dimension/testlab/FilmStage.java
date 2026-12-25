@@ -16,10 +16,12 @@ import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 
 /** Select the next cast on an authored, naturally ticking boss. Never drive AI, damage or animation ticks. */
@@ -32,6 +34,7 @@ final class FilmStage {
     private EntityOldEcho echo;
     private Object combat;
     private boolean mission;
+    boolean convulsed;
     private EntityOldEcho selected;
     private int brood;
     volatile int target = -1;
@@ -40,6 +43,7 @@ final class FilmStage {
 
     FilmStage(String code) {
         arena = switch (code) {
+            case "do-02" -> RaidArena.Arena.MIMETIC;
             case "dc-02" -> RaidArena.Arena.FOUNDRY;
             case "dc-08" -> RaidArena.Arena.HIVE;
             case "dc-10" -> RaidArena.Arena.KING;
@@ -67,6 +71,27 @@ final class FilmStage {
             require(data.layoutVersion(owner) == 4 && data.created(owner, "king"), "Expected generated V4 king");
             report.put("layout", 4);
             boss = king;
+        } else if (mimetic()) {
+            if (actor.capabilities.disableDamage) return false;
+            if (!mission) {
+                require(FictionCinematic.begin(actor, site.project(), false), "Native archive challenge rejected");
+                mission = true;
+            }
+            for (Object raw : world.loadedEntityList) {
+                if (!(raw instanceof EntityOldEcho body) || !body.isMimeticBattle()
+                    || !(MimeticCombat.PREFIX + owner).equals(body.getEncounterId())) continue;
+                echo = body;
+                combat = TestLabReflect.field(echo, "mimetic");
+                if (combat == null) return false;
+                TestLabReflect.set(combat, "delay", 10);
+                if (body.awakening()) return false;
+                boss = body;
+                originX = echo.posX;
+                originY = echo.posY;
+                originZ = echo.posZ;
+                break;
+            }
+            if (boss == null) return false;
         } else {
             if (!site.inside(actor)) return false;
             if (!mission) {
@@ -95,6 +120,10 @@ final class FilmStage {
     }
 
     void idle() throws Exception {
+        if (mimetic()) {
+            if (echo.isEntityAlive() && skill() == 0) TestLabReflect.set(combat, "delay", 10);
+            return;
+        }
         require(boss.isEntityAlive(), "Lost the arena boss");
         if (king != null) {
             if (skill() == 0) TestLabReflect.set(king, "nextSkill", 10);
@@ -106,11 +135,16 @@ final class FilmStage {
         }
     }
 
+    boolean mimetic() {
+        return arena == RaidArena.Arena.MIMETIC;
+    }
+
     boolean hive() {
         return arena == RaidArena.Arena.HIVE;
     }
 
     void reset(RoyalTake shot) throws Exception {
+        convulsed = false;
         target = -1;
         selected = null;
         brood = 0;
@@ -125,6 +159,15 @@ final class FilmStage {
             state.setInteger("lockTicks", 0);
             state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - shot.phase) * .25F);
             king.readEntityFromNBT(state);
+        } else if (mimetic()) {
+            require(echo.isEntityAlive(), "Missing archive boss");
+            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+            echo.setPositionAndUpdate(originX, originY, originZ);
+            TestLabReflect.invoke(
+                echo,
+                "restoreHealth",
+                new Class<?>[] { float.class },
+                echo.getMaxHealth() * (shot.reactorAt >= 0 ? .08F : (5 - shot.phase) * .25F));
         } else {
             require(
                 Boolean.TRUE.equals(
@@ -170,6 +213,15 @@ final class FilmStage {
             }
             TestLabReflect
                 .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
+        } else if (mimetic()) {
+            int[] rotation = ((int[][]) TestLabReflect.field(combat, "ROTATIONS"))[shot.phase - 1];
+            int index = 0;
+            while (index < rotation.length && rotation[index] != shot.skill) index++;
+            require(index < rotation.length, "Skill not in this phase");
+            TestLabReflect.set(combat, "lastPhase", shot.phase);
+            TestLabReflect.set(combat, "cursor", index);
+            TestLabReflect.set(combat, "focus", actor);
+            TestLabReflect.invoke(combat, "begin", new Class<?>[0]);
         } else {
             if (hive() && (shot.skill == 5 || shot.skill == 10)) {
                 // Start at the last wave of the call. Real placement and ownership rules apply, including spawn caps.
@@ -236,7 +288,47 @@ final class FilmStage {
         return selected == null ? -1 : selected.getHealth();
     }
 
+    String archive(int tick, RoyalTake take) throws Exception {
+        if (tick == take.reactorAt && tick >= 0) {
+            double z = Math.floor(echo.posZ) + 18.5;
+            Object blast = TestLabRuinsReactor.blast(echo.worldObj, echo.posX, Math.floor(echo.posY) + 1.5, z, 25F);
+            TestLabReflect.call(blast, "doExplosion");
+            for (long[] row : (long[][]) TestLabReflect.field(blast, "destroyedBlockPositions"))
+                require(row == null, "IC2 attempted to damage arena");
+            require(echo.hasReactorScar() && "death_b".equals(echo.getVisualClip()), "No reactor finish");
+        }
+        if (take.fieldAt >= 0) {
+            require(!echo.hasReactorScar(), "1225 must not leave a reactor scar");
+            convulsed |= echo.isConvulsing();
+        }
+        int locked = (int) TestLabReflect.field(combat, "locked");
+        StringBuilder samples = new StringBuilder();
+        for (int i = 0; i < locked; i++) {
+            var mark = ((com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry[]) TestLabReflect
+                .field(combat, "marks"))[i];
+            if (i != 0) samples.append(';');
+            samples.append(mark.x)
+                .append(',')
+                .append(mark.z);
+        }
+        return tick + "\t"
+            + echo.getVisualClip()
+            + "\t"
+            + echo.getHealth()
+            + "\t"
+            + echo.isConvulsing()
+            + "\t"
+            + echo.resistsConvulsion()
+            + "\t"
+            + echo.hasReactorScar()
+            + "\t"
+            + locked
+            + "\t"
+            + samples;
+    }
+
     int exposure() {
+        if (mimetic()) return 0;
         if (hive()) return echo.hiveExposureTicks();
         return echo == null ? 0 : echo.foundryExposureTicks();
     }

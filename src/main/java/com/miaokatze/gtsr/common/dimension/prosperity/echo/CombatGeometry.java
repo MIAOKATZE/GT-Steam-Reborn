@@ -21,6 +21,14 @@ public final class CombatGeometry {
         this.inner = inner;
     }
 
+    /** Test the actor's own loaded column only. A walkway above the mark insulates it from the floor below. */
+    public boolean sharesFloor(net.minecraft.world.World world, double px, double feet, double pz) {
+        if (Math.abs(feet - y) <= 1) return true;
+        return world.rayTraceBlocks(
+            net.minecraft.util.Vec3.createVectorHelper(px, feet + .1, pz),
+            net.minecraft.util.Vec3.createVectorHelper(px, y + .1, pz)) == null;
+    }
+
     /** Nearest loaded collision surface below the locked point; never requests a chunk. */
     public static double groundY(net.minecraft.world.World world, double x, double y, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);

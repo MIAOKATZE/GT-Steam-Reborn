@@ -7,6 +7,7 @@ sharing a UV never also copies a neighbouring part's contact shadow.
 """
 import hashlib
 import io
+import json
 import os
 import sys
 from pathlib import Path
@@ -19,6 +20,47 @@ from scipy.ndimage import distance_transform_edt
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get('TOOLGT_MATERIAL', str(ROOT.parent / 'ToolGT-材质烘焙')))
 from geometry_bake import _ambient, _charts, _raster
+from pixel_layers import apply_layers, validate_recipe
+
+
+class Finish:
+    """Use one ToolGT light rig and 16 shades per pigment, including optional palette swaps."""
+
+    def __init__(self, pigments, *, emissive, polish, contact):
+        self.names = list(pigments)
+        if not 1 <= len(self.names) <= 16:
+            raise ValueError('Expected at most 16 pigments per indexed atlas')
+        self.rgb = self._colors(pigments)
+        self.lit = [self.names.index(n) for n in emissive]
+        recipe = json.loads(Path(__file__).with_name('throne-layers.json').read_bytes())
+        recipe['protect'] = emissive
+        for layer in recipe['layers']:
+            if layer['mask'] == 'specular':
+                layer['materials'] = polish
+            if layer['mask'] == 'contact':
+                layer['delta'] = contact
+        validate_recipe(recipe)
+        self.recipe = recipe
+
+    def _colors(self, table):
+        return np.asarray([list(bytes.fromhex(table[n])) for n in self.names], int)
+
+    def palette(self, alternate=None):
+        rgb = self.rgb if alternate is None else self._colors(alternate)
+        ramp = rgb[:, None] + 6 * np.arange(-7, 9)[None, :, None]
+        return np.clip(ramp, 0, 255).astype('u1').ravel().tolist()
+
+    def light(self, pos, normal, mat, ao, edge):
+        rgba = np.full((1, len(mat), 4), 255, 'u1')
+        rgba[0, :, :3] = self.rgb[mat]
+        result, _, _ = apply_layers(self.recipe, rgba, pos[None], normal[None], mat[None], self.names,
+                                    ao=ao[None], edge=edge[None], with_baseline=True)
+        return (result[0, :, :3].astype('i2') - rgba[0, :, :3]).mean(1)
+
+    def indices(self, mat, delta):
+        steps = np.clip(np.rint(delta / 6), -7, 8).astype(int)
+        steps[np.isin(mat, self.lit)] = 0
+        return mat * 16 + 7 + steps
 
 
 def read_mesh(lines, names):
@@ -188,7 +230,7 @@ def paint_armor(lines, names, colors, density, size, scale, shade, *, displace=N
     return pixels, atlas, colors, corners
 
 
-def publish(obj, png, lines, pixels, atlas, palette, write, corners=None, opacity=None):
+def publish(obj, png, lines, pixels, atlas, palette, write, corners=None, opacity=None, *, variants=None):
     """Write only the OBJ bindings, skin and optional corner map; MiaoModel owns runtime geometry."""
     for sample in (*pixels.transpose(1, 0, 2), pixels.mean(1)):
         if np.any(sample < 0) or np.any(sample >= len(atlas)):
@@ -204,6 +246,10 @@ def publish(obj, png, lines, pixels, atlas, palette, write, corners=None, opacit
             alpha[index * 16:(index + 1) * 16] = bytes(values)
         image.info['transparency'] = bytes(alpha)
     images = {png: image}
+    for destination, colors in (variants or {}).items():
+        alt = image.copy()
+        alt.putpalette(colors)
+        images[destination] = alt
     if corners is not None:
         pixels = np.zeros(((32 + corners.size + 255) // 256, 256), 'u1')
         pixels.flat[:32] = np.frombuffer(hashlib.sha256(data).digest(), 'u1')

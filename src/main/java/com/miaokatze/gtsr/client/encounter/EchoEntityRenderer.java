@@ -36,7 +36,7 @@ public final class EchoEntityRenderer extends Render {
             boolean mimetic = echo.isMimeticBattle();
             boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
-            // The eye uses EntityLookHelper. The court uses faceEntity, which updates body yaw.
+            // The server aims the eye at the next fixed mark, independently of body yaw.
             if (mimetic) facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
             else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
                 facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
@@ -83,10 +83,10 @@ public final class EchoEntityRenderer extends Render {
                     tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
                 }
             } else if (echo.isMajorBoss()) {
-                tick = BossRigMotion.deathTick(
-                    echo.getDeathAnimationTicks() + partial,
-                    echo.getDeathAnimationDuration(),
-                    asset.frames(clip));
+                double elapsed = echo.getDeathAnimationTicks() + partial;
+                int duration = echo.getDeathAnimationDuration();
+                tick = mimetic && "death_b".equals(clip) ? BossRigMotion.scarDeathTick(elapsed, duration)
+                    : BossRigMotion.deathTick(elapsed, duration, asset.frames(clip));
             }
             double form = echo.isMajorBoss()
                 ? BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial)

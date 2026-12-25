@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """DC-08. ToolGT bake of hammered shells, vein membranes and brood chamber valves."""
 import argparse
-import json
-from pathlib import Path
 
-from rig_bake import ROOT, paint_armor, publish
+from rig_bake import ROOT, Finish, paint_armor, publish
 import numpy as np
-from pixel_layers import apply_layers, validate_recipe
 
 FINISH = {
     'shell': '37474d', 'scale': '232835', 'graphite': '2f343e', 'steel': '506970',
@@ -14,24 +11,13 @@ FINISH = {
     'bone': 'd7bf8c', 'resin': '773d30', 'red': 'ae5432', 'nectar': 'ffb348',
     'fire': 'fff0ab', 'ice': '8ee2d2', 'veil': '7c9991', 'amber': 'ba7742',
 }
-NAMES = list(FINISH)
-BASE = np.asarray([list(bytes.fromhex(v)) for v in FINISH.values()], int)
+METAL = Finish(FINISH, emissive=['ice', 'nectar', 'fire'], contact=-16,
+               polish=['steel', 'shell', 'silver', 'bronze', 'brass', 'bone', 'resin', 'red', 'amber'])
+NAMES = METAL.names
 
 
 def shade(pos, normal, mat, family, ao, edge):
-    recipe = json.loads(Path(__file__).with_name('throne-layers.json').read_bytes())
-    recipe['protect'] = ['ice', 'nectar', 'fire']
-    for layer in recipe['layers']:
-        if layer['mask'] == 'specular':
-            layer['materials'] = ['steel', 'shell', 'silver', 'bronze', 'brass', 'bone', 'resin', 'red', 'amber']
-        if layer['mask'] == 'contact':
-            layer['delta'] = -16
-    validate_recipe(recipe)
-    rgba = np.full((1, len(mat), 4), 255, 'u1')
-    rgba[0, :, :3] = BASE[mat]
-    result, _, _ = apply_layers(recipe, rgba, pos[None], normal[None], mat[None], NAMES,
-                                ao=ao[None], edge=edge[None], with_baseline=True)
-    delta = (result[0, :, :3].astype('i2') - rgba[0, :, :3]).mean(1)
+    delta = METAL.light(pos, normal, mat, ao, edge)
     x, y, z = pos.T
     u = np.abs(x)
 
@@ -53,15 +39,13 @@ def shade(pos, normal, mat, family, ao, edge):
     ribs = rib((flow - .30 * span) % 1.22 - .16, .091)
     fine = 4 * np.sin(span * 14 + np.sin(flow * 2)) + 3 * np.cos(flow * 16)
     delta[vein] = (ribs + fine + edge * 22 + 6 * np.cos(span * 3.7) - 7 * ao)[vein]
-    delta[np.isin(mat, [NAMES.index(n) for n in recipe['protect']])] = 0
-    return mat * 16 + 7 + np.clip(np.rint(delta / 6), -7, 8).astype(int)
+    return METAL.indices(mat, delta)
 
 
 def bake(write):
     obj = ROOT / 'model/assets/gtsr/liminal/dc-08/models/dc-08.obj'
     png = ROOT / 'src/main/resources/assets/gtsr/liminal/dc-08/textures/model/dc-08.png'
     lines = obj.read_text('ascii').splitlines()
-    colors = np.clip(BASE[:, None] + 6 * np.arange(-7, 9)[None, :, None], 0, 255).astype('u1').ravel().tolist()
 
     def separation(family):
         # Do not stamp a permanent image of a folded wing or a concealed fourth-phase heart on the comb.
@@ -70,7 +54,7 @@ def bake(write):
             offsets[family == part, 2] = i * 16
         return offsets
 
-    uv, atlas, palette, ao = paint_armor(lines, NAMES, colors, 11, 512, 1.15, shade, displace=separation)
+    uv, atlas, palette, ao = paint_armor(lines, NAMES, METAL.palette(), 11, 512, 1.15, shade, displace=separation)
     opacity = {NAMES.index('veil'): range(72, 232, 10), NAMES.index('amber'): range(93, 237, 9)}
     size = publish(obj, png, lines, uv, atlas, palette, write, ao, opacity)
     print(f'DC-08 {len(uv)} triangles, {len(atlas)}x{len(atlas)}, {size} PNG bytes including corner AO')

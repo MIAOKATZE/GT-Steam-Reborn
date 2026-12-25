@@ -555,7 +555,8 @@ public class EntityOldEcho extends EntityEncounterBase
             return CourtCombat.clip(getSkillId());
         }
         if (getKind() == EchoKind.DO02) {
-            if (getHealth() <= 0 || controlledFinished || getEncounterState() == DYING) return "death_a";
+            if (getHealth() <= 0 || controlledFinished || getEncounterState() == DYING)
+                return hasReactorScar() ? "death_b" : "death_a";
             if (dataWatcher.getWatchableObjectInt(28) < DEMONSTRATION_BIRTH_TICKS) return "spawn";
             if (!isMimeticBattle() || getSkillId() <= 0) return "idle";
             return authored.clip(getSkillId());
@@ -864,6 +865,8 @@ public class EntityOldEcho extends EntityEncounterBase
 
     boolean tickPhaseTransition() {
         if (getPhaseLockTicks() <= 0) return false;
+        // P4 opens with a forecast after only eight free ticks. Observe the new phase, never reuse the old lock.
+        if (mimetic != null && getCombatPhase() == 4 && getPhaseLockTicks() <= 2 * MimeticClock.STEP) mimetic.observe();
         dataWatcher.updateObject(14, getPhaseLockTicks() - 1);
         getNavigator().clearPathEntity();
         motionX = motionY = motionZ = 0;
@@ -1070,7 +1073,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         if (dead && !worldObj.isRemote && !deathRecorded) {
             deathRecorded = true;
-            if (getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
+            if (mimetic != null || getSkillId() != 0 || foundryExposureTicks() > 0 || hiveActive()) stopEffects();
             if (!isSummonedEcho() && getEncounterId().startsWith("echo:"))
                 RuinObjectives.onGuardDeath(worldObj, getEncounterId(), getPlatformId(), objectiveZone);
             state(DYING);

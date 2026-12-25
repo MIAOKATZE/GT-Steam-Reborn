@@ -77,20 +77,55 @@ class ArenaSurfaceTest {
                     assertTrue(occupied.add((long) tile.x << 32 | (tile.z & 0xffffffffL)));
                     assertTrue(g.contains(tile.x + .5, g.y, tile.z + .5));
                     assertTrue(tile.start >= 0 && tile.end > tile.start && tile.end <= 10);
-                    // The foundry uses tick-end age 1 at contact and Core's asymmetrical impulse.
-                    boolean forged = style == Style.FOUNDRY;
-                    double start = tile.start + (forged ? 1 : 0), end = tile.end + (forged ? 1 : 0);
-                    double peak = start + (end - start) * (forged ? 4.7 / (3 * 6.35) : .5);
+                    // The foundry and porcelain both use tick-end age 1 and Core's asymmetrical impulse.
+                    boolean impulse = style == Style.FOUNDRY || style == Style.MIRROR;
+                    double start = tile.start + (impulse ? 1 : 0), end = tile.end + (impulse ? 1 : 0);
+                    double peak = start + (end - start) * (impulse ? 4.7 / (3 * 6.35) : .5);
                     assertTrue(end <= 10);
                     assertEquals(1, tile.scale(peak), 1e-12);
                     assertTrue(tile.height > 0 && tile.height < 1);
                     assertTrue(style == Style.MIRROR ? tile.angle < 0 : tile.angle > 0);
-                    for (double age : new double[] { 0, start, end, 10 }) {
+                    for (double age : new double[] { style == Style.MIRROR ? 1 - ArenaSurface.SPLIT : 0, start, end,
+                        10 }) {
                         assertEquals(0, tile.scale(age), 1e-12);
                     }
                 }
             }
         }
+    }
+
+    @Test
+    void mirrorInversionRaisesFirstThenSlamsAndTheGazeNeverWakesPaving() {
+        for (int beat = 0; beat < 3; beat++) {
+            CombatGeometry plate = new CombatGeometry(
+                beat == 1 ? CombatGeometry.CIRCLE : CombatGeometry.RING,
+                0,
+                83,
+                0,
+                0,
+                0,
+                beat == 1 ? 7 : beat == 2 ? 26 : 24,
+                beat == 1 ? 0 : beat == 2 ? 8 : 6);
+            ArenaSurface paving = new ArenaSurface(Style.MIRROR, 20, 0);
+            paving.direction = beat;
+            paving.scatter(plate, 32 + beat, 12, 3, 0, 0, 84, 0, FLAT);
+            assertTrue(paving.size > 0);
+            for (int i = 0; i < paving.size; i++) {
+                Tile tile = paving.tiles[i];
+                assertTrue(plate.contains(tile.x + .5, 83, tile.z + .5));
+                assertEquals(0, tile.scale(1 - ArenaSurface.SPLIT));
+                assertEquals(beat == 0 ? .22 : 1, tile.scale(0), 1e-12);
+                assertEquals(0, tile.scale(1));
+                double peak = 1 + tile.start + (tile.end - tile.start) * 4.7 / (3 * 6.35);
+                assertEquals(beat == 0 ? 1 : .16, tile.scale(peak), 1e-12);
+                assertTrue(tile.tilt(0, tile.scale(0)) > 0 && tile.tilt(peak, tile.scale(peak)) < 0);
+                assertEquals(0, tile.scale(12));
+            }
+        }
+        ArenaSurface gaze = new ArenaSurface(Style.MIRROR, 20, 0);
+        CombatGeometry cone = new CombatGeometry(CombatGeometry.CONE, 0, 83, 0, 1, 0, 44, 0);
+        gaze.scatter(cone, 32, 12, 6, 0, 0, 84, 0, FLAT);
+        assertEquals(0, gaze.probes);
     }
 
     @Test

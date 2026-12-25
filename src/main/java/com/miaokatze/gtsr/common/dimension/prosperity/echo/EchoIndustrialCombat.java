@@ -16,7 +16,6 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.Vec3;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
@@ -602,7 +601,7 @@ final class EchoIndustrialCombat {
             double dx = p.posX - pod.x, dz = p.posZ - pod.z;
             if (valid(p) && Math.abs(p.posY - pod.y) <= 2
                 && dx * dx + dz * dz < pod.inner * pod.inner
-                && sameFloor(p, pod)
+                && pod.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)
                 && owner.canEntityBeSeen(p)) {
                 sealedEggs++;
                 return;
@@ -762,14 +761,6 @@ final class EchoIndustrialCombat {
         if (ticks >= endTick(id)) finishCast();
     }
 
-    private boolean sameFloor(EntityPlayer p, CombatGeometry zone) {
-        if (Math.abs(p.posY - zone.y) <= 1) return true;
-        // Separate catwalks at the same X/Z. Only inspect this loaded player column, never a distant slab.
-        return owner.worldObj.rayTraceBlocks(
-            Vec3.createVectorHelper(p.posX, p.posY + .1, p.posZ),
-            Vec3.createVectorHelper(p.posX, zone.y + .1, p.posZ)) == null;
-    }
-
     private void hivePush(EntityPlayer p, CombatGeometry zone, int id, int beat) {
         double dx = p.posX - zone.x, dz = p.posZ - zone.z;
         double knock = id == 6 ? .9 : .55;
@@ -795,7 +786,7 @@ final class EchoIndustrialCombat {
         for (Object object : owner.worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
             if (!valid(p) || !geometry.contains(p.posX, p.posY, p.posZ) || !owner.canEntityBeSeen(p)) continue;
-            if (hive() && !sameFloor(p, geometry)) continue;
+            if (hive() && !geometry.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
             if (!hive() && id == 2) {
                 // One shoulder pass per player, including an absorbed contact. A pillar is never a clean miss.
                 if (!chargeContacts.add(p.getUniqueID())) continue;

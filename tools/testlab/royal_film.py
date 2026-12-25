@@ -54,6 +54,14 @@ def read_shots(paths, boss="dc-10"):
                 boss == "dc-02" and shot["skill"] == 2 and abs(start) <= 10), "Invalid charge origin")
         require(type(shot_at) is int and (shot_at == -1 or
                 boss == "dc-02" and 0 <= shot_at < shot["end"] - 5), "Invalid QLZ shot")
+        plaza = boss == "do-02"
+        phase = shot.get("phase", 2)
+        require(not plaza or shot["skill"] <= 8, "Invalid archive skill")
+        beam, blast = shot.get("fieldAt", -1), shot.get("reactorAt", -1)
+        require(type(beam) is int and (beam == -1 or
+                plaza and phase == 3 and 0 <= beam < shot["end"] - 5), "Invalid 1225 trigger")
+        require(type(blast) is int and (blast == -1 or plaza and phase == 4
+                and shot is shots[-1] and 0 <= blast <= shot["end"] - 240), "Invalid archive finish")
     return shots
 
 
@@ -196,7 +204,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)

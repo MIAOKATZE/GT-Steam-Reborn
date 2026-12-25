@@ -827,6 +827,24 @@
       }
     ]
   },
+  "entity.do-02.key": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_key",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.erase": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_erase",
+        "stream": false
+      }
+    ]
+  },
   "entity.do-02.attack": {
     "category": "hostile",
     "sounds": [
