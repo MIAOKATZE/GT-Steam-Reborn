@@ -838,6 +838,7 @@ public class EntityOldEcho extends EntityEncounterBase
     public void onLivingUpdate() {
         super.onLivingUpdate();
         if (worldObj.isRemote || !isEntityAlive()) return;
+        if (nightSpawn && EchoWorldEvents.enteredCourt(this)) return;
         if (!initialized) {
             initializeEcho(getKind(), "", posX, posY, posZ, false);
         }
@@ -1137,7 +1138,7 @@ public class EntityOldEcho extends EntityEncounterBase
         n.setInteger("objectiveZone", objectiveZone);
         n.setBoolean("objectiveBoss", objectiveBoss);
         n.setString("echoKind", getKind().code);
-        if (isMajorBoss()) n.setInteger("echoVitality", 2);
+        if (isMajorBoss()) n.setInteger("echoVitality", BossVitality.ECHO_SCHEMA);
         if (isMimeticBattle()) {
             n.setInteger("mimeticConvulsion", convulsion);
             n.setInteger("mimeticResistance", resistanceClock);
@@ -1208,7 +1209,7 @@ public class EntityOldEcho extends EntityEncounterBase
         float loadedMax = getMaxHealth(), loadedHealth = getHealth();
         configure(kind, false);
         nameEcho(kind);
-        if (retiredAlias || kind.isMinor() && loadedMax != getMaxHealth()) {
+        if (retiredAlias || (kind.isMinor() || isApparition()) && loadedMax != getMaxHealth()) {
             // Preserve injury and death across both retired identities and changes to the active roster.
             float fraction = Float.isFinite(loadedMax) && loadedMax > 0 && Float.isFinite(loadedHealth)
                 ? Math.max(0, Math.min(1, loadedHealth / loadedMax))
@@ -1216,8 +1217,8 @@ public class EntityOldEcho extends EntityEncounterBase
             restoreHealth(getMaxHealth() * fraction);
         } else if (isMajorBoss()) {
             // Scale only legacy base health. Never multiply a new save's active attribute modifiers.
-            if (n.getInteger("echoVitality") < 2 && loadedMax > 0 && loadedMax != getMaxHealth())
-                restoreHealth(Math.max(0, Math.min(getMaxHealth(), loadedHealth * (getMaxHealth() / loadedMax))));
+            if (n.getInteger("echoVitality") < BossVitality.ECHO_SCHEMA && loadedMax > 0 && loadedMax != getMaxHealth())
+                restoreHealth(BossVitality.rescale(loadedHealth, loadedMax, getMaxHealth()));
             protectedBossHealth = getHealth();
         }
         initialized = n.getBoolean("echoInitialized");

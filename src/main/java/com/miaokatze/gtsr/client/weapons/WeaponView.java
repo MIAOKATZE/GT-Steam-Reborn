@@ -7,9 +7,13 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 
+import com.miaokatze.gtsr.client.encounter.GravityView;
+import com.miaokatze.gtsr.client.encounter.GripInterpolation;
+import com.miaokatze.gtsr.client.weapons.outpost.EntityVisualCasing;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
@@ -23,9 +27,11 @@ public final class WeaponView {
 
     final Vec3 origin, right, up, forward;
     final double scale;
+    private final Turn turn;
 
-    private WeaponView(WeaponPose.Physical pose) {
-        origin = pose.origin;
+    private WeaponView(WeaponPose.Physical pose, EntityPlayer player, float partial) {
+        turn = null;
+        origin = GravityView.weaponOrigin(player, pose.origin, partial, false);
         right = pose.right;
         up = pose.up;
         forward = pose.forward;
@@ -34,6 +40,7 @@ public final class WeaponView {
 
     // Hip framing keeps the front post and the top of the hand clear of the crosshair at 70 degrees.
     WeaponView(Vec3 eye, Vec3 r, Vec3 u, Vec3 f, float reach) {
+        turn = null;
         scale = .465;
         Vec3 offset = basis(r, u, f, .235, -.265 + .06 * reach, .46 + .168 * reach);
         origin = eye.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
@@ -58,15 +65,79 @@ public final class WeaponView {
             && mc.gameSettings.thirdPersonView == 0;
     }
 
+    static boolean displayed(EntityPlayer player) {
+        return local(player) || GravityView.held(player) || GravityView.bracing(player);
+    }
+
     static WeaponView held(EntityPlayer player, WeaponKind kind, float partial) {
-        if (!local(player)) return new WeaponView(WeaponPose.physical(player, kind, partial));
-        return new WeaponView(
-            WeaponPose.eye(player, partial),
-            WeaponPose.right(player, partial),
-            WeaponPose.up(player, partial),
-            WeaponPose.forward(player, partial),
-            kind == WeaponKind.SINGULARITY ? 0
-                : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)));
+        boolean first = local(player);
+        WeaponView rest = first
+            ? new WeaponView(
+                GravityView.weaponOrigin(player, WeaponPose.eye(player, partial), partial, true),
+                WeaponPose.right(player, partial),
+                WeaponPose.up(player, partial),
+                WeaponPose.forward(player, partial),
+                kind == WeaponKind.SINGULARITY ? 0
+                    : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
+            : new WeaponView(WeaponPose.physical(player, kind, partial), player, partial);
+        return GravityView.held(player) ? new WeaponView(rest, player, partial, first) : rest;
+    }
+
+    private static final class Turn {
+
+        private final Vec3 axis;
+        private final double sin, cos;
+
+        Turn(Vec3 axis, double angle) {
+            this.axis = axis;
+            sin = Math.sin(angle);
+            cos = Math.cos(angle);
+        }
+
+        Vec3 rotate(Vec3 v) {
+            return basis(v, axis.crossProduct(v), axis, cos, sin, (1 - cos) * axis.dotProduct(v));
+        }
+    }
+
+    // First person counters world roll about the sight line. F5 and observers inherit RenderPlayer's body pivot.
+    private WeaponView(WeaponView rest, EntityPlayer p, float partial, boolean first) {
+        Vec3 pivot = WeaponPose.eye(p, partial);
+        Vec3 axis;
+        if (first) axis = WeaponPose.forward(p, partial);
+        else {
+            double yaw = Math.toRadians(WeaponPose.yaw(p, partial));
+            axis = Vec3.createVectorHelper(-Math.sin(yaw), 0, Math.cos(yaw));
+            pivot.yCoord = p.prevPosY + (p.posY - p.prevPosY) * partial - p.yOffset + p.height * .5;
+            if (p.isSneaking() && !(p instanceof EntityPlayerSP)) pivot.yCoord -= .125;
+        }
+        double angle = Math.toRadians(GravityView.weaponRoll(p, partial, first));
+        turn = new Turn(axis, angle);
+        // The first-frame flash is placed before renderWorld temporarily restores the same camera sample.
+        double from = first ? GripInterpolation.previousY(Minecraft.getMinecraft()) : Double.NaN;
+        if (Double.isNaN(from)) from = p.lastTickPosY;
+        Vec3 offset = turn.rotate(pivot.subtract(rest.origin));
+        origin = pivot.addVector(
+            offset.xCoord + (p.lastTickPosX - p.prevPosX) * (1 - partial),
+            offset.yCoord + (from - p.prevPosY) * (1 - partial),
+            offset.zCoord + (p.lastTickPosZ - p.prevPosZ) * (1 - partial));
+        right = turn.rotate(rest.right);
+        up = turn.rotate(rest.up);
+        forward = turn.rotate(rest.forward);
+        scale = rest.scale;
+    }
+
+    /** Rotate the random port clearance and initial impulse once. Gravity takes over after ejection. */
+    void eject(EntityVisualCasing casing, Vec3 port) {
+        if (turn == null) return;
+        Vec3 offset = turn.rotate(Vec3.createVectorHelper(casing.posX - port.xCoord, 0, casing.posZ - port.zCoord));
+        casing.setPosition(port.xCoord + offset.xCoord, port.yCoord + offset.yCoord, port.zCoord + offset.zCoord);
+        casing.prevPosX = casing.posX;
+        casing.prevPosY = casing.posY;
+        casing.prevPosZ = casing.posZ;
+        Vec3 velocity = turn.rotate(Vec3.createVectorHelper(casing.motionX, casing.motionY, casing.motionZ));
+        casing.motionX = velocity.xCoord;
+        casing.motionY = velocity.yCoord;
+        casing.motionZ = velocity.zCoord;
     }
 
     Vec3 point(Vec3 local) {
@@ -86,11 +157,13 @@ public final class WeaponView {
 
         final WeaponKind kind;
         final Vec3 world, view;
+        final boolean first;
 
-        Launch(WeaponKind kind, Vec3 world, Vec3 view) {
+        Launch(WeaponKind kind, Vec3 world, Vec3 view, boolean first) {
             this.kind = kind;
             this.world = world;
             this.view = view;
+            this.first = first;
         }
     }
 
@@ -98,17 +171,18 @@ public final class WeaponView {
         RECENT.clear();
     }
 
-    static void remember(WeaponKind kind, Vec3 world, Vec3 view) {
+    static void remember(WeaponKind kind, Vec3 world, Vec3 view, boolean first) {
         if (RECENT.size() == 8) RECENT.removeLast();
-        RECENT.addFirst(new Launch(kind, world, view));
+        RECENT.addFirst(new Launch(kind, world, view, first));
     }
 
     static Vec3 flight(EntityWeaponProjectile projectile, double age, Vec3 point) {
-        if (age >= 4 || projectile.fragment() || RECENT.isEmpty() || !local(Minecraft.getMinecraft().thePlayer))
-            return point;
+        if (age >= 4 || projectile.fragment() || RECENT.isEmpty()) return point;
         for (Launch launch : RECENT) {
-            if (launch.kind == projectile.kind() && launch.world.squareDistanceTo(projectile.visualOrigin()) == 0)
+            if (launch.kind == projectile.kind() && launch.world.squareDistanceTo(projectile.visualOrigin()) == 0) {
+                if (launch.first && !local(Minecraft.getMinecraft().thePlayer)) return point;
                 return flight(point, launch.world, launch.view, launch.kind, projectile.mode(), age);
+            }
         }
         return point;
     }
@@ -124,6 +198,6 @@ public final class WeaponView {
     }
 
     public static Vec3 previewMuzzle(EntityPlayer player, WeaponKind kind, float partial, Vec3 world) {
-        return local(player) ? held(player, kind, partial).muzzle(kind) : world;
+        return displayed(player) ? held(player, kind, partial).muzzle(kind) : world;
     }
 }

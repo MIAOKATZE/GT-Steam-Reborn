@@ -22,6 +22,8 @@ import net.minecraftforge.common.DimensionManager;
 import com.miaokatze.gtsr.common.dimension.framework.DimensionRegistrar;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRDimTeleporter;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterCatalog;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
@@ -29,6 +31,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterPlanner;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRollout;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.MegaTreeAnchors;
 import com.miaokatze.gtsr.config.Config;
 
 /** Both commands use the same bounded lookup; teleport arrives above the world's build ceiling. */
@@ -190,7 +193,7 @@ public final class RuinLocateCommand {
             this.loaded = loaded;
             done = !names().contains(id);
             river = !done && "forgotten_lake_court".equals(id)
-                ? GTSRVoronoiRiverField.beginNearestArrival(seed, ox, oz, true)
+                ? GTSRVoronoiRiverField.beginNearestArrival(seed, ox, oz, this::courtFits)
                 : null;
             search = done || river != null ? null
                 : RemasterPlanner.beginNearest(
@@ -209,6 +212,25 @@ public final class RuinLocateCommand {
 
         public Location result() {
             return result;
+        }
+
+        /** New courts need the whole approach and rooms. Recorded older courts keep their dry shore. */
+        private boolean courtFits(int ax, int az) {
+            return GTSRVoronoiRiverField.ArrivalSearch.fitsWorld(ax, az, MegaTreeAnchors.CANOPY_RADIUS)
+                || legacyCourt(ax, az);
+        }
+
+        private boolean legacyCourt(int ax, int az) {
+            return loaded != null && ForgottenLakeEncounterData.get(loaded)
+                .layoutVersion(ForgottenLakeEncounterStructure.encounterId(loaded, ax, az)) != 4;
+        }
+
+        /** A compass can point at the planned pier without loading it. Commands keep the safe dry shore. */
+        public Location compassResult() {
+            if (river == null || result == null || loaded == null) return result;
+            int[] center = river.center();
+            if (legacyCourt(center[0], center[1])) return result;
+            return new Location(center[0] + ForgottenLakeEncounterData.WEST_LANDING_X, center[1]);
         }
 
         public void step() {

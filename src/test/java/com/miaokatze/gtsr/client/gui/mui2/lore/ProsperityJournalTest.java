@@ -31,6 +31,20 @@ import io.netty.buffer.Unpooled;
 class ProsperityJournalTest {
 
     @Test
+    void eachWrappedLineClosesItsOwnUnderlineBeforeTheNextDrawPass() {
+        String clue = "西炉承压台";
+        for (String prefix : Arrays.asList("", "交班时，", "§n北厅§r交班时，")) {
+            assertEquals(prefix, JournalLayout.closeUnderline(prefix));
+            for (int cut = 1; cut < clue.length(); cut++) {
+                String first = prefix + "§n" + clue.substring(0, cut);
+                String next = "§n" + clue.substring(cut) + "§r验压。";
+                assertEquals(first + "§r", JournalLayout.closeUnderline(first));
+                assertEquals(next, JournalLayout.closeUnderline(next));
+            }
+        }
+    }
+
+    @Test
     void onlyTheOriginalFourTabsRemainAndTheRoyalPostscriptStillRequiresTheKing() {
         Model reader = new Model(false, 0, 0, 0);
         assertEquals(Arrays.asList("biomes", "items", "structures", "chapters"), reader.tabs());
@@ -67,7 +81,7 @@ class ProsperityJournalTest {
     }
 
     @Test
-    void nuclearRetaliationCanDeliverTheLetterBeforeTheTrainArrives() {
+    void nuclearRetaliationOpensTheCourtHistoryBeforeTheArrivalRegister() {
         Model reader = new Model(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
         for (boolean finished : new boolean[] { false, true, false }) {
             for (boolean defeated : new boolean[] { false, true, false }) {
@@ -138,7 +152,8 @@ class ProsperityJournalTest {
                 assertFalse(key.startsWith("lore.weakness."), key);
                 if (!key.startsWith("lore.chapter.") && !key.startsWith("lore.entry.")) continue;
                 String value = text.getProperty(key);
-                assertFalse(value.matches(".*(?:[0-9]|按 5|第十五笔|右击|Press 5|right-click).*"), key);
+                assertFalse(value.matches("(?i).*(?:[0-9]|第十五笔|右击|right-click).*"), key);
+                assertFalse(value.matches("(?i).*(?:[我你您「」“”]|\\b(?:I|me|my|we|our|you|your)\\b).*"), key);
                 assertFalse(
                     value.replaceAll("§n[^§]+§r", "")
                         .contains("§"),
@@ -162,7 +177,7 @@ class ProsperityJournalTest {
             }
             for (String relic : FictionCinematic.REQUIRED) {
                 String name = text.getProperty("item.prosperity." + relic + ".name");
-                assertTrue(guide.indexOf(name) >= 0, locale + " " + relic);
+                assertTrue(guide.indexOf("§n" + name + "§r") >= 0, locale + " " + relic);
             }
             reader.permissions(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, true, true);
             for (JournalTab tab : JournalTab.values()) {

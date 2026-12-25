@@ -9,6 +9,7 @@ import static com.miaokatze.gtsr.ContractSupport.get;
 import static com.miaokatze.gtsr.ContractSupport.invoke;
 import static com.miaokatze.gtsr.ContractSupport.set;
 
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.DataWatcher;
@@ -38,9 +39,12 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
@@ -78,7 +82,7 @@ public final class EndgameCombatContracts {
 
     public static void verify() throws Exception {
         check(BossVitality.LAYER == 1000 && BossVitality.SHIFT_TICKS == 60, "endgame constants");
-        for (int maximum : new int[] { 100000, 160000, 240000, 999000, 9999000 }) {
+        for (int maximum : new int[] { 50000, 60000, 80000, 200000, 500000 }) {
             new EndgameCombatContracts().chunkReload(maximum);
             new EndgameCombatContracts().fight(maximum, false);
             new EndgameCombatContracts().fight(maximum, true);
@@ -91,7 +95,9 @@ public final class EndgameCombatContracts {
         new EndgameCombatContracts().firearms();
         new EndgameCombatContracts().containment();
         new EndgameCombatContracts().court();
+        courtLayouts();
         new EndgameCombatContracts().recovery();
+        new EndgameCombatContracts().courtUnderpass();
         new EndgameCombatContracts().shield();
         new EndgameCombatContracts().bones();
         new EndgameCombatContracts().watcher();
@@ -102,7 +108,7 @@ public final class EndgameCombatContracts {
 
     private EntityEncounterBase boss(int maximum) throws Exception {
         EntityEncounterBase boss;
-        if (maximum == 240000) {
+        if (maximum == 80000) {
             EntitySilentKing king = new EntitySilentKing(world);
             king.initialize(LAKE, -1, 0, 40, 0);
             NBTTagCompound saved = save(king);
@@ -112,8 +118,8 @@ public final class EndgameCombatContracts {
             boss = king;
         } else {
             EntityOldEcho echo = new EntityOldEcho(world);
-            EchoKind kind = maximum == 100000 ? EchoKind.DC02
-                : maximum == 160000 ? EchoKind.DC08 : maximum == 9999000 ? EchoKind.DO01 : EchoKind.DO02;
+            EchoKind kind = maximum == 50000 ? EchoKind.DC02
+                : maximum == 60000 ? EchoKind.DC08 : maximum == 500000 ? EchoKind.DO01 : EchoKind.DO02;
             echo.initializeEcho(
                 kind,
                 kind == EchoKind.DO02 ? MimeticCombat.PREFIX + "arena"
@@ -138,7 +144,7 @@ public final class EndgameCombatContracts {
     }
 
     private void participation() throws Exception {
-        EntityOldEcho old = (EntityOldEcho) boss(999000);
+        EntityOldEcho old = (EntityOldEcho) boss(200000);
         for (int i = 1; i <= 66; i++) {
             invoke(
                 com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryEvents.class,
@@ -180,7 +186,7 @@ public final class EndgameCombatContracts {
     private void fight(int maximum, boolean direct) throws Exception {
         EntityEncounterBase boss = boss(maximum);
         if (!direct) {
-            float expected = maximum == 100000 ? 0 : maximum == 9999000 ? 4096 : 20;
+            float expected = maximum == 50000 ? 0 : maximum == 500000 ? 4096 : 20;
             if (expected == 4096) check(boss.attackEntityFrom(bolt(), expected), "court first phase accepts bolts");
             else projectile(boss);
             boss = reload(boss, save(boss));
@@ -261,32 +267,33 @@ public final class EndgameCombatContracts {
     }
 
     private void legacy() throws Exception {
-        for (int maximum : new int[] { 100000, 160000, 999000 }) {
+        for (int[] row : new int[][] { { 50000, 100000, 2400 }, { 60000, 160000, 2000 }, { 200000, 999000, 900 },
+            { 500000, 9999000, 0 } }) {
+            int maximum = row[0];
             EntityEncounterBase entity = boss(maximum);
-            int old = maximum == 100000 ? 2400 : maximum == 160000 ? 2000 : 900;
-            NBTTagCompound previous = oldSave(entity, maximum == 999000 ? maximum : maximum / 2, 12345);
-            previous.setInteger("echoVitality", 1);
-            float expected = maximum == 999000 ? 12345 : 24690;
-            EntityEncounterBase migrated = reload(entity, previous);
-            check(
-                migrated.getHealth() == expected && reload(migrated, save(migrated)).getHealth() == expected,
-                "one migration from previous release " + maximum);
-            for (int eighth = 1; eighth <= 8; eighth++) {
-                NBTTagCompound n = oldSave(entity, old, old * eighth / 8F);
-                n.removeTag("echoVitality");
-                n.setInteger("echoSkill", 2);
-                n.setInteger("echoSkillTicks", 45);
-                EntityOldEcho restored = (EntityOldEcho) reload(entity, n);
-                check(restored.getMaxHealth() == maximum, "restore old base " + maximum);
-                check(restored.getHealth() == maximum * eighth / 8F, "legacy echo progress " + maximum);
-                check(restored.getSkillId() == 0 && restored.getSkillTicks() == 0, "discard invisible echo cast");
-                check(reload(restored, save(restored)).getHealth() == restored.getHealth(), "one migration only");
+            for (int schema = row[2] == 0 ? 2 : 0; schema <= 2; schema++) {
+                int old = schema == 0 ? row[2] : schema == 1 && maximum != 200000 ? row[1] / 2 : row[1];
+                for (int eighth = 0; eighth <= 8; eighth++) {
+                    NBTTagCompound n = oldSave(entity, old, old * eighth / 8F);
+                    if (schema == 0) n.removeTag("echoVitality");
+                    else n.setInteger("echoVitality", schema);
+                    n.setInteger("echoSkill", 2);
+                    n.setInteger("echoSkillTicks", 45);
+                    EntityOldEcho restored = (EntityOldEcho) reload(entity, n);
+                    check(restored.getMaxHealth() == maximum, "restore old base " + maximum);
+                    check(restored.getHealth() == maximum * eighth / 8F, "legacy echo progress " + maximum);
+                    check(restored.getSkillId() == 0 && restored.getSkillTicks() == 0, "discard invisible echo cast");
+                    if (schema == 2) check(restored.posY == entity.posY, "no second duel relocation");
+                    check(reload(restored, save(restored)).getHealth() == restored.getHealth(), "one migration only");
+                }
             }
         }
-        EntityEncounterBase king = boss(240000);
-        int[][] cases = { { 0, 1000, 250, 3, 90000 }, { 3, 3000, 1500, 2, 180000 }, { 4, 3000, 2700, 1, 210000 },
-            { 4, 3000, 2400, 2, 180000 }, { 4, 3000, 1600, 3, 120000 }, { 4, 3000, 800, 4, 60000 },
-            { 5, 120000, 120000, 1, 240000 }, { 5, 120000, 67435, 2, 134870 }, { 5, 120000, 15000, 4, 30000 } };
+        EntityEncounterBase king = boss(80000);
+        int[][] cases = { { 0, 1000, 250, 3, 30000 }, { 3, 3000, 1500, 2, 60000 }, { 4, 3000, 2700, 1, 70000 },
+            { 4, 3000, 2400, 2, 60000 }, { 4, 3000, 1600, 3, 40000 }, { 4, 3000, 800, 4, 20000 },
+            { 5, 120000, 120000, 1, 80000 }, { 5, 120000, 67434, 2, 44956 }, { 5, 120000, 15000, 4, 10000 },
+            { 6, 240000, 240000, 1, 80000 }, { 6, 240000, 180000, 2, 60000 }, { 6, 240000, 120000, 3, 40000 },
+            { 6, 240000, 60000, 4, 20000 }, { 6, 240000, 0, 4, 0 } };
         for (int[] old : cases) {
             NBTTagCompound n = oldSave(king, old[1], old[2]);
             if (old[0] == 0) n.removeTag("healthSchema");
@@ -298,7 +305,7 @@ public final class EndgameCombatContracts {
             EntitySilentKing restored = (EntitySilentKing) reload(king, n);
             check(restored.getHealth() == old[4] && phase(restored) == old[3], "king old phase " + old[2]);
             check(
-                restored.getMaxHealth() == 240000 && reload(restored, save(restored)).getHealth() == old[4],
+                restored.getMaxHealth() == 80000 && reload(restored, save(restored)).getHealth() == old[4],
                 "king migration idempotent");
             check(restored.getSkillId() == 0 && restored.getMeteorTicks() < 0, "discard invisible king cast");
         }
@@ -333,7 +340,7 @@ public final class EndgameCombatContracts {
         story.restoreDemonstrationTimeline(220);
         check(story.getDemonstrationStage() == 2 && story.getHealth() == 0 && story.deathTime == 20, "scripted exit");
         check(!save(story).getBoolean("echoDeathRecorded"), "story cannot publish a defeat");
-        EntityOldEcho challenge = (EntityOldEcho) boss(999000);
+        EntityOldEcho challenge = (EntityOldEcho) boss(200000);
         check(
             !challenge.prepareControlledAntimeme() && !challenge.tickDemonstration()
                 && !challenge.beginDemonstrationDeath()
@@ -374,25 +381,25 @@ public final class EndgameCombatContracts {
     }
 
     private void countermeasures() throws Exception {
-        for (int maximum : new int[] { 100000, 160000, 240000, 999000, 9999000 }) {
+        for (int maximum : new int[] { 50000, 60000, 80000, 200000, 500000 }) {
             EntityEncounterBase target = boss(maximum);
             float before = target.getHealth();
             DamageSource sword = new EntityDamageSource("infinity", player).setDamageBypassesArmor();
             check(target.attackEntityFrom(sword, Float.MAX_VALUE), "sword hit " + maximum);
-            check(before - target.getHealth() == (maximum == 9999000 ? 200 : 500), "sword clamp " + maximum);
+            check(before - target.getHealth() == (maximum == 500000 ? 200 : 500), "sword clamp " + maximum);
         }
-        EntityEncounterBase foundry = boss(100000);
-        EntityEncounterBase control = boss(100000);
+        EntityEncounterBase foundry = boss(50000);
+        EntityEncounterBase control = boss(50000);
         check(
             control.attackEntityFrom(melee(), 500)
                 && foundry.attackEntityFrom(new DamageSource("explosion").setExplosion(), 500)
-                && 100000 - foundry.getHealth() == 2 * (100000 - control.getHealth()),
+                && 50000 - foundry.getHealth() == 2 * (50000 - control.getHealth()),
             "explosions double damage through foundry plating");
-        EntityOldEcho court = (EntityOldEcho) boss(9999000);
+        EntityOldEcho court = (EntityOldEcho) boss(500000);
         check("天外神庭".equals(court.getCustomNameTag()), "the active Court has its own name");
         player.setPosition(76, 40, 0);
         check(
-            court.attackEntityFrom(bolt(), 8192) && court.getHealth() == 9999000 - 8192,
+            court.attackEntityFrom(bolt(), 8192) && court.getHealth() == 500000 - 8192,
             "court accepts aimed bolts across its own attack range");
         player.setPosition(0, 40, 1);
         String[] types = { "arrow", "bolt", "dart" };
@@ -469,8 +476,8 @@ public final class EndgameCombatContracts {
             "unowned nodes cannot bypass player protections");
         for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
             EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, kind, kind.damage, 25, 0);
-            EntityOldEcho hive = (EntityOldEcho) boss(160000);
-            EntityOldEcho foundry = (EntityOldEcho) boss(100000);
+            EntityOldEcho hive = (EntityOldEcho) boss(60000);
+            EntityOldEcho foundry = (EntityOldEcho) boss(50000);
             int base = kind == WeaponKind.LM12 ? 4 : kind == WeaponKind.T20 ? 20 : 24;
             check(kind.damage == base, "base damage " + kind);
             for (EntityOldEcho target : new EntityOldEcho[] { hive, foundry }) {
@@ -504,10 +511,10 @@ public final class EndgameCombatContracts {
         check(
             core.dotDamage() == 4 && core.explosionDamage(false) == 40 && core.explosionDamage(true) == 10,
             "1017 damage");
-        EntityOldEcho target = (EntityOldEcho) boss(999000);
+        EntityOldEcho target = (EntityOldEcho) boss(200000);
         WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         check(
-            beam.hit(target, 720) && target.getHealth() == 995400 && target.isConvulsing() && !target.hasReactorScar(),
+            beam.hit(target, 720) && target.getHealth() == 196400 && target.isConvulsing() && !target.hasReactorScar(),
             "1225 accepted with no IC2 scar");
     }
 
@@ -553,8 +560,8 @@ public final class EndgameCombatContracts {
         cell.stackSize = 4;
         player.setPosition(-25, 41, .5);
         player.rotationYaw = -90;
-        EntityOldEcho near = (EntityOldEcho) boss(999000);
-        EntityOldEcho far = (EntityOldEcho) boss(999000);
+        EntityOldEcho near = (EntityOldEcho) boss(200000);
+        EntityOldEcho far = (EntityOldEcho) boss(200000);
         near.setPosition(-12, 40, 0);
         far.setPosition(15, 40, 0);
         world.loadedEntityList.add(near);
@@ -562,19 +569,19 @@ public final class EndgameCombatContracts {
         set(world, "wall", true);
         check(
             fire(gun, 1, cell) != null && cell.stackSize == 3
-                && near.getHealth() == 995400
-                && far.getHealth() == 999000,
+                && near.getHealth() == 196400
+                && far.getHealth() == 200000,
             "beam stops at the first solid wall");
         player.setPosition(-.25, 41, .5);
         check(
             fire(gun, 1, null) == null && fire(gun, 0, cell) == null
                 && cell.stackSize == 3
-                && far.getHealth() == 999000,
+                && far.getHealth() == 200000,
             "eye to muzzle obstacle blocks both modes");
         player.setPosition(-25, 41, .5);
         set(world, "wall", false);
         check(
-            fire(gun, 1, null) != null && near.getHealth() == 991800 && far.getHealth() == 995400,
+            fire(gun, 1, null) != null && near.getHealth() == 192800 && far.getHealth() == 196400,
             "beam pierces mobs, including targets still in hurt resistance");
         check(
             fire(gun, 0, cell) != null && cell.stackSize == 2 && WeaponController.beamRemaining(gun, 0) == 120,
@@ -588,7 +595,7 @@ public final class EndgameCombatContracts {
                 .incrementTotalWorldTime(i);
             field.onUpdate();
             check(
-                near.getHealth() == 991800 - 1050 * (i / 5) && far.getHealth() == 995400,
+                near.getHealth() == Math.max(150000, 192800 - 1050 * (i / 5)) && far.getHealth() == 196400,
                 "actual spherical field pulse " + i);
             if (i == 85) {
                 NBTTagCompound saved = new NBTTagCompound();
@@ -596,7 +603,7 @@ public final class EndgameCombatContracts {
                 field = new EntityContainmentField(world);
                 field.readFromNBT(saved);
                 field.onUpdate();
-                check(field.age() == 85 && near.getHealth() == 991800 - 1050 * 17, "reload cannot duplicate a pulse");
+                check(field.age() == 85 && near.getHealth() == 192800 - 1050 * 17, "reload cannot duplicate a pulse");
                 ByteBuf bytes = Unpooled.buffer();
                 field.writeSpawnData(bytes);
                 EntityContainmentField copy = new EntityContainmentField(world);
@@ -613,7 +620,7 @@ public final class EndgameCombatContracts {
         world.getWorldInfo()
             .incrementTotalWorldTime(800);
         field.onUpdate();
-        check(field.isDead && near.getHealth() == 991800 - 1050 * 48, "no catch-up damage after chunk unload");
+        check(field.isDead && near.getHealth() == 150000 && lock(near) == 60, "no catch-up damage after chunk unload");
         set(world, "wall", true);
         player.setPosition(-.25, 41, .5);
         check(
@@ -648,7 +655,7 @@ public final class EndgameCombatContracts {
     }
 
     private void court() throws Exception {
-        EntityOldEcho owner = (EntityOldEcho) boss(9999000);
+        EntityOldEcho owner = (EntityOldEcho) boss(500000);
         CourtCombat court = (CourtCombat) get(owner, "court");
         owner.provokeCourt();
         owner.provokeCourt();
@@ -697,10 +704,10 @@ public final class EndgameCombatContracts {
         }
         DamageSource beam = new EntityDamageSource("gtsr.radiation", player);
         DamageSource blast = new DamageSource("nuke").setExplosion();
-        EntityOldEcho victim = (EntityOldEcho) boss(999000);
+        EntityOldEcho victim = (EntityOldEcho) boss(200000);
         check(!victim.reactorStrike(blast, 80, 0) && !victim.hasReactorScar(), "no damage, no retaliation");
         check(
-            victim.attackEntityFrom(beam, 100) && victim.getHealth() == 998500
+            victim.attackEntityFrom(beam, 100) && victim.getHealth() == 199500
                 && victim.isConvulsing()
                 && !victim.hasReactorScar(),
             "weapon radiation staggers without a reactor scar");
@@ -717,7 +724,7 @@ public final class EndgameCombatContracts {
             victim.resistsConvulsion() && victim.attackEntityFrom(beam, 100) && !victim.isConvulsing(),
             "an active resistance window defeats fresh convulsions");
         check(
-            victim.reactorStrike(blast, 25, 3) && victim.hasReactorScar() && victim.getHealth() == 898100,
+            victim.reactorStrike(blast, 25, 3) && victim.hasReactorScar() && victim.getHealth() == 179000,
             "medium reactor strike and scar");
         victim = (EntityOldEcho) reload(victim, save(victim));
         check(victim.hasReactorScar(), "scar survives save");
@@ -732,6 +739,33 @@ public final class EndgameCombatContracts {
             victim.resistsConvulsion() && victim.attackEntityFrom(beam, 100) && !victim.isConvulsing(),
             "last form never convulses");
         check(victim.reactorStrike(blast, 60, 1) && !victim.isEntityAlive(), "last-stage execution");
+    }
+
+    /** A partly visited tree must retain its original layout and every kill, including the sign bit. */
+    private static void courtLayouts() {
+        for (int version = 2; version <= ForgottenLakeEncounterData.CURRENT_LAYOUT; version++) {
+            int size = version == 2 ? 16 : 32;
+            ForgottenLakeEncounterData ledger = new ForgottenLakeEncounterData();
+            ledger.registerLayout(LAKE, version);
+            for (int index = size - 1; index >= 0; index--) {
+                check(!ledger.kingReady(LAKE), "king before all guards");
+                ledger.guardDied(LAKE, index);
+                ledger.guardDied(LAKE, index);
+                NBTTagCompound saved = new NBTTagCompound();
+                ledger.writeToNBT(saved);
+                ledger = new ForgottenLakeEncounterData();
+                ledger.readFromNBT(saved);
+                ledger.registerLayout(LAKE, ForgottenLakeEncounterData.CURRENT_LAYOUT);
+                check(ledger.layoutVersion(LAKE) == version && ledger.remaining(LAKE) == index, "layout changed");
+                for (int room = 0; room < 8; room++) {
+                    int first = ledger.guardIndex(LAKE, room, 0);
+                    check(ledger.platformCleared(LAKE, room) == (first >= index), "wrong room cleared");
+                }
+            }
+            check(ledger.kingReady(LAKE) && ledger.allGuardsDead(LAKE), "final soldier");
+            ledger.kingDied(LAKE);
+            check(!ledger.kingReady(LAKE), "king revived on revisit");
+        }
     }
 
     private void recovery() throws Exception {
@@ -757,28 +791,117 @@ public final class EndgameCombatContracts {
         data.registerLayout(LAKE, 3);
         check(!king.awakenForMission(), "court gate");
         data.completeKingMission(LAKE);
+        long departure = 5000;
+        world.getWorldInfo()
+            .incrementTotalWorldTime(departure);
         check(king.awakenForMission() && king.getHealth() == 1, "court awakens");
         for (int i = 0; i < 200; i++) {
+            if (i == 0 || i == 107) {
+                NBTTagCompound old = oldSave(king, 240000, 1 + 239999F * i / 200);
+                old.setInteger("healthSchema", 6);
+                // This fixture saves entity-specific NBT only. Keep the native UUID that owns the live guards.
+                king.readEntityFromNBT(old);
+                check(king.getHealth() == 1 + 79999F * i / 200, "king migration restores awakening clock");
+            }
             check(!king.attackEntityFrom(melee(), 1), "king awakening is protected");
             tick(king);
         }
-        check(king.getEncounterState() == EntitySilentKing.ACTIVE && king.getHealth() == 240000, "court active");
+        check(king.getEncounterState() == EntitySilentKing.ACTIVE && king.getHealth() == 80000, "court active");
         king.setHealth(0);
         check(king.getGuardCount() > 0 && king.getGuardCount() <= 8, "bounded live guard shield");
         world.loadedEntityList.remove(player);
+        // Unload the king with the court empty. The native save preserves the owner UUID and the last visit.
+        NBTTagCompound saved = new NBTTagCompound();
+        king.writeToNBT(saved);
         world.getWorldInfo()
-            .incrementTotalWorldTime(1200);
+            .incrementTotalWorldTime(departure + 1199);
+        king = new EntitySilentKing(world);
+        king.readFromNBT(saved);
+        world.loadedEntityList.add(king);
+        tick(king);
+        check(
+            king.getEncounterState() == EntitySilentKing.ACTIVE && phase(king) == 2 && king.getGuardCount() > 0,
+            "shield survives 1199 ticks away across reload");
+        world.getWorldInfo()
+            .incrementTotalWorldTime(departure + 1200);
         tick(king);
         check(
             king.getEncounterState() == EntitySilentKing.RECOVERING && phase(king) == 1
                 && lock(king) == 0
                 && king.getGuardCount() == 0
-                && king.getHealth() == 240000,
+                && king.getHealth() == 80000,
             "abandoned encounter reset");
+        player.setPosition(25, 40, 0);
+        world.loadedEntityList.add(player);
+        tick(king);
+        SceneBossSignal scene = EncounterProgress.nativeScene(world, LAKE);
+        check(
+            king.getEncounterState() == EntitySilentKing.RECOVERING && scene.entity == king.getEntityId()
+                && scene.state == 0
+                && scene.score() == 0,
+            "returning behind the throne outside 24 blocks leaves the court quiet");
+        player.setPosition(-24, 40, 0);
+        tick(king);
+        check(
+            king.getEncounterState() == EntitySilentKing.AWAKENING && king.getHealth() == 1
+                && EncounterProgress.nativeScene(world, LAKE).state == 1,
+            "returning at 24 blocks restarts ordinary awakening");
+    }
+
+    private void courtUnderpass() throws Exception {
+        int ax = 16, az = -16, y0 = 72, height = 133;
+        String id = ForgottenLakeEncounterStructure.encounterId(world, ax, az);
+        ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(world);
+        data.registerLayout(id, 4);
+        data.registerBounds(id, ax, az, y0, y0 + height + 16, 160);
+        for (int i = 0; i < 32; i++) data.guardDied(id, i);
+        check(data.kingReady(id), "all eight rooms cleared before testing the underpass");
+        int[] t = ForgottenLakeEncounterStructure.throne(ax, az, y0, height);
+        EntitySilentKing king = new EntitySilentKing(world);
+        king.initialize(id, -1, t[0] + .5, t[1], t[2] + .5);
+        king.setHomeYaw(ForgottenLakeEncounterStructure.KING_YAW);
+        world.loadedEntityList.add(king);
+
+        // At height 133 the west spiral landing passes inside the 24-block sphere below the sealed deck.
+        player.setPosition(king.posX - 23, t[1] - 5, king.posZ);
+        tick(king);
+        check(king.getEncounterState() == EntitySilentKing.DORMANT, "west underpass cannot wake the king");
+        player.setPosition(king.posX - 24, t[1], king.posZ);
+        tick(king);
+        check(king.getEncounterState() == EntitySilentKing.AWAKENING, "west deck wakes the king at 24 blocks");
+        for (int i = 0; i < EntitySilentKing.AWAKENING_TICKS; i++) tick(king);
+        check(king.getEncounterState() == EntitySilentKing.ACTIVE, "court active above the spiral");
+
+        Challenger below = allocate(Challenger.class);
+        below.init(world);
+        below.setPosition(king.posX + 24, t[1] - 5, king.posZ);
+        world.playerEntities.add(below);
+        world.loadedEntityList.add(below);
+        // Keep the lower player closer. Observe the first lock after the rear timer would have expired.
+        player.setPosition(king.posX - 32, t[1], king.posZ);
+        set(king, "nextSkill", 201);
+        for (int i = 0; i < 201; i++) tick(king);
+        check(
+            save(king).getTagList("rearTicks", 10)
+                .tagCount() == 0 && !king.isCondemned(below) && !king.isEnraged(),
+            "east underpass never accrues rear time");
+        Set<?> warned = (Set<?>) get(king, "warned");
+        check(
+            king.getSkillId() != 0 && (double) get(king, "echoX") == player.posX
+                && warned.contains(player)
+                && !warned.contains(below),
+            "only the challenger on the deck is targeted and warned");
+        below.setPosition(king.posX + 7, t[1], king.posZ);
+        tick(king);
+        NBTTagList rear = save(king).getTagList("rearTicks", 10);
+        check(
+            rear.tagCount() == 1 && rear.getCompoundTagAt(0)
+                .getInteger("ticks") == 1,
+            "first tick on the east deck starts the rear timer");
     }
 
     private void shield() throws Exception {
-        EntitySilentKing king = (EntitySilentKing) boss(240000);
+        EntitySilentKing king = (EntitySilentKing) boss(80000);
         king.setHealth(0);
         NBTTagCompound n = save(king);
         n.setInteger("lockTicks", Integer.MAX_VALUE);
@@ -804,7 +927,7 @@ public final class EndgameCombatContracts {
     }
 
     private void kingRiposte() throws Exception {
-        EntitySilentKing king = (EntitySilentKing) boss(240000);
+        EntitySilentKing king = (EntitySilentKing) boss(80000);
         king.setHealth(0);
         for (int i = 0; i < 60; i++) tick(king);
         invoke(
@@ -835,7 +958,7 @@ public final class EndgameCombatContracts {
     }
 
     private void bones() throws Exception {
-        EntityEncounterBase echo = boss(100000);
+        EntityEncounterBase echo = boss(50000);
         projectile(echo);
         NBTTagCompound corrupted = save(echo);
         corrupted.setInteger("industrialBonesTicks", Integer.MAX_VALUE);
@@ -858,7 +981,7 @@ public final class EndgameCombatContracts {
     }
 
     private void watcher() throws Exception {
-        for (int maximum : new int[] { 100000, 160000, 999000, 240000, 9999000 }) {
+        for (int maximum : new int[] { 50000, 60000, 200000, 80000, 500000 }) {
             EntityEncounterBase boss = boss(maximum);
             for (int phase = 2; phase <= 4; phase++) {
                 int floor = maximum / 4 * (5 - phase);

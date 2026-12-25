@@ -108,6 +108,7 @@ public final class TestLabCatalog {
         // Slots address physical stations in existing TestLab worlds. Append new stations.
         tasks.add(new TestLabIsotopeIndustry());
         tasks.addAll(TestLabRecoveryRestart.cases("entangler"));
+        tasks.add(new TestLabRoyalCourt());
         return Collections.unmodifiableList(tasks);
     }
 

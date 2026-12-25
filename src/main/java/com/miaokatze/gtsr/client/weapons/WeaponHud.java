@@ -17,10 +17,11 @@ import com.miaokatze.miaokatzecore.client.firearm.FirearmHud;
 final class WeaponHud {
 
     private static final int WHITE = 0xfffbed, ORANGE = 0xffad39, RED = 0xff5549, BLUE = 0x77ccff;
+    private static final int TACTICAL = 2;
     private WeaponKind held;
     private Snapshot previous;
     private FirearmHud hud;
-    private String reload, reloadKey;
+    private String mode, ammo, reload;
     private final FirearmHud.Warning warning = new FirearmHud.Warning();
     private Alert alert = Alert.NONE;
     private long hitTick = -100;
@@ -30,6 +31,8 @@ final class WeaponHud {
         LOW,
         EMPTY,
         LOAD,
+        RESERVE,
+        NO_RESERVE,
         HOT,
         BEAM
     }
@@ -37,6 +40,7 @@ final class WeaponHud {
     void clear() {
         held = null;
         previous = null;
+        hud = null;
         hitTick = -100;
         alert = Alert.NONE;
         warning.clear();
@@ -75,7 +79,10 @@ final class WeaponHud {
         }
         if (state.reloadTicks > 0 || state.inFlight || state.remoteTicks > 0) return Alert.NONE;
         if (state.magazine == 0) return state.reserve > 0 ? Alert.LOAD : Alert.EMPTY;
-        return state.magazine <= WeaponMode.capacity(kind, state.mode) / 5 ? Alert.LOW : Alert.NONE;
+        int capacity = WeaponMode.capacity(kind, state.mode);
+        if (state.magazine <= capacity / 5) return Alert.LOW;
+        int spare = spare(kind, state);
+        return spare == 0 ? Alert.NO_RESERVE : spare <= capacity ? Alert.RESERVE : Alert.NONE;
     }
 
     static int rpm(WeaponKind kind, Snapshot state) {
@@ -92,20 +99,40 @@ final class WeaponHud {
         return StatCollector.translateToLocal("gtsr.weapon." + key);
     }
 
-    private static String hint(String key) {
+    static String hint(String key) {
         return key.isEmpty() ? "" : "[" + key + "] ";
+    }
+
+    static boolean showReload(WeaponKind kind, Snapshot state) {
+        return kind != WeaponKind.CONTAINMENT && state.reloadTicks == 0
+            && !state.inFlight
+            && state.remoteTicks == 0
+            && state.magazine <= WeaponMode.capacity(kind, state.mode) / 5
+            && spare(kind, state) > 0;
+    }
+
+    static boolean sameReadout(WeaponKind kind, Snapshot old, Snapshot state) {
+        return old != null && old.mode == state.mode
+            && old.ammoType == state.ammoType
+            && old.alternateAmmo == state.alternateAmmo
+            && old.magazine == state.magazine
+            && old.reserve == state.reserve
+            && rpm(kind, old) == rpm(kind, state);
     }
 
     void update(EntityPlayer player, WeaponKind kind, Snapshot state, long tick) {
         if (state == null || state.kind != kind.id
             || state.magazine < 0
             || state.reserve < 0
+            || state.magazine > WeaponMode.capacity(kind, state.mode)
+            || state.ammoType != 0 && state.ammoType != 1
             || state.mode != WeaponMode.mode(kind, state.mode)) {
             clear();
             return;
         }
-        if (held != kind) clear();
-        if (state.hit && state != previous) hitTick = tick;
+        if (held != kind || previous.mode != state.mode || previous.ammoType != state.ammoType) clear();
+        if (state == previous) return;
+        if (state.hit) hitTick = tick;
         Alert next = alert(kind, state);
         if (next != alert) {
             alert = next;
@@ -114,22 +141,20 @@ final class WeaponHud {
         }
         Snapshot old = previous;
         previous = state;
-        int rate = rpm(kind, state);
-        if (old != null && old.mode == state.mode
-            && old.ammoType == state.ammoType
-            && old.magazine == state.magazine
-            && old.reserve == state.reserve
-            && rpm(kind, old) == rate) return;
-        held = kind;
+        if (sameReadout(kind, old, state)) return;
         boolean direct = kind == WeaponKind.CONTAINMENT;
-        String mode = hint(WeaponKeys.current.modeLabel()) + label("mode." + modeName(kind, state.mode));
-        String ammo = (direct ? "" : hint(WeaponKeys.current.ammoLabel()))
-            + label("ammo." + ammoName(kind, state.ammoType));
-        int capacity = WeaponMode.capacity(kind, state.mode);
-        int spare = spare(kind, state);
-        reloadKey = WeaponKeys.current.reloadLabel();
-        reload = !direct && spare > 0 && state.magazine == 0 && !reloadKey.isEmpty() ? hint(reloadKey) + label("reload")
-            : "";
+        // Opening controls or language settings clears this panel. Never scan the binding list per shot.
+        if (old == null) {
+            held = kind;
+            mode = hint(WeaponKeys.current.modeLabel()) + label("mode." + modeName(kind, state.mode));
+            String key = direct ? "" : WeaponKeys.current.reloadLabel();
+            reload = key.isEmpty() ? "" : hint(key) + label("reload");
+        }
+        if (old == null || old.alternateAmmo != state.alternateAmmo) {
+            String key = direct || !state.alternateAmmo ? "" : WeaponKeys.current.ammoLabel();
+            ammo = hint(key) + label("ammo." + ammoName(kind, state.ammoType));
+        }
+        int rate = rpm(kind, state);
         String speed = rate == 0 ? "" : rate + " RPM";
         hud = new FirearmHud(
             player.getHeldItem()
@@ -138,16 +163,23 @@ final class WeaponHud {
             ammo,
             speed,
             label("stock"),
-            capacity,
+            WeaponMode.capacity(kind, state.mode),
             state.magazine,
-            spare,
+            spare(kind, state),
             direct);
+        if (!direct) hud.layout(TACTICAL, 1, null, null, null, false);
+    }
+
+    static boolean showWarning(Snapshot state, float focus) {
+        return state.reloadTicks == 0 && focus < .5f;
     }
 
     void center(int x, int y, Snapshot state, float focus, float age, long tick, float partial) {
-        if (state == null || state.reloadTicks <= 0) FirearmHud.crosshair(x, y, focus, age);
+        // Five bare sights keep the center dot under focus. GTMD clears the warning lane halfway through ADS.
+        if (state == null || state != previous || state.reloadTicks == 0) FirearmHud.crosshair(x, y, focus, age);
         if (held == null || state != previous) return;
         FirearmHud.hit(x, y, tick - hitTick + partial, 1);
+        if (!showWarning(state, focus)) return;
         float active = warning.age(tick, partial);
         if (active >= FirearmHud.Warning.DURATION) return;
         String text = switch (alert) {
@@ -155,25 +187,27 @@ final class WeaponHud {
             case BEAM -> label("beam_end");
             case LOW -> label("low");
             case EMPTY -> StatCollector.translateToLocal("miaokatzecore.firearm.empty");
-            case LOAD -> label("reload");
+            case LOAD -> label("empty_magazine");
+            case RESERVE -> StatCollector.translateToLocal("miaokatzecore.firearm.reserve");
+            case NO_RESERVE -> StatCollector.translateToLocal("miaokatzecore.firearm.none");
             default -> "";
         };
         FirearmHud.alert(
             x,
             y,
-            FirearmHud.gap(focus, age),
+            FirearmHud.gap(focus, age) + 4,
             active,
             text,
-            alert == Alert.LOAD ? reloadKey : "",
-            alert == Alert.LOW || alert == Alert.LOAD ? ORANGE : RED);
+            "",
+            alert == Alert.LOW || alert == Alert.LOAD || alert == Alert.RESERVE ? ORANGE : RED);
     }
 
     void draw(Minecraft mc, int width, int height, Snapshot state, float elapsed, float partial) {
-        if (held == null || held.id != state.kind) return;
+        if (held == null || state != previous) return;
         hud.draw(mc, width, height, state.overheated);
         if (state.reloadTicks > 0) {
             hud.reload(label("reloading"), PortableWeaponClient.reloadProgress(mc.thePlayer, partial));
-        } else if (!reload.isEmpty() && !state.inFlight && state.remoteTicks == 0) hud.hint(reload);
+        } else if (!reload.isEmpty() && showReload(held, state)) hud.hint(reload);
         if (held == WeaponKind.SINGULARITY) {
             if (state.inFlight) hud.hint(label("detonate"));
             else if (state.remoteTicks - elapsed > 40) hud.hint(label("fuse"));

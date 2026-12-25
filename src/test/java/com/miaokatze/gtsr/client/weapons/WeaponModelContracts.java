@@ -234,12 +234,13 @@ public final class WeaponModelContracts {
             float transfer = WeaponMotion.transfer(reload);
             check(transfer >= last && transfer <= 1, "one-way transfer clock");
             last = transfer;
-            if (transfer > 0 && transfer < 1) {
+            if (WeaponMotion.feedOffset(WeaponKind.T20, reload).xCoord < 0)
                 check(WeaponMotion.cover(reload) == -64, "feed clears raised cover");
+            if (transfer > 0 && transfer < 1) {
                 Vec3 slide = WeaponPose.attachmentOffset(WeaponKind.QLZ04, "magazine", transfer);
                 check(slide.zCoord == 0 && slide.yCoord <= 0 && slide.xCoord < 0, "side withdrawal between seats");
                 for (boolean drum : new boolean[] { true, false }) {
-                    Vec3 grip = slide.addVector(drum ? -.19 : -.123, WeaponMotion.DRUM_Y, .130);
+                    Vec3 grip = slide.addVector(drum ? -.212 : -.123, WeaponMotion.DRUM_Y, .130);
                     Vec3 hand = WeaponMotion.feedHand(WeaponKind.QLZ04, drum, reload);
                     check(grip.squareDistanceTo(hand) < 1e-10, "hand follows outer feed face");
                 }

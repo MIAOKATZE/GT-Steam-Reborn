@@ -39,7 +39,23 @@ public final class RemasterSpawnerRenderer extends TileEntitySpecialRenderer {
         TileRemasterNode node = (TileRemasterNode) tile;
         if (FictionPedestalRenderer.render(node, x, y, z, partial)) return;
         double distanceSq = x * x + y * y + z * z;
-        if (distanceSq >= 32 * 32 || !"spawner".equals(node.role) || node.getWorldObj() == null) return;
+        if (distanceSq >= 32 * 32 || node.getWorldObj() == null) return;
+        if (node.isBeeSpawner()) {
+            // An open amber spindle, without a seal, quota or recharge indicator.
+            double time = node.getWorldObj()
+                .getTotalWorldTime() + partial;
+            try (GlScope scope = new GlScope()) {
+                GL11.glTranslated(x + .5, y, z + .5);
+                SealGlyphs.begin();
+                double alpha = SealGlyphs.fade(distanceSq);
+                SealGlyphs.spindle(time * .026, .5 + .06 * Math.sin(time * .07), .24, 0xFFAE64, alpha);
+                SealGlyphs.tint(0xFFF4C8, alpha);
+                SealGlyphs.flat(SealGlyphs.OPEN, time * .012, 1.02, .22);
+                SealGlyphs.end();
+            }
+            return;
+        }
+        if (!"spawner".equals(node.role)) return;
         Dial dial = dials.get(node);
         if (dial == null || !dial.source.equals(node.display)) {
             dial = new Dial(node.display);

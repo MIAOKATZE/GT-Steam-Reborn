@@ -68,31 +68,40 @@ public final class PortableWeaponPlayerPose {
         WeaponKind kind = PortableWeapons.kind(p.getHeldItem());
         if (kind == null) return;
         float partial = PortableWeaponClient.renderPartialTicks();
-        Vec3 right = WeaponPose.localGrip(), left = leftHand(p, kind, partial);
+        Vec3 right = WeaponPose.localGrip();
         if (kind == WeaponKind.SINGULARITY) {
             Vec3 offset = WeaponPose.singularityReloadBody(PortableWeaponClient.reloadProgress(p, partial));
             right = right.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
         }
-        aimArm(model.bipedRightArm, p, kind, partial, right);
-        if (leftActive(p, kind, partial)) aimArm(model.bipedLeftArm, p, kind, partial, left);
+        WeaponPose.Physical pose = WeaponPose.physical(p, kind, partial);
+        aimArm(model.bipedRightArm, p, pose, partial, right);
+        if (leftActive(p, kind, partial)) aimArm(model.bipedLeftArm, p, pose, partial, leftHand(p, kind, partial));
         model.aimedBow = false;
     }
 
     private static boolean leftActive(EntityPlayer p, WeaponKind kind, float partial) {
-        return kind == WeaponKind.SINGULARITY ? PortableWeaponClient.remoteProgress(p, partial) > 0
-            : PortableWeaponClient.reloadProgress(p, partial) > 0;
+        if (kind == WeaponKind.SINGULARITY) return PortableWeaponClient.remoteProgress(p, partial) > 0;
+        return kind != WeaponKind.CONTAINMENT || ContainmentModel.cellAge(p, partial) < 15;
     }
 
     static Vec3 leftHand(EntityPlayer p, WeaponKind kind, float partial) {
-        float progress = PortableWeaponClient.reloadProgress(p, partial);
         if (kind == WeaponKind.SINGULARITY)
             return WeaponPose.remoteHand(PortableWeaponClient.remoteProgress(p, partial));
+        if (kind == WeaponKind.CONTAINMENT) {
+            float age = ContainmentModel.cellAge(p, partial);
+            float reach = WeaponMotion.ease(age / 2) - WeaponMotion.ease((age - 12) / 3);
+            Vec3 travel = ContainmentModel.cellOffset(ContainmentModel.cellTravel(age));
+            return travel.addVector(-1.05 + .755 * reach, -.20 + .15 * reach, .50 - .343 * reach);
+        }
         Snapshot state = PortableWeaponClient.snapshot(p);
-        return WeaponMotion.feedHand(kind, state != null && state.mode == WeaponMode.DRUM, progress);
+        return WeaponMotion.feedHand(
+            kind,
+            state != null && state.mode == WeaponMode.DRUM,
+            PortableWeaponClient.reloadProgress(p, partial));
     }
 
-    private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponKind kind, float partial, Vec3 local) {
-        Vec3 hand = WeaponPose.modelPoint(p, kind, partial, local.xCoord, local.yCoord, local.zCoord);
+    private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponPose.Physical pose, float partial, Vec3 local) {
+        Vec3 hand = pose.modelPoint(local.xCoord, local.yCoord, local.zCoord);
         double yaw = Math.toRadians(WeaponPose.yaw(p, partial));
         double x = hand.xCoord - (p.prevPosX + (p.posX - p.prevPosX) * partial);
         double z = hand.zCoord - (p.prevPosZ + (p.posZ - p.prevPosZ) * partial);
@@ -128,21 +137,18 @@ public final class PortableWeaponPlayerPose {
                 Vec3 offset = WeaponPose.singularityReloadBody(PortableWeaponClient.reloadProgress(p, partial));
                 grip = grip.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
             }
-            if (kind != WeaponKind.SINGULARITY) {
-                float reach = WeaponMotion.reach(PortableWeaponClient.reloadProgress(p, partial));
-                // Palm rests against the outer lower face instead of burying the feed in the sleeve.
-                support = support
-                    .addVector((kind == WeaponKind.LM12 ? -.045 : -.084) * reach, -.105 * reach, .028 * reach);
-            }
             boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
                 == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-            boolean loading = leftActive(p, kind, partial);
-            for (int side = 0; side < (loading ? 2 : 1); side++) {
+            boolean supporting = leftActive(p, kind, partial);
+            for (int side = 0; side < (supporting ? 2 : 1); side++) {
                 Vec3 shoulder = view.point(Vec3.createVectorHelper(side == 0 ? .46 : -1.28, -.10, .98));
                 Vec3 hand = view.point(side == 0 ? grip : support);
                 Vec3 elbow = view.point(
                     side == 0 ? Vec3.createVectorHelper(.58, -.04, .395)
-                        : Vec3.createVectorHelper(support.xCoord * .5 - .83, support.yCoord - .24, .6));
+                        : Vec3.createVectorHelper(
+                            support.xCoord * .5 - .83,
+                            support.yCoord - .24,
+                            kind == WeaponKind.SINGULARITY ? .6 : Math.min(.60, support.zCoord + .43)));
                 segment(shoulder, elbow, side != 0, false, modern, r);
                 segment(elbow, hand, side != 0, true, modern, r);
             }

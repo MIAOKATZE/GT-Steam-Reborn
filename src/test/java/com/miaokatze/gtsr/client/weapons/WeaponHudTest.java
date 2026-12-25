@@ -7,15 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
-import net.minecraft.client.settings.KeyBinding;
-
 import org.junit.jupiter.api.Test;
-import org.lwjgl.input.Keyboard;
 
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
@@ -25,53 +20,61 @@ import com.miaokatze.miaokatzecore.client.firearm.FirearmHud;
 class WeaponHudTest {
 
     @Test
-    void sharedBindingsFollowMouseRebindsAndConsumeOnlyTheirOwnClicks() {
-        KeyBinding reload = new KeyBinding("key.tacz.reload", Keyboard.KEY_R, "key.categories.tacz");
-        KeyBinding mode = new KeyBinding("key.tacz.fire_mode", Keyboard.KEY_B, "key.categories.tacz");
-        KeyBinding terminal = new KeyBinding("key.gtswn.terminal_wheel", Keyboard.KEY_C, "gtswn");
-        List<KeyBinding> added = new ArrayList<>();
-        WeaponKeys keys = new WeaponKeys(new KeyBinding[] { terminal, reload, mode }, added::add, false);
-        assertEquals(2, added.size());
-        assertEquals(",", keys.modeLabel());
-        KeyBinding.onTick(Keyboard.KEY_C);
-        assertEquals(0, keys.press(Keyboard.KEY_C, false, false));
-        assertTrue(terminal.isPressed());
-        KeyBinding.onTick(Keyboard.KEY_B);
-        assertEquals(WeaponKeys.MODE, keys.press(Keyboard.KEY_B, false, false));
-        assertFalse(mode.isPressed());
-        assertEquals(WeaponKeys.MODE, keys.press(Keyboard.KEY_COMMA, false, false));
-        mode.setKeyCode(-97);
-        reload.setKeyCode(-96);
-        assertEquals(0, keys.press(Keyboard.KEY_B, false, false));
-        assertEquals(0, keys.press(Keyboard.KEY_R, false, false));
-        assertEquals(WeaponKeys.MODE, keys.press(-97, false, false));
-        assertEquals(WeaponKeys.RELOAD, keys.press(-96, false, false));
-        assertEquals(WeaponKeys.AMMO, keys.press(-96, true, false));
+    void ammoAvailabilityAndModeInvalidateThePanelEvenWithoutFiring() {
+        Snapshot old = new Snapshot(), next = new Snapshot();
+        assertTrue(WeaponHud.sameReadout(WeaponKind.T20, old, next));
+        next.alternateAmmo = true;
+        assertFalse(WeaponHud.sameReadout(WeaponKind.T20, old, next));
+        old.alternateAmmo = true;
+        next.mode = WeaponMode.ALTERNATE;
+        assertFalse(WeaponHud.sameReadout(WeaponKind.T20, old, next));
+        old.mode = next.mode;
+        next.ammoType = 1;
+        assertFalse(WeaponHud.sameReadout(WeaponKind.T20, old, next));
+        assertEquals("", WeaponHud.hint(""));
+        assertEquals("[Alt+Mouse 4] ", WeaponHud.hint("Alt+Mouse 4"));
     }
 
     @Test
-    void standaloneOptionsCannotRestoreLegacyCOrV() {
-        List<KeyBinding> added = new ArrayList<>();
-        WeaponKeys keys = new WeaponKeys(new KeyBinding[0], added::add, false);
-        assertEquals(3, added.size());
-        for (KeyBinding key : added) {
-            assertFalse("key.gtsr.weapon.mode".equals(key.getKeyDescription()));
-            assertFalse("key.gtsr.weapon.switch".equals(key.getKeyDescription()));
+    void activeBeltNeverCountsAsSpareOrOffersToReloadItself() {
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            Snapshot state = new Snapshot();
+            int low = kind.capacity / 5;
+            for (int rounds = 1; rounds <= kind.capacity; rounds++) {
+                state.magazine = state.reserve = rounds;
+                assertFalse(WeaponHud.showReload(kind, state));
+                assertEquals(
+                    rounds <= low ? WeaponHud.Alert.LOW : WeaponHud.Alert.NO_RESERVE,
+                    WeaponHud.alert(kind, state));
+                state.reserve += kind.capacity;
+                assertEquals(rounds <= low, WeaponHud.showReload(kind, state));
+                assertEquals(
+                    rounds <= low ? WeaponHud.Alert.LOW : WeaponHud.Alert.RESERVE,
+                    WeaponHud.alert(kind, state));
+                state.reserve++;
+                assertEquals(rounds <= low ? WeaponHud.Alert.LOW : WeaponHud.Alert.NONE, WeaponHud.alert(kind, state));
+            }
         }
-        assertEquals(0, keys.press(Keyboard.KEY_C, false, false));
-        assertEquals(0, keys.press(Keyboard.KEY_V, false, false));
-        assertEquals(WeaponKeys.MODE, keys.press(Keyboard.KEY_COMMA, false, false));
-        assertEquals(WeaponKeys.RELOAD, keys.press(Keyboard.KEY_R, false, false));
-        assertEquals(WeaponKeys.AMMO, keys.press(Keyboard.KEY_R, true, false));
-        added.get(2)
-            .setKeyCode(-98);
-        assertEquals(WeaponKeys.AMMO, keys.press(-98, false, false));
-        assertEquals(WeaponKeys.RELOAD, keys.press(Keyboard.KEY_R, true, false));
-        for (KeyBinding key : added) key.setKeyCode(0);
-        assertEquals(0, keys.press(0, false, false));
-        assertEquals("", keys.modeLabel());
-        assertEquals("", keys.ammoLabel());
-        assertEquals("", keys.reloadLabel());
+    }
+
+    @Test
+    void focusAndReloadKeepTextOutOfTheSight() {
+        Snapshot state = new Snapshot();
+        state.reserve = 1;
+        assertTrue(WeaponHud.showWarning(state, .49f));
+        assertFalse(WeaponHud.showWarning(state, .5f));
+        assertFalse(WeaponHud.showWarning(state, 1));
+        assertTrue(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
+        assertFalse(WeaponHud.showReload(WeaponKind.CONTAINMENT, state));
+        state.inFlight = true;
+        assertFalse(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
+        state.inFlight = false;
+        state.remoteTicks = 1;
+        assertFalse(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
+        state.remoteTicks = 0;
+        state.reloadTicks = 1;
+        assertFalse(WeaponHud.showWarning(state, 0));
+        assertFalse(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
     }
 
     @Test
@@ -167,6 +170,14 @@ class WeaponHudTest {
             hud.update(null, kind, state, 0);
             hud.draw(null, 0, 0, state, 0, 0);
             state.reserve = 0;
+            state.magazine = kind.capacity + 1;
+            hud.update(null, kind, state, 0);
+            hud.draw(null, 0, 0, state, 0, 0);
+            state.magazine = 0;
+            state.ammoType = -1;
+            hud.update(null, kind, state, 0);
+            hud.draw(null, 0, 0, state, 0, 0);
+            state.ammoType = 0;
             state.kind = -1;
             hud.update(null, kind, state, 0);
             hud.draw(null, 0, 0, state, 0, 0);

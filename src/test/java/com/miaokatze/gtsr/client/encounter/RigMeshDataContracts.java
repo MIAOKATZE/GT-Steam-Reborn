@@ -300,6 +300,16 @@ public final class RigMeshDataContracts {
         repository.onResourceManagerReload(null);
         RigAsset restored = repository.get("test");
         check(restored.triangles == 3 && restored.hasClip("idle") && reads[0] == 4, "default restored");
+        String bones = "{\"groups\":[{\"name\":\"first\"},{\"name\":\"second\"},{\"name\":\"eye__glow\"}],"
+            + "\"animations\":{}";
+        for (String lights : new String[] { null, "[]", "[\"second\"]" }) {
+            String json = bones + (lights == null ? "" : ",\"emissive_groups\":" + lights) + "}";
+            pack.put(base + "rig_animation.json", json.getBytes(StandardCharsets.UTF_8));
+            repository.onResourceManagerReload(null);
+            RigAsset reloaded = repository.get("test");
+            check(reloaded.isEmissive("eye__glow") == !"[]".equals(lights), "An empty list clears legacy glow");
+            check(reloaded.isEmissive("second") == "[\"second\"]".equals(lights), "Explicit emissive bone");
+        }
     }
 
     private static void formClock() {
@@ -427,7 +437,16 @@ public final class RigMeshDataContracts {
             check(!asset.visible(endPart, "attack", 12, 120), code + " inherits closed parent");
             check(asset.visible(endPart, "attack", 12, 180), code + " terminal part survives skill change");
         }
-        if (code.equals("dc-10")) check(!asset.visible("astrolabe_0", "spawn", 0, 0), "Dormant throne");
+        if (code.equals("dc-10")) {
+            check(!asset.visible("astrolabe_0", "spawn", 0, 0), "Dormant throne");
+            for (String bone : asset.groups.keySet())
+                check(!asset.isEmissive(bone), "Throne uses world light: " + bone);
+            for (String ring : Arrays.asList("vacuum_ring_0", "vacuum_ring_1")) {
+                check(!asset.visible(ring, "idle", 0, 0), "Clear robe at rest");
+                check(!asset.visible(ring, "royal_shock", 22, 0), "Clear robe during the palm strike");
+                check(asset.visible(ring, "sound_vacuum", 31, 0), "Vacuum has its own pair of rings");
+            }
+        }
         if (code.equals("do-02")) {
             for (String name : asset.groups.keySet()) {
                 check(

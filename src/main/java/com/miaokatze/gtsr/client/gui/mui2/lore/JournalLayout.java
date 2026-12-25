@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.gui.mui2.lore;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
 
@@ -306,6 +307,11 @@ final class JournalLayout {
             .size() * lineHeight;
     }
 
+    /** A shadow pass ending in an open underline would also underline the start of the foreground pass. */
+    static String closeUnderline(String line) {
+        return line.lastIndexOf("§n") > line.lastIndexOf("§r") ? line + "§r" : line;
+    }
+
     /** Use the font's formatted continuation lines for both measurement and drawing, with room below each underline. */
     private final class Paragraph extends TextWidget<Paragraph> {
 
@@ -313,7 +319,8 @@ final class JournalLayout {
 
         private Paragraph(String text, int width) {
             super(IKey.str(text));
-            lines = wrap.apply(text, Math.max(10, width - (rowShadow ? 2 : 1)));
+            lines = new ArrayList<>(wrap.apply(text, Math.max(10, width - (rowShadow ? 2 : 1))));
+            lines.replaceAll(JournalLayout::closeUnderline);
         }
 
         @Override

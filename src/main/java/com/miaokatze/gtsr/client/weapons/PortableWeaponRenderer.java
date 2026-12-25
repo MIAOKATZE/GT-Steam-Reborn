@@ -168,7 +168,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         }
         String key = kind.modelKey;
         part(key, "body");
-        float fire = PortableWeaponClient.boltTravel(player, kind, partial);
+        float fire = WeaponMotion.recoil(kind, PortableWeaponClient.shotAge(player, partial));
         GL11.glPushMatrix();
         try {
             if (kind == WeaponKind.LM12) {
@@ -178,7 +178,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 GL11.glTranslatef(0, -y, 0);
             }
             part(key, "barrel");
-            if (player != null) renderHeat(kind, player);
+            if (state != null && kind != WeaponKind.QLZ04) renderHeat(kind, state);
         } finally {
             GL11.glPopMatrix();
         }
@@ -204,7 +204,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             part(key, "magazine");
             GL11.glPushMatrix();
             try {
-                float hinge = kind == WeaponKind.T20 ? .106F : .093F;
+                float hinge = WeaponMotion.hinge(kind);
                 GL11.glTranslatef(-.14F, hinge, 0);
                 GL11.glRotatef(WeaponMotion.cover(reload), 0, 0, 1);
                 GL11.glTranslatef(.14F, -hinge, 0);
@@ -216,18 +216,21 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         GL11.glPushMatrix();
         try {
             String feed = launcher ? "magazine" : "belt";
-            Vec3 offset = WeaponPose.attachmentOffset(kind, feed, WeaponMotion.transfer(reload));
+            Vec3 offset = WeaponMotion.feedOffset(kind, reload);
             GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
             if (launcher && mode == WeaponMode.DRUM) {
                 part(key, "cradle");
-                float age = PortableWeaponClient.shotAge(player, partial);
-                float rotation = state == null ? 0 : WeaponMotion.drum(state.magazine, age);
+                float rotation = PortableWeaponClient.drumAngle(player, partial);
                 GL11.glTranslatef(WeaponMotion.DRUM_X, WeaponMotion.DRUM_Y, 0);
                 GL11.glRotatef(rotation, 0, 0, 1);
                 GL11.glTranslatef(-WeaponMotion.DRUM_X, -WeaponMotion.DRUM_Y, 0);
                 part(key, "drum");
             } else {
-                if (!launcher && reload <= 0) GL11.glTranslatef(.014F * fire, .006F * fire, 0);
+                if (!launcher && reload <= 0) {
+                    // The 20 mm belt has twice the link pitch. Keep the bottom round in the hopper.
+                    float travel = (kind == WeaponKind.T20 ? .024F : .011F) * fire;
+                    GL11.glTranslatef(travel, .16F * travel, 0);
+                }
                 part(key, feed);
             }
         } finally {
@@ -235,10 +238,9 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         }
     }
 
-    private static void renderHeat(WeaponKind kind, EntityPlayer player) {
-        Snapshot snapshot = PortableWeaponClient.snapshot(player);
-        float h = snapshot == null ? 0 : Math.max(0, Math.min(1, snapshot.heat));
-        if (h <= 0 || kind == WeaponKind.QLZ04) return;
+    private static void renderHeat(WeaponKind kind, Snapshot snapshot) {
+        float h = WeaponMotion.heat(snapshot.heat, snapshot.overheated);
+        if (h <= 0) return;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             Minecraft.getMinecraft()
@@ -251,7 +253,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             GL11.glDepthMask(false);
             GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
             GL11.glPolygonOffset(-1, -1);
-            GL11.glColor4f(.65F * h, .65F * .18F * h, .65F * .05F * h, 1);
+            GL11.glColor4f(h, h * (snapshot.overheated ? .3F : .18F), .05F * h, 1);
             part(kind.modelKey + "_heat", "barrel");
         } finally {
             GL11.glPopAttrib();

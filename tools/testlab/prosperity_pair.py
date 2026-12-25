@@ -6,8 +6,11 @@ Without --execute, validate the local launch inputs only. Evidence goes in <evid
 from __future__ import annotations
 
 import argparse
+from array import array
 from contextlib import ExitStack, contextmanager
+from functools import cache
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -37,8 +40,41 @@ ACTORS = {name: str(uuid.UUID(bytes=hashlib.md5(("OfflinePlayer:" + name).encode
           for name in ("GtsrPilot", "GtsrWatch")}
 TGREG = "config/TGregworks.cfg"
 STARTUP = 600
+TREE_STEPS = {"tree": range(70, 91), "tree-focus": (70, *range(81, 87), 90)}
+FIRE_STEPS = (101, 103, 105, 108, 111, 113, 115)
+WAVE_HELPER = WORKSPACE / "GT-Monolithic-Dominion/tools/test-client/av_capture/wave_output.py"
+PAIR_LANES = ("all", "guns", "boss", *TREE_STEPS)
 # Reproduces late GT ore generation at the 37-block radiation target on an ordinary stone floor.
 RANGE_SEED = "-2335762560064843289"
+
+
+class PairRemote(remote.Remote):
+    """Retry interrupted mailbox reads within their original deadline. Never replay a command with side effects."""
+    receipt_paths = ()
+
+    def bind_run(self, run):
+        root = self.root / "runs" / remote.exact_id(run)
+        self.receipt_paths = {str(root / name) for name in (
+            "ready.json", "closed.json", "server/report.json", "server/court.json")}
+
+    def ssh(self, command_args, **options):
+        if (options.get("check") is not False or options.get("timeout") != 12 or len(command_args) != 3
+                or command_args[:2] != ["cat", "--"] or command_args[2] not in self.receipt_paths):
+            return super().ssh(command_args, **options)
+        deadline = time.monotonic() + options["timeout"]
+        result = super().ssh(command_args, **options)
+        for delay in (1, 2, 3):
+            if (result.returncode != 255 or not re.search(
+                    r"connection (closed|reset|timed out)|broken pipe", result.stderr or "", re.I)
+                    or time.monotonic() + delay >= deadline):
+                break
+            print("Interrupted TestLab receipt read, retrying same path", file=sys.stderr, flush=True)
+            time.sleep(delay)
+            options["timeout"] = deadline - time.monotonic()
+            if options["timeout"] <= 0:
+                break
+            result = super().ssh(command_args, **options)
+        return result
 
 
 def material_ids(data):
@@ -83,7 +119,7 @@ def align_materials(path, server, output):
     require(after == server, "TGregworks material-ID mismatch after isolated merge")
 
 
-def stage(source, profile, artifacts, replaced, server):
+def stage(source, profile, artifacts, replaced, server, music):
     """Copy runtime inputs only. No links, accounts, player data, logs, or existing worlds."""
     profile.mkdir()
     directories = ["config", "mods", "scripts", "falsepattern"]
@@ -119,7 +155,7 @@ def stage(source, profile, artifacts, replaced, server):
         # 1.7.10 stores (degrees - 70) / 40 in options.txt.
         (profile / "options.txt").write_text(
             "fullscreen:false\npauseOnLostFocus:false\nguiScale:2\nlang:zh_CN\nrenderDistance:5\n"
-            "fov:0.0\nmaxFps:30\nenableVsync:false\nsoundCategory_master:1.0\nsoundCategory_music:1.0\n",
+            f"fov:0.0\nmaxFps:30\nenableVsync:false\nsoundCategory_master:1.0\nsoundCategory_music:{int(music)}.0\n",
             encoding="ascii")
 
 
@@ -135,7 +171,7 @@ def lease(item, private, output, run, active, cleanup):
 
 
 @contextmanager
-def profiles(item, private, output, run, artifacts, children, cleanup, *, server=False):
+def profiles(item, private, output, run, artifacts, children, cleanup, *, server=False, music=True):
     source = item["_path"]
     private = host.unredirected(private)
     require(not private.exists() and not host.recovery_pending(item), "Profile exists or recovery is pending")
@@ -159,7 +195,7 @@ def profiles(item, private, output, run, artifacts, children, cleanup, *, server
             names = ["dedicated"] if server else ACTORS
             copies = {name: private / name for name in names}
             for folder in copies.values():
-                stage(source, folder, artifacts, replaced, server)
+                stage(source, folder, artifacts, replaced, server, music)
             yield copies, owner, lock
         finally:
             require(not active() and host.unredirected(private) == private
@@ -179,8 +215,10 @@ def common_flags(args, output, profile):
             f"-Dmiaotest.host.timeoutMillis={args.timeout * 1000}"]
 
 
-def server_settings(source, root, world):
+def server_settings(source, root, world, *, court=False):
     props = host.properties(source / "server.properties")
+    if court:
+        props["view-distance"] = "3"
     port = int(props["server-port"])
     require(1024 < port <= 65535, "Invalid registered server port")
     props.update({"level-name": world.name, "level-seed": RANGE_SEED, "online-mode": "false", "server-ip": "127.0.0.1",
@@ -199,14 +237,23 @@ def stopped(lock, run):
 
 def server_process(args, directory, item, copies, owner, lock, children, state):
     root, output = copies["dedicated"], directory / "server"
+    native = args.lane == "tree-server"
+    if native:
+        for change in preparation.changes(root, "gtsr", physical=True):
+            path = host.unredirected(change["path"])
+            require(path.is_relative_to(root / "config"), "Unexpected server preparation path")
+            preparation.apply_config(path, change, path.read_bytes() if path.is_file() else None)
     world = client_qa.create_world(root, args.run)
-    port = server_settings(item["_path"], root, world)
+    port = server_settings(item["_path"], root, world, court=native)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", port))
     command = [str(host.require_java26(item["server_java"])), "-Xms1G", *common_flags(args, output, root),
                "-Djava.awt.headless=true", "-Duser.language=en", "-Dmiaotest.host.environment=true",
                f"-Dmiaotest.host.worldPath={world}", f"-Dgtsr.testlab.raid.world={world}",
                "@java9args.txt", "-jar", "lwjgl3ify-forgePatches.jar", "nogui"]
+    if native:
+        # This dedicated-only run uses the ordinary command queue. No TCP actors or raid step driver.
+        command = [flag for flag in command if not flag.startswith("-Dgtsr.testlab.raid.")]
     path = output / "stdout.log"
     with path.open("wb") as log, path.open("rb") as reader:
         state["availableBytes"] = host.require_memory()
@@ -223,11 +270,23 @@ def server_process(args, directory, item, copies, owner, lock, children, state):
                     return
                 require(not stopped(lock, args.run), "Linux lease cancellation requested")
                 require(proc.poll() is None, "Dedicated server JVM exited early")
+                if ready and native:
+                    result = world / "gtsr-testlab/latest.json"
+                    if result.is_file() and not (output / "court.json").exists():
+                        try:
+                            receipt = host.read(result)
+                        except json.JSONDecodeError:
+                            continue
+                        if receipt.get("state") != "RUNNING":
+                            host.write(output / "court.json", {"runId": args.run, "business": receipt})
                 if not ready:
                     line = reader.readline()
                     if b"/fml confirm" in line:
                         raise RuntimeError("Dedicated server waiting for /fml confirm")
                     if b"Done (" in line:
+                        if native:
+                            proc.stdin.write(b"gtsrtest run prosperity.royal_court\n")
+                            proc.stdin.flush()
                         _, mapping = material_ids((root / TGREG).read_text(encoding="utf-8-sig"))
                         host.write(directory / "ready.json", {"runId": args.run, "port": port,
                                    "materials": mapping, "instance": str(item["_path"]), "artifacts": state["artifacts"]})
@@ -290,17 +349,26 @@ def check_report(value, run, name):
     require(value.get("actor") == name and value.get("step") == 255, f"{name}: wrong actor or unfinished run")
 
 
+def check_tree_server(case):
+    results = case.get("results", [])
+    require(case.get("requested") == "prosperity.royal_court" and case.get("outcome") == "PASS"
+            and len(results) == 1 and results[0].get("id") == case["requested"]
+            and results[0].get("status") == "PASS" and results[0].get("details", {}).get("flankLanes") == 2,
+            "Expected a cleared court with both flank lanes: " + str(case)[:1400])
+
+
 def check_pair(receipts, run, lane):
     """Compare independent observations after collection. RaidSync carries only the step number."""
+    require(lane in PAIR_LANES, f"Unexpected pair lane {lane}")
     fields = {1: "", 255: ""}
-    if lane != "boss":
+    if lane in ("guns", "all"):
         for step in range(100, 117):
             fields[step] = "stage serial shots magazine reserve mode"
-            if step in (101, 103, 105, 108, 111, 113, 115):
+            if step in FIRE_STEPS:
                 fields[step] += " target hpAfter"
             if step in (106, 107, 109):
                 fields[step] += " refunded"
-    if lane != "guns":
+    if lane in ("boss", "all"):
         for step in range(10, 43):
             live = 11 <= step <= 17 or 21 <= step <= 27 or 31 <= step <= 35 or 37 <= step <= 40
             fields[step] = "entity kind hp max layers phase" if live else ""
@@ -308,6 +376,9 @@ def check_pair(receipts, run, lane):
             fields[step] = "stage entity kind layers departedEntity scene" if step % 5 == 4 else (
                 "stage entity kind site uuid state phase max" + ("" if step % 5 == 1 else " hp layers"))
 
+    if lane in TREE_STEPS:
+        for step in TREE_STEPS[lane]:
+            fields[step] = "phase layers" if 82 <= step <= 85 else ""
     server = receipts["server"]
     expected = {f"step-{step}" for step in fields}
     for name in ("server", *ACTORS):
@@ -327,6 +398,12 @@ def check_pair(receipts, run, lane):
         for step, keys in fields.items():
             key = f"step-{step}"
             row = receipt[key]
+            if lane == "tree-focus" and step in (70, 81, 90):
+                light = row.get("blockLight")
+                require(type(light) is int and (9 if step == 90 else 0) <= light <= 15,
+                        f"{name} {key}: invalid blockLight {light!r}")
+                if name != "server":
+                    require(row.get("nightVision") is (name == "GtsrWatch"), f"{name} {key}: wrong nightVision")
             for field in keys.split():
                 value = server[key].get(field)
                 require(value is not None and type(row.get(field)) is type(value) and row[field] == value,
@@ -340,7 +417,7 @@ def check_pair(receipts, run, lane):
                 role = "pilot" if name == "GtsrPilot" else "watch"
                 require(row["world"] == server[key][role][0], f"{name} {key}: dimension mismatch")
 
-    if lane != "boss":
+    if lane in ("guns", "all"):
         # The box is never swapped. A mode transition must return the unspent rounds before reloading.
         total = 60
         for step, mode, capacity in ((104, 0, 12), (105, 0, 12), (106, 1, 12),
@@ -357,17 +434,200 @@ def check_pair(receipts, run, lane):
             total -= shots
             require((row["mode"], row["magazine"]) == (mode, capacity - shots)
                     and row["magazine"] + row["reserve"] == total, f"step-{step}: QLZ04 ammo imbalance")
-    if lane != "guns":
+    if lane in ("boss", "all"):
         pulse = server["step-32"]
         require(all(pulse.get(k) is True for k in ("nativeRays", "glassIntact", "scar"))
-                and pulse["before"] - pulse["after"] == 99900, "step-32: IC2 protection or damage mismatch")
+                and pulse["before"] == 200000 and pulse["after"] == 180000, "step-32: IC2 protection or damage mismatch")
         for step, role in ((13, "pilot"), (23, "watch")):
             row = server[f"step-{step}"]
             x, y, z = row["spawn"]
             require(row["atRespawn"][:4] == [row[role][0], x + .5, y, z + .5], f"step-{step}: wrong respawn")
             require(server[f"step-{step + 1}"]["escapeDimension"] == 0, f"step-{step + 1}: no overworld escape")
         require(server["step-36"]["binding"] == server["step-37"]["binding"], "Retaliation changed binding")
+    if lane == "tree":
+        remaining = 32
+        for room, guards in enumerate((3, 4, 5, 4, 3, 4, 5, 4)):
+            row = server[f"step-{73+room}"]
+            remaining -= guards
+            require(0 <= row.get("entryRadius", -1) <= 10, f"Room {room + 1} cleared from outside")
+            require(row["cleared"] is True and row.get("remaining") == remaining,
+                    f"Room {room + 1} still sealed or wrong guard count")
+        require(all(receipt["step-87"].get("room") == 8 for receipt in receipts.values()),
+                "Root lamp did not return both actors to the last room")
+        for name in ACTORS:
+            elapsed = receipts[name]["step-87"].get("returnMs")
+            require(type(elapsed) is int and 0 < elapsed < 240000, f"Missing return time for {name}")
+        require(server["step-88"].get("disconnected") is True and
+                all(receipts[name]["step-88"].get("rejoined") is True for name in ("server", "GtsrWatch")),
+                "step-88: missing Watch reconnect")
+        death = server["step-89"]
+        at = death.get("atRespawn")
+        require(death.get("died") == "GtsrPilot" and death.get("respawned") is True
+                and isinstance(at, list) and len(at) == 5 and type(at[0]) is int and at[0] == 0
+                and all(type(v) in (int, float) and math.isfinite(v) for v in at[1:]) and at[4] > 0,
+                "step-89: missing Pilot death or invalid server respawn")
+        for name, count in (("GtsrPilot", 1), ("GtsrWatch", 0)):
+            observed = receipts[name]["step-89"].get("respawns")
+            require(type(observed) is int and observed == count, f"{name} step-89: wrong respawn count")
+    if lane in TREE_STEPS:
+        require(server["step-70"]["layout"] == 4, "Wrong court layout")
+        for n in range(82, 86):
+            row = server[f"step-{n}"]
+            require(row["phase"] == n - 81 and row["layers"] == (86 - n) * 20, "Wrong royal phase")
+            require(all(v[f"step-{n}"].get("skill", 0) > 0 for v in receipts.values()), "No royal cast")
+        aim = receipts["GtsrWatch"]["step-84"]
+        skill, tick, focus = (aim.get(k) for k in ("aimSkill", "aimTick", "focusProgress"))
+        # Use this camera's own cast. The third phase opens with Edict (impact 19), otherwise sample before 14.
+        require(type(skill) is int and 1 <= skill <= 9 and skill == aim["skill"]
+                and type(tick) is int and 0 < tick < (19 if skill == 9 else 14)
+                and type(focus) in (int, float) and .9 <= focus <= 1 and aim.get("focusing") is True
+                and aim.get("particleSetting") == 2 and aim.get("weapon") == "T20"
+                and type(aim.get("shotSerial")) is int and aim["shotSerial"] == 0,
+                "GtsrWatch step-84: missing pre-impact T20 aim at minimum particles")
+        vault = server["step-86"]
+        require(type(vault.get("crowns")) is int and vault["crowns"] == 1
+                and vault.get("credited") == 2 and vault.get("gate") is True,
+                "Wrong king credit, crown or vault gate")
+        require(vault.get("unsealed") == 9 and receipts["GtsrWatch"]["step-86"].get("clicked") == 9
+                and len(vault.get("stacks", [])) == 9 and all(n > 0 for n in vault["stacks"]),
+                "Incomplete royal treasury")
+        for name in ACTORS:
+            returned = receipts[name]["step-90"]
+            require(returned.get("sceneCleared") is True and returned.get("opened") == 9,
+                    f"{name} step-90: stale court scene or vault")
+        revisit = server["step-90"]
+        require(revisit.get("emptyVault") == 9 and revisit.get("credited") == vault["credited"]
+                and type(revisit.get("crowns")) is int and revisit["crowns"] == vault["crowns"],
+                "step-90: vault contents, credit or crown count changed on return")
     return server["tgregworks.ids"]
+
+
+@cache
+def openal():
+    """Only recording clients need GTMD's OpenAL helper. Keep the Linux worker independent."""
+    require(WAVE_HELPER.is_file(), f"--record requires the GTMD capture helper at {WAVE_HELPER}")
+    spec = importlib.util.spec_from_file_location("wave_output", WAVE_HELPER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_gun_audio(folder, frames):
+    """Read the finalized OpenAL mix. Byte cursors can lag rendered frames by one output buffer."""
+    wave = host.unredirected(folder / "game.wav")
+    rate, align, start, size = openal().wave_data(wave)
+    require(rate == 48000 and align == 4 and size, f"{folder.name}: expected 48 kHz stereo PCM16")
+    windows = {}
+    with host.unredirected(folder / "film/audio.tsv").open(encoding="utf-8") as stream:
+        require(stream.readline().rstrip("\n") == "file\twallMs\twaveBytes", "Unexpected audio.tsv header")
+        previous = 0
+        for frame, line in zip(frames, stream, strict=True):
+            step, filename, timestamp = frame
+            name, wall, cursor = line.rstrip("\n").split("\t")
+            pos = int(cursor)
+            require((name, int(wall)) == (filename, timestamp) and previous <= pos <= start + size,
+                    f"{folder.name}: invalid sound clock at {filename}")
+            previous = pos
+            if step in FIRE_STEPS:
+                require(pos > start and (pos - start) % align == 0, f"{folder.name}: no PCM cursor at {filename}")
+                windows.setdefault(step, [pos, pos])[1] = pos
+    shots = {}
+    bps = rate * align
+    with wave.open("rb") as stream:
+        for step, (first, last) in windows.items():
+            begin, end = max(start, first - bps // 4), min(start + size, last + bps // 4)
+            stream.seek(begin)
+            samples = array("h", stream.read(end - begin))
+            if sys.byteorder != "little":
+                samples.byteswap()
+            shots[step] = {"fromMs": (first - start) * 1000 // bps, "toMs": (last - start) * 1000 // bps,
+                           "peak": max(map(abs, samples))}
+    # Dither alone can produce nonzero samples. A peak is not proof of a specific sound event.
+    require(any(row["peak"] > 32 for row in shots.values()), f"{folder.name}: silent firing windows")
+    return {"rate": rate, "seconds": size / bps, "frames": len(frames), "shots": shots}
+
+
+def check_film(output, receipts, lane):
+    """Check coverage after both writers have stopped. A frame per step doesn't establish continuity."""
+    from PIL import Image
+
+    guns = lane == "guns"
+    steps = set(range(100, 117)) if guns else {step for step in TREE_STEPS[lane] if step <= 87}
+    audio = {}
+    for actor in ACTORS:
+        status = receipts[actor].get("recording")
+        require(status == "DRAINED", f"{actor}: recording not confirmed ({status})")
+        index = host.unredirected(output / actor / "film/frames.tsv")
+        missing = set(FIRE_STEPS) if guns else steps.copy()
+        frames = []
+        previous = (-1, -1)
+        last_wall = step_start = 0
+        with index.open(encoding="utf-8") as stream:
+            require(stream.readline().rstrip("\n") == "clip\tstep\tms\ttick\tfile\tgain\twallMs",
+                    f"{actor}: unexpected frames.tsv header")
+            for line in stream:
+                clip, step, ms, tick, name, gain, wall = line.rstrip("\n").split("\t")
+                key = int(step), int(ms)
+                now = int(wall)
+                require(clip == step and key[0] in steps and 0 <= key[1] < 240000 and key > previous
+                        and name == f"{key[0]}-{key[1]}.jpg" and int(tick) >= 0
+                        and math.isfinite(float(gain)), f"{actor}: invalid frame {name}")
+                require(now >= last_wall and (key[0] == previous[0] or now > step_start),
+                        f"{actor}: reversed wall clock or ambiguous step start at {name}")
+                if key[0] != previous[0]:
+                    step_start = now
+                last_wall = now
+                jpg = index.parent / name
+                require(not jpg.is_symlink() and jpg.is_file() and jpg.stat().st_size > 0,
+                        f"{actor}: missing or empty frame {name}")
+                try:
+                    with Image.open(jpg, formats=["JPEG"]) as image:
+                        require(image.size == (960, 540), f"{actor}: unexpected frame dimensions {name}")
+                        image.load()
+                except OSError as exc:
+                    raise ValueError(f"{actor}: unreadable frame {name}") from exc
+                missing.discard(key[0])
+                if guns:
+                    frames.append((key[0], name, now))
+                previous = key
+        require(not missing, f"{actor}: no frames for steps {sorted(missing)}")
+        if guns:
+            audio[actor] = check_gun_audio(output / actor, frames)
+    return audio
+
+
+def check_aim_frame(folder):
+    from PIL import Image
+
+    # The ordinary end-of-step screenshot is taken later. Reject a relabelled copy.
+    def pixels(name):
+        path = host.unredirected(folder / name)
+        try:
+            with Image.open(path, formats=["PNG"]) as image:
+                require(image.width >= 960 and image.height >= 540, f"Wrong dimensions for {name}")
+                rgb = image.convert("RGB")
+                require(any(lo != hi for lo, hi in rgb.getextrema()), f"Blank {name}")
+                return image.size, hashlib.sha256(rgb.tobytes()).digest()
+        except OSError as exc:
+            raise ValueError(f"Unreadable {name}") from exc
+
+    size, aim = pixels("aim-84.png")
+    reference, end = pixels("step-84.png")
+    require(size == reference and aim != end, "Mismatched or duplicate aim-84.png")
+    return host.sha(folder / "aim-84.png")
+
+
+def check_results(args, output, state):
+    receipts = {name: host.read(output / name / "report.json") for name in ("server", *ACTORS)}
+    state["materialIds"] = check_pair(receipts, args.run, args.lane)
+    if args.lane in TREE_STEPS:
+        state["aimSha256"] = check_aim_frame(output / "GtsrWatch")
+    if getattr(args, "record", False) and (args.lane in TREE_STEPS or args.lane == "guns"):
+        state.update(business="PASS", recording="ERROR")
+        audio = check_film(output, receipts, args.lane)
+        if audio:
+            state["audio"] = audio
+        state["recording"] = "PASS"
 
 
 def wait_ready(box, lock):
@@ -403,7 +663,8 @@ def collect(box, cleanup):
 
 @contextmanager
 def dedicated(args, output, lock, state):
-    connection = remote.Remote.from_workspace(WORKSPACE)
+    connection = PairRemote.from_workspace(WORKSPACE)
+    connection.bind_run(args.run)
     directory = remote.make_run_dir(connection, args.run)
     box = remote.RemoteMailbox(connection, directory, output, args.run)
     unit = "codegt-testlab-gtsr-" + args.run
@@ -426,8 +687,11 @@ def dedicated(args, output, lock, state):
                 and ready["artifacts"] == state["artifacts"], "Wrong Linux server instance or artifacts")
         print("Linux dedicated ready, syncing materials", flush=True)
         host.write(output / "ready.json", ready)
-        with connection.forward(ready["port"]) as port:
-            yield box, port, ready["materials"]
+        if args.lane == "tree-server":
+            yield box, None, None
+        else:
+            with connection.forward(ready["port"]) as port:
+                yield box, port, ready["materials"]
     finally:
         try:
             if submitted:
@@ -469,7 +733,7 @@ def client_command(args, spec, actor, profile, output, port):
                 f"-Dgtsr.testlab.raid.actor={actor}", f"-Dgtsr.testlab.raid.port={port}",
                 "-Dmiaotest.host.remoteLinux=true", f"-Dmiaotest.host.actorUuid={ACTORS[actor]}",
                 f"-Dmiaotest.host.port={port}"]
-    if getattr(args, "record", False) and args.lane != "guns":
+    if getattr(args, "record", False):
         cmd.insert(1, "-Dgtsr.testlab.raid.record=true")
     return cmd
 
@@ -479,6 +743,8 @@ def start_client(stack, args, spec, actor, profile, output, port, children, clea
     desktop = f"MiaoHost-{actor}-{args.run}"
     env = dict(os.environ, APPDATA=str(profile / "AppData/Roaming"), LOCALAPPDATA=str(profile / "AppData/Local"),
                USERPROFILE=str(profile), TEMP=str(profile / "tmp"), TMP=str(profile / "tmp"), ALSOFT_DRIVERS="null")
+    if getattr(args, "record", False):
+        env.update(openal().wave_output(output))
     log = stack.enter_context((output / "stdout.log").open("wb"))
     api, handle, startup = host.create_private_desktop(desktop)
     record = cleanup[actor] = {}
@@ -551,6 +817,11 @@ def client_memory(box=None, lock=None):
 def clients(args, output, box, port, materials, spec, copies, children, lock, state):
     for name, profile in copies.items():
         align_materials(profile / TGREG, materials, output / name)
+        if args.lane in TREE_STEPS and getattr(args, "record", False):
+            hud = host.unredirected(profile / "config/InGameInfoXML.cfg")
+            if hud.is_file():
+                preparation.apply_config(hud, {"category": "general", "properties": {"ShowHUD": ("B", "false")}},
+                                         hud.read_bytes())
     state["availableBytes"] = client_memory(box, lock)
     with ExitStack() as stack:
         try:
@@ -577,12 +848,20 @@ def execute(args, item, spec, artifacts):
     print("Run evidence:", output, flush=True)
     children = {}
     try:
+        if args.lane == "tree-server":
+            state["actors"] = {}
+            with dedicated(args, output, output / "server.lock", state) as (box, _, _):
+                case = box.wait("server/court.json", args.timeout, terminal="closed.json")["business"]
+                check_tree_server(case)
+            require(state["cleanup"]["linux"]["status"] == "CLOSED", "Linux cleanup failed")
+            state["status"] = "PASS"
+            return 0
         client_memory()
-        with profiles(item, private, output, args.run, artifacts, children, state["cleanup"]) as (copies, _, lock):
+        with profiles(item, private, output, args.run, artifacts, children, state["cleanup"],
+                      music=args.lane != "guns") as (copies, _, lock):
             with dedicated(args, output, lock, state) as (box, port, materials):
                 clients(args, output, box, port, materials, spec, copies, children, lock, state)
-        receipts = {name: host.read(output / name / "report.json") for name in ("server", *ACTORS)}
-        state["materialIds"] = check_pair(receipts, args.run, args.lane)
+        check_results(args, output, state)
         state["status"] = "PASS"
     except Exception as exc:
         host.record_error(state, exc)
@@ -598,7 +877,7 @@ def main(argv=None):
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--run", type=uuid.UUID, default=uuid.uuid4())
-    parser.add_argument("--lane", choices=("all", "guns", "boss"), default="all")
+    parser.add_argument("--lane", choices=(*PAIR_LANES, "tree-server"), default="all")
     parser.add_argument("--timeout", type=int, default=1200, help="Client and fixture deadline in seconds")
     parser.add_argument("--record", action="store_true", help="Record bounded battle clips on both private clients")
     parser.add_argument("--execute", action="store_true", help="Launch the registered TestLab pair")
@@ -611,6 +890,8 @@ def main(argv=None):
         return serve(args)
     if not args.bundle or not args.evidence:
         parser.error("--bundle and --evidence are required")
+    if args.record and args.lane != "tree-server":
+        openal()
     require(os.name == "nt", "Private Windows desktops required")
     item = host.registered(host.REGISTRY, "gtsr", "client")
     require(item["_path"] == WORKSPACE / "Testlab/instances/GTSR/客户端/.minecraft", "Unexpected client registration")

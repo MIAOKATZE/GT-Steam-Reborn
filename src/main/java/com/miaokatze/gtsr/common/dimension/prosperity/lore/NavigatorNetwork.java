@@ -173,7 +173,7 @@ public final class NavigatorNetwork {
                 continue;
             }
             job.lookup.step();
-            if (job.lookup.done()) job.complete.accept(job.lookup.result());
+            if (job.lookup.done()) job.complete.accept(job.compass ? job.lookup.compassResult() : job.lookup.result());
             else ACTIVE.addLast(job);
         }
     }

@@ -3,74 +3,76 @@
 
 package com.miaokatze.gtsr.client.echo;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ChunkProviderClient;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
-import net.minecraft.util.IIcon;
-import net.minecraft.world.EnumSkyBlock;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.IChunkProvider;
 
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
+import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.miaokatzecore.api.animation.MiaoBlockMotion;
+import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionRenderer;
+import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 
-/** One impact owns its sampled atlas patches. All motion is evaluated against that impact's clock. */
+/** One snapshot of the paving per strike, including the king's windup and suspended floor. */
 final class ArenaSurface {
 
     static final int PROBES_PER_TICK = 80, MAX_TILES = 64;
-    static final int VERTICES = 4 + 24 + 24; // contact shadow, paving, detached chip
     private static final int RANGE = 48;
+    static final int DRIFT = 8;
+    static final int LOCKED = EntitySilentKing.METEOR_IMPACT_TICKS - EntitySilentKing.METEOR_TRACKING_TICKS;
+    // Across, along, height weight, delay. Alternate wings so smaller budgets preserve both silhouettes.
+    private static final double[][] RIDGES = { { -2, -2, .12, .25 }, { 2, 3, 0, .10 }, { -4, -1, 1, .58 },
+        { 4, 1, .98, .50 }, { -3, 1, .41, .31 }, { 3, -2, .58, .36 }, { -2, 2, .02, .05 }, { 2, -2, .32, .26 },
+        { -3, -1, .76, .18 }, { 3, 0, .54, .14 }, { -3, -2, .46, .47 }, { 2, -3, .09, .56 }, { -4, 0, .62, .69 },
+        { 4, -1, .80, .69 }, { -3, 2, .21, .51 }, { 3, 2, .32, .27 } };
     final Tile[] tiles;
-    final Style style;
+    int direction;
+    private final Style style;
+    private final int ordinary;
+    private double emittedAge = Double.NaN;
     int size, probes;
 
     ArenaSurface(Style style, int limit, int particles) {
         this.style = style;
-        int count = style == Style.FOUNDRY ? 36 : style == Style.HIVE ? 24 : 20;
-        tiles = new Tile[Math.min(limit, count >> particles)];
+        ordinary = (style == Style.FOUNDRY ? 36 : style == Style.HIVE ? 24 : 20) >> particles;
+        int count = style == Style.ROYAL ? Math.max(ordinary, RIDGES.length - 4 * particles) : ordinary;
+        tiles = new Tile[Math.min(limit, count)];
     }
 
-    void capture(WorldClient world, Entity eye, CombatEffects.Signal s, int skill) {
-        IChunkProvider provider = world.getChunkProvider();
-        if (!(provider instanceof ChunkProviderClient)) return;
-        scatter(s.geometry, s.sequence, s.duration, skill, eye.posX, eye.posY, eye.posZ, (x, y, z) -> {
-            // In 1.7.10 chunkExists on the client always succeeds. Its cache lookup returns an empty
-            // sentinel on a miss. Never call the equivalent method on a generating provider.
-            if (!provider.chunkExists(x >> 4, z >> 4)) return null;
-            Chunk chunk = provider.provideChunk(x >> 4, z >> 4);
-            return sample(chunk, x, y, z, world.skylightSubtracted);
-        });
-    }
-
-    static Tile sample(Chunk chunk, int x, double y, int z, int darkness) {
-        if (chunk == null || !chunk.isChunkLoaded || chunk.isEmpty()) return null;
-        int bx = x & 15, bz = z & 15;
-        for (int by = Math.min(255, (int) Math.floor(y + 1.99)); by >= Math.max(0, y - 6); by--) {
-            Block block = chunk.getBlock(bx, by, bz);
-            Material material = block.getMaterial();
-            if (material == Material.air) continue;
-            // Stop at the first obstruction. Looking through water, stairs or machinery exposes false floors.
-            if (by >= 255 || by + 1 > y + 1.99
-                || material.isLiquid()
-                || !block.isOpaqueCube()
-                || !block.renderAsNormalBlock()
-                || block.getRenderType() != 0) return null;
-            int meta = chunk.getBlockMetadata(bx, by, bz);
-            if (block.hasTileEntity(meta)) return null;
-            IIcon top = block.getIcon(1, meta), side = block.getIcon(2, meta);
-            if (top == null || side == null) return null;
-            int sky = chunk.getSavedLightValue(EnumSkyBlock.Sky, bx, by + 1, bz) - darkness;
-            int torch = chunk.getSavedLightValue(EnumSkyBlock.Block, bx, by + 1, bz);
-            return new Tile(x, by + 1, z, top, side, block.getRenderColor(meta), .5 + Math.max(sky, torch) / 30D);
+    void capture(WorldClient world, Entity eye, CombatEffects.Signal s, int skill, ArenaSurface... peers) {
+        CombatGeometry g = s.geometry;
+        direction = s.direction;
+        double heading = 0;
+        boolean orbit = style == Style.ROYAL && skill == EntitySilentKing.SKILL_ORBIT;
+        if (orbit && g.shape != CombatGeometry.POINT) return;
+        if (orbit || style == Style.ROYAL
+            && (skill == EntitySilentKing.SKILL_THRONE || skill == EntitySilentKing.SKILL_ECHO)) {
+            Entity king = world.getEntityByID(s.entity);
+            if (king == null) return;
+            heading = Math.atan2(g.z - king.posZ, g.x - king.posX);
+            if (orbit && king instanceof EntitySilentKing caster)
+                heading += (caster.getCombatPhase() == 4 ? -1 : 1) * Math.PI / 2;
         }
-        return null;
+        scatter(g, s.sequence, s.duration, skill, heading, eye.posX, eye.posY, eye.posZ, (x, y, z) -> {
+            BlockMotionSample sample = BlockMotionSample.capture(world, x, y, z);
+            if (sample == null || !inside(g, skill, sample.centerX, sample.top, sample.centerZ)) return null;
+            return new Tile(x, z, sample);
+        }, peers);
+    }
+
+    private boolean inside(CombatGeometry g, int skill, double x, double y, double z) {
+        if (style != Style.ROYAL || skill != EntitySilentKing.SKILL_SHOCK || g.shape != CombatGeometry.CIRCLE)
+            return g.contains(x, y, z);
+        // Match the server's three-block offset from the six-wide body, including its rounded corners.
+        double dx = Math.max(0, Math.abs(x - g.x) - 3), dz = Math.max(0, Math.abs(z - g.z) - 3);
+        return Math.abs(y - g.y) <= 5 && dx * dx + dz * dz <= g.radius * g.radius;
     }
 
     interface Sampler {
@@ -78,33 +80,176 @@ final class ArenaSurface {
         Tile read(int x, double y, int z);
     }
 
-    void scatter(CombatGeometry g, int sequence, int duration, int skill, double ex, double ey, double ez,
-        Sampler sampler) {
+    void scatter(CombatGeometry g, int sequence, int duration, int skill, double heading, double ex, double ey,
+        double ez, Sampler sampler, ArenaSurface... peers) {
         if (g.radius <= 0 || Math.abs(ey - g.y) > RANGE) return;
         boolean lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
         boolean charge = lane && style == Style.FOUNDRY && skill == 2;
+        boolean throne = style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE;
+        boolean crush = style == Style.ROYAL && skill == EntitySilentKing.SKILL_ECHO;
+        boolean domain = style == Style.ROYAL && skill == EntitySilentKing.SKILL_SHOCK;
+        boolean orbit = style == Style.ROYAL && skill == EntitySilentKing.SKILL_ORBIT;
+        if (orbit && g.shape != CombatGeometry.POINT) return;
+        boolean verdict = style == Style.ROYAL && skill == EntitySilentKing.SKILL_VERDICT;
+        int beat = (sequence & 31) / 4;
+        boolean edict = style == Style.ROYAL && skill == EntitySilentKing.SKILL_EDICT && lane;
+        int slot = sequence & 3;
+        double aisle = 0;
+        if (edict) {
+            double dx = g.tx - g.x, dz = g.tz - g.z;
+            aisle = Math.max(.25, Math.min(.75, ((ex - g.x) * dx + (ez - g.z) * dz) / Math.max(1, dx * dx + dz * dz)));
+        }
+        boolean seal = style == Style.ROYAL && skill == EntitySilentKing.SKILL_SEAL && lane;
+        double[] pull = style == Style.ROYAL && skill == EntitySilentKing.SKILL_SWEEP
+            ? RoyalSkillVisual.direction(direction)
+            : null;
+        boolean meteor = style == Style.ROYAL && skill == EntitySilentKing.SKILL_CROWN
+            && CombatEffectsClient.isMeteor(sequence);
+        if (crush && g.radius <= g.inner) return;
+        if (throne && (g.inner > 0 || BossFieldMesh.throneSlam(style, skill, sequence))) return;
+        double forwardX = Math.cos(heading), forwardZ = Math.sin(heading);
         double offset = (sequence * 73L & 255) / 256D;
-        for (int i = 0; i < tiles.length; i++) {
-            // Interleave three broken rings. Keep the same prefix for observers with fewer particles.
+        int count = throne ? RIDGES.length
+            : crush || meteor || domain || orbit || seal || verdict || pull != null ? 32
+                : Math.min(tiles.length, ordinary);
+        // Four concurrent seals, with the previous strike still settling for part of the windup.
+        int cap = verdict ? Math.min(tiles.length, ordinary >= 20 ? 8 : 4)
+            : edict ? Math.min(12, tiles.length) : tiles.length;
+        candidate: for (int i = 0; i < count && probes < cap; i++) {
             double u = (i * .61803398875 + offset) % 1, noise = (i * .41421356 + offset) % 1;
             double v = .22 + i % 3 * .29 + .13 * noise;
-            double[] p = CombatEffectsClient.point(g, u, lane ? 2 * v - 1 : v);
-            int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[1]);
+            int x, z;
+            if (domain) {
+                double depth = g.inner > 0 ? g.inner + 1.5 + (i / 4 % 2) * 4 : 5;
+                double across = (i / 4 + 1) / 2 * ((i & 4) == 0 ? 1 : -1);
+                if (g.inner > 0) across *= 2;
+                depth *= (i & 2) == 0 ? -1 : 1;
+                x = (int) Math.floor(g.x + ((i & 1) == 0 ? depth : across));
+                z = (int) Math.floor(g.z + ((i & 1) == 0 ? across : depth));
+            } else if (throne) {
+                double across = RIDGES[i][0], along = RIDGES[i][1];
+                x = (int) Math.floor(g.x + forwardX * along + forwardZ * across);
+                z = (int) Math.floor(g.z + forwardZ * along - forwardX * across);
+            } else {
+                if (verdict) {
+                    if (lane) {
+                        u = .5 + ((i & 2) == 0 ? -1 : 1) * (.057 + .074 * (i / 4));
+                        if (u <= 0 || u >= 1) continue;
+                        v = (i & 1) == 0 ? .225 : .775;
+                    } else {
+                        if (beat < 4) u = (beat + .14 + .72 * u) * .25;
+                        v = g.inner > 0 ? .07 + .18 * noise : .32 + .34 * noise;
+                    }
+                } else if (edict) {
+                    u = aisle + ((i & 1) == 0 ? -1 : 1) * (.016 + .033 * (i / 2));
+                    if (u <= 0 || u >= 1) continue;
+                    double margin = (1.62 + .54 * noise) / (2 * g.radius);
+                    v = slot == 0 ? 1 - margin : margin;
+                } else if (orbit) {
+                    u = heading / (2 * Math.PI) + ((i & 1) == 0 ? -.25 : .25) + .31 * (noise - .5);
+                    v = .52 + .31 * (i % 3) / 2;
+                } else if (seal) {
+                    u = .5 + ((i & 2) == 0 ? -1 : 1) * Math.min(.46, .035 + .084 * (i / 4));
+                    v = .5 + ((i & 1) == 0 ? -1 : 1) * (.23 + .07 * noise);
+                } else if (meteor) v = .69 + .19 * noise;
+                else if (crush) {
+                    // Opposing pairs at three depths. Never sample the centre of the second strike.
+                    int pair = i / 2;
+                    u = heading / (2 * Math.PI) + .25 + (i & 1) * .5 + pair * .38196601125;
+                    v = pair % 3 == 0 ? .88 : pair % 3 == 1 ? .36 : .66;
+                }
+                double[] p = CombatEffectsClient.point(g, u, lane ? 2 * v - 1 : v);
+                x = (int) Math.floor(p[0]);
+                z = (int) Math.floor(p[1]);
+            }
             double dx = x + .5 - ex, dz = z + .5 - ez;
-            if (dx * dx + dz * dz > RANGE * RANGE || !g.contains(x + .5, g.y, z + .5) || occupied(x, z)) continue;
+            if (dx * dx + dz * dz > RANGE * RANGE || !inside(g, skill, x + .5, g.y, z + .5) || occupied(x, z)) continue;
+            // A linked cut leaves the meteor's lifted cells alone, just as simultaneous stamps share the floor.
+            if (peers != null) {
+                for (ArenaSurface peer : peers) if (peer != null && peer.occupied(x, z)) continue candidate;
+            }
+            dx = x + .5 - g.x;
+            dz = z + .5 - g.z;
             probes++;
             Tile tile = sampler.read(x, g.y, z);
-            if (tile == null || !g.contains(x + .5, tile.y, z + .5)) continue;
-            double angle = lane ? Math.atan2(g.tz - g.z, g.tx - g.x) : Math.atan2(z + .5 - g.z, x + .5 - g.x);
-            tile.dx = Math.cos(angle);
-            tile.dz = Math.sin(angle);
-            tile.noise = noise;
-            double wave = lane ? u : v;
-            if (style == Style.MIRROR) wave = 1 - wave;
-            tile.start = charge ? Math.max(0, u * 21.1 - 5.5) / .65 : wave * duration * .32;
-            tile.end = Math.min(duration, tile.start + (charge ? 7 : duration * (.62 + noise * .06)));
-            if (tile.end - tile.start < 2) continue;
-            tiles[size++] = tile;
+            if (tile == null) continue;
+            tile.dx = lane ? g.tx - g.x : dx;
+            tile.dz = lane ? g.tz - g.z : dz;
+            if (throne) {
+                double weight = RIDGES[i][2];
+                tile.start = RIDGES[i][3];
+                tile.end = RoyalGravity.HOLD + 3;
+                tile.height = ((sequence & 8) == 0 ? .72 : 1.03) + .74 * weight;
+                tile.angle = 8 + 10 * weight + 6 * tile.start;
+                tile.throne = true;
+            } else if (verdict) {
+                tile.mode = skill;
+                if (lane) tile.normal(g, Math.signum(.5 - v));
+                tile.start = lane ? Math.abs(u - .5) * 2 : v;
+                tile.end = 7;
+                tile.height = (.46 + .23 * noise) * (beat == 4 ? 1.14 : .68);
+                tile.angle = beat == 4 ? (lane ? 28 : -28) : 16;
+                tile.finalSeal = beat == 4;
+            } else if (edict) {
+                tile.mode = skill;
+                tile.normal(g, slot == 0 ? 1 : -1);
+                tile.start = noise;
+                tile.end = 4;
+                tile.height = .34 + .1 * noise;
+                tile.angle = 19;
+            } else if (seal) {
+                tile.mode = skill;
+                tile.normal(g, Math.signum(v - .5));
+                tile.start = Math.abs(u - .5) * 2;
+                tile.end = 8;
+                tile.height = .4 + .25 * noise;
+                tile.angle = -24;
+            } else if (orbit) {
+                tile.mode = skill;
+                tile.dx = forwardX;
+                tile.dz = forwardZ;
+                tile.start = .5 + .5 * (dx * forwardX + dz * forwardZ) / g.radius;
+                tile.end = 8;
+                tile.height = .36 + .28 * noise;
+                tile.angle = 21;
+            } else if (pull != null) {
+                tile.mode = skill;
+                tile.dx = pull[0];
+                tile.dz = pull[2];
+                tile.start = .5 + .5 * (dx * tile.dx + dz * tile.dz) / g.radius;
+                tile.end = 7;
+                tile.height = (.47 + .24 * noise) * (pull[1] == 1 ? 1.65 : 1);
+                tile.angle = pull[1] == 1 ? 0 : 24;
+            } else if (domain) {
+                tile.mode = skill;
+                tile.dx = (i & 1) == 0 ? Math.signum(dx) : 0;
+                tile.dz = (i & 1) == 0 ? 0 : Math.signum(dz);
+                tile.start = Math.min(1, Math.abs((i & 1) == 0 ? dz : dx) / (g.inner > 0 ? 8 : 4));
+                tile.end = 9;
+                tile.height = .55 - .16 * tile.start;
+                tile.angle = g.inner > 0 ? 21 : -21;
+            } else if (meteor) {
+                tile.meteor = true;
+                tile.start = noise;
+                tile.end = 14;
+                tile.height = .62 + .56 * noise;
+                tile.angle = -15 - 13 * noise;
+            } else if (crush) {
+                double radius = Math.hypot(dx, dz);
+                double side = (dx * forwardZ - dz * forwardX) / Math.max(1, radius);
+                tile.crush = true;
+                tile.start = 1 - (radius - g.inner) / (g.radius - g.inner);
+                tile.end = RoyalCrush.AFTER;
+                tile.height = .12 + side * side * (.47 + .19 * noise);
+                tile.angle = -30 * tile.height;
+            } else {
+                double wave = lane ? u : v;
+                if (style == Style.MIRROR) wave = 1 - wave;
+                tile.start = charge ? Math.max(0, u * 21.1 - 5.5) / .65 : wave * duration * .32;
+                tile.end = Math.min(duration, tile.start + (charge ? 7 : duration * (.62 + noise * .06)));
+                tile.tune(style, .63 + .37 * noise);
+            }
+            if (tile.end - tile.start >= 2) tiles[size++] = tile;
         }
     }
 
@@ -113,160 +258,177 @@ final class ArenaSurface {
         return false;
     }
 
-    int draw(Minecraft mc, double age, double ox, double oy, double oz, int budget) {
-        int used = 0;
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glBegin(GL11.GL_QUADS);
+    void emit(BlockMotionRenderer renderer, double age) {
+        emittedAge = age;
         for (int i = 0; i < size; i++) {
             Tile tile = tiles[i];
-            tile.alpha = 0;
-            if (age <= tile.start || age >= tile.end || used + VERTICES > budget) continue;
-            double x = tile.x + .5, z = tile.z + .5, dx = x - ox, dz = z - oz, dy = tile.y - oy;
-            double d = Math.sqrt(dx * dx + dz * dz + dy * dy);
-            if (d < 2 || d >= RANGE) continue;
-            tile.pose(style, age);
-            tile.alpha *= Math.min(1, Math.min(d - 2, (RANGE - d) / 8));
-            double w = tile.width, y = tile.y + .018;
-            GL11.glColor4d(.05, .04, .07, tile.alpha * (.54 - .18 * tile.lift));
-            GL11.glVertex3d(x - w, y, z - w);
-            GL11.glVertex3d(x - w, y, z + w);
-            GL11.glVertex3d(x + w, y, z + w);
-            GL11.glVertex3d(x + w, y, z - w);
-            used += VERTICES;
+            double scale = tile.scale(age);
+            boolean drawn = scale > 0
+                && renderer.add(tile.sample, tile.height * scale, tile.tilt(age, scale), tile.dx, tile.dz);
+            // Use the actual lift after camera fade, clearance and vertex budgeting. Never bridge a stair tread.
+            tile.shadow = drawn && (tile.throne || tile.crush || tile.meteor || tile.mode != 0)
+                && tile.sample.boxCount() == 1 ? tile.sample.motion.lift() : 0;
         }
-        GL11.glEnd();
-        if (used == 0) return 0;
-        mc.getTextureManager()
-            .bindTexture(TextureMap.locationBlocksTexture);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_CULL_FACE);
-        try {
-            for (int i = 0; i < size; i++) {
-                Tile tile = tiles[i];
-                if (tile.alpha <= 0) continue;
-                tile.draw(style, false);
-                tile.draw(style, true);
-            }
-        } finally {
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
+    }
+
+    /** Append to the caller's untextured triangle batch after the block pass. */
+    int drawShadows(double age, int vertices) {
+        if (style != Style.ROYAL || age != emittedAge) return 0;
+        int used = 0;
+        for (int i = 0; i < size && vertices - used >= SHADOW.length; i++) {
+            Tile tile = tiles[i];
+            if (tile.shadow < .009) continue;
+            double x = tile.x + .5 - RenderManager.renderPosX, z = tile.z + .5 - RenderManager.renderPosZ;
+            double y = tile.sample.top + .015 - RenderManager.renderPosY;
+            used += shadow(x, y, z, tile.shadow, vertices - used, ArenaSurface::shade);
         }
         return used;
     }
 
+    // A dark core and four feathered edges, clipped to the one surveyed cell.
+    private static final int[] SHADOW = { 0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7,
+        4, 3, 4, 0 };
+
+    interface Shade {
+
+        void vertex(double x, double y, double z, float alpha);
+    }
+
+    static int shadow(double x, double y, double z, double lift, int vertices, Shade sink) {
+        if (vertices < SHADOW.length || lift < .009) return 0;
+        double u = Math.min(1, lift / .22);
+        float alpha = (float) (.74 * u * u * (3 - 2 * u) / (1 + .42 * lift));
+        double half = .39 - .1 * lift;
+        for (int i : SHADOW) {
+            int corner = i & 3;
+            double radius = i < 4 ? half : .5;
+            sink.vertex(
+                x + (corner < 2 ? -radius : radius),
+                y,
+                z + (corner == 0 || corner == 3 ? -radius : radius),
+                i < 4 ? alpha : 0);
+        }
+        return SHADOW.length;
+    }
+
+    private static void shade(double x, double y, double z, float alpha) {
+        GL11.glColor4f(.057F, .033F, .047F, alpha);
+        GL11.glVertex3d(x, y, z);
+    }
+
     static final class Tile {
 
-        final int x, y, z, color;
-        final IIcon top, side;
-        final double light;
-        double start, end, dx, dz, noise;
-        double lift, shift, pitch, spin, width, thickness, alpha;
+        final int x, z;
+        final BlockMotionSample sample;
+        double start, end, dx, dz, height, angle, shadow;
+        boolean throne, court, crush, meteor, finalSeal;
+        int mode;
 
-        Tile(int x, int y, int z, IIcon top, IIcon side, int color, double light) {
+        Tile(int x, int z, BlockMotionSample sample) {
             this.x = x;
-            this.y = y;
             this.z = z;
-            this.top = top;
-            this.side = side;
-            this.color = color;
-            this.light = light;
+            this.sample = sample;
         }
 
-        void pose(Style style, double age) {
-            double t = Math.max(0, Math.min(1, (age - start) / (end - start)));
-            double arc = 4 * t * (1 - t), strength = .63 + .37 * noise;
-            alpha = Math.min(1, arc * 3);
-            spin = 0;
-            width = .32 + .15 * noise;
-            thickness = .14 + .16 * noise;
+        private void normal(CombatGeometry g, double sign) {
+            double weight = sign / Math.max(1, Math.hypot(g.tx - g.x, g.tz - g.z));
+            dx = (g.z - g.tz) * weight;
+            dz = (g.tx - g.x) * weight;
+        }
+
+        private void tune(Style style, double strength) {
             switch (style) {
                 case HIVE:
-                    width *= .58;
-                    thickness *= 1.35;
-                    lift = 1.32 * strength * arc;
-                    shift = .36 * arc;
-                    pitch = 62 * arc;
-                    spin = 145 * arc * noise;
+                    height = .85 * strength;
+                    angle = 10;
                     break;
                 case ROYAL:
-                    width = .47;
-                    lift = .64 * arc;
-                    shift = .25 * arc;
-                    pitch = 79 * arc;
+                    height = .64;
+                    angle = 11;
                     break;
                 case MIRROR:
-                    lift = .86 * strength * arc;
-                    shift = -.53 * arc;
-                    pitch = -48 * arc;
-                    spin = 220 * (t - .5) * arc;
+                    height = .78 * strength;
+                    angle = -9;
                     break;
                 case COURT:
-                    thickness *= .65;
-                    lift = 1.48 * strength * (1 - Math.pow(1 - arc, 3));
-                    shift = .08 * arc;
-                    pitch = 12 * arc;
-                    spin = -25 * arc;
+                    court = true;
+                    height = .90 * strength;
+                    angle = 5;
                     break;
                 default:
-                    lift = 1.14 * strength * arc;
-                    shift = .24 * arc;
-                    pitch = (19 + 26 * noise) * arc;
+                    height = .84 * strength;
+                    angle = 11 * strength;
             }
         }
 
-        void draw(Style style, boolean chip) {
-            double w = chip ? width * .26 : width, h = chip ? w * 1.4 : thickness;
-            double scatter = chip ? .33 + .28 * lift : 0;
-            GL11.glPushMatrix();
-            try {
-                GL11.glTranslated(
-                    x + .5 + dx * shift - dz * scatter,
-                    y + lift * (chip ? 1.34 : 1),
-                    z + .5 + dz * shift + dx * scatter);
-                GL11.glRotated(pitch * (chip ? -3 : 1), dz, 0, -dx);
-                GL11.glRotated(spin, 0, 1, 0);
-                GL11.glBegin(GL11.GL_QUADS);
-                try {
-                    tint(color, light);
-                    cap(top, w, 0, 1);
-                    tint(style.edge, .64);
-                    cap(side, w, -h, -1);
-                    for (int face = 0; face < 4; face++) {
-                        double ax = face == 0 || face == 3 ? -w : w, az = face < 2 ? -w : w;
-                        tint(0xFFFFFF, light * (face % 2 == 0 ? .83 : .67));
-                        vertex(side, ax, 0, az, 8 - 16 * w, 0);
-                        vertex(side, -az, 0, ax, 8 + 16 * w, 0);
-                        tint(style.edge, .56);
-                        vertex(side, -az, -h, ax, 8 + 16 * w, 16 * h);
-                        vertex(side, ax, -h, az, 8 - 16 * w, 16 * h);
-                    }
-                } finally {
-                    GL11.glEnd();
-                }
-            } finally {
-                GL11.glPopMatrix();
+        double scale(double age) {
+            // ClientTick END decrements the field before the throne camera starts at tick zero.
+            if (throne) return gravity(age - 1);
+            if (crush) return compression(age - 1);
+            if (mode == EntitySilentKing.SKILL_VERDICT) {
+                double clock = age - 1;
+                double hinge = Math.max(0, Math.min(1, (clock + 9 - 2 * start) / 6));
+                double fall = Math.max(0, Math.min(1, -clock / 2));
+                double recoil = MiaoBlockMotion.pulse((clock - start) / (end - start));
+                return finalSeal ? hinge * fall + .28 * recoil : .36 * hinge * fall + recoil;
             }
+            if (mode == EntitySilentKing.SKILL_EDICT) {
+                double clock = age - 1;
+                double lift = .55 * Math.max(0, Math.min(1, (clock + 8 - start * 2) / 5));
+                double snap = .45 * Math.max(0, Math.min(1, clock + 2));
+                return (lift + snap) * Math.max(0, Math.min(1, -clock));
+            }
+            if (mode == EntitySilentKing.SKILL_SEAL) {
+                double clock = age - 1;
+                double lip = .12 * Math.max(0, clock < 0 ? 1 + clock / 6 : 1 - clock);
+                return lip + MiaoBlockMotion.pulse((clock - start) / (end - start));
+            }
+            if (mode == EntitySilentKing.SKILL_SHOCK || mode == EntitySilentKing.SKILL_SWEEP
+                || mode == EntitySilentKing.SKILL_ORBIT) {
+                double clock = age - 1;
+                if (clock < 0) return .31 * Math.max(0, 1 + (clock - 2 * start) / 7);
+                return Math.max(0, .31 * (1 - 2 * start / 7) * (1 - clock))
+                    + MiaoBlockMotion.pulse((clock - start) / (end - start));
+            }
+            if (meteor) {
+                double clock = age - 1;
+                if (clock >= 0) return MiaoBlockMotion.pulse((clock - start) / (end - start));
+                double lift = Math.max(0, Math.min(1, (clock + LOCKED - 18 * start) / 22));
+                double pull = lift * lift * (3 - 2 * lift) * (.52 + .12 * Math.sin(.29 * clock + 11 * start));
+                return pull * Math.min(1, -clock / 3);
+            }
+            double t = (age - start) / (end - start);
+            if (t <= 0 || t >= 1) return 0;
+            double arc = 4 * t * (1 - t);
+            return court ? 1 - Math.pow(1 - arc, 3) : arc;
         }
 
-        private void tint(int rgb, double shade) {
-            GL11.glColor4d(
-                (rgb >> 16 & 255) * shade / 255,
-                (rgb >> 8 & 255) * shade / 255,
-                (rgb & 255) * shade / 255,
-                alpha * .92);
+        double tilt(double age, double scale) {
+            if (age < 1 && meteor) return -angle * scale;
+            return (crush && age < 1 ? 48 * height : angle) * scale;
         }
 
-        private static void cap(IIcon icon, double w, double y, int sign) {
-            double u = 16 * w, v = sign * u;
-            vertex(icon, -w, y, -sign * w, 8 - u, 8 - v);
-            vertex(icon, -w, y, sign * w, 8 - u, 8 + v);
-            vertex(icon, w, y, sign * w, 8 + u, 8 + v);
-            vertex(icon, w, y, -sign * w, 8 + u, 8 - v);
+        private double compression(double age) {
+            if (age >= 0) {
+                // The inner layer gives way first. The two flanks kick out, then settle under their own weight.
+                double lag = 1.6 * (1 - start);
+                return MiaoBlockMotion.pulse((age - lag) / (6 + 2 * start));
+            }
+            double elapsed = RoyalCrush.LOAD + age;
+            double bend = Math.max(0, Math.min(1, (elapsed - 5 * start) / 3));
+            double flatten = Math.max(0, Math.min(1, (elapsed - 8 - 5 * start) / 3));
+            double weight = bend * bend * (3 - 2 * bend) * (1 - flatten * flatten * (3 - 2 * flatten));
+            return weight * (.065 + .105 * RoyalCrush.pressure(elapsed)) / height;
         }
 
-        private static void vertex(IIcon icon, double x, double y, double z, double u, double v) {
-            GL11.glTexCoord2f(icon.getInterpolatedU(u), icon.getInterpolatedV(v));
-            GL11.glVertex3d(x, y, z);
+        private double gravity(double age) {
+            if (age >= RoyalGravity.HOLD)
+                return .09 * MiaoBlockMotion.pulse((age - RoyalGravity.HOLD) / (end - RoyalGravity.HOLD));
+            // Stagger the rise, then let every block fall on the same downbeat as the captured player.
+            double lift = RoyalGravity.rise(age < RoyalGravity.FALL ? age - start : age);
+            double u = Math.max(0, Math.min(1, 1 + age / (DRIFT - 2 * start)));
+            double drift = age < RoyalGravity.FALL ? .11 * u * u * (3 - 2 * u) : 0;
+            return drift * (1 - lift) + lift * (1 + .03 * Math.sin(.49 * age + 9 * start));
         }
     }
 }

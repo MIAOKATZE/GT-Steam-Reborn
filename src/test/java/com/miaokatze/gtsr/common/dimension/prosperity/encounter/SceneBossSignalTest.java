@@ -31,7 +31,7 @@ class SceneBossSignalTest {
 
     private static final UUID PLAYER = new UUID(23, -617);
     private static final String[] CODES = { "", "dc-10", "dc-08", "dc-02", "do-02", "do-01" };
-    private static final int[] LAYERS = { 0, 240, 160, 100, 999, 9999 };
+    private static final int[] LAYERS = { 0, 80, 60, 50, 200, 500 };
 
     private static SceneBossSignal scene(int kind) {
         SceneBossSignal s = new SceneBossSignal();
@@ -257,6 +257,38 @@ class SceneBossSignalTest {
                 cache.get(world)
                     .visibleHealth(0F));
         }
+    }
+
+    @Test
+    void kingVictoryIsBriefAndDoesNotRepeatOnHeartbeatsOrReentry() {
+        SceneBossCache cache = new SceneBossCache();
+        Object world = new Object();
+        SceneBossSignal king = scene(SceneBossSignal.KING);
+        SceneBossSignal cleared = scene(SceneBossSignal.KING);
+        cleared.state = 3;
+        cleared.entity = -1;
+        cleared.health = 0;
+        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showKingVictory());
+        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
+        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        for (int tick = 0; tick < 60; tick++) {
+            if (tick == 40) cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+            assertTrue(cache.showKingVictory());
+            cache.tick(world);
+        }
+        assertFalse(cache.showKingVictory());
+        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showKingVictory());
+        assertEquals(3, cache.get(world).state);
+        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
+        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        cache.tick(new Object());
+        assertFalse(cache.showKingVictory());
+        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
+        cleared.site = "ruins:12_24";
+        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showKingVictory());
     }
 
     @Test

@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import static com.miaokatze.gtsr.common.dimension.testlab.CenterGraphTcpFixture.require;
 import static com.miaokatze.gtsr.common.dimension.testlab.TestLabCommand.transfer;
 
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -23,14 +24,19 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterPlanner;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree;
 
 /** Visit naturally planned sites. Only the mission shortcut and the magnitude of one player hit are accelerated. */
 final class RaidArena {
@@ -190,6 +196,7 @@ final class RaidArena {
         }
         if (stage == Stage.EXIT) {
             if (inside(pilot) || inside(watch)) return false;
+            if (arena == Arena.KING) inspectBranchCages(report);
             departed(report, entity);
             return observed = true;
         }
@@ -230,6 +237,36 @@ final class RaidArena {
             BossVitality.layers(health, BossVitality.LAYER),
             BossReadout.state(boss),
             skill(boss));
+    }
+
+    /** Sample at departure and again at the client barrier. Never request canopy chunks or wait for them. */
+    void inspectBranchCages(Map<String, Object> report) {
+        int[] dims = ForgottenLakeEncounterStructure.encounterDimensions(world, x, z);
+        List<int[]> tips = IslandMegaTree.courtTips(
+            world.getSeed(),
+            x,
+            z,
+            dims[0],
+            dims[1],
+            ForgottenLakeEncounterData.get(world)
+                .layoutVersion(owner) >= 4);
+        ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(world);
+        int inspected = (int) report.getOrDefault("branchBeeCageMask", 0);
+        for (int i = 0; i < BranchBeeSpawner.COUNT; i++) {
+            int[] tip = tips.get(i);
+            int bx = tip[0] + 2, by = tip[1], bz = tip[2];
+            if (!world.blockExists(bx, by, bz) || !world.getChunkFromBlockCoords(bx, bz).isTerrainPopulated) continue;
+            require(
+                data.created(owner, BranchBeeSpawner.NODE + i)
+                    && world.getBlock(bx, by, bz) == RemasterBlocks.get(BranchBeeSpawner.BLOCK)
+                    && world.getTileEntity(bx, by, bz) instanceof TileRemasterNode tile
+                    && tile.isBeeSpawner(),
+                "Missing branch bee cage " + i);
+            inspected |= 1 << i;
+        }
+        report.putIfAbsent("branchBeeCagesAtExit", Integer.bitCount(inspected));
+        report.put("branchBeeCageMask", inspected);
+        report.put("branchBeeCagesInspected", Integer.bitCount(inspected));
     }
 
     private static int skill(EntityEncounterBase boss) {

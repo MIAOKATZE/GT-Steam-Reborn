@@ -1,0 +1,15 @@
+[
+  {"skill": 2, "phase": 2, "end": 90, "warm": 70, "eye": [-16, 5.5, 11.5], "look": [-6, 4, 1]},
+  {"skill": 2, "phase": 2, "end": 90, "warm": 70, "pitch": -19, "inputs": [{"key": "forward", "from": 25, "until": 33}]},
+  {"skill": 3, "phase": 3, "end": 114, "warm": 70, "eye": [-18, 11, 16], "look": [-7, 3.2, 0]},
+  {"skill": 4, "phase": 3, "end": 84, "warm": 70, "x": -4.3, "z": 1, "yaw": -46, "eye": [-11, 4.8, 10.4], "look": [-3.6, 3.7, 0]},
+  {"skill": 5, "phase": 2, "end": 84, "warm": 70, "eye": [-18, 8.2, 16], "look": [-9, 3.6, 0]},
+  {"skill": 6, "phase": 3, "end": 90, "warm": 70, "pitch": -17.5},
+  {"skill": 7, "phase": 4, "end": 116, "warm": 70, "eye": [-20, 11, 17.5], "look": [-6, 3.7, 0]},
+  {"skill": 9, "phase": 3, "end": 90, "warm": 70, "eye": [-18, 8.1, 12.5], "look": [-8, 3.9, 0.75]},
+  {"skill": 10, "phase": 4, "end": 117, "warm": 70, "eye": [-19.5, 11.8, 15], "look": [-8, 3.8, 0.6]},
+  {"skill": 1, "phase": 2, "before": 24, "end": 98, "warm": 70, "pitch": -17,
+   "inputs": [{"key": "jump", "from": 6, "until": 11}, {"key": "right", "from": 26, "until": 57, "distance": 3.5}]},
+  {"skill": 3, "phase": 3, "end": 114, "warm": 70, "eye": [-8, 11, -27], "look": [-3.5, 16, 3]},
+  {"skill": 10, "phase": 4, "end": 117, "warm": 70, "eye": [-14, 14, 7], "look": [-14, 0, 3]}
+]

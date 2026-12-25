@@ -1655,6 +1655,7 @@ public final class WeaponAuditCommand extends CommandBase {
         ItemStack pack = setup(WeaponKind.QLZ04);
         reload(WeaponKind.QLZ04);
         gunData = WeaponController.data(player.getHeldItem());
+        int spent = 0;
         for (int mode : new int[] { 1, 2, 0 }) {
             int paid = gunData.getInteger("paidMagazine");
             int prior = pack.getItemDamage();
@@ -1666,12 +1667,13 @@ public final class WeaponAuditCommand extends CommandBase {
             for (int i = 0; i < 39; i++) modeStep(false, false, false);
             int capacity = mode == 2 ? 8 : 12;
             require(
-                capturedState.magazine == capacity && pack.getItemDamage() == capacity,
+                capturedState.magazine == capacity && pack.getItemDamage() == spent + capacity,
                 "QLZ actual reload capacity mode=" + mode);
             int first = -1, second = -1;
             gunData.setBoolean("hot", true);
             for (int i = 0; i < 20; i++) {
                 if (modeStep(true, false, false) > 0) {
+                    spent++;
                     if (first < 0) first = i;
                     else if (second < 0) second = i;
                 }
@@ -1680,11 +1682,9 @@ public final class WeaponAuditCommand extends CommandBase {
                 second - first == (mode == 2 ? 4 : 12) && !capturedState.overheated,
                 "QLZ actual mode cadence and heat immunity mode=" + mode);
             clearModeEntities();
-            // Restore a fully paid magazine so each next iteration has an exact independent refund expectation.
-            gunData.setInteger("magazine", capacity);
-            gunData.setInteger("paidMagazine", capacity);
-            gunData.removeTag("magazinePayments"); // Synthetic restoration starts a fresh legacy receipt.
-            pack.setItemDamage(capacity);
+            require(
+                pack.getItemDamage() == spent + gunData.getInteger("paidMagazine"),
+                "QLZ fired and still-paid rounds reconcile across mode changes");
             modeStep(false, false, false);
         }
         pack.setItemDamage(0);
@@ -1696,6 +1696,7 @@ public final class WeaponAuditCommand extends CommandBase {
             "QLZ full ordinary pack preserves the exact paid refund remainder");
         for (int i = 0; i < 39; i++) modeStep(false, false, false);
         gunData.setInteger("paidMagazine", 0);
+        gunData.removeTag("magazinePayments");
         int before = pack.getItemDamage();
         modeStep(false, false, true);
         require(

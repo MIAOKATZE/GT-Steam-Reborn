@@ -112,11 +112,13 @@ public final class RemasterLootCheck {
         int height = ProsperityDecorPlacer.islandTreeHeightAt(seed, 0, 0);
         for (int cx = -10; cx <= 10; cx++) for (int cz = -10; cz <= 10; cz++)
             ForgottenLakeEncounterStructure.initializeChunk(world, 0, 0, 64, height, cx, cz);
+        check(data.layoutVersion(id) == layout, "court layout changed on initialization");
         int[] counts = new int[8];
-        if (layout == 3) for (int[] p : IslandMegaTree.branchChestPositions(seed, 0, 0, 64, height)) {
+        if (layout >= 3) for (int[] p : IslandMegaTree.courtTips(seed, 0, 0, 64, height, layout >= 4)) {
             TileEntitySealedChest tile = world.getTileEntity(p[0], p[1], p[2]);
             check(tile != null && tile.getTier() <= 2, "missing branch chest");
         }
+        String scene = layout == 2 ? "savedCourt" : layout == 3 ? "savedCourtV3" : "forgotten_lake_court";
         for (TileEntitySealedChest tile : world.boxes.values()) {
             tile.updateEntity();
             String mode = tile.getSealKind();
@@ -128,9 +130,9 @@ public final class RemasterLootCheck {
             if (!king && tier == 4) check(tile.getPlatformId() >= 5, "early platform IV");
             if (tier == 5) check(tile.yCoord >= 64 + height, "LuV outside throne");
             counts[direct ? tier - 1 : king ? tier + 2 : tier]++;
-            sample(seed, layout == 3 ? "forgotten_lake_court" : "savedCourt", mode, tier, tile, null);
+            sample(seed, scene, mode, tier, tile, null);
         }
-        int[] expected = layout == 3 ? new int[] { 3, 19, 2, 7, 3, 1, 3, 5 } : new int[] { 0, 0, 6, 0, 0, 1, 3, 5 };
+        int[] expected = layout >= 3 ? new int[] { 3, 19, 2, 7, 3, 1, 3, 5 } : new int[] { 0, 0, 6, 0, 0, 1, 3, 5 };
         check(Arrays.equals(counts, expected), Arrays.toString(counts));
         for (int i = 0; i < guards; i++) {
             check(!data.kingReady(id), "early king");
@@ -403,10 +405,11 @@ public final class RemasterLootCheck {
             if (id.equals("forgotten_lake_court")) {
                 court(seed, 2);
                 court(seed, 3);
+                court(seed, 4);
             } else prefab(seed, id, false);
             if (id.equals("subsided_factory")) prefab(seed, id, true);
         }
-        System.out.println("PASS " + RemasterCatalog.ids().size() + " scenes + savedFactory + savedCourt, "
+        System.out.println("PASS " + RemasterCatalog.ids().size() + " scenes + savedFactory + savedCourt + savedCourtV3, "
             + SEEDS + " seeds, " + ContractSupport.checks() + " checks");
     }
 }

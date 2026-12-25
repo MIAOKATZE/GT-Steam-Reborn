@@ -3,7 +3,7 @@
   "code": "do-02",
   "archetype": "antimemetic_aperture",
   "stats": {
-    "health": 999000,
+    "health": 200000,
     "move_speed": 0.13,
     "follow_range": 64
   },

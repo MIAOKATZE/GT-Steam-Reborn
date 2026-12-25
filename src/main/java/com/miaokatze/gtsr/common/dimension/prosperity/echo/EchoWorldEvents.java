@@ -11,11 +11,13 @@ import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -87,7 +89,7 @@ public final class EchoWorldEvents {
                     if (!(object instanceof EntityOldEcho)) continue;
                     EntityOldEcho echo = (EntityOldEcho) object;
                     if (!echo.isNightSpawn() || echo.isDead) continue;
-                    fadeAtSunrise(world, echo);
+                    retireNightEcho(world, echo);
                 }
             }
             daytimeSweptDims.add(dim);
@@ -118,12 +120,26 @@ public final class EchoWorldEvents {
             .clear();
     }
 
-    private void fadeAtSunrise(WorldServer world, EntityOldEcho echo) {
+    /** Check new arrivals and saved patrols before their first attack. Stationary mobs need no repeated lookup. */
+    static boolean enteredCourt(EntityOldEcho echo) {
+        if (!(echo.worldObj instanceof WorldServer world) || !(world.provider instanceof WorldProviderProsperityRuins))
+            return false;
+        int x = MathHelper.floor_double(echo.posX), y = MathHelper.floor_double(echo.posY),
+            z = MathHelper.floor_double(echo.posZ);
+        if (echo.ticksExisted > 1 && x == MathHelper.floor_double(echo.lastTickPosX)
+            && z == MathHelper.floor_double(echo.lastTickPosZ)
+            && y == MathHelper.floor_double(echo.lastTickPosY)) return false;
+        if (!ForgottenLakeEncounterData.excludesNightSpawn(world, x, y, z)) return false;
+        retireNightEcho(world, echo);
+        return true;
+    }
+
+    private static void retireNightEcho(WorldServer world, EntityOldEcho echo) {
         echo.setAttackTarget(null);
         echo.getNavigator()
             .clearPathEntity();
         world.func_147487_a("smoke", echo.posX, echo.posY + .7, echo.posZ, 16, .4, .8, .4, .025);
-        // Particle afterglow supplies the fade. Immediate retirement prevents another dawn attack.
+        // Particle afterglow supplies the fade. Retirement prevents another attack.
         echo.setDead(); // Retirement, never a combat death/reward/node completion.
     }
 
@@ -171,6 +187,7 @@ public final class EchoWorldEvents {
                     if (distance <= 48 * 48 && nearCount(player, nightMobs) >= PLAYER_CAP) cappedNeighbor = true;
                 }
                 if (cappedNeighbor || !distanceEligible(nearest, owner.getDistanceSq(x + .5, y, z + .5))) continue;
+                if (ForgottenLakeEncounterData.excludesNightSpawn(world, x, y, z)) continue;
                 EntityOldEcho echo = new EntityOldEcho(world);
                 echo.initializeEcho(kind, "", x + .5, y, z + .5, true);
                 echo.setHomeYaw(random.nextFloat() * 360);

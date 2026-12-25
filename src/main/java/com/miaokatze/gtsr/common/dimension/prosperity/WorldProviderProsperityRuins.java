@@ -14,15 +14,15 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/**
- * 繁荣维度 WorldProvider（dim1 S4b 挂 def78，plan §1.2 S2 行"微暖橙雾/天空色覆写"口径）。
- * <p>
- * S2 落地时 def78 仍持 S1 Skeleton 占位；本切片以专属实现替换（CommonProxy def78 段，
- * 照 shattered 段样式）。暖橙锈雾 = "被上一轮文明锈蚀的世界"观感（02 §0.1）；
- * 昼夜循环/天光保留原版（繁荣维度无 S6a 式无太阳需求）。canRespawnHere=false /
- * isSurfaceWorld=true 继承基类。ChunkGenerator 经 def 工厂 = {@link ChunkProviderProsperityRuins}。
- */
+/** The sun rests just above the western horizon. Machines and encounters keep normal world time. */
 public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
+
+    private static final Float DUSK = .235F;
+
+    @Override
+    protected Float fixedCelestialAngle() {
+        return DUSK;
+    }
 
     @Override
     public int getRespawnDimension(EntityPlayerMP player) {

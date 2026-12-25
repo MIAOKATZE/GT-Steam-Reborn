@@ -324,6 +324,27 @@ public final class SpacetimeTravel {
         return true;
     }
 
+    /** An oath lamp may move a player within the cleared room's floor only, even when the centre is occupied. */
+    public static boolean returnToRoom(EntityPlayerMP player, int x, int y, int z, float yaw) {
+        if (!eligible(player) || !(player.worldObj instanceof WorldServer world)) return false;
+        for (int cx = (x - 4) >> 4; cx <= (x + 4) >> 4; cx++)
+            for (int cz = (z - 4) >> 4; cz <= (z + 4) >> 4; cz++) world.theChunkProviderServer.loadChunk(cx, cz);
+        if (!world.checkChunksExist(x - 4, y - 1, z - 4, x + 4, y + 2, z + 4)) return false;
+        for (int[] offset : LANDING_OFFSETS) {
+            if (offset[1] != 0 || Math.abs(offset[0]) > 2 || Math.abs(offset[2]) > 2) continue;
+            double px = x + .5 + offset[0], pz = z + .5 + offset[2];
+            if (!safe(world, player, px, y, pz)) continue;
+            if (!world
+                .checkNoEntityCollision(AxisAlignedBB.getBoundingBox(px - .3, y, pz - .3, px + .3, y + 1.8, pz + .3)))
+                continue;
+            move(player, world, new double[] { px, y, pz }, yaw, 0);
+            // Publish this landing to the next player's collision check, even within the same server tick.
+            world.updateEntityWithOptionalForce(player, false);
+            return true;
+        }
+        return false;
+    }
+
     static double[] safeLanding(WorldServer w, EntityPlayerMP player, double x, double y, double z) {
         return safeLanding(w, player, x, y, z, System.nanoTime() + 250000000L);
     }

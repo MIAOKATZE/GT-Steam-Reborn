@@ -29,6 +29,20 @@ recovery = load('gtsr_recovery_driver', ROOT / 'tools/testlab/recovery_restart_d
 
 
 class RuntimeBudgetTests(unittest.TestCase):
+    def test_audio_settings_survive_reload_only_on_owned_royal_capture(self):
+        royal = {'scriptOnly': 'gtsr-royal-film-v1', 'runId': 'owned'}
+        with patch.dict(client.os.environ, ALSOFT_DRIVERS='wave'):
+            for other in (None, [], {}, {'scriptOnly': 'gtsr-critical-visual-profile-v1'}):
+                self.assertEqual(client.audio_options(other, 'ui', 'owned'), 'soundCategory_master:0.0\n')
+            self.assertEqual(client.audio_options(royal, 'ui', 'owned'),
+                             'soundCategory_master:0.8\nsoundCategory_music:0.0\n')
+            for mode, run in [('gallery', 'owned'), ('ui', 'other')]:
+                with self.assertRaises(ValueError):
+                    client.audio_options(royal, mode, run)
+        with patch.dict(client.os.environ, ALSOFT_DRIVERS=''):
+            with self.assertRaises(ValueError):
+                client.audio_options(royal, 'ui', 'owned')
+
     def test_combined_budget_accepts_nine_gib_and_rejects_one_byte_less(self):
         with patch.object(host, 'available_memory', return_value=9 * 1024**3):
             budget = ore.memory_budget()

@@ -46,6 +46,7 @@ dependencies {
     compileOnly("org.joml:joml:1.10.8")
     compileOnly("com.github.GTNewHorizons:Controlling:2.1.11:dev") { transitive = false }
     testCompileOnly("org.joml:joml:1.10.8")
+    testRuntimeOnly("org.joml:joml:1.10.8") { transitive = false }
 
     // Dependencies aligned with GTNH 2.9.3 正式版基线
     api("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") { transitive = false }
@@ -122,11 +123,20 @@ def resolveLocalCoreJar = { String explicitProp, String coreVersion, String clas
     def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${coreVersion}.txt")
     def stem = providers.fileContents(index).asText.orNull?.trim()
     def base = "miaokatzecore-v${coreVersion}"
-    if (stem != null && (!(stem ==~ /[A-Za-z0-9_.+-]+/) || !(stem == base || stem.startsWith(base + '-'))))
+    if (stem != null && !(stem ==~ /miaokatzecore-v\d+\.\d+\.\d+(?:-[A-Za-z0-9_.+-]+)?/))
         throw new GradleException("Invalid Core index ${index.asFile}. Run assemble in MIAOKATZE-Core.")
     def artifact = file("../MIAOKATZE-Core/build/libs/${stem ?: base}-${classifier}.jar")
     if (stem != null && !artifact.isFile())
         throw new GradleException("Missing indexed Core JAR ${artifact}. Run assemble in MIAOKATZE-Core.")
+    // A pre-tag assembly carries the previous git tag in its name. Match the embedded release for both variants.
+    if (stem != null && stem != base && !stem.startsWith(base + '-')) {
+        new java.util.jar.JarFile(artifact).withCloseable { jar ->
+            def entry = jar.getEntry("mcmod.info")
+            def mods = entry ? jar.getInputStream(entry).withCloseable { new groovy.json.JsonSlurper().parse(it) } : []
+            if (!mods.any { it.modid == 'miaokatzecore' && it.version == coreVersion })
+                throw new GradleException("Core index $index does not identify a $coreVersion build: $artifact")
+        }
+    }
     return artifact.isFile() ? artifact : null
 }
 
@@ -147,8 +157,12 @@ def verifyCore = tasks.register("verifyFirearmCore") {
             def missing = ["FirearmCatalog", "FireMode", "Magazine", "Modifiers", "ShotClock", "ShotTimeline", "AimResponse",
                            "Trigger"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
             if (!jar.getEntry('com/miaokatze/miaokatzecore/client/firearm/FirearmHud$Warning.class')) missing.add("FirearmHud")
+            ["api/animation/MiaoBlockMotion", "client/animation/render/BlockMotionSample",
+             "client/animation/render/BlockMotionRenderer"].each { name ->
+                if (!jar.getEntry("com/miaokatze/miaokatzecore/${name}.class")) missing.add(name)
+            }
             if (missing)
-                throw new GradleException("Missing Core firearm API $missing in $artifact. " +
+                throw new GradleException("Missing Core API $missing in $artifact. " +
                     "Assemble the matching MIAOKATZE-Core or use -PmiaokatzeCoreDevJar=<matching-dev.jar>.")
         }
     }
@@ -156,7 +170,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
 tasks.named("compileJava") { dependsOn(verifyCore) }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.24")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.26")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         coreVersion, "dev"

@@ -1,0 +1,174 @@
+"""Capture a queue of Silent King casts on one private, lease-owned integrated client.
+
+Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
+Each --shot file contains a shot or an ordered list, e.g. {"skill":1,"phase":2,"x":-14,"z":3,"yaw":-102,"pitch":-14,
+"warm":60,"before":20,"end":98,"inputs":[{"key":"jump","from":6,"until":11},
+{"key":"right","from":26,"until":57,"distance":3.55}]}. Times are 20 Hz ticks relative to casting.
+An optional "eye":[-16,4.5,11],"look":[-6,4,0] selects a detached camera on the same live player.
+The initial position and both camera points are offsets from the throne centre. Without --execute
+only preflight runs. --export processes an existing recording and never launches Minecraft.
+Use tools/prosperity/verify_combat_audio.py --royal-mix <output> after capture to check real playback.
+"""
+from __future__ import annotations
+
+import argparse
+import array
+import bisect
+import csv
+import json
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import uuid
+import wave
+
+from prosperity_pair import host, openal, require
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def read_shots(paths):
+    shots = []
+    for path in paths:
+        value = read(path)
+        shots.extend(value if isinstance(value, list) else [value])
+    require(1 <= len(shots) <= 32 and all(isinstance(row, dict) for row in shots), "Expected 1-32 shot objects")
+    for shot in shots:
+        for key, default, low, high in (("skill", None, 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
+            value = shot.get(key, default)
+            require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
+    return shots
+
+
+def capture(args):
+    shots = read_shots(args.shot)
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    run = str(uuid.uuid4())
+    plan = root / "plan.json"
+    host.write(plan, dict(scriptOnly="gtsr-royal-film-v1", runId=run, shots=shots, review=args.review))
+    env = dict(os.environ, **openal().wave_output(root), PYTHONDONTWRITEBYTECODE="1")
+    options = ["--mod", "gtsr", "--lane", "client", "--case", "ui", "--client-plan", str(plan), "--prepare",
+               "--bundle", str(args.bundle.resolve(strict=True)), "--evidence", str(root / "evidence"),
+               "--run-id", run, "--timeout", "1800"]
+    command = [sys.executable, "-B", "-X", "utf8", str(Path(host.__file__).resolve())]
+    print("Owned integrated film", run, root, flush=True)
+    for action in (["doctor", "run"] if args.execute else ["doctor"]):
+        with (root / (action + ".log")).open("xb") as log:
+            result = subprocess.run(command + [action] + options + (["--execute"] if action == "run" else []),
+                                    env=env, stdout=log, stderr=subprocess.STDOUT, check=action=="doctor")
+    if args.execute:
+        report = read(root / "evidence" / run / "report.json")
+        require(report["cleanup"]["jarsRestored"]
+                and report["cleanup"]["configRestored"], "Incomplete host restoration")
+        export(root, args.ffmpeg)
+        result.check_returncode()
+        require(report["status"] == "PASS", "Host reported a failure")
+
+
+def rows(folder, stem):
+    with (folder / (stem + ".tsv")).open(encoding="utf8", newline="") as stream:
+        return list(csv.DictReader(stream, delimiter="\t"))
+
+
+def encode(folder, ffmpeg, frames, count, fps, width, height):
+    command = [str(ffmpeg), "-v", "error", "-n", "-f", "rawvideo", "-pixel_format", "bgra",
+               "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "-", "-i", str(folder / "shot.wav"),
+               "-vf", "vflip,scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+               "-color_primaries", "bt709", "-colorspace", "bt709", "-color_trc", "bt709", "-c:v", "libx264",
+               "-threads", "4", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-b:a", "224k",
+               "-movflags", "+faststart", str(folder / "shot.mp4")]
+    size = width * height * 4
+    with (folder / "frames.bgra").open("rb") as stream, subprocess.Popen(command, stdin=subprocess.PIPE) as proc:
+        for index in range(count):
+            target = frames[0] + 1000 * index / fps
+            nearest = bisect.bisect_left(frames, target)
+            if nearest and target - frames[nearest - 1] <= frames[nearest] - target:
+                nearest -= 1
+            stream.seek(nearest * size)
+            proc.stdin.write(stream.read(size))
+    require(proc.returncode == 0, "FFmpeg failed on " + folder.name)
+
+
+def export(root, ffmpeg):
+    source = root / "game.wav"
+    rate, align, start, length = openal().wave_data(source)
+    require(align == 4 and rate in (44100, 48000), "Expected native stereo PCM")
+    folders = sorted(root.glob("take-??-s??"))
+    failed = []
+    for folder in folders:
+        try:
+            if (folder / "failure.txt").exists():
+                failed.append(folder.name)
+                continue
+            export_take(source, folder, ffmpeg, rate, align, start, length)
+        except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as problem:
+            failed.append(folder.name)
+            print(folder.name, problem, file=sys.stderr)
+    require(len(folders) >= len(read(root / "plan.json")["shots"]), "Missing take")
+    require(not failed, "Failed shots: " + ", ".join(failed))
+
+
+def export_take(source, folder, ffmpeg, rate, align, start, length):
+    fps = 30
+    shot = read(folder / "shot.json")
+    server = rows(folder, "server")
+    frames = rows(folder, "frames")
+    times = [int(row["wallMs"]) for row in frames]
+    cursors = [int(row["waveBytes"]) - start for row in frames]
+    width, height = map(int, (folder / "viewport.txt").read_text().split())
+    require(len(times) > 1 and times == sorted(times) and cursors == sorted(cursors)
+            and 0 < cursors[0] < cursors[-1] <= length and all(int(f["frame"]) == i for i, f in enumerate(frames))
+            and (folder / "frames.bgra").stat().st_size == len(times) * width * height * 4,
+            "Invalid recording clocks or frame count in " + folder.name)
+    require([int(row["cast"]) for row in server] == list(range(-shot["before"], shot["end"] + 1)),
+            "Incomplete server trace")
+    origins = [ms - n * 1000 / rate / align for ms, n in zip(times, cursors)]
+    require(max(origins) - min(origins) < 175, "OpenAL cursor drift in " + folder.name)
+    offset = round((times[0] - statistics.median(origins)) * rate / 1000) * align
+    duration = times[-1] - times[0]
+    count = duration * fps // 1000
+    size = count * rate // fps * align
+    require(0 <= offset <= length - size and size > 0, "Truncated original mix")
+    with source.open("rb") as stream:
+        stream.seek(start + offset)
+        pcm = stream.read(size)
+    peak = max(map(abs, array.array("h", pcm)))
+    require(peak > 32, "Silent original mix in " + folder.name)
+    with wave.open(str(folder / "shot.wav"), "wb") as out:
+        out.setparams((2, 2, rate, 0, "NONE", "PCM"))
+        out.writeframes(pcm)
+    hits = [b for a, b in zip(server, server[1:]) if float(a["hp"]) > float(b["hp"])]
+    summary = dict(skill=shot["skill"], phase=shot["phase"], frames=len(times), durationMs=duration,
+                   captureFPS=round(1000 * (len(times) - 1) / duration, 2),
+                   maxFrameGapMs=max(b-a for a, b in zip(times, times[1:])),
+                   maxServerGapMs=max(int(b["wallMs"])-int(a["wallMs"]) for a, b in zip(server, server[1:])),
+                   pcmRate=rate, pcmPeak=peak, pcmStart=start + offset, pcmBytes=size,
+                   waveClockSpreadMs=round(max(origins) - min(origins), 2), hits=hits, sounds=rows(folder, "sounds"))
+    host.write(folder / "summary.json", summary)
+    if ffmpeg:
+        encode(folder, ffmpeg, times, count, fps, width, height)
+    print(folder.name, "frames", len(times), "damage ticks", [row["cast"] for row in hits], flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--shot", action="append", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--ffmpeg", type=Path)
+    parser.add_argument("--review", type=int, default=0)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--execute", action="store_true")
+    mode.add_argument("--export", action="store_true")
+    args = parser.parse_args()
+    if args.export:
+        export(args.output.resolve(strict=True), args.ffmpeg)
+    elif not args.bundle or not args.shot or not 0 <= args.review <= 180:
+        parser.error("Choose --export or give --bundle, at least one --shot and 0-180 review seconds")
+    else:
+        capture(args)

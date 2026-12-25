@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.client.encounter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
@@ -38,8 +37,9 @@ public final class EchoEntityRenderer extends Render {
             boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
             // The eye uses EntityLookHelper. The court uses faceEntity, which updates body yaw.
-            if (mimetic) facing = echo.prevRotationYawHead
-                + MathHelper.wrapAngleTo180_float(echo.rotationYawHead - echo.prevRotationYawHead) * partial;
+            if (mimetic) facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
+            else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
+                facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
             GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
             RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
@@ -62,8 +62,10 @@ public final class EchoEntityRenderer extends Render {
                     boolean foundry = echo.getKind() == EchoKind.DC02;
                     int skill = echo.getSkillId();
                     if (echo.getIndustrialBossStage() < 2) {
-                        clip = foundry ? "revival" : "idle";
+                        clip = foundry ? "revival" : "spawn";
                         tick = echo.getRevivalTicks() + (echo.getIndustrialBossStage() == 1 ? partial : 0);
+                        // Frame 46 is the first complete hive. The dormant boss must remain visible.
+                        if (!foundry) tick = 46 + (asset.frames(clip) - 46) * tick / 208;
                     } else if (echo.isExposed()) {
                         clip = "exposed";
                         tick = echo.ticksExisted + partial;
@@ -80,16 +82,25 @@ public final class EchoEntityRenderer extends Render {
                     // The ritual's 120-frame assembly is compressed into the 80-tick spawn window.
                     tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
                 }
+            } else if (echo.isMajorBoss()) {
+                tick = BossRigMotion.deathTick(
+                    echo.getDeathAnimationTicks() + partial,
+                    echo.getDeathAnimationDuration(),
+                    asset.frames(clip));
             }
             double form = echo.isMajorBoss()
                 ? BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial)
                 : -1;
+            int action = echo.getHealth() > 0 && !echo.isExposed() && !echo.awakening() ? echo.getSkillId() : 0;
+            BossPose pose = echo.isMajorBoss() ? BossPose.of(echo, asset.code, clip, tick, action, facing, partial)
+                : null;
             asset.render(
                 clip,
                 tick,
                 echo.getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(echo, partial),
                 form,
-                mimetic && echo.isExposed() ? EXPOSED_EYE : asset.texture);
+                mimetic && echo.isExposed() ? EXPOSED_EYE : asset.texture,
+                pose);
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (!echo.isApparition() && (echo.isCourtBattle() || !echo.getKind()

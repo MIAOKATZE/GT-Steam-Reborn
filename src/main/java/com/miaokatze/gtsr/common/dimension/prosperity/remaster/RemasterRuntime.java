@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRui
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnsealedChest;
@@ -87,6 +88,7 @@ public final class RemasterRuntime {
                     return -1;
                 if (!(t instanceof TileRemasterNode)) return fallback;
                 TileRemasterNode tile = (TileRemasterNode) t;
+                if (tile.isBeeSpawner()) return 5F;
                 if (w.isRemote && "spawner".equals(tile.role)) return spawnerHardness(tile);
                 if (node(tile) == null) return fallback;
                 if (!"spawner".equals(tile.role)) return -1;
@@ -104,7 +106,7 @@ public final class RemasterRuntime {
                 .read(player, (com.miaokatze.gtsr.common.dimension.prosperity.altar.TileSpacetimeAltarStory) actual);
         if (!(actual instanceof TileRemasterNode)) return false;
         TileRemasterNode tile = (TileRemasterNode) actual;
-        if (!valid(player, tile) || disabledRole(tile.role)) return false;
+        if (tile.isBeeSpawner() || !valid(player, tile) || disabledRole(tile.role)) return false;
         if ("memory".equals(tile.role) || "story".equals(tile.role)) return action(player, tile, 100);
         if ("spawner".equals(tile.role)) {
             player.addChatMessage(
@@ -966,7 +968,7 @@ public final class RemasterRuntime {
             : "dc-02".equals(code) ? 2400F : 2000F;
         // The HUD may enter range before the chunk containing the boss loads.
         float shown = saved.getFloat("industrialBossHealth");
-        if (oldMax != max && oldMax > 0) shown = max * (shown / oldMax);
+        if (oldMax != max && oldMax > 0) shown = BossVitality.rescale(shown, oldMax, max);
         return new BossStatus(
             total,
             remaining,

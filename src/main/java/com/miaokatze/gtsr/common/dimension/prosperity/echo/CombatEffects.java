@@ -4,9 +4,12 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.INetHandler;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -19,19 +22,98 @@ import io.netty.buffer.ByteBuf;
 /** Finite S2C geometry. Common classes never link to a client renderer. */
 public final class CombatEffects {
 
+    public static final int RANGE_SQUARED = 128 * 128;
     private static final SimpleNetworkWrapper NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel("gtsr_combatfx");
 
     public interface Receiver {
 
-        void receive(Signal signal);
+        void receive(Signal signal, INetHandler source);
     }
 
     public static Receiver receiver;
+    public static BiConsumer<GravitySignal, INetHandler> gravityReceiver;
 
     private CombatEffects() {}
 
     public static void register() {
         NETWORK.registerMessage(Handler.class, Signal.class, 0, Side.CLIENT);
+        NETWORK.registerMessage(GravityHandler.class, GravitySignal.class, 1, Side.CLIENT);
+    }
+
+    /** Two edges per victim. Motion is vanilla player movement. The floor remains entirely local. */
+    public static void gravity(Entity caster, EntityPlayer victim, int sequence, boolean caught) {
+        if (caster.worldObj == null || caster.worldObj.isRemote) return;
+        for (Object object : caster.worldObj.playerEntities) {
+            if (!(object instanceof EntityPlayerMP p) || p.playerNetServerHandler == null
+                || p != victim && p.getDistanceSqToEntity(caster) > RANGE_SQUARED) continue;
+            NETWORK.sendTo(new GravitySignal(p, caster, victim, sequence, caught), p);
+        }
+    }
+
+    public static final class GravitySignal implements IMessage {
+
+        public int dimension, entity, target, sequence;
+        public UUID recipient, source, victim;
+        public boolean caught, valid;
+
+        public GravitySignal() {}
+
+        GravitySignal(EntityPlayerMP player, Entity caster, EntityPlayer actor, int sequence, boolean caught) {
+            dimension = player.dimension;
+            entity = caster.getEntityId();
+            target = actor.getEntityId();
+            this.sequence = sequence;
+            recipient = player.getUniqueID();
+            source = caster.getUniqueID();
+            victim = actor.getUniqueID();
+            this.caught = caught;
+        }
+
+        @Override
+        public void toBytes(ByteBuf b) {
+            b.writeInt(dimension);
+            b.writeInt(entity);
+            b.writeInt(target);
+            b.writeInt(sequence);
+            b.writeLong(recipient.getMostSignificantBits());
+            b.writeLong(recipient.getLeastSignificantBits());
+            b.writeLong(source.getMostSignificantBits());
+            b.writeLong(source.getLeastSignificantBits());
+            b.writeLong(victim.getMostSignificantBits());
+            b.writeLong(victim.getLeastSignificantBits());
+            b.writeBoolean(caught);
+        }
+
+        @Override
+        public void fromBytes(ByteBuf b) {
+            valid = false;
+            if (b.readableBytes() != 65) return;
+            dimension = b.readInt();
+            entity = b.readInt();
+            target = b.readInt();
+            sequence = b.readInt();
+            recipient = new UUID(b.readLong(), b.readLong());
+            source = new UUID(b.readLong(), b.readLong());
+            victim = new UUID(b.readLong(), b.readLong());
+            int flag = b.readUnsignedByte();
+            caught = flag == 1;
+            valid = flag <= 1 && entity >= 0
+                && target >= 0
+                && entity != target
+                && sequence >= 0
+                && sequence < 32000000
+                && (sequence & 23) == 0;
+        }
+    }
+
+    public static final class GravityHandler implements IMessageHandler<GravitySignal, IMessage> {
+
+        @Override
+        public IMessage onMessage(GravitySignal s, MessageContext context) {
+            if (s.valid && context.side == Side.CLIENT && gravityReceiver != null)
+                gravityReceiver.accept(s, context.netHandler);
+            return null;
+        }
     }
 
     public static void send(Entity source, int sequence, int stage, int duration, int palette,
@@ -43,7 +125,7 @@ public final class CombatEffects {
         int skill, int direction) {
         for (Object o : source.worldObj.playerEntities) if (o instanceof EntityPlayerMP) {
             EntityPlayerMP p = (EntityPlayerMP) o;
-            if (p.getDistanceSqToEntity(source) > 128 * 128 || p.playerNetServerHandler == null) continue;
+            if (p.getDistanceSqToEntity(source) > RANGE_SQUARED || p.playerNetServerHandler == null) continue;
             NETWORK.sendTo(new Signal(p, source, sequence, stage, duration, palette, geometry, skill, direction), p);
         }
     }
@@ -155,7 +237,7 @@ public final class CombatEffects {
     public static final class Handler implements IMessageHandler<Signal, IMessage> {
 
         public IMessage onMessage(Signal s, MessageContext context) {
-            if (s.valid && receiver != null) receiver.receive(s);
+            if (s.valid && context.side == Side.CLIENT && receiver != null) receiver.receive(s, context.netHandler);
             return null;
         }
     }

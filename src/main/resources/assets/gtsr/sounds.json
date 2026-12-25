@@ -9,7 +9,7 @@
     ]
   },
   "silent_king.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/silent_king",
@@ -959,6 +959,14 @@
       {
         "name": "gtsr:combat/entity_dr-04_hurt",
         "stream": false
+      },
+      {
+        "name": "gtsr:combat/entity_dr-04_hurt_shell",
+        "stream": false
+      },
+      {
+        "name": "gtsr:combat/entity_dr-04_hurt_soft",
+        "stream": false
       }
     ]
   },
@@ -1718,6 +1726,168 @@
       }
     ]
   },
+  "king.crush.load": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_load",
+        "stream": false
+      }
+    ]
+  },
+  "king.crush.break": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_break",
+        "stream": false
+      }
+    ]
+  },
+  "king.crush.roll": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_roll",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.listen": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_listen",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.breach": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_breach",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.close": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_close",
+        "stream": false
+      }
+    ]
+  },
+  "king.meteor.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_meteor_lock",
+        "stream": false
+      }
+    ]
+  },
+  "king.meteor.fall": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_meteor_fall",
+        "stream": false
+      }
+    ]
+  },
+  "king.domain.out": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_domain_out",
+        "stream": false
+      }
+    ]
+  },
+  "king.domain.in": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_domain_in",
+        "stream": false
+      }
+    ]
+  },
+  "king.pull.hit": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_pull_hit",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal.first": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal_first",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal.second": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal_second",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit.pass": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit_pass",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit.cast": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit_cast",
+        "stream": false
+      }
+    ]
+  },
+  "king.edict.close": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_edict_close",
+        "stream": false
+      }
+    ]
+  },
+  "king.verdict.stamp": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_verdict_stamp",
+        "stream": false
+      }
+    ]
+  },
+  "king.verdict.final": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_verdict_final",
+        "stream": false
+      }
+    ]
+  },
   "king.death": {
     "category": "hostile",
     "sounds": [
@@ -2420,6 +2590,78 @@
       }
     ]
   },
+  "king.throne.lift_1": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_1",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_1": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_1",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_2": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_2",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_2": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_2",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_3": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_3",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_3": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_3",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_4": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_4",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_4": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_4",
+        "stream": false
+      }
+    ]
+  },
   "king.edict": {
     "category": "hostile",
     "sounds": [
@@ -2466,7 +2708,7 @@
     ]
   },
   "colossus.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/colossus",
@@ -2475,7 +2717,7 @@
     ]
   },
   "hive.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/hive",
@@ -2484,7 +2726,7 @@
     ]
   },
   "antimeme.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/antimeme",
@@ -2493,7 +2735,7 @@
     ]
   },
   "court.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/court",

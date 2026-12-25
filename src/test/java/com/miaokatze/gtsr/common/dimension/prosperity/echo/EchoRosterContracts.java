@@ -146,7 +146,20 @@ public final class EchoRosterContracts {
         while (names.find()) referenced.add(
             "assets/gtsr/sounds/" + names.group(1)
                 .replaceFirst("^gtsr:", "") + ".ogg");
-        check(referenced.size() == 233, "Active sound payload closure");
+        Set<String> bank = new HashSet<>();
+        try (var paths = Files.walk(resources.resolve("assets/gtsr/sounds"))) {
+            paths.filter(Files::isRegularFile)
+                .filter(
+                    path -> path.toString()
+                        .endsWith(".ogg"))
+                .forEach(
+                    path -> bank.add(
+                        resources.relativize(path)
+                            .toString()
+                            .replace('\\', '/')));
+        }
+        bank.removeAll(inactive);
+        check(referenced.equals(bank), "Active sound payload closure");
         for (String code : active) {
             if (code.startsWith("di-") || code.startsWith("dr-")) {
                 check(sounds.contains("\"entity." + code + ".impact\""), "Contact event " + code);
@@ -196,6 +209,39 @@ public final class EchoRosterContracts {
             "danger.1",
             "danger.2",
             "danger.3")) keys.add("echo.bar." + status);
+        for (String cue : Arrays.asList(
+            "crush",
+            "spread",
+            "silence",
+            "listen",
+            "heard",
+            "star",
+            "shadow",
+            "locked",
+            "crossfall",
+            "impact",
+            "domain",
+            "outward",
+            "inward",
+            "pull",
+            "up",
+            "west",
+            "east",
+            "north",
+            "south",
+            "blade",
+            "cross",
+            "orbit",
+            "clockwise",
+            "reverse",
+            "tilt",
+            "throne",
+            "fall",
+            "landed",
+            "walls",
+            "return",
+            "seals",
+            "verdict")) keys.add("echo.bar.king." + cue);
         for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02", "do-01")) {
             String frame = "dc-10".equals(code) ? "silent_king_frame" : code + "_boss_frame";
             java.awt.image.BufferedImage image = ImageIO.read(

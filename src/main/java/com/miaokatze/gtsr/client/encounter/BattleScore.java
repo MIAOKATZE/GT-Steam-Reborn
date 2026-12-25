@@ -6,8 +6,6 @@ package com.miaokatze.gtsr.client.encounter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.MovingSound;
-import net.minecraft.client.audio.MusicTicker;
-import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.util.ResourceLocation;
@@ -24,14 +22,13 @@ final class BattleScore {
     private ISound background;
     private int requested, retry;
 
-    // Vanilla can keep a music.game record across dimensions. Keep its identity so MusicTicker can
-    // schedule its next track normally. Never stop a whole category or replace the ticker's ISound.
+    // MusicTicker owns one record, which can survive a dimension change. Stop that exact sound,
+    // never a category. The ticker keeps its own schedule when the encounter releases the mix.
     boolean allowMusic(ISound sound) {
-        if (sound.getClass() != PositionedSoundRecord.class) return true;
         ResourceLocation key = sound.getPositionedSoundLocation();
-        if (!key.equals(MusicTicker.MusicType.GAME.getMusicTickerLocation())
-            && !key.equals(MusicTicker.MusicType.CREATIVE.getMusicTickerLocation())) return true;
-        if (current != null || outgoing != null) return false;
+        if (!"minecraft".equals(key.getResourceDomain()) || !key.getResourcePath()
+            .startsWith("music.")) return true;
+        if (requested != 0 || outgoing != null) return false;
         background = sound;
         return true;
     }
@@ -46,6 +43,11 @@ final class BattleScore {
         if (id != requested) {
             requested = id;
             retry = 0;
+            if (id != 0 && background != null) {
+                mc.getSoundHandler()
+                    .stopSound(background);
+                background = null;
+            }
             if (outgoing != null && outgoing.id == id) {
                 // Retracing a boundary during a crossfade preserves the playback positions of both tracks.
                 Loop returning = outgoing;
@@ -57,41 +59,43 @@ final class BattleScore {
                 current = null;
             }
         }
+        // Battle streams are registered as MASTER. OpenAL applies master gain once, globally.
+        if (mc.gameSettings.getSoundLevel(SoundCategory.MASTER) <= 0) {
+            stop(mc, current);
+            stop(mc, outgoing);
+            current = outgoing = null;
+            retry = 0;
+            return;
+        }
         if (outgoing != null && !outgoing.fade(false)) {
             stop(mc, outgoing);
             outgoing = null;
         }
         if (id == 0) return;
-        if (mc.gameSettings.getSoundLevel(SoundCategory.MUSIC) <= 0
-            || mc.gameSettings.getSoundLevel(SoundCategory.MASTER) <= 0) {
-            stop(mc, current);
-            current = null;
-            retry = 0;
-            return;
-        }
-        // Restart a stopped stream after a device reset. Back off on a silent OpenAL backend.
-        if (current != null && ++current.age > 20
-            && current.age % 20 == 0
-            && !mc.getSoundHandler()
+        // SoundManager can retire a live stream between EOF and the decoder queuing its next loop.
+        // Recover on that tick at the existing gain. Only a source that never opened needs backoff.
+        int resumeGain = 0;
+        if (current != null && current.warmup == 0) {
+            if (mc.getSoundHandler()
                 .isSoundPlaying(current)) {
-            stop(mc, current);
-            current = null;
-            retry = 80;
+                current.confirmed = true;
+            } else {
+                if (current.confirmed) resumeGain = current.gain;
+                else retry = 80;
+                stop(mc, current);
+                current = null;
+            }
         }
         if (current == null) {
             if (retry > 0) {
                 retry--;
                 return;
             }
-            if (background != null) {
-                mc.getSoundHandler()
-                    .stopSound(background);
-                background = null;
-            }
-            current = new Loop(id);
+            current = new Loop(id, resumeGain);
             mc.getSoundHandler()
                 .playSound(current);
         }
+        if (current.warmup > 0) current.warmup--;
         current.fade(true);
     }
 
@@ -114,21 +118,28 @@ final class BattleScore {
     private static final class Loop extends MovingSound {
 
         final int id;
-        int age, gain;
+        int warmup = 21, gain;
+        boolean confirmed;
 
-        Loop(int id) {
+        Loop(int id, int resumeGain) {
             super(new ResourceLocation("gtsr", TRACKS[id]));
             this.id = id;
             repeat = true;
             field_147665_h = 0;
             field_147666_i = ISound.AttenuationType.NONE;
-            volume = 0.01F;
+            gain = resumeGain;
+            volume = gain == 0 ? .01F : level();
         }
 
         boolean fade(boolean in) {
             gain = BattleEnvelope.tick(gain, in);
-            volume = BattleEnvelope.volume(gain);
+            volume = level();
             return gain > 0;
+        }
+
+        private float level() {
+            // Pull back only the king's own accompaniment during his listening window.
+            return BattleEnvelope.volume(gain) * (id == SceneBossSignal.KING ? 1 - .84F * RoyalCue.silence(1) : 1);
         }
 
         @Override

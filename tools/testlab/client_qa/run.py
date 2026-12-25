@@ -9,6 +9,14 @@ FIXTURE=ROOT/'build/client-testlab-mui2'
 
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def read_json(p):return json.loads(Path(p).read_text(encoding='utf-8-sig'))
+def audio_options(plan, mode, run):
+    # Mod settings reload options.txt after joining the world, replacing in-memory slider changes.
+    if not isinstance(plan,dict) or plan.get("scriptOnly")!="gtsr-royal-film-v1":
+        return 'soundCategory_master:0.0\n'
+    if mode!='ui' or os.environ.get('ALSOFT_DRIVERS')!='wave' or plan.get('runId')!=run:
+        raise ValueError('Royal capture requires an owned local run and the private OpenAL wave driver')
+    return 'soundCategory_master:0.8\nsoundCategory_music:0.0\n'
+
 def ui_shutdown_complete(payload,environment):
     if not payload:return False
     import client_qa
@@ -29,8 +37,12 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--client-resource-packs',type=Path);p.add_argument('--workspace',type=Path,default=OUT);p.add_argument('--client-sandbox',type=Path);p.add_argument('--owner-host-run');p.add_argument('--plan',type=Path);p.add_argument('--mode',choices=['ui','gallery','gallery-batch','ticket-restart'],default='ui');p.add_argument('--keep-open',action='store_true');p.add_argument('--jar',type=Path,required=True);p.add_argument('--run',required=True);p.add_argument('--language',default='en_US');p.add_argument('--width',type=int,default=1280);p.add_argument('--height',type=int,default=720);p.add_argument('--scale',type=int,default=2);p.add_argument('--heap-gib',type=int,choices=[4],default=4);p.add_argument('--reserve-gib',type=float,choices=[1],default=1);p.add_argument('--render-distance',type=int,default=3);p.add_argument('--deadline',type=int,default=900);p.add_argument('--hidden-desktop',action='store_true',default=True,help='Required private Windows desktop; no foreground fallback');a=p.parse_args()
     if a.mode=='ticket-restart':p.error('Historical GT205/v12138 ticket-restart mode is retired; use tools/testlab/recovery_restart_driver.py and tools/critical/CriticalRecoveryContracts.java. No client or host operation was started.')
     native_tooltip=False
+    declared=read_json(a.plan) if a.plan else None
+    levels=audio_options(declared,a.mode,a.run)
     if a.plan:
-        declared=read_json(a.plan)
+        if isinstance(declared,dict) and declared.get("scriptOnly")=="gtsr-royal-film-v1":
+            a.language='zh_CN'
+            a.render_distance=3
         if a.mode=='gallery' and isinstance(declared,list) and declared and isinstance(declared[0],dict):
             a.language=declared[0].get("language",a.language)
         if isinstance(declared,dict) and declared.get("scriptOnly") in ("gtsr-native-tooltip-table-v1", "gtsr-native-tooltip-charts-v2", "gtsr-center-tooltip-v1", "core-tooltip-interaction-v1"):
@@ -125,7 +137,7 @@ def main():
         destination=candidates[0]
         # Shared host owns candidate replacement/restoration; direct legacy replacement is refused.
         if not destination.is_file() or sha(destination)!=sha(a.jar):raise RuntimeError('Candidate must be installed by shared host with a recovery inventory')
-        settings_text = f'fullscreen:false\npauseOnLostFocus:false\nsoundCategory_master:0.0\nguiScale:{a.scale}\nlang:{a.language}\nrenderDistance:{a.render_distance}\n'
+        settings_text = f'fullscreen:false\npauseOnLostFocus:false\n{levels}guiScale:{a.scale}\nlang:{a.language}\nrenderDistance:{a.render_distance}\n'
         if pack_plan:
             import file_state
             active = lambda: proc is not None and proc.poll() is None

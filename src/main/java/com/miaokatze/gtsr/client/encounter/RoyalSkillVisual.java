@@ -4,11 +4,12 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
 
 /** World-space, server-authored gravity paths; callers retain the exact damage footprint underneath. */
 public final class RoyalSkillVisual {
 
-    // Reprise the articulated lifts and alternating cuts, with a final recovery frame in each clip.
+    // The throne keeps the original layer visibility and emissive keys. Its joints use server time directly.
     private static final int[][] POSES = { { 24, 48, 24, 48, 44 }, { 32, 52, 32, 52, 72 }, { 42, 58, 74, 90, 74, 78 } };
 
     private RoyalSkillVisual() {}
@@ -19,7 +20,9 @@ public final class RoyalSkillVisual {
         int[] poses = POSES[index];
         int start = 0, from = 0;
         for (int beat = 0; beat < poses.length; beat++) {
-            int end = beat == poses.length - 1 ? start + 12 : EntitySilentKing.royalImpact(id, beat);
+            boolean recovery = beat == poses.length - 1;
+            int end = id == EntitySilentKing.SKILL_THRONE ? recovery ? RoyalGravity.END : RoyalGravity.contact(beat)
+                : recovery ? start + 12 : EntitySilentKing.royalImpact(id, beat);
             if (tick <= end) return from + (poses[beat] - from) * (tick - start) / (end - start);
             from = poses[beat];
             start = end;

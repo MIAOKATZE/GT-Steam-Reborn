@@ -35,7 +35,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.24+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** 客户端和服务端请安装随本版 GTSR 提供的 Core 包。 |
+| **必需前置** | **[MIAOKATZE Core 1.0.26+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** 客户端和服务端请安装随本版 GTSR 提供的 Core 包。 |
 | **可选联动** | **BetterQuesting**（3 章共 427 项双语任务）、**GTNL**（过热蒸汽强化与无管供汽兼容） |
 
 ---

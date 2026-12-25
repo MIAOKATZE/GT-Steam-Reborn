@@ -19,10 +19,14 @@ import net.minecraft.client.gui.GuiGameOver;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.entity.Entity;
+import net.minecraft.potion.Potion;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.miaokatze.gtsr.client.encounter.BattleCamera;
 import com.miaokatze.gtsr.client.encounter.EncounterSignals;
 import com.miaokatze.gtsr.client.lore.FictionSky;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
@@ -47,6 +51,7 @@ public final class RaidClient {
     private static final int[] rises = new int[TRACK.length], falls = new int[TRACK.length];
     private static final float[] gain = new float[TRACK.length];
     private final Minecraft mc = Minecraft.getMinecraft();
+    private final RaidCourtClient court = new RaidCourtClient();
     private final RaidRecorder recorder = new RaidRecorder();
     private final RaidRangeClient range = new RaidRangeClient();
     private final RaidArenaClient arena = new RaidArenaClient();
@@ -54,7 +59,10 @@ public final class RaidClient {
     private final boolean pilot = RaidSync.PILOT.equals(actor);
     private final Map<String, Object> report = RaidSync.start(actor);
     private Map<String, Object> sample;
+    private final float[] lensPeak = new float[TRACK.length];
+    private final int[] lensTicks = new int[TRACK.length];
     private int step, ack, ticks, respawns, deathTicks, pending, frames;
+    private int reconnectDelay, litTicks;
     private boolean started, finished, verified;
     private Object corpse;
 
@@ -64,6 +72,16 @@ public final class RaidClient {
             .bus()
             .register(client);
         MinecraftForge.EVENT_BUS.register(client);
+    }
+
+    private void connect() {
+        int port = Integer.parseInt(System.getProperty(RaidSync.KEY + "port"));
+        require(port > 1024 && port <= 65535, "Invalid local tunnel");
+        FMLClientHandler forge = FMLClientHandler.instance();
+        forge.setupServerList();
+        ServerData endpoint = new ServerData("Prosperity TestLab", "127.0.0.1:" + port);
+        forge.connectToServer(new GuiMainMenu(), endpoint);
+        require(mc.func_147104_D() == endpoint, "Wrong selected server");
     }
 
     @SubscribeEvent
@@ -109,6 +127,7 @@ public final class RaidClient {
         if (event.phase != TickEvent.Phase.END) return;
         try {
             if (Files.isRegularFile(RaidSync.RECEIPTS.resolve("stop.json"))) {
+                if (RaidSync.TREE) court.stop();
                 recorder.close();
                 mc.shutdown();
                 return;
@@ -121,14 +140,12 @@ public final class RaidClient {
                     RaidSync.RECEIPTS.resolveSibling(RaidSync.PILOT)
                         .resolve("progress.json")))
                     return;
-                int port = Integer.parseInt(System.getProperty(RaidSync.KEY + "port"));
-                require(port > 1024 && port <= 65535, "Invalid local tunnel");
-                FMLClientHandler forge = FMLClientHandler.instance();
-                forge.setupServerList();
-                ServerData endpoint = new ServerData("Prosperity TestLab", "127.0.0.1:" + port);
-                forge.connectToServer(new GuiMainMenu(), endpoint);
-                require(mc.func_147104_D() == endpoint, "Wrong selected server");
+                connect();
                 started = true;
+                return;
+            }
+            if (reconnectDelay > 0) {
+                if (--reconnectDelay == 0) connect();
                 return;
             }
             if (mc.currentScreen instanceof GuiDisconnected) throw new IllegalStateException(
@@ -150,6 +167,14 @@ public final class RaidClient {
                 }
                 return;
             }
+            SceneBossSignal visible = EncounterSignals.scene();
+            if (visible != null && visible.score() > 0) {
+                int track = visible.score();
+                float delta = BattleCamera.worldFov(70, .5F) - 70;
+                require(Float.isFinite(delta) && delta >= 0 && delta < 3.8F, "Unsafe camera envelope");
+                if (delta > .001F) lensTicks[track]++;
+                lensPeak[track] = Math.max(lensPeak[track], delta);
+            }
             if (!verified) {
                 TestLabAlloyTools.verify(report);
                 verified = true;
@@ -159,17 +184,28 @@ public final class RaidClient {
             if (next == ack || pending != 0) return;
             if (step != next) {
                 step = next;
-                ticks = 0;
+                ticks = litTicks = 0;
                 sample = new LinkedHashMap<>();
                 report.put("step-" + step, sample);
                 RaidSync.progress(report, step);
+                if (RaidSync.TREE && step == RaidSync.TREE_REJOIN && !pilot) {
+                    // Follow the multiplayer menu's real logout path. Keep this observer JVM and its receipts.
+                    court.stop();
+                    mc.theWorld.sendQuittingDisconnectingPacket();
+                    mc.loadWorld(null);
+                    mc.displayGuiScreen(new GuiMainMenu());
+                    reconnectDelay = 40;
+                    return;
+                }
             }
             ticks++;
             if (step == RaidSync.FINISH) {
                 report.put("respawns", respawns);
+                report.put("lensTicks", lensTicks);
+                report.put("lensPeak", lensPeak);
                 report.put("fadeInTicks", rises);
                 report.put("fadeOutTicks", falls);
-                if (RaidSync.BOSS) {
+                if (RaidSync.BOSS && !RaidSync.TREE) {
                     require(respawns >= 1, "No real player respawn on " + actor);
                     for (int id = 1; id < TRACK.length; id++)
                         require(rises[id] >= 12 && falls[id] >= 12, "No in/out envelope for " + TRACK[id]);
@@ -184,9 +220,15 @@ public final class RaidClient {
                 return;
             }
             if (mc.currentScreen != null) return;
-            boolean pass = step >= 50 ? arena.tick(step, pilot, sample)
-                : step == 1 ? ticks > 10 && range.arrived(pilot, sample) : verify();
-            recorder.follow(step, ticks);
+            boolean pass = RaidSync.TREE && step >= RaidSync.TREE_REJOIN ? revisit()
+                : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, sample)
+                    : step >= 50 ? arena.tick(step, pilot, sample)
+                        : step == 1 ? ticks > 10 && range.arrived(pilot, sample) : verify();
+            if (!RaidSync.TREE) recorder.follow(step, ticks);
+            if (RaidSync.TREE_FOCUS && (step == 70 || step == 81 || step == RaidSync.TREE_REVISIT)) {
+                litTicks = pass && lightingReady() ? litTicks + 1 : 0;
+                if (litTicks < 8) return;
+            }
             if (pass && recorder.ready(step, ticks)) {
                 pending = step;
                 frames = 0;
@@ -196,7 +238,47 @@ public final class RaidClient {
         }
     }
 
+    private boolean lightingReady() {
+        var p = mc.thePlayer;
+        if (!p.onGround) return false;
+        int x = MathHelper.floor_double(p.posX);
+        int y = MathHelper.floor_double(p.boundingBox.minY + 1E-4);
+        int z = MathHelper.floor_double(p.posZ);
+        if (!mc.theWorld.blockExists(x, y, z)) return false;
+        boolean nightVision = p.isPotionActive(Potion.nightVision);
+        int blockLight = mc.theWorld.getSavedLightValue(EnumSkyBlock.Block, x, y, z);
+        sample.put("nightVision", nightVision);
+        sample.put("blockLight", blockLight);
+        return nightVision != pilot && (step != RaidSync.TREE_REVISIT || blockLight >= 9);
+    }
+
+    private boolean revisit() {
+        if (ticks < 24 || !mc.thePlayer.onGround) return false;
+        if (step == RaidSync.TREE_DEATH) return !pilot || respawns == 1 && mc.thePlayer != corpse;
+        if (mc.thePlayer.dimension != Config.prosperityDimId) return false;
+        SceneBossSignal signal = EncounterSignals.scene();
+        if (signal == null || signal.kind != SceneBossSignal.KING
+            || signal.state != 3
+            || signal.remaining != (RaidSync.TREE_FOCUS ? 32 : 0)) return false;
+        if (step == RaidSync.TREE_REJOIN) {
+            if (!pilot) sample.put("rejoined", true);
+            return true;
+        }
+        if (step != RaidSync.TREE_REVISIT) return false;
+        // Wait for the actual treasury to stream in. A cached scene alone cannot prove a return to the vault.
+        int opened = 0;
+        for (Object tile : mc.theWorld.loadedTileEntityList) {
+            if (tile instanceof TileEntityUnsealedChest chest && !chest.isInvalid()
+                && chest.getDistanceFrom(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ) < 32 * 32) opened++;
+        }
+        if (opened != 9) return false;
+        sample.put("opened", opened);
+        sample.put("sceneCleared", true);
+        return true;
+    }
+
     private void complete() {
+        if (RaidSync.TREE) court.stop();
         recorder.release();
         sample.put("ticks", ticks);
         sample.put(
@@ -212,7 +294,9 @@ public final class RaidClient {
 
     private void finish(Throwable failure) {
         finished = true;
-        recorder.close();
+        if (RaidSync.TREE) court.stop();
+        String recording = recorder.close();
+        if (recording != null) report.put("recording", recording);
         range.restore();
         RaidSync.finish(report, failure);
     }
@@ -264,7 +348,7 @@ public final class RaidClient {
             case 17, 27, 35, 40 -> 4;
             default -> 1;
         };
-        float expected = step == 32 ? maximum - 99900 : maximum * (5 - phase) * .25F;
+        float expected = step == 32 ? maximum - maximum * .10F : maximum * (5 - phase) * .25F;
         if (!scene.valid || !scene.sane()
             || !scene.player.equals(mc.thePlayer.getUniqueID())
             || scene.kind != kind

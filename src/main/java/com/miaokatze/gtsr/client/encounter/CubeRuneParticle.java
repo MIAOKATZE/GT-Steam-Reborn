@@ -15,7 +15,10 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.entity.ProsperityDeathVisual;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -150,7 +153,7 @@ public final class CubeRuneParticle {
                 if (++rune.age >= 24 || source == null
                     || !source.getUniqueID()
                         .equals(rune.source)
-                    || !bodyActive(source)) bodyIt.remove();
+                    || bodySource(source) == null) bodyIt.remove();
             }
         }
         long now = owner.getTotalWorldTime();
@@ -161,27 +164,14 @@ public final class CubeRuneParticle {
             if (!(object instanceof Entity)) continue;
             Entity e = (Entity) object;
             if (loaded != null) loaded.add(e.getUniqueID());
-            if (bodyBudget > 0 && bodyRunes.size() < 96
-                && bodyActive(e)
+            EntityOldEcho body = bodySource(e);
+            if (body != null && bodyBudget > 0
+                && bodyRunes.size() < 96
                 && mc.thePlayer.getDistanceSqToEntity(e) <= 64 * 64
                 && e.ticksExisted % 4 == 0) {
-                boolean king = e instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-                int kind = king ? 0
-                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getKind()
-                        == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC02 ? 1 : 2;
-                boolean awakening = king
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e)
-                        .getEncounterState() == 1
-                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getIndustrialBossStage()
-                        == 1;
-                int skill = king
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e).getSkillId()
-                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) e).getSkillId();
-                int mask = BossSkillVisuals.recentMask(e) | (skill > 0 ? 1 << (skill - 1) : 0);
-                if (king
-                    && ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) e).getMeteorTicks()
-                        >= 0)
-                    mask |= 4;
+                int kind = body.getKind() == EchoKind.DC02 ? 1 : 2;
+                boolean awakening = body.getIndustrialBossStage() == 1;
+                int mask = bodyMask(body);
                 for (int i = 0; i < 2 && bodyBudget > 0 && bodyRunes.size() < 96; i++, bodyBudget--)
                     bodyRunes.add(new BodyRune(e, kind, mask, e.ticksExisted * 2 + i, awakening));
             }
@@ -198,7 +188,8 @@ public final class CubeRuneParticle {
             if (e instanceof EntityEncounterBase && !e.isDead
                 && ((EntityEncounterBase) e).getHealth() > 0
                 && e.ticksExisted < 60
-                && !bodyActive(e)
+                && body == null
+                && !(e instanceof EntitySilentKing)
                 && !spawnSeen.contains(e.getUniqueID())
                 && (((EntityEncounterBase) e).getSpawnerTier() > 0 || positiveBuffMask((EntityEncounterBase) e) > 0)
                 && spawns.size() < 24
@@ -271,21 +262,16 @@ public final class CubeRuneParticle {
         return (float) Math.max(.25, Math.min(1, (owner.getTotalWorldTime() - spawn.born + partial) / 18D));
     }
 
-    private static boolean bodyActive(Entity entity) {
-        if (entity.isDead || !(entity instanceof net.minecraft.entity.EntityLivingBase)
-            || ((net.minecraft.entity.EntityLivingBase) entity).getHealth() <= 0) return false;
-        if (entity instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) {
-            int state = ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) entity)
-                .getEncounterState();
-            return state == 1 || state == 2;
-        }
-        if (entity instanceof com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) {
-            com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho echo = (com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) entity;
-            boolean kind = echo.getKind() == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC02
-                || echo.getKind() == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC08;
-            return kind && (echo.getIndustrialBossStage() == 1 || echo.getIndustrialBossStage() == 2);
-        }
-        return false;
+    private static EntityOldEcho bodySource(Entity entity) {
+        if (!(entity instanceof EntityOldEcho echo) || echo.isDead || echo.getHealth() <= 0) return null;
+        if (echo.getKind() != EchoKind.DC02 && echo.getKind() != EchoKind.DC08) return null;
+        int stage = echo.getIndustrialBossStage();
+        return stage == 1 || stage == 2 ? echo : null;
+    }
+
+    private static int bodyMask(EntityOldEcho echo) {
+        int skill = echo.getSkillId();
+        return BossSkillVisuals.recentMask(echo) | (skill > 0 ? 1 << (skill - 1) : 0);
     }
 
     @SubscribeEvent
@@ -326,12 +312,13 @@ public final class CubeRuneParticle {
             for (BodyRune rune : bodyRunes) {
                 Entity source = owner.getEntityByID(rune.entity);
                 if (source == null || !source.getUniqueID()
-                    .equals(rune.source) || !bodyActive(source)) continue;
+                    .equals(rune.source) || bodySource(source) == null) continue;
                 double[] c = BossBodyRunes
                     .sample(rune.kind, rune.mask, source.ticksExisted + partial, rune.index, rune.awakening);
-                double yaw = source instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source).getHomeYaw()
-                    : source.prevRotationYaw + (source.rotationYaw - source.prevRotationYaw) * partial;
+                BossPose pose = BossPose.recent(source, partial);
+                if (pose == null) continue;
+                pose.attach(rune.kind, c);
+                double yaw = pose.facing();
                 double angle = Math.toRadians(180 - yaw);
                 double rx = c[0] * Math.cos(angle) + c[2] * Math.sin(angle),
                     rz = -c[0] * Math.sin(angle) + c[2] * Math.cos(angle);
@@ -352,36 +339,28 @@ public final class CubeRuneParticle {
             int coreBudget = 3;
             for (Object object : owner.loadedEntityList) {
                 if (!(object instanceof Entity) || coreBudget <= 0) continue;
-                Entity source = (Entity) object;
-                if (!bodyActive(source) || camera.getDistanceSqToEntity(source) > 64 * 64) continue;
-                boolean royal = source instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-                boolean foundry = !royal
-                    && ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source).getKind()
-                        == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC02;
-                int skill = royal
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source).getSkillId()
-                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source).getSkillId();
-                int mask = BossSkillVisuals.recentMask(source) | (skill > 0 ? 1 << (skill - 1) : 0);
-                boolean awake = royal
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source)
-                        .getEncounterState() == 1
-                    : ((com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho) source)
-                        .getIndustrialBossStage() == 1;
-                double yaw = royal
-                    ? ((com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) source).getHomeYaw()
-                    : source.prevRotationYaw + (source.rotationYaw - source.prevRotationYaw) * partial;
+                EntityOldEcho source = bodySource((Entity) object);
+                if (source == null || camera.getDistanceSqToEntity(source) > 64 * 64) continue;
+                boolean foundry = source.getKind() == EchoKind.DC02;
+                int mask = bodyMask(source);
+                boolean awake = source.getIndustrialBossStage() == 1;
+                BossPose pose = BossPose.recent(source, partial);
+                if (pose == null) continue;
+                int kind = foundry ? 1 : 2;
+                var bone = pose.core(kind);
+                if (bone == null) continue;
                 try (GlScope core = new GlScope()) {
                     GL11.glTranslated(
                         source.lastTickPosX + (source.posX - source.lastTickPosX) * partial,
                         source.lastTickPosY + (source.posY - source.lastTickPosY) * partial,
                         source.lastTickPosZ + (source.posZ - source.lastTickPosZ) * partial);
-                    GL11.glRotated(180 - yaw, 0, 1, 0);
-                    GL11.glTranslated(0, royal ? 6.53 : foundry ? 9.1 : 1.415, royal ? -.81 : foundry ? 1.07 : -.506);
-                    if (royal || foundry) GL11.glRotated(90, 1, 0, 0);
-                    float[] color = foundry ? new float[] { 1, .52F, .13F }
-                        : royal && (mask & 5) == 0 ? new float[] { 1, .75F, .24F } : new float[] { .77F, .38F, 1 };
+                    GL11.glRotated(180 - pose.facing(), 0, 1, 0);
+                    GL11.glMultMatrix(pose.matrix(bone));
+                    GL11.glTranslated(0, BossBodyRunes.centerY(kind), BossBodyRunes.centerZ(kind));
+                    if (foundry) GL11.glRotated(90, 1, 0, 0);
+                    float[] color = foundry ? new float[] { 1, .52F, .13F } : new float[] { .77F, .38F, 1 };
                     FineRuneRenderer.orbit(
-                        royal ? 1.05 : foundry ? .8 : 1.05,
+                        foundry ? .8 : 1.05,
                         source.ticksExisted + partial,
                         awake ? 6 : mask == 0 ? 3 : 5,
                         color[0],

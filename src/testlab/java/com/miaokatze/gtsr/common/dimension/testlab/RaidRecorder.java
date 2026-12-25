@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -51,10 +52,13 @@ final class RaidRecorder {
 
     private final UUID self, partner;
     private final boolean pilot;
+    private static final int KING_CLIP = 61;
     private static final int MAX_PIXELS = 1920 * 1080;
     private static final Pattern EVENT = Pattern.compile("(?:minecraft:|gtsr:|gtmdair:weapons\\.)[a-z0-9_./-]{1,80}");
     private final Minecraft mc = Minecraft.getMinecraft();
     private final Path film = RaidSync.RECEIPTS.resolve("film");
+    private final File wave = RaidSync.RECEIPTS.resolve("game.wav")
+        .toFile();
     private final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(3);
     private ThreadPoolExecutor writer;
     private volatile boolean failed;
@@ -70,7 +74,7 @@ final class RaidRecorder {
         self = RaidSync.uuid(actor);
         pilot = RaidSync.PILOT.equals(actor);
         partner = RaidSync.uuid(pilot ? RaidSync.WATCH : RaidSync.PILOT);
-        if (!Boolean.getBoolean(RaidSync.KEY + "record") || !RaidSync.BOSS) return;
+        if (!Boolean.getBoolean(RaidSync.KEY + "record")) return;
         writer = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256), job -> {
             Thread thread = new Thread(job, "Raid film");
             thread.setDaemon(true);
@@ -81,7 +85,8 @@ final class RaidRecorder {
                 .order(ByteOrder.LITTLE_ENDIAN));
         submit(() -> {
             Files.createDirectory(film);
-            append("frames.tsv", "clip\tstep\tms\ttick\tfile\tgain");
+            append("frames.tsv", "clip\tstep\tms\ttick\tfile\tgain\twallMs");
+            append("audio.tsv", "file\twallMs\twaveBytes");
             append("sounds.tsv", "clip\tstep\tms\ttick\tkey\tx\ty\tz\tgain\tpitch\tloop\tlx\tly\tlz\tyaw\tlookPitch");
         });
     }
@@ -148,7 +153,8 @@ final class RaidRecorder {
     }
 
     private int elapsed(int step) {
-        int scene = switch (step) {
+        boolean range = !RaidSync.BOSS && step >= 100 && step <= RaidRange.LAST;
+        int scene = range ? step : RaidSync.TREE && step >= 70 && step <= RaidSync.TREE_RETURN ? step : switch (step) {
             case 11, 12 -> 11;
             case 21, 22 -> 21;
             case 51, 52, 53 -> 51;
@@ -160,7 +166,7 @@ final class RaidRecorder {
             || mc.currentScreen != null
             || mc.theWorld == null
             || mc.thePlayer == null
-            || mc.thePlayer.dimension != Config.prosperityDimId
+            || mc.thePlayer.dimension != (range ? 0 : Config.prosperityDimId)
             || !self.equals(mc.thePlayer.getUniqueID())
             || mc.gameSettings.showDebugInfo
             || mc.gameSettings.keyBindPlayerList.getIsKeyPressed()) return -1;
@@ -174,7 +180,7 @@ final class RaidRecorder {
             start = now;
         }
         long ms = TimeUnit.NANOSECONDS.toMillis(now - start);
-        return ms < 45000 ? (int) ms : -1;
+        return ms < (RaidSync.TREE ? 240000 : 45000) ? (int) ms : -1;
     }
 
     private String stamp(int step, int ms) {
@@ -226,7 +232,7 @@ final class RaidRecorder {
             case "gtsr:court.battle" -> 21;
             case "gtsr:colossus.battle" -> 51;
             case "gtsr:hive.battle" -> 56;
-            case "gtsr:silent_king.battle" -> 61;
+            case "gtsr:silent_king.battle" -> KING_CLIP;
             default -> 0;
         };
     }
@@ -235,8 +241,9 @@ final class RaidRecorder {
         if (writer == null || failed) return;
         int step = RaidSync.active;
         int ms = elapsed(step);
-        if (ms < 0 || ms * 15 / 1000 == slot) return;
-        slot = ms * 15 / 1000;
+        int rate = RaidSync.TREE && step < 82 ? 5 : 15;
+        if (ms < 0 || ms * rate / 1000 == slot) return;
+        slot = ms * rate / 1000;
         int w = mc.displayWidth, h = mc.displayHeight;
         if (w < 1 || h < 1 || (long) w * h > MAX_PIXELS) return;
         ByteBuffer pixels = free.poll();
@@ -254,18 +261,22 @@ final class RaidRecorder {
             } finally {
                 GL11.glPopClientAttrib();
             }
+            // The tree lane splits a single king encounter across multiple step clips, including its fades.
             float gain = battle != null && battleClip(
                 battle.getPositionedSoundLocation()
                     .toString())
-                == clip
+                == (RaidSync.TREE ? KING_CLIP : clip)
                 && mc.getSoundHandler()
                     .isSoundPlaying(battle) ? battle.getVolume() : 0;
             String file = clip + "-" + ms + ".jpg";
-            String line = stamp(step, ms) + file + "\t" + gain;
+            // Sample the private OpenAL output at readback. JPEG work can lag several frames behind.
+            long wall = System.currentTimeMillis(), bytes = wave.length();
+            String line = stamp(step, ms) + file + "\t" + gain + "\t" + wall;
             submit(() -> {
                 encode(pixels, w, h, file);
                 free.add(pixels);
                 append("frames.tsv", line);
+                append("audio.tsv", file + "\t" + wall + "\t" + bytes);
             });
         } catch (RuntimeException failure) {
             fail(failure);
@@ -329,16 +340,22 @@ final class RaidRecorder {
         GTSteamReborn.LOG.error("Raid recording stopped", failure);
     }
 
-    void close() {
+    String close() {
         release();
-        if (writer == null) return;
+        if (writer == null) return null;
         writer.shutdown();
         try {
-            if (!writer.awaitTermination(5, TimeUnit.SECONDS)) GTSteamReborn.LOG.warn("Raid film still draining");
+            if (!writer.awaitTermination(5, TimeUnit.SECONDS)) {
+                GTSteamReborn.LOG.warn("Raid film still draining");
+                return "DRAIN_TIMEOUT";
+            }
+            return failed ? "WRITE_ERROR" : "DRAINED";
         } catch (InterruptedException interrupted) {
             Thread.currentThread()
                 .interrupt();
+            return "INTERRUPTED";
+        } finally {
+            writer = null;
         }
-        writer = null;
     }
 }

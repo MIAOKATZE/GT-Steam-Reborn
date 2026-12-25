@@ -40,6 +40,16 @@ final class TestLabMetadata {
     private TestLabMetadata() {}
 
     static LabCase describe(TestLabTask task) {
+        if (task instanceof TestLabRoyalCourt) {
+            return new LabCase(
+                task.id(),
+                task.displayName(),
+                "server",
+                new LinkedHashSet<>(
+                    Arrays.asList("group:prosperity", "world:isolated-host", "in-process-test-player", "destructive")),
+                false,
+                false);
+        }
         if (task instanceof TestLabNativeTerminalOpen) {
             return new LabCase(
                 task.id(),

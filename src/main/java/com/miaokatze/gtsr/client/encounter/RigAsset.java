@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
 
+import org.joml.Matrix4d;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -51,6 +52,7 @@ public final class RigAsset {
     final JsonObject rig;
     final Map<String, JsonObject> groups = new LinkedHashMap<String, JsonObject>();
     private final RigMeshData mesh;
+    private final byte[] occlusion;
     public final ResourceLocation texture;
     public final String code;
     public final int triangles;
@@ -96,8 +98,12 @@ public final class RigAsset {
             if (groups.put(name, g) != null) throw new IOException("Duplicate group " + name);
         }
         for (String name : groups.keySet()) validateChain(name, new HashSet<String>());
+        // An explicit empty list retires emissive passes without renaming bones used by existing clips.
         JsonArray lights = rig.getAsJsonArray("emissive_groups");
-        if (lights != null) for (JsonElement light : lights) emissive.add(light.getAsString());
+        if (lights == null || lights.size() > 0) {
+            for (String name : groups.keySet()) if (name.endsWith("__glow")) emissive.add(name);
+            if (lights != null) for (JsonElement light : lights) emissive.add(light.getAsString());
+        }
         for (Map.Entry<String, JsonElement> clip : rig.getAsJsonObject("animations")
             .entrySet()) {
             Map<String, BoneTracks> bones = new HashMap<>();
@@ -119,6 +125,10 @@ public final class RigAsset {
         for (String group : mesh.groups()
             .keySet()) if (!groups.containsKey(group)) throw new IOException("Missing rig group " + group);
         triangles = mesh.triangles();
+        occlusion = switch (code) {
+            case "dc-02", "dc-08", "do-01", "do-02" -> BossSurface.read(resources, texture, mesh);
+            default -> null;
+        };
     }
 
     private static RigMeshData loadMesh(Opener resources, String modid, String root, String code) throws IOException {
@@ -197,6 +207,12 @@ public final class RigAsset {
             .has(name);
     }
 
+    double frames(String name) {
+        JsonObject clip = rig.getAsJsonObject("animations")
+            .getAsJsonObject(name);
+        return clip == null ? 0 : number(clip, "frames", 1);
+    }
+
     public double clipTime(String name, double gameTick) {
         JsonObject c = rig.getAsJsonObject("animations")
             .getAsJsonObject(name);
@@ -229,11 +245,15 @@ public final class RigAsset {
         JsonObject g = groups.get(name);
         String p = text(g, "parent", "");
         if (!p.isEmpty()) chain(p, clip, t, formTick);
-        if (formTick >= 0) apply(g, layer("combat_forms").get(name), formTick);
-        apply(g, layer(clip).get(name), t);
+        if (formTick >= 0) apply(g, layer("combat_forms").get(name), formTick, null);
+        apply(g, layer(clip).get(name), t, null);
     }
 
-    private static void apply(JsonObject g, BoneTracks tracks, double t) {
+    void transform(Matrix4d target, String bone, String clip, double t) {
+        apply(groups.get(bone), layer(clip).get(bone), t, target);
+    }
+
+    private static void apply(JsonObject g, BoneTracks tracks, double t, Matrix4d target) {
         if (tracks == null) return;
         for (JsonElement e : tracks.transforms) {
             JsonObject tr = e.getAsJsonObject();
@@ -242,7 +262,11 @@ public final class RigAsset {
             int a = "XYZ".indexOf(axis.charAt(axis.length() - 1));
             double sign = axis.startsWith("-") ? -1 : 1, v = sample(tr.getAsJsonArray("keys"), t, false);
             double x = a == 0 ? sign : 0, y = a == 1 ? sign : 0, z = a == 2 ? sign : 0;
-            if (ch.equals("translate")) GL11.glTranslated(x * v, y * v, z * v);
+            // BossPose brackets the complete ordered transform with the same absolute pivot.
+            if (target != null) {
+                if (ch.equals("translate")) target.translate(x * v, y * v, z * v);
+                else if (ch.equals("rotate")) target.rotate(Math.toRadians(v), x, y, z);
+            } else if (ch.equals("translate")) GL11.glTranslated(x * v, y * v, z * v);
             else if (ch.equals("rotate")) {
                 JsonArray pivot = g.getAsJsonArray("pivot");
                 double px = pivot.get(0)
@@ -287,12 +311,20 @@ public final class RigAsset {
         render(name, gameTick, 1F);
     }
 
+    boolean isEmissive(String group) {
+        return emissive.contains(group);
+    }
+
     /** Alpha belongs to the model draw, including emissive parts and cached geometry. */
     public void render(String name, double gameTick, float alpha) {
         render(name, gameTick, alpha, -1, texture);
     }
 
     void render(String name, double gameTick, float alpha, double formTick, ResourceLocation skin) {
+        render(name, gameTick, alpha, formTick, skin, null);
+    }
+
+    void render(String name, double gameTick, float alpha, double formTick, ResourceLocation skin, BossPose pose) {
         alpha = Math.max(0, Math.min(1, alpha));
         if (alpha <= 0) return;
         double t = clipTime(name, gameTick);
@@ -301,7 +333,10 @@ public final class RigAsset {
             Minecraft.getMinecraft()
                 .getTextureManager()
                 .bindTexture(skin);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(
+                GL11.GL_TEXTURE_2D,
+                GL11.GL_TEXTURE_MIN_FILTER,
+                occlusion == null ? GL11.GL_NEAREST : GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
@@ -313,13 +348,18 @@ public final class RigAsset {
                 GL11.glDepthMask(false);
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, alpha);
+            if (occlusion != null) BossSurface.apply(alpha);
+            int nextCorner = 32;
             for (Map.Entry<String, int[]> part : mesh.groups()
                 .entrySet()) {
+                int first = nextCorner;
+                nextCorner += part.getValue().length / 2;
                 String group = part.getKey();
                 if (!visible(group, name, t, formTick)) continue;
-                boolean glow = group.endsWith("__glow") || emissive.contains(group);
+                boolean glow = isEmissive(group);
                 try (GlScope groupScope = new GlScope()) {
-                    chain(group, name, t, formTick);
+                    if (pose == null) chain(group, name, t, formTick);
+                    else GL11.glMultMatrix(pose.matrix(this, group, t, formTick));
                     if (glow) {
                         GL11.glDisable(GL11.GL_LIGHTING);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
@@ -334,7 +374,7 @@ public final class RigAsset {
                         list = ClientDisplayList.compile(() -> {
                             Tessellator tess = Tessellator.instance;
                             tess.startDrawing(GL11.GL_TRIANGLES);
-                            drawMesh(tess, part.getValue());
+                            drawMesh(tess, part.getValue(), glow ? -1 : first);
                             tess.draw();
                         });
                         lists.put(group, list);
@@ -349,7 +389,7 @@ public final class RigAsset {
      * 与旧OBJ扇形三角化后的角点顺序及法线运算顺序一致。只在编译display list时执行，
      * 后续动画仍通过原有分组矩阵和缓存列表绘制，不每帧展开网格或创建角点数组。
      */
-    private void drawMesh(Tessellator tess, int[] indices) {
+    private void drawMesh(Tessellator tess, int[] indices, int first) {
         double[] positions = mesh.positions(), texCoords = mesh.texCoords();
         for (int i = 0; i < indices.length; i += 6) {
             int p0 = indices[i] * 3, p1 = indices[i + 2] * 3, p2 = indices[i + 4] * 3;
@@ -360,6 +400,10 @@ public final class RigAsset {
                 n = Math.sqrt(nx * nx + ny * ny + nz * nz);
             for (int corner = 0; corner < 6; corner += 2) {
                 int p = indices[i + corner] * 3, uv = indices[i + corner + 1] * 2;
+                if (occlusion != null && first >= 0) {
+                    int shade = 255 - (occlusion[first++] & 255) / 3;
+                    tess.setColorOpaque(shade, shade, shade);
+                }
                 tess.setNormal((float) (nx / n), (float) (ny / n), (float) (nz / n));
                 tess.addVertexWithUV(
                     positions[p],

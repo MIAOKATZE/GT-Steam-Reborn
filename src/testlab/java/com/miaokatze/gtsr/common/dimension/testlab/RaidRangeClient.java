@@ -81,6 +81,9 @@ public final class RaidRangeClient {
             pitch = mc.thePlayer.rotationPitch;
             MinecraftForge.EVENT_BUS.register(this);
             active = true;
+            // Let the physical input owner release its last trigger before the first scripted reload.
+            mc.inGameHasFocus = false;
+            return false;
         }
         if (stage != Stage.at(step)) {
             stage = Stage.at(step);

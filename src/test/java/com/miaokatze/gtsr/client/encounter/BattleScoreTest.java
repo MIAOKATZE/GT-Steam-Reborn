@@ -15,6 +15,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.MusicTicker;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.audio.SoundHandler;
@@ -110,28 +111,80 @@ class BattleScoreTest {
     }
 
     @Test
-    void mutedCategoriesAndLostStreamsNeverDelayAnotherSite() {
+    void onlyMasterMuteStopsBothStreamsAndRestoringItRestartsJustTheCurrentFight() {
+        for (SoundCategory category : SoundCategory.values()) levels.put(category, 0F);
+        scene.kind = SceneBossSignal.KING;
+        score.tick(mc, scene);
+        assertTrue(mixer.started.isEmpty());
+        assertFalse(score.allowMusic(record("minecraft:music.game")));
+        levels.put(SoundCategory.MASTER, .25F);
+        for (int i = 0; i < 40; i++) score.tick(mc, scene);
+        assertEquals(
+            .58F,
+            mixer.started.get(0)
+                .getVolume(),
+            1e-6F);
+        scene.kind = SceneBossSignal.HIVE;
+        score.tick(mc, scene);
+        assertEquals(2, mixer.started.size());
+        levels.put(SoundCategory.MASTER, 0F);
+        for (int i = 0; i < 100; i++) score.tick(mc, scene);
+        assertEquals(2, mixer.stopped);
+        assertEquals(2, mixer.started.size());
+        levels.put(SoundCategory.MASTER, 1F);
+        score.tick(mc, scene);
+        assertEquals(3, mixer.started.size());
+        assertEquals(
+            new ResourceLocation("gtsr:hive.battle"),
+            mixer.started.get(2)
+                .getPositionedSoundLocation());
+        for (SoundCategory category : SoundCategory.values()) assertEquals(
+            category == SoundCategory.MASTER ? 1F : 0F,
+            levels.get(category)
+                .floatValue());
+    }
+
+    @Test
+    void aConfirmedStreamLostAtTheLoopBoundaryResumesInPlaceButFailedOpensBackOff() {
+        scene.kind = SceneBossSignal.KING;
+        levels.put(SoundCategory.MUSIC, 0F);
+        for (int i = 0; i < 3203; i++) score.tick(mc, scene);
+        ISound first = mixer.started.get(0);
+        mixer.lost = true;
+        score.tick(mc, scene);
+        assertEquals(2, mixer.started.size());
+        assertFalse(first.canRepeat());
+        assertEquals(.58F, mixer.startVolume, 1e-6F);
+        assertEquals(
+            first.getVolume(),
+            mixer.started.get(1)
+                .getVolume());
+        assertFalse(score.allowMusic(record("minecraft:music.game")));
+        for (int i = 0; i < 90; i++) score.tick(mc, scene);
+        assertEquals(2, mixer.started.size());
+        assertEquals(2, mixer.stopped);
+        score.tick(mc, null);
+        for (int i = 0; i < 100; i++) score.tick(mc, null);
+        assertEquals(2, mixer.started.size());
+        assertTrue(score.allowMusic(record("minecraft:music.game")));
+    }
+
+    @Test
+    void lostStreamsKeepVanillaOutDuringRetryAndNeverDelayAnotherSite() {
         scene.kind = SceneBossSignal.ANTIMEME;
-        for (SoundCategory category : new SoundCategory[] { SoundCategory.MASTER, SoundCategory.MUSIC }) {
-            levels.put(category, 0F);
-            score.tick(mc, scene);
-            assertTrue(mixer.started.isEmpty());
-            assertEquals(
-                0F,
-                levels.remove(category)
-                    .floatValue());
-        }
+        levels.put(SoundCategory.MUSIC, 0F);
         mixer.lost = true;
         for (int i = 0; i < 50; i++) score.tick(mc, scene);
         assertEquals(1, mixer.started.size());
         assertEquals(1, mixer.stopped);
+        assertFalse(score.allowMusic(record("minecraft:music.game")));
         scene.kind = SceneBossSignal.COURT;
         score.tick(mc, scene);
         assertEquals(2, mixer.started.size());
     }
 
     @Test
-    void pausesOnlyVanillaGameplaySelectionUntilTheCrossfadeEnds() {
+    void pausesOnlyVanillaMusicUntilTheCrossfadeEnds() {
         ISound ambient = record("minecraft:music.game");
         assertTrue(score.allowMusic(ambient));
         assertTrue(score.allowMusic(record("other:music.game")));
@@ -139,8 +192,9 @@ class BattleScoreTest {
         for (int i = 0; i < 40; i++) score.tick(mc, scene);
         assertEquals(1, mixer.stopped);
         assertEquals(ambient, mixer.lastStopped);
-        assertFalse(score.allowMusic(record("minecraft:music.game.creative")));
-        assertTrue(score.allowMusic(record("minecraft:music.game.end.dragon")));
+        for (MusicTicker.MusicType type : MusicTicker.MusicType.values())
+            assertFalse(score.allowMusic(PositionedSoundRecord.func_147673_a(type.getMusicTickerLocation())));
+        assertTrue(score.allowMusic(record("minecraft:records.cat")));
         assertTrue(score.allowMusic(record("other:music.game")));
         assertTrue(score.allowMusic(mixer.started.get(0)));
         score.tick(mc, null);
@@ -172,6 +226,7 @@ class BattleScoreTest {
         int stopped;
         ISound lastStopped;
         boolean lost;
+        float startVolume;
 
         private Mixer() {
             super(null, null);
@@ -179,6 +234,7 @@ class BattleScoreTest {
 
         @Override
         public void playSound(ISound sound) {
+            startVolume = sound.getVolume();
             started.add(sound);
         }
 

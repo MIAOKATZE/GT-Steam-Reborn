@@ -53,6 +53,7 @@ public final class RaidServer {
 
     private final Map<String, Object> report = RaidSync.start("server");
     private final RaidArena arena = new RaidArena();
+    private final RaidCourt court = new RaidCourt();
     private final RaidRange range = new RaidRange();
     private WorldServer earth, ruins;
     private RemasterSite site;
@@ -64,8 +65,16 @@ public final class RaidServer {
     private EntityPlayerMP dead;
 
     @SubscribeEvent
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (RaidSync.TREE && step == RaidSync.TREE_REJOIN
+            && RaidSync.uuid(RaidSync.WATCH)
+                .equals(event.player.getUniqueID()))
+            evidence.put("disconnected", true);
+    }
+
+    @SubscribeEvent
     public void respawn(PlayerEvent.PlayerRespawnEvent event) {
-        if ((step == 13 || step == 23) && dead != null
+        if ((step == 13 || step == 23 || RaidSync.TREE && step == RaidSync.TREE_DEATH) && dead != null
             && event.player.getUniqueID()
                 .equals(dead.getUniqueID())
             && event.player instanceof EntityPlayerMP) {
@@ -87,6 +96,16 @@ public final class RaidServer {
                 RaidSync.progress(report, 0);
             }
             var sessions = server.getConfigurationManager();
+            // Exactly one expected disconnect. The original pilot stays online throughout the FML handshake.
+            if (RaidSync.TREE && step == RaidSync.TREE_REJOIN && sessions.playerEntityList.size() <= 2) {
+                EntityPlayerMP observer = sessions.func_152612_a(RaidSync.WATCH);
+                check(sessions.func_152612_a(RaidSync.PILOT), RaidSync.PILOT);
+                if (observer == null || !observer.playerNetServerHandler.netManager.isChannelOpen()) {
+                    require(System.nanoTime() - since < TimeUnit.SECONDS.toNanos(240), "Observer failed to rejoin");
+                    if (observer == null) evidence.put("disconnected", true);
+                    return;
+                }
+            }
             if (sessions.playerEntityList.size() != 2) {
                 require(
                     step == 0 && sessions.playerEntityList.size() < 2,
@@ -107,7 +126,7 @@ public final class RaidServer {
             }
             ticks++;
             require(
-                System.nanoTime() - since < TimeUnit.SECONDS.toNanos(step == 1 ? 240 : 95),
+                System.nanoTime() - since < TimeUnit.SECONDS.toNanos(step == 1 || RaidSync.TREE ? 240 : 95),
                 "Barrier " + step + " ticks=" + ticks + " both=" + RaidSync.both() + " evidence=" + evidence);
             if (step == RaidSync.FINISH) {
                 if (!RaidSync.both()) return;
@@ -115,9 +134,15 @@ public final class RaidServer {
                 RaidSync.finish(report, null);
                 return;
             }
-            boolean ready = step >= 100 ? range.ready(step, pilot, watch, evidence)
-                : step == 1 ? ticks >= 10 : verify(pilot, watch);
+            boolean ready = RaidSync.TREE && step == RaidSync.TREE_DEATH ? respawnInCourtTest(pilot)
+                : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, watch, evidence)
+                    : step >= 100 ? range.ready(step, pilot, watch, evidence)
+                        : step == 1 ? ticks >= 10 : verify(pilot, watch);
             if (!ready || !RaidSync.both()) return;
+            if (RaidSync.TREE_FOCUS) court.recordLight(step, pilot, watch, evidence);
+            if (RaidSync.TREE && step == RaidSync.TREE_REJOIN)
+                require(evidence.containsKey("disconnected"), "Missing actual disconnect");
+            if (step == RaidArena.LAST) arena.inspectBranchCages(evidence);
             evidence.put("serverTicks", ticks);
             evidence.put("pilot", position(pilot));
             evidence.put("watch", position(watch));
@@ -149,6 +174,9 @@ public final class RaidServer {
     }
 
     private int next() {
+        if (RaidSync.TREE_FOCUS && step == 70) return 81;
+        if (RaidSync.TREE_FOCUS && step == 86) return RaidSync.TREE_REVISIT;
+        if (RaidSync.TREE) return step == 1 ? 70 : step == RaidSync.TREE_REVISIT ? RaidSync.FINISH : step + 1;
         if (step == 1) return RaidSync.RANGE ? 100 : 10;
         if (step == RaidRange.LAST) return RaidSync.BOSS ? 10 : RaidSync.FINISH;
         if (step == 42) return 50;
@@ -176,7 +204,12 @@ public final class RaidServer {
         evidence = new LinkedHashMap<>();
         report.put("step-" + step, evidence);
         RaidSync.progress(report, step);
-        if (step >= 100 && step < RaidSync.FINISH) range.begin(step, pilot, watch, evidence);
+        if (RaidSync.TREE && step == RaidSync.TREE_DEATH) {
+            pilot.worldObj.getGameRules()
+                .setOrCreateGameRule("keepInventory", "true");
+            killActor(pilot);
+        } else if (RaidSync.TREE && step >= 70 && step < RaidSync.FINISH) court.begin(step, pilot, watch, evidence);
+        else if (step >= 100 && step < RaidSync.FINISH) range.begin(step, pilot, watch, evidence);
         else if (step >= 50 && step < 100) arena.begin(step, pilot, watch, evidence);
         else switch (step) {
             case 1 -> {
@@ -224,15 +257,7 @@ public final class RaidServer {
                 outside(watch, false);
                 evidence.put("outOfBounds", Arrays.asList(position(pilot), position(watch)));
             }
-            case 13, 23 -> {
-                dead = step == 13 ? pilot : watch;
-                // AngerMod's temporary login/dimension bubble sets disableDamage on survival players.
-                require(!dead.capabilities.disableDamage, "Spawn protection persisted after leaving the spawn");
-                dead.removePotionEffect(Potion.resistance.id);
-                dead.attackEntityFrom(DamageSource.outOfWorld, 1000000F);
-                require(!dead.isEntityAlive(), "No actual player death");
-                evidence.put("died", dead.getCommandSenderName());
-            }
+            case 13, 23 -> killActor(step == 13 ? pilot : watch);
             case 14, 24 -> {
                 EntityPlayerMP outbound = step == 14 ? watch : pilot;
                 transfer(outbound, earth, .5, 171, .5, 0, 0);
@@ -245,6 +270,28 @@ public final class RaidServer {
             default -> {}
         }
         RaidSync.begin(step, pilot, watch);
+    }
+
+    private void killActor(EntityPlayerMP actor) {
+        dead = actor;
+        // AngerMod's temporary login/dimension bubble sets disableDamage on survival players.
+        require(!dead.capabilities.disableDamage, "Spawn protection persisted after leaving the spawn");
+        dead.removePotionEffect(Potion.resistance.id);
+        dead.attackEntityFrom(DamageSource.outOfWorld, 1000000F);
+        require(!dead.isEntityAlive(), "No actual player death");
+        evidence.put("died", dead.getCommandSenderName());
+    }
+
+    private boolean respawnInCourtTest(EntityPlayerMP current) {
+        if (dead == null) return true;
+        if (dead == current || !current.isEntityAlive() || current.ticksExisted < 5 || !current.onGround) return false;
+        require(
+            dead.getUniqueID()
+                .equals(current.getUniqueID()) && evidence.containsKey("atRespawn"),
+            "Missing pilot respawn");
+        evidence.put("respawned", true);
+        dead = null;
+        return true;
     }
 
     private void prepare() {
@@ -412,7 +459,7 @@ public final class RaidServer {
         if (reactor) {
             reactorPulse(boss);
             require(
-                boss.hasReactorScar() && before - boss.getHealth() == 99900F,
+                boss.hasReactorScar() && before - boss.getHealth() == boss.getMaxHealth() * .10F,
                 "IC2 damage or scar " + (before - boss.getHealth()));
         } else {
             if (boss.getDistanceSqToEntity(pilot) > 30 * 30 || !boss.canEntityBeSeen(pilot)) {

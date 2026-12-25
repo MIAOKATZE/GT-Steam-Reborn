@@ -15,11 +15,13 @@ import net.minecraft.block.BlockPane;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.BlockVine;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -82,7 +84,7 @@ public final class RoyalArchitecture {
         register("crownwood", cube("crownwood", Material.wood));
         register("rootstone", cube("rootstone", Material.rock));
         register("patina_mosaic", cube("patina_mosaic", Material.rock));
-        register("amber_lattice", cube("amber_lattice", Material.wood).setLightLevel(.35F));
+        register("amber_lattice", cube("amber_lattice", Material.wood).setLightLevel(1F));
         register("heartwood_slab", new Half("heartwood"));
         register("oathwood_slab", new Half("heartwood"));
         register("heartwood_stairs", new Stairs(get("heartwood")));
@@ -91,11 +93,40 @@ public final class RoyalArchitecture {
         register("crownwood_stairs", new Stairs(get("heartwood")));
         register("zenith_log_stairs", new Stairs(BlocksGTSR.prosperityZenithLog));
         register("root_fence", new BlockFence("gtsr:royal_heartwood", Material.wood));
-        register("oath_fence", new BlockFence("gtsr:royal_oathwood", Material.wood));
+        register("oath_fence", new OathFence());
         register("amber_pane", new Pane());
         register("hanging_vine", new BlockVine().setBlockTextureName("gtsr:royal_hanging_vine"));
         register("oath_flower", new Sprig("oath_flower"));
         register("crown_fern", new Sprig("crown_fern"));
+    }
+
+    // V4 tags closed gates, vault panels and unlit progress bars. Their replacements use metadata zero.
+    private static boolean isSealed(Block block, World w, int x, int y, int z) {
+        return w != null && w.provider instanceof WorldProviderProsperityRuins
+            && w.blockExists(x, y, z)
+            && w.getBlockMetadata(x, y, z) == 1
+            && w.getBlock(x, y, z) == block
+            && (block == get("oath_fence") || block == get("oathwood")
+                || block == get("crownwood")
+                || block == get("patina_mosaic"));
+    }
+
+    private static final class OathFence extends BlockFence {
+
+        OathFence() {
+            super("gtsr:royal_oathwood", Material.wood);
+        }
+
+        @Override
+        public float getBlockHardness(World w, int x, int y, int z) {
+            return isSealed(this, w, x, y, z) ? -1F : super.getBlockHardness(w, x, y, z);
+        }
+
+        @Override
+        public boolean removedByPlayer(World w, EntityPlayer player, int x, int y, int z) {
+            if (isSealed(this, w, x, y, z) && (player == null || !player.capabilities.isCreativeMode)) return false;
+            return super.removedByPlayer(w, player, x, y, z);
+        }
     }
 
     private static final class Cube extends Block {
@@ -103,6 +134,17 @@ public final class RoyalArchitecture {
         Cube(Material material) {
             super(material);
             setStepSound(material == Material.wood ? soundTypeWood : soundTypeStone);
+        }
+
+        @Override
+        public float getBlockHardness(World w, int x, int y, int z) {
+            return isSealed(this, w, x, y, z) ? -1F : super.getBlockHardness(w, x, y, z);
+        }
+
+        @Override
+        public boolean removedByPlayer(World w, EntityPlayer player, int x, int y, int z) {
+            if (isSealed(this, w, x, y, z) && (player == null || !player.capabilities.isCreativeMode)) return false;
+            return super.removedByPlayer(w, player, x, y, z);
         }
     }
 

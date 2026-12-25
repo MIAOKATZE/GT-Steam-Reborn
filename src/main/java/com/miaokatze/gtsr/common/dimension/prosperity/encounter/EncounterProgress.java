@@ -169,7 +169,8 @@ public final class EncounterProgress {
             EntitySilentKing king = (EntitySilentKing) object;
             if (!id.equals(king.getEncounterId()) || king.isDead) continue;
             int state = king.getEncounterState();
-            signal.state = d.kingDead(id) ? 3 : state == 0 ? 0 : state == 1 ? 1 : 2;
+            signal.state = d.kingDead(id) || state == EntitySilentKing.DEFEATED ? 3
+                : king.awaitingChallenge() ? 0 : state == EntitySilentKing.AWAKENING ? 1 : 2;
             signal.entity = king.getEntityId();
             signal.maxHealth = king.getMaxHealth();
             signal.health = signal.state == 0 || signal.state == 3 ? 0 : king.getHealth();

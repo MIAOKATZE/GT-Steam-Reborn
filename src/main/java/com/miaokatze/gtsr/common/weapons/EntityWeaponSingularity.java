@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
@@ -126,18 +127,20 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             EncounterHitboxes.candidates(boundingBox.expand(radius, radius, radius)))) {
             Entity target = (Entity) object;
             if (!eligible(target, owner)) continue;
-            double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
-            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) > radius * radius) continue;
             if (target instanceof EntitySilentKing) {
                 // The throne is anchored. Its cast, rather than its large collision box, is pulled off course.
                 ((EntitySilentKing) target).pullBySingularity();
-            } else if (distance >= .1) {
-                double pull = .075 + .085 * Math.max(0, 1 - distance / radius);
-                target.motionX += dx / distance * pull;
-                target.motionY += dy / distance * pull;
-                target.motionZ += dz / distance * pull;
-                target.velocityChanged = true;
+            } else if (!(target instanceof EntityResidualOathguard)) {
+                double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
+                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (distance >= .1) {
+                    double pull = .075 + .085 * Math.max(0, 1 - distance / radius);
+                    target.motionX += dx / distance * pull;
+                    target.motionY += dy / distance * pull;
+                    target.motionZ += dz / distance * pull;
+                    target.velocityChanged = true;
+                }
             }
             if (age % 20 == 0 && target instanceof EntityLivingBase)
                 hurt((EntityLivingBase) target, dotDamage(), false, false);

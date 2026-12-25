@@ -30,7 +30,8 @@ final class PortableSingularityRenderer extends Render {
             FieldMesh mesh = new FieldMesh(x, y, z);
             double scale = (.12 + .88 * (1 - Math.pow(1 - clamp(age / 8), 3))) * (.1 + .90 * clamp(remaining / 9));
             double radius = (core.critical() ? .82 : .56) * scale;
-            double opacity = clamp(Math.sqrt(distance) / (1.8 * radius) - .35);
+            double opacity = clamp(Math.sqrt(distance) / (1.8 * radius) - .35)
+                * FieldMesh.attenuation(Math.sqrt(distance), 112);
             drawCore(mesh, age, radius, core.absorptionRadius() * scale, core.critical(), distance > 48 * 48, opacity);
         }
     }
@@ -40,11 +41,11 @@ final class PortableSingularityRenderer extends Render {
         int tint = color(critical), light = critical ? 0xFFD1FB : 0xF2FFFF;
         int steps = far ? 16 : 36;
         mesh.begin(true);
-        mesh.halo(0, 0, 0, radius, radius * 2.6, tint, .38, 0, steps);
+        mesh.halo(0, 0, 0, radius, radius * 1.85, tint, .19 * opacity, 0, steps);
         // Angular speed increases toward the center. The second, counter-rotating sheet only appears at critical mass.
         int sheets = critical ? 2 : 1;
         for (int sheet = 0; sheet < sheets; sheet++) {
-            int arms = far ? 4 : 7;
+            int arms = far ? 2 : 4;
             for (int k = 0; k < arms; k++) {
                 double start = k * TAU / arms + time * (sheet == 0 ? .073 : -.099);
                 for (int i = 0; i <= steps; i++) {
@@ -53,8 +54,8 @@ final class PortableSingularityRenderer extends Render {
                     double r = radius * (1.08 + s * (2.6 + .58 * Math.sin(k * 19 + time * .09)));
                     double x = Math.cos(a), z = Math.sin(a);
                     double y = r * ((sheet == 0 ? .27 : -.72) * x + .11 * Math.cos(a * 2 + time * .075));
-                    double w = radius * (k % 3 == 0 ? .43 : .115) * (.44 + t);
-                    double power = t * (.36 + .48 * Math.pow(Math.sin(a + time * .09), 2));
+                    double w = radius * (k % 3 == 0 ? .30 : .09) * (.44 + t);
+                    double power = opacity * t * (.28 + .4 * Math.pow(Math.sin(a + time * .09), 2));
                     mesh.edge(
                         i,
                         x * r,
@@ -69,33 +70,37 @@ final class PortableSingularityRenderer extends Render {
                 }
             }
         }
-        int tails = far ? 4 : critical ? 16 : 10;
+        int tails = far ? 2 : critical ? 8 : 5;
         for (int k = 0; k < tails; k++) {
-            double t = (time * .022 + k * .4142) % 1;
+            double t = (time * .018 + k * .4142) % 1;
             double phase = k * 2.4 + time * .034;
             double amplitude = .53 * Math.sin(k * 11.7);
-            for (int i = 0; i <= 9; i++) {
-                double u = Math.max(0, t - (9 - i) * .016);
-                double a = phase + 5 * u * u;
-                double r = radius + (.84 * reach - radius) * (1 - u);
+            for (int i = 0; i <= 5; i++) {
+                double u = Math.max(0, t - (5 - i) * .007);
+                double a = phase + 3 * u * u * u;
+                double r = debrisRadius(radius, reach, u);
                 double x = Math.cos(a) * r, z = Math.sin(a) * r;
                 double y = amplitude * r * Math.cos(a * 1.5 - phase);
-                double alpha = i / 9.0 * Math.sin(t * Math.PI);
-                mesh.edge(i, x, y, z, x * 1.01, y + radius * .12, z * 1.01, tint, alpha, 0);
-                if (i == 9 && !far) mesh.flare(x, y, z, .115, tint, alpha);
+                double alpha = opacity * i / 5.0 * Math.sin(t * Math.PI);
+                mesh.edge(i, x, y, z, x * 1.01, y + radius * .1, z * 1.01, tint, alpha, 0);
+                if (i == 5 && !far) mesh.halo(x, y, z, 0, .09, 0xE9C48B, alpha, .3 * alpha, 4);
             }
         }
         mesh.draw();
         mesh.begin(false);
-        mesh.halo(0, 0, 0, 0, radius, 0x080513, opacity, opacity, steps);
+        mesh.halo(0, 0, 0, 0, radius, 0x020107, opacity, opacity, steps);
         mesh.halo(0, 0, 0, radius, radius * 1.38, 0x211237, opacity, 0, steps);
         mesh.draw();
         mesh.begin(true);
         mesh.halo(0, 0, 0, radius * .955, radius, light, 0, opacity, steps);
         mesh.halo(0, 0, 0, radius, radius * 1.09, light, opacity, .5 * opacity, steps);
-        mesh.halo(0, 0, 0, radius * 1.04, radius * 1.6, tint, .94 * opacity, 0, steps);
+        mesh.halo(0, 0, 0, radius * 1.04, radius * 1.4, tint, .65 * opacity, 0, steps);
         if (critical) mesh.halo(0, 0, 0, radius * 1.34, radius * 1.39, 0xFF5AA8, .72 * opacity, 0, steps);
         mesh.draw();
+    }
+
+    static double debrisRadius(double core, double reach, double time) {
+        return core + (.84 * reach - core) * (1 - time * time);
     }
 
     static void collapse(FieldMesh mesh, double t, double radius, boolean critical) {

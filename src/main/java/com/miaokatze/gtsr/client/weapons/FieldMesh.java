@@ -47,6 +47,19 @@ final class FieldMesh {
         return Math.max(0, Math.min(1, value));
     }
 
+    /** A spectator may stand near the impact even when the weapon is outside tracking range. */
+    static double attenuation(double distance, double range) {
+        double t = clamp((range - distance) * 2 / range);
+        return t * t * (3 - 2 * t);
+    }
+
+    double segmentDistance(double dx, double dy, double dz) {
+        double length2 = dx * dx + dy * dy + dz * dz;
+        double t = length2 == 0 ? 0 : clamp((cameraX * dx + cameraY * dy + cameraZ * dz) / length2);
+        double x = cameraX - t * dx, y = cameraY - t * dy, z = cameraZ - t * dz;
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
     private void vertex(double x, double y, double z, int color, double alpha) {
         tess.setColorRGBA_I(color, (int) (255 * clamp(alpha)));
         tess.addVertex(x, y, z);

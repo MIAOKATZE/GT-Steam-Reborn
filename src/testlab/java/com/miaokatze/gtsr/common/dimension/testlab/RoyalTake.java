@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.testlab;
+
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.client.settings.KeyBinding;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+
+/** One court-local shot. Offsets are from the centre of the throne, angles use vanilla degrees. */
+final class RoyalTake {
+
+    int skill, phase = 2, before = 20, end, warm = 55;
+    double x = -14, z = 3;
+    float yaw = -102, pitch = -14;
+    double[] eye, look = { -6, 4, 0 };
+    Input[] inputs = {};
+
+    private static final class Input {
+
+        String key;
+        int from, until;
+        double distance;
+    }
+
+    private static final String[] NAMES = { "forward", "back", "left", "right", "jump", "sneak" };
+    private static final Gson CODEC = new Gson();
+    private transient int[] bindings;
+
+    static RoyalTake parse(JsonObject json) {
+        RoyalTake t = CODEC.fromJson(json, RoyalTake.class);
+        require(t.skill >= 1 && t.skill <= 10 && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
+        require(
+            t.end >= 12 && t.end <= 360 && t.before >= 8 && t.before <= 60 && t.warm >= 20 && t.warm <= 600,
+            "Invalid film clocks");
+        require(Math.hypot(t.x, t.z) <= 32 && Math.abs(t.yaw) <= 360 && Math.abs(t.pitch) <= 85, "Invalid court start");
+        if (t.eye != null) {
+            checkVector(t.eye);
+            checkVector(t.look);
+            require(Math.hypot(t.eye[0] - t.look[0], t.eye[2] - t.look[2]) > 1, "Camera direction");
+        }
+        require(t.inputs != null && t.inputs.length <= 32, "Input budget exceeded");
+        t.bindings = new int[t.inputs.length];
+        for (int i = 0; i < t.inputs.length; i++) {
+            Input item = t.inputs[i];
+            int j = 0;
+            while (j < NAMES.length && !NAMES[j].equals(item.key)) j++;
+            require(
+                j < NAMES.length && item.from >= 0
+                    && item.until > item.from
+                    && item.until <= t.end + 1
+                    && item.distance >= 0
+                    && item.distance <= 32,
+                "Invalid movement input");
+            t.bindings[i] = 1 << j;
+        }
+        return t;
+    }
+
+    private static void checkVector(double[] p) {
+        require(
+            p != null && p.length == 3 && Math.hypot(p[0], p[2]) <= 38 && p[1] >= 0 && p[1] <= 24,
+            "Invalid camera");
+    }
+
+    int keys(int tick, double distance) {
+        int mask = 0;
+        for (int i = 0; i < inputs.length; i++) {
+            Input item = inputs[i];
+            if (tick >= item.from && tick < item.until && (item.distance == 0 || distance < item.distance))
+                mask |= bindings[i];
+        }
+        return mask;
+    }
+
+    static void press(GameSettings s, int mask) {
+        KeyBinding[] keys = { s.keyBindForward, s.keyBindBack, s.keyBindLeft, s.keyBindRight, s.keyBindJump,
+            s.keyBindSneak };
+        for (int i = 0; i < keys.length; i++) KeyBinding.setKeyBindState(keys[i].getKeyCode(), (mask & (1 << i)) != 0);
+    }
+
+    Path open(Path root, int take) throws Exception {
+        String name = String.format(Locale.ROOT, "take-%02d-s%02d", take, skill);
+        Path directory = Files.createDirectory(root.resolve(name));
+        Files.write(
+            directory.resolve("shot.json"),
+            CODEC.toJson(this)
+                .getBytes(StandardCharsets.UTF_8));
+        return directory;
+    }
+}

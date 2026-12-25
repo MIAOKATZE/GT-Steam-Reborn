@@ -11,19 +11,26 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
+import net.minecraftforge.client.event.FOVUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
 
+import org.apache.commons.lang3.ArrayUtils;
+
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnsealedChest;
+import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -35,10 +42,26 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
     private final BattleScore music = new BattleScore();
     private final EchoBossOverlay echoOverlay = new EchoBossOverlay();
 
+    // Darkerer checks this list when the local player changes dimensions. Preserve pack and GTMD exclusions.
+    private static void preserveDusk() {
+        if (!Loader.isModLoaded("darkerer")) return;
+        try {
+            var list = Class.forName("glowredman.darkerer.DarkererConfig")
+                .getField("dimBlocklist");
+            int[] ids = (int[]) list.get(null);
+            if (!ArrayUtils.contains(ids, Config.prosperityDimId))
+                list.set(null, ArrayUtils.add(ids, Config.prosperityDimId));
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError failure) {
+            GTSteamReborn.LOG.warn("Could not exclude Prosperity from Darkerer", failure);
+        }
+    }
+
     public static void register() {
+        preserveDusk();
         Minecraft mc = Minecraft.getMinecraft();
         RigRepository repository = new RigRepository("gtsr");
         EncounterClient owner = new EncounterClient();
+        CombatEffects.gravityReceiver = GravityView::receive;
         IReloadableResourceManager resources = (IReloadableResourceManager) mc.getResourceManager();
         resources.registerReloadListener(repository);
         resources.registerReloadListener(owner);
@@ -76,10 +99,17 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onMusic(PlaySoundEvent17 event) {
-        if (event.category == SoundCategory.MUSIC && event.result == event.sound
+        RoyalCue.listen(event);
+        if (event.category == SoundCategory.MUSIC && event.result != null
             && Minecraft.getMinecraft()
                 .func_152345_ab()
-            && !music.allowMusic(event.sound)) event.result = null;
+            && !music.allowMusic(event.result)) event.result = null;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void pressureFov(FOVUpdateEvent event) {
+        if (event.entity.worldObj != null && event.entity.worldObj.provider instanceof WorldProviderProsperityRuins)
+            CrushFeedback.correct(event);
     }
 
     @SubscribeEvent
@@ -87,6 +117,8 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         EncounterSignals.tick();
+        GravityView.tick(mc);
+        GripInterpolation.tick(mc);
         BossSkillVisuals.tick();
         target = null;
         if (mc.theWorld != null && mc.thePlayer != null
@@ -98,13 +130,17 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
                 EntitySilentKing king = (EntitySilentKing) object;
                 int state = king.getEncounterState();
                 double d = mc.thePlayer.getDistanceSqToEntity(king);
-                if (!king.isDead && state != 0 && state != 4 && d < distance) {
+                if (!king.isDead && !king.awaitingChallenge() && state != EntitySilentKing.DEFEATED && d < distance) {
                     target = king;
                     distance = d;
                 }
             }
         }
-        music.tick(mc, EncounterSignals.scene());
+        CrushFeedback.tick(mc, target);
+        RoyalCue.tick(mc, target);
+        var scene = EncounterSignals.scene();
+        BattleCamera.tick(mc, scene);
+        music.tick(mc, scene);
     }
 
     @SubscribeEvent
@@ -112,6 +148,7 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal scene = EncounterSignals.scene();
         if (scene != null) {
+            BattleCamera.edges(event);
             echoOverlay.drawScene(event, scene);
             return;
         }
@@ -128,6 +165,9 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
+        BattleCamera.clear();
+        RoyalCue.clear();
+        // Active grips are connection-bound simulation state. Reloading the texture atlas must not free the player.
         music.reset(Minecraft.getMinecraft());
         target = null;
         BossSkillVisuals.clear();

@@ -10,5 +10,5 @@ public class Snapshot {
     public int mode, chargeTicks, chargeDuration, beamTicks;
     public int shotInterval, shotCooldown, shotAge;
     public float heat, spin;
-    public boolean focusing, overheated, hit, inFlight;
+    public boolean focusing, overheated, hit, inFlight, alternateAmmo;
 }

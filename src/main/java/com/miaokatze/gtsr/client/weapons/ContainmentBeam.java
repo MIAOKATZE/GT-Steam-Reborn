@@ -11,6 +11,7 @@ import static com.miaokatze.gtsr.client.weapons.FieldMesh.clamp;
 
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 
 import org.lwjgl.opengl.GL11;
@@ -27,7 +28,7 @@ final class ContainmentBeam {
     final EntityPlayer player;
     final boolean continuous;
     int age;
-    private Vec3 origin, previous, end;
+    private Vec3 origin, end;
 
     ContainmentBeam(EntityPlayer player, Effect shot) {
         this.player = player;
@@ -37,19 +38,17 @@ final class ContainmentBeam {
 
     void refresh(Effect shot) {
         origin = Vec3.createVectorHelper(shot.x, shot.y, shot.z);
-        Vec3 next = Vec3.createVectorHelper(shot.ejectX, shot.ejectY, shot.ejectZ);
-        // A sudden change in hit depth, e.g. entering cover, should never leave a long segment through a wall.
-        previous = end == null || end.squareDistanceTo(next) > 144 ? next : endpoint(1);
-        end = next;
+        // Even a one-block depth change can be a wall. Never blend through it from the old hit.
+        end = Vec3.createVectorHelper(shot.ejectX, shot.ejectY, shot.ejectZ);
         age = -1;
     }
 
-    private Vec3 endpoint(float partial) {
-        double t = clamp((age + partial) / 2);
-        return previous.addVector(
-            (end.xCoord - previous.xCoord) * t,
-            (end.yCoord - previous.yCoord) * t,
-            (end.zCoord - previous.zCoord) * t);
+    Vec3 endpoint(Vec3 muzzle) {
+        if (player == null || muzzle.squareDistanceTo(origin) < .0001) return end;
+        // The held model can move between pulses. A local trace may shorten but never extend this receipt.
+        MovingObjectPosition hit = player.worldObj
+            .func_147447_a(muzzle.addVector(0, 0, 0), end.addVector(0, 0, 0), false, true, false);
+        return hit == null ? end : hit.hitVec;
     }
 
     double strength(float partial) {
@@ -57,20 +56,22 @@ final class ContainmentBeam {
     }
 
     void render(float partial) {
-        Vec3 muzzle = player == null ? origin
+        Vec3 muzzle = player == null || !continuous ? origin
             : WeaponView.held(player, WeaponKind.CONTAINMENT, partial)
                 .muzzle(WeaponKind.CONTAINMENT);
-        Vec3 target = endpoint(partial);
+        Vec3 target = endpoint(muzzle);
         double dx = target.xCoord - muzzle.xCoord, dy = target.yCoord - muzzle.yCoord,
             dz = target.zCoord - muzzle.zCoord;
         double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (length < .01) return;
-        double power = strength(partial), time = (player == null ? age : player.ticksExisted) + partial;
+        double time = (player == null ? age : player.ticksExisted) + partial;
         try (GlScope scope = new GlScope()) {
             FieldMesh mesh = new FieldMesh(
                 muzzle.xCoord - RenderManager.renderPosX,
                 muzzle.yCoord - RenderManager.renderPosY,
                 muzzle.zCoord - RenderManager.renderPosZ);
+            double power = strength(partial) * FieldMesh.attenuation(mesh.segmentDistance(dx, dy, dz), 96);
+            if (power <= 0) return;
             GL11.glPushMatrix();
             try {
                 GL11.glRotated(Math.toDegrees(Math.atan2(dx, dz)), 0, 1, 0);
@@ -80,21 +81,23 @@ final class ContainmentBeam {
                 GL11.glPopMatrix();
             }
             mesh.begin(true);
-            mesh.flare(0, 0, 0, .32, MINT, .65 * power);
-            mesh.flare(dx, dy, dz, continuous ? .78 : 1.6, MINT, power);
-            mesh.halo(dx, dy, dz, .28, .38, ICE, .55 * power, 0, 24);
+            mesh.flare(0, 0, 0, .18, MINT, .42 * power);
+            // Pull the contact slightly towards the muzzle to keep its center on the visible side.
+            double near = Math.max(0, 1 - .035 / length);
+            mesh.flare(dx * near, dy * near, dz * near, continuous ? .4 : .8, MINT, .72 * power);
+            mesh.halo(dx * near, dy * near, dz * near, .19, .26, ICE, .52 * power, 0, 20);
             mesh.draw();
         }
     }
 
     static void shaft(FieldMesh mesh, double length, double time, double power, boolean continuous) {
-        double radius = (continuous ? .12 : .21) * (.83 + .17 * power);
+        double radius = (continuous ? .078 : .14) * (.83 + .17 * power);
         mesh.begin(false);
         planes(mesh, length, radius, 0x006C62, .48 * power, false);
         mesh.draw();
         mesh.begin(true);
-        planes(mesh, length, radius * 2.6, TEAL, .24 * power, true);
-        planes(mesh, length, radius * .54, ICE, .77 * power, false);
+        planes(mesh, length, radius * 2.1, TEAL, .14 * power, true);
+        planes(mesh, length, radius * .47, ICE, .6 * power, false);
         int n = (int) Math.min(96, Math.max(12, length * 2));
         for (int k = 0; k < 2; k++) {
             for (int i = 0; i <= n; i++) {

@@ -19,6 +19,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.Display;
 
 import com.miaokatze.gtsr.client.weapons.outpost.GatlingFxProfile;
 import com.miaokatze.gtsr.common.weapons.Effect;
@@ -30,6 +31,7 @@ import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.miaokatzecore.api.firearm.AimResponse;
 import com.miaokatze.miaokatzecore.api.firearm.ShotTimeline;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
+import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 import com.miaokatze.miaokatzecore.client.firearm.FirearmHud;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -46,8 +48,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     private static final WeaponVisuals VISUALS = new WeaponVisuals();
     private static boolean registered;
     private final WeaponHud hud = new WeaponHud();
-    private int actions, actionSlot;
-    private WeaponKind actionKind;
+    private int actions;
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void keyboard(InputEvent.KeyInputEvent event) {
@@ -56,27 +57,29 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void mouseInput(InputEvent.MouseInputEvent event) {
+        // FML posts this after each vanilla scroll, even when the wheel returns to the original slot this tick.
+        if (Mouse.getEventDWheel() != 0 && lastSlot >= 0 && !selected(Minecraft.getMinecraft())) buttons.interrupt();
         if (Mouse.getEventButton() >= 0) accept(Mouse.getEventButton() - 100, Mouse.getEventButtonState());
     }
 
     private void accept(int code, boolean down) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null) return;
-        WeaponKind kind = PortableWeapons.kind(mc.thePlayer.getHeldItem());
-        if (kind == null || WeaponKeys.current == null) return;
-        int action = WeaponKeys.current.press(
+        if (WeaponKeys.current == null) return;
+        boolean active = selected(mc) && canControl(mc);
+        if (lastSlot >= 0 && (!active || down && usingEmplacement(mc, code))) buttons.interrupt();
+        if (!down || !active || buttons.interrupted || !WorldCameraHooks.allowKey(code)) {
+            // GTMD must still see its own reload binding when it owns the gun or emplacement.
+            WeaponKeys.current.discard(code);
+            return;
+        }
+        actions |= WeaponKeys.current.press(
             code,
             Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU),
             Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-        if (!down || action == 0 || !canControl(mc) || !WorldCameraHooks.allowKey(code)) return;
-        int slot = mc.thePlayer.inventory.currentItem;
-        if (actionSlot != slot || actionKind != kind) actions = 0;
-        actionSlot = slot;
-        actionKind = kind;
-        actions |= action;
     }
 
     private static Object world;
+    private static EntityPlayer owner;
     private static long clock;
     private static final long TICK_NANOS = 50_000_000L;
     private static final AimResponse AIM = new AimResponse(.40, .94, .12);
@@ -87,46 +90,81 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     private static Buttons buttons = new Buttons();
     private static WeaponKind lastKind;
 
-    // Raw LWJGL polling bypasses Forge's canceled mouse events and Core's KeyBinding filter.
-    private static boolean canControl(Minecraft mc) {
-        return mc.currentScreen == null && mc.inGameHasFocus
+    private static boolean selected(Minecraft mc) {
+        return lastSlot >= 0 && owner == mc.thePlayer
+            && world == mc.theWorld
+            && owner.inventory.currentItem == lastSlot
+            && PortableWeapons.kind(owner.getHeldItem()) == lastKind;
+    }
+
+    private static boolean usingEmplacement(Minecraft mc, int code) {
+        return code == mc.gameSettings.keyBindUseItem.getKeyCode() && mc.objectMouseOver != null
+            && PortableWeapons.isEmplacement(mc.objectMouseOver.entityHit);
+    }
+
+    private static boolean handView(Minecraft mc) {
+        return mc.thePlayer != null && mc.theWorld != null
+            && mc.currentScreen == null
+            && mc.renderViewEntity == mc.thePlayer
             && mc.thePlayer.isEntityAlive()
-            && !WorldCameraHooks.hideHand()
+            && !mc.thePlayer.isPlayerSleeping()
+            && !mc.gameSettings.debugCamEnable
+            && !PortableWeapons.isEmplacement(mc.thePlayer.ridingEntity)
+            && WorldCameras.currentOwnerId() == null
+            && !WorldCameraHooks.hideHand();
+    }
+
+    private static boolean canControl(Minecraft mc) {
+        return handView(mc) && mc.inGameHasFocus
+            && Display.isActive()
+            && mc.thePlayer.openContainer == mc.thePlayer.inventoryContainer
             && !WorldCameraHooks.pointerCaptured()
             && WorldCameraHooks.allowKey(-100)
             && WorldCameraHooks.allowKey(-99);
     }
 
-    /** Losing control cancels a charged 1017. Each mouse button must come up before it can drive the gun again. */
+    /** Only an accepted Forge press owns a button. Physical polling alone cannot start or discharge a gun. */
     static final class Buttons {
 
-        private boolean interrupted, blockFire, blockFocus;
+        private boolean interrupted, active, tap;
+        private int held, owned;
         boolean firing, focusing, cancel;
 
         void interrupt() {
             interrupted = true;
+            tap = false;
+            owned = 0;
         }
 
-        void released(int button) {
-            if (button == 0) blockFire = false;
-            if (button == 1) blockFocus = false;
+        void mouse(int button, boolean down, boolean canceled) {
+            int bit = 1 << button;
+            if (down) {
+                if (!canceled && !interrupted && (held & bit) == 0) owned |= bit;
+                held |= bit;
+            } else {
+                if (canceled && (owned & bit) != 0) interrupt();
+                // Keep one accepted sub-tick tap. A previously reported hold must release immediately.
+                if (button == 0 && !firing && (owned & 1) != 0) tap = true;
+                held &= ~bit;
+                owned &= ~bit;
+            }
         }
 
-        boolean begin(boolean allowed, boolean left, boolean right) {
+        boolean begin(boolean allowed, boolean right) {
             if (!allowed) interrupt();
-            if (!left) released(0);
-            if (!right) released(1);
-            return right && !interrupted && !blockFocus;
+            return right && (owned & 2) != 0;
         }
 
         boolean end(boolean allowed, boolean switched, boolean left, boolean right) {
-            boolean active = allowed && !interrupted;
+            held = (left ? 1 : 0) | (right ? 2 : 0);
+            // A missing release (e.g. the OS removed focus) is a cancellation, never a charged 1017 shot.
+            if (!allowed || switched || (owned & ~held) != 0) interrupt();
+            cancel = active && interrupted;
+            active = !interrupted;
             interrupted = false;
-            cancel = (switched || !active) && (firing || focusing);
-            blockFire = left && (!active || blockFire);
-            blockFocus = right && (!active || blockFocus);
-            firing = left && !blockFire;
-            focusing = right && !blockFocus;
+            firing = tap || (owned & 1) != 0;
+            tap = false;
+            focusing = (owned & 2) != 0;
             return active;
         }
     }
@@ -135,7 +173,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     public void guiOpened(GuiOpenEvent event) {
         // A screen can open and close between the two client tick phases.
         hud.clear();
-        if (event.gui != null && lastSlot >= 0) buttons.interrupt();
+        if (event.gui != null) buttons.interrupt();
     }
 
     private static final class State {
@@ -146,6 +184,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         int shotKind = -1;
         int serial = -1;
         float previousSpinAngle, spinAngle;
+        int previousDrum;
+        long seated = -2;
     }
 
     public static void register() {
@@ -197,12 +237,13 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         return clock * TICK_NANOS + (long) (partial * TICK_NANOS);
     }
 
-    static float boltTravel(EntityPlayer player, WeaponKind kind, float partial) {
+    static float drumAngle(EntityPlayer player, float partial) {
         State state = player == null ? null : STATES.get(player.getEntityId());
-        if (state == null || state.shotKind != kind.id) return 0;
-        float age = state.shots.latestAge(frameTime(partial));
-        float cycle = kind == WeaponKind.LM12 ? .05F : kind == WeaponKind.T20 ? .18F : .24F;
-        return age < cycle ? (float) Math.sin(Math.PI * age / cycle) : 0;
+        Snapshot s = snapshot(player);
+        if (state == null || s == null) return 0;
+        float elapsed = clock - state.seated + partial;
+        return elapsed < 2 ? WeaponMotion.seatDrum(state.previousDrum, s.magazine, elapsed)
+            : WeaponMotion.drum(s.magazine, shotAge(player, partial));
     }
 
     public static float focusProgress() {
@@ -215,7 +256,12 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
 
     @SubscribeEvent
     public void renderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) renderPartialTicks = event.renderTickTime;
+        if (event.phase != TickEvent.Phase.START) return;
+        renderPartialTicks = event.renderTickTime;
+        VISUALS.firstFrame(owner);
+        if (!buttons.active) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!selected(mc) || !canControl(mc)) buttons.interrupt();
     }
 
     public static float spin(EntityPlayer player, float partial) {
@@ -240,8 +286,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             // Rebind before the entity tick, retaining remaining time; focus is independent of Use/acks.
             if (mc.thePlayer != null) {
                 EntityPlayer p = mc.thePlayer;
-                boolean using = PortableWeapons.kind(p.getHeldItem()) != null && buttons
-                    .begin(mc.theWorld == world && canControl(mc), Mouse.isButtonDown(0), Mouse.isButtonDown(1));
+                boolean using = lastSlot >= 0 && buttons.begin(selected(mc) && canControl(mc), Mouse.isButtonDown(1));
                 if (using && p.getItemInUse() != p.getHeldItem()) {
                     int remaining = p.isUsingItem() ? Math.max(1, p.getItemInUseCount()) : 72000;
                     p.setItemInUse(p.getHeldItem(), remaining);
@@ -251,8 +296,9 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         }
         if (event.phase != TickEvent.Phase.END) return;
         clock++;
-        if (world != mc.theWorld) {
+        if (world != mc.theWorld || owner != mc.thePlayer) {
             world = mc.theWorld;
+            owner = mc.thePlayer;
             QUEUE.clear();
             STATES.clear();
             VISUALS.clear();
@@ -260,7 +306,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             lastSlot = -1;
             lastKind = null;
             buttons = new Buttons();
-            buttons.interrupt();
             focus = previousFocus = 0;
             AIM.clear();
             hud.clear();
@@ -269,6 +314,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             VISUALS.clear();
             return;
         }
+        VISUALS.beginTick();
         int budget = 64;
         Object message;
         while (budget-- > 0 && (message = QUEUE.poll()) != null) {
@@ -277,6 +323,18 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                 if (s.dimension != mc.theWorld.provider.dimensionId || WeaponKind.fromId(s.kind) == null
                     || mc.theWorld.getEntityByID(s.entityId) == null) continue;
                 State state = getState(s.entityId);
+                Snapshot prior = state.snapshot;
+                if (s.kind != WeaponKind.QLZ04.id || s.mode != WeaponMode.DRUM
+                    || prior == null
+                    || prior.shotSerial != s.shotSerial
+                    || s.reloadTicks > 0) state.seated = -2;
+                else if (prior.kind == s.kind && prior.mode == s.mode
+                    && prior.reloadTicks > 0
+                    && s.magazine > prior.magazine) {
+                        // Only the server knows how many rounds the selected pack actually supplied.
+                        state.previousDrum = prior.magazine;
+                        state.seated = clock;
+                    }
                 state.snapshot = s;
                 state.received = clock;
                 VISUALS.state(s);
@@ -297,7 +355,9 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     state.shots.add(frameTime(0), 0, false);
                     if (e.entityId == mc.thePlayer.getEntityId()
                         && !(kind == WeaponKind.CONTAINMENT && e.mode == WeaponMode.ALTERNATE)
-                        && PortableWeapons.kind(mc.thePlayer.getHeldItem()) == kind
+                        && selected(mc)
+                        && lastKind == kind
+                        && !buttons.interrupted
                         && canControl(mc)) {
                         float kick = kind == WeaponKind.LM12 ? .38F : kind == WeaponKind.T20 ? 1.5F : 2.2F;
                         mc.thePlayer.rotationPitch = Math
@@ -333,7 +393,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             kind != null && Mouse.isButtonDown(0),
             kind != null && Mouse.isButtonDown(1));
         boolean firing = buttons.firing, focusing = buttons.focusing;
-        int pressed = active && actionSlot == slot && actionKind == kind ? actions : 0;
+        int pressed = actions;
         actions = 0;
         if (buttons.cancel) WeaponNetwork
             .sendControls(lastSlot, false, false, false, false, false, true, player.rotationYaw, player.rotationPitch);
@@ -357,7 +417,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             (pressed & WeaponKeys.MODE) != 0,
             player.rotationYaw,
             player.rotationPitch);
-        lastSlot = active ? slot : -1;
+        lastSlot = kind == null ? -1 : slot;
         lastKind = kind;
         previousFocus = focus;
         if (active) focus = clamp(AIM.sample(frameTime(0), focus, focusing ? 1 : 0));
@@ -365,8 +425,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             AIM.clear();
             focus = previousFocus = 0;
         }
-        if (kind != null && (!active || buttons.blockFocus) && player.isUsingItem()) player.stopUsingItem();
-        if (kind != null && mc.currentScreen == null) hud.update(player, kind, snapshot(player), clock);
+        if (!focusing && PortableWeapons.kind(player.getItemInUse()) != null) player.stopUsingItem();
+        if (kind != null && handView(mc) && FirearmHud.visible(mc)) hud.update(player, kind, snapshot(player), clock);
         else hud.clear();
         VISUALS.controls(player, active, firing, kind);
         VISUALS.tick();
@@ -402,31 +462,37 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         return state;
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void mouse(MouseEvent event) {
-        // A release followed by a new press can fall between the two physical samples.
-        if (!event.buttonstate) buttons.released(event.button);
+        if (event.button < 0 || event.button > 1) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (event.button == 0 && mc.thePlayer != null
-            && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != null
-            && canControl(mc)) {
-            event.setCanceled(true);
-            KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), false);
+        if (!selected(mc) || !canControl(mc)) {
+            if (lastSlot >= 0) buttons.interrupt();
+            return;
         }
+        int code = event.button - 100;
+        // Preserve the vanilla entity interaction, including a rebound Use button.
+        if (usingEmplacement(mc, code) && event.buttonstate) {
+            buttons.interrupt();
+            return;
+        }
+        buttons.mouse(event.button, event.buttonstate, event.isCanceled());
+        // Vanilla still owns the item's use duration and movement slowdown while aiming.
+        if (event.isCanceled() || event.button == 1 && code == mc.gameSettings.keyBindUseItem.getKeyCode()) return;
+        event.setCanceled(true);
+        KeyBinding.setKeyBindState(code, false);
     }
 
     @SubscribeEvent
     public void fov(FOVUpdateEvent event) {
         float zoom = focusProgress();
-        if (zoom > 0 && event.entity == Minecraft.getMinecraft().thePlayer && !WorldCameraHooks.hideHand())
+        Minecraft mc = Minecraft.getMinecraft();
+        if (zoom > 0 && event.entity == mc.thePlayer && selected(mc) && !buttons.interrupted && canControl(mc))
             event.newfov *= 1 - zoom * .22F;
     }
 
     private static boolean showingWeapon(Minecraft mc) {
-        return mc.thePlayer != null && mc.currentScreen == null
-            && !mc.gameSettings.hideGUI
-            && !WorldCameraHooks.hideHand()
-            && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != null;
+        return selected(mc) && handView(mc);
     }
 
     @SubscribeEvent

@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
@@ -166,6 +168,13 @@ public final class PortableWeapons {
 
     public static WeaponKind ammoKind(ItemStack s) {
         return s != null && s.getItem() instanceof AmmoItem ? ((AmmoItem) s.getItem()).kind : null;
+    }
+
+    /** Use the Forge entity key without linking GTMD on standalone installations. */
+    public static boolean isEmplacement(Entity entity) {
+        if (entity == null) return false;
+        String key = EntityList.getEntityString(entity);
+        return "gtmd.emplacement".equals(key) || "gttacz.emplacement".equals(key);
     }
 
     public static final class WeaponItem extends Item {

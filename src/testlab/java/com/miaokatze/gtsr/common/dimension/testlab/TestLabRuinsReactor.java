@@ -74,7 +74,7 @@ final class TestLabRuinsReactor {
         float before = target.getHealth();
         hook(blast, "reactorDamage").invoke(blast, target, nuke, 3F, unexpected);
         float loss = before - target.getHealth();
-        require(target.hasReactorScar() && loss == 99900, "IC2 power 25 damage " + loss);
+        require(target.hasReactorScar() && loss == target.getMaxHealth() * .10F, "IC2 power 25 damage " + loss);
         report.put("ic2.power25Damage", loss);
 
         // Keep the same target so the second strike must stop on the first boundary, not skip to phase three.

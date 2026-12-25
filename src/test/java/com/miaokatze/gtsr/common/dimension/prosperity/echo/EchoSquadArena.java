@@ -18,6 +18,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -33,23 +34,29 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityMobSpawner;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraft.world.storage.WorldInfo;
+import net.minecraftforge.event.world.ChunkEvent;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.FictionPedestalBlock;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlock;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
@@ -58,6 +65,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
@@ -67,6 +75,7 @@ final class EchoSquadArena extends WorldServer {
     private Target victim;
     private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction;
     private TileRemasterNode starter;
+    private TileEntity cage;
     private int pathX, pathZ;
 
     private EchoSquadArena() {
@@ -102,6 +111,7 @@ final class EchoSquadArena extends WorldServer {
         create().unloaded();
         create().loseSight();
         create().challenge();
+        create().branchBees();
     }
 
     static EchoSquadArena create() throws Exception {
@@ -191,7 +201,7 @@ final class EchoSquadArena extends WorldServer {
             EntityOldEcho boss = (EntityOldEcho) loadedEntityList.get(0);
             check(
                 loadedEntityList.size() == 1 && boss.isMimeticBattle()
-                    && boss.getHealth() == 999000
+                    && boss.getHealth() == EchoKind.DO02.maxHealth
                     && boss.posX == 5.5
                     && boss.posY == 44
                     && boss.posZ == .5,
@@ -840,13 +850,153 @@ final class EchoSquadArena extends WorldServer {
         return false;
     }
 
+    @SuppressWarnings("unchecked")
+    private void branchBees() throws Exception {
+        set(World.class, this, "provider", allocate(WorldProviderProsperityRuins.class));
+        provider.worldObj = this;
+        set(World.class, this, "perWorldStorage", new MapStorage(null));
+        ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(this);
+        String id = ForgottenLakeEncounterStructure.encounterId(this, 0, 0);
+        data.registerLayout(id, 3);
+        data.registerBounds(id, 0, 0, 72, 188, 160);
+        List<int[]> tips = IslandMegaTree.branchChestPositions(getSeed(), 0, 0, 72, 100);
+        int x = tips.get(0)[0] + 2, y = tips.get(0)[1], z = tips.get(0)[2];
+        Map<String, RemasterBlock> blocks = (Map<String, RemasterBlock>) get(RemasterBlocks.class, "REGISTRY");
+        RemasterBlock block = (RemasterBlock) invoke(RemasterBlocks.class, null, "block70", new Class<?>[0]);
+        RemasterBlock previous = blocks.put(block.id(), block);
+        String name = "gtsr.OldEcho";
+        EntityList.classToStringMapping.put(EntityOldEcho.class, name);
+        EntityList.stringToClassMapping.put(name, EntityOldEcho.class);
+        TileEntity.addMapping(TileRemasterNode.class, "gtsr.remasterNode7");
+        try {
+            Chunk chunk = new Chunk(this, x >> 4, z >> 4);
+            TileEntityMobSpawner old = new TileEntityMobSpawner();
+            cage = old;
+            old.setWorldObj(this);
+            old.xCoord = x;
+            old.yCoord = y;
+            old.zCoord = z;
+            chunk.chunkTileEntityMap.put(new net.minecraft.world.ChunkPosition(x & 15, y, z & 15), old);
+            BranchBeeSpawner.Upgrade upgrade = new BranchBeeSpawner.Upgrade();
+            ChunkEvent.Load load = new ChunkEvent.Load(chunk);
+            upgrade.onChunkLoad(load);
+            check(cage == old, "player spawner stays vanilla");
+            NBTTagCompound saved = new NBTTagCompound(), body = new NBTTagCompound();
+            old.writeToNBT(saved);
+            EntityOldEcho bee = new EntityOldEcho(this);
+            bee.initializeEcho(EchoKind.DR18, "", x + .5, y + 1, z + .5, false);
+            bee.writeToNBT(body);
+            for (String key : new String[] { "Pos", "Motion", "Rotation", "UUIDMost", "UUIDLeast" })
+                body.removeTag(key);
+            saved.setString("EntityId", name);
+            saved.setTag("SpawnData", body);
+            saved.setShort("SpawnCount", (short) 2);
+            saved.setShort("SpawnRange", (short) 6);
+            saved.setShort("MinSpawnDelay", (short) 400);
+            saved.setShort("Delay", (short) 3);
+            old.readFromNBT(saved);
+            upgrade.onChunkLoad(load);
+            check(cage == old, "missing generation record preserves a matching spawner");
+            for (int i = 0; i < 8; i++) {
+                int[] tip = tips.get(i);
+                data.createdNode(id, "beeSpawner82:" + i);
+                check(data.ownsBeeCage(this, tip[0] + 2, tip[1], tip[2]), "recorded cage " + i);
+                check(!data.ownsBeeCage(this, tip[0], tip[1], tip[2]), "adjacent chest " + i);
+            }
+            body.setString("echoKind", "dr-01");
+            old.readFromNBT(saved);
+            upgrade.onChunkLoad(load);
+            check(cage == old, "player replacement on a generated slot stays intact");
+            body.setString("echoKind", "dr-18");
+            old.readFromNBT(saved);
+            upgrade.onChunkLoad(load);
+            check(cage instanceof TileRemasterNode && ((TileRemasterNode) cage).isBeeSpawner(), "branch cage upgrade");
+            TileEntity upgraded = cage;
+            upgrade.onChunkLoad(load);
+            check(cage == upgraded, "no replay");
+            cage.updateEntity();
+            NBTTagCompound fresh = new NBTTagCompound();
+            cage.writeToNBT(fresh);
+            check(fresh.getShort("beeDelay") == 3, "paused timer outside activation radius");
+            cage = TileEntity.createAndLoadEntity(fresh);
+            cage.setWorldObj(this);
+            victim.setPosition(x + 2, y, z);
+            for (int i = 0; i < 3; i++) cage.updateEntity();
+            check(loadedEntityList.isEmpty(), "remaining delay survives upgrade and reload");
+            cage.updateEntity();
+            check(loadedEntityList.size() == 2 && data.remaining(id) == 32, "two independent bees");
+            for (Entity e : loadedEntityList) {
+                EntityOldEcho echo = (EntityOldEcho) e;
+                check(
+                    echo.getKind() == EchoKind.DR18 && echo.getEncounterId()
+                        .isEmpty(),
+                    "only unbound worker bees");
+            }
+            cage.writeToNBT(fresh);
+            check(fresh.getShort("beeDelay") >= 400 && fresh.getShort("beeDelay") < 800, "native delay");
+            for (int i = 0; i < 4000; i++) cage.updateEntity();
+            check(loadedEntityList.size() == 6, "native nearby population limit");
+            cage = null;
+            ForgottenLakeEncounterData freshTree = new ForgottenLakeEncounterData();
+            for (int i = 0; i < 50; i++) freshTree.createdNode(id, "wildBee82:" + i);
+            for (int pass = 0; pass < 2; pass++) {
+                invoke(
+                    ForgottenLakeEncounterStructure.class,
+                    null,
+                    "initializeBees",
+                    new Class<?>[] { World.class, ForgottenLakeEncounterData.class, String.class, int.class, int.class,
+                        int.class, int.class, int.class, int.class, List.class },
+                    this,
+                    freshTree,
+                    id,
+                    0,
+                    0,
+                    72,
+                    100,
+                    x >> 4,
+                    z >> 4,
+                    tips);
+                if (pass == 1) {
+                    check(cage == null, "broken branch cages never regenerate");
+                    break;
+                }
+                check(
+                    cage instanceof TileRemasterNode && freshTree.created(id, BranchBeeSpawner.NODE + 0),
+                    "new branch cage");
+                cage.writeToNBT(fresh);
+                check(fresh.getShort("beeDelay") == 20, "new cage initial delay");
+                cage = null;
+            }
+        } finally {
+            if (previous == null) blocks.remove(block.id());
+            else blocks.put(block.id(), previous);
+            EntityList.classToStringMapping.remove(EntityOldEcho.class);
+            EntityList.stringToClassMapping.remove(name);
+        }
+    }
+
+    @Override
+    public boolean setBlock(int x, int y, int z, Block block, int metadata, int flags) {
+        if (block != RemasterBlocks.get(BranchBeeSpawner.BLOCK)) return super.setBlock(x, y, z, block, metadata, flags);
+        cage = new TileRemasterNode();
+        cage.setWorldObj(this);
+        cage.xCoord = x;
+        cage.yCoord = y;
+        cage.zCoord = z;
+        return true;
+    }
+
     @Override
     public TileEntity getTileEntity(int x, int y, int z) {
+        if (cage != null && x == cage.xCoord && y == cage.yCoord && z == cage.zCoord) return cage;
         return starter != null && x == starter.xCoord && y == starter.yCoord && z == starter.zCoord ? starter : null;
     }
 
     @Override
     public Block getBlock(int x, int y, int z) {
+        if (cage != null && getTileEntity(x, y, z) == cage)
+            return cage instanceof TileEntityMobSpawner ? Blocks.mob_spawner
+                : RemasterBlocks.get(BranchBeeSpawner.BLOCK);
         if (getTileEntity(x, y, z) != null) return RemasterBlocks
             .get(starter.nodeId.startsWith("witness-") ? "gtsr:fiction_witness_pedestal" : "gtsr:fiction_starter");
         if (courtObstruction && x == -5 && y == 47 && z == 0) return Blocks.stone;

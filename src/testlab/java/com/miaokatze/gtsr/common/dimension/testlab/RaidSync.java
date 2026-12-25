@@ -32,13 +32,15 @@ import io.netty.buffer.ByteBuf;
 public final class RaidSync {
 
     static final String KEY = "gtsr.testlab.raid.", PILOT = "GtsrPilot", WATCH = "GtsrWatch";
-    static final int FINISH = 255;
+    static final int TREE_RETURN = 87, TREE_REJOIN = 88, TREE_DEATH = 89, TREE_REVISIT = 90, FINISH = 255;
     private static final Map<UUID, Integer> ACK = new ConcurrentHashMap<>();
     private static SimpleNetworkWrapper channel;
     static volatile int active;
     static final String RUN = UUID.fromString(System.getProperty(KEY + "run"))
         .toString();
     static final Path RECEIPTS = Paths.get(System.getProperty(KEY + "receipts"));
+    static final boolean TREE_FOCUS = "tree-focus".equals(System.getProperty(KEY + "lane"));
+    static final boolean TREE = TREE_FOCUS || "tree".equals(System.getProperty(KEY + "lane"));
     static final boolean RANGE = !"boss".equals(System.getProperty(KEY + "lane"));
     static final boolean BOSS = !"guns".equals(System.getProperty(KEY + "lane"));
 

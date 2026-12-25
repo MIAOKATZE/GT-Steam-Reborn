@@ -20,7 +20,9 @@ final class SingularityModel {
     static void draw(EntityPlayer player, float partial, float reload) {
         Snapshot state = PortableWeaponClient.snapshot(player);
         float charge = PortableWeaponClient.chargeProgress(player, partial);
-        float time = player == null ? 0 : player.ticksExisted + partial;
+        float age = PortableWeaponClient.shotAge(player, partial);
+        float impulse = (float) FieldMesh.clamp(1 - age / 7);
+        boolean loaded = state != null && state.magazine > 0;
         GL11.glPushMatrix();
         try {
             // Match the moving right hand and the muzzle used by SingularityWeaponFx.
@@ -31,20 +33,22 @@ final class SingularityModel {
             GL11.glTranslated(barrel.xCoord, barrel.yCoord, barrel.zCoord);
             part("barrel");
 
-            double gap = .025 * charge + body.zCoord * .12;
-            double slide = body.zCoord * .14 - .035 * charge;
+            // The rails separate for intake, clamp under load, then spring back against the stops.
+            double gap = .016 * charge + body.zCoord * .10 + .021 * impulse;
+            double slide = body.zCoord * .14 - .044 * charge + .046 * impulse;
             vane("crown", gap, slide);
             vane("keel", -gap, slide);
 
             float intake = reload > .2F && reload < .75F ? (float) Math.sin((reload - .2) * Math.PI / .55) : 0;
-            float size = 1 + .12F * charge - .27F * intake;
+            float size = 1 - .12F * charge - .27F * intake;
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
             try {
-                GL11.glDisable(GL11.GL_LIGHTING);
                 orbit("voidcore", 0, size);
-                float angle = 3 * time + 90 * charge;
+                if (charge > 0 || intake > 0 || impulse > 0) GL11.glDisable(GL11.GL_LIGHTING);
+                float angle = 120 * charge * charge + 35 * intake - 18 * impulse;
                 orbit("horizon", angle, 1);
-                if (state != null && state.ammoType == 1) orbit("critical", -2 * angle, 1);
+                if (state != null && state.ammoType == 1 && (loaded || intake > 0 || impulse > 0))
+                    orbit("critical", -2 * angle, 1);
             } finally {
                 GL11.glPopAttrib();
             }
