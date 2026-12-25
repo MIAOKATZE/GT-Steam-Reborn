@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -78,6 +79,85 @@ class BossPoseTest {
             path -> path.getResourcePath()
                 .endsWith(".obj") ? new ByteArrayInputStream(triangle)
                     : getClass().getResourceAsStream("/assets/gtsr/" + path.getResourcePath()));
+    }
+
+    @Test
+    void pressureMovesWithTheActiveToolAndOnlyTheOpenCellBurnsBright() {
+        FoundryMotion rig = new FoundryMotion();
+        rig.sample(1, 31, 4, false, -1);
+        assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") > .9F);
+        assertTrue(FoundryMotion.light(rig, "shoulder_l__glow") < .2F);
+        rig.sample(1, 53, 4, false, -1);
+        assertTrue(FoundryMotion.light(rig, "shoulder_l__glow") > .9F);
+        assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") < .2F);
+        rig.sample(2, 64, 4, false, 10);
+        assertEquals(1F, FoundryMotion.light(rig, "furnace__glow"));
+        assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") < .2F);
+        rig.sample(-1, 80, 4, false, -1);
+        assertEquals(0F, FoundryMotion.light(rig, "head__glow"));
+        assertEquals(0F, FoundryMotion.light(rig, "furnace__glow"));
+    }
+
+    @Test
+    void foundryDrivesBothShoesAndSeatsTheHammerInEveryForm() throws IOException {
+        RigAsset rig = rig("dc-02");
+        for (int phase = 1; phase <= 4; phase++) {
+            double form = BossRigMotion.formTick(phase, 0, 0);
+            for (int skill = 1; skill <= 10; skill++) {
+                BossPose pose = new BossPose();
+                int first = FoundryClock.contact(skill, 0);
+                assertEquals(first, BossRigMotion.contact("dc-02", skill));
+                for (int t = 0; t <= FoundryClock.end(skill); t++) {
+                    pose.begin(BossRigMotion.industrialClip(true, skill), t, t, first, 0);
+                    pose.sampleFoundry(skill, t, phase, true, -1);
+                    Matrix4d r = new Matrix4d().set(pose.matrix(rig, "foot_r", t, form));
+                    Matrix4d l = new Matrix4d().set(pose.matrix(rig, "foot_l", t, form));
+                    assertEquals(0, Math.min(r.m31(), l.m31()), 1e-8);
+                    if (skill == 2 && t >= first && t <= first + FoundryClock.CHARGE_STEPS) {
+                        int step = (t - first) % 8;
+                        if (step <= 4) assertEquals((step - 2) * FoundryClock.CHARGE_STEP, r.m32(), 1e-8);
+                        if (step == 0 || step >= 4)
+                            assertEquals(((step + 4) % 8 - 2) * FoundryClock.CHARGE_STEP, l.m32(), 1e-8);
+                    }
+                    for (String bone : Arrays.asList("breaker_r", "breaker_l")) {
+                        Matrix4d hammer = new Matrix4d().set(pose.matrix(rig, bone, t, form));
+                        assertEquals(1, hammer.determinant(), 1e-7);
+                        if (skill == 1 && bone.equals("breaker_r")) {
+                            if (t == first - 5) assertTrue(hammer.transformPosition(-5, .60, -1, new Vector3d()).y > 6);
+                            if (t == first) {
+                                assertEquals(1, hammer.m11(), 1e-7);
+                                assertEquals(.025, hammer.m31() + .60, 1e-7);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void foundryDoorsOnlyOpenDuringTheMissAndDeathDoesNotMoveTheFeet() throws IOException {
+        RigAsset rig = rig("dc-02");
+        for (int time : new int[] { -1, 0, 10, FoundryClock.EXPOSED }) {
+            BossPose pose = new BossPose();
+            pose.begin("exposed", 0, 0, 0, 0);
+            pose.sampleFoundry(2, 54, 4, false, time);
+            Matrix4d frame = new Matrix4d().set(pose.matrix(rig, "furnace", 0, 180))
+                .invertAffine();
+            Matrix4d door = frame.mul(new Matrix4d().set(pose.matrix(rig, "door_r", 0, 180)));
+            assertEquals(time == 10 ? Math.cos(Math.toRadians(106)) : 1, door.m00(), 1e-7);
+        }
+        BossPose pose = new BossPose();
+        for (int t = 0; t <= 96; t++) {
+            pose.begin("death", t, t, 0, 0);
+            pose.sampleFoundry(-1, t, 4, false, -1);
+            assertTrue(
+                new Matrix4d().set(pose.matrix(rig, "foot_l", t, 180))
+                    .equals(new Matrix4d(), 1e-8));
+            if (t == 96) assertTrue(
+                new Matrix4d().set(pose.matrix(rig, "body", t, 180))
+                    .m31() < -2);
+        }
     }
 
     @Test

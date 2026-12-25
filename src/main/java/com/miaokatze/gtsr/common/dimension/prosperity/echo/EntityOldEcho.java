@@ -427,8 +427,24 @@ public class EntityOldEcho extends EntityEncounterBase
         return nightSpawn;
     }
 
+    // Keep the optional distant hammer strike attached to this cast, including for late observers.
+    private static final int FOUNDRY_AFTERSHOCK = 0x101;
+
     public int getSkillId() {
-        return dataWatcher.getWatchableObjectInt(26);
+        int value = dataWatcher.getWatchableObjectInt(26);
+        return value == FOUNDRY_AFTERSHOCK ? 1 : value;
+    }
+
+    public boolean hasFoundryAftershock() {
+        return dataWatcher.getWatchableObjectInt(26) == FOUNDRY_AFTERSHOCK;
+    }
+
+    void markFoundryAftershock() {
+        dataWatcher.updateObject(26, FOUNDRY_AFTERSHOCK);
+    }
+
+    public int foundryExposureTicks() {
+        return getKind() == EchoKind.DC02 ? Math.max(0, -dataWatcher.getWatchableObjectInt(16)) : 0;
     }
 
     public int getSkillTicks() {
@@ -492,7 +508,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     void skill(int id, int ticks) {
-        dataWatcher.updateObject(26, id);
+        if (id != 1 || ticks == 0 || !hasFoundryAftershock()) dataWatcher.updateObject(26, id);
         dataWatcher.updateObject(27, ticks);
     }
 
@@ -890,7 +906,7 @@ public class EntityOldEcho extends EntityEncounterBase
             return;
         }
         if (dormant()) {
-            if (getSkillId() != 0) stopEffects();
+            if (getSkillId() != 0 || foundryExposureTicks() > 0) stopEffects();
             skill(0, 0);
             setAttackTarget(null);
             getNavigator().clearPathEntity();
@@ -919,6 +935,7 @@ public class EntityOldEcho extends EntityEncounterBase
             }
             EntityPlayer candidate = acquire();
             if (candidate == null) {
+                if (foundryExposureTicks() > 0) industrialCombat.cancel();
                 if (getEncounterState() != IDLE) state(IDLE);
                 if (getHealth() < getMaxHealth()) heal(getKind().hasBossBar() ? 2 : .25F);
                 getNavigator().clearPathEntity();
@@ -932,7 +949,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         if (getEncounterState() != COMBAT) state(COMBAT);
         if (getKind().isHeavy()) {
-            if (getSkillId() == 0) {
+            if (getSkillId() == 0 && foundryExposureTicks() == 0) {
                 faceEntity(target, 16, 16);
                 getLookHelper().setLookPositionWithEntity(target, 30, 30);
             }
@@ -1029,7 +1046,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         if (dead && !worldObj.isRemote && !deathRecorded) {
             deathRecorded = true;
-            if (getSkillId() != 0) stopEffects();
+            if (getSkillId() != 0 || foundryExposureTicks() > 0) stopEffects();
             if (!isSummonedEcho() && getEncounterId().startsWith("echo:"))
                 RuinObjectives.onGuardDeath(worldObj, getEncounterId(), getPlatformId(), objectiveZone);
             state(DYING);

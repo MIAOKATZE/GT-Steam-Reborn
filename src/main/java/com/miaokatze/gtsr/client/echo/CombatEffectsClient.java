@@ -27,6 +27,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -67,6 +68,9 @@ public final class CombatEffectsClient
         final int skill, duration, windup;
         final boolean silence, meteor;
         ArenaSurface surface;
+        CombatGeometry swept;
+        boolean passed;
+        int settling = -1;
         int left;
         int releaseAge = Integer.MAX_VALUE;
 
@@ -123,6 +127,26 @@ public final class CombatEffectsClient
                     left = duration - Math.max(0, tick - contact + (warning ? duration : 0));
                 }
             }
+        }
+
+        void foundry(EntityOldEcho echo) {
+            if (settling >= 0 || echo.getSkillId() != skill) return;
+            int contact = FoundryClock.contact(skill, signal.direction);
+            if (contact < 0) return;
+            int elapsed = echo.getSkillTicks() - contact;
+            left = Math.min(duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
+            if (skill != 2 || signal.stage != 1) return;
+            if (elapsed >= duration) return;
+            swept = ArenaSurface.sweep(signal.geometry, echo.lastTickPosX, echo.lastTickPosZ, echo.posX, echo.posZ);
+            if (swept != null && surface != null) surface.advanceCharge(swept, duration - left);
+        }
+
+        /** Remove the hot strip immediately. Only previously displaced paving may finish its return. */
+        boolean brake() {
+            if (boss != Style.FOUNDRY || skill != 2 || signal.stage != 1 || surface == null) return false;
+            swept = null;
+            if (settling < 0) settling = ArenaSurface.TRACK_RETURN;
+            return true;
         }
     }
 
@@ -215,7 +239,7 @@ public final class CombatEffectsClient
                 }
                 if (old != null && old.signal.stage > s.stage) return;
                 if (s.stage == 2 && s.duration == 0) {
-                    active.remove(key);
+                    if (old == null || !old.brake()) active.remove(key);
                     if (e instanceof EntitySilentKing) RoyalCue.receive(mc, s);
                 } else {
                     if (active.size() >= 128 && !active.containsKey(key)) return;
@@ -264,14 +288,19 @@ public final class CombatEffectsClient
     }
 
     private void capture(Minecraft mc, Visual v) {
-        if (probesLeft == 0 || mc.gameSettings.particleSetting == 2 && v.windup == 0) return;
+        // A moving tile is part of the contact. ArenaSurface quarters its budget on minimal particles.
+        if (probesLeft == 0) return;
         int available = ArenaSurface.MAX_TILES;
         boolean verdict = v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_VERDICT;
         boolean seal = v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_SEAL;
-        ArenaSurface[] peers = verdict ? new ArenaSurface[4] : null;
+        boolean foundry = v.boss == Style.FOUNDRY;
+        ArenaSurface[] peers = verdict ? new ArenaSurface[4] : foundry ? new ArenaSurface[2] : null;
+        int peer = 0;
         for (Visual current : active.values()) {
             if (current.surface == null) continue;
             available -= current.surface.size;
+            if (foundry && peer < peers.length && current.signal.source.equals(v.signal.source))
+                peers[peer++] = current.surface;
             if ((!seal && !verdict) || !current.signal.source.equals(v.signal.source)) continue;
             if (seal && current.meteor) peers = new ArenaSurface[] { current.surface };
             if (verdict && current.skill == v.skill && current.signal.sequence / 4 == v.signal.sequence / 4)
@@ -308,8 +337,10 @@ public final class CombatEffectsClient
             Entity e = world.getEntityByID(v.signal.entity);
             int before = v.left;
             if ((v.windup > 0 || v.silence) && e instanceof EntitySilentKing king) v.sync(king);
+            if (v.boss == Style.FOUNDRY && e instanceof EntityOldEcho foundry) v.foundry(foundry);
             // Outside the signal radius even a still-tracked boss cannot send a cancellation.
-            if (--v.left < 0 || e == null
+            if (--v.left < 0 && v.settling < 0) v.brake();
+            if ((v.settling < 0 ? v.left < 0 : v.settling-- == 0) || e == null
                 || e.isDead
                 || mc.thePlayer.getDistanceSqToEntity(e) > CombatEffects.RANGE_SQUARED
                 || !e.getUniqueID()
@@ -317,13 +348,15 @@ public final class CombatEffectsClient
                 it.remove();
                 continue;
             }
+            if (v.swept != null && !v.passed)
+                v.passed = com.miaokatze.gtsr.client.encounter.BattleCamera.charge(mc, v.signal.entity, v.swept);
             if (v.windup > 0) {
                 if (v.signal.stage == 0
                     && (v.meteor ? before >= v.windup && v.left < v.windup : before > v.windup && v.left <= v.windup))
                     capture(mc, v);
                 continue;
             }
-            if (v.silence || budget <= 0) continue;
+            if (v.silence || v.boss == Style.FOUNDRY || budget <= 0) continue;
             CombatGeometry g = v.signal.geometry;
             if (mc.thePlayer.getDistanceSq(g.x, g.y, g.z) > 64 * 64) continue;
             int age = v.duration - v.left;
@@ -400,7 +433,7 @@ public final class CombatEffectsClient
                 for (Visual v : active.values()) {
                     if (v.surface == null) continue;
                     v.surface.emit(blocks, (v.signal.stage == 0 ? 0 : v.duration) - v.left + p);
-                    shadows |= v.windup > 0;
+                    shadows |= v.windup > 0 || v.boss == Style.FOUNDRY;
                 }
             } finally {
                 verticesLeft -= blocks.end();
@@ -411,7 +444,7 @@ public final class CombatEffectsClient
                 GL11.glBegin(GL11.GL_TRIANGLES);
                 try {
                     for (Visual v : active.values()) {
-                        if (v.surface == null || v.windup == 0) continue;
+                        if (v.surface == null || v.windup == 0 && v.boss != Style.FOUNDRY) continue;
                         verticesLeft -= v.surface
                             .drawShadows((v.signal.stage == 0 ? 0 : v.duration) - v.left + p, verticesLeft);
                     }
@@ -497,6 +530,18 @@ public final class CombatEffectsClient
                 continue;
             }
             double age = Math.max(0, v.duration - v.left + partial);
+            if (v.boss == Style.FOUNDRY) {
+                if (v.skill == 2 && !warning) {
+                    if (v.swept == null) continue;
+                    g = v.swept;
+                }
+                mesh.build(v.boss, g, v.skill, s.stage, Math.max(0, age - 1), v.duration, compact, 0, 0, s.sequence, 1);
+                if (mesh.size > 0 && mesh.size <= verticesLeft) {
+                    verticesLeft -= mesh.size;
+                    draw(0, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                continue;
+            }
             if (v.windup > 0 || v.silence) {
                 // The receiver decrements left on END. Keep the floor, wrist and lofted chips on one frame.
                 int first = 0;

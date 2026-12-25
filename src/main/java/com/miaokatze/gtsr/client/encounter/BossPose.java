@@ -19,6 +19,8 @@ import org.joml.Vector3d;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
@@ -40,6 +42,7 @@ final class BossPose {
     private double last, start, blend, drive, recoil, hurt, fall, turn;
     private boolean changed;
     private float facing;
+    private FoundryMotion foundry;
     private BossRigMotion.Throne throne;
     private BossRigMotion.Crush crush;
     private BossRigMotion.Silence silence;
@@ -51,6 +54,10 @@ final class BossPose {
         float partial) {
         BossPose pose = POSES.computeIfAbsent(entity, ignored -> new BossPose());
         double now = entity.ticksExisted + (double) partial;
+        // Exposure can begin on contact, while the same cast is still braking or following through.
+        if ("dc-02".equals(code) && "exposed".equals(clip)
+            && entity instanceof EntityOldEcho echo
+            && echo.getSkillId() > 0) clip = BossRigMotion.industrialClip(true, echo.getSkillId());
         int contact = BossRigMotion.contact(code, skill);
         pose.begin(clip, now, tick, contact, facing);
         if (skill == EntitySilentKing.SKILL_THRONE && entity instanceof EntitySilentKing king) {
@@ -63,7 +70,29 @@ final class BossPose {
         double age = entity.maxHurtTime - entity.hurtTime + partial;
         pose.hurt = entity.hurtTime <= 0 || entity.getHealth() <= 0 ? 0
             : BossRigMotion.smooth(age / 2) * (1 - BossRigMotion.smooth((age - 2) / 7));
+        if (code.equals("dc-02") && entity instanceof EntityOldEcho echo) {
+            int remaining = echo.foundryExposureTicks();
+            if (clip.startsWith("death")) pose.sampleFoundry(-1, tick, 0, false, -1);
+            else if (skill > 0 || remaining > 0) pose.sampleFoundry(
+                echo.getSkillId(),
+                echo.getSkillTicks() + (double) partial,
+                echo.getCombatPhase(),
+                echo.hasFoundryAftershock(),
+                remaining > 0 ? FoundryClock.EXPOSED - remaining + partial : -1);
+            else pose.foundry = null;
+            if (skill >= 8 && pose.foundry != null)
+                pose.foundry.follow(tick - contact, echo.posX - echo.prevPosX, echo.posZ - echo.prevPosZ, facing);
+        }
         return pose;
+    }
+
+    float radiance(String code, String bone) {
+        return "dc-02".equals(code) ? FoundryMotion.light(foundry, bone) : 1;
+    }
+
+    void sampleFoundry(int skill, double tick, int phase, boolean aftershock, double exposure) {
+        if (foundry == null) foundry = new FoundryMotion();
+        foundry.sample(skill, tick, phase, aftershock, exposure);
     }
 
     private void sampleKing(EntitySilentKing king, int skill, float partial) {
@@ -116,22 +145,8 @@ final class BossPose {
         double pitch = 0, roll = 0, twist = 0;
         switch (code) {
             case "dc-02" -> {
-                switch (bone) {
-                    case "torso" -> {
-                        pitch = 5 * drive + 4 * hurt + 6 * fall;
-                        twist = 6 * turn;
-                        out.translate(0, -.18 * Math.abs(drive), .13 * hurt);
-                    }
-                    case "head" -> pitch = -4 * recoil + 7 * hurt - 12 * fall;
-                    case "arm_l", "arm_r" -> {
-                        roll = (bone.equals("arm_l") ? 1 : -1) * (5 * drive + 3 * hurt);
-                        pitch = 8 * drive;
-                    }
-                    case "forearm_l", "forearm_r" -> pitch = 6 * recoil;
-                    default -> {
-                        return;
-                    }
-                }
+                FoundryMotion.armor(bone, out, hurt);
+                return;
             }
             case "dc-10" -> {
                 // The waist is the hinge. Nothing pushes the king, his lap or the throne along a world axis.
@@ -555,7 +570,8 @@ final class BossPose {
         joint.world.translate(x, y, z);
         if (form >= 0) rig.transform(joint.world, name, "combat_forms", form);
         local.identity();
-        if (crush != null) crushPose(rig, name, joint.world, form);
+        if (foundry != null) foundry.apply(rig, name, joint.world, form, local, hurt);
+        else if (crush != null) crushPose(rig, name, joint.world, form);
         else if (throne != null || silence != null || meteor != null || domain != null || command != null) {
             if (name.startsWith("crown_") && parent.equals("spine") || name.startsWith("ash_peel_")) {
                 // These groups are authored beside the head. Follow its pivot during this gesture only.

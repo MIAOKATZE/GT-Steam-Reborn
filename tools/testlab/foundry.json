@@ -1,0 +1,17 @@
+[
+  {"skill": 1, "phase": 4, "end": 99, "x": -2, "z": -9, "eye": [-12, 8, -18], "look": [0, 5, -3]},
+  {"skill": 2, "phase": 4, "end": 92, "x": 0, "z": -15, "yaw": 0, "eye": [-18, 9, -21], "look": [0, 5, -10]},
+  {"skill": 3, "phase": 4, "end": 96, "x": -1, "z": -10, "eye": [-18, 17, -21], "look": [0, 3, -4]},
+  {"skill": 4, "phase": 4, "end": 96, "eye": [16, 19, -18], "look": [0, 3, -3]},
+  {"skill": 5, "phase": 4, "end": 97, "eye": [-19, 16, -21], "look": [0, 3, -5]},
+  {"skill": 6, "phase": 4, "end": 108, "eye": [14, 14, -23], "look": [0, 4, -7]},
+  {"skill": 7, "phase": 4, "end": 124, "eye": [-17, 19, -22], "look": [0, 4, -8]},
+  {"skill": 8, "phase": 4, "end": 116, "eye": [15, 18, -21], "look": [0, 3, -8]},
+  {"skill": 9, "phase": 4, "end": 116, "eye": [-17, 21, -23], "look": [0, 3, -9]},
+  {"skill": 10, "phase": 4, "end": 140, "eye": [16, 21, -22], "look": [0, 3, -7]},
+  {"skill": 2, "phase": 4, "end": 131, "x": 0, "z": -17, "yaw": 0, "eye": [10, 8, -26], "look": [0, 6, -12],
+   "inputs": [{"key": "right", "from": 0, "until": 47, "distance": 8.4}]},
+  {"skill": 2, "phase": 4, "end": 91, "before": 10, "warm": 22, "bossX": 10, "x": 18, "z": 0, "yaw": 90, "eye": [19, 10, -17], "look": [17, 5, 0],
+   "inputs": [{"key": "left", "from": 0, "until": 46, "distance": 8.4}]},
+  {"skill": 1, "phase": 4, "end": 99, "x": 0, "z": -18, "yaw": 0, "pitch": -15, "qlzAt": 30}
+]

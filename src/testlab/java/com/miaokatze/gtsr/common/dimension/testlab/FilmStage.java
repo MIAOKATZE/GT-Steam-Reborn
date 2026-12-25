@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.testlab;
+
+import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
+
+import java.util.Arrays;
+import java.util.Map;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.WorldServer;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
+
+/** Select the next cast on an authored, naturally ticking boss. Never drive AI, damage or animation ticks. */
+final class FilmStage {
+
+    final RaidArena site = new RaidArena();
+    final RaidArena.Arena arena;
+    EntityEncounterBase boss;
+    private EntitySilentKing king;
+    private EntityOldEcho echo;
+    private Object combat;
+    private boolean mission;
+    private double originX, originY, originZ;
+
+    FilmStage(String code) {
+        arena = switch (code) {
+            case "dc-02" -> RaidArena.Arena.FOUNDRY;
+            case "dc-10" -> RaidArena.Arena.KING;
+            default -> throw new IllegalArgumentException("Unsupported film arena " + code);
+        };
+    }
+
+    boolean bind(WorldServer world, EntityPlayerMP actor, Map<String, Object> report) throws Exception {
+        String owner = site.owner();
+        if (arena == RaidArena.Arena.KING) {
+            int[] anchor = site.anchor();
+            int x = anchor[0], z = anchor[2];
+            ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(world);
+            if (!data.created(owner, "king")) {
+                int[] bounds = ForgottenLakeEncounterStructure.encounterDimensions(world, x, z);
+                ForgottenLakeEncounterStructure.initializeChunk(world, x, z, bounds[0], bounds[1], x >> 4, z >> 4);
+            }
+            for (Object o : world.loadedEntityList) {
+                if (o instanceof EntitySilentKing k && owner.equals(k.getEncounterId()) && k.isEntityAlive()) {
+                    king = k;
+                    break;
+                }
+            }
+            if (king == null) return false;
+            require(data.layoutVersion(owner) == 4 && data.created(owner, "king"), "Expected generated V4 king");
+            report.put("layout", 4);
+            boss = king;
+        } else {
+            if (!site.inside(actor)) return false;
+            if (!mission) {
+                report.put("mission", RemasterRuntime.completeBossMission(actor));
+                mission = true;
+            }
+            RemasterRuntime.BossStatus status = RemasterRuntime.bossStatus(world, owner);
+            if (status == null || !(world.getEntityByID(status.entityId) instanceof EntityOldEcho body)) return false;
+            require(arena.code.equals(status.bossCode) && owner.equals(body.getEncounterId()), "Wrong site owner");
+            report.put("revival", body.getRevivalTicks());
+            if (body.getIndustrialBossStage() != 2) return false;
+            require(body.getHealth() == arena.max, "Incomplete revival");
+            echo = body;
+            combat = TestLabReflect.field(echo, "industrialCombat");
+            originX = echo.posX;
+            originY = echo.posY;
+            originZ = echo.posZ;
+            boss = body;
+        }
+        require(Math.abs(world.getCelestialAngle(0) - .235) < .001, "Expected fixed dusk");
+        report.put(
+            king != null ? "king" : "echo",
+            boss.getUniqueID()
+                .toString());
+        return true;
+    }
+
+    void idle() throws Exception {
+        require(boss.isEntityAlive(), "Lost the arena boss");
+        if (king != null) {
+            if (skill() == 0) TestLabReflect.set(king, "nextSkill", 10);
+            if (phase() == 4) TestLabReflect.set(king, "guardWaveTicks", 0);
+        } else if (skill() == 0) {
+            // Stay in the idle selector rather than approach(). No fake exposed-core flag or position corrections.
+            TestLabReflect.set(combat, "cooldown", 0);
+            Arrays.fill((int[]) TestLabReflect.field(combat, "skillCooldown"), 2);
+        }
+    }
+
+    void reset(RoyalTake shot) throws Exception {
+        if (king != null) {
+            NBTTagCompound state = new NBTTagCompound();
+            king.writeEntityToNBT(state);
+            state.setInteger("state", EntitySilentKing.ACTIVE);
+            state.setString("CustomName", "缄王");
+            state.setBoolean("initialGuards", true);
+            state.setInteger("kingPhase", shot.phase);
+            state.setInteger("guardWaveTicks", 0);
+            state.setInteger("lockTicks", 0);
+            state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - shot.phase) * .25F);
+            king.readEntityFromNBT(state);
+        } else {
+            require(
+                Boolean.TRUE.equals(
+                    TestLabReflect.invoke(
+                        combat,
+                        "unlocked",
+                        new Class<?>[] { boolean.class, int.class, int.class },
+                        false,
+                        shot.phase,
+                        shot.skill)),
+                "Locked skill");
+            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+            TestLabReflect.invoke(combat, "enteredPhase", new Class<?>[0]);
+            require(
+                echo.worldObj
+                    .getCollidingBoundingBoxes(
+                        echo,
+                        echo.boundingBox.getOffsetBoundingBox(
+                            originX + shot.bossX - echo.posX,
+                            originY - echo.posY,
+                            originZ - echo.posZ))
+                    .isEmpty(),
+                "Blocked boss mark");
+            echo.setPositionAndUpdate(originX + shot.bossX, originY, originZ);
+            TestLabReflect.invoke(
+                echo,
+                "restoreHealth",
+                new Class<?>[] { float.class },
+                echo.getMaxHealth() * (5 - shot.phase) * .25F);
+        }
+        idle();
+        require(phase() == shot.phase, "Wrong staged phase");
+    }
+
+    void cast(RoyalTake shot, EntityPlayer actor) throws Exception {
+        require(boss.canEntityBeSeen(actor) && phase() == shot.phase, "Unready boss or obstructed mark");
+        if (king != null) {
+            require(king.getGuardCount() == 0 && king.getLockTicks() == 0, "King unavailable");
+            if (shot.skill == EntitySilentKing.SKILL_CROWN) {
+                TestLabReflect.invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, actor);
+                require(meteor() == 0, "Meteor did not start");
+                return;
+            }
+            TestLabReflect
+                .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
+        } else {
+            require(echo.getPhaseLockTicks() == 0 && echo.getAttackTarget() == actor, "No active boss target");
+            require(
+                Boolean.TRUE.equals(
+                    TestLabReflect.invoke(
+                        combat,
+                        "reaches",
+                        new Class<?>[] { int.class, EntityPlayer.class, double.class },
+                        shot.skill,
+                        actor,
+                        Math.hypot(actor.posX - echo.posX, actor.posZ - echo.posZ))),
+                "Target out of cast range");
+            TestLabReflect
+                .invoke(combat, "prepare", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
+        }
+        require(skill() == shot.skill, "Skill did not start");
+    }
+
+    int skill() {
+        return RaidArena.skill(boss);
+    }
+
+    int phase() {
+        return king != null ? king.getCombatPhase() : echo.getCombatPhase();
+    }
+
+    int clock() {
+        return king != null ? king.getSkillTicks() : echo.getSkillTicks();
+    }
+
+    int meteor() {
+        return king != null ? king.getMeteorTicks() : -1;
+    }
+
+    int exposure() {
+        return echo == null ? 0 : echo.foundryExposureTicks();
+    }
+
+    static int clientClock(Entity body, int skill) {
+        if (body instanceof EntitySilentKing k)
+            return skill == EntitySilentKing.SKILL_CROWN ? k.getMeteorTicks() : k.getSkillTicks();
+        return body instanceof EntityOldEcho e ? e.getSkillTicks() : -1;
+    }
+}

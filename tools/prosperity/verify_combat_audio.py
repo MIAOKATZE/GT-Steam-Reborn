@@ -68,6 +68,21 @@ def decode(name, events):
     return pcm[:, 0]
 
 
+def verify_foundry(cues):
+    """No touchdown in the warning cue. Keep the eight-tick latch and neighbouring strokes distinct."""
+    lock = 8
+    for k, windup in [('attack', 40), ('charge', 30), ('overload', 50), ('pressure', 30),
+                      ('rail', 30), ('vice', 36), ('upheaval', 36)]:
+        check(len(cues['colossus.' + k]) < (windup - lock) * 2400, k + ' masks the latch')
+    for k, ticks in [('lock', lock), ('slam', 14), ('stomp', 10), ('strike', 8), ('brake', 21), ('vent', 55),
+                     ('press', 14), ('shear', 14), ('jet', 15)]:
+        cue = cues['colossus.' + k]
+        # Account for the slowest playback rate before judging separation.
+        pitch = {'lock': .9, 'slam': .89, 'strike': .91, 'stomp': .96, 'shear': .91, 'press': .96, 'jet': .96}
+        check(len(cue) < ticks * 2400 * pitch.get(k, 1), k + ' overlaps the next stroke')
+        check(np.max(np.abs(cue[:960])) > .05, k + ' missing immediate contact')
+
+
 def verify_throne(cues):
     """The four lifts stop before contact. Judge strength by the first 180 ms, excluding falling stone."""
     check('king.throne' in cues, 'Missing throne windup')
@@ -213,15 +228,18 @@ def verify(jar=None):
     inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
     check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
-    king = {}
+    king, foundry = {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
         for event in events:
+            if event.startswith('colossus.') and event not in SCORES:
+                foundry[event] = pcm
             if event.startswith(('king.throne', 'king.crush')) or (
                     event.startswith('king.') and event.split('.')[1] in COMMANDS):
                 check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
                       event + ' requires a dedicated cue')
                 king[event] = pcm
+    verify_foundry(foundry)
     verify_throne(king)
     verify_crush(king)
     verify_commands(king)

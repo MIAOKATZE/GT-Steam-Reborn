@@ -16,10 +16,12 @@ import net.minecraft.client.settings.KeyBinding;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
-/** One court-local shot. Offsets are from the centre of the throne, angles use vanilla degrees. */
+/** One arena-local shot. Offsets are from the authored boss anchor, angles use vanilla degrees. */
 final class RoyalTake {
 
     int skill, phase = 2, before = 20, end, warm = 55;
+    int qlzAt = -1;
+    double bossX;
     double x = -14, z = 3;
     float yaw = -102, pitch = -14;
     double[] eye, look = { -6, 4, 0 };
@@ -36,9 +38,21 @@ final class RoyalTake {
     private static final Gson CODEC = new Gson();
     private transient int[] bindings;
 
-    static RoyalTake parse(JsonObject json) {
+    static RoyalTake parse(JsonObject json, RaidArena.Arena arena) {
         RoyalTake t = CODEC.fromJson(json, RoyalTake.class);
+        if (arena == RaidArena.Arena.FOUNDRY) {
+            if (!json.has("x")) t.x = -2;
+            if (!json.has("z")) t.z = -12;
+            if (!json.has("yaw")) t.yaw = -9;
+            if (!json.has("look")) t.look = new double[] { 0, 3, -5 };
+        }
         require(t.skill >= 1 && t.skill <= 10 && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
+        require(
+            t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,
+            "Invalid charge origin");
+        require(
+            t.qlzAt == -1 || arena == RaidArena.Arena.FOUNDRY && t.qlzAt >= 0 && t.qlzAt < t.end - 5,
+            "Invalid QLZ shot");
         require(
             t.end >= 12 && t.end <= 360 && t.before >= 8 && t.before <= 60 && t.warm >= 20 && t.warm <= 600,
             "Invalid film clocks");

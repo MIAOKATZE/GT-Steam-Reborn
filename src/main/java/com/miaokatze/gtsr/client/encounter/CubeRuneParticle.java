@@ -166,6 +166,7 @@ public final class CubeRuneParticle {
             if (loaded != null) loaded.add(e.getUniqueID());
             EntityOldEcho body = bodySource(e);
             if (body != null && bodyBudget > 0
+                && (body.getKind() != EchoKind.DC02 || body.foundryExposureTicks() > 0)
                 && bodyRunes.size() < 96
                 && mc.thePlayer.getDistanceSqToEntity(e) <= 64 * 64
                 && e.ticksExisted % 4 == 0) {
@@ -313,8 +314,8 @@ public final class CubeRuneParticle {
                 Entity source = owner.getEntityByID(rune.entity);
                 if (source == null || !source.getUniqueID()
                     .equals(rune.source) || bodySource(source) == null) continue;
-                double[] c = BossBodyRunes
-                    .sample(rune.kind, rune.mask, source.ticksExisted + partial, rune.index, rune.awakening);
+                double age = rune.kind == 1 ? rune.age + partial : source.ticksExisted + partial;
+                double[] c = BossBodyRunes.sample(rune.kind, rune.mask, age, rune.index, rune.awakening);
                 BossPose pose = BossPose.recent(source, partial);
                 if (pose == null) continue;
                 pose.attach(rune.kind, c);
@@ -341,12 +342,12 @@ public final class CubeRuneParticle {
                 if (!(object instanceof Entity) || coreBudget <= 0) continue;
                 EntityOldEcho source = bodySource((Entity) object);
                 if (source == null || camera.getDistanceSqToEntity(source) > 64 * 64) continue;
-                boolean foundry = source.getKind() == EchoKind.DC02;
+                if (source.getKind() != EchoKind.DC08) continue;
                 int mask = bodyMask(source);
                 boolean awake = source.getIndustrialBossStage() == 1;
                 BossPose pose = BossPose.recent(source, partial);
                 if (pose == null) continue;
-                int kind = foundry ? 1 : 2;
+                int kind = 2;
                 var bone = pose.core(kind);
                 if (bone == null) continue;
                 try (GlScope core = new GlScope()) {
@@ -357,15 +358,13 @@ public final class CubeRuneParticle {
                     GL11.glRotated(180 - pose.facing(), 0, 1, 0);
                     GL11.glMultMatrix(pose.matrix(bone));
                     GL11.glTranslated(0, BossBodyRunes.centerY(kind), BossBodyRunes.centerZ(kind));
-                    if (foundry) GL11.glRotated(90, 1, 0, 0);
-                    float[] color = foundry ? new float[] { 1, .52F, .13F } : new float[] { .77F, .38F, 1 };
                     FineRuneRenderer.orbit(
-                        foundry ? .8 : 1.05,
+                        1.05,
                         source.ticksExisted + partial,
                         awake ? 6 : mask == 0 ? 3 : 5,
-                        color[0],
-                        color[1],
-                        color[2],
+                        .77F,
+                        .38F,
+                        1F,
                         awake ? .7F : mask == 0 ? .38F : .62F,
                         awake ? .3 : .08);
                 }

@@ -19,7 +19,7 @@ final class BossFieldMesh {
 
     enum Style {
 
-        FOUNDRY(0xD53210, 0xFF741D, 0xFFF2A4),
+        FOUNDRY(0x38251F, 0xE97431, 0xFFD78A),
         HIVE(0x007854, 0x66F593, 0xF3FF76),
         ROYAL(0x6624AC, 0xBA73FF, 0xFFDA71),
         MIRROR(0xB1175F, 0xFF4E9E, 0x58F7FF),
@@ -99,6 +99,10 @@ final class BossFieldMesh {
         uz = Math.sin(angle);
         segments = compact ? 16 : lane || cone ? 32 : 48;
         if (g.radius <= 0 || g.inner >= g.radius && !lane || fade <= 0) return;
+        if (style == Style.FOUNDRY) {
+            forge(sequence & 31);
+            return;
+        }
         if (style == Style.ROYAL && skill == EntitySilentKing.SKILL_VERDICT
             && (lane || g.shape == CombatGeometry.POINT || g.shape == CombatGeometry.RING)) {
             verdict();
@@ -162,9 +166,6 @@ final class BossFieldMesh {
         if (!compact && !lane && !cone && !domain && g.inner == 0) strikeSeal();
         solid = size;
         switch (style) {
-            case FOUNDRY:
-                forge();
-                break;
             case HIVE:
                 brood();
                 break;
@@ -193,7 +194,8 @@ final class BossFieldMesh {
         double top = ground.floor(px, g.y, pz);
         // V3 terraces rise two blocks. Only a column continuing above that surface would pull the
         // neighbouring strip up the wall. An unloaded column also returns the rising probe ceiling.
-        if (style == Style.ROYAL && top > g.y + 1 && ground.floor(px, g.y + 1, pz) > top) return g.y;
+        if ((style == Style.ROYAL || style == Style.FOUNDRY) && top > g.y + 1 && ground.floor(px, g.y + 1, pz) > top)
+            return g.y;
         return top;
     }
 
@@ -942,45 +944,140 @@ final class BossFieldMesh {
         }
     }
 
-    /** Stamped chevrons, ram teeth and the white-hot bore of the overload shot. */
-    private void forge() {
-        int count = compact ? 6 : lane ? 10 : cone ? 9 : skill == 3 ? 18 : 12;
-        double piston = warning ? .38 + 1.8 * (1 - t) : 4.6 * burst;
-        for (int i = 0; i < count; i++) {
-            double a = i / (double) count, b = (i + .72) / count;
-            if (lane) {
-                if (skill == 6) {
-                    double v = warning ? .08 + t * .22 : .31 + .18 * t;
-                    strip(a, b, .04, v, .05, piston, style.edge, .25, .85);
-                    strip(a, b, .96, 1 - v, .05, piston, style.edge, .25, .85);
-                    strip(a, b, v, v, piston, piston + .09, style.light, 1, 1);
-                    strip(a, b, 1 - v, 1 - v, piston, piston + .09, style.light, 1, 1);
-                } else if (skill == 7) {
-                    double gap = warning ? .04 + .27 * (1 - t) : .04 + .1 * burst;
-                    band(a, b, .47 - gap, .51 - gap, style.edge, .8);
-                    band(a, b, .49 + gap, .53 + gap, style.edge, .8);
-                    strip(a, (i + 1D) / count, .5, .5, 0, warning ? .55 : 3.8 * burst, style.light, .94, 0);
-                } else {
-                    // The charge's moving front covers only a short section of its original lane.
-                    double u = (i + (age * .12) % 1) / count;
-                    double back = Math.max(0, u - .05);
-                    for (int j = 0; j < 2; j++) {
-                        point(back, j == 0 ? .13 : .87, .07, style.edge, .8);
-                        point(back, j == 0 ? .32 : .68, .07, style.edge, .4);
-                        point(u, .5, .16, style.light, .97);
-                    }
+    /** Dark rolled steel carries a filament on the danger side only. No translucent fill across the aisle. */
+    private void forge(int index) {
+        boolean rail = lane && skill == 8;
+        boolean sweep = lane && skill == 2 && !warning;
+        boolean opposed = lane || g.inner > 0;
+        double width = lane ? 2 * g.radius : g.radius - g.inner;
+        double lip = Math.min(.064, .16 / width);
+        double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
+        if (sweep) fade = 1;
+        double hot = warning || sweep ? 1 : Math.max(0, 1 - age / (rail ? 1.75 : 3.5));
+        double shoe = Math.min(.18, lip * 2.6);
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            strip(a, b, 1 - shoe, 1, 0, 0, style.base, .2, .88);
+            if (opposed) strip(a, b, inner, inner + shoe, 0, 0, style.base, .88, .2);
+        }
+        fill = size;
+        int span = segments / 4;
+        for (int i = 0; i < segments; i++) {
+            double a = i / (double) segments, b = (i + 1D) / segments;
+            int metal = hot == 0 ? 0x4B4742 : !warning || i % span + 1 <= t * span ? style.light : style.edge;
+            double glow = .35 + .57 * hot;
+            band(a, b, 1 - lip, 1, metal, glow);
+            if (opposed) band(a, b, inner, inner + lip, metal, glow);
+        }
+        if (lane || cone) {
+            double end = lane ? Math.min(.06, .18 / Math.max(.01, length)) : .006;
+            band(0, end, 0, 1, style.edge, .82 * hot);
+            band(1 - end, 1, 0, 1, style.light, .88 * hot);
+        } else if (!compact && !opposed) {
+            strikeSeal();
+            if (skill == 1) {
+                // A bevelled hammer face fills the space between the converging jaw marks.
+                double die = (.11 + .29 * (warning ? 1 - t * t : 1 - fade * fade * fade)) * Math.min(1, 4 / g.radius);
+                for (int i = 0; i < 4; i++) {
+                    double a = i * .25 + .125;
+                    point(a, die, .016, KEYLINE, .74);
+                    point(a + .25, die, .016, KEYLINE, .74);
+                    point(a, 0, .016, KEYLINE, .36);
                 }
-            } else {
-                double v = skill == 5 ? .33 + t * .48 : .9 - .57 * t;
-                tooth(a, b, .9, v, cone ? .2 : piston, style.edge, .38 + .23 * heat);
-                strip(a, b, .76, .76, 0, piston * (i % 2 == 0 ? 1 : .62), style.edge, .62, 0);
-                if (!compact) band(a, b, .65, .69, style.light, .69);
             }
         }
-        if (lane && skill == 2 && !warning) {
-            double front = .26 + .74 * t;
-            band(front - .06, front, 0, 1, style.light, 1);
-            strip(front - .035, front, 0, 1, 1.9, 1.9, style.edge, .84, .84);
+        solid = size;
+        int count = compact ? 4 : lane ? 12 : 16;
+        for (int i = 0; i < count; i++) {
+            double a = (i + .13) / count, b = (i + .78) / count;
+            if (lane) {
+                forgeLane(a, b, index, hot);
+            } else {
+                boolean inward = skill == 9 || skill == 5 && opposed || skill == 10 && opposed;
+                double v = inward ? .91 : inner + .10;
+                double tip = v + (inward ? -1 : 1) * (.11 + .18 * heat);
+                if (skill == 1 && !opposed) {
+                    v = .94;
+                    tip = .72;
+                }
+                double h = warning ? .14 + .15 * heat : .14 + .35 * burst;
+                tooth(a, b, v, tip, h, style.edge, .7 * hot);
+                if (!compact && opposed && g.radius - g.inner > 8) {
+                    // One broken pressing seam per sector. A player in the wide annulus can see which way it closes.
+                    double middle = (a + b) / 2;
+                    point(a, .32, .05, 0x8B4E30, .45 * hot);
+                    point(a + .003, .31, .05, style.edge, .53 * hot);
+                    point(middle, .72, .08, style.edge, .38 * hot);
+                    tooth(a, b, inner + .16, inner + .035, .1, style.edge, .68 * hot);
+                }
+                if (!compact && (skill == 3 || cone || skill == 10))
+                    band(a, b, .51 + .16 * t, .55 + .16 * t, style.edge, .7 * hot);
+            }
+        }
+        if (!warning && !compact) slag(inner, sweep);
+    }
+
+    private void forgeLane(double a, double b, int index, double hot) {
+        if (skill == 6 || skill == 8) {
+            // The two jaws point into the gap. Their tips stop inside their own locked rail.
+            boolean pair = skill == 6 ? index < 4 : g.radius > 8;
+            boolean left = skill == 6 ? index % 2 == 0 : index % 3 == 0;
+            double reach = .14 + .22 * heat;
+            double h = .16 + (skill == 6 ? .44 : .13) * (warning ? heat : burst);
+            if (!pair || left) tooth(a, b, pair ? .59 : .10, pair ? .93 : .1 + reach, h, style.edge, .76 * hot);
+            if (!pair || !left) tooth(a, b, pair ? .41 : .90, pair ? .07 : .9 - reach, h, style.edge, .76 * hot);
+            if (!compact) band(a, a + (b - a) * .24, .08, .92, 0x795348, .34 + .38 * hot);
+        } else if (skill == 7) {
+            // The third pulse reverses its endpoints on the server, reversing the feed as well.
+            double gap = .045 + .21 * (1 - heat);
+            strip(a, b, .47 - gap, .51 - gap, .045, .1, style.edge, .61 * hot, .86 * hot);
+            strip(a, b, .49 + gap, .53 + gap, .045, .1, style.edge, .86 * hot, .61 * hot);
+            if (!compact) {
+                point(a, .42, .06, style.edge, .46 * hot);
+                point(a, .58, .06, style.edge, .46 * hot);
+                point(b, .5, .2 + .55 * burst, style.light, hot);
+            }
+        } else {
+            for (int j = 0; j < 2; j++) {
+                double side = j == 0 ? 1 : -1;
+                double back = a + (b - a) * .38 * (warning ? t : 0);
+                point(back, .5 + side * .39, .05, style.edge, .84 * hot);
+                point(back, .5 + side * .28, .05, style.edge, .36 * hot);
+                point(b, .5 + side * .04, .15 + .34 * burst, style.light, .91 * hot);
+            }
+            if (!compact && skill == 10) band(a, b, .47, .53, KEYLINE, .78);
+        }
+    }
+
+    /** Split off bright splinters first. Dark clinker bounces back onto the displaced paving. */
+    private void slag(double inner, boolean sweep) {
+        double progress = Math.min(1, age / 8);
+        if (progress >= 1 && !sweep) return;
+        boolean press = skill == 9 || skill == 5 && g.inner > 0 || skill == 10 && g.inner > 0;
+        double reach = sweep ? .53 : skill == 1 || skill == 10 ? 1.59 : skill == 7 ? 1.04 : .86;
+        int count = lane ? 28 : 24;
+        for (int i = 0; i < count && size + 6 <= LIMIT; i++) {
+            double u = (i + .5) / count, spin = (i * 17 + skill) % 13 / 12.;
+            double q = sweep ? (age * .23 + u) % 1 : progress * (1.32 - .32 * spin);
+            if (q >= 1) continue;
+            double roll = q * (2 - q), side = (i & 1) == 0 ? 1 : -1;
+            double rise = q < .74 ? 7.3 * q * (.74 - q) : 6 * (q - .74) * (1 - q);
+            double v = lane ? .5 + side * (.04 + (.21 + .18 * spin) * roll)
+                : inner + (.91 - inner) * (press ? .94 - .83 * roll : .18 + (.42 + .37 * spin) * roll);
+            if (sweep) u = .93 - .66 * q;
+            double h = .11 + rise * reach * (.56 + .71 * spin);
+            double w = .13 / Math.max(1, lane ? length : TAU * g.radius * v);
+            double back = v + (lane ? -side : press ? 1 : -1) * Math.min(.072, .98 / Math.max(1, g.radius));
+            double glow = 1 - q;
+            point(u - w, v, h, 0x62311D, glow);
+            point(u + w, v, h + .08, 0xDE7732, glow);
+            point(u, back, h + .21, style.edge, glow);
+            if (q < .58) {
+                double tail = Math.max(.02, h - .24 - .51 * spin);
+                point(u, back, tail, 0xB1270D, .32);
+                point(u - w * .57, v, h + .15, style.light, .96);
+                point(u + w * .57, v, h + .15, 0xFFF4A1, 1);
+            }
         }
     }
 

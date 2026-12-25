@@ -1,13 +1,15 @@
-"""Capture a queue of Silent King casts on one private, lease-owned integrated client.
+"""Capture a queue of boss casts on one private, lease-owned integrated client.
 
+Use --boss dc-02 --shot tools/testlab/foundry.json for the generated foundry.
 Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
 Each --shot file contains a shot or an ordered list, e.g. {"skill":1,"phase":2,"x":-14,"z":3,"yaw":-102,"pitch":-14,
 "warm":60,"before":20,"end":98,"inputs":[{"key":"jump","from":6,"until":11},
 {"key":"right","from":26,"until":57,"distance":3.55}]}. Times are 20 Hz ticks relative to casting.
 An optional "eye":[-16,4.5,11],"look":[-6,4,0] selects a detached camera on the same live player.
-The initial position and both camera points are offsets from the throne centre. Without --execute
-only preflight runs. --export processes an existing recording and never launches Minecraft.
-Use tools/prosperity/verify_combat_audio.py --royal-mix <output> after capture to check real playback.
+Player and camera offsets use the authored boss anchor. In the foundry, bossX offsets the
+initial charge towards the east wall, and qlzAt fires a loaded QLZ at a chosen cast tick.
+Without --execute only preflight runs. --export processes an existing recording and never launches Minecraft.
+For dc-10 use tools/prosperity/verify_combat_audio.py --royal-mix <output> to check real playback.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import argparse
 import array
 import bisect
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,7 +34,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def read_shots(paths):
+def read_shots(paths, boss="dc-10"):
     shots = []
     for path in paths:
         value = read(path)
@@ -41,16 +44,34 @@ def read_shots(paths):
         for key, default, low, high in (("skill", None, 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
             value = shot.get(key, default)
             require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
+        start = shot.get("bossX", 0)
+        shot_at = shot.get("qlzAt", -1)
+        require(type(start) in (int, float) and (start == 0 or
+                boss == "dc-02" and shot["skill"] == 2 and abs(start) <= 10), "Invalid charge origin")
+        require(type(shot_at) is int and (shot_at == -1 or
+                boss == "dc-02" and 0 <= shot_at < shot["end"] - 5), "Invalid QLZ shot")
     return shots
 
 
+def verify_helper():
+    # An old, internally consistent helper can still reject scriptOnly before Minecraft opens a world.
+    source = Path(__file__).resolve().with_name("client_qa") / "Mui2ClientQa.java"
+    receipt = source.parents[3] / "build/mui2-client-qa/qa-compile-receipt.json"
+    require(receipt.is_file() and read(receipt).get("sourceSHA256") == hashlib.sha256(source.read_bytes()).hexdigest(),
+            "Stale or missing client helper. Run python -B -X utf8 tools/testlab/client_qa/compile.py first")
+
+
 def capture(args):
-    shots = read_shots(args.shot)
+    shots = read_shots(args.shot, args.boss)
+    if args.execute:
+        verify_helper()
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     run = str(uuid.uuid4())
     plan = root / "plan.json"
-    host.write(plan, dict(scriptOnly="gtsr-royal-film-v1", runId=run, shots=shots, review=args.review))
+    health = args.health_boost or {"dc-10": 11, "dc-02": 32}.get(args.boss, 64)
+    host.write(plan, dict(scriptOnly="gtsr-royal-film-v1", runId=run, boss=args.boss, healthBoost=health,
+                          shots=shots, review=args.review))
     env = dict(os.environ, **openal().wave_output(root), PYTHONDONTWRITEBYTECODE="1")
     options = ["--mod", "gtsr", "--lane", "client", "--case", "ui", "--client-plan", str(plan), "--prepare",
                "--bundle", str(args.bundle.resolve(strict=True)), "--evidence", str(root / "evidence"),
@@ -149,6 +170,14 @@ def export_take(source, folder, ffmpeg, rate, align, start, length):
                    maxServerGapMs=max(int(b["wallMs"])-int(a["wallMs"]) for a, b in zip(server, server[1:])),
                    pcmRate=rate, pcmPeak=peak, pcmStart=start + offset, pcmBytes=size,
                    waveClockSpreadMs=round(max(origins) - min(origins), 2), hits=hits, sounds=rows(folder, "sounds"))
+    if "lifted" in frames[0]:
+        summary["blockMotion"] = {
+            "maxSurfaces": max(int(f["surfaces"]) for f in frames),
+            "maxTiles": max(int(f["tiles"]) for f in frames),
+            "maxLifted": max(int(f["lifted"]) for f in frames),
+            "maxLift": max(float(f["maxLift"]) for f in frames),
+            "liftedFrames": sum(int(f["lifted"]) > 0 for f in frames),
+        }
     host.write(folder / "summary.json", summary)
     if ffmpeg:
         encode(folder, ffmpeg, times, count, fps, width, height)
@@ -158,6 +187,9 @@ def export_take(source, folder, ffmpeg, rate, align, start, length):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
+                        help="Health Boost level for this private survival actor (1..200)")
+    parser.add_argument("--boss", choices=("dc-02", "dc-10"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)

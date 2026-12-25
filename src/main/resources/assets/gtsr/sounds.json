@@ -17,6 +17,33 @@
       }
     ]
   },
+  "colossus.press": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_press",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.shear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_shear",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.jet": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_jet",
+        "stream": false
+      }
+    ]
+  },
   "colossus.attack": {
     "category": "hostile",
     "sounds": [
@@ -67,6 +94,42 @@
     "sounds": [
       {
         "name": "gtsr:combat/colossus_phase",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_lock",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.brake": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_brake",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.vent": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_vent",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.strike": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_strike",
         "stream": false
       }
     ]

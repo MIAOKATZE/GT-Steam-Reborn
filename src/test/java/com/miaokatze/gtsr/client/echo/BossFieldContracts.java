@@ -236,16 +236,17 @@ public final class BossFieldContracts {
             raised[0] = 0;
             mesh.build(style, lane, 9, 0, 3, 14, compact, 3, 3);
             boolean royal = style == Style.ROYAL, wall = false, terrace = false;
+            boolean rejectsWalls = royal || style == Style.FOUNDRY;
             int end = royal ? (compact ? 16 : 32) * 18 : mesh.fill;
             for (int i = 0; i < end; i++) {
                 if (royal && i % 18 >= 6) continue;
                 int bx = (int) Math.floor(mesh.x[i]);
                 wall |= bx == 9;
                 terrace |= bx == -39;
-                int lift = bx == 4 ? 1 : bx == -39 || !royal && (bx == 9 || bx == -58) ? 2 : 0;
+                int lift = bx == 4 ? 1 : bx == -39 || !rejectsWalls && (bx == 9 || bx == -58) ? 2 : 0;
                 check(Math.abs(mesh.y[i] - lane.y - lift - (royal ? .027 : .105)) < 1e-6, "wall or V3 terrace height");
             }
-            check(wall && terrace && (raised[0] > 0) == royal, "wrong projection probe scope");
+            check(wall && terrace && (raised[0] > 0) == rejectsWalls, "wrong projection probe scope");
         }
     }
 

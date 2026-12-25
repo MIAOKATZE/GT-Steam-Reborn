@@ -390,8 +390,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "forearm_r__glow",
@@ -405,8 +404,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "breaker_r",
@@ -448,8 +446,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "mantlet_r_1",
@@ -477,8 +474,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "mantlet_r_2",
@@ -506,8 +502,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "ram_r",
@@ -536,8 +531,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "forearm_l__glow",
@@ -551,8 +545,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "breaker_l",
@@ -594,8 +587,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "mantlet_l_1",
@@ -623,8 +615,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "mantlet_l_2",
@@ -652,8 +643,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "ram_l",
@@ -682,8 +672,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "furnace",
@@ -711,8 +700,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_0",
@@ -741,8 +729,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_1",
@@ -771,8 +758,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_2",
@@ -801,8 +787,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_3",
@@ -831,8 +816,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_4",
@@ -861,8 +845,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_5",
@@ -891,8 +874,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_6",
@@ -921,8 +903,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "arc_7",
@@ -951,8 +932,7 @@
       "motion": "rotate",
       "rest": 0,
       "min": -360,
-      "max": 360,
-      "emissive_uv_key": "charge"
+      "max": 360
     },
     {
       "name": "foot_r",
@@ -977,6 +957,34 @@
         0.24
       ],
       "axis": "+X",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -180,
+      "max": 180
+    },
+    {
+      "name": "door_r",
+      "parent": "furnace",
+      "pivot": [
+        -1.18,
+        9.03,
+        -2.49
+      ],
+      "axis": "+Y",
+      "motion": "rotate",
+      "rest": 0,
+      "min": -180,
+      "max": 180
+    },
+    {
+      "name": "door_l",
+      "parent": "furnace",
+      "pivot": [
+        1.18,
+        9.03,
+        -2.49
+      ],
+      "axis": "+Y",
       "motion": "rotate",
       "rest": 0,
       "min": -180,
@@ -1805,480 +1813,7 @@
       ]
     }
   },
-  "emissive_frames": {
-    "idle": [
-      [
-        0,
-        0
-      ],
-      [
-        25,
-        1
-      ],
-      [
-        50,
-        2
-      ],
-      [
-        75,
-        1
-      ],
-      [
-        100,
-        0
-      ]
-    ],
-    "attack": [
-      [
-        0,
-        0
-      ],
-      [
-        16,
-        1
-      ],
-      [
-        24,
-        0
-      ],
-      [
-        38,
-        1
-      ],
-      [
-        46,
-        0
-      ],
-      [
-        62,
-        0
-      ]
-    ],
-    "death": [
-      [
-        0,
-        0
-      ],
-      [
-        20,
-        2
-      ],
-      [
-        96,
-        2
-      ]
-    ],
-    "spawn": [
-      [
-        0,
-        2
-      ],
-      [
-        20,
-        0
-      ],
-      [
-        34,
-        1
-      ],
-      [
-        48,
-        0
-      ]
-    ],
-    "seismic_impact": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        2
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        50,
-        1
-      ],
-      [
-        62,
-        2
-      ],
-      [
-        68,
-        1
-      ],
-      [
-        72,
-        0
-      ],
-      [
-        84,
-        0
-      ]
-    ],
-    "fault_line": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        2
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        50,
-        0
-      ],
-      [
-        52,
-        1
-      ],
-      [
-        64,
-        2
-      ],
-      [
-        70,
-        1
-      ],
-      [
-        74,
-        0
-      ],
-      [
-        84,
-        0
-      ]
-    ],
-    "gravity_salvo": [
-      [
-        0,
-        0
-      ],
-      [
-        18,
-        1
-      ],
-      [
-        30,
-        2
-      ],
-      [
-        36,
-        1
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        42,
-        1
-      ],
-      [
-        54,
-        2
-      ],
-      [
-        60,
-        1
-      ],
-      [
-        64,
-        0
-      ],
-      [
-        74,
-        0
-      ]
-    ],
-    "walk": [
-      [
-        0,
-        0
-      ],
-      [
-        8,
-        1
-      ],
-      [
-        16,
-        2
-      ],
-      [
-        24,
-        1
-      ],
-      [
-        32,
-        0
-      ]
-    ],
-    "fault_chain": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        2
-      ],
-      [
-        44,
-        1
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        50,
-        0
-      ],
-      [
-        56,
-        2
-      ],
-      [
-        60,
-        1
-      ],
-      [
-        62,
-        1
-      ],
-      [
-        66,
-        0
-      ],
-      [
-        72,
-        2
-      ],
-      [
-        78,
-        1
-      ],
-      [
-        82,
-        0
-      ],
-      [
-        84,
-        0
-      ]
-    ],
-    "terminal_quake": [
-      [
-        0,
-        0
-      ],
-      [
-        28,
-        1
-      ],
-      [
-        40,
-        2
-      ],
-      [
-        46,
-        1
-      ],
-      [
-        48,
-        1
-      ],
-      [
-        50,
-        0
-      ],
-      [
-        60,
-        2
-      ],
-      [
-        66,
-        1
-      ],
-      [
-        68,
-        1
-      ],
-      [
-        70,
-        0
-      ],
-      [
-        80,
-        2
-      ],
-      [
-        84,
-        0
-      ]
-    ],
-    "pincer": [
-      [
-        0,
-        0
-      ],
-      [
-        24,
-        1
-      ],
-      [
-        36,
-        2
-      ],
-      [
-        42,
-        1
-      ],
-      [
-        46,
-        0
-      ],
-      [
-        54,
-        2
-      ],
-      [
-        60,
-        1
-      ],
-      [
-        64,
-        0
-      ],
-      [
-        72,
-        2
-      ],
-      [
-        78,
-        1
-      ],
-      [
-        82,
-        0
-      ],
-      [
-        96,
-        0
-      ]
-    ],
-    "overload": [
-      [
-        0,
-        0
-      ],
-      [
-        38,
-        1
-      ],
-      [
-        50,
-        2
-      ],
-      [
-        56,
-        1
-      ],
-      [
-        58,
-        1
-      ],
-      [
-        60,
-        0
-      ],
-      [
-        70,
-        2
-      ],
-      [
-        76,
-        1
-      ],
-      [
-        78,
-        1
-      ],
-      [
-        80,
-        0
-      ],
-      [
-        90,
-        2
-      ],
-      [
-        96,
-        1
-      ],
-      [
-        100,
-        0
-      ],
-      [
-        112,
-        0
-      ]
-    ],
-    "exposed": [
-      [
-        0,
-        0
-      ],
-      [
-        11,
-        1
-      ],
-      [
-        23,
-        2
-      ],
-      [
-        34,
-        1
-      ],
-      [
-        46,
-        0
-      ]
-    ],
-    "revival": [
-      [
-        0,
-        0
-      ],
-      [
-        208,
-        0
-      ]
-    ]
-  },
+  "emissive_frames": {},
   "emissive_groups": [
     "core__glow",
     "shoulder_r__glow",
@@ -2304,36 +1839,7 @@
     "arc_6__glow",
     "arc_7__glow"
   ],
-  "emissive_uv_offsets": {
-    "light__emissive": [
-      [
-        0,
-        0
-      ],
-      [
-        0,
-        -0.009765625
-      ],
-      [
-        0,
-        -0.01953125
-      ]
-    ],
-    "charge": [
-      [
-        0,
-        0
-      ],
-      [
-        0,
-        -0.03125
-      ],
-      [
-        0,
-        -0.0625
-      ]
-    ]
-  },
+  "emissive_uv_offsets": {},
   "texture_sampling": {
     "min": "NEAREST",
     "mag": "NEAREST",
@@ -2347,9 +1853,9 @@
   },
   "production": {
     "tier": "T4",
-    "size": 1024,
+    "size": 512,
     "budget": 22000,
-    "density": 22.0,
+    "density": 12,
     "required_clips": [
       "attack",
       "death",
@@ -2360,7 +1866,7 @@
     "target_size": 14.0,
     "fit_axis": 1,
     "emissive_limit": 0.08,
-    "revision": "R3",
+    "revision": "R4",
     "no_surface_characters": true,
     "catalog_sha256": "775bd2a552317848c1b68e6cdd5c1ef3af21161701822d632db37c87de3c5303"
   }

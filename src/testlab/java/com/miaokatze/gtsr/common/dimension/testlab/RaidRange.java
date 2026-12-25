@@ -122,7 +122,7 @@ final class RaidRange {
         return kind == WeaponKind.SINGULARITY ? pack.stackSize : WeaponController.remaining(pack);
     }
 
-    private static int serial(EntityPlayerMP pilot) {
+    static int serial(EntityPlayerMP pilot) {
         return pilot.getEntityData()
             .getInteger("gtsr.weaponShotSerial");
     }

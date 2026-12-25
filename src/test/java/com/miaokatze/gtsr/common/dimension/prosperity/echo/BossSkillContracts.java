@@ -66,6 +66,13 @@ public final class BossSkillContracts {
             new BossSkillContracts(EchoKind.DC02, phase).perimeter(true);
         }
         new BossSkillContracts(EchoKind.DC02, 1).chargeRange();
+        new BossSkillContracts(EchoKind.DC02, 1).blockedCharge();
+        new BossSkillContracts(EchoKind.DC02, 1).chargeShift();
+        for (double side : new double[] { 0, -5.49, 5.49, 5.51 }) {
+            new BossSkillContracts(EchoKind.DC02, 1).shoulder(side);
+        }
+        new BossSkillContracts(EchoKind.DC02, 4).tooling();
+        new BossSkillContracts(EchoKind.DC02, 4).aftershock();
         for (EchoKind kind : new EchoKind[] { EchoKind.DC02, EchoKind.DC08, EchoKind.DO02 }) {
             new BossSkillContracts(kind, 2).reflected(false);
             new BossSkillContracts(kind, 2).reflected(true);
@@ -122,6 +129,18 @@ public final class BossSkillContracts {
         prepare(id);
         int[] at = (int[]) get(combat, "strikes");
         CombatGeometry[] area = (CombatGeometry[]) get(combat, "warnings");
+        if (!hive()) {
+            int[] beats = (int[]) get(combat, "beats");
+            int count = (int) get(combat, "warningCount");
+            int[][] expected = { {}, { 40, 62, 76 }, { 30 }, { 40, 56, 72, 82 }, { 40, 56, 72 }, { 40, 60, 80 },
+                { 36, 36, 54, 54, 72, 86 }, { 50, 70, 90, 104 }, { 30, 30, 45, 60, 60, 75, 90 }, { 30, 45, 60, 76, 91 },
+                { 36, 50, 66, 82, 98, 112 } };
+            check(count == expected[id].length, "foundry footprint count " + id);
+            for (int i = 0; i < count; i++) {
+                check(at[i] == expected[id][i], "foundry strike " + id + "/" + i);
+                check(FoundryClock.contact(id, beats[i]) == at[i], "shared contact " + id + "/" + i);
+            }
+        }
         int first = id == 6 || id == 10 ? 36 : id == 7 ? 50 : id >= 8 || !hive() && id == 2 ? 30 : 40;
         check(at[0] == first, "first frame " + id);
         if (mode == 0) stand(area[0]);
@@ -236,6 +255,93 @@ public final class BossSkillContracts {
         player.setPosition(39, 40, 8);
         for (int i = 0; i < 84; i++) combat.tick(player);
         check(damage() == 0 && !boss.isExposed(), "sidestep the marked blast without a free opening");
+    }
+
+    private void shoulder(double side) throws Exception {
+        boss.rotationYaw = 90;
+        prepare(2);
+        player.setPosition(10, 40, side);
+        advance(1);
+        check(Math.abs(boss.rotationYaw - 90) <= 18, "no instant about-face");
+        advance(28);
+        check(
+            boss.rotationYaw == -90 && boss.rotationYawHead == -90 && boss.renderYawOffset == -90,
+            "head and body follow the original lane");
+        check(boss.posX == 0 && damage() == 0, "shoulders stay planted during windup");
+        advance(6);
+        check(Math.abs(boss.posX - 3.9) < .001 && damage() == 0, "no hit ahead of the advancing front");
+        advance(1);
+        boolean hit = Math.abs(side) <= 5.5;
+        float expected = hit ? 42 : 0;
+        check(damage() == expected, "first shoulder contact " + side);
+        if (hit) {
+            check(player.motionX > .7 && player.velocityChanged, "drive follows the locked shoulder");
+            if (side != 0) check(player.motionZ * side > 0, "glance deflects out of the lane");
+        }
+        advance(16);
+        check(!boss.isExposed(), "the 24th step is still pending");
+        advance(1);
+        check(Math.abs(boss.posX - 15.6) < .001 && damage() == expected, "one contact over 24 steps");
+        check(boss.foundryExposureTicks() == (hit ? 0 : 55), "only a complete miss opens the core");
+        if (!hit) {
+            advance(54);
+            check(boss.foundryExposureTicks() == 1 && boss.isExposed(), "last vulnerable tick");
+            combat.tickTimers();
+            check(!boss.isExposed() && boss.foundryExposureTicks() == 0, "no stale open furnace");
+        }
+    }
+
+    private void blockedCharge() throws Exception {
+        boss.setPosition(-12, 40, 0);
+        player.setPosition(4, 40, 0);
+        prepare(2);
+        set(world, "wall", true);
+        advance(40);
+        double stop = boss.posX;
+        check(stop > -12 && boss.boundingBox.maxX <= 0 && boss.getSkillTicks() == 54, "brake at column");
+        set(world, "wall", false);
+        advance(20);
+        check(boss.posX == stop && damage() == 0 && !boss.isExposed(), "blocked shoulder cannot restart or vent");
+    }
+
+    private void chargeShift() throws Exception {
+        prepare(2);
+        set(player, "reflectToPhase", true);
+        advance(36);
+        check(boss.getPhaseLockTicks() == 60 && boss.getSkillId() == 0, "reflected shoulder cancels the cast");
+        check(get(combat, "chargeContacts") == null && !boss.isExposed(), "no contacts after transition");
+    }
+
+    private void tooling() throws Exception {
+        prepare(6);
+        player.setPosition(10, 40, -10);
+        advance(36);
+        check(player.motionZ > .5 && player.motionX == 0, "left jaw closes");
+        player.setPosition(10, 40, 5);
+        advance(18);
+        check(player.motionZ < -.3 && player.motionX == 0, "opposite jaw closes");
+        combat.cancel();
+        player.setPosition(10, 40, 0);
+        prepare(7);
+        advance(50);
+        check(player.motionX > .8, "long shot outward");
+        player.setPosition(19, 40, 0);
+        advance(40);
+        check(player.motionX < -.5, "return stroke travels back to the furnace");
+    }
+
+    private void aftershock() throws Exception {
+        player.setPosition(24, 40, 0);
+        prepare(1);
+        advance(53);
+        check(boss.hasFoundryAftershock() && damage() == 0, "distant arm stays cocked");
+        advance(1);
+        check(damage() > 0 && boss.getSkillId() == 1, "distant contact on tick 54");
+        combat.cancel();
+        check(!boss.hasFoundryAftershock(), "cancel removes the distant arm");
+        player.setPosition(8, 40, 0);
+        prepare(1);
+        check(!boss.hasFoundryAftershock(), "subsequent near slam cannot play the far arm");
     }
 
     private void footwork() throws Exception {

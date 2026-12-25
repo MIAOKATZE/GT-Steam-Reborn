@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.client.echo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import com.miaokatze.gtsr.client.echo.ArenaSurface.Tile;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -75,12 +77,76 @@ class ArenaSurfaceTest {
                     assertTrue(occupied.add((long) tile.x << 32 | (tile.z & 0xffffffffL)));
                     assertTrue(g.contains(tile.x + .5, g.y, tile.z + .5));
                     assertTrue(tile.start >= 0 && tile.end > tile.start && tile.end <= 10);
-                    assertEquals(1, tile.scale((tile.start + tile.end) * .5), 1e-12);
+                    // The foundry uses tick-end age 1 at contact and Core's asymmetrical impulse.
+                    boolean forged = style == Style.FOUNDRY;
+                    double start = tile.start + (forged ? 1 : 0), end = tile.end + (forged ? 1 : 0);
+                    double peak = start + (end - start) * (forged ? 4.7 / (3 * 6.35) : .5);
+                    assertTrue(end <= 10);
+                    assertEquals(1, tile.scale(peak), 1e-12);
                     assertTrue(tile.height > 0 && tile.height < 1);
                     assertTrue(style == Style.MIRROR ? tile.angle < 0 : tile.angle > 0);
-                    for (double age : new double[] { 0, tile.start, tile.end, 10 }) {
-                        assertEquals(0, tile.scale(age));
+                    for (double age : new double[] { 0, start, end, 10 }) {
+                        assertEquals(0, tile.scale(age), 1e-12);
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    void chargeStopsItsFootprintAtTheActualShoulderAndOnlyTouchedPavingSettles() {
+        double step = FoundryClock.CHARGE_STEP, reach = step * FoundryClock.CHARGE_STEPS + FoundryClock.SHOULDER;
+        CombatGeometry lane = new CombatGeometry(CombatGeometry.LINE, 0, 82, 0, reach, 0, FoundryClock.SHOULDER, 0);
+        assertNull(ArenaSurface.sweep(lane, 0, 0, 0, 1.25));
+        assertNull(ArenaSurface.sweep(lane, 5, 0, 4, .25));
+        ArenaSurface surface = new ArenaSurface(Style.FOUNDRY, 64, 0);
+        surface.scatter(lane, 32, FoundryClock.CHARGE_STEPS, 2, 0, 0, 82, 0, FLAT);
+        int touched = 0;
+        for (int i = 0; i < 7; i++) {
+            double after = (i + 1) * step;
+            CombatGeometry front = ArenaSurface.sweep(lane, i * step, -.3, after, .2);
+            assertEquals(i * step, front.x, 1e-6);
+            assertEquals(0, front.z, 1e-6);
+            assertEquals(after + FoundryClock.SHOULDER, front.tx, 1e-6);
+            assertEquals(0, front.tz, 1e-6);
+            surface.advanceCharge(front, i);
+        }
+        for (int i = 0; i < surface.size; i++) {
+            Tile tile = surface.tiles[i];
+            if (tile.x + .5 > 7 * step + FoundryClock.SHOULDER) {
+                for (int age = 1; age < 26; age++) assertEquals(0, tile.scale(age));
+            } else {
+                touched++;
+                assertTrue(tile.scale(tile.start + 2) > 0);
+                assertEquals(0, tile.scale(8 + ArenaSurface.TRACK_RETURN));
+            }
+        }
+        assertTrue(touched > 0 && touched < surface.size);
+        assertEquals(reach, ArenaSurface.sweep(lane, 14.95, 0, 17, 0).tx, 1e-6);
+    }
+
+    @Test
+    void pairedRailsLeaveTheAisleBareAndRetireTheirHotEdgesAfterContact() {
+        BossFieldMesh mesh = new BossFieldMesh((x, y, z) -> y);
+        for (int side : new int[] { -1, 1 }) {
+            int sequence = side < 0 ? 32 : 33;
+            CombatGeometry rail = new CombatGeometry(CombatGeometry.LINE, -45, 82, side * 14.7, 45, side * 14.7, 13, 0);
+            ArenaSurface surface = new ArenaSurface(Style.FOUNDRY, 64, 0);
+            surface.scatter(rail, sequence, 10, 8, 0, 0, 82, 0, FLAT);
+            assertTrue(surface.size > 0 && surface.size <= 18);
+            for (int i = 0; i < surface.size; i++) {
+                Tile tile = surface.tiles[i];
+                assertTrue(side * (tile.z + .5) > 1.7 && side * tile.dz > 0);
+            }
+            for (boolean compact : new boolean[] { true, false }) {
+                for (int age : new int[] { 0, 3 }) {
+                    mesh.build(Style.FOUNDRY, rail, 8, 1, age, 10, compact, 0, 0, sequence, 2);
+                    int hot = 0;
+                    for (int i = 0; i < mesh.size; i++) {
+                        assertTrue(side * mesh.z[i] >= 1.7 - 1e-6);
+                        if (i < mesh.solid && mesh.rgb[i] == Style.FOUNDRY.light && mesh.alpha[i] > .5) hot++;
+                    }
+                    assertEquals(age == 0, hot > 0);
                 }
             }
         }

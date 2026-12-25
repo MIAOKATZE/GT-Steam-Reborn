@@ -28,6 +28,39 @@ class BattlePulseTest {
     }
 
     @Test
+    void pressureFrontDoesNotShakeUnreachedPaving() {
+        CombatGeometry swept = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 10, 6, 2, 0);
+        assertEquals(0, BattlePulse.pass(swept, 10, 32, 6.01));
+        assertEquals(0, BattlePulse.pass(swept, 10, 32, -.01));
+        assertEquals(0, BattlePulse.pass(swept, 10, 37, 6));
+        assertEquals(1, BattlePulse.pass(swept, 12, 32, 6));
+        assertEquals(.25, BattlePulse.pass(swept, 7, 32, 5));
+        assertEquals(0, BattlePulse.pass(swept, 14, 32, 6));
+    }
+
+    @Test
+    void pairedDiesAreOneStrokeAndTheHammerCarriesMoreVerticalWeight() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        pulse.foundry(1, 0, 1, 0);
+        pulse.tick(scene);
+        double hammer = pulse.lift(.85F);
+        assertTrue(hammer > .14);
+        pulse.foundry(6, 0, .32, 1);
+        pulse.foundry(6, 0, .9, -3);
+        pulse.foundry(6, 0, .68, 2);
+        pulse.queue(1, 90);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) < 0);
+        assertTrue(pulse.lift(.85F) < hammer / 4);
+        assertTrue(pulse.roll(.85F) < 0);
+        for (int i = 0; i < 9; i++) pulse.tick(scene);
+        assertEquals(0, pulse.widen(.5F));
+        assertEquals(0, pulse.lift(.5F));
+        assertEquals(0, pulse.roll(.5F));
+    }
+
+    @Test
     void strengthIsBoundedAndAimDoesNotMovePlayer() {
         for (int i = -10; i <= 120; i++) {
             float full = BattlePulse.strength(i, 0);

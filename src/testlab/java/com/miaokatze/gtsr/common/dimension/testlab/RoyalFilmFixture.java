@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -25,9 +26,8 @@ import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
@@ -45,19 +45,24 @@ import org.lwjgl.opengl.GL21;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
-import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
+import com.miaokatze.gtsr.common.weapons.PortableWeapons;
+import com.miaokatze.gtsr.common.weapons.Snapshot;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.gtsr.config.Config;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/** A bounded queue of live takes in the host's private V4 court. No production tick is invoked by the recorder. */
+/** A bounded queue of live takes in the host's generated arena. No production tick is invoked by the recorder. */
 public final class RoyalFilmFixture {
 
     public interface Hooks {
@@ -79,18 +84,22 @@ public final class RoyalFilmFixture {
     private double markX, markZ;
     private long lastFrame, intervalStart;
     private WorldServer court;
-    private EntitySilentKing king;
+    private final FilmStage scene;
+    private boolean arrived;
     private EntityPlayerMP actor;
     private Minecraft mc;
     private EntityOtherPlayerMP eye;
     private FileChannel raw;
     private ByteBuffer pixels;
-    private String owner;
+    private Field shadow;
     private final List<RoyalTake> queue = new ArrayList<>();
     private RoyalTake current;
     private Path folder;
     private int seen, shots, totalFrames, emptySlot, review;
     private int inputs;
+    private final int healthBoost;
+    private int serial;
+    private boolean focus, scripted;
     private volatile int stableTicks;
     private long previousTick;
     private ISound score;
@@ -140,11 +149,21 @@ public final class RoyalFilmFixture {
         wave = root.resolve("game.wav")
             .toFile();
         report.put("runId", run);
+        scene = new FilmStage(
+            settings.has("boss") ? settings.get("boss")
+                .getAsString() : "dc-10");
+        healthBoost = settings.has("healthBoost") ? settings.get("healthBoost")
+            .getAsInt() : scene.arena == RaidArena.Arena.KING ? 11 : 32;
+        require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
+        report.put("healthBoost", healthBoost);
+        report.put("boss", scene.arena.code);
         report.put(
             "scope",
-            "V4 generated court, survival, resistance IV and health boost XI, assisted phase and movement");
+            scene.arena.prefab + ", survival, resistance IV and health boost "
+                + healthBoost
+                + ", assisted phase and movement");
         for (com.google.gson.JsonElement row : settings.getAsJsonArray("shots"))
-            queue.add(RoyalTake.parse(row.getAsJsonObject()));
+            queue.add(RoyalTake.parse(row.getAsJsonObject(), scene.arena));
         require(!queue.isEmpty() && queue.size() <= 32, "Expected 1-32 shots");
         review = settings.has("review") ? settings.get("review")
             .getAsInt() : 0;
@@ -159,8 +178,14 @@ public final class RoyalFilmFixture {
     private void open(int index) throws Exception {
         current = queue.get(index - 1);
         folder = current.open(root, index);
-        append("frames", "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY");
-        append("server", "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase");
+        append(
+            "frames",
+            "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY"
+                + "\tsurfaces\ttiles\tlifted\tmaxLift");
+        append(
+            "server",
+            "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
+                + "\tbossX\tbossY\tbossZ\texposure\tshots");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
 
@@ -178,28 +203,30 @@ public final class RoyalFilmFixture {
     }
 
     private void arrive() throws Exception {
-        int dim = Config.prosperityDimId;
-        if (DimensionManager.getWorld(dim) == null) DimensionManager.initDimension(dim);
-        court = DimensionManager.getWorld(dim);
-        int[] lake = new int[2];
-        require(GTSRVoronoiRiverField.nearestActiveLakeCenter(court.getSeed(), 0, 0, lake), "Lake missing");
-        x = lake[0];
-        z = lake[1];
-        int[] bounds = ForgottenLakeEncounterStructure.encounterDimensions(court, x, z);
-        owner = ForgottenLakeEncounterStructure.encounterId(court, x, z);
-        deck = ForgottenLakeEncounterStructure.throne(x, z, bounds[0], bounds[1])[1];
-        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) RaidServer.load(court, (x >> 4) + i, (z >> 4) + j);
-        markX = x - 13.5;
-        markZ = z + 3.5;
-        report.put("court", new int[] { x, deck, z });
+        if (court == null) {
+            int dim = Config.prosperityDimId;
+            if (DimensionManager.getWorld(dim) == null) DimensionManager.initDimension(dim);
+            court = DimensionManager.getWorld(dim);
+            scene.site.locate(court, scene.arena);
+        }
+        if (!scene.site.prepare(report)) return;
+        int[] anchor = scene.site.anchor();
+        x = anchor[0];
+        deck = anchor[1];
+        z = anchor[2];
+        boolean king = scene.arena == RaidArena.Arena.KING;
+        markX = x + (king ? -13.5 : -1.5);
+        markZ = z + (king ? 3.5 : -19.5);
+        if (king) report.put("court", anchor);
         // As in RaidServer, walk out of AngerMod's arrival protection before staging a hit.
-        TestLabCommand.transfer(actor, court, markX - 10, deck + 1, markZ, -83, -14);
-        TestLabCommand.transfer(actor, court, markX, deck + 1, markZ, -102, -14);
+        TestLabCommand.transfer(actor, court, markX + (king ? -10 : 10), deck + 1, markZ, -83, -14);
+        TestLabCommand.transfer(actor, court, markX, deck + 1, markZ, king ? -102 : -6, -14);
+        arrived = true;
         actor.addPotionEffect(new PotionEffect(Potion.resistance.id, 36000, 3, true));
-        // All five verdict hits can cost 52.8 HP through resistance IV. Survive without suppressing damage.
-        actor.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, 10, true));
-        actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 3, true));
-        System.out.println("ROYAL COURT " + owner + " deck=" + deck);
+        // The last upheaval alone can do four 18 HP hits through resistance IV.
+        actor.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, healthBoost - 1, true));
+        actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
+        System.out.println("ROYAL COURT " + scene.site.owner() + " deck=" + deck);
     }
 
     private String location() {
@@ -256,57 +283,31 @@ public final class RoyalFilmFixture {
                 "The host must own this world");
         }
         if (actor.ticksExisted < 50) return;
-        if (court == null) {
+        if (!arrived) {
             arrive();
             return;
         }
         require(actor == players.get(0) && actor.worldObj == court && actor.isEntityAlive(), "Lost the sole actor");
-        if (king == null) {
-            ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(court);
-            if (!data.created(owner, "king")) {
-                int[] bounds = ForgottenLakeEncounterStructure.encounterDimensions(court, x, z);
-                ForgottenLakeEncounterStructure.initializeChunk(court, x, z, bounds[0], bounds[1], x >> 4, z >> 4);
+        if (scene.boss == null) {
+            require(serverTicks < 1800, "Boss failed to awaken " + report + location());
+            if (!scene.bind(court, actor, report)) {
+                if (serverTicks % 80 == 0) System.out.println("ROYAL WAIT " + report + location());
+                return;
             }
-            for (Object o : court.loadedEntityList) {
-                if (o instanceof EntitySilentKing k) {
-                    System.out.println(
-                        "ROYAL KING " + k.getEncounterId()
-                            + " "
-                            + k.posX
-                            + ","
-                            + k.posY
-                            + ","
-                            + k.posZ
-                            + " alive="
-                            + k.isEntityAlive());
-                    if (owner.equals(k.getEncounterId()) && k.isEntityAlive()) king = k;
-                }
-            }
-            if (king != null || serverTicks % 40 == 0) System.out.println(
-                "ROYAL COURT layout=" + data.layoutVersion(owner)
-                    + " created="
-                    + data.created(owner, "king")
-                    + location());
-            require(serverTicks < 500, "V4 king not loaded " + location());
-            if (king == null) return;
-            require(data.layoutVersion(owner) == 4 && data.created(owner, "king"), "Expected generated V4 king");
-            require(Math.abs(court.getCelestialAngle(0) - .235) < .001, "Expected fixed dusk");
-            report.put(
-                "king",
-                king.getUniqueID()
-                    .toString());
-            report.put("layout", 4);
         }
-        require(king.isEntityAlive(), "King lost");
-        // Suppress normal rotation and proximity auto-cast between staged shots, leaving attack ticks untouched.
-        if (king.getSkillId() == 0) TestLabReflect.set(king, "nextSkill", 10);
-        if (king.getCombatPhase() == 4) TestLabReflect.set(king, "guardWaveTicks", 0);
+        scene.idle();
         if (leave) {
             if (!left) {
                 // Restore health only after the final filmed hit and its native health cap have expired.
                 if (LifeDisintegrationPotion.instance() != null
                     && actor.isPotionActive(LifeDisintegrationPotion.instance())) return;
-                actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 4, true));
+                actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
+                if (scene.arena != RaidArena.Arena.KING) {
+                    RaidServer.pad(court, x, 250, z);
+                    TestLabCommand.transfer(actor, court, x + .5, 251, z + .5, 0, 0);
+                    left = true;
+                    return;
+                }
                 // A naturally solid treetop above the site's vertical limit, within the loaded court.
                 ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(court);
                 outer: for (int i = -28; i <= 8; i++) for (int j = -24; j <= 24; j++) {
@@ -314,7 +315,7 @@ public final class RoyalFilmFixture {
                     if (h <= deck + 13 || h > 253
                         || !court.isAirBlock(a, h, b)
                         || !court.isAirBlock(a, h + 1, b)
-                        || data.contains(owner, a + .5, h, b + .5)
+                        || data.contains(scene.site.owner(), a + .5, h, b + .5)
                         || !court.getBlock(a, h - 1, b)
                             .isNormalCube())
                         continue;
@@ -345,7 +346,7 @@ public final class RoyalFilmFixture {
 
     private void sample(int active) throws Exception {
         if (take == 0) {
-            if (king.getSkillId() != 0 || king.getMeteorTicks() >= 0) return;
+            if (scene.skill() != 0 || scene.meteor() >= 0) return;
             if (actor.capabilities.disableDamage) {
                 return;
             }
@@ -362,19 +363,12 @@ public final class RoyalFilmFixture {
         cast = elapsed;
         if (elapsed == 0) {
             require(!actor.capabilities.disableDamage && !actor.capabilities.isCreativeMode, "Protected actor");
-            require(actor.getHeldItem() == null, "Expected empty hand");
-            require(Math.abs(actor.boundingBox.minY - surface()) < .125, "Not standing on the deck " + location());
             require(
-                king.getGuardCount() == 0 && king.getLockTicks() == 0 && king.canEntityBeSeen(actor),
-                "King unavailable " + location());
-            if (current.skill == EntitySilentKing.SKILL_CROWN) {
-                TestLabReflect.invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, actor);
-                require(king.getMeteorTicks() == 0, "Meteor did not start");
-            } else {
-                TestLabReflect
-                    .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, current.skill, actor);
-                require(king.getSkillId() == current.skill, "Skill did not start");
-            }
+                current.qlzAt < 0 ? actor.getHeldItem() == null
+                    : PortableWeapons.kind(actor.getHeldItem()) == WeaponKind.QLZ04,
+                "Wrong held item");
+            require(Math.abs(actor.boundingBox.minY - surface()) < .125, "Not standing on the deck " + location());
+            scene.cast(current, actor);
             System.out
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
@@ -386,18 +380,24 @@ public final class RoyalFilmFixture {
                 take,
                 cast,
                 System.currentTimeMillis(),
-                king.getSkillId(),
-                king.getSkillTicks(),
+                scene.skill(),
+                scene.clock(),
                 actor.posX,
                 actor.posY,
                 actor.posZ,
                 actor.getHealth(),
                 weight,
                 actor.onGround,
-                king.getMeteorTicks(),
-                king.getCombatPhase()));
+                scene.meteor(),
+                scene.phase(),
+                scene.boss.posX,
+                scene.boss.posY,
+                scene.boss.posZ,
+                scene.exposure(),
+                RaidRange.serial(actor) - serial));
         if (++elapsed > current.end) {
-            require(king.getSkillId() == 0 && king.getMeteorTicks() < 0 && !weight, "Capture ended during an attack");
+            require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
+            if (current.qlzAt >= 0) require(RaidRange.serial(actor) > serial, "QLZ did not fire");
             System.out.println("ROYAL END " + take);
             take = 0;
         }
@@ -418,26 +418,38 @@ public final class RoyalFilmFixture {
         markZ = z + .5 + current.z;
         double y = surface();
         require(y >= deck - 1 && y <= deck + 1, "Missing court floor " + location());
-        NBTTagCompound state = new NBTTagCompound();
-        king.writeEntityToNBT(state);
-        state.setInteger("state", EntitySilentKing.ACTIVE);
-        state.setString("CustomName", "缄王");
-        state.setBoolean("initialGuards", true);
-        state.setInteger("kingPhase", current.phase);
-        state.setInteger("guardWaveTicks", 0);
-        state.setInteger("lockTicks", 0);
-        state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - current.phase) * .25F);
-        king.readEntityFromNBT(state);
-        TestLabReflect.set(king, "nextSkill", 10);
-        require(king.getCombatPhase() == current.phase, "Wrong staged phase");
+        scene.reset(current);
+        // A roaming DR-01 can knock the actor off the mark during warmup. Leave summoned units and the fight intact.
+        if (scene.arena == RaidArena.Arena.FOUNDRY) {
+            AxisAlignedBB area = AxisAlignedBB
+                .getBoundingBox(markX - 22, y - 3, markZ - 22, markX + 22, y + 4, markZ + 22);
+            int cleared = 0;
+            for (Object entity : court.getEntitiesWithinAABB(EntityOldEcho.class, area)) {
+                if (entity instanceof EntityOldEcho mob && mob.getKind() == EchoKind.DR01 && !mob.isSummonedEcho()) {
+                    mob.setDead();
+                    cleared++;
+                }
+            }
+            report.put("roamersCleared" + index, cleared);
+        }
         emptySlot = -1;
         for (int slot = 8; slot >= 0; slot--) if (actor.inventory.getStackInSlot(slot) == null) {
             emptySlot = slot;
             break;
         }
         require(emptySlot >= 0, "Need a free hotbar slot");
+        serial = RaidRange.serial(actor);
+        if (current.qlzAt >= 0) {
+            int ammo = 9;
+            while (ammo < 36 && actor.inventory.getStackInSlot(ammo) != null) ammo++;
+            require(ammo < 36, "Need an empty ammunition slot");
+            int id = WeaponKind.QLZ04.id;
+            actor.inventory.setInventorySlotContents(ammo, new ItemStack(PortableWeapons.ammo[id]));
+            actor.inventory.setInventorySlotContents(emptySlot, new ItemStack(PortableWeapons.weapons[id]));
+            actor.inventoryContainer.detectAndSendChanges();
+        }
         TestLabCommand.transfer(actor, court, markX, y, markZ, current.yaw, current.pitch);
-        actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 4, true));
+        actor.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
         System.out.println("ROYAL STAGE " + index + " floor=" + y + location());
         previousTick = 0;
         stableTicks = 0;
@@ -489,7 +501,7 @@ public final class RoyalFilmFixture {
             mc.gameSettings.enableVsync = false;
             MinecraftForge.EVENT_BUS.register(this);
             opened = true;
-            TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, "Silent King V4");
+            TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, scene.arena.prefab);
             return;
         }
         if (score != null && (++poll % 20 == 0 || leave && exitTicks == 90)) {
@@ -506,6 +518,10 @@ public final class RoyalFilmFixture {
             return;
         }
         if (take == 0 && (seen != 0 || rejected != 0)) {
+            if (scripted) {
+                mc.inGameHasFocus = focus;
+                scripted = false;
+            }
             RoyalTake.press(mc.gameSettings, 0);
             inputs = 0;
             require(rejected != 0 || raw != null && frames > 0, "No completed frames");
@@ -524,7 +540,7 @@ public final class RoyalFilmFixture {
         if (take == 0 && shots > 0 && nextTake == 0) {
             Path again = root.resolve("take-" + (shots + 1) + ".json");
             if (Files.isRegularFile(again) && shots < 32) {
-                queue.add(RoyalTake.parse(json(again)));
+                queue.add(RoyalTake.parse(json(again), scene.arena));
                 nextTake = shots + 1;
             } else if (Files.isRegularFile(root.resolve("done"))
                 || System.nanoTime() - intervalStart > review * 1000000000L) {
@@ -539,16 +555,40 @@ public final class RoyalFilmFixture {
         if (seen != take) {
             seen = take;
             warm = 0;
+            if (current.qlzAt >= 0) {
+                focus = mc.inGameHasFocus;
+                scripted = true;
+            }
             if (current.eye != null) sideCamera();
+        }
+        if (scripted) {
+            // As at the firing range, let the game handle reload, firing, recoil, networking and sound.
+            mc.inGameHasFocus = false;
+            boolean equipped = PortableWeapons.kind(mc.thePlayer.getHeldItem()) == WeaponKind.QLZ04;
+            if (equipped) {
+                Snapshot snapshot = PortableWeaponClient.snapshot(mc.thePlayer);
+                boolean reload = ready != seen && warm % 30 == 8 && (snapshot == null || snapshot.magazine == 0);
+                WeaponNetwork.sendControls(
+                    emptySlot,
+                    cast >= current.qlzAt && cast < current.qlzAt + 3,
+                    false,
+                    reload,
+                    false,
+                    mc.thePlayer.rotationYaw,
+                    mc.thePlayer.rotationPitch);
+            }
         }
         if (ready != seen) {
             mc.thePlayer.inventory.currentItem = emptySlot;
-            if (mc.theWorld.getEntityByID(king.getEntityId()) == null) return;
-            int minimum = seen == 1 ? Math.max(340, current.warm) : current.warm;
+            if (mc.theWorld.getEntityByID(scene.boss.getEntityId()) == null) return;
+            int minimum = seen == 1 ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : 140, current.warm)
+                : current.warm;
+            if (scripted) minimum = Math.max(120, minimum);
             if (++warm < minimum || warm < minimum + 200 && stableTicks < 30) return;
             require(wave.length() > 65536, "OpenAL is not writing the isolated capture");
             report.put("viewport", new int[] { mc.displayWidth, mc.displayHeight });
             report.put("fov", mc.gameSettings.fovSetting);
+            if (seen == 1) report.put("particleSetting", mc.gameSettings.particleSetting);
             ready = seen;
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
@@ -614,13 +654,36 @@ public final class RoyalFilmFixture {
             if (event.result == null || seen == 0) return;
             String key = event.result.getPositionedSoundLocation()
                 .toString();
-            if (!key.startsWith("gtsr:king.")) return;
+            if (!key.startsWith("gtsr:king.") && !key.startsWith("gtsr:colossus.")
+                && !(scripted && key.startsWith("gtsr:"))) return;
             append(
                 "sounds",
                 seen + "\t" + cast + "\t" + System.currentTimeMillis() + "\t" + wave.length() + "\t" + key);
         } catch (Exception e) {
             cancel(e);
         }
+    }
+
+    // Read after RenderWorldLast. A nonzero shadow records an accepted block lift, not just a requested wave.
+    private String blockMotion() throws ReflectiveOperationException {
+        Map<?, ?> active = (Map<?, ?>) TestLabReflect.field(CombatEffects.receiver, "active");
+        int surfaces = 0, tiles = 0, lifted = 0;
+        double peak = 0;
+        for (Object effect : active.values()) {
+            Object surface = TestLabReflect.field(effect, "surface");
+            if (surface == null) continue;
+            surfaces++;
+            Object[] samples = (Object[]) TestLabReflect.field(surface, "tiles");
+            int size = (int) TestLabReflect.field(surface, "size");
+            tiles += size;
+            for (int i = 0; i < size; i++) {
+                if (shadow == null) shadow = TestLabReflect.findField(samples[i], "shadow");
+                double height = shadow.getDouble(samples[i]);
+                if (height > 0) lifted++;
+                peak = Math.max(peak, height);
+            }
+        }
+        return row(surfaces, tiles, lifted, peak);
     }
 
     public void render(boolean before) throws Exception {
@@ -656,10 +719,20 @@ public final class RoyalFilmFixture {
         }
         long wall = System.currentTimeMillis(), count = wave.length();
         while (pixels.hasRemaining()) raw.write(pixels);
-        int tick = -1;
-        if (mc.theWorld.getEntityByID(king.getEntityId()) instanceof EntitySilentKing k)
-            tick = current.skill == EntitySilentKing.SKILL_CROWN ? k.getMeteorTicks() : k.getSkillTicks();
-        append("frames", row(seen, cast, wall, count, frames++, tick, eye == null ? 0 : 1, inputs, mc.thePlayer.posY));
+        int tick = FilmStage.clientClock(mc.theWorld.getEntityByID(scene.boss.getEntityId()), current.skill);
+        append(
+            "frames",
+            row(
+                seen,
+                cast,
+                wall,
+                count,
+                frames++,
+                tick,
+                eye == null ? 0 : 1,
+                inputs,
+                mc.thePlayer.posY,
+                blockMotion()));
         totalFrames++;
     }
 }

@@ -91,29 +91,7 @@ final class RaidArena {
         report.put("stage", arena.name() + "_" + stage.name());
         observed = false;
         switch (stage) {
-            case DORMANT -> {
-                world = (WorldServer) pilot.worldObj;
-                entered = false;
-                loaded = 0;
-                site = null;
-                owner = null;
-                entity = -1;
-                if (arena == Arena.KING) {
-                    int[] lake = new int[2];
-                    require(GTSRVoronoiRiverField.nearestActiveLakeCenter(world.getSeed(), 0, 0, lake), "No live lake");
-                    x = lake[0];
-                    z = lake[1];
-                    int[] dims = ForgottenLakeEncounterStructure.encounterDimensions(world, x, z);
-                    y = ForgottenLakeEncounterStructure.throne(x, z, dims[0], dims[1])[1];
-                    owner = ForgottenLakeEncounterStructure.encounterId(world, x, z);
-                } else search = RemasterPlanner.beginNearest(
-                    world.getSeed(),
-                    arena.prefab,
-                    0,
-                    0,
-                    16,
-                    candidate -> RemasterWorldgen.allowed(world, candidate));
-            }
+            case DORMANT -> locate((WorldServer) pilot.worldObj, arena);
             case REVIVING -> report.put("mission", RemasterRuntime.completeBossMission(pilot));
             case SHIFT -> {
                 EntityEncounterBase boss = (EntityEncounterBase) world.getEntityByID(entity);
@@ -135,7 +113,40 @@ final class RaidArena {
         }
     }
 
-    private boolean prepare(Map<String, Object> report) {
+    void locate(WorldServer level, Arena type) {
+        world = level;
+        arena = type;
+        entered = false;
+        loaded = 0;
+        site = null;
+        owner = null;
+        entity = -1;
+        if (arena == Arena.KING) {
+            int[] lake = new int[2];
+            require(GTSRVoronoiRiverField.nearestActiveLakeCenter(world.getSeed(), 0, 0, lake), "No live lake");
+            x = lake[0];
+            z = lake[1];
+            int[] dims = ForgottenLakeEncounterStructure.encounterDimensions(world, x, z);
+            y = ForgottenLakeEncounterStructure.throne(x, z, dims[0], dims[1])[1];
+            owner = ForgottenLakeEncounterStructure.encounterId(world, x, z);
+        } else search = RemasterPlanner.beginNearest(
+            world.getSeed(),
+            arena.prefab,
+            0,
+            0,
+            16,
+            candidate -> RemasterWorldgen.allowed(world, candidate));
+    }
+
+    String owner() {
+        return owner;
+    }
+
+    int[] anchor() {
+        return new int[] { x, y, z };
+    }
+
+    boolean prepare(Map<String, Object> report) {
         if (owner == null) {
             long start = System.nanoTime();
             while (!search.done() && System.nanoTime() - start < 4_000_000L) search.step();
@@ -164,7 +175,7 @@ final class RaidArena {
             return false;
         }
         if (site != null) RemasterWorldgen.completeBossChunk(world, site, x >> 4, z >> 4);
-        report.put("anchor", new int[] { x, y, z });
+        report.put("anchor", anchor());
         return true;
     }
 
@@ -178,7 +189,7 @@ final class RaidArena {
         }
     }
 
-    private boolean inside(EntityPlayerMP p) {
+    boolean inside(EntityPlayerMP p) {
         return site == null ? owner.equals(EncounterProgress.encounterAt(p))
             : RemasterRuntime.withinGeneratedSite(p, site);
     }
@@ -269,7 +280,7 @@ final class RaidArena {
         report.put("branchBeeCagesInspected", Integer.bitCount(inspected));
     }
 
-    private static int skill(EntityEncounterBase boss) {
+    static int skill(EntityEncounterBase boss) {
         return boss instanceof EntitySilentKing king ? king.getSkillId() : ((EntityOldEcho) boss).getSkillId();
     }
 

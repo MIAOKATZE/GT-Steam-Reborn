@@ -5,13 +5,17 @@ package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
@@ -33,9 +37,13 @@ final class EchoIndustrialCombat {
     private final EntityOldEcho owner;
     private int cooldown = 50, serial, lastSkill;
     private int exposed, interruptions, warningCount, sealedEggs;
-    private boolean chargeMissed, untouched;
+    private boolean untouched;
+    private Set<UUID> chargeContacts;
+    private double forwardX, forwardZ;
+    private float bearing;
     private final CombatGeometry[] warnings = new CombatGeometry[10];
     private final int[] strikes = new int[warnings.length];
+    private final int[] beats = new int[warnings.length];
     private final int[] skillCooldown = new int[FOUNDRY_DELAY.length];
     private int bonesCooldown, bonesTicks;
     private double x, y, z, ox, oy, oz;
@@ -57,25 +65,73 @@ final class EchoIndustrialCombat {
 
     private int lastImpact = -100, lastSummon = -100;
 
+    private void foundrySound(String event, double sx, double sy, double sz, float pitch) {
+        owner.worldObj.playSoundEffect(sx, sy, sz, "gtsr:colossus." + event, 3F, pitch);
+    }
+
+    private void foundryContact(CombatGeometry zone, int id, int beat) {
+        // Paired jaws and rails make one mechanical stroke. Centre its sound between the two dies.
+        boolean line = zone.shape == CombatGeometry.LINE;
+        double sx = line ? (zone.x + zone.tx) * .5 : zone.x;
+        double sz = line ? (zone.z + zone.tz) * .5 : zone.z;
+        if (id == 6 && beat < 2) {
+            sx = ox + forwardX * 10;
+            sz = oz + forwardZ * 10;
+        } else if (id == 8 && (beat == 0 || beat == 2)) {
+            sx = x;
+            sz = z;
+        } else if (zone.shape == CombatGeometry.CONE) {
+            sx += (zone.tx - zone.x) * 6;
+            sz += (zone.tz - zone.z) * 6;
+        }
+        String event = switch (id) {
+            case 1 -> beat == 0 ? "slam" : beat == 2 ? "stomp" : "strike";
+            case 3 -> "stomp";
+            case 4 -> beat == 2 ? "shear" : "press";
+            case 5 -> line ? "shear" : beat == 0 ? "jet" : "slam";
+            case 6 -> beat < 2 ? "press" : beat == 2 ? "strike" : "shear";
+            case 7 -> beat == 3 ? "slam" : beat == 1 ? "shear" : "jet";
+            case 8 -> beat == 4 ? "slam" : (beat & 1) == 0 ? "shear" : "strike";
+            case 9 -> beat == 3 ? "slam" : beat == 2 ? "press" : "jet";
+            default -> switch (beat) {
+                    case 0, 4 -> "shear";
+                    case 1 -> "press";
+                    case 2 -> "jet";
+                    default -> "slam";
+                };
+        };
+        float pitch = switch (beat) {
+            case 0 -> 1.04F;
+            case 1 -> .96F;
+            case 2 -> 1F;
+            case 3 -> id == 3 ? .96F : .91F;
+            default -> beat == 4 ? 1.09F : .89F;
+        };
+        foundrySound(event, sx, zone.y + .55, sz, pitch);
+    }
+
     private void sound(String event) {
+        if (!hive()) {
+            foundrySound(event, owner.posX, owner.posY + owner.height * .31, owner.posZ, 1F);
+            return;
+        }
         // A sweep can touch several zones a few ticks apart. The first contact carries the full rubble tail.
         int now = owner.ticksExisted;
         boolean contact = "slam".equals(event) || "stomp".equals(event) || "impact".equals(event);
-        boolean rapid = contact && now - lastImpact < (hive() ? 9 : 29);
+        boolean rapid = contact && now - lastImpact < 9;
         if (rapid && now - lastImpact < 5) return;
         if (contact) lastImpact = now;
         if ("summon".equals(event)) {
             if (now - lastSummon < 35) return;
             lastSummon = now;
         }
-        String clip = rapid && !hive() ? "hurt" : event;
         owner.worldObj.playSoundEffect(
             owner.posX,
             owner.posY + owner.height * .31,
             owner.posZ,
-            "gtsr:" + (hive() ? "hive." : "colossus.") + clip,
+            "gtsr:hive." + event,
             rapid ? .82F : contact ? 1.68F : 1.86F,
-            rapid ? 1.08F : hive() ? 1F : .94F);
+            rapid ? 1.08F : 1F);
     }
 
     void tickTimers() {
@@ -84,17 +140,21 @@ final class EchoIndustrialCombat {
         if (bonesCooldown > 0) bonesCooldown--;
         if (bonesTicks > 0 && --bonesTicks == 0) owner.getDataWatcher()
             .updateObject(16, 0);
-        if (exposed > 0 && --exposed == 0) owner.getDataWatcher()
-            .updateObject(16, 0);
+        if (exposed > 0) {
+            exposed--;
+            if (exposed == 0 || !hive()) owner.getDataWatcher()
+                .updateObject(16, -exposed);
+        }
     }
 
     private void openCore() {
         bonesTicks = 0;
-        exposed = 55;
+        exposed = hive() ? 55 : FoundryClock.EXPOSED;
         cooldown = Math.max(cooldown, exposed);
         owner.getDataWatcher()
-            .updateObject(16, -1);
-        sound(hive() ? "impact" : "stomp");
+            .updateObject(16, hive() ? -1 : -exposed);
+        if (hive()) sound("impact");
+        else foundrySound("vent", owner.posX, owner.posY + owner.height * .48, owner.posZ, 1F);
     }
 
     boolean canInterruptBrood() {
@@ -148,11 +208,15 @@ final class EchoIndustrialCombat {
         broodCount = broodIndex = wave = warningCount = interruptions = 0;
         nest = null;
         singers = null;
+        chargeContacts = null;
     }
 
     private void cancelCast() {
-        boolean charging = !hive() && owner.getSkillId() == 2 && owner.getSkillTicks() < windup(2) + 24;
-        for (int i = 0; i < warningCount; i++) if (charging || strikes[i] > owner.getSkillTicks()) signal(i, 2, 0);
+        int age = owner.getSkillTicks();
+        int tail = hive() ? 0 : owner.getSkillId() == 2 ? FoundryClock.CHARGE_STEPS : 10;
+        for (int i = 0; i < warningCount; i++) {
+            if (strikes[i] + tail > age) signal(i, 2, 0);
+        }
         if (exposed > 0) owner.getDataWatcher()
             .updateObject(16, 0);
         exposed = 0;
@@ -189,9 +253,10 @@ final class EchoIndustrialCombat {
     // Match the front edge of the actual 24-step sweep. A stationary target outside that
     // footprint should draw a marked aftershock, never a charge that cannot reach it.
     private boolean canCharge(EntityPlayer target, double distance) {
-        if (distance > 21.1 || distance < .01) return false;
-        double steps = Math.max(1, Math.min(24, Math.ceil((distance - 5.5) / .65)));
-        double ratio = steps * .65 / distance;
+        double step = FoundryClock.CHARGE_STEP;
+        if (distance > FoundryClock.SHOULDER + FoundryClock.CHARGE_STEPS * step || distance < .01) return false;
+        double steps = Math.max(1, Math.ceil((distance - FoundryClock.SHOULDER) / step));
+        double ratio = Math.min(steps, FoundryClock.CHARGE_STEPS) * step / distance;
         return owner.withinArena(
             owner.posX + (target.posX - owner.posX) * ratio,
             owner.posZ + (target.posZ - owner.posZ) * ratio,
@@ -233,9 +298,21 @@ final class EchoIndustrialCombat {
         warningCount++;
     }
 
+    private void forge(int beat, CombatGeometry geometry) {
+        beats[warningCount] = beat;
+        warn(FoundryClock.contact(owner.getSkillId(), beat), geometry);
+    }
+
     private void signal(int index, int stage, int duration) {
-        CombatEffects
-            .send(owner, serial * 32 + index, stage, duration, palette(), warnings[index], owner.getSkillId(), 0);
+        CombatEffects.send(
+            owner,
+            serial * 32 + index,
+            stage,
+            duration,
+            palette(),
+            warnings[index],
+            owner.getSkillId(),
+            hive() ? 0 : beats[index]);
     }
 
     private boolean valid(EntityPlayer player) {
@@ -246,9 +323,10 @@ final class EchoIndustrialCombat {
     }
 
     private int windup(int id) {
+        if (!hive()) return FoundryClock.contact(id, 0);
         if (id == 6 || id == 10) return 36;
         if (id == 7) return 50;
-        return id >= 8 || !hive() && id == 2 ? 30 : 40;
+        return id >= 8 ? 30 : 40;
     }
 
     private CombatGeometry radial(double inner, double outer) {
@@ -290,6 +368,11 @@ final class EchoIndustrialCombat {
             dz = 0;
         }
         double ax = dx / length, az = dz / length;
+        if (!hive()) {
+            forwardX = ax;
+            forwardZ = az;
+            bearing = (float) Math.toDegrees(Math.atan2(-ax, az));
+        }
         if (id >= 6) {
             if (hive()) broodPattern(id, ax, az);
             else forgePattern(id, ax, az);
@@ -319,38 +402,35 @@ final class EchoIndustrialCombat {
         }
         switch (id) {
             case 1:
-                warn(delay, radial(0, 10));
+                forge(0, radial(0, 10));
                 if (length > (phase >= 2 ? 16 : 10) || Math.abs(target.posY - owner.posY) > 5) {
-                    warn(delay + 14, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 5, 0));
+                    owner.markFoundryAftershock();
+                    forge(1, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 5, 0));
                 }
-                if (phase >= 2) warn(delay + 22, radial(10, 16));
-                if (phase >= 3) warn(delay + 36, point(4.5));
+                if (phase >= 2) forge(2, radial(10, 16));
+                if (phase >= 3) forge(3, point(4.5));
                 break;
             case 2:
-                chargeMissed = true;
+                chargeContacts = new HashSet<>();
                 // Lock both the destination and the width. Damage only sweeps through ground actually traversed.
-                x = ox + ax * 15.6;
-                z = oz + az * 15.6;
-                warn(
-                    delay,
-                    new CombatGeometry(CombatGeometry.LINE, ox, owner.posY, oz, x + ax * 5.5, z + az * 5.5, 5.5, 0));
+                forge(0, sweep(0, FoundryClock.CHARGE_STEPS * FoundryClock.CHARGE_STEP + FoundryClock.SHOULDER));
                 break;
             case 3:
-                warn(delay, radial(0, 8));
-                warn(delay + 16, radial(8, 12));
-                warn(delay + 32, radial(12, 19));
-                if (phase >= 3) warn(delay + 42, radial(0, 9));
+                forge(0, radial(0, 8));
+                forge(1, radial(8, 12));
+                forge(2, radial(12, 19));
+                if (phase >= 3) forge(3, radial(0, 9));
                 break;
             case 4:
-                warn(delay, new CombatGeometry(CombatGeometry.CONE, ox, owner.posY, oz, ox + ax, oz + az, 17, 0));
-                warn(delay + 16, new CombatGeometry(CombatGeometry.CONE, ox, oy, oz, ox - ax, oz - az, 20, 0));
-                warn(delay + 32, MimeticCombat.axis(ox, oy, oz, -az, ax, 4));
+                forge(0, new CombatGeometry(CombatGeometry.CONE, ox, owner.posY, oz, ox + ax, oz + az, 17, 0));
+                forge(1, new CombatGeometry(CombatGeometry.CONE, ox, oy, oz, ox - ax, oz - az, 20, 0));
+                forge(2, MimeticCombat.axis(ox, oy, oz, -az, ax, 4));
                 break;
             default:
-                warn(delay, radial(9, 20));
-                warn(delay + 20, radial(0, 9));
-                warn(
-                    delay + 40,
+                forge(0, radial(9, 20));
+                forge(1, radial(0, 9));
+                forge(
+                    2,
                     new CombatGeometry(
                         CombatGeometry.LINE,
                         ox - az * 20,
@@ -361,10 +441,11 @@ final class EchoIndustrialCombat {
                         3,
                         0));
         }
-        sound(id == 2 ? "charge" : id == 3 ? "stomp" : "attack");
+        sound(id == 2 ? "charge" : "attack");
     }
 
     private int endTick(int id) {
+        if (!hive()) return FoundryClock.end(id);
         if (id == 10) return 128;
         if (id >= 8) return 104;
         return id == 6 ? 96 : id == 7 ? 112 : windup(id) + 44;
@@ -389,55 +470,55 @@ final class EchoIndustrialCombat {
 
     private void forgePattern(int id, double ax, double az) {
         if (id == 6) {
-            for (int side : new int[] { -1, 1 }) warn(36, press(ax, az, side * 10));
-            for (int side : new int[] { -1, 1 }) warn(54, press(ax, az, side * 5));
-            warn(72, press(ax, az, 0));
-            if (owner.getCombatPhase() >= 3) warn(86, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
+            for (int side : new int[] { -1, 1 }) forge(0, press(ax, az, side * 10));
+            for (int side : new int[] { -1, 1 }) forge(1, press(ax, az, side * 5));
+            forge(2, press(ax, az, 0));
+            if (owner.getCombatPhase() >= 3) forge(3, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
             sound("vice");
         } else if (id == 7) {
             // The cross at the old target stays fixed while the third pulse travels back to the furnace.
-            warn(50, new CombatGeometry(CombatGeometry.LINE, ox, owner.posY, oz, ox + ax * 42, oz + az * 42, 3.4, 0));
-            warn(
-                70,
+            forge(0, new CombatGeometry(CombatGeometry.LINE, ox, owner.posY, oz, ox + ax * 42, oz + az * 42, 3.4, 0));
+            forge(
+                1,
                 new CombatGeometry(CombatGeometry.LINE, x - az * 19, y, z + ax * 19, x + az * 19, z - ax * 19, 3, 0));
-            warn(90, new CombatGeometry(CombatGeometry.LINE, ox + ax * 42, owner.posY, oz + az * 42, ox, oz, 5, 0));
-            if (owner.getCombatPhase() == 4) warn(104, point(6));
+            forge(2, new CombatGeometry(CombatGeometry.LINE, ox + ax * 42, owner.posY, oz + az * 42, ox, oz, 5, 0));
+            if (owner.getCombatPhase() == 4) forge(3, point(6));
             sound("overload");
         } else if (id == 8) {
             // The gap between the rails is crushed next. Cross one cooled rail before the transverse cut.
-            corridor(30, ax, az, 0, 1.7);
-            warn(45, MimeticCombat.axis(x, y, z, ax, az, 3.3));
-            corridor(60, -az, ax, 0, 1.7);
-            warn(75, MimeticCombat.axis(x, y, z, -az, ax, 3.3));
-            if (owner.getCombatPhase() == 4) warn(90, point(5.5));
+            corridor(0, ax, az, 0, 1.7);
+            forge(1, MimeticCombat.axis(x, y, z, ax, az, 3.3));
+            corridor(2, -az, ax, 0, 1.7);
+            forge(3, MimeticCombat.axis(x, y, z, -az, ax, 3.3));
+            if (owner.getCombatPhase() == 4) forge(4, point(5.5));
             sound("rail");
         } else if (id == 9) {
             // Pressure drops towards the captured target. A player near the seam can escape back over it.
             for (int i = 0; i < 3; i++) {
                 int inner = 16 - 5 * i;
-                warn(
-                    30 + i * 15,
-                    new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, i == 0 ? 40 : inner + 6, inner));
+                forge(i, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, i == 0 ? 40 : inner + 6, inner));
             }
-            warn(76, point(7));
-            if (owner.getCombatPhase() == 4) warn(91, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 24, 8));
+            forge(3, point(7));
+            if (owner.getCombatPhase() == 4) forge(4, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 24, 8));
             sound("pressure");
         } else {
             // Two diagonal shears, then a reversing pair of shock fronts. The final cut follows the old axis.
-            warn(36, MimeticCombat.axis(x, y, z, ax - az, az + ax, 4.5));
-            warn(50, MimeticCombat.axis(x, y, z, ax + az, az - ax, 4.5));
-            warn(66, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 40, 7));
-            warn(82, point(8));
-            warn(98, MimeticCombat.axis(x, y, z, ax, az, 5));
-            warn(112, MimeticCombat.axis(x, y, z, -az, ax, 5));
+            forge(0, MimeticCombat.axis(x, y, z, ax - az, az + ax, 4.5));
+            forge(1, MimeticCombat.axis(x, y, z, ax + az, az - ax, 4.5));
+            forge(2, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 40, 7));
+            forge(3, point(8));
+            forge(4, MimeticCombat.axis(x, y, z, ax, az, 5));
+            forge(5, MimeticCombat.axis(x, y, z, -az, ax, 5));
             sound("upheaval");
         }
     }
 
-    private void corridor(int at, double ax, double az, double offset, double halfGap) {
+    private void corridor(int beatOrTick, double ax, double az, double offset, double halfGap) {
         for (int side = -1; side <= 1; side += 2) {
             double shift = offset + side * (13 + halfGap);
-            warn(at, MimeticCombat.axis(x - az * shift, y, z + ax * shift, ax, az, 13));
+            CombatGeometry zone = MimeticCombat.axis(x - az * shift, y, z + ax * shift, ax, az, 13);
+            if (hive()) warn(beatOrTick, zone);
+            else forge(beatOrTick, zone);
         }
     }
 
@@ -523,34 +604,44 @@ final class EchoIndustrialCombat {
             hive() ? 12 : 22)) owner.towardsCenter(speed);
     }
 
+    private CombatGeometry sweep(double back, double front) {
+        return new CombatGeometry(
+            CombatGeometry.LINE,
+            ox + back * forwardX,
+            oy,
+            oz + back * forwardZ,
+            ox + front * forwardX,
+            oz + front * forwardZ,
+            FoundryClock.SHOULDER,
+            0);
+    }
+
+    private double travelled() {
+        return (owner.posX - ox) * forwardX + (owner.posZ - oz) * forwardZ;
+    }
+
     private void charge(int elapsed) {
-        double dx = (x - ox) / 24, dz = (z - oz) / 24;
-        double beforeX = owner.posX, beforeZ = owner.posZ;
-        owner.arenaStep(dx, dz, 23);
-        double moved = (owner.posX - beforeX) * dx + (owner.posZ - beforeZ) * dz;
-        if (moved > .02) {
-            // Constrain even a sliding collision to the telegraphed corridor.
-            double front = Math.min(21.1, 5.5 + ((owner.posX - ox) * dx + (owner.posZ - oz) * dz) / .65);
-            double back = Math.max(0, front - 6.15);
-            chargeMissed &= !hit(
-                new CombatGeometry(
-                    CombatGeometry.LINE,
-                    ox + back * dx / .65,
-                    warnings[0].y,
-                    oz + back * dz / .65,
-                    ox + front * dx / .65,
-                    oz + front * dz / .65,
-                    5.5,
-                    0),
-                damage(2),
-                1.1);
+        double before = travelled();
+        double step = FoundryClock.CHARGE_STEP;
+        boolean clear = owner.arenaStep(forwardX * step, forwardZ * step, 23);
+        double after = travelled();
+        if (after > before + 1E-6) {
+            double front = Math.min(after, FoundryClock.CHARGE_STEPS * step) + FoundryClock.SHOULDER;
+            hit(sweep(Math.max(0, before), front), damage(2), 0);
         }
         if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
-        if (elapsed == 23 || moved <= .02) {
-            if (elapsed < 23) signal(0, 2, 0);
-            if (chargeMissed) openCore();
-            owner.skill(2, windup(2) + 24);
-        }
+        boolean blocked = !clear || after - before < step - 1E-6;
+        if (!blocked && elapsed + 1 < FoundryClock.CHARGE_STEPS) return;
+        if (blocked) {
+            signal(0, 2, 0);
+            foundrySound(
+                "brake",
+                owner.posX + forwardX * FoundryClock.SHOULDER,
+                owner.posY + 1,
+                owner.posZ + forwardZ * FoundryClock.SHOULDER,
+                1F);
+        } else if (chargeContacts.isEmpty()) openCore();
+        owner.skill(2, windup(2) + FoundryClock.CHARGE_STEPS);
     }
 
     private int damage(int id) {
@@ -570,20 +661,22 @@ final class EchoIndustrialCombat {
         }
         CombatGeometry zone = warnings[index];
         boolean charge = !hive() && id == 2;
-        signal(index, 1, charge ? 24 : 10);
+        signal(index, 1, charge ? FoundryClock.CHARGE_STEPS : 10);
         if (charge) return;
         if (hive()) {
             if (id == 1) wave(null, 3 + owner.getCombatPhase());
             if (index == 0 && id == 5) command();
             if (id == 7 || id == 8) hatch(zone);
         }
-        double knock = hive() ? (id == 6 ? .9 : .55) : (id == 4 ? 1.3 : .6);
-        boolean landed = hit(zone, damage(id), knock);
+        boolean landed = hit(zone, damage(id), index);
         if (id != owner.getSkillId() || !owner.isEntityAlive()) return;
         untouched &= !landed;
         boolean avoided = untouched && (hive() ? id == 6 || id >= 9 : id >= 3);
         if (index + 1 == warningCount && (avoided || sealedEggs >= 2)) openCore();
-        if (index == 0 || strikes[index - 1] != strikes[index]) sound(hive() ? "impact" : id == 3 ? "stomp" : "slam");
+        if (index == 0 || strikes[index - 1] != strikes[index]) {
+            if (hive()) sound("impact");
+            else foundryContact(zone, id, beats[index]);
+        }
     }
 
     void tick(EntityPlayer target) {
@@ -598,8 +691,16 @@ final class EchoIndustrialCombat {
             else cooldown = 10;
             return;
         }
+        if (!hive()) {
+            // Body yaw and head look travel in separate vanilla tracker packets. Both follow the same fixed axis.
+            float turn = MathHelper.wrapAngleTo180_float(bearing - owner.rotationYaw);
+            owner.rotationYaw += Math.max(-18F, Math.min(18F, turn));
+            owner.rotationYawHead = owner.renderYawOffset = owner.rotationYaw;
+        }
         int ticks = owner.getSkillTicks() + 1;
         owner.skill(id, ticks);
+        if (!hive() && ticks == windup(id) - FoundryClock.LOCK)
+            foundrySound("lock", owner.posX, owner.posY + owner.height * .39, owner.posZ, .9F + .053F * (id % 5));
         for (int i = 0; i < warningCount; i++) {
             if (strikes[i] > windup(id) && ticks == strikes[i] - FOLLOW_WARNING && !muted(i))
                 signal(i, 0, FOLLOW_WARNING);
@@ -609,7 +710,7 @@ final class EchoIndustrialCombat {
         }
         int elapsed = ticks - windup(id);
         if (elapsed < 0) return;
-        if (!hive() && id == 2 && elapsed < 24) charge(elapsed);
+        if (!hive() && id == 2 && elapsed < FoundryClock.CHARGE_STEPS) charge(elapsed);
         // Mobile casts keep their original ground marks even while the boss circles or closes distance.
         if (id >= 8 && elapsed < 48 && owner.getSkillId() == id) approach(target);
         if (hive()) {
@@ -630,17 +731,29 @@ final class EchoIndustrialCombat {
         p.velocityChanged = true;
     }
 
-    private boolean hit(CombatGeometry geometry, float damage, double knock) {
+    private boolean hit(CombatGeometry geometry, float damage, int index) {
+        int id = owner.getSkillId();
         boolean landed = false;
         for (Object object : owner.worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
             if (!valid(p) || !geometry.contains(p.posX, p.posY, p.posZ) || !owner.canEntityBeSeen(p)) continue;
+            if (!hive() && id == 2) {
+                // One shoulder pass per player, including an absorbed contact. A pillar is never a clean miss.
+                if (!chargeContacts.add(p.getUniqueID())) continue;
+                if (chargeContacts.size() == 1) foundrySound("strike", p.posX, p.posY + .8, p.posZ, 1F);
+            }
             boolean accepted = BossCombatEffects.hit(owner, p, DamageSource.causeMobDamage(owner), damage);
             if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return accepted || landed;
             if (accepted) {
-                if (hive() && owner.getSkillId() == 9)
-                    p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20, 0));
-                push(p, knock, .25);
+                if (hive()) {
+                    if (id == 9) p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20, 0));
+                    push(p, id == 6 ? .9 : .55, .25);
+                } else if (p.isEntityAlive() && p.worldObj == owner.worldObj) {
+                    // Simultaneous dies are registered in negative then positive offset order.
+                    int inward = index > 0 && strikes[index - 1] == strikes[index] ? -1
+                        : index + 1 < warningCount && strikes[index + 1] == strikes[index] ? 1 : 0;
+                    FoundryImpact.apply(p, geometry, id, beats[index], inward, forwardX, forwardZ);
+                }
                 landed = true;
             }
         }

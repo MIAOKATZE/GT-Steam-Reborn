@@ -16,8 +16,39 @@ final class BattlePulse {
     private int hit = HIT, arrival = ARRIVAL, shift = TRANSITION;
     private int phase, state;
     private float energy, side, queued, queuedSide;
-    private boolean ground, queuedGround, pulling, queuedPull;
-    private int gesture, nextGesture;
+    private boolean ground, queuedGround;
+    private Accent gesture = Accent.HIT, nextGesture = Accent.HIT;
+
+    /** Lens angle, vertical travel and bank at unit force. All movement resolves about the reticle. */
+    private enum Accent {
+
+        HIT(.98F, 0, 0),
+        DROP(1.68F, .107F, .46F),
+        LIFT(-.9F, -.045F, 0),
+        HUSH(-.7F, .019F, 0),
+        METEOR(3.45F, .165F, 0),
+        OUT(2.8F, -.072F, 0),
+        IN(-2.1F, .036F, 0),
+        PULL(-2.25F, -.044F, .68F),
+        CUT(1.52F, .056F, 1.32F),
+        ORBIT(.65F, 0, .95F),
+        WALL(-.92F, 0, .71F),
+        FINAL(2.45F, .14F, 0),
+        HAMMER(2.85F, .157F, .64F),
+        RAM(2.21F, .053F, 1.38F),
+        STEP(1.46F, .098F, .31F),
+        SHEAR(.85F, .026F, 1.04F),
+        VISE(-1.67F, .041F, .62F);
+
+        final float lens, lift, bank;
+
+        Accent(float lens, float lift, float bank) {
+            this.lens = lens;
+            this.lift = lift;
+            this.bank = bank;
+        }
+    }
+
     private float health, trail;
     private int delay;
 
@@ -26,8 +57,8 @@ final class BattlePulse {
         shift = TRANSITION;
         arrival = 0;
         energy = queued = 0;
-        ground = queuedGround = pulling = queuedPull = false;
-        gesture = nextGesture = 0;
+        ground = queuedGround = false;
+        gesture = nextGesture = Accent.HIT;
         health = trail = s.health;
         delay = 0;
         phase = BossVitality.phase(health, s.maxHealth);
@@ -46,18 +77,17 @@ final class BattlePulse {
     void throne(double proximity, double bearing, int beat) {
         if (beat < 0 || beat >= 4 || proximity <= 0) return;
         double force = BossRigMotion.throneForce(beat);
-        ground((float) (proximity * force * force), bearing, (beat & 1) == 0);
+        ground((float) (proximity * force * force), bearing, (beat & 1) == 0 ? Accent.LIFT : Accent.DROP);
     }
 
     void crush(double proximity, boolean second) {
-        if (proximity > 0) ground((float) (proximity * (second ? 1 : .88)), 0, false);
+        if (proximity > 0) ground((float) (proximity * (second ? 1 : .88)), 0, Accent.DROP);
     }
 
-    private void ground(float impulse, double bearing, boolean pull) {
+    private void ground(float impulse, double bearing, Accent accent) {
         if (queuedGround && queued >= impulse) return;
-        nextGesture = 0;
+        nextGesture = accent;
         queuedGround = true;
-        queuedPull = pull;
         queued = impulse;
         queuedSide = (float) Math.max(-1, Math.min(1, bearing * .32));
     }
@@ -78,11 +108,51 @@ final class BattlePulse {
         };
         float impulse = (float) (proximity * strength);
         if (impulse <= 0 || queuedGround && queued >= impulse) return;
-        ground(
-            impulse,
-            axis * 3.125,
-            skill == EntitySilentKing.SKILL_SWEEP || skill == EntitySilentKing.SKILL_SHOCK && beat != 0);
-        nextGesture = skill;
+        Accent accent = switch (skill) {
+            case EntitySilentKing.SKILL_PULSE -> Accent.HUSH;
+            case EntitySilentKing.SKILL_CROWN -> Accent.METEOR;
+            case EntitySilentKing.SKILL_SHOCK -> beat == 0 ? Accent.OUT : Accent.IN;
+            case EntitySilentKing.SKILL_SWEEP -> Accent.PULL;
+            case EntitySilentKing.SKILL_SEAL -> Accent.CUT;
+            case EntitySilentKing.SKILL_ORBIT -> Accent.ORBIT;
+            case EntitySilentKing.SKILL_EDICT -> Accent.WALL;
+            default -> Accent.FINAL;
+        };
+        ground(impulse, axis * 3.125, accent);
+    }
+
+    void foundry(int skill, int beat, double proximity, double bearing) {
+        if (proximity <= 0) return;
+        Accent accent = switch (skill) {
+            case 1 -> beat == 0 ? Accent.HAMMER : Accent.STEP;
+            case 2 -> Accent.RAM;
+            case 3 -> Accent.STEP;
+            case 4, 7, 8 -> Accent.SHEAR;
+            case 6, 9 -> Accent.VISE;
+            case 10 -> beat == 2 || beat == 3 || beat == 5 ? Accent.HAMMER : Accent.SHEAR;
+            default -> Accent.HAMMER;
+        };
+        double weight = switch (skill) {
+            case 1 -> beat == 0 ? 1 : .69;
+            case 3 -> .70 + .085 * beat;
+            case 6, 9 -> .55 + .10 * beat;
+            case 7, 8 -> .71;
+            case 10 -> beat == 5 ? 1 : .60 + .065 * beat;
+            default -> .89;
+        };
+        ground((float) Math.min(1, proximity * weight), bearing, accent);
+    }
+
+    // The shoulder must actually reach the player. No camera hit at the start of an untravelled lane.
+    static double pass(CombatGeometry swept, double x, double y, double z) {
+        double dx = swept.tx - swept.x, dz = swept.tz - swept.z;
+        double length = Math.hypot(dx, dz);
+        if (length < .001 || Math.abs(y - swept.y) >= 5) return 0;
+        double along = ((x - swept.x) * dx + (z - swept.z) * dz) / length;
+        if (along < 0 || along > length) return 0;
+        double across = Math.abs((x - swept.x) * dz - (z - swept.z) * dx) / length;
+        double edge = Math.max(0, Math.min(1, (across - swept.radius) / 2));
+        return (1 - edge) * (1 - edge) * (1 - Math.abs(y - swept.y) / 5);
     }
 
     void tick(SceneBossSignal s) {
@@ -112,8 +182,7 @@ final class BattlePulse {
             energy = queued;
             side = queuedSide;
             ground = queuedGround;
-            pulling = queuedGround && queuedPull;
-            gesture = ground ? nextGesture : 0;
+            gesture = ground ? nextGesture : Accent.HIT;
         }
         queued = 0;
         queuedGround = false;
@@ -148,12 +217,11 @@ final class BattlePulse {
     }
 
     float roll(float partial) {
-        if (gesture == EntitySilentKing.SKILL_SEAL) return side * 1.32F * stroke(partial);
-        if (gesture == EntitySilentKing.SKILL_EDICT) return side * .71F * stroke(partial);
-        if (gesture == EntitySilentKing.SKILL_ORBIT) return side * .95F * impact(partial);
-        if (gesture == EntitySilentKing.SKILL_SWEEP) return side * .68F * impact(partial);
-        if (gesture != 0) return 0;
-        if (ground) return pulling ? 0 : side * .46F * stroke(partial);
+        if (hit >= HIT || side == 0 || ground && gesture.bank == 0) return 0;
+        if (ground) {
+            boolean sustained = gesture == Accent.ORBIT || gesture == Accent.PULL;
+            return side * gesture.bank * (sustained ? impact(partial) : stroke(partial));
+        }
         return (float) (.66 * side * impact(partial) * Math.sin((hit + partial) * 1.18));
     }
 
@@ -166,35 +234,13 @@ final class BattlePulse {
     }
 
     float lift(float partial) {
-        if (gesture != 0) {
-            float travel = switch (gesture) {
-                case EntitySilentKing.SKILL_CROWN -> .165F;
-                case EntitySilentKing.SKILL_VERDICT -> .14F;
-                case EntitySilentKing.SKILL_SHOCK -> pulling ? .036F : -.072F;
-                case EntitySilentKing.SKILL_SWEEP -> -.044F;
-                case EntitySilentKing.SKILL_SEAL -> .056F;
-                case EntitySilentKing.SKILL_EDICT, EntitySilentKing.SKILL_ORBIT -> 0F;
-                default -> .019F;
-            };
-            return travel * stroke(partial);
-        }
-        if (ground) return (pulling ? -.045F : .107F) * stroke(partial);
+        if (hit >= HIT || ground && gesture.lift == 0) return 0;
+        if (ground) return gesture.lift * stroke(partial);
         return (float) (.025 * impact(partial) * Math.sin((hit + partial) * 1.65));
     }
 
     float widen(float partial) {
-        float shift = switch (gesture) {
-            case EntitySilentKing.SKILL_CROWN -> 3.45F;
-            case EntitySilentKing.SKILL_PULSE -> -.7F;
-            case EntitySilentKing.SKILL_SHOCK -> pulling ? -2.1F : 2.8F;
-            case EntitySilentKing.SKILL_SWEEP -> -2.25F;
-            case EntitySilentKing.SKILL_SEAL -> 1.52F;
-            case EntitySilentKing.SKILL_EDICT -> -.92F;
-            case EntitySilentKing.SKILL_ORBIT -> .65F;
-            case EntitySilentKing.SKILL_VERDICT -> 2.45F;
-            default -> ground ? pulling ? -.9F : 1.68F : .98F;
-        };
-        return 2.8F * broad(partial) + shift * impact(partial);
+        return 2.8F * broad(partial) + gesture.lens * impact(partial);
     }
 
     static float strength(int percent, float aim) {

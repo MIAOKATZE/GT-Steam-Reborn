@@ -8,19 +8,11 @@ finish. Append 'mean' to share a single padded shade on a small or occluded
 surface. The baked PNG, existing UVs and camera never drive the calculation.
 """
 import argparse
-import io
 import json
-import os
-import sys
 from pathlib import Path
 
-os.environ['OPENBLAS_NUM_THREADS'] = '1'
+from rig_bake import ROOT, baked_uv, pack, publish, read_mesh
 import numpy as np
-from PIL import Image
-from scipy.ndimage import distance_transform_edt
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get('TOOLGT_MATERIAL', str(ROOT.parent / 'ToolGT-材质烘焙')))
 from geometry_bake import _ambient, _charts, _raster
 from pixel_layers import apply_layers, validate_recipe
 
@@ -34,32 +26,6 @@ FINISH = {
 }
 NAMES = list(FINISH)
 PALETTE = np.array([list(bytes.fromhex(rgb)) for rgb in FINISH.values()], dtype=int)
-
-
-def read_mesh(lines):
-    """Annotated, triangulated authoring OBJ. Do not use the overwritten vt values."""
-    verts, faces, materials, parts, flat = [], [], [], [], []
-    finish = group = None
-    for line in lines:
-        if line.startswith('v '):
-            verts.append([float(v) for v in line.split()[1:]])
-        elif line.startswith('g '):
-            group, finish = line.split()[1], None
-        elif line.startswith('# bake '):
-            _, _, name, *mode = line.split()
-            if mode not in ([], ['mean']):
-                raise ValueError(line)
-            finish = NAMES.index(name)
-            uniform = bool(mode)
-        elif line.startswith('f '):
-            indices = [int(pair.split('/')[0]) - 1 for pair in line.split()[1:]]
-            if group is None or finish is None or len(indices) != 3 or min(indices) < 0:
-                raise ValueError('Expected named, tagged triangles with absolute vertex indices')
-            faces.append(indices)
-            parts.append(group.split('_')[0])
-            materials.append(finish)
-            flat.append(uniform)
-    return np.asarray(verts)[faces], np.array(materials), np.array(parts), np.array(flat)
 
 
 def project(p, materials, parts):
@@ -166,89 +132,12 @@ def palette():
     return np.clip(swatches, 0, 255).astype('u1').ravel().tolist()
 
 
-def pack(grid, charts, mean):
-    """Share identical padded islands, then place tall strips first against a height map."""
-    unique, tiles, refs = {}, [], []
-    for chart, uniform in zip(charts, mean):
-        x, y, end_x, end_y = chart['inner']
-        tile = grid[y:end_y, x:end_x]
-        empty = tile < 0
-        if uniform:
-            tile = np.full((3, 3), round(np.mean(tile[~empty])), dtype='u1')
-        else:
-            if empty.any():
-                nearest = distance_transform_edt(empty, return_distances=False, return_indices=True)
-                tile = tile[tuple(nearest)]
-            tile = np.pad(tile, 1, mode='edge').astype('u1')
-        key = (tile.shape, tile.tobytes())
-        if key not in unique:
-            unique[key] = len(tiles)
-            tiles.append(tile)
-        refs.append(unique[key])
-
-    heights = np.zeros(SIZE, int)
-    atlas = np.full((SIZE, SIZE), 7, 'u1')
-    offsets = np.empty((len(tiles), 2), int)
-    for j in sorted(range(len(tiles)), key=lambda i: tiles[i].shape, reverse=True):
-        h, w = tiles[j].shape
-        tops = np.lib.stride_tricks.sliding_window_view(heights, w).max(axis=1)
-        x = int(tops.argmin())
-        y = tops[x]
-        if y + h > SIZE:
-            raise ValueError('Atlas full. Review hidden surfaces before increasing the material budget.')
-        heights[x:x + w] = y + h
-        offsets[j] = x + 1, y + 1
-        atlas[y:y + h, x:x + w] = tiles[j]
-    return atlas, offsets[refs]
-
-
-def baked_uv(charts, local, ids, offsets, flat):
-    bounds = np.array([chart['inner'] for chart in charts])[ids, None]
-    xy = local - bounds[:, :, :2]
-    extent = bounds[:, :, 2:] - bounds[:, :, :2]
-    result = np.empty_like(xy)
-    pending = np.ones(len(xy), bool)
-    # Snap each chart without collapsing the smaller bevels. Constant faces can reuse one triangle.
-    for precision in (8, 32, 128, 512, 2048, 8192):
-        values = np.clip(np.rint(xy * precision) / precision, 0., extent)
-        values[flat] = [[.125, .125], [.875, .125], [.125, .875]]
-        result[pending] = values[pending]
-        a, b = (result[:, 1:] - result[:, :1]).transpose(1, 0, 2)
-        pending = a[:, 0] * b[:, 1] == a[:, 1] * b[:, 0]
-        if not pending.any():
-            return result + offsets[ids, None]
-    raise ValueError('Baking would collapse a textured face')
-
-
-def bind(lines, texels):
-    """Replace just the vt table and per-corner UV indices. Keep face ordering and signed zeros."""
-    table, faces = {}, []
-    for tri in texels / SIZE:
-        faces.append([table.setdefault((u, 1. - v), len(table) + 1) for u, v in tri])
-    result = []
-    triangles = iter(faces)
-    inserted = False
-    for line in lines:
-        if line.startswith('vt '):
-            if not inserted:
-                result.extend(f'vt {float(u)!r} {float(v)!r}' for u, v in table)
-                inserted = True
-            continue
-        if line.startswith('f '):
-            pairs = zip(line.split()[1:], next(triangles))
-            line = 'f ' + ' '.join(f"{pair.split('/')[0]}/{index}" for pair, index in pairs)
-        result.append(line)
-    if not inserted:
-        raise ValueError('Missing source vt table')
-    return ('\n'.join(result) + '\n').encode('ascii')
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='Update OBJ bindings and the indexed skin')
     args = parser.parse_args()
     lines = OBJ.read_text('ascii').splitlines()
-    p, materials, parts, flat = read_mesh(lines)
+    p, materials, parts, flat = read_mesh(lines, NAMES)
     charts, local, data = project(p, materials, parts)
     ids = np.empty(len(p), int)
     for i, chart in enumerate(charts):
@@ -258,27 +147,14 @@ def main():
         if not np.array_equal(labels[first[ids]], labels):
             raise ValueError('A surface crosses a finish, part or averaging boundary')
     grid = shade(data, parts[first])
-    atlas, offsets = pack(grid, charts, flat[first])
+    atlas, offsets = pack(grid, charts, flat[first], SIZE)
     pixels = baked_uv(charts, local, ids, offsets, flat)
     for sample in (*pixels.transpose(1, 0, 2), pixels.mean(1)):
         x, y = np.floor(sample).astype(int).T
         if not np.array_equal(atlas[y, x] // 16, materials):
             raise ValueError('UV escapes its material')
-    image = Image.fromarray(atlas)
-    image.putpalette(palette())
-    buf = io.BytesIO()
-    image.save(buf, 'PNG', optimize=True)
-    obj = bind(lines, pixels)
-    if args.write:
-        OBJ.write_bytes(obj)
-        PNG.write_bytes(buf.getvalue())
-    else:
-        # Pillow and zlib versions can legitimately encode the same pixels differently.
-        with Image.open(PNG) as skin:
-            matches = skin.size == image.size and skin.convert('RGBA').tobytes() == image.convert('RGBA').tobytes()
-        if OBJ.read_bytes() != obj or not matches:
-            raise SystemExit('DC-10 is stale. Review the source, then bake with --write and update the model pack.')
-    print(f'DC-10 {len(p)} triangles, {len(charts)} charts, {SIZE}x{SIZE}, {buf.tell()} PNG bytes')
+    size = publish(OBJ, PNG, lines, pixels, atlas, palette(), args.write)
+    print(f'DC-10 {len(p)} triangles, {len(charts)} charts, {SIZE}x{SIZE}, {size} PNG bytes')
 
 
 if __name__ == '__main__':

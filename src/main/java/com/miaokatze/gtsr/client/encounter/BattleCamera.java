@@ -14,6 +14,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.config.Config;
@@ -102,8 +103,24 @@ public final class BattleCamera extends Gui {
             MOTION.royal(s.skill, beat, proximity * (inside ? 1 : .23), axis);
             return;
         }
-        double scale = boss.kind == SceneBossSignal.FOUNDRY ? .91 : boss.kind == SceneBossSignal.HIVE ? .45 : .68;
+        if (boss.kind == SceneBossSignal.FOUNDRY) {
+            if (s.skill == 2) return; // A warning lane is not a measured contact.
+            boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
+            MOTION.foundry(s.skill, s.direction, proximity * (inside ? 1 : .19), bearing);
+            return;
+        }
+        double scale = boss.kind == SceneBossSignal.HIVE ? .45 : .68;
         MOTION.queue(proximity * scale, bearing);
+    }
+
+    public static boolean charge(Minecraft mc, int entity, CombatGeometry swept) {
+        if (boss == null || boss.kind != SceneBossSignal.FOUNDRY || boss.entity != entity || !live(mc)) return false;
+        double proximity = BattlePulse.pass(swept, player.posX, player.boundingBox.minY, player.posZ);
+        if (proximity <= 0) return false;
+        double yaw = Math.toRadians(player.rotationYaw);
+        double bearing = (swept.tx - player.posX) * Math.cos(yaw) + (swept.tz - player.posZ) * Math.sin(yaw);
+        MOTION.foundry(2, 0, proximity, bearing);
+        return true;
     }
 
     private static boolean live(Minecraft mc) {

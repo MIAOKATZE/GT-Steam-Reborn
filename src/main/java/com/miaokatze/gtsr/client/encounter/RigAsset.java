@@ -362,6 +362,10 @@ public final class RigAsset {
                     else GL11.glMultMatrix(pose.matrix(this, group, t, formTick));
                     if (glow) {
                         GL11.glDisable(GL11.GL_LIGHTING);
+                        if (pose != null) {
+                            float gain = pose.radiance(code, group);
+                            GL11.glColor4f(gain, gain, gain, alpha);
+                        }
                         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
                         GL11.glDisable(GL11.GL_TEXTURE_2D);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);

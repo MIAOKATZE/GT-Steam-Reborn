@@ -263,8 +263,8 @@
         "encounter": [
             {
                 "path": "assets/gtsr/liminal/dc-02/models/dc-02.rigmesh",
-                "sha256": "69685052958f66dd06c0b781402f8703c0610b70e46ddb2c53d98cc4a8cee032",
-                "bytes": 179580
+                "sha256": "c7bb34eb68683f72528d6204b2f99cc95f5231707631b06d1480021bedd8a6ea",
+                "bytes": 320580
             },
             {
                 "path": "assets/gtsr/liminal/dc-08/models/dc-08.rigmesh",

@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -39,7 +40,6 @@ public final class BossRigMotion {
     }
 
     // Contacts in clip time, except the two gravity cycles which use the unwrapped server clock.
-    private static final int[] FORGE_CONTACT = { 0, 40, 30, 40, 40, 40, 36, 50, 30, 30, 36 };
     private static final int[] HIVE_CONTACT = { 0, 40, 40, 40, 40, 40, 36, 50, 30, 30, 36 };
     private static final int[] COURT_CONTACT = { 0, 64, 50, 44, 52, 52, 56, 48, 60 };
     private static final int[] EYE_CONTACT = { 0, 30, 32, 43, 40, 38, 54, 29, 29 };
@@ -47,8 +47,8 @@ public final class BossRigMotion {
         EntitySilentKing.METEOR_IMPACT_TICKS, 24, 14, 32, 42, RoyalGravity.FIRST, 19, 28 };
 
     static int contact(String code, int skill) {
+        if (code.equals("dc-02")) return Math.max(0, FoundryClock.contact(skill, 0));
         int[] beats = switch (code) {
-            case "dc-02" -> FORGE_CONTACT;
             case "dc-08" -> HIVE_CONTACT;
             case "do-01" -> COURT_CONTACT;
             case "do-02" -> EYE_CONTACT;
