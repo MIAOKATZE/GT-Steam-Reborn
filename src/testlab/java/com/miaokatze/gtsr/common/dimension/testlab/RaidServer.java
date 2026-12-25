@@ -83,6 +83,7 @@ public final class RaidServer {
                 earth = server.worldServerForDimension(0);
                 CenterGraphTcpFixture
                     .verifyWorld(earth, Paths.get(System.getProperty(RaidSync.KEY + "world")), RaidSync.RUN);
+                prepareRange();
                 RaidSync.progress(report, 0);
             }
             var sessions = server.getConfigurationManager();
@@ -97,6 +98,9 @@ public final class RaidServer {
             check(pilot, RaidSync.PILOT);
             check(watch, RaidSync.WATCH);
             if (step == 0) {
+                // Being in playerEntityList precedes the first client movement packets.
+                require(++ticks <= 4800, "Actors did not land at the range");
+                if (!pilot.onGround || !watch.onGround) return;
                 // Core finishes its deferred recipe registration at the end of the first server tick.
                 TestLabAlloyTools.verify(report);
                 begin(1, pilot, watch);
@@ -151,6 +155,19 @@ public final class RaidServer {
         return step == RaidArena.LAST ? RaidSync.FINISH : step + 1;
     }
 
+    private void prepareRange() {
+        // Only the verified temporary world reaches here. Both logins must start beside the range.
+        earth.getGameRules()
+            .setOrCreateGameRule("keepInventory", "true");
+        // The spawn ticket can leave the far end of the range in EmptyChunk before the players arrive.
+        for (int cx = -1; cx <= 0; cx++) for (int cz = -1; cz <= 2; cz++) load(earth, cx, cz);
+        for (int x = -12; x <= 12; x++) for (int z = -8; z <= 44; z++) {
+            earth.setBlock(x, 170, z, Blocks.stone, 0, 2);
+            require(earth.getBlock(x, 170, z) == Blocks.stone, "Missing range floor at " + x + "," + z);
+        }
+        earth.setSpawnLocation(0, 171, 4);
+    }
+
     private void begin(int n, EntityPlayerMP pilot, EntityPlayerMP watch) throws Exception {
         step = n;
         ticks = 0;
@@ -163,14 +180,6 @@ public final class RaidServer {
         else if (step >= 50 && step < 100) arena.begin(step, pilot, watch, evidence);
         else switch (step) {
             case 1 -> {
-                earth.getGameRules()
-                    .setOrCreateGameRule("keepInventory", "true");
-                // The spawn ticket can leave the far end of the range in EmptyChunk before the players arrive.
-                for (int cx = -1; cx <= 0; cx++) for (int cz = -1; cz <= 2; cz++) load(earth, cx, cz);
-                for (int x = -12; x <= 12; x++) for (int z = -8; z <= 44; z++) {
-                    earth.setBlock(x, 170, z, Blocks.stone, 0, 2);
-                    require(earth.getBlock(x, 170, z) == Blocks.stone, "Missing range floor at " + x + "," + z);
-                }
                 for (EntityPlayerMP actor : Arrays.asList(pilot, watch)) actor.inventory.clearInventory(null, -1);
                 transfer(pilot, earth, .5, 171, .5, 0, 0);
                 transfer(watch, earth, 5.5, 171, 5.5, 135, 0);

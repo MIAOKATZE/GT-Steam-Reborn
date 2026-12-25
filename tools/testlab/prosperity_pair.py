@@ -292,8 +292,12 @@ def check_pair(receipts, run, lane):
     """Compare independent observations after collection. RaidSync carries only the step number."""
     fields = {1: "", 255: ""}
     if lane != "boss":
-        for step in range(100, 113):
-            fields[step] = "stage serial shots magazine reserve mode" + (" target hpAfter" if step % 2 else "")
+        for step in range(100, 117):
+            fields[step] = "stage serial shots magazine reserve mode"
+            if step in (101, 103, 105, 108, 111, 113, 115):
+                fields[step] += " target hpAfter"
+            if step in (106, 107, 109):
+                fields[step] += " refunded"
     if lane != "guns":
         for step in range(10, 43):
             live = 11 <= step <= 17 or 21 <= step <= 27 or 31 <= step <= 35 or 37 <= step <= 40
@@ -309,6 +313,10 @@ def check_pair(receipts, run, lane):
         check_report(receipt, run, name)
         diff = expected ^ {k for k in receipt if k.startswith("step-")}
         require(not diff, f"{name}: unexpected or missing {lane} steps {sorted(diff)}")
+        if name != "server":
+            first = receipt["step-1"]
+            require(first.get("trackedPeer") is True and first.get("rangeFloor") is True,
+                    f"{name}: range or other actor was not loaded")
         ids = receipt["tgregworks.ids"]
         require(len(ids) == len(set(ids.values())) == 18, f"{name}: missing or duplicate alloy IDs")
         require(ids == server["tgregworks.ids"], f"{name}: alloy IDs differ from dedicated server")
@@ -328,6 +336,23 @@ def check_pair(receipts, run, lane):
                 role = "pilot" if name == "GtsrPilot" else "watch"
                 require(row["world"] == server[key][role][0], f"{name} {key}: dimension mismatch")
 
+    if lane != "boss":
+        # The box is never swapped. A mode transition must return the unspent rounds before reloading.
+        total = 60
+        for step, mode, capacity in ((104, 0, 12), (105, 0, 12), (106, 1, 12),
+                                     (107, 2, 8), (108, 2, 8), (109, 0, 12)):
+            row = server[f"step-{step}"]
+            shots = row["shots"]
+            minimum = {105: 1, 108: 2}.get(step, 0)
+            require(type(shots) is int and (minimum <= shots < capacity if minimum else shots == 0),
+                    f"step-{step}: unexpected QLZ04 shots")
+            if step == 108:
+                require(row["drumTicks"] == (shots - 1) * 4, "QLZ04 drum cadence")
+            if step in (106, 107, 109):
+                require(row["refunded"] == total, f"step-{step}: incorrect QLZ04 refund")
+            total -= shots
+            require((row["mode"], row["magazine"]) == (mode, capacity - shots)
+                    and row["magazine"] + row["reserve"] == total, f"step-{step}: QLZ04 ammo imbalance")
     if lane != "guns":
         pulse = server["step-32"]
         require(all(pulse.get(k) is True for k in ("nativeRays", "glassIntact", "scar"))

@@ -184,7 +184,8 @@ public final class RaidClient {
                 return;
             }
             if (mc.currentScreen != null) return;
-            boolean pass = step >= 50 ? arena.tick(step, pilot, sample) : step == 1 ? ticks > 10 : verify();
+            boolean pass = step >= 50 ? arena.tick(step, pilot, sample)
+                : step == 1 ? ticks > 10 && range.arrived(pilot, sample) : verify();
             recorder.follow(step, ticks);
             if (pass && recorder.ready(step, ticks)) {
                 pending = step;

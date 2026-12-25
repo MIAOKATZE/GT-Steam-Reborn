@@ -133,12 +133,18 @@ class PairTest(unittest.TestCase):
         reports = {}
         for tick, actor in enumerate(("server", *pair.ACTORS), 1):
             data = {"runId": self.args.run, "actor": actor, "ok": True, "step": 255,
-                    "step-1": {}, "step-255": {}, "tgregworks.ids": {str(i): i for i in range(18)}}
+                    "step-1": dict(trackedPeer=True, rangeFloor=True), "step-255": {}, "tgregworks.ids": {str(i): i for i in range(18)}}
             reports[actor] = data
             if lane != "boss":
-                for n in range(100, 113):
+                for n in range(100, 117):
                     data[f"step-{n}"] = dict(stage=str(n), serial=n, shots=n % 2, magazine=1, reserve=2,
                                               mode=0, target=n + 20, hpAfter=900, shotAge=tick)
+                for n, mode, shots, mag, stock, refund in (
+                        (104, 0, 0, 12, 48, None), (105, 0, 1, 11, 48, None),
+                        (106, 1, 0, 12, 47, 59), (107, 2, 0, 8, 51, 59),
+                        (108, 2, 2, 6, 51, None), (109, 0, 0, 12, 45, 57)):
+                    data[f"step-{n}"].update(shots=shots, magazine=mag, reserve=stock, mode=mode, refunded=refund)
+                data["step-108"]["drumTicks"] = 4
             if lane != "guns":
                 for n in (*range(10, 43), *range(50, 65)):
                     data[f"step-{n}"] = dict(world=42, pilot=[42], watch=[42], stage=str(n), site="site",
@@ -171,11 +177,22 @@ class PairTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "step-1"):
                     pair.check_pair(reports, self.args.run, lane)
 
+    def test_matching_clients_cannot_hide_drum_loss_or_duplication(self):
+        for step, key in ((106, "refunded"), (107, "magazine"), (108, "reserve"), (108, "drumTicks"), (109, "refunded")):
+            for delta in (-1, 1):
+                reports = self.receipts("guns")
+                for doc in reports.values():
+                    doc[f"step-{step}"][key] += delta
+                with self.subTest(step=step, key=key, delta=delta), self.assertRaisesRegex(ValueError, "QLZ04"):
+                    pair.check_pair(reports, self.args.run, "guns")
+
     def test_individually_successful_receipts_can_disagree(self):
         reports = self.receipts("all")
         for actor, step, key, wrong in (
+                ("GtsrWatch", 1, "trackedPeer", False), ("GtsrPilot", 1, "rangeFloor", False),
                 ("GtsrPilot", 101, "serial", 0), ("GtsrWatch", 103, "shots", True), ("GtsrWatch", 107, "reserve", 0),
-                ("GtsrWatch", 111, "hpAfter", 0), ("GtsrPilot", 15, "hp", 1),
+                ("GtsrWatch", 107, "refunded", 0), ("GtsrPilot", 108, "hpAfter", 0),
+                ("GtsrWatch", 115, "hpAfter", 0), ("GtsrPilot", 15, "hp", 1),
                 ("GtsrWatch", 21, "entity", 0), ("GtsrWatch", 23, "world", 0),
                 ("server", 13, "atRespawn", [0, -2.5, 50, 5.5, 20]), ("server", 24, "escapeDimension", 42),
                 ("server", 32, "nativeRays", False), ("server", 32, "glassIntact", False),

@@ -8,6 +8,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -33,7 +34,7 @@ public final class RaidRangeClient {
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private boolean active, focus, hidden, crosshair, customHud;
-    private int view, baseline, ticks;
+    private int view, baseline, ticks, qlzStart;
     private float yaw, pitch;
     private Stage stage;
     private boolean reloadSeen, effectSeen, captured, windowSeen, projectileSeen, nodeSeen, fieldSeen;
@@ -58,6 +59,21 @@ public final class RaidRangeClient {
         active = false;
     }
 
+    boolean arrived(boolean pilot, Map<String, Object> report) {
+        String name = pilot ? RaidSync.WATCH : RaidSync.PILOT;
+        EntityPlayer peer = mc.theWorld.getPlayerEntityByName(name);
+        boolean tracked = peer != null && peer.isEntityAlive()
+            && mc.theWorld.getEntityByID(peer.getEntityId()) == peer
+            && RaidSync.uuid(name)
+                .equals(peer.getUniqueID())
+            && mc.thePlayer.getDistanceSqToEntity(peer) < 100;
+        boolean floor = mc.theWorld.getBlock(0, 170, 0) == Blocks.stone
+            && mc.theWorld.getBlock(0, 170, 37) == Blocks.stone;
+        report.put("trackedPeer", tracked);
+        report.put("rangeFloor", floor);
+        return tracked && floor;
+    }
+
     boolean tick(int step, boolean pilot, Map<String, Object> report) throws Exception {
         if (!active) {
             focus = mc.inGameHasFocus;
@@ -70,6 +86,7 @@ public final class RaidRangeClient {
         }
         if (stage != Stage.at(step)) {
             stage = Stage.at(step);
+            if (stage == Stage.QLZ04_LOAD) qlzStart = baseline;
             ticks = 0;
             crosshair = customHud = reloadSeen = effectSeen = captured = windowSeen = false;
             projectileSeen = nodeSeen = fieldSeen = false;
@@ -83,19 +100,23 @@ public final class RaidRangeClient {
         mc.thePlayer.rotationPitch = pilot ? 0 : 5;
         if (mc.currentScreen != null) return false;
         EntityPlayer shooter = mc.theWorld.getPlayerEntityByName(RaidSync.PILOT);
-        if (shooter == null || (shooter == mc.thePlayer) != pilot
-            || PortableWeapons.kind(shooter.getHeldItem()) != stage.kind) return false;
+        report.put("shooterSeen", shooter != null);
+        if (shooter == null || (shooter == mc.thePlayer) != pilot) return false;
+        boolean equipped = PortableWeapons.kind(shooter.getHeldItem()) == stage.kind;
+        report.put("weaponSeen", equipped);
+        if (!equipped) return false;
         Snapshot s = PortableWeaponClient.snapshot(shooter);
-        boolean load = stage.equip() && stage.kind != WeaponKind.CONTAINMENT;
+        boolean changeFeed = stage.switching() && stage.kind == WeaponKind.QLZ04;
+        boolean load = stage.equip() && stage.kind != WeaponKind.CONTAINMENT || changeFeed;
         int shots = s == null || stage.equip() ? 0 : s.shotSerial - baseline;
         if (pilot) {
             WeaponNetwork.sendControls(
                 shooter.inventory.currentItem,
                 stage.minimumShots > 0 && shots < stage.minimumShots,
                 false,
-                load && ticks == 0,
+                load && !changeFeed && ticks == 0,
                 false,
-                stage == Stage.P1225_SWITCH && ticks == 0,
+                stage.switching() && ticks == 0,
                 shooter.rotationYaw,
                 shooter.rotationPitch);
         } else if (PortableWeaponClient.snapshot(mc.thePlayer) != null)
@@ -115,6 +136,10 @@ public final class RaidRangeClient {
             && s.reloadDuration == stage.kind.reloadTicks
             && !reloadSeen
             && PortableWeaponClient.reloadProgress(shooter, 0) > .25F) {
+            if (changeFeed) {
+                if (s.mode != stage.mode() || s.magazine != 0 || s.reserve != 60 - (baseline - qlzStart)) return false;
+                report.put("refunded", s.reserve);
+            }
             reloadSeen = true;
             report.put("reloadTicks", s.reloadTicks);
             RaidClient.frame(stage.name() + "-reload");
@@ -128,7 +153,7 @@ public final class RaidRangeClient {
             || s.mode != stage.mode()
             || s.reloadTicks != 0
             || s.magazine != stage.magazine(shots)
-            || s.reserve != stage.reserve(shots)) return false;
+            || s.reserve != stage.reserve(shots, s.shotSerial - qlzStart)) return false;
         if (pilot) {
             int stock = RaidRange.stock(shooter, stage.kind);
             report.put("inventory", stock);
@@ -140,6 +165,8 @@ public final class RaidRangeClient {
         if (stage == Stage.P1225_SWITCH && s.shotCooldown != 0) return false;
         if (stage == Stage.P1225_BEAM && (!windowSeen || s.beamTicks <= 0 || s.chargeTicks != 0)) return false;
         if (stage == Stage.P1225_EXPIRED && (s.beamTicks != 0 || beam(shooter) != null)) return false;
+        if (stage == Stage.QLZ04_DRUM_FIRE && s.shotInterval != 4) return false;
+        if (stage == Stage.QLZ04_DRUM || stage == Stage.QLZ04_DRUM_FIRE) RaidClient.frame(stage.name() + "-indexed");
         baseline = s.shotSerial;
         if (step == RaidRange.LAST) restore();
         return true;
@@ -158,7 +185,7 @@ public final class RaidRangeClient {
                 if (flash.kind == stage.kind && !flash.critical && !flash.isDead) effectSeen = true;
             } else if (entity instanceof EntityWeaponProjectile) {
                 EntityWeaponProjectile projectile = (EntityWeaponProjectile) entity;
-                if (projectile.kind() == stage.kind && !projectile.critical() && projectile.mode() == 0) {
+                if (projectile.kind() == stage.kind && !projectile.critical() && projectile.mode() == stage.mode()) {
                     projectileSeen = true;
                     report.put("projectile", projectile.getEntityId());
                 }

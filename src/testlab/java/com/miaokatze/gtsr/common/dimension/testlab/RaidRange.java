@@ -16,6 +16,7 @@ import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
 /** Dedicated-server range. Only the connected pilot can operate the weapons. */
 final class RaidRange {
@@ -28,6 +29,10 @@ final class RaidRange {
         T20_FIRE(WeaponKind.T20, 1),
         QLZ04_LOAD(WeaponKind.QLZ04, 0),
         QLZ04_FIRE(WeaponKind.QLZ04, 1),
+        QLZ04_SCATTER(WeaponKind.QLZ04, 0),
+        QLZ04_DRUM(WeaponKind.QLZ04, 0),
+        QLZ04_DRUM_FIRE(WeaponKind.QLZ04, 2),
+        QLZ04_STANDARD(WeaponKind.QLZ04, 0),
         P1017_LOAD(WeaponKind.SINGULARITY, 0),
         P1017_FIRE(WeaponKind.SINGULARITY, 1),
         P1225_EQUIP(WeaponKind.CONTAINMENT, 0),
@@ -48,12 +53,19 @@ final class RaidRange {
             return values()[step - 100];
         }
 
+        boolean switching() {
+            return this == QLZ04_SCATTER || this == QLZ04_DRUM || this == QLZ04_STANDARD || this == P1225_SWITCH;
+        }
+
         boolean equip() {
-            return minimumShots == 0 && this != P1225_SWITCH && this != P1225_EXPIRED;
+            return minimumShots == 0 && !switching() && this != P1225_EXPIRED;
         }
 
         int mode() {
-            return this == P1225_SWITCH || this == P1225_BEAM || this == P1225_EXPIRED ? 1 : 0;
+            if (this == QLZ04_DRUM || this == QLZ04_DRUM_FIRE) return WeaponMode.DRUM;
+            if (this == QLZ04_SCATTER || this == P1225_SWITCH || this == P1225_BEAM || this == P1225_EXPIRED)
+                return WeaponMode.ALTERNATE;
+            return WeaponMode.STANDARD;
         }
 
         int magazine(int shots) {
@@ -63,20 +75,21 @@ final class RaidRange {
                 case CONTAINMENT:
                     return 0;
                 case QLZ04:
-                    return 12 - shots;
+                    return (mode() == WeaponMode.DRUM ? 8 : 12) - shots;
                 default:
                     return kind.capacity - shots;
             }
         }
 
-        int reserve(int shots) {
+        int reserve(int shots, int qlzSpent) {
             switch (kind) {
                 case SINGULARITY:
                     return 1 - shots;
                 case CONTAINMENT:
                     return this == P1225_EQUIP ? 4 : this == P1225_FIELD || this == P1225_SWITCH ? 3 : 1;
                 case QLZ04:
-                    return 48;
+                    // Same gun and 60-round box through all three modes. Only shots may change their sum.
+                    return 60 - qlzSpent - magazine(shots);
                 default:
                     return kind.capacity - shots;
             }
@@ -85,7 +98,7 @@ final class RaidRange {
 
     static final int LAST = 100 + Stage.values().length - 1;
     private static final int AMMO = 16;
-    private int baseline, pulses;
+    private int baseline, pulses, qlzStart;
     private long start, renewal;
     private EntityIronGolem target;
     private float initialHealth;
@@ -108,6 +121,7 @@ final class RaidRange {
         if (target != null) target.setDead();
         target = null;
         baseline = serial(pilot);
+        if (stage == Stage.QLZ04_LOAD) qlzStart = baseline;
         pulses = 0;
         report.put("serialBefore", baseline);
         if (stage.equip()) {
@@ -158,6 +172,9 @@ final class RaidRange {
         long now = pilot.worldObj.getTotalWorldTime();
         int mode = WeaponController.mode(gun, stage.kind);
         report.put("mode", mode);
+        if (stage.switching() && stage.kind == WeaponKind.QLZ04
+            && mode == stage.mode()
+            && data.getInteger("magazine") == 0) report.put("refunded", reserve);
         boolean settled = now - data.getLong("lastShot") >= 10;
         if (target != null) {
             report.put("hpAfter", target.getHealth());
@@ -169,6 +186,14 @@ final class RaidRange {
                 target.setDead();
                 target = null;
             }
+        }
+        if (stage == Stage.QLZ04_DRUM_FIRE && shots != pulses) {
+            long fired = data.getLong("lastShot");
+            if (pulses == 0) start = fired;
+            if (shots != pulses + 1 || fired - start != 4L * pulses)
+                throw new IllegalStateException("Skipped QLZ04 drum shot " + shots);
+            pulses = shots;
+            report.put("drumTicks", fired - start);
         }
         if (stage == Stage.P1225_BEAM && shots > 0) {
             if (shots != pulses) {
@@ -200,6 +225,6 @@ final class RaidRange {
         if (stage.kind == WeaponKind.LM12 || stage.kind == WeaponKind.T20) magazine = data.getString("loadedPack")
             .isEmpty() ? 0 : reserve;
         report.put("magazine", magazine);
-        return reserve == stage.reserve(shots) && magazine == stage.magazine(shots);
+        return reserve == stage.reserve(shots, serial(pilot) - qlzStart) && magazine == stage.magazine(shots);
     }
 }
